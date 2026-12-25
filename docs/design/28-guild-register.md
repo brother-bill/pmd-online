@@ -620,11 +620,11 @@ recommends that no pond implementation ticket be filed.
 - automatic sanctions. Refusals are logged with their code; nothing freezes
   an account or a register, and the old `impossibleReports` threshold is
   dropped;
-- boss revisit recruits and Pit trial prizes, which stay unsealed. The
-  weekly raid stays the one boss rule (§3).
+- boss revisit recruits and Pit trial prizes, which this protocol leaves
+  unsealed.
   (Owner, 2026-12-24: bosses can be registered, and in the Pit the prize on
-  every 100th floor. [Doc 103](103-pit-mini-bosses.md) is the Pit's design,
-  not built.)
+  every 100th floor. They are filed by receipt, §3.1.16.
+  [Doc 103](103-pit-mini-bosses.md) is the Pit's design.)
 
 #### 3.1.15 Versioning
 
@@ -676,6 +676,19 @@ new floor and town visit, when the browser is back online, and when an account
 signs in. A waiting receipt names the account that said yes, and no other
 account asks for it. With no account there is none, also not after signing in.
 
+**A boss and a Pit prize have one too** (`bossReceiptAsk`), asked for the same
+way:
+
+- the boss of the dungeon, on an expedition, in the coat it was fought in;
+- the shiny of a Pit trial whose floor divides by 100 (`isPitReceiptFloor`),
+  however deep. The one on any other trial floor has none, and the log says so
+  and names the next floor whose shiny has.
+- A prize with no room on the roster is held at the register under the id and
+  with the gender its receipt names, and joins as that Pokémon once it is
+  claimed (`RegistryService.claimPrize`).
+- The boss of a story descent (`STORY_DESCENTS`) stands on another floor than
+  the catalog lists, so a shiny one has no receipt yet.
+
 - A run the register has not opened yet waits in the same list and is opened
   under the key it was first asked with, however long that takes.
 - `issued`, `acquisition.not-eligible` and `acquisition.run-unknown` settle a
@@ -717,11 +730,18 @@ since it joined. A refusal that says no ends the pick and the receipt stays
 on the list, or leaves it when it is final. Any other answer keeps the pick.
 
 - A receipt whose Pokémon is not in this save is on the desk's list and says
-  so. The window after a run leaves it out.
+  so. The window after a run leaves it out. So with a prize that is still held
+  at the register: its row says to claim it first.
+- Places are the register's word (`RegistrationPlaces`): the list ticks no more
+  than there are, and says so. A boss that is not shiny has places of its own
+  among them.
+- When the register asks for the save first (`acquisition.save-first`), the
+  game sends it and then the pick again, except inside a run, whose end sends
+  the save.
 - With no account, the first Pokémon that joins says once per save what that
   means (`registerNoAccountSaid`).
-- A signed-in player's expedition that starts without a number says so in the
-  log. A run start whose starter has no account carries `noAccount`, so a
+- A signed-in player's expedition or Pit run that starts without a number says
+  so in the log. A run start whose starter has no account carries `noAccount`, so a
   member's game can name the reason.
 
 ## §4 The server model
@@ -1111,4 +1131,4 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
-- none (the step after this one has a ticket of its own) The receipts of bosses and Pit prizes, and their words on §3.1.17's list.
+- none (proposed as a ticket with the pull request that added bosses, 2026-12-25) A receipt for the shiny boss of a story descent: the shared catalog has to list those floors first (§3.1.16).

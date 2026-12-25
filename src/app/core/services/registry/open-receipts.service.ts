@@ -14,8 +14,10 @@ import { RegistryService } from './registry.service';
 /** One Pokémon that joined and can still be registered. */
 export interface OpenReceipt {
     readonly receipt: RecruitReceipt;
-    /** It on this save's roster; null when it is not there (it joined on another device, or was set free). */
+    /** It on this save's roster; null when it is not there (it joined on another device, was set free, or is `held`). */
     readonly entry: PmdRosterEntry | null;
+    /** A prize the roster had no room for: this save has it, and it joins once it is claimed (`RegistryService.claimPrize`). */
+    readonly held: boolean;
     /** The player picked it, and the register has not answered yet. */
     readonly picked: boolean;
 }
@@ -58,6 +60,7 @@ export class OpenReceiptsService {
     private readonly _places = signal<RegistrationPlaces | null>(null);
     private readonly _unsent = signal(0);
     private readonly roster = signal<ReadonlyMap<string, PmdRosterEntry>>(new Map());
+    private readonly held = signal<ReadonlySet<string>>(new Set());
     private readonly picks = signal<ReadonlySet<string>>(new Set());
     /** What the list knew when it was read: the receipts issued by then, and the game day of its places. */
     private readAt = { issued: -1, day: '' };
@@ -76,12 +79,14 @@ export class OpenReceiptsService {
     readonly rows = computed<readonly OpenReceipt[]>(() => {
         if (!this.mine()) return [];
         const roster = this.roster();
+        const held = this.held();
         const picks = this.picks();
         return this.receipts().map(receipt => {
             const entry = roster.get(receipt.entryId);
             return {
                 receipt,
                 entry: entry && receiptFitsEntry(receipt, entry) ? entry : null,
+                held: held.has(receipt.entryId),
                 picked: picks.has(receipt.receiptKey),
             };
         });
@@ -149,7 +154,7 @@ export class OpenReceiptsService {
             return outcome !== 'registered' && outcome !== 'expired';
         }));
         const places = this.recruits.placesAfter();
-        const answered = [...outcomes.values()].some(outcome => outcome === 'registered' || outcome === 'no-places' || outcome === 'roster-full');
+        const answered = [...outcomes.values()].some(outcome => outcome === 'registered' || outcome === 'no-places' || outcome === 'no-boss-places' || outcome === 'roster-full');
         if (places && answered) this._places.set(places);
         await this.readSave();
         return outcomes;
@@ -157,9 +162,9 @@ export class OpenReceiptsService {
 
     /** Is there one to pick that the player has not seen the list with, and a place for it? */
     async hasNew(): Promise<boolean> {
-        if ((this.places()?.left ?? 0) === 0) return false;
+        const places = this.places();
         const answered = await this.answeredUntil();
-        return this.choices().some(({ receipt }) => Date.parse(receipt.issuedAt) > answered);
+        return this.choices().some(({ receipt }) => placesFor(receipt, places) > 0 && Date.parse(receipt.issuedAt) > answered);
     }
 
     /** The player closed the list, whatever they picked: it does not open by itself for these again. */
@@ -191,12 +196,24 @@ export class OpenReceiptsService {
 
     /** This save's half: who is on the roster, what is picked, and what has no receipt yet. */
     private async readSave(): Promise<void> {
-        const [roster, rows] = await Promise.all([this.save.getRoster(), this.kept.rows()]);
+        const [roster, rows, prizes] = await Promise.all([this.save.getRoster(), this.kept.rows(), this.registry.pendingPrizes()]);
         const account = this.auth.accountId();
         this.roster.set(new Map(roster.map(entry => [entry.id, entry])));
+        this.held.set(new Set(prizes.map(prize => prize.id)));
         this.picks.set(new Set(account === null ? [] : picksToSend(rows, account).map(({ receipt }) => receipt.receiptKey)));
         this._unsent.set(account === null ? 0 : receiptsToAsk(rows, account).length);
     }
+}
+
+/** A boss in its ordinary coat, which has fewer places in a day than the rest. */
+export function isOrdinaryBoss({ kind, shiny }: Pick<RecruitReceipt, 'kind' | 'shiny'>): boolean {
+    return kind === 'boss' && !shiny;
+}
+
+/** The places left today that `receipt` can take. */
+export function placesFor(receipt: Pick<RecruitReceipt, 'kind' | 'shiny'>, places: RegistrationPlaces | null): number {
+    if (!places) return 0;
+    return isOrdinaryBoss(receipt) ? Math.min(places.left, places.ordinaryBossesLeft) : places.left;
 }
 
 function timeOf(stored: unknown): number {

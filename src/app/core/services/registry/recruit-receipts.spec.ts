@@ -13,6 +13,7 @@ import { DatabaseService } from '../database/database.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { SaveService } from '../save/save.service';
 import { FakeCollection, FakeDatabaseService } from '../sync/restore-db.testing';
+import { SyncService } from '../sync/sync.service';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import { KeptRecruitsStore } from './kept-recruits.store';
@@ -53,6 +54,7 @@ function setup(account: number | null = 42) {
         { provide: PmdAuthService, useValue: auth },
         { provide: StoryDevStateService, useValue: dev },
         { provide: AcquisitionCatalogMismatchService, useValue: { noticed } },
+        { provide: SyncService, useValue: { pushSnapshot: async () => true } },
         answerPmdApiAsSent(request => register.reply(request)),
     ] });
     const receipts = TestBed.inject(RecruitReceiptsService);

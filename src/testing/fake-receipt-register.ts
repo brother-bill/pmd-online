@@ -1,6 +1,9 @@
 import type { HttpRequest } from '@angular/common/http';
 import {
+    ACQUISITION_CATALOG,
     ACQUISITION_CATALOG_VERSION,
+    acquisitionBossIn,
+    acquisitionPitBossIn,
     acquisitionSpecies,
     type ReceiptRequestItem,
     type ReceiptResult,
@@ -11,6 +14,17 @@ import type { PmdApiReply } from './pmd-api-testing';
 
 const HOUR = 60 * 60 * 1000;
 
+/** Who an item says joined, as the contract's catalog has it. */
+function joinedAs(item: ReceiptRequestItem, dungeonId: string): Pick<RecruitReceipt, 'floor' | 'species' | 'dexNo' | 'shiny'> {
+    if (item.kind === 'wild') {
+        const { floor, species, coatDraw } = item;
+        return { floor, species, dexNo: acquisitionSpecies(species)!.dexNo, shiny: coatDraw !== undefined };
+    }
+    const boss = item.kind === 'pit' ? acquisitionPitBossIn(ACQUISITION_CATALOG, item.floor)! : acquisitionBossIn(ACQUISITION_CATALOG, dungeonId)!;
+    const floor = item.kind === 'pit' ? item.floor : boss.floors + 1;
+    return { floor, species: boss.species, dexNo: boss.dexNo, shiny: item.kind === 'pit' || item.shiny };
+}
+
 /**
  * api-time's side of receipts, for `answerPmdApiAsSent`: a run is one per
  * Idempotency-Key and a receipt one per roster entry, however often they are
@@ -19,6 +33,8 @@ const HOUR = 60 * 60 * 1000;
  */
 export function fakeReceiptRegister() {
     const runs = new Map<string, string>();
+    /** What dungeon each run was opened for, by its key. */
+    const dungeons = new Map<string, string>();
     const receipts = new Map<string, string>();
     /** Every receipt, by its key, in the order they were issued. */
     const issued = new Map<string, RecruitReceipt>();
@@ -35,8 +51,9 @@ export function fakeReceiptRegister() {
         receiptStatus: null as number | null,
         /** Issue the receipts, then lose the answer on its way back, once. */
         loseNextAnswer: false,
-        /** Places left today. */
+        /** Places left today, and how many of them a boss that is not shiny may take. */
         places: 8,
+        bossPlaces: 2,
         /** Receipts a page of the list holds. */
         pageSize: 100,
         /** The code a receipt is not registered with, or null for its row. */
@@ -49,7 +66,7 @@ export function fakeReceiptRegister() {
         state.loseNextAnswer = false;
         return lose;
     };
-    const places = () => ({ left: state.places, ordinaryBossesLeft: Math.min(2, state.places) });
+    const places = () => ({ left: state.places, ordinaryBossesLeft: Math.min(state.bossPlaces, state.places) });
 
     const reply = (request: HttpRequest<unknown>): PmdApiReply => {
         if (!state.online) return 'offline';
@@ -71,9 +88,17 @@ export function fakeReceiptRegister() {
                 const receipt = issued.get(receiptKey);
                 if (!receipt) return { outcome: 'refused', receiptKey, code: 'acquisition.receipt-unknown' };
                 const had = rows.get(receiptKey);
-                const code = had ? null : state.places === 0 ? 'acquisition.day-cap' : state.refuseRegister(receipt);
+                const ordinaryBoss = receipt.kind === 'boss' && !receipt.shiny;
+                const code = had
+                    ? null
+                    : state.places === 0
+                    ? 'acquisition.day-cap'
+                    : ordinaryBoss && state.bossPlaces === 0
+                    ? 'acquisition.boss-day-cap'
+                    : state.refuseRegister(receipt);
                 if (code) return { outcome: 'refused', receiptKey, code };
                 if (!had) state.places--;
+                if (!had && ordinaryBoss) state.bossPlaces--;
                 const row = had ?? {
                     id: crypto.randomUUID(), species: receipt.species, dexNo: receipt.dexNo, shiny: receipt.shiny, gender: receipt.gender,
                     origin: 'recruit', status: 'active', holder: 'roster', createdAt: new Date().toISOString(),
@@ -92,6 +117,7 @@ export function fakeReceiptRegister() {
             if (state.runRefusal) return { status: 400, body: { statusCode: 400, ...state.runRefusal } };
             const runKey = runs.get(key!) ?? crypto.randomUUID();
             runs.set(key!, runKey);
+            dungeons.set(runKey, body['dungeonId'] as string);
             return { status: 201, body: {
                 protocolVersion: 1, catalogVersion: body['catalogVersion'] ?? ACQUISITION_CATALOG_VERSION, runKey,
                 dungeonId: body['dungeonId'], floors: 3, grantedAt: new Date().toISOString(),
@@ -105,11 +131,10 @@ export function fakeReceiptRegister() {
                 if (code) return { outcome: 'refused', entryId: item.entryId, code };
                 const receiptKey = receipts.get(item.entryId) ?? crypto.randomUUID();
                 receipts.set(item.entryId, receiptKey);
-                const wild = item as Extract<ReceiptRequestItem, { kind: 'wild' }>;
+                const dungeonId = dungeons.get(item.runKey) ?? 'tiny-woods';
                 const receipt: RecruitReceipt = {
-                    receiptKey, entryId: item.entryId, runKey: item.runKey, kind: item.kind, dungeonId: 'tiny-woods',
-                    floor: wild.floor, species: wild.species, dexNo: acquisitionSpecies(wild.species)!.dexNo,
-                    shiny: wild.coatDraw !== undefined, gender: item.gender, issuedAt: new Date().toISOString(),
+                    receiptKey, entryId: item.entryId, runKey: item.runKey, kind: item.kind, dungeonId,
+                    ...joinedAs(item, dungeonId), gender: item.gender, issuedAt: new Date().toISOString(),
                     registerBy: new Date(Date.now() + 720 * HOUR).toISOString(),
                 };
                 if (!issued.has(receiptKey)) issued.set(receiptKey, receipt);

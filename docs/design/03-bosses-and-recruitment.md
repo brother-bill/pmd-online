@@ -205,6 +205,9 @@ bossRecruitChance = 20%                        // base, per user spec
   A group boss's shinies are each marked in the save by their spawn slot, so
   a reload after the first of two has joined asks for the second alone. The
   parked row holds one mark a floor and takes it with the last of them.
+- **A boss that joined can be registered** (2026-12-25), and so can the shiny
+  of every 100th floor of the Pit (doc 103 §4), like a wild recruit: after the
+  run, or at Chansey's desk (doc 28 §3.1.17).
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 

@@ -303,6 +303,10 @@ export interface BossFloorHost {
     joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean>;
     /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
     bossTaken(slot?: number): Promise<boolean>;
+    /** With no account, what that means for a Pokémon that joined, once per save (`RegisterListService.sayNoAccount`). */
+    sayNoAccount?(): Promise<void>;
+    /** In the log: can this Pit trial's prize be registered with the Guild? */
+    sayPrizeRegisters?(species: string): void;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
@@ -3849,6 +3853,7 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+        await this.host.sayNoAccount?.();
         return 'joined';
     }
 
@@ -3863,7 +3868,8 @@ export class BossFloor {
      * shinies (`member`) are each marked on their own.
      *
      * With receipts on, the mark goes down with the whole Pokémon beside it
-     * (`joinBossOnce`), so a page that closes between the two loses neither.
+     * (`joinBossOnce`), so a page that closes between the two loses neither,
+     * and with what the Guild Register is asked for it (`bossReceiptAsk`).
      */
     private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember): Promise<void> {
         if (await this.host.joinBossOnce(recruit, member)) return;
@@ -3925,6 +3931,9 @@ export class BossFloor {
                     { species, cap: BALANCE.rosterCap },
                 );
             }
+            this.host.sayPrizeRegisters?.(species);
+            // Never while a party waits for this player on the next floor.
+            if (!this.host.session.isActive()) await this.host.sayNoAccount?.();
         }
         const director = new CutsceneDirector(this.host.stage);
         await director.flashWhite(2);

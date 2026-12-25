@@ -3242,6 +3242,10 @@ export class TeamManagementDialogComponent {
         // Only a RAID prize has a week to close out; a trial prize just goes home.
         if (entry && prize.weekKey) await this.save.markRaidClaimed(prize.weekKey);
         await this.refresh();
+        // One that can be registered is on that tab's list, now as somebody to pick.
+        if (entry && this.openReceipts.state() === 'read') {
+            await this.openReceipts.refreshIfStale().catch(this.crashReports.reportRejection('register open receipts'));
+        }
     }
 
     // ─── member cards (doc 08 §5, unchanged behaviour) ───

@@ -99,10 +99,17 @@ describe('a run with no number says so at its start', () => {
         expect(say({ hostSignedOut: true })).toEqual(['story.register.run.host-signed-out']);
     });
 
+    it('the Pit says it of its prizes', () => {
+        expect(say({ kind: 'pit' })).toEqual(['story.register.run.pit-no-number']);
+        expect(say({ kind: 'pit', hostSignedOut: true })).toEqual(['story.register.run.pit-host-signed-out']);
+    });
+
     it('and says nothing where there is nothing to say', () => {
         expect(say({ numberKey: crypto.randomUUID() })).toEqual([]);
         expect(say({ signedIn: false })).toEqual([]);
-        expect(say({ kind: 'pit' })).toEqual([]);
+        expect(say({ kind: 'raid' })).toEqual([]);
+        expect(say({ kind: 'pit', numberKey: crypto.randomUUID() })).toEqual([]);
+        expect(say({ kind: 'pit', signedIn: false })).toEqual([]);
         expect(say({ id: 'nowhere-the-register-knows' })).toEqual([]);
     });
 });

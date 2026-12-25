@@ -1,7 +1,8 @@
 # 103. The Pit: a mini boss every 10 floors, and which prizes are registered
 
 _Provenance: **approved by the owner on 2026-12-24.** The mini bosses are built
-behind `BALANCE.pitMiniBoss.enabled`, which is off. The owner then changed where
+behind `BALANCE.pitMiniBoss.enabled`, which is off. The prizes of §4 can be
+registered since 2026-12-25 (doc 28 §3.1.16). The owner then changed where
 one stands: an arena of its own, not an ordinary floor (§2.1, §8 Q6). The
 direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
 register a shiny legendary every 100F". §8 has the answers. One of them changed
@@ -292,6 +293,16 @@ the build):
 | Walking onto shut stairs | "The stairs are shut until {{name}} is beaten." |
 | Prize, registered | "{{name}} is registered." |
 | Prize, not registered | "{{name}} is not registered. The one on floor {{floor}} can be." |
+
+**As built, the lines about registering say "can be registered"** (2026-12-25).
+Since this was written the player picks who to register after the run (doc 28
+§3.1.17), so winning the prize does not register it yet:
+
+| Where | Line |
+|---|---|
+| The Pit's panel | "The shiny legendary on every 100th floor can be registered with the Guild. The others can't." |
+| Prize, can be registered | "You can register {{name}} with the Guild after this run." |
+| Prize, can't be | "{{name}} can't be registered. The one on floor {{floor}} can." |
 
 The Poké and the item use lines the game already has: "{{name}} dropped {{amount}}
 Poké!" and "Put in your bag: ...". The line for shut stairs also shows as a

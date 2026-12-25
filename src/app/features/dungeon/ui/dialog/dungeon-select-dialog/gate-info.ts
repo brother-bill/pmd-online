@@ -4,7 +4,8 @@ import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
-import { SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
+import { apiConfigured } from '../../../../../shared/lib/http/online-features';
+import { REGISTRATION_CONFIG, SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import type { SeededOmenLines } from '../../../lib/seeded-omen';
 import {
@@ -326,6 +327,10 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
                       interval: BALANCE.pitMiniBoss.intervalFloors,
                       poke: BALANCE.pitMiniBoss.poke,
                   })]
+                : []),
+            // Said before setting out (doc 103 §1), where there is a register to file them
+            ...(apiConfigured()
+                ? [t('dungeon_select.info.pit_rule.registered', { interval: REGISTRATION_CONFIG.pitFloorInterval })]
                 : []),
             t('dungeon_select.info.pit_rule.items'),
         ],

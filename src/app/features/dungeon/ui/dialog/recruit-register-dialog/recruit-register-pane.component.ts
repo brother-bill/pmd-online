@@ -6,7 +6,7 @@ import { REGISTRATION_CONFIG } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
-import { OpenReceiptsService, type OpenReceipt } from '../../../../../core/services/registry/open-receipts.service';
+import { OpenReceiptsService, isOrdinaryBoss, placesFor, type OpenReceipt } from '../../../../../core/services/registry/open-receipts.service';
 import type { RegisterOutcome } from '../../../../../core/services/registry/recruit-receipts.service';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
@@ -16,6 +16,7 @@ import { PokemonIconComponent } from '../../../../../shared/components/pokemon-i
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
+import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
@@ -28,6 +29,7 @@ const OUTCOME_KEYS: Readonly<Record<Exclude<RegisterOutcome, 'registered'>, stri
     'waiting': 'story.register.list.outcome.waiting',
     'missing': 'story.register.list.row.missing',
     'no-places': 'story.register.list.outcome.no-places',
+    'no-boss-places': 'story.register.list.no-boss-places',
     'roster-full': 'story.register.list.outcome.roster-full',
     'expired': 'story.register.list.outcome.expired',
     'account-banned': 'story.register.list.outcome.account-banned',
@@ -455,12 +457,15 @@ export class RecruitRegisterPaneComponent implements OnInit {
     }
 
     protected placeOf({ receipt }: OpenReceipt): string {
-        const dungeon = dungeonNameById(key => this.t(key), receipt.dungeonId) ?? receipt.dungeonId;
+        const translate = (key: string) => this.t(key);
+        const dungeon = receipt.dungeonId === PIT_ID
+            ? pitName(translate)
+            : dungeonNameById(translate, receipt.dungeonId) ?? receipt.dungeonId;
         return this.t('story.party.location.dungeonFloor', { dungeon, floor: receipt.floor });
     }
 
     protected untilCell(row: OpenReceipt): string {
-        if (!row.entry) return this.t('story.register.list.row.missing_short');
+        if (!row.entry) return this.t(row.held ? 'story.register.list.row.held_short' : 'story.register.list.row.missing_short');
         return row.picked ? this.t('story.register.list.row.picked_short') : registerByDate(row.receipt.registerBy, this.language());
     }
 
@@ -472,6 +477,11 @@ export class RecruitRegisterPaneComponent implements OnInit {
         return this.describe(row);
     }
 
+    /** Why the row's Pokémon can't be picked while it is not on the roster. */
+    private absentKey({ held }: OpenReceipt): string {
+        return held ? 'story.register.list.row.held' : 'story.register.list.row.missing';
+    }
+
     /** "Sparky (Pikachu), shiny, male · Lv 12 · Tiny Woods B3F · Can be registered until January 22" */
     private describe(row: OpenReceipt): string {
         const { receipt, entry } = row;
@@ -480,10 +490,11 @@ export class RecruitRegisterPaneComponent implements OnInit {
         const who = [
             name === species ? name : `${name} (${species})`,
             ...(receipt.shiny ? [this.t('transfer.row.shiny')] : []),
+            ...(receipt.kind === 'boss' ? [this.t('story.register.list.row.boss')] : []),
             ...(receipt.gender ? [this.t(receipt.gender === 'M' ? 'transfer.row.male' : 'transfer.row.female')] : []),
         ].join(', ');
         const state = !entry
-            ? this.t('story.register.list.row.missing')
+            ? this.t(this.absentKey(row))
             : row.picked
             ? this.t('story.register.list.row.picked')
             : this.t('story.register.list.row.until', { date: registerByDate(receipt.registerBy, this.language()) });
@@ -507,7 +518,7 @@ export class RecruitRegisterPaneComponent implements OnInit {
     protected toggle(row: OpenReceipt): void {
         if (this.busy()) return;
         if (this.blocked(row)) {
-            this.notice.set(this.t(row.entry === null ? 'story.register.list.row.missing' : 'story.register.list.row.picked'));
+            this.notice.set(this.t(row.entry === null ? this.absentKey(row) : 'story.register.list.row.picked'));
             return;
         }
         const key = row.receipt.receiptKey;
@@ -519,6 +530,10 @@ export class RecruitRegisterPaneComponent implements OnInit {
         const room = Math.min(this.open.places()?.left ?? 0, REGISTRATION_CONFIG.registersPerRequest);
         if (this.chosen().length >= room) {
             this.notice.set(this.t(room === 0 ? 'story.register.list.places.none' : 'story.register.list.full'));
+            return;
+        }
+        if (isOrdinaryBoss(row.receipt) && this.chosen().filter(isOrdinaryBoss).length >= placesFor(row.receipt, this.open.places())) {
+            this.notice.set(this.t('story.register.list.no-boss-places'));
             return;
         }
         this.ticked.update(keys => [...keys, key]);

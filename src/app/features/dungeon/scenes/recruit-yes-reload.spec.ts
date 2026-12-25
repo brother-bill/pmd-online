@@ -23,6 +23,7 @@ import { RecruitReceiptsService } from '../../../core/services/registry/recruit-
 import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FakeCollection, FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
+import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -68,6 +69,8 @@ interface PageOptions {
     /** Signed in, and given a number at Set Out. */
     numbered?: boolean;
     boxStaysUp?: boolean;
+    /** The Pit trial's floor. */
+    trial?: number;
 }
 
 /** The services of one page: gone with it, over the save that stays. */
@@ -84,6 +87,7 @@ function services() {
             user, accountId: () => user()?.id ?? null, accountVersion: 0, isSignedIn: () => user() !== null,
             sessionStarted$: NEVER, renewSession: async () => false,
         } },
+        { provide: SyncService, useValue: { pushSnapshot: async () => true } },
         answerPmdApiAsSent(request => register.reply(request)),
     ] });
     return {
@@ -94,13 +98,13 @@ function services() {
     };
 }
 
-async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false }: PageOptions = {}) {
+async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false, trial = PIT_BOSS_INTERVAL }: PageOptions = {}) {
     const { save, registry, receipts, kept } = services();
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const id = where === 'wild' ? WILD : where === 'boss' ? BOSS.id : PIT_ID;
     if (where === 'pit') run.startPitRun(SEED);
     else run.startRun(where === 'boss' ? BOSS : getDungeonById(WILD)!, SEED);
-    const floor = where === 'wild' ? FLOOR : where === 'boss' ? run.totalFloors() : PIT_BOSS_INTERVAL;
+    const floor = where === 'wild' ? FLOOR : where === 'boss' ? run.totalFloors() + 1 : trial;
     if (where === 'pit') run.pitAdvanceTo(floor);
     const row = from === 'resume' ? await db.getRunState(id) : null;
     if (row) run.setResume(parkedRunResume(row, row.floorNumber));
@@ -124,13 +128,14 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
         session: { selfId: 'me', isActive: () => false, peers: () => [] },
         trans: { instant: (key: string) => key },
         dungeonTurnStore: {
-            addMessage: (key: string) => log.push(key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
+            addMessage: (key: string, params?: { name?: string; floor?: number }) => log.push(params?.floor ? `${key}:${params.floor}` : key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
         },
         dialogService: {
             confirm: () => new Promise<boolean>(answer => questions.push(answer)),
             open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
         },
         battleSfx: { play: async () => undefined },
+        auth: TestBed.inject(PmdAuthService),
         crashReports: { reportRejection: (at: string) => () => reported.push(at) },
         acquisitionRun: null, acquisitionRefusalsSaid: new Set<string>(), carriedInLoadout: null,
         inBossArena: () => false, ringWalkable: () => () => true, freeTileNear: () => ({ x: 1, y: 1 }),
@@ -376,7 +381,7 @@ describe('closed in the instant after yes to a boss, or of a trial\'s prize', ()
         const one = await page({ where: 'boss', boxStaysUp: true });
         void one.boss.maybeRecruitBoss(BOSS);
         await one.answer(true);
-        await vi.waitFor(async () => expect((await db.getRunState(BOSS.id))?.bossTakenFloor).toBe(one.run.totalFloors()));
+        await vi.waitFor(async () => expect((await db.getRunState(BOSS.id))?.bossTakenFloor).toBe(one.run.totalFloors() + 1));
         const back = await page({ from: 'resume', where: 'boss' });
         await back.boss.maybeRecruitBoss(BOSS);
         expect(back.questions).toEqual([]);
@@ -422,6 +427,70 @@ describe('closed in the instant after yes to a boss, or of a trial\'s prize', ()
         } finally {
             balance.rosterCap = cap;
         }
+    });
+});
+
+describe('a boss and a Pit prize have a receipt too', () => {
+    it('a boss: joined, filed under the number of its run, in its coat', async () => {
+        const one = await page({ where: 'boss' });
+        const asked = one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await asked;
+        const entry = await onceWithReceipt();
+        expect(entry).toMatchObject({ species: BOSS.boss.species, shiny: true, isBossRecruit: true });
+        expect(register.items().flat()).toMatchObject([{ kind: 'boss', slot: 0, shiny: true, gender: entry.gender ?? null }]);
+        expect(register.asked('runs')[0].body).toMatchObject({ dungeonId: BOSS.id, numberKey: NUMBER.key });
+    });
+
+    it('a shiny boss of a run with no number joins, and is not asked about', async () => {
+        const one = await page({ where: 'boss', numbered: false });
+        const asked = one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await asked;
+        await one.receipts.send();
+        expect(await roster()).toHaveLength(1);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+
+    it('closed right after the yes, the next start brings the boss and its receipt', async () => {
+        const one = await page({ where: 'boss' });
+        register.state.online = false;
+        vi.spyOn(one.save, 'addToRoster').mockImplementation(never);
+        void one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await vi.waitFor(async () => expect(await waiting()).not.toEqual([]));
+        register.state.online = true;
+        await town();
+        expect(await onceWithReceipt()).toMatchObject({ species: BOSS.boss.species });
+    });
+
+    it.each([100, 300, 400, 1000, 2500])('the prize of floor %i is filed, and the log says it can be registered', async trial => {
+        const one = await page({ where: 'pit', trial });
+        await one.boss.handlePitBossVictory();
+        const entry = await onceWithReceipt();
+        expect(entry).toMatchObject({ shiny: true, partySlot: -1 });
+        expect(register.items().flat()).toMatchObject([{ kind: 'pit', floor: trial }]);
+        expect(register.asked('runs')[0].body).toMatchObject({ dungeonId: PIT_ID, entryKind: 'pit', numberKey: NUMBER.key });
+        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', 'dungeon.log.recruit.trial-registers']);
+    });
+
+    it.each([[50, 100], [150, 200], [350, 400]])('the prize of floor %i is not, and the log names floor %i', async (trial, next) => {
+        const one = await page({ where: 'pit', trial });
+        await one.boss.handlePitBossVictory();
+        await one.receipts.send();
+        expect(await roster()).toHaveLength(1);
+        expect(register.asked('receipts')).toEqual([]);
+        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize', `dungeon.log.recruit.trial-unregistered:${next}`]);
+    });
+
+    it('a Pit run with no number pays the same prize, and says nothing more about registering it', async () => {
+        const one = await page({ where: 'pit', trial: 100, numbered: false });
+        await one.boss.handlePitBossVictory();
+        await one.receipts.send();
+        expect(await roster()).toHaveLength(1);
+        expect(register.asked('receipts')).toEqual([]);
+        expect(one.log).toEqual(['dungeon.log.recruit.trial-prize']);
     });
 });
 

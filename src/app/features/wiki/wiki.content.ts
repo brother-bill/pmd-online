@@ -2470,7 +2470,7 @@ export const REGISTER_STEPS = {
         { label: 'Sign in', detail: 'Only a signed-in player’s Pokémon are filed.' },
         { label: 'A Pokémon joins you', detail: 'From the personality quiz, a raid win, an expedition, a staff gift, or a trip from brobot or Minecraft.' },
         { label: 'Most are filed as they join', detail: 'The server writes a starter, a partner, a raid prize, a gift or a traveler into the Guild Register by itself: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
-        { label: 'You choose the wild ones', detail: 'After an expedition a list shows the wild Pokémon that joined you. Tick the ones to register and press Register. Close it whenever you like: whoever you leave out waits at Chansey’s desk, on the To register tab.' },
+        { label: 'You choose the ones that join you', detail: 'After a run a list shows the wild Pokémon and bosses that joined you, and what you won on every 100th floor of the Pit. Tick the ones to register and press Register. Close it whenever you like: whoever you leave out waits at Chansey’s desk, on the To register tab.' },
         { label: 'The seal', detail: 'Its card and its row at Chansey’s desk say Registered from then on.' },
         { label: 'The register follows your save', detail: 'Each time your save reaches the server, its copy takes your Pokémon’s level, moves and held item, which is what a spar checks.' },
     ],
@@ -2627,6 +2627,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
+                `The shiny legendary on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit can be registered with the Guild, floor 100, 200, 300 and so on, with no last one. The ones on floor 50, 150 and so on can’t.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
             ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
@@ -3848,7 +3849,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: REGISTER_SECTION_ID, title: 'The Guild Register',
         summary: 'Chansey’s register of the Pokémon the server has seen join you. Registered ones carry the guild seal, and only they spar other players or travel to Minecraft.',
         inShort: [
-            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are Pokémon that travel here, and the wild recruits you choose after an expedition or at Chansey’s desk.',
+            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are Pokémon that travel here, and the wild Pokémon, bosses and Pit prizes you choose after a run or at Chansey’s desk.',
             'A registered Pokémon plays like any other. The seal is for spars with other players and for Minecraft travel.',
         ],
         sources: [
@@ -3868,21 +3869,23 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In the dojo only your leader’s seal is checked. If your leader has leveled up, learned a move or evolved since your save last reached the server, Chansey asks to see it again: let your save sync, then spar.',
             ], table: SEAL_TABLE },
             { title: 'How a Pokémon gets registered', paragraphs: [
-                'Five kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit you did not register in time.',
+                `Seven kinds of Pokémon are registered. Everything else stays unregistered: a Pokémon from any other floor of the Pit, a catch at Whiscash Pond, and any recruit you did not register in time. The wild Pokémon, bosses and Pit prizes you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day.`,
             ], bullets: [
                 'Your starter and your partner from the personality quiz.',
                 'A legendary you win in the weekly raid.',
-                `The wild recruits of your expeditions that you choose, up to ${REGISTRATION_CONFIG.registersPerDay} a day. A shiny one too, if the game reached the Guild when the run began. In a party, that is the host’s game.`,
+                'The wild recruits of your expeditions that you choose. A shiny one too, if the game reached the Guild when the run began. In a party, that is the host’s game.',
+                `The bosses that join you and that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day. A shiny boss does not count toward those, and needs the Guild at the start of the run as any shiny does.`,
+                `The shiny you win on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit, if you choose it: floor 100, 200, 300 and so on, with no last one. The run needs the Guild at its start.`,
                 'A Pokémon the game’s staff gives you, once you accept it from the mailbox in the square.',
                 'A Pokémon that travels here from brobot, the Twitch bot, or from the Minecraft server.',
             ] },
             { title: 'How to register, step by step', paragraphs: [
-                `There is no form and no fee. A wild recruit can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days after it joined you, on the list after an expedition or at Chansey’s desk. The list shows the last day of each.`,
+                `There is no form and no fee. A Pokémon that joined you can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days, on the list after a run or at Chansey’s desk. The list shows the last day of each.`,
             ], diagram: REGISTER_STEPS },
             { title: 'Accounts and being offline', paragraphs: [
                 'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered. Sign in later and your starter and partner are filed then; a recruit that joined a guest stays unregistered.',
                 'Offline, your starter, your partner or a raid prize joins your team at once, and its registration waits until you are back.',
-                'A wild recruit that joins while you are offline can be registered too: it is on the list once you are back online. An expedition that began without a connection says so, and a shiny from it cannot be registered.',
+                'A wild recruit that joins while you are offline can be registered too: it is on the list once you are back online. A run that began without a connection says so, and a shiny from it cannot be registered.',
                 'The list shows the Pokémon of the save you are playing. One that joined on another device stays on Chansey’s list, and can be registered there once that save has it.',
             ] },
             { title: 'Evolving, setting free and the roster cap', bullets: [

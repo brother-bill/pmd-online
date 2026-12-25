@@ -1,6 +1,8 @@
 import type { RecruitReceipt } from '@singularity/pmd-contracts';
 import { registerListWorld } from '../../../../testing/register-list-services';
 import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import type { OpenReceiptsService } from './open-receipts.service';
 
 /**
@@ -223,5 +225,93 @@ describe('does it open by itself', () => {
         await s.joins('a');
         await s.open.refresh();
         expect(await s.open.hasNew()).toBe(false);
+    });
+});
+
+describe('bosses and Pit prizes', () => {
+    it('registers a boss, a shiny one and a prize like any other, under the register\'s id', async () => {
+        const world = registerListWorld();
+        const s = world.page();
+        await s.bosses({ id: 'plain' }, { id: 'bright', shiny: true });
+        await s.prize('prize', 400);
+        const arena = getDungeonById('mt-thunder')!.floors + 1;
+        await s.open.refresh();
+        expect(s.open.choices().map(({ receipt }) => [receipt.kind, receipt.floor, receipt.shiny])).toEqual([
+            ['pit', 400, true], ['boss', arena, true], ['boss', arena, false],
+        ]);
+        const outcomes = await s.open.register(s.open.choices().map(({ receipt }) => receipt));
+        expect([...outcomes.values()]).toEqual(['registered', 'registered', 'registered']);
+        expect((await s.save.getRoster()).filter(entry => entry.registered && entry.isBossRecruit)).toHaveLength(3);
+        expect(s.open.places()).toEqual({ left: 5, ordinaryBossesLeft: 1 });
+    });
+
+    it('with no place left for an ordinary boss says so, and still takes a shiny one', async () => {
+        const world = registerListWorld();
+        const s = world.page();
+        await s.bosses({ id: 'plain' }, { id: 'bright', shiny: true });
+        await s.open.refresh();
+        world.register.state.bossPlaces = 0;
+        const outcomes = await s.open.register([receiptOf(s.open, 'plain'), receiptOf(s.open, 'bright')]);
+        expect([...outcomes.values()]).toEqual(['no-boss-places', 'registered']);
+        expect(ids(s.open)).toEqual(['plain']);
+        expect(s.open.places()).toEqual({ left: 7, ordinaryBossesLeft: 0 });
+        // Nothing here can be picked today, so the list does not open by itself for it
+        expect(await s.open.hasNew()).toBe(false);
+        await s.joins('a');
+        await s.open.refresh();
+        expect(await s.open.hasNew()).toBe(true);
+    });
+
+    it('sends the save when the register wants to see it first, then the pick again', async () => {
+        const world = registerListWorld();
+        const s = world.page();
+        await s.bosses({ id: 'plain' });
+        await s.open.refresh();
+        let saved = false;
+        world.register.state.refuseRegister = () => (saved ? null : 'acquisition.save-first');
+        world.cloud.pushSnapshot.mockImplementation(async () => (saved = true));
+        expect([...(await s.open.register([receiptOf(s.open, 'plain')])).values()]).toEqual(['registered']);
+        expect(world.cloud.pushSnapshot).toHaveBeenCalledOnce();
+        expect(world.register.asked('register')).toHaveLength(2);
+    });
+
+    it.each([
+        ['the save did not get there', false, () => Promise.resolve(false), 1, 1],
+        ['it did, and changed nothing', false, () => Promise.resolve(true), 1, 2],
+        ['a run is being played, whose end sends the save', true, () => Promise.resolve(true), 0, 1],
+    ])('keeps the pick when %s, and does not ask in a loop', async (_why, inPlay, push, pushes, asks) => {
+        const world = registerListWorld();
+        const s = world.page();
+        await s.bosses({ id: 'plain' });
+        await s.open.refresh();
+        world.cloud.inPlay = inPlay;
+        world.cloud.pushSnapshot.mockImplementation(push);
+        world.register.state.refuseRegister = () => 'acquisition.save-first';
+        expect([...(await s.open.register([receiptOf(s.open, 'plain')])).values()]).toEqual(['waiting']);
+        await s.receipts.send();
+        expect(world.cloud.pushSnapshot).toHaveBeenCalledTimes(pushes);
+        expect(world.register.asked('register')).toHaveLength(asks);
+        expect(s.open.rows()[0]).toMatchObject({ picked: true });
+    });
+
+    it('a prize the roster had no room for is on the list as held, and once claimed it is the one its receipt names', async () => {
+        const cap = BALANCE.rosterCap;
+        const balance = BALANCE as { rosterCap: number };
+        try {
+            balance.rosterCap = 1;
+            const s = registerListWorld().page();
+            await s.prize('prize', 600);
+            await s.open.refresh();
+            expect(s.open.rows()).toMatchObject([{ held: true, entry: null }]);
+            expect(s.open.choices()).toEqual([]);
+            balance.rosterCap = cap;
+            expect(await s.registry.claimPrize('prize')).toMatchObject({ id: 'prize', shiny: true, gender: receiptOf(s.open, 'prize').gender });
+            await s.open.refreshIfStale();
+            expect(s.open.rows()).toMatchObject([{ held: false }]);
+            expect([...(await s.open.register([receiptOf(s.open, 'prize')])).values()]).toEqual(['registered']);
+            expect((await s.save.getRoster()).filter(entry => entry.registered)).toHaveLength(1);
+        } finally {
+            balance.rosterCap = cap;
+        }
     });
 });
