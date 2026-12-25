@@ -161,7 +161,7 @@ describe('BulletinBoardDialogComponent', () => {
                     useValue: { listOpen: async () => [], listMine: async () => [] },
                 },
                 { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
-                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, user: () => null } },
                 {
                     provide: StoryStateService,
                     useValue: { hasBeat: async () => false, markBeat: async () => undefined },
@@ -807,7 +807,7 @@ describe('BulletinBoardDialogComponent', () => {
         const confirm = vi.fn().mockResolvedValue(true);
         const closed = new Subject<void>();
         TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn(), closed } });
-        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: 1 }) } });
         TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => openJobs, listMine, cancel, complete, lapsedClaimState, claimOutcome, release, drop } });
         TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
         TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string; team?: string; title?: string }) =>
@@ -1000,7 +1000,7 @@ describe('BulletinBoardDialogComponent', () => {
         let release!: (job: RescueJob) => void;
         h.cancel.mockImplementation(() => new Promise<RescueJob>(resolve => { release = resolve; }));
         let account = 1;
-        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, get accountVersion() { return account; } } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: account }), get accountVersion() { return account; } } });
         await render();
         const emit = vi.spyOn(EventBus, 'emit');
         try {
@@ -1955,7 +1955,7 @@ describe('BulletinBoardDialogComponent', () => {
                     acceptMission: async () => 'accepted',
                 },
             });
-            TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+            TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: 1 }) } });
             TestBed.overrideProvider(RescueService, { useValue: { listOpen, listMine: async () => [] } });
             TestBed.overrideProvider(StoryStateService, { useValue: { hasBeat: async () => false, markBeat } });
             // The empty line is the region prop's own, read as a player reads it.

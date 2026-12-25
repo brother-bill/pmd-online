@@ -160,7 +160,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 // Signed out as far as the board's own rescue reads go: the sync stub
                 // stands in for the account's half of a turn-in.
                 { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
-                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, user: () => null } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
                 { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },

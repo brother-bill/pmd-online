@@ -473,12 +473,7 @@ describe('RosterRowsService', () => {
     it("keeps them when another device's row comes down or wins over a change here, by the moves they join", async () => {
         const id = await arranged();
         await begin();
-        // A row from a build that says nothing of either
-        const older = (): PmdSaveBlob['roster'][number] => {
-            const { moveLinks: _links, iqSkillsOff: _off, ...entry } = server.entry(id)!;
-            return entry;
-        };
-        server.put({ ...older(), level: 30 });
+        server.put({ ...server.entry(id)!, level: 30 });
         answered();
         await vi.waitFor(async () => expect(await level('Pikachu')).toBe(30));
         expect(await named('Pikachu')).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });

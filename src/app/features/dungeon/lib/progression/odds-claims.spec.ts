@@ -387,7 +387,7 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(BALANCE.dungeonBossLevelOffset).toBe(5);
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('));
-        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),');
+        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member), once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),');
         const offer = flat(source('features/dungeon/scenes/boss-recruit-offer.ts'));
         expect(offer).toContain('const joins = { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}),');
         // Written now or kept for the next start, it is the same Pokémon

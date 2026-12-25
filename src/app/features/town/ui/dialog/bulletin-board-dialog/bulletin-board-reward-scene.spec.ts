@@ -131,7 +131,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                     useValue: { listOpen: async () => [], listMine: async () => [] },
                 },
                 { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
-                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, user: () => null } },
                 {
                     provide: StoryStateService,
                     useValue: {
