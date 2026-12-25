@@ -35,6 +35,7 @@ import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import * as Camp3dCloudsChunk from './camp-3d-clouds';
 import { LAWN_GROWN, type CardRimUniforms } from './camp-3d-materials';
+import { Camp3dProps } from './camp-3d-props';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
@@ -448,6 +449,11 @@ describe('Camp3dScene — on the heightfield', () => {
         expect(scene.outlined().objects).toEqual([house]);
         expect(scene.outlined().meshes.length).toBeGreaterThan(0);
         expect(three.getObjectByName('camp-3d-house')).toBe(house);
+        // Turned round behind it, the house is see-through: a ring would fill it.
+        const seeThrough = vi.spyOn(Camp3dProps.prototype, 'houseSeeThrough', 'get').mockReturnValue(true);
+        tick!(72);
+        expect(scene.outlined().meshes).toEqual([]);
+        seeThrough.mockRestore();
         // The yard's stool, walked up to: its own card, nothing of it changed.
         const card = three.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
         const material = card.material;

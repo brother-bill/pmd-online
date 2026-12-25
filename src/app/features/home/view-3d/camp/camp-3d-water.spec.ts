@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
+import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER } from '../../config/camp-3d-water.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';

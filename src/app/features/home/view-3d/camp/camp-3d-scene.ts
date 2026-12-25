@@ -1197,7 +1197,8 @@ export class Camp3dScene {
         const target = home3dOutlineTarget(editing, this.editor?.highlighted ?? null, prompt);
         if (!target) return [];
         if (target.kind === 'piece') return this.props.pieceObjects(target.instanceId);
-        const object = target.kind === 'house' ? this.props.houseObject()
+        // A ring round the house drawn see-through would fill it: its hull shows through the walls.
+        const object = target.kind === 'house' ? (this.props.houseSeeThrough ? null : this.props.houseObject())
             : target.kind === 'sign' ? this.props.signObject()
                 : target.kind === 'wares' ? this.props.wares
                     : this.props.pickupObject(target.id);

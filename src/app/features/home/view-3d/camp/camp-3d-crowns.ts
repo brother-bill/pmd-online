@@ -1,13 +1,12 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {
     BUSH_REACH, cutoutTexture, SHRUB_PALETTES, SHRUB_REACH, Soup,
     type CampCrowns, type Palette, type Rng, type ShrubKind,
 } from './camp-3d-foliage-geometry';
 import { layoutClumps } from './camp-3d-clumps';
-import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
+import { lerp, noise3, smoothstep } from './camp-noise';
 
 /**
  * The bushes' and shrubs' builds (#4818, owner 2026-11-24: "the bushes are

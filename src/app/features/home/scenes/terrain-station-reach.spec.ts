@@ -14,7 +14,6 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { campYardLimit } from '../../../shared/config/home/yard-plots.config';
 import { inYardRect, overlapsYardRect, yardRect, yardSweep } from '../../../../testing/yard-sizes';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { blockedYardCells, footprintYardCells, yardOrigin } from './base-ground';

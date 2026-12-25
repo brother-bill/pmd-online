@@ -7,7 +7,7 @@ import { PACK_HOUSES } from '../../config/pack-houses.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
 import { FISHING_3D } from '../../../fishing/config/fishing-3d.config';
-import { campRegistry, pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { campSeasonSet, SeasonDress } from './camp-3d-season';
 import type { CampFoliage } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
