@@ -85,6 +85,8 @@
     // - intro: the title film (TitleVideoService's layer), and its Skip
     //   button just above it (app-intro-skip).
     // - dock: the bottom-right HUD dock and the chat widget.
+    // - hud-menu: the design-space overlay while the dungeon menu is open on
+    //   a touch screen held sideways, so the menu is over the open log.
     // - touch-deck: the landscape virtual gamepad, over the canvas.
     // - wheel: the move and emote wheels, over the deck they are opened from.
     // - banner: screen-space notices (rejoin, transfer, gift, update…).
@@ -109,6 +111,7 @@
     --pmd-z-intro: 5;
     --pmd-z-intro-skip: 6;
     --pmd-z-dock: 45;
+    --pmd-z-hud-menu: 46;
     --pmd-z-touch-deck: 50;
     --pmd-z-wheel: 60;
     --pmd-z-banner: 70;

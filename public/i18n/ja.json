@@ -19894,7 +19894,7 @@
         "content": "ダイアログの内容"
     },
     "list_nav": {
-        "page": "Page {{page}} / {{pages}}",
+        "page": "{{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",
         "description": "Page {{page}} of {{pages}}, {{total}} entries",
         "prev_page": "Previous page",
