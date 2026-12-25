@@ -273,6 +273,6 @@ For the other fifteen, EoS is right:
   Pursuit and Vital Throw stay as EoS has them.
 - #7910: the patch note naming every move that no longer deals damage, once
   the list is settled.
-- #7910: #3623 and #3625 conflict with each other in five files, the
-  Colosseum's opponents among them, so whichever merges second rebuilds them
-  and checks its levels again.
+- #7910 done: #3623 and #3625 conflicted in five files, the Colosseum's
+  opponents among them. The two are joined, and the opponents were rebuilt
+  with both and their levels checked again (doc 64 §9.13).
