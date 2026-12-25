@@ -1722,6 +1722,31 @@ run.
 - **The Final is at +6, not +5.** Both pass. +6 is the smaller drop from
   bout 5's +14, and makes the Final the biggest step (11.0pp).
 
+### §9.11 Checked again after eight moves changed (2026-12-25)
+
+#7910 gave eight moves what Explorers of Sky has (doc 83 §3.18), and the
+bank was rebuilt with them (§11.6). Two of the eight do something new in the
+pit: Rapid Spin frees its user, and Feint goes through Protect. No item can
+move there, so Thief, Covet, Knock Off, Bug Bite and Pluck are the hits they
+were. Ten of the 110 rows moved, most by a point or two.
+
+**`opponentLevelGap` stays as §9.10 left it.** `COLOSSEUM_ORACLE_RUNS=0 pnpm
+sim:colosseum runs --check` passes every target. `steady` nets 735 Poké a run
+(781 in §9.10). The oracle was not run.
+
+| Gaps | Runs | 1 | 2 | 3 | 4 | 5 | F | Final reach | Champion |
+|---|---|---|---|---|---|---|---|---|---|
+| **kept: +1, +1, +3, +5, +14, +6** | 2,000 | 68.9% | 64.8% | 64.6% | 60.4% | 54.5% | 40.0% | 37.6% | 15.0% |
+| the same | 8,000 | 69.7% | 65.3% | 66.5% | 60.5% | 52.0% | 39.7% | 38.4% | 15.2% |
+| +1, +1, +4, +5, +14, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 60.6% | 52.1% | 43.3% | 36.3% | 15.7% |
+| +1, +1, +4, +6, +14, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 55.6% | 52.6% | 43.8% | **34.9%** | 15.3% |
+| +1, +1, +4, +6, +13, +5 | 8,000 | 69.7% | 65.3% | 60.2% | 55.6% | **58.1%** | 43.3% | 36.3% | 15.7% |
+
+- **Two margins are thin.** The Final is won in 15.0% of runs, where 15% is
+  the floor, and over 8,000 runs bout 3 is 1.2pp easier than bout 2 (2pp
+  allowed). The third row only moves that to bouts 3 and 4, and the last two
+  miss a target (in bold).
+
 ---
 
 ## §10 Delivery: the #3120 children
@@ -2535,7 +2560,12 @@ that a bank ships for it.
   cards 98.5% repeat-free (never more than one repeat), army cards 100%.
   `bank.vc6614ebc.json` is gone; a live army run whose card no longer re-deals
   the same is called off on its next entry, as below. The opponents' levels
-  were tuned again on it (§9.10).
+  were tuned again on it (§9.10). On 2026-12-25 eight moves changed (#7910,
+  doc 83 §3.18). The probe fields none of them, so `simVersion` did not move,
+  but some of the bank's fights did, so it was rebuilt under the same name
+  with `--shards 3`: 110 rows, 86608 sims, 330 candidates; exhibition cards
+  98.9% repeat-free (never more than one repeat), army cards 100%. The levels
+  passed the check on it unchanged (§9.11).
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -2957,7 +2987,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '9a3665d9' }, // the opponents the gaps were last checked on (§13.2)
+opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'bee14a2c' }, // the opponents the gaps were last checked on (§13.2)
 ownPokemonOpen: true, ownPerRun: 1, ownSizeBelow: { small: 340, mid: 470 }, // 2026-12-24, your own Pokémon (§15); switched on the same day (§15.10)
 // opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5–§9.10)
 ```
@@ -3045,9 +3075,8 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
-Last measured on 2026-12-24 (§9.10), on `simVersion ff55c1c2`, after
-`opponentLevelGap` was re-tuned: every target passes, so `runs --check`
-exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
+Last measured on 2026-12-25 (§9.11), on `simVersion ff55c1c2` and bank
+`bee14a2c`: every target passes, so `runs --check` exits 0. Re-run `curve` and `runs --check` whenever `simVersion` or the
 starter rules move.
 
 **After rebuilding the bank** (2026-12-24, finding 5 of the
@@ -3319,6 +3348,10 @@ on earns `owner` 296.0 and `ownerMax` 957.7, against 54.4 and 107.1.
 target passes. `owner` reaches the Final in 34.6% of runs, wins it in 14.4%
 and nets 685; `ownerMax` 98.9%, 79.8% and 3,545. A minute, playing on earns
 `owner` 245.7 and `ownerMax` 1,002.3, against 44.7 and 107.1.
+**And on 2026-12-25, on bank `bee14a2c`** with the same gaps (§9.11): every
+target passes. `owner` reaches the Final in 36.0% of runs, wins it in 11.8%
+and nets 613; `ownerMax` 98.9%, 78.0% and 3,454. A minute, playing on earns
+`owner` 218.6 and `ownerMax` 976.4, against 45.3 and 107.2.
 The table above and the notes below are the first measurement's.
 
 - **The farm check passes, by about six times for `owner` and nine for
