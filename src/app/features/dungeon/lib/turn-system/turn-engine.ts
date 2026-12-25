@@ -11407,12 +11407,14 @@ export class TurnEngine implements TurnEngineContext {
      * after the handler has returned.
      *
      * Shut stairs (`stairsGuard`) ask nothing: the log says who has to fall
-     * first, and the step is spent.
+     * first, and the step is spent. The floor banner says it too, because on
+     * a phone on its side the resting log is folded to an icon.
      */
     private async resolveStairsStep(offer: StairsOffer): Promise<boolean> {
         const guard = this.stairsGuard?.();
         if (guard) {
             this.addMessage('dungeon.log.stairs.shut', { name: guard });
+            this.store.showFloorBanner('dungeon.log.stairs.shut', { name: guard.name });
             return false;
         }
         switch (offer.kind) {
