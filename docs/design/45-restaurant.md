@@ -3314,6 +3314,8 @@ movable/resizable like the chat log").
   seconds. The computer's column folds to a line an order.
 - At the largest text size a computer's top bar leaves out the café's name,
   so the money, tips and combo stay on the screen.
+  On a phone on its side the open slip is then half the room's height, so it
+  can cover part of the counters until it is folded or moved.
 
 **The stick's notches** (owner, same day: "why doesnt the joypad have the
 notches in the UI? is that only for certain spots?"). They mean eight

@@ -342,8 +342,8 @@ const NOTICE_FOOT = 56;
             }
             /* Two lines in a bar 56px tall, whatever the text size. */
             .day {
-                font-size: min(1em, 20px);
-                line-height: 1.1;
+                padding-block: 0;
+                line-height: 1;
             }
             .day.danger .lost {
                 text-decoration: underline;
