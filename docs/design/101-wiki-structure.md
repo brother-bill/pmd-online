@@ -324,7 +324,13 @@ English only today, and this plan does not change that.
   public page learn 718 of them, the 1,086 the game's wiki lists learn 746, and
   every form in the data learns 757. Ticket 8 counts its pages from it, not
   from the 759 above)
-- none (tickets 3 and 4: the owner said yes to Q1)
+- none (ticket 3 is built: `src/app/features/wiki/wiki-groups.ts` is the table
+  of groups. The start page, the public header and the list on the search page
+  are drawn from it, and a section in no group, or in two, fails
+  `wiki-groups.spec.ts`. The Items tile names all twelve kinds, and Furniture
+  and Base camps sit under Home, because no other list links them)
+- none (ticket 4: the owner said yes to Q1; the game's wiki reads the same
+  table)
 - none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
   all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
   page, with a line of links to the headings below. A withheld move says why

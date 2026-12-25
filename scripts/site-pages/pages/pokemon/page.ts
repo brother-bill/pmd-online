@@ -340,8 +340,7 @@ export async function pages(): Promise<SitePage[]> {
         description: `All ${species.length} Pokémon of PMD Online by National Dex number: where each is found, which dungeon it guards as boss and how it joins your team.`,
         h1: 'Pokémon',
         parent: WIKI_CONTENTS_PATH,
-        hub: { label: 'Pokémon', order: 2 },
-        nav: { label: 'Pokémon', order: 2 },
+        hub: { label: 'Pokémon' },
         body: hubBody(species),
         jsonLd: site => [
             itemListNode(
