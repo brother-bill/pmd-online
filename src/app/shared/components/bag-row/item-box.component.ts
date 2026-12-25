@@ -145,7 +145,7 @@ const NOTICE_LINES = 2;
                 align-self: stretch;
                 flex: 1 1 auto;
                 min-width: 0;
-                overflow: hidden;
+                overflow: var(--item-box-overflow, hidden);
             }
 
             .who {
@@ -177,14 +177,16 @@ const NOTICE_LINES = 2;
             }
 
             /* Whole lines of what the other lines leave (descLines), with
-               an ellipsis on the last: never half a line. */
+               an ellipsis on the last: never half a line. A host whose
+               box scrolls (the dungeon menu's sheet) shows it whole, through
+               --item-box-overflow, --item-box-clamp and --item-box-desc-max. */
             .desc {
                 display: -webkit-box;
                 flex: none;
                 -webkit-box-orient: vertical;
-                -webkit-line-clamp: var(--item-box-desc-lines, 1);
-                line-clamp: var(--item-box-desc-lines, 1);
-                max-height: calc(var(--item-box-desc-lines, 1) * 1lh);
+                -webkit-line-clamp: var(--item-box-clamp, var(--item-box-desc-lines, 1));
+                line-clamp: var(--item-box-clamp, var(--item-box-desc-lines, 1));
+                max-height: var(--item-box-desc-max, calc(var(--item-box-desc-lines, 1) * 1lh));
                 overflow: hidden;
             }
 

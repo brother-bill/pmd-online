@@ -23,6 +23,7 @@ import {
     LibGamepadService,
     LibGamepadButton,
     LibKeyActivation,
+    isActivationKey,
 } from '@singularity/ngx-ui';
 import type { LibGameMenuOption, LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import {
@@ -398,16 +399,18 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <!-- In place over the canvas, or the bag's pages on a phone held
-             upright: a sheet in the free screen under the strip
-             (PmdBandSheetDirective), as the town Bag is. In place it showed
-             one item a page (owner 2026-12-22). -->
-        <ng-template [appPmdBandSheet]="bagSheet()">
-        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [class.sheet]="bagSheet()" [class.bag-sheet]="bagSheet()">
-            @if (bagSheet()) {
-            <!-- The deck's B is under the sheet, so it carries its own way back. -->
+        <!-- In place over the canvas, or on a phone held upright a sheet in
+             the free screen under the picture (PmdBandSheetDirective), as
+             the town menu is. In place the bag showed one item a page (owner
+             2026-12-22), and the actions page was taller than the picture
+             and lost its first and last rows (2026-12-25). -->
+        <ng-template [appPmdBandSheet]="sheet()">
+        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [class.sheet]="sheet()" [class.bag-sheet]="bagSheet()" [class.hinted]="menuState() === 'ally-moves'">
+            @if (sheet()) {
+            <!-- The deck's B is under the sheet, so it carries its own way
+                 out: Back, or Close on the actions page. -->
             <button type="button" libGameBtn variant="secondary" class="sheet-dismiss" (click)="goBack()">
-                {{ t('story.hub_menu.back') }}
+                {{ t(menuState() === 'main' ? 'story.hub_menu.close' : 'story.hub_menu.back') }}
             </button>
             }
             @if (menuState() === 'items' || menuState() === 'throw') {
@@ -696,15 +699,34 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             /* The sheet's rows are a finger's 44 real px, at its 16px type. */
             .ground-menu.sheet {
                 --pmd-ground-row-h: 44px;
+                /* The title keeps clear of Back / Close and no more, so a
+                   long one takes as few lines as it can. */
+                --sheet-title-end: calc(40px + 2.6em);
                 --lib-game-menu-font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
-            /* A long page (the eight quick slots) scrolls its rows, never
-               the description out of sight. */
-            .ground-menu.sheet .ground-rows {
+            /* A page taller than the band goes up over the deck's L / START
+               / R row, and no further: the picture stays in sight. The bag's
+               pages have a box of their own (pmd-menu-panel.scss). */
+            .ground-menu.sheet:not(.bag-sheet) {
+                max-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78));
+            }
+
+            /* A page longer still (the largest text size, the eight quick
+               slots) scrolls its rows, never the title, the way back or the
+               description out of sight. */
+            .ground-menu.sheet :is(.ground-rows, .reorder-rows) {
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow-y: auto;
+                /* A label that wraps there needs its lines apart: 0.8 for the
+                   game font still leaves a one-line row at 44px, and the
+                   Japanese face fills its em. */
+                --lib-game-menu-item-line-height: 0.8;
+            }
+
+            .ground-menu.sheet:lang(ja) .ground-rows {
+                --lib-game-menu-item-line-height: 1.1;
             }
 
             /* The bag's title strip: the slot count and Sort together at the
@@ -723,6 +745,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 --move-reorder-touch-target: calc(44px / var(--ui-scale, 1));
                 padding: 0 8px;
             }
+
+            /* In the sheet: real px, at its rows' type. */
+            .ground-menu.sheet .reorder-rows {
+                --move-reorder-font-size: calc(16px * var(--ui-font-scale, 1));
+                --move-reorder-touch-target: 44px;
+                --move-reorder-name-wrap: normal;
+            }
+
             /* The bag window owns a definite design-space box so its
                pageSize="auto" list can measure available rows rather than
                measuring its own content. */
@@ -794,6 +824,43 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 flex: 1 1 auto;
                 min-width: 0;
                 --move-row-block-size: calc(var(--pmd-ground-row-line) * 1em);
+            }
+
+            /* A move row's PP and state word are 0.86 of its type, which has
+               to come out at the sheet's 14px floor (the town menu's rule). */
+            .ground-menu.sheet .move-entry {
+                font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
+                /* At a large text size the name, the marks and the columns do
+                   not fit one line: they take two, and the row grows. */
+                --move-row-block-size: auto;
+                --move-row-wrap: wrap;
+            }
+
+            /* The description keeps its height, so the rows never move under
+               a thumb, and scrolls what it has no room for: the move box
+               and the item box show their lines whole there. */
+            .ground-menu.sheet .menu-info {
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                --move-box-white-space: normal;
+                --move-box-stats-wrap: wrap;
+                --move-box-clamp: none;
+                --move-box-text-max: none;
+                --item-box-overflow: visible;
+                --item-box-clamp: none;
+                --item-box-desc-max: none;
+            }
+
+            /* A title too long for its line at a large text size: the purse,
+               or the bag's count and Sort, go under it. */
+            .ground-menu.sheet .menu-title.counted {
+                flex-wrap: wrap;
+                row-gap: 4px;
+            }
+
+            /* A partner's Moves page: the switch's own line takes two. */
+            .ground-menu.sheet.hinted .menu-info.move-box {
+                height: calc((var(--move-box-lines, 5) + 1) * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
             }
 
             /* Sticky pile (doc 30 §1.4). The dim is the SECOND signal — the
@@ -907,9 +974,14 @@ export class DungeonGroundMenuComponent {
 
     protected readonly menuState = signal<MenuState>('closed');
     protected readonly selectedIndex = signal(0);
-    private readonly portraitTouch = inject(TouchDeviceService).isPortraitTouch;
-    /** The bag's pages, the item's own submenus with them, are a sheet on a phone held upright. */
-    protected readonly bagSheet = computed(() => this.portraitTouch() && BAG_PAGES.has(this.menuState()));
+    /**
+     * A phone held upright: every page is a sheet under the picture. The
+     * screen's own shape and pointer decide it (`TOUCH_PORTRAIT_QUERY`),
+     * never the input used last, so a key press does not move the menu.
+     */
+    protected readonly sheet = inject(TouchDeviceService).isPortraitTouch;
+    /** The bag's pages, the item's own submenus with them: the sheet whose list fills a box of its own. */
+    protected readonly bagSheet = computed(() => this.sheet() && BAG_PAGES.has(this.menuState()));
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
     /**
@@ -2496,6 +2568,9 @@ export class DungeonGroundMenuComponent {
         // alone (crossAxisNav off).
         if (this.rowListOwns(event)) return;
         if (this.menuState() === 'reorder-moves' && this.reorderListOwns(event)) return;
+        // Enter and Space on the sheet's own Back / Close press that button,
+        // not the row under the cursor.
+        if (isActivationKey(event) && event.target instanceof Element && event.target.closest('.sheet-dismiss')) return;
 
         // The page keys come from the binding the bag's page cue is labelled
         // from (DIALOG_PAGE_*), so a remap cannot make the cue lie. Left

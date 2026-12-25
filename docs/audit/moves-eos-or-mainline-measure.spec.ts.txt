@@ -1,0 +1,299 @@
+import { vi } from 'vitest';
+
+// EventBus wraps a Phaser emitter and the real bundle cannot boot under jsdom.
+vi.mock('phaser', async () => (await import('./phaser.mock')).phaserModuleMock());
+
+/*
+ * The measurement behind docs/audit/moves-eos-or-mainline.md (2026-12-25).
+ * Not a test and not part of any suite: it lives in docs/audit as text.
+ *
+ * Every number is the shipped CombatResolver over a real TurnEngine and a
+ * real StatusEngine, N seeded uses a cell. It is one file for three trees:
+ *
+ *   ARMS=today     on main
+ *   ARMS=mainline  on main            (the main series' rule, laid over main)
+ *   ARMS=eos       on each PR's branch (the moves that branch changes)
+ *   ARMS=picks     on each PR's branch (the changes the report asks for)
+ *   ARMS=pairs     on all three (real species, MOVES_LEVELS=10,20,31)
+ *
+ *   cp docs/audit/moves-eos-or-mainline-measure.spec.ts.txt src/testing/zz-moves-measure.spec.ts
+ *   ARMS=today MOVES_N=1000 MOVES_OUT=/tmp/today.json \
+ *     pnpm run test:dir src/testing/zz-moves-measure.spec.ts
+ *   (again with ARMS=mainline: a run of its own, a move's row is read once)
+ *   rm src/testing/zz-moves-measure.spec.ts
+ */
+import { writeFileSync } from 'node:fs';
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { it } from 'vitest';
+import { BALANCE } from '../app/shared/config/balance.config';
+import { PMD_MOVE_OVERRIDES } from '../app/shared/lib/pokemon-data/pmd-move-overrides';
+import { EOS_TRAPS } from '../app/shared/lib/pokemon-data/move-rules/trapping';
+import { resetGameplayRng, setGameplayRng } from '../app/shared/lib/util/rng';
+import type { StatusType } from '../app/shared/types/status';
+import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
+import { CombatResolver } from '../app/features/dungeon/lib/turn-system/combat-resolver';
+import { EntityGrid } from '../app/features/dungeon/lib/turn-system/entity-grid';
+import { createEntityStats } from '../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, EntityAction } from '../app/features/dungeon/lib/turn-system/entity-types';
+import type { StatusEngine } from '../app/features/dungeon/lib/turn-system/status-engine';
+import { TurnEngine } from '../app/features/dungeon/lib/turn-system/turn-engine';
+
+const ARMS = (process.env['ARMS'] ?? 'today').split(',');
+const N = Number(process.env['MOVES_N'] ?? 1000);
+const LEVELS = (process.env['MOVES_LEVELS'] ?? '10,20,40').split(',').map(Number);
+const OUT = process.env['MOVES_OUT'] ?? '/tmp/moves.json';
+/** Room for every hit to land in full; the share is of the target's own max HP. */
+const DEEP = 1_000_000;
+
+type Side = 'player' | 'foe';
+
+/**
+ * Manaphy against Manaphy: 100 in every stat, pure Water, so no move here gets STAB and every type
+ * but Ice hits it neutrally (the report reads Rollout for Ice Ball: the same rule, power and accuracy). An ability that reads no hit.
+ */
+const BODY = 'Manaphy';
+function body(id: string, x: number, side: Side, level: number, species = BODY): DungeonEntity {
+    const stats = createEntityStats(species, level);
+    if (species === BODY) {
+        stats.ability = 'Run Away';
+        delete stats.secondAbility;
+    }
+    return {
+        id, pokemonId: '0000', speciesName: species, position: { x, y: 5 }, direction: side === 'foe' ? 'left' : 'right',
+        stats, moves: ['Tackle'], statuses: [], heldItem: null, isPlayer: side === 'player', isAlly: false,
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }), executeAction: () => Promise.resolve(), destroy: () => undefined,
+        ...({ lockInput: () => undefined } as object),
+    };
+}
+
+function floor(leader: DungeonEntity, foes: DungeonEntity[]) {
+    const state = new DungeonStateManager();
+    const grid = new EntityGrid();
+    grid.add(leader);
+    for (const foe of foes) grid.add(foe);
+    const store = new Proxy({
+        inventory: () => [], getWeather: () => null, weather: () => null, turnNumber: () => 1, floorNumber: () => 1,
+        floorConditions: () => [], clientBoxes: () => [], addToInventory: () => true, dropRandomItem: () => null,
+    } as Record<string, unknown>, { get: (known, key) => (key in known ? known[key as string] : () => undefined) });
+    const engine = new TurnEngine(store as never, grid, { getTileAt: (x: number, y: number) => (x >= 0 && y >= 0 && x < 20 && y < 20 ? { type: 2 } : null) } as never, leader as never, state);
+    engine.setEnemies(foes as never);
+    return engine;
+}
+
+interface Duel { user: DungeonEntity; foe: DungeonEntity; other?: DungeonEntity; engine: TurnEngine; status: StatusEngine }
+
+function duel(level: number, more: { other?: boolean; deep?: boolean } = {}): Duel {
+    const user = body('player', 5, 'player', level);
+    const foe = body('enemy-0', 6, 'foe', level);
+    const other = more.other ? body('enemy-1', 9, 'foe', level) : undefined;
+    if (more.deep !== false) for (const b of [user, foe, other]) if (b) b.stats.hp = DEEP;
+    const engine = floor(user, other ? [foe, other] : [foe]);
+    return { user, foe, other, engine, status: (engine as unknown as { statusEngine: StatusEngine }).statusEngine };
+}
+
+const lay = (b: DungeonEntity, type: StatusType) => { b.statuses = [...(b.statuses ?? []), { type, turnsLeft: 9, data: {} }]; };
+
+function strike(d: Duel, moveName: string | undefined, by: DungeonEntity = d.user, extra: Partial<EntityAction> = {}): boolean {
+    return CombatResolver.resolve(by, { type: 'attack', moveName, direction: by.direction, ...extra }, d.engine).some(r => r.hit);
+}
+
+/** HP the foe side lost while `run` ran. */
+function lost(d: Duel, run: () => void): number {
+    const bodies = [d.foe, d.other].filter(b => b !== undefined);
+    const before = bodies.reduce((s, b) => s + b.stats.hp, 0);
+    run();
+    return before - bodies.reduce((s, b) => s + b.stats.hp, 0);
+}
+
+/** Every squeeze of a hold the foe stays beside, until it ends; `turns` counts them. */
+function squeeze(d: Duel): { damage: number; turns: number } {
+    let damage = 0, turns = 0;
+    while ((d.foe.statuses ?? []).some(s => ['immobilized', 'wrapped'].includes(s.type)) && turns < 20) {
+        damage += d.status.tick(d.foe, undefined, d.engine as never).damage;
+        turns++;
+    }
+    return { damage, turns };
+}
+
+type Cell = (level: number) => { damage: number; note?: number; actionTurns?: number; ko?: boolean; maxHp?: number };
+const plain = (move: string, ready: (d: Duel) => void = () => undefined, extra: Partial<EntityAction> = {}, more = {}): Cell => level => {
+    const d = duel(level, more);
+    ready(d);
+    return { damage: lost(d, () => void strike(d, move, d.user, extra)) };
+};
+/** A two-turn move: the charge, then the release. */
+const charged = (move: string, ready: (d: Duel) => void = () => undefined): Cell => level => {
+    const d = duel(level);
+    ready(d);
+    return { damage: lost(d, () => { strike(d, move); strike(d, move, d.user, { chargedRelease: true }); }), actionTurns: 2 };
+};
+/** The user uses the move, then the foe swings at it (the regular attack) each turn until the state ends or one falls. Real HP. */
+const stance = (move: string, state: StatusType): Cell => level => {
+    const d = duel(level, { deep: false });
+    let turns = 0;
+    const damage = lost(d, () => {
+        strike(d, move);
+        while ((d.user.statuses ?? []).some(s => s.type === state) && d.foe.stats.hp > 0 && d.user.stats.hp > 0 && turns < 30) {
+            strike(d, undefined, d.foe);
+            if (d.user.stats.hp > 0) d.status.tick(d.user, undefined, d.engine as never);
+            turns++;
+        }
+    });
+    return { damage: Math.min(damage, d.foe.stats.maxHp), note: turns };
+};
+const wrap = (move: string): Cell => level => {
+    const d = duel(level);
+    let held = { damage: 0, turns: 0 };
+    const hit = lost(d, () => void strike(d, move));
+    held = squeeze(d);
+    return { damage: hit + held.damage, note: held.turns };
+};
+/** The main series' Rollout: one use locks the user in for five turns, doubling, over at a miss. */
+const lock = (move: string): Cell => level => {
+    const d = duel(level);
+    let turns = 0;
+    const damage = lost(d, () => {
+        for (let n = 0; n < 5; n++) {
+            turns++;
+            if (!strike(d, move, d.user, { damageScale: 2 ** n })) break;
+        }
+    });
+    return { damage, actionTurns: turns };
+};
+const emptied = (n: number) => (d: Duel) => {
+    d.user.moves = ['Last Resort', 'Tackle', 'Growl', 'Pound'];
+    const empty = ['Tackle', 'Growl', 'Pound'].slice(0, n);
+    (d.engine as unknown as { movePpFraction: (b: DungeonEntity, m: string) => number }).movePpFraction = (_b, m) => (empty.includes(m) ? 0 : 1);
+};
+const holding = (d: Duel) => void (d.foe.heldItem = 'oran_berry');
+
+/** A real pair at one level, real abilities: `wild` strikes the leader, or the leader strikes it. */
+const pair = (leader: string, wild: string, by: 'leader' | 'wild', move: string | undefined): Cell => level => {
+    const user = body('player', 5, 'player', level, leader);
+    const foe = body('enemy-0', 6, 'foe', level, wild);
+    const target = by === 'leader' ? foe : user;
+    const max = target.stats.maxHp;
+    target.stats.hp = DEEP;
+    const engine = floor(user, [foe]);
+    CombatResolver.resolve(by === 'leader' ? user : foe, { type: 'attack', moveName: move, direction: by === 'leader' ? 'right' : 'left' }, engine);
+    const damage = DEEP - target.stats.hp;
+    return { damage, ko: damage >= max, maxHp: max };
+};
+const pairs = (...rows: [string, string, 'leader' | 'wild', (string | undefined)[]][]): Record<string, Cell> =>
+    Object.fromEntries(rows.flatMap(([a, b, by, moves]) => moves.map(m => [`${by === 'leader' ? `${a} on wild ${b}` : `wild ${b} on ${a}`} | ${m ?? 'regular attack'}`, pair(a, b, by, m)])));
+
+const PLAIN = ['Strength', 'Knock Off', 'Vital Throw', 'False Swipe', 'Facade', 'Wake-Up Slap', 'Smelling Salts', 'Last Resort', 'Thief', 'Covet', 'Bug Bite', 'Pluck', 'Rapid Spin', 'Feint', 'Rollout', 'Ice Ball', 'Dream Eater', 'Snore'];
+
+const CELLS: Record<string, Record<string, Cell>> = {
+    today: {
+        ...Object.fromEntries(PLAIN.map(m => [m, plain(m)])),
+        'regular attack': level => { const d = duel(level); return { damage: lost(d, () => void strike(d, undefined)) }; },
+        Tackle: plain('Tackle'), 'Rock Slide': plain('Rock Slide'), Slash: plain('Slash'),
+        Rage: plain('Rage'), Pursuit: plain('Pursuit'), Wrap: wrap('Wrap'),
+        'Wrap | hit only': plain('Wrap'),
+        'Skull Bash': charged('Skull Bash'), 'Shadow Force': charged('Shadow Force'),
+        'Dream Eater | asleep': plain('Dream Eater', d => lay(d.foe, 'sleep')),
+        'Facade | burned': plain('Facade', d => lay(d.user, 'burn')), 'Facade | poisoned': plain('Facade', d => lay(d.user, 'poison')),
+        'Wake-Up Slap | asleep': plain('Wake-Up Slap', d => lay(d.foe, 'sleep')),
+        'Smelling Salts | paralyzed': plain('Smelling Salts', d => lay(d.foe, 'paralysis')),
+        'Knock Off | item': plain('Knock Off', holding),
+        'Feint | protected': plain('Feint', d => lay(d.foe, 'protect')),
+        'Shadow Force | protected': charged('Shadow Force', d => lay(d.foe, 'protect')),
+    },
+    eos: {
+        ...Object.fromEntries(PLAIN.map(m => [m, plain(m)])),
+        'Skull Bash': charged('Skull Bash'), 'Shadow Force': charged('Shadow Force'),
+        Rage: plain('Rage'), 'Rage | stance': stance('Rage', 'enraged' as StatusType),
+        Pursuit: plain('Pursuit'), 'Pursuit | stance': stance('Pursuit', 'counter'),
+        Wrap: wrap('Wrap'), 'Wrap | hit only': plain('Wrap'),
+        // Rage's worth: the user's next regular attack, after the foe has hit it n times.
+        ...Object.fromEntries([1, 3, 5].map(n => [`Rage | regular attack after ${n} hits taken`, (level: number) => {
+            const d = duel(level);
+            strike(d, 'Rage');
+            for (let i = 0; i < n; i++) strike(d, undefined, d.foe);
+            return { damage: lost(d, () => void strike(d, undefined)), note: d.user.stats.statStages.atk - 10 };
+        }])),
+        'Strength | second foe': plain('Strength', undefined, {}, { other: true }),
+        'Vital Throw | second foe, one hit taken': level => {
+            const d = duel(level, { other: true });
+            return { damage: lost(d, () => { strike(d, 'Vital Throw'); strike(d, undefined, d.foe); }) };
+        },
+        'Dream Eater | asleep': plain('Dream Eater', d => lay(d.foe, 'sleep')),
+        'Facade | burned': plain('Facade', d => lay(d.user, 'burn')), 'Facade | poisoned': plain('Facade', d => lay(d.user, 'poison')),
+        'Wake-Up Slap | asleep': plain('Wake-Up Slap', d => lay(d.foe, 'sleep')),
+        'Smelling Salts | paralyzed': plain('Smelling Salts', d => lay(d.foe, 'paralysis')),
+        'Snore | asleep': plain('Snore', d => lay(d.user, 'sleep')),
+        'Last Resort | none empty': plain('Last Resort', emptied(0)), 'Last Resort | one empty': plain('Last Resort', emptied(1)),
+        'Last Resort | two empty': plain('Last Resort', emptied(2)), 'Last Resort | three empty': plain('Last Resort', emptied(3)),
+        'Knock Off | item': plain('Knock Off', holding),
+        'Feint | protected': plain('Feint', d => lay(d.foe, 'protect')),
+        'Shadow Force | protected': charged('Shadow Force', d => lay(d.foe, 'protect')),
+    },
+    // Real pairs (run on every tree): MOVES_LEVELS=10 for the wild rows, 20 and 31 for Machop's line.
+    pairs: pairs(
+        ['Charmander', 'Omanyte', 'wild', ['Rollout', undefined]], ['Squirtle', 'Omanyte', 'wild', ['Rollout', undefined]],
+        ['Pikachu', 'Phanpy', 'wild', ['Rollout', undefined]], ['Phanpy', 'Pidgey', 'leader', ['Rollout', 'Tackle']],
+        ['Machop', 'Ekans', 'leader', ['Knock Off', 'Low Sweep', undefined]],
+        ['Machoke', 'Ekans', 'leader', ['Strength', 'Vital Throw', 'Knock Off', 'Low Sweep', undefined]],
+    ),
+    // The report's changes, laid over a PR's branch (`pickRows`).
+    picks: {
+        Rollout: plain('Rollout'), 'Knock Off': plain('Knock Off'), 'Knock Off | item': plain('Knock Off', holding),
+        'Knock Off | item on the floor after': level => {
+            const d = duel(level);
+            holding(d);
+            strike(d, 'Knock Off');
+            const lying = (d.engine as unknown as { dungeonState: DungeonStateManager }).dungeonState.getItemLocations().length;
+            return { damage: 0, note: d.foe.heldItem === null && lying === 1 ? 1 : 0 };
+        },
+        Strength: plain('Strength'), Wrap: wrap('Wrap'),
+        ...pairs(['Charmander', 'Omanyte', 'wild', ['Rollout']], ['Phanpy', 'Pidgey', 'leader', ['Rollout']]),
+    },
+    // The main series' rule where it is neither today's hit nor the PR's.
+    mainline: {
+        Rage: plain('Rage'), Pursuit: plain('Pursuit'), 'Pursuit | leaving': plain('Pursuit', undefined, { damageScale: 2 }),
+        Rollout: lock('Rollout'), 'Ice Ball': lock('Ice Ball'), Wrap: wrap('Wrap'),
+        'Knock Off': plain('Knock Off'), 'Knock Off | item': plain('Knock Off', holding, { damageScale: 1.5 }),
+        // Generation 6 on: the burn's cut does not touch a Facade.
+        'Facade | burned': plain('Facade', undefined, { damageScale: 2 }),
+    },
+};
+
+/** Main's rows for Rage, Pursuit and Wrap, as the main series has them. Read when a move is adapted, so set before the first use. */
+function mainlineRows(): void {
+    const rows = PMD_MOVE_OVERRIDES as Record<string, Record<string, unknown>>;
+    for (const id of ['rage', 'pursuit']) rows[id] = { ...rows[id], range: 'front-1', target: 'enemy', pmdAccuracy: 100 };
+    (EOS_TRAPS as Record<string, unknown>)['wrap'] = { kind: 'bind', chance: 1, turns: [4, 5] };
+    (BALANCE as { bindMaxHpFraction: number }).bindMaxHpFraction = 1 / 8;
+}
+
+/** The report's picks: Rollout's strikes at half power, Knock Off's hit back beside its item effect. */
+function pickRows(): void {
+    const rows = PMD_MOVE_OVERRIDES as Record<string, Record<string, unknown>>;
+    rows['rollout'] = { ...rows['rollout'], pmdPower: 15 };
+    rows['knockoff'] = { particleKey: 'Knock_Off' };
+}
+
+it('measures', () => {
+    const rows: object[] = [];
+    for (const arm of ARMS) {
+        if (arm === 'mainline') mainlineRows();
+        if (arm === 'picks') pickRows();
+        for (const [cell, run] of Object.entries(CELLS[arm])) for (const level of LEVELS) {
+            let maxHp = createEntityStats(BODY, level).maxHp;
+            let damage = 0, ko = 0, note = 0, turns = 0, zero = 0; const all: number[] = [];
+            for (let seed = 1; seed <= N; seed++) {
+                setGameplayRng(mulberry32(seed * 7919 + level));
+                const r = run(level);
+                damage += r.damage; note += r.note ?? 0; turns += r.actionTurns ?? 1; if (r.damage === 0) zero++;
+                if (r.ko) ko++;
+                maxHp = r.maxHp ?? maxHp;
+                all.push(r.damage);
+            }
+            all.sort((a, b) => a - b);
+            rows.push({ arm, cell, level, n: N, mean: +(damage / N).toFixed(2), pct: +((100 * damage) / N / maxHp).toFixed(1), median: all[N >> 1], turns: +(turns / N).toFixed(2), perTurnPct: +((100 * damage) / turns / maxHp).toFixed(1), zeroPct: +((100 * zero) / N).toFixed(1), koPct: +((100 * ko) / N).toFixed(1), note: +(note / N).toFixed(2), maxHp });
+        }
+    }
+    resetGameplayRng();
+    writeFileSync(OUT, JSON.stringify(rows, null, 1));
+}, 600_000);

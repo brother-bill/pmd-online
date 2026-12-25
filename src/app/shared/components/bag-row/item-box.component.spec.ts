@@ -195,6 +195,6 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         const styles = readFileSync(join(APP_ROOT, 'src/app/shared/components/bag-row/item-box.component.ts'), 'utf8');
         expect(styles).toMatch(/\n\s*\.line\s*\{[^}]*white-space:\s*nowrap/);
         expect(styles).toMatch(/\.notice\s*\{[^}]*-webkit-line-clamp:\s*2/);
-        expect(styles).toMatch(/\.desc\s*\{[^}]*-webkit-line-clamp:\s*var\(--item-box-desc-lines, 1\)/);
+        expect(styles).toMatch(/\.desc\s*\{[^}]*-webkit-line-clamp:\s*var\(--item-box-clamp, var\(--item-box-desc-lines, 1\)\)/);
     });
 });

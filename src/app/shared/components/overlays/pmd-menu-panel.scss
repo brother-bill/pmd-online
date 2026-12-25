@@ -72,7 +72,7 @@
 
 /* The panel as a SHEET in the band under a portrait phone's canvas
    (PmdBandSheetDirective puts it in the CDK overlay container; the hub menu
-   is the one that asks today). That is SCREEN space, a canvas sibling's
+   and the dungeon's ground menu). That is SCREEN space, a canvas sibling's
    context: no transform magnifies it, so --ui-font-scale is set here to the
    magnification itself (ui-scale.config.ts: font scale x geometric scale ==
    --ui-magnification, and the geometric scale is 1), and every
@@ -213,7 +213,7 @@
     box-sizing: border-box;
     min-height: 52px;
     align-items: center;
-    padding-right: calc(24px + 5em);
+    padding-right: var(--sheet-title-end, calc(24px + 5em));
 }
 
 .sheet-dismiss {
