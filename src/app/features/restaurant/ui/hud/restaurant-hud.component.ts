@@ -304,6 +304,7 @@ import type { HudText } from './restaurant-hud.model';
                 --cafe-wood: #a87038;
                 --cafe-wood-dark: #583818;
                 --cafe-red: #a83830;
+                --cafe-red-dark: #782828;
                 --cafe-red-light: #d85848;
                 --cafe-brass: #e8b030;
                 --cafe-green: #308848;
@@ -416,10 +417,11 @@ import type { HudText } from './restaurant-hud.model';
                 justify-content: center;
                 padding: 0 36px;
                 line-height: 1;
-                background: var(--cafe-red-light);
+                /* The palette's mid red: cream on its light one was 3.38:1. */
+                background: var(--cafe-red);
                 color: var(--cafe-cream);
                 border-top: 4px solid var(--cafe-ink);
-                border-bottom: 8px solid var(--cafe-red);
+                border-bottom: 8px solid var(--cafe-red-dark);
                 box-shadow: 0 4px 0 var(--cafe-ink);
                 clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 50%, 100% 100%, 0 100%, 20px 50%);
                 font-size: calc(18px * var(--ui-font-scale, 1));
@@ -647,12 +649,12 @@ import type { HudText } from './restaurant-hud.model';
             /* hud_banner_last_orders, drawn in CSS so the words can be translated. */
             .banner {
                 padding: 4px 24px;
-                background: var(--cafe-red-light);
+                background: var(--cafe-red);
                 color: var(--cafe-cream);
                 border: 4px solid var(--cafe-ink);
                 box-shadow:
                     inset 0 0 0 4px var(--cafe-brass),
-                    inset 0 0 0 8px var(--cafe-red);
+                    inset 0 0 0 8px var(--cafe-red-dark);
                 font-size: calc(20px * var(--ui-font-scale, 1));
             }
             .banner.watching {

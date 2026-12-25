@@ -416,6 +416,14 @@ export interface ItemDef {
     category: ItemCategoryId;
     /** CDN item/{texture}.png — must pass scripts/audit-item-assets.ts. */
     texture: string;
+    /**
+     * The item's own picture (`item/<name>.None.png`), drawn ahead of
+     * `texture` in `itemIconChain`, so the bag and the floor show `texture`
+     * until the file is on the CDN, and whenever it fails to load. Written
+     * in full, for `scripts/assets/asset-refs.ts`. A lookalike's is
+     * `lookalike.icon`.
+     */
+    icon?: string;
     buyPrice: number;
     sellPrice: number;
     effect: ItemEffect;
@@ -1584,7 +1592,9 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // NOT throwable — a permanent reward should be a choice about who
         // eats it, made in the bag, not a thing that lands on whoever is
         // standing in the way.
-        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
+        // Its rose picture (owner, 2026-12-24) goes ahead of the blue seed it
+        // shared with the Heal Seed (docs/art/orders/2026-12-04-berry-seed-icons.md).
+        def({ id: 'life_seed', name: 'Life Seed', category: 'seed', texture: 'Seed_Blue.None', icon: 'item/Seed_Life.None.png', buyPrice: 2500, sellPrice: 700, effect: { kind: 'permanent-stat', stat: 'maxHp', amount: BALANCE.lifeSeedMaxHp }, shopWeight: 1, floorLoot: true, stackable: true }),
         // Golden Seed: the Joy Seed's rare big brother — five levels at once,
         // and the deepest-floor find in the pool.
         def({ id: 'golden_seed', name: 'Golden Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 5000, sellPrice: 1200, effect: { kind: 'level-change', delta: BALANCE.goldenSeedLevels }, shopWeight: 1, floorLoot: true, stackable: true }),

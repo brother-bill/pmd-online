@@ -441,13 +441,17 @@
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
+            },
+            "favorites": {
+                "name": "Favorites"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
+            "filtered": "No place here has a request. Turn \"Has requests\" off to see them all.",
+            "favorites": "No favorites yet. Press the star beside a dungeon to keep it here."
         },
         "row": {
             "cleared": "Cleared",
@@ -463,7 +467,8 @@
             "required": "Required",
             "optional": "Side trip",
             "story_floors": "Story: {{story}} of {{total}} floors",
-            "story_floors_hidden": "Story: {{story}} floors"
+            "story_floors_hidden": "Story: {{story}} floors",
+            "favorite": "Favorite: {{place}}"
         },
         "detail": {
             "label": "About this place",
@@ -516,7 +521,8 @@
                 "requests_count_one": "1 request",
                 "requests_count_many": "{{count}} requests",
                 "requests_taken": "{{taken}} of {{max}} taken overall"
-            }
+            },
+            "kind": "Kind of place"
         },
         "footer": {
             "setting_out": "Setting out",
@@ -5402,7 +5408,12 @@
                 "footer-boss": "boss recruit",
                 "town_look": "Town look: how you and other players see you in town. Dungeons use your leader.",
                 "forme": "Forme",
-                "copies": "Copies"
+                "copies": "Copies",
+                "gender": "Gender: {{gender}}",
+                "gender-male": "Male",
+                "gender-female": "Female",
+                "gender-none": "None",
+                "gender-unrecorded": "Not recorded"
             },
             "rank": {
                 "card": "{{rank}} Rank",
@@ -10607,6 +10618,9 @@
                 "wide-open": "The defender is Wide Open (it used Glaive Rush)",
                 "grounded": "The defender is grounded (Smack Down hit it)"
             },
+            "moveTypes": {
+                "title": "Moves by type"
+            },
             "boardDepth": {
                 "reach": "A daily job can point at any floor of its dungeon from {{first}} down to the last one before the boss. About {{percent}}% of them point into the deeper half.",
                 "unlock": "Dungeons grow longer along the main quest, so the more of them you have opened, the deeper the jobs you can finish. The deepest go down to {{deepest}}. Your team rank does not change the board: every player sees the same jobs.",
@@ -10692,6 +10706,52 @@
                     "many": "{{count}} topics match.",
                     "more": "{{count}} topics match. Showing the first {{shown}}: add a word to narrow it."
                 }
+            },
+            "moveList": {
+                "loading": "Loading the move list…",
+                "load-failed": "The move list could not load. Check your connection and reload the page.",
+                "caption": "Moves, by name",
+                "filter": {
+                    "name": "Name",
+                    "any-type": "Any type",
+                    "any-range": "Any range",
+                    "any-category": "Any category",
+                    "learned-by": "Learned by",
+                    "any-pokemon": "Any Pokémon",
+                    "how": "How it learns it",
+                    "any-way": "Any way"
+                },
+                "how": {
+                    "level": "By level",
+                    "tm": "TM",
+                    "egg": "Egg move"
+                },
+                "status": {
+                    "all": "{{count}} moves.",
+                    "some": "Moves that match: {{count}} of {{total}}.",
+                    "shown": "Showing the first {{shown}}.",
+                    "none": "No moves match."
+                },
+                "clear": "Clear the filters",
+                "more": "Show more moves",
+                "withheld": "Withheld",
+                "power": {
+                    "varies": "Varies",
+                    "fixed": "Fixed",
+                    "ko": "KO"
+                },
+                "learners": {
+                    "title": "How to get it",
+                    "loading": "Checking who learns what…",
+                    "failed": "The list of who learns what could not load.",
+                    "none": "No Pokémon learns it here.",
+                    "level": "By level: {{count}} Pokémon",
+                    "tm": "By TM: {{count}} Pokémon",
+                    "egg": "As an egg move: {{count}} Pokémon",
+                    "at-level": "Level {{level}}",
+                    "on-evolving": "On evolving"
+                },
+                "link": "Link to this move"
             }
         },
         "restaurant": {
@@ -11009,7 +11069,6 @@
                 "propose": "Propose",
                 "start": "Start",
                 "leave": "Leave the table",
-                "close": "Close",
                 "problem": {
                     "layout": "Pick a layout.",
                     "palette": "Pick where the customers come from.",
@@ -13262,7 +13321,7 @@
                 "blue": "Blue"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Lv {{level}}",
+                "hint": "Press a Pokémon to see its moves.",
                 "types": "Type: {{types}}",
                 "opponent": "Opponent",
                 "army": "Your army",
@@ -13640,6 +13699,10 @@
                     "starter": "Pick your starter",
                     "recruit": "Pick your next Pokémon"
                 },
+                "fit": {
+                    "strong": "Strong against {{foes}}",
+                    "weak": "Weak to {{foes}}"
+                },
                 "pickCount": "Pick {{count}}",
                 "picked": "Picked {{picked}} of {{limit}}",
                 "busy": "One moment…",
@@ -13682,7 +13745,7 @@
             },
             "start": {
                 "title": "The army run",
-                "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
+                "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. For one pick a run, you may bring one of your own Pokémon instead. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
                 "marowak": "Marowak taps the sand with a bone club: \"First time in my arena? Ask, and I'll show you how it all works.\"",
                 "howTo": "How does this work?",
                 "go": "Pay {{fee}} P and enter",
@@ -18625,7 +18688,11 @@
                     "about": "Cleared the weekly raid in ten different weeks."
                 }
             },
-            "guild": "Guild: {{guild}}"
+            "guild": "Guild: {{guild}}",
+            "visit-home": {
+                "label": "Visit home",
+                "name": "Visit {{name}}'s home"
+            }
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -19160,6 +19227,9 @@
                 "rank": "Rank points: +{{points}}.",
                 "practice": "Practice watch: no pay. Today's paid watch is already done."
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{player}}'s {{species}}"
         },
         "guild_roll": {
             "title": "Guild Roll",

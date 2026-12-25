@@ -79,6 +79,11 @@ thead { background: #223247; }
 summary { cursor: pointer; padding: 0.75rem 0; min-height: 44px; }
 .sources { font-size: 0.85rem; overflow-wrap: anywhere; }
 .links a { display: inline-block; padding-block: 0.35rem; }
+// A section's row of links to its full lists (`WikiSection.keyedLinks`).
+.keyed-links p { margin-bottom: 0; }
+.keyed-links ul { display: flex; flex-wrap: wrap; gap: 0 0.25rem; max-width: 75ch; margin-inline: -0.5rem; padding: 0; list-style: none; }
+.keyed-links li + li { margin: 0; }
+.keyed-links a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 0.5rem; }
 // How floors are generated: five columns. Below their width the table
 // scrolls sideways in its region (which takes focus) rather than squeeze a
 // column to a letter a line, and it breaks between words only.

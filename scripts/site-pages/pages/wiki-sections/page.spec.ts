@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { cpSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -14,11 +14,10 @@ import {
     FLOOR_GENERATION_TEXT,
     floorGenerationBands,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
-import { buildSite } from '../../core/build.ts';
+import { builtSite } from '../../core/built-site.ts';
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
-import { APP_ROOT, PAGES_DIR, SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
-import { fixtureBuild } from '../../core/spec-fixtures.ts';
+import { SITE_ORIGIN, spaLinkTargets } from '../../core/site.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { OPEN_MOVES_PATH } from '../open-moves/page.ts';
 import { PATCH_NOTES_PATH } from '../patch-notes/page.ts';
@@ -154,7 +153,8 @@ test('a section with a list has it first, after links to every topic, whose head
     // Old links end in these: a new part of the page may not take one, and a retitled topic breaks one.
     const kept = ['withheld-moves', 'range', 'move-ranks', 'pp-and-sealed-moves', 'recoil-weather-heals-and-growth'];
     assert.deepEqual([...main.querySelectorAll('h2')].map(h2 => h2.id), [...kept, 'discussion-and-patch-notes']);
-    assert.deepEqual([...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2'), [], 'nothing else on the page takes an id');
+    const others = [...main.querySelectorAll('[id]')].filter(node => node.localName !== 'h2');
+    assert.deepEqual(others.map(node => node.id), ['move-learner-names', 'move-filter-count'], 'nothing else on the page takes an id but the filters’ two');
     const links = [...main.querySelectorAll('.site-lede + p a')];
     assert.deepEqual(links.map(a => [a.getAttribute('href'), text(a)]), kept.map((id, i) => [`#${id}`, topics[i].title]));
     const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & 4) !== 0;
@@ -342,10 +342,7 @@ test('every page ends by sending the reader to the Discord #feedback forum and t
 });
 
 test('the build writes every section, lists each in sitemap.xml, and its check passes', async () => {
-    const outDir = fixtureBuild();
-    // The credits link the attribution records the real build copies from public/.
-    cpSync(join(APP_ROOT, 'public/asset-attribution'), join(outDir, 'asset-attribution'), { recursive: true });
-    const result = await buildSite({ outDir, pagesDir: PAGES_DIR, sitemapSeed: null });
+    const { outDir, result } = await builtSite();
     assert.deepEqual(result.problems, []);
     for (const section of WIKI_SECTIONS) {
         assert.ok(result.written.includes(`/wiki/${section.id}/index.html`), section.id);

@@ -1,4 +1,4 @@
-import type { AccessoryFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit, PlayerCard } from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../../core/services/database/database.service';
 import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { portraitLooksOf, type PortraitLooks } from '../../../../shared/lib/portraits/species-portrait';
@@ -74,6 +74,13 @@ export interface PlayerCardTarget {
      * save.
      */
     own?: PlayerCardOwn;
+    /**
+     * Set on a guildmate's card opened over the Pokémon standing in for them
+     * in the hall's Guild corner (doc 102 §4 idea 1): their card as "my
+     * guild" answered it. They are not on this map, so there is no peer id
+     * to act on; what the card offers goes by this account.
+     */
+    guildmate?: Readonly<PlayerCard>;
 }
 
 /** Whose card it is, when it is the player's own. */
@@ -149,6 +156,32 @@ export function ownCardTargetOf(
         },
         figure: null,
         own: { rosterId: leader.rosterId, origin: leader.origin ?? null, ...(leader.nickname ? { nickname: leader.nickname } : {}) },
+    };
+}
+
+/**
+ * A guildmate's card, from the Guild's roster (`PlayerCardTarget.guildmate`),
+ * under the pseudonym the Guild Roll lists them by. Their Pokémon is its
+ * plain form: the roster names a species and nothing it wears.
+ */
+export function guildmateCardTargetOf(player: Readonly<PlayerCard> & { readonly leaderSpecies: string }): PlayerCardTarget {
+    return {
+        peerId: `guildmate:${player.userId}`,
+        worldPeerId: null,
+        partyMate: false,
+        presence: {
+            name: player.alias,
+            species: player.leaderSpecies,
+            shiny: false,
+            accessories: [],
+            fit: {},
+            badge: '',
+            rankTier: player.rankTier,
+            level: null,
+            helper: false,
+        },
+        figure: null,
+        guildmate: player,
     };
 }
 

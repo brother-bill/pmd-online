@@ -29,6 +29,13 @@
  * Spaces and hyphens in a row's name do not count: `uturn` and
  * `flame thrower` are exactly U-turn and Flamethrower. The start of a name
  * typed that way (`firepu` for Fire Punch) is a match too, listed last.
+ *
+ * A page about one such thing (`byName`: a move's own page) is found by its
+ * h1 exactly as a row is by its name, its description standing in for the
+ * page a row is on (`flamethrower fire`), and is listed where a row would be:
+ * `fire` lists Fire moves before Fire Punch. The words every such page has in
+ * its title and headings ("who learns it") rank as its description does, or
+ * a search for one of them would bury the page about it under hundreds.
  */
 
 /** One page of the index (`SearchEntry` in `core/search-index.ts`). */
@@ -40,6 +47,7 @@ export interface SearchPage {
     headings: [id: string, text: string][];
     text: string;
     rows?: [id: string, name: string][];
+    byName?: true;
 }
 
 /** The most results listed; the status line still counts them all. */
@@ -100,6 +108,8 @@ interface Folded {
     description: string;
     text: string;
     rows: FoldedRow[];
+    /** For a page found by its h1 as a row is: that name, and its description without it. */
+    self: { name: FoldedRow; about: string } | null;
 }
 
 /** A row's name, and the name run together from each of its words on (`Fire Punch`: `firepunch`, `punch`). */
@@ -109,6 +119,10 @@ interface FoldedRow {
 }
 
 const folded = new WeakMap<SearchPage, Folded>();
+
+function foldName(name: string): FoldedRow {
+    return { name: fold(name), joined: words(name).map((_, i, all) => all.slice(i).join('')) };
+}
 
 function foldPage(page: SearchPage): Folded {
     let entry = folded.get(page);
@@ -120,10 +134,8 @@ function foldPage(page: SearchPage): Folded {
             headings: page.headings.map(([, text]) => fold(text)),
             description: fold(page.description),
             text: fold(page.text),
-            rows: (page.rows ?? []).map(([, name]) => ({
-                name: fold(name),
-                joined: words(name).map((_, i, all) => all.slice(i).join('')),
-            })),
+            rows: (page.rows ?? []).map(([, name]) => foldName(name)),
+            self: page.byName ? { name: foldName(page.h1), about: fold(page.description).replaceAll(fold(page.h1), ' ') } : null,
         };
         folded.set(page, entry);
     }
@@ -133,18 +145,18 @@ function foldPage(page: SearchPage): Folded {
 /**
  * How a row answers the query, or null when it does not: whether its name
  * is what was typed, spaces and hyphens aside, and its rank (0 the name has
- * it all, 1 the name and its page's h1 do, 4 only the start of the name run
- * together does).
+ * it all, 1 the name and `about`, its page's h1, do, 4 only the start of the
+ * name run together does).
  */
-function matchRow(row: FoldedRow, h1: string, typed: string[]): { rank: number; exact: boolean; inName: number } | null {
+function matchRow(row: FoldedRow, about: string, typed: string[]): { rank: number; exact: boolean; inName: number } | null {
     const [whole] = row.joined;
     const terms = [...new Set(typed)];
     const inName = terms.filter(term => hasTerm(row.name, term)).length;
     if (whole === typed.join('')) return { rank: 0, exact: true, inName };
     if (inName === terms.length) return { rank: 0, exact: false, inName };
-    // The words the page's h1 does not already account for: `uturn` of `uturn move`.
-    const own = typed.filter(term => !hasTerm(h1, term)).join('');
-    if (whole === own || (inName > 0 && terms.every(term => hasTerm(row.name, term) || hasTerm(h1, term)))) return { rank: 1, exact: false, inName };
+    // The words `about` does not already account for: `uturn` of `uturn move`.
+    const own = typed.filter(term => !hasTerm(about, term)).join('');
+    if (whole === own || (inName > 0 && terms.every(term => hasTerm(row.name, term) || hasTerm(about, term)))) return { rank: 1, exact: false, inName };
     const starts = (text: string) => text !== '' && row.joined.some(joined => joined.startsWith(text));
     return starts(typed.join('')) || starts(own) ? { rank: 4, exact: false, inName } : null;
 }
@@ -152,6 +164,8 @@ function matchRow(row: FoldedRow, h1: string, typed: string[]): { rank: number; 
 /** What a result sorts by within its rank, beside its name. */
 interface Ranked extends SearchResult {
     name: string;
+    /** A row, or a page found as one is: listed after the pages of its rank. */
+    named: boolean;
     exact: boolean;
     inH1: boolean;
     inTitle: number;
@@ -179,11 +193,30 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
                 row: text,
                 rank: match.rank,
                 name: text,
+                named: true,
                 exact: match.exact,
                 inH1: match.rank === 0,
                 inTitle: match.inName,
             });
         });
+        if (f.self) {
+            const match = matchRow(f.self.name, f.self.about, typedWords);
+            const rank = Math.min(match?.rank ?? Infinity, all(`${f.title} \n ${f.description}`) ? 2 : all(f.text) ? 3 : Infinity);
+            if (rank === Infinity) continue;
+            results.push({
+                page,
+                href: page.path,
+                heading: null,
+                row: null,
+                rank,
+                name: page.h1,
+                named: true,
+                exact: match?.exact ?? false,
+                inH1: rank === 0,
+                inTitle: match?.inName ?? 0,
+            });
+            continue;
+        }
         let rank: number;
         let heading = -1;
         if (all(f.title)) rank = 0;
@@ -200,6 +233,7 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
             row: null,
             rank,
             name: page.h1 || page.title,
+            named: false,
             exact: isExact(f.h1),
             inH1: all(f.h1),
             inTitle: terms.filter(term => hasTerm(f.title, term)).length,
@@ -209,7 +243,7 @@ export function search(pages: readonly SearchPage[], query: string): SearchResul
         (a, b) =>
             a.rank - b.rank ||
             Number(b.exact) - Number(a.exact) ||
-            Number(a.row !== null) - Number(b.row !== null) ||
+            Number(a.named) - Number(b.named) ||
             Number(b.inH1) - Number(a.inH1) ||
             b.inTitle - a.inTitle ||
             a.name.length - b.name.length ||

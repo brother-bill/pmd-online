@@ -24,8 +24,11 @@
  *   move the reason the in-game wiki gives (`blockedReason`, the buckets of
  *   its `BLOCKED_MOVES` table).
  *
- * The site search lists every row by the move's name and opens it here
- * (`searchRows`).
+ * A move with a page of its own (`pages/move/`: every move a Pokémon learns
+ * here) has its name linked there, and its search result is that page. The
+ * row stays, so an old link to it still lands. Any other move's "In the game"
+ * cell says why it has no page (`withheldReason`, `unlearnedText`), and the
+ * site search opens its row here (`searchRows`).
  *
  * A species page's level-up list ("Moves it learns", `pages/pokemon/`) links
  * here through `moveHref`.
@@ -42,12 +45,14 @@ import {
     RANGE_MEANINGS,
     RULE_POWER,
     typeMoves,
+    unlearnedText,
     type MoveFacts,
 } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
+import { speciesSlug } from '../dungeons/wiki-data.ts';
 
 /** The `moves` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/moves/';
@@ -85,6 +90,26 @@ export function moveHref(move: Pick<MoveFacts, 'id' | 'type'>): string {
     return `${typePath(move.type)}#${move.id}`;
 }
 
+/**
+ * A move's own page (`pages/move/`), its words hyphenated as a species' are:
+ * `/wiki/move/u-turn/`. Not under `/wiki/moves/`, where `psychic/` is the
+ * type's page. Only a move somebody learns has one: ask {@link movePage}.
+ */
+export function movePath(move: Pick<MoveFacts, 'name'>): SitePath {
+    return `/wiki/move/${speciesSlug(move.name)}/`;
+}
+
+/** The path of a move's own page, or undefined for a move without one. */
+export function movePage(move: Pick<MoveFacts, 'name'>, site: SiteContext): SitePath | undefined {
+    return site.page(movePath(move))?.path;
+}
+
+/** Why a move has no page of its own, or null when it has one. */
+export function noPageText(move: MoveFacts, site: SiteContext): string | null {
+    if (movePage(move, site)) return null;
+    return move.implemented ? unlearnedText(move) : inGameText(move);
+}
+
 // ─── Pages ───
 
 /** The `<title>` of a type's page. */
@@ -100,16 +125,17 @@ function typeDescription(type: string, moves: readonly MoveFacts[]): string {
     return `All ${moves.length} ${type}-type moves in PMD Online, the free Pokémon Mystery Dungeon fan game: power, accuracy, PP, range and whether each one works.`;
 }
 
-function row(move: MoveFacts): Html {
+function row(move: MoveFacts, site: SiteContext): Html {
+    const unlearned = move.implemented && noPageText(move, site);
     return html`<tr id="${move.id}">
-<th scope="row">${move.name}</th>
+<th scope="row">${site.link(movePath(move), move.name)}</th>
 <td>${move.category}</td>
 <td>${move.power}</td>
 <td>${move.accuracy}</td>
 <td>${move.pp}</td>
 <td>${rangeLabel(move.range)}</td>
 <td>${move.description ?? NO_DESCRIPTION}</td>
-<td>${inGameText(move)}</td>
+<td>${inGameText(move)}${unlearned && html`. ${unlearned}.`}</td>
 </tr>
 `;
 }
@@ -151,7 +177,7 @@ function body(type: TypeName, site: SiteContext): Html {
 <caption>${type} moves in PMD Online</caption>
 <thead><tr><th scope="col">Move</th><th scope="col">Category</th><th scope="col">Power</th><th scope="col">Accuracy</th><th scope="col">PP</th><th scope="col">Range</th><th scope="col">What it does</th><th scope="col">In the game</th></tr></thead>
 <tbody>
-${moves.map(row)}</tbody>
+${moves.map(move => row(move, site))}</tbody>
 </table>
 ${rangeLegend(moves)}${typeNav(type, site)}`;
 }
@@ -172,7 +198,7 @@ export function pages(): SitePage[] {
             jsonLd: site => [
                 itemListNode(
                     `${type} moves in PMD Online`,
-                    moves.map(move => ({ name: move.name, url: `${site.url(path)}#${move.id}`, ...(move.description ? { description: move.description } : {}) })),
+                    moves.map(move => ({ name: move.name, url: site.url(movePage(move, site) ?? `${path}#${move.id}`), ...(move.description ? { description: move.description } : {}) })),
                 ),
             ],
         };

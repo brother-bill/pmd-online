@@ -67,15 +67,21 @@ test('a page that asks for its rows has the name of each table row with an id, f
 <table><caption>Moves</caption><thead><tr><th scope="col">Move</th><th scope="col">Power</th></tr></thead>
 <tbody><tr id="uturn"><th scope="row">U-turn</th><td>70</td></tr>
 <tr id="kingsshield"><th scope="row">King’s <em>Shield</em> &amp; more</th><td>—</td></tr>
+<tr id="surf"><th scope="row"><a href="/wiki/move/surf/">Surf</a></th><td>90</td></tr>
 <tr><th scope="row">No id</th><td>1</td></tr>
 <tr id="no-name"><td>No heading cell</td></tr></tbody></table>`,
     });
     assert.deepEqual(searchEntry(page.path, rendered(page), { rows: true }).rows, [
         ['uturn', 'U-turn'],
         ['kingsshield', 'King’s Shield & more'],
-    ]);
+    ], 'a row whose name opens a page of its own is left to that page');
     assert.equal('rows' in searchEntry(page.path, rendered(page)), false);
     assert.equal('rows' in searchEntry('/wiki/x/', rendered(), { rows: true }), false, 'no named row, no field');
+});
+
+test('a page found by its name is marked, and no other page carries the mark', () => {
+    assert.equal(searchEntry('/wiki/move/surf/', rendered(), { byName: true }).byName, true);
+    assert.equal('byName' in searchEntry('/wiki/x/', rendered()), false);
 });
 
 test('the header, breadcrumbs and footer are not the body: only <main> after the h1 is', () => {

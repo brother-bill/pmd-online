@@ -47,6 +47,24 @@ export function resolveDungeonHudPrefs(chosen: Partial<DungeonHudPrefs>, phone: 
     return { ...defaultDungeonHudPrefs(phone), ...chosen };
 }
 
+/** The folds a HUD short of room keeps for itself (`PhoneLayoutService.snug`, #7763). */
+export type SnugHudFolds = Pick<DungeonHudPrefs, 'partyCards' | 'log' | 'requests'>;
+
+/**
+ * What a HUD short of room starts from: every panel that folds is folded. The
+ * player opens what they want, and that choice is the snug HUD's own, so
+ * neither size of text changes what the other shows.
+ */
+export const SNUG_HUD_FOLDS: SnugHudFolds = { partyCards: 'collapsed', log: 'collapsed', requests: 'collapsed' };
+
+export const isSnugHudFold = (panel: HudFoldPanel): panel is keyof SnugHudFolds => panel in SNUG_HUD_FOLDS;
+
+/** The snug folds of a stored blob, by the rule of `parseDungeonHudPrefs`. */
+export function parseSnugHudFolds(raw: unknown): Partial<SnugHudFolds> {
+    const { partyCards, log, requests } = parseDungeonHudPrefs(raw);
+    return { ...(partyCards && { partyCards }), ...(log && { log }), ...(requests && { requests }) };
+}
+
 /** The next minimap size in the small → large → hidden cycle. */
 export function nextMinimapSize(size: MinimapSize): MinimapSize {
     return MINIMAP_SIZES[(MINIMAP_SIZES.indexOf(size) + 1) % MINIMAP_SIZES.length];

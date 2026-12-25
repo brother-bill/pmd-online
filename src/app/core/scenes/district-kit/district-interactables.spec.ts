@@ -248,6 +248,17 @@ describe('runInteractable', () => {
         expect(open.calls).toContain('say:story.test.a');
     });
 
+    it('a card row opens whose card the map says, and nothing on a map that has none or while input is held', async () => {
+        const registry = new InteractableRegistry();
+        registry.add(row('mate', { x: 0, y: 0 }, { kind: 'card' }));
+        const openCard = vi.fn(() => true);
+        expect(await runInteractable(registry, 'npc:test-map:mate', host({ openCard }).subject)).toBe(true);
+        expect(openCard).toHaveBeenCalledWith('npc:test-map:mate');
+        expect(await runInteractable(registry, 'npc:test-map:mate', host().subject)).toBe(false);
+        expect(await runInteractable(registry, 'npc:test-map:mate', host({ openCard, blocked: () => true }).subject)).toBe(false);
+        expect(openCard).toHaveBeenCalledOnce();
+    });
+
     it('talks: holds the scene busy, faces the leader, then turns back', async () => {
         const registry = new InteractableRegistry();
         registry.add(row('chatot', { x: 0, y: 0 }));

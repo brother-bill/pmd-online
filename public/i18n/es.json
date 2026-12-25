@@ -3559,7 +3559,12 @@
                 "footer-boss": "reclutado tras vencerlo como jefe",
                 "town_look": "Aspecto en el pueblo: así te ven tú y los demás jugadores en el pueblo. En las mazmorras va tu líder.",
                 "forme": "Forma",
-                "copies": "Ejemplares"
+                "copies": "Ejemplares",
+                "gender": "Género: {{gender}}",
+                "gender-male": "Macho",
+                "gender-female": "Hembra",
+                "gender-none": "Ninguno",
+                "gender-unrecorded": "No consta"
             },
             "rank": {
                 "card": "Rango {{rank}}",
@@ -8754,6 +8759,9 @@
                 "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
+            "moveTypes": {
+                "title": "Movimientos por tipo"
+            },
             "boardDepth": {
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
                 "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
@@ -8839,6 +8847,52 @@
                     "many": "{{count}} temas coinciden.",
                     "more": "{{count}} temas coinciden. Se muestran los primeros {{shown}}: añade una palabra para afinar."
                 }
+            },
+            "moveList": {
+                "loading": "Cargando la lista de movimientos…",
+                "load-failed": "No se pudo cargar la lista de movimientos. Comprueba tu conexión y vuelve a cargar la página.",
+                "caption": "Movimientos, por nombre",
+                "filter": {
+                    "name": "Nombre",
+                    "any-type": "Cualquier tipo",
+                    "any-range": "Cualquier alcance",
+                    "any-category": "Cualquier categoría",
+                    "learned-by": "Lo aprende",
+                    "any-pokemon": "Cualquier Pokémon",
+                    "how": "Cómo lo aprende",
+                    "any-way": "De cualquier forma"
+                },
+                "how": {
+                    "level": "Por nivel",
+                    "tm": "MT",
+                    "egg": "Movimiento huevo"
+                },
+                "status": {
+                    "all": "{{count}} movimientos.",
+                    "some": "Movimientos que coinciden: {{count}} de {{total}}.",
+                    "shown": "Se muestran los primeros {{shown}}.",
+                    "none": "Ningún movimiento coincide."
+                },
+                "clear": "Quitar los filtros",
+                "more": "Mostrar más movimientos",
+                "withheld": "No disponible",
+                "power": {
+                    "varies": "Varía",
+                    "fixed": "Fija",
+                    "ko": "KO"
+                },
+                "learners": {
+                    "title": "Cómo conseguirlo",
+                    "loading": "Comprobando quién aprende qué…",
+                    "failed": "No se pudo cargar la lista de quién aprende qué.",
+                    "none": "Ningún Pokémon lo aprende aquí.",
+                    "level": "Por nivel: {{count}} Pokémon",
+                    "tm": "Con MT: {{count}} Pokémon",
+                    "egg": "Como movimiento huevo: {{count}} Pokémon",
+                    "at-level": "Nivel {{level}}",
+                    "on-evolving": "Al evolucionar"
+                },
+                "link": "Enlace a este movimiento"
             }
         },
         "restaurant": {
@@ -9156,7 +9210,6 @@
                 "propose": "Proponer",
                 "start": "Empezar",
                 "leave": "Dejar la mesa",
-                "close": "Cerrar",
                 "problem": {
                     "layout": "Elige una distribución.",
                     "palette": "Elige de dónde vienen los clientes.",
@@ -11383,7 +11436,7 @@
                 "blue": "Azul"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Nv {{level}}",
+                "hint": "Pulsa un Pokémon para ver sus movimientos.",
                 "types": "Tipo: {{types}}",
                 "opponent": "Rival",
                 "army": "Tu ejército",
@@ -11761,6 +11814,10 @@
                     "starter": "Elige tu Pokémon inicial",
                     "recruit": "Elige tu próximo Pokémon"
                 },
+                "fit": {
+                    "strong": "Fuerte contra {{foes}}",
+                    "weak": "Débil contra {{foes}}"
+                },
                 "pickCount": "Elige {{count}}",
                 "picked": "Elegidos {{picked}} de {{limit}}",
                 "busy": "Un momento…",
@@ -11803,7 +11860,7 @@
             },
             "start": {
                 "title": "La campaña del ejército",
-                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. En una de las elecciones de cada campaña puedes traer uno de tus Pokémon en su lugar. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
                 "marowak": "Marowak golpea la arena con su hueso: «¿Primera vez en mi arena? Pregunta y te enseño cómo funciona todo.»",
                 "howTo": "¿Cómo funciona esto?",
                 "go": "Pagar {{fee}} P y entrar",
@@ -17667,7 +17724,11 @@
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
                 }
             },
-            "guild": "Gremio: {{guild}}"
+            "guild": "Gremio: {{guild}}",
+            "visit-home": {
+                "label": "Visitar su casa",
+                "name": "Visitar la casa de {{name}}"
+            }
         },
         "tradeSummary": {
             "empty": {
@@ -17802,6 +17863,9 @@
                 "rank": "Puntos de rango: +{{points}}.",
                 "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
             }
+        },
+        "guild-corner": {
+            "stand-in": "{{species}} de {{player}}"
         },
         "guild_roll": {
             "title": "Registro de Gremios",
@@ -22037,13 +22101,17 @@
             "story": {
                 "detail_done": "La historia hasta ahora",
                 "name": "Historia"
+            },
+            "favorites": {
+                "name": "Favoritos"
             }
         },
         "empty": {
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
-            "story": "Todavía no hay ningún acto de la historia abierto."
+            "story": "Todavía no hay ningún acto de la historia abierto.",
+            "favorites": "Aún no hay favoritos. Pulsa la estrella junto a una mazmorra para tenerla aquí."
         },
         "detail": {
             "kicker": {
@@ -22096,7 +22164,8 @@
                 "requests_count_one": "1 encargo",
                 "requests_count_many": "{{count}} encargos",
                 "requests_taken": "{{taken}} de {{max}} aceptados en total"
-            }
+            },
+            "kind": "Tipo de lugar"
         },
         "regions": {
             "visit": "Visitar {{region}}",
@@ -22274,7 +22343,8 @@
             "story_floors_hidden": "Historia: {{story}} pisos",
             "taken": "{{count}} aceptado(s)",
             "requests_one": "1 encargo: {{parts}}",
-            "requests_many": "{{count}} encargos: {{parts}}"
+            "requests_many": "{{count}} encargos: {{parts}}",
+            "favorite": "Favorito: {{place}}"
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",
