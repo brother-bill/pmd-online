@@ -7344,17 +7344,18 @@ export const BALANCE = {
 
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
-         * The switch, off until the launch ticket: while it is off nothing is
-         * earned, granted or written (`ColosseumRenownService`).
+         * The launch switch, on since 2026-12-25. Off again, nothing is
+         * earned, granted or written (`ColosseumRenownService`), and the two
+         * worn pieces leave the wardrobe.
          */
-        renownOpen: false as boolean,
+        renownOpen: true as boolean,
         /** Renown for winning each bout, the Final last. A perfect run is 25. */
         renownPerBout: [1, 2, 3, 4, 5, 10],
         /**
          * The Renown each look opens at. After launch a step may go down but
          * never up: raising one closes a look somebody already has.
          */
-        renownSteps: { flags: 10, sash: 40, fans: 100, laurel: 250 },
+        renownSteps: { flags: 10, medal: 40, fans: 100, laurel: 250 },
     },
 
     /**
