@@ -30,8 +30,9 @@
  * cell says why it has no page (`withheldReason`, `unlearnedText`), and the
  * site search opens its row here (`searchRows`).
  *
- * A species page's level-up list ("Moves it learns", `pages/pokemon/`) links
- * here through `moveHref`.
+ * Every other page names a move with `moveLink`: a species page's moves
+ * (`pages/pokemon/`), a TM's (`pages/items/`) and the list on `/wiki/moves/`
+ * open the move's own page, or its row here when it has none.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
@@ -102,6 +103,11 @@ export function movePath(move: Pick<MoveFacts, 'name'>): SitePath {
 /** The path of a move's own page, or undefined for a move without one. */
 export function movePage(move: Pick<MoveFacts, 'name'>, site: SiteContext): SitePath | undefined {
     return site.page(movePath(move))?.path;
+}
+
+/** A move's name, linked to its own page, or to its row on its type's page when it has none. */
+export function moveLink(move: Pick<MoveFacts, 'id' | 'name' | 'type'>, site: SiteContext): Html {
+    return site.link(movePage(move, site) ?? moveHref(move), move.name);
 }
 
 /** Why a move has no page of its own, or null when it has one. */
