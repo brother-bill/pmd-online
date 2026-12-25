@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { UI_SCALE_PREF_MAX } from '@pmd-app/shared/config/ui-scale.config';
 import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
+import { expect, test } from '../helpers/fixtures';
 import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
 
 /**
@@ -75,10 +75,11 @@ async function expectPageFits(page: Page, name: string, allAtOnce = false): Prom
 }
 
 test('upright, every page of the dungeon menu is a sheet under the picture with each row in the window', async ({ page }) => {
-    test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
     await openApp(page);
-    await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Charmander'));
+    test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
     await playFromMenu(page);
+    // After the starter, so that Pikachu is the partner and not the leader.
+    await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     await enterDungeon(page, 'tiny-woods', { seed: 2211 });
     await page.evaluate(() => {
         for (const id of ['oran_berry', 'reviver_seed', 'blast_seed', 'pecha_scarf']) (window as any).__pmdTestApi.addToRunInventory(id, 1);
@@ -121,7 +122,7 @@ test('upright, every page of the dungeon menu is a sheet under the picture with 
     await row(/^\s*Team/).tap();
     await expect(title).toContainText('Team');
     await expectPageFits(page, 'Team');
-    await row(/Charmander/).tap();
+    await row(/Pikachu/).tap();
     await expectPageFits(page, 'a teammate');
     await row(/^\s*Tactics/).tap();
     await expectPageFits(page, 'Tactics');

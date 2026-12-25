@@ -716,6 +716,14 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow-y: auto;
+                /* A label that wraps there needs its lines apart: 0.8 for the
+                   game font still leaves a one-line row at 44px, and the
+                   Japanese face fills its em. */
+                --lib-game-menu-item-line-height: 0.8;
+            }
+
+            .ground-menu.sheet:lang(ja) .ground-rows {
+                --lib-game-menu-item-line-height: 1.1;
             }
 
             /* The bag's title strip: the slot count and Sort together at the
@@ -739,6 +747,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             .ground-menu.sheet .reorder-rows {
                 --move-reorder-font-size: calc(16px * var(--ui-font-scale, 1));
                 --move-reorder-touch-target: 44px;
+                --move-reorder-name-wrap: normal;
             }
 
             /* The bag window owns a definite design-space box so its

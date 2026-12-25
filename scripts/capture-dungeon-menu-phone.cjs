@@ -10,8 +10,8 @@
  * the largest), writes `<page>-<size>-x<text>-<language>.jpg`, and prints for
  * each page where the picture ends, the sheet's box, and what is wrong: a row
  * or button off the screen or under something (rows a scroll reaches are only
- * counted), a target under 44px, text under 14px, text cut off or over other
- * text. No assertions (`e2e/tests/dungeon-menu-phone.spec.ts` has those): run
+ * counted), a target under 44px, text under 14px, text cut off, over other
+ * text or over its own next line. No assertions (`e2e/tests/dungeon-menu-phone.spec.ts` has those): run
  * it, read it and look. `page` is a pattern for the pages to visit (`01` is the
  * actions page, all that a build from before the sheet can show). About a
  * minute a language and size for all of them; run the languages side by side.
@@ -82,6 +82,8 @@ const read = page =>
             const range = document.createRange();
             range.selectNodeContents(node);
             const r = range.getBoundingClientRect();
+            const tops = [...range.getClientRects()].map(line => line.top).sort((a, b) => a - b);
+            if (tops.some((y, i) => i > 0 && y - tops[i - 1] > 1 && y - tops[i - 1] < size * 0.75)) faults.push(`lines on each other "${name(el)}"`);
             if (r.left < box.left - 0.5 || r.right > box.right + 0.5) faults.push(`text past the side "${name(el)}" ${round(r.left)}..${round(r.right)}`);
             texts.push({ el, r, what: name(el) });
         }
@@ -182,6 +184,8 @@ async function run(browser, size) {
             await shut();
             await open();
             for (const locator of rows) {
+                // A forced tap does not wait for a half-hidden row to be clear of the description.
+                await locator.evaluate(el => el.scrollIntoView({ block: 'center' }));
                 await locator.tap({ force: true });
                 await frames(page);
             }
