@@ -3907,6 +3907,37 @@ FLEET_TICKET_END
 - **The rows are text**, with no portraits, as on the seeded runs' friends
   board.
 
+#### §16.7.11 The ranking at its limits (2026-12-25)
+
+The owner asked what happens at the extremes, "a hundred bouts" for one. A
+card has 6 bouts at most (`BALANCE.colosseum.bouts`), so a hundred cannot
+happen: a result with more than 6 is refused in the save, by the server and in
+its answer. What can be large is the list, 100 friends and the player.
+
+- **The player's own row is in view as a day opens.** When the top of the list
+  does not show it, the list opens scrolled to it, in the middle. It is kept
+  in view as the dialog grows to its height and as a phone is turned, until
+  the player scrolls.
+- **On a computer** it is the table, its headings over the rows as they scroll.
+- **On a phone, and on a computer at the largest text size,** each result is a
+  block: rank and player, then the rest, with the headings of the two numbers.
+  Six columns there broke words letter by letter.
+- **No text widens it.** The columns are shares of the table's width, and
+  every cell wraps inside its own.
+- **There is no Close in the footer.** The frame's X, B and Escape close it,
+  as in the other dialogs, and the rows have the room.
+
+Measured in a browser: 100 friends on one card and on 100 different cards, the
+player's row 61st and first; the longest generated name (`Thoughtful
+Masquerain #9999`) and the longest chosen one (12 characters, Latin and
+Japanese, alone and with `#9999` after it, which is more than the game
+allows); every way a run can end, 5,400 Poké among them; at 360x640, 390x844,
+844x390 and 1280x720; text size 1 and 2; in en, es and ja. In all 72 cases no
+text left its cell, no word broke except a name of 12 wide letters, nothing
+scrolled sideways, and the player's row was in view. Arrow keys, Page Up and
+Down, Home and End, the d-pad and triggers, a finger and a wheel scroll it.
+A hundred letters put into the Bouts column left the table's width as it was.
+
 ---
 
 ## §17 Renown

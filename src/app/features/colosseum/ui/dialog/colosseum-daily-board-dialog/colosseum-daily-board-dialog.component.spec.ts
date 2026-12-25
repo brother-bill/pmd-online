@@ -1,15 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DialogRef } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { FriendBoardRow } from '@singularity/pmd-contracts';
+import { FRIEND_LIMITS, type FriendBoardRow } from '@singularity/pmd-contracts';
 import { Subject } from 'rxjs';
 import { enText } from '../../../../../../testing/en-pack';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { PMD_SCROLL_REGION_ATTR } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { onlineOnlyMark } from '../../../../../core/services/dialog/online-only';
+import { UI_DIALOG_FILL_QUERY } from '../../../../../shared/config/ui-scale.config';
 import type { AccountHold } from '../../../../../shared/lib/http/account-hold';
 import { PlayerNoticesService } from '../../../../player-notices/services/player-notices.service';
 import type { DailyDayResult } from '../../../lib/colosseum-daily';
@@ -55,11 +59,10 @@ async function render(answers: DailyBoardAnswer[], { latest = null, hold = null,
     const sendOwed = vi.fn(async () => { calls.push('send'); });
     const friendsClosed = new Subject<void>();
     const openDialog = vi.fn(() => ({ closed: friendsClosed }));
-    const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [ColosseumDailyBoardDialogComponent],
         providers: [
-            { provide: DialogRef, useValue: { close, config: {} } },
+            { provide: DialogRef, useValue: { close: vi.fn(), config: {} } },
             { provide: TranslationService, useValue: enTranslation() },
             { provide: ServerClock, useValue: { now: () => new Date('2026-12-22T17:00:00Z') } },
             { provide: PlayerNoticesService, useValue: { standing: () => ({ ban: ban ? {} : null }) } },
@@ -88,7 +91,7 @@ async function render(answers: DailyBoardAnswer[], { latest = null, hold = null,
     await settle();
     /** Each table row as its cells, a heading row as its one. */
     const table = () => [...host.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cell => cell.textContent!.trim()));
-    return { fixture, host, byId, text, table, settle, loading, calls, board, sendOwed, dailyLatest, friendsClosed, openDialog, close };
+    return { fixture, host, byId, text, table, settle, loading, calls, board, sendOwed, dailyLatest, friendsClosed, openDialog };
 }
 
 afterEach(() => {
@@ -113,8 +116,9 @@ describe('ColosseumDailyBoardDialogComponent (doc 64 §16.7.7)', () => {
         expect(d.host.querySelector('[data-board-you] th')!.getAttribute('scope')).toBe('row');
         expect([d.text('state'), d.text('standing')]).toEqual(['', '']);
         for (const id of ['own', 'names', 'retry', 'friends']) expect(d.byId(id), id).toBeNull();
-        d.byId('close')!.click();
-        expect(d.close).toHaveBeenCalled();
+        // Closing is the frame's X, so there is no footer to take the rows' room.
+        expect(d.host.querySelector('.quiet-foot')).not.toBeNull();
+        expect(d.host.querySelectorAll('[pmdDialogFooter] button')).toHaveLength(0);
     });
 
     it('puts another card under its own heading, after the player\'s', async () => {
@@ -242,5 +246,100 @@ describe('ColosseumDailyBoardDialogComponent (doc 64 §16.7.7)', () => {
 
     it('is a server feature, so a build with no server opens its notice, under its own title', () => {
         expect(enText(onlineOnlyMark(ColosseumDailyBoardDialogComponent)!.titleKey)).toBe('Friends ranking');
+    });
+});
+
+/**
+ * The extremes (owner, 2026-12-25). What only a layout engine can show, at
+ * 360x640, 390x844, 844x390 and 1280x720 in three languages and at both ends
+ * of the text size, was measured in a browser (doc 64 §16.7.11).
+ */
+describe('ColosseumDailyBoardDialogComponent, at its limits', () => {
+    const LONGEST = 'Thoughtful Masquerain #9999';
+    /** The player and as many friends as the game allows; the player's row is number `at`. */
+    const full = (at: number, code: (i: number) => string = () => 'C661') =>
+        Array.from({ length: FRIEND_LIMITS.maxFriends + 1 }, (_, i) => row({ rank: i + 1, userId: i + 1, you: i === at, alias: LONGEST, code: code(i) }));
+
+    /** A list `LIST` px tall of rows 50 px each, under headings of 40: what jsdom cannot lay out. */
+    const LIST = 300;
+    const ROW = 50;
+    const HEAD = 40;
+    function layOut(): void {
+        const list = (el: Element) => el.classList.contains('body');
+        const rect = (top: number, height: number) => ({ top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return list(this) ? LIST : 0; });
+        vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) { return list(this) ? HEAD + ROW * this.querySelectorAll('tbody tr').length : 0; });
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            if (list(this)) return rect(100, LIST);
+            if (this.tagName === 'THEAD') return rect(100, HEAD);
+            const rows = [...document.querySelectorAll('tbody tr')];
+            return rows.includes(this) ? rect(100 + HEAD + ROW * rows.indexOf(this) - document.querySelector('.body')!.scrollTop, ROW) : rect(0, 0);
+        });
+    }
+    /** The player's row against the list: [below the headings, above the foot]. */
+    const inView = (host: HTMLElement) => {
+        const you = host.querySelector('[data-board-you]')!.getBoundingClientRect();
+        return you.top >= 100 + HEAD && you.bottom <= 100 + LIST;
+    };
+    const list = (host: HTMLElement) => host.querySelector<HTMLElement>(`.body[${PMD_SCROLL_REGION_ATTR}]`)!;
+
+    it('opens on the player\'s own row wherever it is, on one card or on a hundred, and on the top when that shows it', async () => {
+        for (const [at, code] of [[60, () => 'C661'], [100, () => 'C661'], [60, (i: number) => i.toString(16).toUpperCase()]] as const) {
+            layOut();
+            const d = await render([answer(full(at, code), 100)], { latest: MINE });
+            expect(d.host.querySelectorAll('[role="row"] > .player[scope="row"]')).toHaveLength(101);
+            expect(inView(d.host), `row ${at}`).toBe(true);
+            // On a card of their own the player is first, so there is nothing to scroll past.
+            expect(list(d.host).scrollTop > 0).toBe(code(1) === code(2));
+            vi.restoreAllMocks();
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+        }
+        layOut();
+        const first = await render([answer(full(0), 100)], { latest: MINE });
+        expect(list(first.host).scrollTop).toBe(0);
+    });
+
+    it('leaves the list where the player has scrolled it, until another day is opened', async () => {
+        layOut();
+        const d = await render([answer(full(60), 100), answer(full(60), 100)], { latest: MINE });
+        list(d.host).scrollTop = 0;
+        list(d.host).dispatchEvent(new Event('scroll'));
+        d.dailyLatest.set({ ...MINE });
+        await d.settle();
+        expect(list(d.host).scrollTop).toBe(0);
+        d.byId('yesterday')!.click();
+        await d.settle();
+        expect(inView(d.host)).toBe(true);
+    });
+
+    it('draws what the server has no business sending inside the same six cells', async () => {
+        const d = await render([answer([
+            row({ you: true, alias: 'W'.repeat(300), outcomes: Array(100).fill('W') as FriendBoardRow['outcomes'], paid: Number.MAX_SAFE_INTEGER }),
+        ])], { latest: MINE });
+        const [cells] = d.table();
+        expect(cells).toHaveLength(6);
+        // Letters apart, so the cell can wrap between any two.
+        expect(cells![3]).toBe(Array(100).fill('W').join(' '));
+        expect(cells![4]).toBe('9,007,199,254,740,991');
+    });
+
+    it('holds the table to its width whatever is in it, and gives each result a block of its own where six columns have no room', async () => {
+        const scss = readFileSync(join(process.cwd(), 'src/app/features/colosseum/ui/dialog/colosseum-daily-board-dialog/colosseum-daily-board-table.scss'), 'utf8');
+        expect(scss).toMatch(/table-layout: fixed;/);
+        expect(scss).toMatch(/\.board th,\n\.board td \{[^}]*overflow-wrap: anywhere;/);
+        expect(scss).toMatch(/@container ranking \(max-width: 30em\) \{\s*@include stacked;/);
+        // `UI_DIALOG_FILL_QUERY`, where the frame scrolls the whole dialog as one.
+        expect(scss).toContain(`@media ${UI_DIALOG_FILL_QUERY} {`);
+        // A block says its numbers' headings, and the roles keep it a table when it is not drawn as one.
+        const d = await render([answer([ASH, BROCK])], { latest: MINE });
+        expect([...d.host.querySelectorAll('[data-board-you] [data-label]')].map(cell => cell.getAttribute('data-label'))).toEqual(['Bouts won', 'Poké']);
+        const roles = (selector: string) => [...d.host.querySelectorAll(selector)].map(el => el.getAttribute('role'));
+        expect(new Set(roles('table'))).toEqual(new Set(['table']));
+        expect(new Set(roles('thead, tbody'))).toEqual(new Set(['rowgroup']));
+        expect(new Set(roles('tr'))).toEqual(new Set(['row']));
+        expect(new Set(roles('thead th'))).toEqual(new Set(['columnheader']));
+        expect(new Set(roles('tbody th'))).toEqual(new Set(['rowheader']));
+        expect(new Set(roles('td'))).toEqual(new Set(['cell']));
     });
 });

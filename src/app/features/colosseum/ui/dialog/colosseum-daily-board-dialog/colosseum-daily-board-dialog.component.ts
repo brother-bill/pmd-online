@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { friendBoardKeysOpen, type FriendBoardRow } from '@singularity/pmd-contracts';
@@ -7,7 +6,7 @@ import { FRIENDS_DIALOG } from '../../../../../core/dialogs/friends.dialog';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
+import { PMD_SCROLL_REGION_ATTR, PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PlayerNoticesService } from '../../../../player-notices/services/player-notices.service';
 import type { DailyResult } from '../../../lib/colosseum-daily';
@@ -15,6 +14,9 @@ import { dailyBoardView, type DailyBoardNote } from '../../../lib/colosseum-dail
 import { ColosseumDailyBoardService, type DailyBoardAnswer } from '../../../services/colosseum-daily-board.service';
 import { ColosseumRunService } from '../../../services/colosseum-run.service';
 import { DAILY_STANDING_KEYS, colosseumT, dailyEnd, dailyLetters, dailyWords } from '../../colosseum-hud.model';
+
+/** A scroller's box, to tell a scroll from a change of layout. */
+const boxOf = (list: HTMLElement): string => `${list.clientHeight}/${list.scrollHeight}`;
 
 /** The two days the ranking shows (Q-F3), in `friendBoardKeysOpen`'s order. */
 const PERIODS = ['today', 'yesterday'] as const;
@@ -52,6 +54,13 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
  * - **An unsent result goes up first** (`sendOwed`). Where it stands is said
  *   above the table whenever it is not on it: waiting, too late, a hold, or
  *   another save's result there first.
+ * - **The player's own row is in view as a day opens** (`showOwnRow`): a
+ *   ranking can hold a hundred friends, so where the row is further down than
+ *   the list shows, the list opens scrolled to it, under column headings that
+ *   stay put.
+ * - **No text can widen the table**, and where six columns have no room (a
+ *   phone, the largest text size) each result is a block of its own
+ *   (`colosseum-daily-board-table.scss`).
  * - **An account held** reads the ranking all the same, under the reason: the
  *   hold the last send met, or the ban in its online standing.
  */
@@ -61,7 +70,7 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.colosseum.daily.board.title')" scroll="child" data-testid="colosseum-daily-board">
+        <app-pmd-dialog-frame [label]="t('story.colosseum.daily.board.title')" scroll="child" [quietFooter]="!actions()" data-testid="colosseum-daily-board">
             <h2 class="title" pmdDialogHeader>{{ t('story.colosseum.daily.board.title') }}</h2>
             <div class="days" role="group" [attr.aria-label]="t('story.colosseum.daily.board.days')">
                 <button type="button"
@@ -103,35 +112,35 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                         </ul>
                     }
                     @if (groups().length > 0) {
-                        <table class="board" data-testid="colosseum-daily-board-table">
+                        <table class="board" role="table" data-testid="colosseum-daily-board-table">
                             <caption class="sr-only">{{ dayLine() }}</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.rank') }}</th>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.player') }}</th>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.won') }}</th>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.bouts') }}</th>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.paid') }}</th>
-                                    <th scope="col">{{ t('story.colosseum.daily.board.col.end') }}</th>
+                            <thead role="rowgroup">
+                                <tr role="row">
+                                    <th scope="col" role="columnheader" class="rank">{{ t('story.colosseum.daily.board.col.rank') }}</th>
+                                    <th scope="col" role="columnheader" class="player">{{ t('story.colosseum.daily.board.col.player') }}</th>
+                                    <th scope="col" role="columnheader" class="won">{{ t('story.colosseum.daily.board.col.won') }}</th>
+                                    <th scope="col" role="columnheader" class="bouts">{{ t('story.colosseum.daily.board.col.bouts') }}</th>
+                                    <th scope="col" role="columnheader" class="paid">{{ t('story.colosseum.daily.board.col.paid') }}</th>
+                                    <th scope="col" role="columnheader" class="end">{{ t('story.colosseum.daily.board.col.end') }}</th>
                                 </tr>
                             </thead>
                             @for (group of groups(); track group.code) {
-                                <tbody [attr.data-code]="group.code">
+                                <tbody role="rowgroup" [attr.data-code]="group.code">
                                     @if (group.other) {
-                                        <tr>
-                                            <th scope="rowgroup" class="other" colspan="6">
+                                        <tr role="row" class="heading">
+                                            <th scope="rowgroup" role="rowheader" class="other" colspan="6">
                                                 {{ t('story.colosseum.daily.board.other', { code: group.code }) }}
                                             </th>
                                         </tr>
                                     }
                                     @for (row of group.rows; track row.id) {
-                                        <tr [class.you]="row.you" [attr.data-board-you]="row.you ? '' : null">
-                                            <td>{{ row.rank }}</td>
-                                            <th scope="row">{{ row.name }}</th>
-                                            <td>{{ row.won }}</td>
-                                            <td><span role="img" [attr.aria-label]="row.words">{{ row.letters }}</span></td>
-                                            <td>{{ row.paid }}</td>
-                                            <td>{{ row.end }}</td>
+                                        <tr role="row" [class.you]="row.you" [attr.data-board-you]="row.you ? '' : null">
+                                            <td role="cell" class="rank">{{ row.rank }}</td>
+                                            <th scope="row" role="rowheader" class="player">{{ row.name }}</th>
+                                            <td role="cell" class="won" [attr.data-label]="t('story.colosseum.daily.board.col.won')">{{ row.won }}</td>
+                                            <td role="cell" class="bouts"><span role="img" [attr.aria-label]="row.words">{{ row.letters }}</span></td>
+                                            <td role="cell" class="paid" [attr.data-label]="t('story.colosseum.daily.board.col.paid')">{{ row.paid }}</td>
+                                            <td role="cell" class="end">{{ row.end }}</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -150,7 +159,7 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                         {{ t('story.colosseum.daily.board.retry') }}
                     </button>
                 }
-                @if (view()?.note === 'noFriends') {
+                @if (friendless()) {
                     <button type="button"
                         libGameBtn variant="secondary"
                         data-testid="colosseum-daily-board-friends"
@@ -159,12 +168,10 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                         {{ t('story.colosseum.daily.board.friends') }}
                     </button>
                 }
-                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-daily-board-close" (click)="dialogRef.close()">
-                    {{ t('story.colosseum.daily.board.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
+    styleUrl: './colosseum-daily-board-table.scss',
     styles: [
         `
             app-pmd-dialog-frame {
@@ -208,8 +215,17 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
             /* The lines scroll with the table: pinned above it, they left it
                under one row on a 720p screen. */
             .body {
-                max-height: 400px;
+                min-height: 0;
                 overflow-y: auto;
+                overflow-wrap: anywhere;
+                /* What the rows' layout goes by: the room for them, in letters. */
+                container: ranking / inline-size;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+            }
+
+            /* A phone's screen: the frame's column is the one scroller. */
+            app-pmd-dialog-frame.pmd-frame-fill .body {
+                overflow: visible;
             }
 
             .names {
@@ -218,42 +234,6 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
             }
-
-            .board {
-                width: 100%;
-                margin: 0 0 calc(6px * var(--ui-chrome, 1));
-                border-collapse: collapse;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.4;
-            }
-
-            .board th,
-            .board td {
-                padding: 4px 6px;
-                text-align: start;
-            }
-
-            .board thead th {
-                color: rgba(255, 255, 255, 0.8);
-                border-bottom: 1px solid rgba(255, 255, 255, 0.35);
-            }
-
-            .board tbody th {
-                font-weight: normal;
-            }
-
-            .board .other {
-                padding-top: 10px;
-                border-top: 1px solid rgba(255, 255, 255, 0.35);
-                font-weight: bold;
-            }
-
-            /* The player's row: bold as well as its "(you)", never color alone. */
-            .board tr.you th,
-            .board tr.you td {
-                font-weight: bold;
-                color: var(--pmd-gold-bright, #ffd86b);
-            }
         `,
     ],
 })
@@ -261,7 +241,6 @@ export class ColosseumDailyBoardDialogComponent {
     /** A server feature: a build with no server opens its notice instead (`online-only.ts`). */
     static readonly onlineOnly = { titleKey: 'story.colosseum.daily.board.title' } as const;
 
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly board = inject(ColosseumDailyBoardService);
     private readonly clock = inject(ServerClock);
     private readonly dialogs = inject(DialogService);
@@ -275,6 +254,10 @@ export class ColosseumDailyBoardDialogComponent {
     protected readonly state = signal<DailyBoardAnswer | { readonly kind: 'loading' }>({ kind: 'loading' });
     /** Each read's number: an answer to a superseded read is dropped. */
     private reads = 0;
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly list = viewChild.required(PmdDialogScrollDirective);
+    /** Set while the list opens on the player's own row: where it was put, and the list's box then. Null once the player scrolls. */
+    private placed: { readonly top: number; readonly box: string } | null = null;
 
     /** The player's own result on the day on show, as this save has it. */
     private readonly finished = computed(() => {
@@ -291,6 +274,9 @@ export class ColosseumDailyBoardDialogComponent {
             buildCode: this.run.dailyCode(),
         });
     });
+    protected readonly friendless = computed(() => this.view()?.note === 'noFriends');
+    /** Whether the footer has a button: closing is the frame's X, so mostly it has none and the rows get its room. */
+    protected readonly actions = computed(() => this.friendless() || this.state().kind === 'unavailable');
     protected readonly names = computed(() => this.view()?.names ?? []);
 
     /** The rows in words, the player's own card first. */
@@ -334,7 +320,53 @@ export class ColosseumDailyBoardDialogComponent {
     });
 
     constructor() {
+        const place = () => {
+            if (this.placed) this.showOwnRow();
+        };
+        afterRenderEffect(() => {
+            this.groups();
+            place();
+        });
+        // The rows come in before the frame has eased to its height, and a
+        // phone can be turned: the row is kept in view until the player scrolls.
+        if (typeof ResizeObserver !== 'undefined') {
+            const resize = new ResizeObserver(place);
+            afterNextRender(() => resize.observe(this.list().element));
+            inject(DestroyRef).onDestroy(() => resize.disconnect());
+        }
+        this.host.addEventListener('scroll', event => this.scrolled(event.target as HTMLElement), { capture: true, passive: true });
         void this.load(true);
+    }
+
+    /** Scroll the list to the player's own row, unless the top of the list already shows it. */
+    private showOwnRow(): void {
+        const row = this.host.querySelector<HTMLElement>('[data-board-you]');
+        let list = row?.parentElement;
+        while (list && !(list.hasAttribute(PMD_SCROLL_REGION_ATTR) && list.scrollHeight > list.clientHeight)) list = list.parentElement;
+        if (!row || !list) return;
+        list.scrollTop = 0;
+        if (row.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom) {
+            // Twice: the zoom read here is a rounded one, and a hundred rows away that is a line's height out.
+            for (let pass = 0; pass < 2; pass++) this.centerRow(row, list);
+        }
+        this.placed = { top: list.scrollTop, box: boxOf(list) };
+    }
+
+    /** `row` in the middle of the room `list` has for it, and never with its top cut off. */
+    private centerRow(row: HTMLElement, list: HTMLElement): void {
+        const [r, l] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
+        // Rects are screen px and scrollTop the pane's own, which is zoomed.
+        const zoom = l.height / list.clientHeight || 1;
+        // What stays put over the rows: a phone's title (the frame's scroll padding), else the headings.
+        const pinned = (parseFloat(getComputedStyle(list).scrollPaddingTop) || 0) * zoom;
+        const head = this.host.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+        const top = l.top + Math.max(pinned, head);
+        list.scrollTop += Math.min((r.top + r.bottom - top - l.bottom) / 2, r.top - top) / zoom;
+    }
+
+    /** A scroll the layout did not cause is the player's, and the list is theirs from then on. */
+    private scrolled(list: HTMLElement): void {
+        if (this.placed?.box === boxOf(list) && Math.abs(list.scrollTop - this.placed.top) > 1) this.placed = null;
     }
 
     protected show(period: Period): void {
@@ -358,7 +390,9 @@ export class ColosseumDailyBoardDialogComponent {
         const key = this.keyOf(this.period());
         this.key.set(key);
         const answer = await this.board.board(key);
-        if (read === this.reads) this.state.set(answer);
+        if (read !== this.reads) return;
+        this.placed = { top: 0, box: '' };
+        this.state.set(answer);
     }
 
     /** The friends list, over the ranking, which is read again after: a friend may have been added. */

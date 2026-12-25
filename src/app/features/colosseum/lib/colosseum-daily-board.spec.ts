@@ -2,6 +2,7 @@ import {
     COLOSSEUM_DAILY_ENDS,
     COLOSSEUM_DAILY_RULES,
     ColosseumDailyResultSchema,
+    FriendBoardResponseSchema,
     colosseumDailyResultFits,
     type FriendBoardRow,
 } from '@singularity/pmd-contracts';
@@ -17,7 +18,7 @@ import {
     type ArmyRun,
     type BoutOutcome,
 } from './colosseum-army-run';
-import { dailyOutcome, type DailyDayResult, type DailyOutcome, type DailyResult } from './colosseum-daily';
+import { COLOSSEUM_DAILY_KEY, dailyOutcome, readDailyRecord, type DailyDayResult, type DailyOutcome, type DailyResult } from './colosseum-daily';
 import { dailyBoardResult, dailyBoardView, dailyStanding } from './colosseum-daily-board';
 
 /**
@@ -83,6 +84,20 @@ describe('the rules the server holds a result to (doc 64 §16.7.4)', () => {
             return !body || !ColosseumDailyResultSchema.safeParse(body).success || !colosseumDailyResultFits(body);
         });
         expect(refused).toEqual([]);
+    });
+
+    it('hold a card to its six bouts: more are refused in the save, on the way out and on the way in', () => {
+        const outcomes = Array<DailyOutcome>(100).fill('W');
+        expect(C.bouts).toBe(6);
+        for (const n of [C.bouts + 1, 100]) {
+            const result = { code: 'C661', outcomes: outcomes.slice(0, n), end: 'champion' as const, paid: 5400 };
+            const settings = { [COLOSSEUM_DAILY_KEY]: JSON.stringify({ day: { dayKey: '2026-12-22', ...result }, best: null }) };
+            expect(readDailyRecord(settings).day, `${n} in the save`).toBeNull();
+            expect(ColosseumDailyResultSchema.safeParse(result).success, `${n} sent`).toBe(false);
+            expect(colosseumDailyResultFits(result)).toBe(false);
+            const board = { board: 'colosseum-daily', key: '2026-12-22', friends: 1, rows: [{ rank: 1, userId: 1, you: false, alias: 'Misty', aliasAvatar: 'staryu', ...result }] };
+            expect(FriendBoardResponseSchema.safeParse(board).success, `${n} received`).toBe(false);
+        }
     });
 
     it('never send a card that was called off', () => {
