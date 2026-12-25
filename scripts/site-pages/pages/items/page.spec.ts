@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
@@ -247,5 +248,24 @@ test('the build writes every category page, lists each in sitemap.xml, and its c
     const contents = parseHtml(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8'));
     for (const category of PAGE_CATEGORIES) {
         assert.ok(contents.querySelector(`main a[href="${categoryPath(category)}"]`), `contents lists ${category}`);
+    }
+});
+
+test('once bag limits are on, a page with a limited item says each limit, and no page does before (doc 104 §8)', () => {
+    const headings = (doc: Document) => [...doc.querySelectorAll('main thead th')].map(text);
+    for (const [path, doc] of docs) assert.ok(!headings(doc).includes('Bag limit'), path);
+    const config = BALANCE.bagLimits as { enabled: boolean };
+    config.enabled = true;
+    try {
+        const draw = (category: PageCategory) =>
+            parseHtml(renderPage(pages().find(page => page.path === categoryPath(category))!, site, { stylesheet: '/s.css' }));
+        const seeds = draw('seed');
+        assert.equal(headings(seeds).at(-1), 'Bag limit');
+        const last = (id: string) => text([...seeds.querySelectorAll('main tbody tr')].find(row => row.id === id)?.lastElementChild);
+        assert.equal(last('reviver_seed'), '10');
+        assert.equal(last('quick_seed'), '5');
+        assert.ok(!headings(draw('held')).includes('Bag limit'), 'nothing held stacks');
+    } finally {
+        config.enabled = false;
     }
 });

@@ -49,6 +49,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { BagExtrasService } from '../../services/bag-extras.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
@@ -536,6 +537,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly bagExtras = inject(BagExtrasService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
@@ -3679,6 +3681,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // quest's outro plays first and a beat a quest records (`setsBeat`)
         // may play in this same visit.
         await this.turnInFinishedJobs(alive);
+        if (!alive()) return;
+        // The bag keeps each item's limit and the rest goes to storage (doc 104
+        // §7). Every visit: a device on an older build can sync an over-limit
+        // bag again. Before the drain, so what is owed is placed against a
+        // bag that is already right.
+        try {
+            await this.bagExtras.moveOnArrival(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/bag-extras')(error);
+        }
         if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is

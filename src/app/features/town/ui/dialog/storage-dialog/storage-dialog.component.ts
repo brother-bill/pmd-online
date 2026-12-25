@@ -31,6 +31,7 @@ import type {
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
 import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
+import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
@@ -1760,9 +1761,18 @@ export class StorageDialogComponent {
      * (doc 57 §1), and nothing else on screen says which is which: Iron
      * and Calcium looked like Apples until they cost a space apiece
      * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
+     *
+     * A bag pile with a limit of its own says that instead (doc 104 §8): the
+     * bag counts all its copies as one slot, and 99 is storage's number.
      */
     protected cellDetail(cell: StorageCell): string {
-        return [`×${cell.qty}`, ...this.cellNotes(cell), this.stackNote(cell.itemId)].join(' · ');
+        return [`×${cell.qty}`, ...this.cellNotes(cell), this.limitNote(cell) || this.stackNote(cell.itemId)].join(' · ');
+    }
+
+    /** "10 at most", or that the pile is over it, on the bag's side; '' in storage and for an item with no limit. */
+    private limitNote(cell: StorageCell): string {
+        const note = this.side() === 'bag' ? bagLimitNote(cell.itemId, cell.qty) : null;
+        return note ? this.t(note.key, note.params) : '';
     }
 
     /** "Stacks up to 99" or "Does not stack", in the player's language. */
@@ -1774,10 +1784,11 @@ export class StorageDialogComponent {
 
     /**
      * The tile's line under the name: what its count badge does not say.
-     * Empty for a plain pile, which is most of them.
+     * Empty for a plain pile in storage, which is most of them; in the bag it
+     * leads with the item's limit.
      */
     protected tileNote(cell: StorageCell): string {
-        return this.cellNotes(cell).join(' · ');
+        return [this.limitNote(cell), ...this.cellNotes(cell)].filter(Boolean).join(' · ');
     }
 
     /** The slot cost, the lock, the stuck copies and the loans, in words. */

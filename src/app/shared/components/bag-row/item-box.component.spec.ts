@@ -6,6 +6,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
+import { enInstant } from '../../../../testing/en-pack';
 import { switchablePack } from '../../../../testing/switchable-pack';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
@@ -28,9 +30,28 @@ interface BoxInputs {
     townHint?: string;
     helps?: string;
     notice?: string;
+    inBag?: number;
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+        const pack: Provider[] = [{ provide: TranslationService, useValue: { instant: enInstant } }];
+        const seeds = (inBag?: number) => render({ itemId: 'reviver_seed', name: 'Reviver Seed', inBag }, pack);
+
+        it('says the limit on the name’s line, and in other words that the pile is over it', () => {
+            const { text, lines } = seeds(10);
+            expect(text('.head .limit')).toBe('10 at most');
+            expect(lines()).toBe(ITEM_BOX_LINES);
+            expect(seeds(11).text('.head .limit.over')).toBe('Over the limit of 10');
+        });
+
+        it('says none for an item that does not stack, nor off the bag', () => {
+            expect(render({ itemId: 'power_band', name: 'Power Band', inBag: 2 }, pack).text('.limit')).toBeNull();
+            expect(seeds().text('.limit')).toBeNull();
+        });
+    });
+
     function render(inputs: BoxInputs, extra: Provider[] = []) {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -49,6 +70,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         if (inputs.townHint !== undefined) fixture.componentRef.setInput('townHint', inputs.townHint);
         if (inputs.helps !== undefined) fixture.componentRef.setInput('helps', inputs.helps);
         if (inputs.notice !== undefined) fixture.componentRef.setInput('notice', inputs.notice);
+        if (inputs.inBag !== undefined) fixture.componentRef.setInput('inBag', inputs.inBag);
         fixture.detectChanges();
         const box = fixture.nativeElement as HTMLElement;
         const text = (selector: string) => box.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
