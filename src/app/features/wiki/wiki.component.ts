@@ -7,6 +7,7 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WIKI_SECTIONS } from './wiki.content';
+import { inWikiOrder, wikiSectionGroups } from './wiki-groups';
 import { DUNGEON_MYSTERY_URL, floorGenerationView, resolveWikiText, type WikiText } from './lib/floor-generation';
 import { searchWiki } from './lib/wiki-search';
 import type { WikiArt, WikiFigure, WikiGalleryFigure } from './wiki.models';
@@ -48,7 +49,9 @@ export class WikiComponent implements OnInit {
     private readonly translation = inject(TranslationService);
     protected journalLanguage(): string { return this.translation.getCurrentLang() || 'en'; }
     protected t(key: string): string { return this.translation.instant(key, { range: DANGER_RANGE_TILES, seconds: BALANCE.coopTurnTimeoutMs / 1000 }); }
-    protected readonly sections = WIKI_SECTIONS;
+    /** The page's sections and the list of them, both in the order of the table of groups (`wiki-groups.ts`). */
+    protected readonly sections = inWikiOrder(WIKI_SECTIONS);
+    protected readonly sectionGroups = wikiSectionGroups(WIKI_SECTIONS);
     /**
      * The search field's text (`lib/wiki-search.ts`). Its results are links
      * to `/wiki#<section>`, which `followWikiLink` already scrolls to, in the
@@ -147,6 +150,7 @@ export class WikiComponent implements OnInit {
             ?? host.querySelector<HTMLElement>('#wiki-title');
         if (!target) return;
         const owner = this.scrollOwner();
+        this.measureSections();
         target.focus({ preventScroll: true });
         const padding = parseFloat(this.document.defaultView?.getComputedStyle(owner).scrollPaddingTop ?? '') || 0;
         const rendered = target.getBoundingClientRect().top - owner.getBoundingClientRect().top;
@@ -223,6 +227,54 @@ export class WikiComponent implements OnInit {
         destroyRef.onDestroy(() => observer.disconnect());
     }
 
+    /** Each section's size when the reader's place was last worked out, in layout px. */
+    private readonly sectionSizes = new Map<HTMLElement, { width: number; height: number }>();
+
+    private measureSections(): void {
+        for (const section of this.sectionSizes.keys()) {
+            this.sectionSizes.set(section, { width: section.offsetWidth, height: section.offsetHeight });
+        }
+    }
+
+    /**
+     * Keep the reader's place when a section above it grows. The move list
+     * is first on the page and draws after it, so a link followed before
+     * then ended ~1,700px above its section (measured with scroll anchoring
+     * off). A browser with scroll anchoring does this itself; Safari has
+     * long had none. A change of width is a resize, which `onResize` answers.
+     */
+    private holdPlace(sections: Iterable<HTMLElement>): void {
+        const owner = this.scrollOwner();
+        const style = this.document.defaultView?.getComputedStyle(owner) as { overflowAnchor?: string } | undefined;
+        const ownerTop = owner.getBoundingClientRect().top;
+        const scale = this.renderedScaleY(owner);
+        // Page order: a section lower down has moved by every change above it.
+        let moved = 0;
+        let grown = 0;
+        for (const section of sections) {
+            const before = this.sectionSizes.get(section);
+            const now = { width: section.offsetWidth, height: section.offsetHeight };
+            this.sectionSizes.set(section, now);
+            if (!before || before.width !== now.width || before.height === now.height) continue;
+            const change = now.height - before.height;
+            moved += change;
+            // Wholly above the screen before it changed: the reader was past it.
+            if ((section.getBoundingClientRect().bottom - ownerTop) / scale - moved <= 0) grown += change;
+        }
+        if (grown !== 0 && style?.overflowAnchor !== 'auto') owner.scrollTop += grown;
+    }
+
+    private watchSections(destroyRef: DestroyRef): void {
+        const view = this.document.defaultView;
+        if (!view?.ResizeObserver) return;
+        const observer = new view.ResizeObserver(entries => this.holdPlace(entries.map(entry => entry.target as HTMLElement)));
+        for (const section of this.element.nativeElement.querySelectorAll<HTMLElement>('main > section')) {
+            this.sectionSizes.set(section, { width: section.offsetWidth, height: section.offsetHeight });
+            observer.observe(section);
+        }
+        destroyRef.onDestroy(() => observer.disconnect());
+    }
+
     private readonly destroyRef = inject(DestroyRef);
 
     /** As the page at `/wiki` (not the Journal's), the reader's own title, description and canonical. */
@@ -253,6 +305,7 @@ export class WikiComponent implements OnInit {
         // scrollIntoView: it also scrolls hidden outer document ancestors.
         afterNextRender(() => {
             this.watchNavFit(destroyRef);
+            this.watchSections(destroyRef);
             if (this.embedded()) { this.scrollTo(this.section() || 'wiki-title'); return; }
             const id = this.document.location.hash.slice(1);
             if (id) this.scrollTo(id);

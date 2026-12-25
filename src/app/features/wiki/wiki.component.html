@@ -62,11 +62,13 @@
             @if (!embedded()) {
                 <ng-container [ngTemplateOutlet]="discussionLinks" [ngTemplateOutletContext]="{ $implicit: 'nav-discussion' }"></ng-container>
             }
-            <ul class="nav-sections">
-                @for (section of sections; track section.id) {
-                    <li><a [href]="'/wiki#' + section.id">{{ section.title }}</a></li>
-                }
-            </ul>
+            <!-- The groups and their order are the public wiki's too (wiki-groups.ts). -->
+            @for (group of sectionGroups; track group.title) {
+                <h3>{{ group.title }}</h3>
+                <ul class="nav-sections" [attr.aria-label]="group.title">
+                    <ng-container [ngTemplateOutlet]="sectionLinks" [ngTemplateOutletContext]="{ $implicit: group.links }"></ng-container>
+                </ul>
+            }
         </nav>
         <main id="wiki-content" tabindex="-1" data-lib-focus-target>
             @for (section of sections; track section.id) {
@@ -279,6 +281,17 @@
         <li><a href="/wiki#comments">{{ t('story.wiki.discord.title') }}</a></li>
         <li><a href="/wiki#patch-notes">{{ t('story.wiki.patchNotes.title') }}</a></li>
     </ul>
+</ng-template>
+
+<ng-template #sectionLinks let-links>
+    @for (link of links; track link.id) {
+        <li>
+            <a [href]="'/wiki#' + link.id">{{ link.label }}</a>
+            @if (link.under.length > 0) {
+                <ul><ng-container [ngTemplateOutlet]="sectionLinks" [ngTemplateOutletContext]="{ $implicit: link.under }"></ng-container></ul>
+            }
+        </li>
+    }
 </ng-template>
 
 <ng-template #tableBlock let-table>

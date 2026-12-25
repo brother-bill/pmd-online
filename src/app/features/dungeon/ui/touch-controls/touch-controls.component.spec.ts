@@ -116,6 +116,21 @@ describe('TouchControlsComponent floating stick', () => {
         expect(axes()).toEqual({ x: 0, y: 0 });
     });
 
+    it('keeps its press from the page, but not from a window listener: how the chat hears the player go back to walking', () => {
+        const onDocument = vi.fn();
+        const onWindow = vi.fn();
+        document.addEventListener('pointerdown', onDocument, { capture: true });
+        window.addEventListener('pointerdown', onWindow, { capture: true });
+        try {
+            pointer('pointerdown', zone, 120, 420);
+        } finally {
+            document.removeEventListener('pointerdown', onDocument, { capture: true });
+            window.removeEventListener('pointerdown', onWindow, { capture: true });
+        }
+        expect(onDocument).not.toHaveBeenCalled();
+        expect(onWindow).toHaveBeenCalledOnce();
+    });
+
     it('steers by the swipe from where the finger landed, not by where it is on the zone', () => {
         pointer('pointerdown', zone, 120, 420);
         pointer('pointermove', zone, 170, 420); // full radius right

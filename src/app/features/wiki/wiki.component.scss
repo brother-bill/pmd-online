@@ -59,7 +59,11 @@ a:hover { text-decoration-thickness: 0.15em; }
 nav { align-self: start; }
 nav.pinned { position: sticky; top: 1rem; }
 nav h2 { font-size: 1.1rem; }
+nav h3 { font-size: 1rem; margin-block: 1rem 0.25rem; }
 nav ul { list-style: none; padding: 0; }
+.nav-sections { margin-bottom: 0; }
+// The pages under another one (Exclusive items, under Items).
+.nav-sections ul { margin: 0; padding-inline-start: 1rem; }
 nav a, .game-link, .back-link, .discussion-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0.4rem; }
 .header-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; }
 .discussion-links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0; }
@@ -133,6 +137,8 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
     .layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     nav.pinned { position: static; }
     nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+    // On the line of the page they are under.
+    .nav-sections ul { display: inline-flex; padding-inline-start: 0.6rem; }
 }
 @media (forced-colors: active) {
     .note, section, footer, .nav-discussion, .figure, .diagram li, .in-short, .search, .search-field input { border-color: CanvasText; }

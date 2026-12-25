@@ -56,6 +56,7 @@ import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-g
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { provideLanternDialog } from './features/story/ui/dialog/lantern-dialog/lantern-dialog.component';
+import { provideColosseumDailyBoard } from './features/colosseum/services/colosseum-daily-board.service';
 import { provideLanternWall } from './features/story/services/lantern-wall.service';
 import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
@@ -192,6 +193,8 @@ export const appConfig: ApplicationConfig = {
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
         provideLanternWall(),
+        // So does the Daily Card's result, for the friends ranking (doc 64 §16.7).
+        provideColosseumDailyBoard(),
         // The visitor setting is sent again until the server has it (doc 22 §6.2).
         provideHomeVisitorRetry(),
         // Every dialog's container carries data-nosnippet: no search snippet
