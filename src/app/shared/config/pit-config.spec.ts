@@ -198,6 +198,12 @@ describe('the Pit\'s mini bosses (doc 103)', () => {
 });
 
 describe('the Pit\'s rest floors (doc 97 §1)', () => {
+    // On their own: these rules put them on the tens, which a mini boss takes (above)
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shippedMini = miniSwitch.enabled;
+    beforeEach(() => { miniSwitch.enabled = false; });
+    afterEach(() => { miniSwitch.enabled = shippedMini; });
+
     /** The shipped gaps with the switch on, whatever the switch says today. */
     const ON: PitRestRule = { ...BALANCE.pitRest, enabled: true };
     /** A fixed interval: the same rule with both gaps equal. */

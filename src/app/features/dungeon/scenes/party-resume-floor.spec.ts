@@ -176,9 +176,10 @@ beforeEach(() => TestBed.configureTestingModule({}));
 afterEach(() => resetGameplayRng());
 
 describe('a Pit floor whose mini boss already fell (doc 103 §6)', () => {
-    const shipped = BALANCE.pitMiniBoss.enabled;
-    beforeEach(() => { BALANCE.pitMiniBoss.enabled = true; });
-    afterEach(() => { BALANCE.pitMiniBoss.enabled = shipped; });
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shipped = miniSwitch.enabled;
+    beforeEach(() => { miniSwitch.enabled = true; });
+    afterEach(() => { miniSwitch.enabled = shipped; });
     const pit = (over: Partial<PmdRunState> = {}) => row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: 10, ...over });
 
     it('is down for everybody the resume brings, and for whoever joins later', async () => {
@@ -202,7 +203,7 @@ describe('a Pit floor whose mini boss already fell (doc 103 §6)', () => {
         for (const over of [{}, { floorNumber: 50, bossTakenFloor: 50 }, { floorNumber: 20, bossTakenFloor: 10 }]) {
             expect(await member().resume(pit(over))).not.toHaveProperty('miniBossDown');
         }
-        BALANCE.pitMiniBoss.enabled = false;
+        miniSwitch.enabled = false;
         expect(await member().resume(pit({ bossTakenFloor: 10 }))).not.toHaveProperty('miniBossDown');
     });
 });

@@ -33,7 +33,8 @@ const method = (name: string): Call =>
 const RUN_SEED = 7;
 
 describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
-    const shipped = BALANCE.pitMiniBoss.enabled;
+    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
+    const shipped = miniSwitch.enabled;
     let run: DungeonRunService;
     let store: DungeonTurnStore;
 
@@ -41,7 +42,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         store = TestBed.inject(DungeonTurnStore);
-        BALANCE.pitMiniBoss.enabled = true;
+        miniSwitch.enabled = true;
         vi.spyOn(console, 'info').mockImplementation(() => undefined);
         const sprite = () => ({ x: 0, y: 0, destroy: vi.fn(), setPosition: vi.fn(), setDepth: vi.fn() });
         vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => ({ sprite: sprite(), shadow: sprite() }) as never);
@@ -49,7 +50,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
     });
     afterEach(() => {
-        BALANCE.pitMiniBoss.enabled = shipped;
+        miniSwitch.enabled = shipped;
         vi.restoreAllMocks();
         resetGameplayRng();
     });
@@ -169,7 +170,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
 
     it('no other floor has one, nor any with the switch off', async () => {
         for (const [floor, enabled] of [[9, true], [11, true], [10, false]] as const) {
-            BALANCE.pitMiniBoss.enabled = enabled;
+            miniSwitch.enabled = enabled;
             const built = await arrive(floor);
             expect(built.boss, `floor ${floor}`).toBeUndefined();
             expect(built.engine.stairsGuard).toBeUndefined();
@@ -200,6 +201,8 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         host.markDown();
         expect(host.keepItem('sitrus_berry', 2)).toBe(true);
         host.park();
+        // The party went on before the save was down: the mark is floor 10's
+        store.advanceFloor();
         await vi.waitFor(() => expect(marked).toHaveLength(1));
 
         const row = (await db.getRunState(PIT_ID))!;

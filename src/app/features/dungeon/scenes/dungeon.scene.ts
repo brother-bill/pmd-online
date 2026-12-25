@@ -1557,9 +1557,12 @@ export class DungeonScene extends BaseScene {
                     .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss-item'));
             },
             park: () => {
-                // The row first, whole: the item and the mark in one write
+                // The row first, whole: the item and the mark in one write.
+                // Then the mark that outlives it, of the floor it fell on: a
+                // party can be a floor further by the time the row is down.
+                const boss = scene.bossMet();
                 scene.quicksaveRun()
-                    .then(() => scene.noteBossTaken(true))
+                    .then(() => (boss ? scene.saveService.noteBossTaken(boss, true) : undefined))
                     .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss'));
             },
             say: (key, params) => store.addMessage(key, params),

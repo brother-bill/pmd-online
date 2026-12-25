@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import type { LogEntityRef, LogParams } from '../../../shared/lib/log-line/log-line';
+import type { LogParams } from '../../../shared/lib/log-line/log-line';
 import { entityRef, logLine } from '../../../shared/lib/log-line/log-line';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { PMDAnimationDriver, sceneStillLive } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
