@@ -3,7 +3,7 @@
 **On `main` today, no: Outrage is far stronger than Rollout, at 4.4 times the HP per use and per PP (61.6 against 14.1), 2.6 times per turn over ten turns (37.3 against 14.3), and 1.9 times over a full PP bar (370 against 197).**
 **With PR #3623, yes: Outrage becomes the weaker one, by 9% per use and per PP (61.6 against 67.6), 45% per turn over ten turns (37.3 against 67.4), and 61% over a full PP bar (370 against 946), and it is the only one of the two that confuses its user.**
 
-Report only, 2026-12-25: no move was changed. It answers the owner's question on row w319 about Rollout and Ice Ball in PR #3623 and PR #3625. Measured on `main` at 56c027afa and on PR #3623 at 2abda52df (both unmerged that day). PR #3625 changes neither move.
+Report only, 2026-12-25: no move was changed. It answers the owner's question on row w319 about Rollout and Ice Ball in PR #3623 and PR #3625. Measured on `main` at 56c027afa and on PR #3623 at 2abda52df. Neither PR was merged that day, and PR #3625 changes neither move.
 
 ## What to do
 
