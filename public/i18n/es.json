@@ -11454,11 +11454,10 @@
                 "empty": "Aún no tienes piezas. Ganas una tras cada combate que ganas (Botín), y la tienda de Kecleon las vende.",
                 "lede": "Las piezas del equipo refuerzan a todo tu ejército, en cada combate de esta campaña. Hasta {{slots}} piezas.",
                 "piece": "Pieza {{n}}",
-                "applies": "En {{side}}: {{n}} de {{total}} luchadores ({{groups}}).",
-                "noEffect": "En {{side}}: sin efecto este combate.",
-                "pickSide": "Elige un bando para ver a qué luchadores llega cada pieza.",
+                "applies": "En tu ejército: {{n}} de {{total}} luchadores ({{groups}}).",
+                "noEffect": "En tu ejército: sin efecto en este combate.",
                 "total": "Total",
-                "totalOn": "Total en {{side}}",
+                "totalOn": "Total en tu ejército",
                 "swarmResolved": "Con {{count}} luchadores: +{{value}} % de Ataque y At. Esp. cada uno.",
                 "cap": "El total del equipo para cada estadística se detiene en +{{cap}} %, y la curación en {{regenCap}} % por turno. Lo que pase de ahí se pierde.",
                 "onArmy": "Tu equipo en tu ejército:",
@@ -11511,7 +11510,7 @@
                 "resumeButton": "Reanudar"
             },
             "standing": "{{n}}/{{total}} en pie",
-            "hp": "Bando {{side}} al {{pct}} % de PS",
+            "hp": "{{side}}: {{pct}} % de PS",
             "turn": "Turno {{n}}/{{limit}}",
             "result": {
                 "label": "Resultado del combate",
@@ -11575,10 +11574,12 @@
                 "regen": "{{who}} recuperó {{n}} PS gracias a tu equipo.",
                 "faint": "{{who}} se debilitó.",
                 "ko": "{{by}} dejó fuera de combate a {{who}}.",
-                "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
+                "kit": "Piezas del equipo en tu ejército: {{n}}.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
                 "endWin": "{{side}} gana el combate.",
+                "endWinArmy": "Tu ejército gana el combate.",
+                "endWinOpponent": "El rival gana el combate.",
                 "endDraw": "El combate termina en empate.",
                 "endLimit": "Se alcanzó el límite de turnos: empate.",
                 "tag": {
@@ -11588,21 +11589,17 @@
                 },
                 "newLines": "{{n}} nuevas abajo: ir a lo último",
                 "more": "Y {{n}} más en el registro.",
-                "item": "{{side}} usó: {{item}}.",
+                "item": "Tu ejército usó: {{item}}.",
                 "itemHit": "{{who}} recibió {{dmg}} de daño."
             },
             "strength": {
                 "standing": "{{n}} de {{total}} en pie",
                 "hp": "{{pct}} % PS",
                 "kos": "K.O. {{n}}",
-                "momentum": "Impulso",
-                "momentumSide": "{{side}} presiona",
-                "momentumEven": "Igualado",
-                "tug": "Rojo {{red}} % contra Azul {{blue}} %",
-                "backed": "Tu ejército"
+                "tug": "Reparto de los PS que quedan: {{first}} {{firstPct}} %, {{second}} {{secondPct}} %"
             },
             "hop": {
-                "pickTitle": "Controla a un luchador de {{side}}.",
+                "pickTitle": "Controla a un luchador de tu ejército.",
                 "decline": "Volver; sigo mirando",
                 "title": "Tu turno: {{name}}",
                 "turn": "Turno {{n}} · {{hp}}/{{max}} PS",

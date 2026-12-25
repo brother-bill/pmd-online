@@ -11454,11 +11454,10 @@
                 "empty": "キットの　パーツは　まだ　ない。試合に　勝つと　ひとつ　もらえる（戦利品）。カクレオンの　店でも　買える。",
                 "lede": "キットの　パーツは　この　挑戦の　すべての　試合で　軍団　全体を　強くする。最大{{slots}}個。",
                 "piece": "パーツ{{n}}",
-                "applies": "{{side}}：{{total}}体中　{{n}}体（{{groups}}）",
-                "noEffect": "{{side}}：この　試合では　効果なし",
-                "pickSide": "側を　選ぶと　各パーツが　どの　選手に　届くか　わかる。",
+                "applies": "軍団：{{total}}体中　{{n}}体（{{groups}}）",
+                "noEffect": "軍団：この　試合では　効果なし",
                 "total": "合計",
-                "totalOn": "{{side}}での　合計",
+                "totalOn": "軍団の　合計",
                 "swarmResolved": "{{count}}体なら：それぞれ　こうげきと　とくこう +{{value}}%",
                 "cap": "能力ごとの　キット合計は +{{cap}}%、回復は　毎ターン{{regenCap}}%まで。それを　超えた　分は　むだになる。",
                 "onArmy": "軍団への　キット：",
@@ -11511,7 +11510,7 @@
                 "resumeButton": "再開"
             },
             "standing": "残り {{n}}/{{total}}",
-            "hp": "{{side}}陣営　HP {{pct}}%",
+            "hp": "{{side}}　HP {{pct}}%",
             "turn": "ターン {{n}}/{{limit}}",
             "result": {
                 "label": "試合結果",
@@ -11575,10 +11574,12 @@
                 "regen": "{{who}}は　キットで　HPが　{{n}}　回復した。",
                 "faint": "{{who}}は　たおれた。",
                 "ko": "{{who}}は　{{by}}に　たおされた。",
-                "kit": "キットは　{{side}}に：パーツ{{n}}個。",
+                "kit": "軍団の　キット：パーツ{{n}}個。",
                 "hopClaim": "{{who}}を　操作する。",
                 "hopRelease": "{{who}}を　AIに　もどした。",
                 "endWin": "{{side}}の　勝ち。",
+                "endWinArmy": "きみの軍団の　勝ち。",
+                "endWinOpponent": "相手の　勝ち。",
                 "endDraw": "試合は　引き分け。",
                 "endLimit": "ターン上限：引き分け。",
                 "tag": {
@@ -11588,21 +11589,17 @@
                 },
                 "newLines": "新しい　ログ　{{n}}件：いちばん下へ",
                 "more": "ほかに　{{n}}件。",
-                "item": "{{side}}は {{item}}を つかった!",
+                "item": "きみの軍団は {{item}}を つかった!",
                 "itemHit": "{{who}}に {{dmg}}の ダメージ。"
             },
             "strength": {
                 "standing": "{{total}}体中　{{n}}体　健在",
                 "hp": "HP {{pct}}%",
                 "kos": "KO {{n}}",
-                "momentum": "勢い",
-                "momentumSide": "{{side}}が　優勢",
-                "momentumEven": "互角",
-                "tug": "赤 {{red}}%　対　青 {{blue}}%",
-                "backed": "きみの軍団"
+                "tug": "残りHPの　割合：{{first}} {{firstPct}}%、{{second}} {{secondPct}}%"
             },
             "hop": {
-                "pickTitle": "{{side}}の　選手を　1体　操作しよう。",
+                "pickTitle": "軍団の　選手を　1体　操作しよう。",
                 "decline": "もどって　観戦を　続ける",
                 "title": "指示：{{name}}",
                 "turn": "ターン{{n}}・HP {{hp}}/{{max}}",
