@@ -1,9 +1,12 @@
-import { Injectable, inject } from '@angular/core';
+import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { cornerGuildmates, type CornerGuildmate } from '../../lib/guild-corner/guild-corner';
 import type { GuildLampRow, PennantGuildCard } from '../../lib/guild-corner/guild-lamps.contract';
+import { nightPhase, nightWords } from '../../lib/guild-night/guild-night';
 import { GuildHomesService, type GuildHomesView } from './guild-homes.service';
 import { GuildRollService } from './guild-roll.service';
 import { hiddenGuildmates } from './hidden-guildmates';
@@ -17,12 +20,14 @@ export interface GuildCornerView {
     readonly weekHome: GuildHomesView['week'];
     /** This week's row of lamps (idea 2); null when there is none, or none known. */
     readonly lamps: GuildLampRow | null;
+    /** The Guild's next night (idea 7), as words in the player's own time; null when there is none, or none known. */
+    readonly night: { readonly day: string; readonly time: string } | null;
 }
 
 /**
  * What the hall's Guild corner shows (doc 102 §4 idea 1): the player's own
  * Guild as `GuildRollService.mine` holds it, today's guildmates, whose
- * home is the home of the week, and the week's lamps.
+ * home is the home of the week, the week's lamps and the Guild's night.
  *
  * A guildmate the player has blocked or muted is never one of them. So
  * nobody stands there until the block list has been read, and a block, a
@@ -35,6 +40,8 @@ export class GuildCornerService {
     private readonly chat = inject(ChatService);
     private readonly auth = inject(PmdAuthService);
     private readonly homes = inject(GuildHomesService);
+    private readonly clock = inject(GAME_CLOCK);
+    private readonly document = inject(DOCUMENT);
 
     private memo: { key: readonly unknown[]; view: GuildCornerView | null } | null = null;
 
@@ -57,7 +64,12 @@ export class GuildCornerService {
         const blocks = this.friends.blocks();
         const selfId = this.auth.user()?.id ?? null;
         const weekHome = this.homes.view()?.week ?? null;
-        const key = [guild, blocks, selfId, day, weekHome, lamps, this.chat.mutesKey()];
+        const now = this.clock.now();
+        const next = membership?.night?.next ?? null;
+        const night = next && nightPhase(next, now) !== 'over' ? next : null;
+        // The night's words go by the player's own date and language.
+        const locale = night && documentLocale(this.document);
+        const key = [guild, blocks, selfId, day, weekHome, lamps, this.chat.mutesKey(), night, night && now.toDateString(), locale];
         if (this.memo?.key.every((value, i) => value === key[i])) return this.memo.view;
         let view: GuildCornerView | null = null;
         if (guild) {
@@ -71,6 +83,7 @@ export class GuildCornerService {
                 }),
                 weekHome,
                 lamps,
+                night: night && nightWords(night.startsAt, now, documentLocale(this.document)),
             };
         }
         this.memo = { key, view };

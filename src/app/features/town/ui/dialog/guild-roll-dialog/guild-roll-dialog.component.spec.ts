@@ -749,6 +749,23 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(button(text('story.guild_roll.retry'))).toBeTruthy();
     });
 
+    it('has guild night on the caller\'s own guild\'s card, and a page to pick it on that B leaves for the card (doc 102 §4 idea 7)', async () => {
+        const night = { next: null, changeAvailableAt: null };
+        const mine: MyGuildResponse = {
+            ...NONE, membership: { guild: guildCard(LAMPS), role: 'leader', joinedAt: LAMPS.foundedAt, renameAvailableAt: null, applications: [], night },
+        };
+        const other = await render({ me: 11, mine, guildId: EMBERS.id });
+        expect(other.el.querySelector('app-guild-night')).toBeNull();
+        const h = await render({ me: 11, mine, guildId: LAMPS.id });
+        await h.press(text('story.guild_roll.night.pick'));
+        expect(h.el.querySelector('app-guild-night-form')).not.toBeNull();
+        expect(h.el.querySelector('.night-view .view-title')!.textContent).toBe(text('story.guild_roll.night.pick'));
+        h.claims.at(-1)!.cancel();
+        await h.settle();
+        expect(h.el.querySelector('app-guild-night-form')).toBeNull();
+        expect(h.el.querySelector('app-guild-night')).not.toBeNull();
+    });
+
     it('shows this week\'s lamps on the caller\'s own guild\'s card only (doc 102 §4 idea 2)', async () => {
         const mine: MyGuildResponse = {
             ...NONE,

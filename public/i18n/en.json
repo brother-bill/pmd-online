@@ -19603,8 +19603,8 @@
                 "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
                 "rename-cooldown": "A Guild can be renamed once a week.",
                 "night-out-of-range": "Guild night can only be set for the next few days. Please pick another evening.",
-                "night-change-wait": "Guild night can only be changed once a day. Please try again later.",
-                "night-changed": "Guild night has changed. Please check the new time.",
+                "night-change-wait": "Guild night can change once a day.",
+                "night-changed": "Guild night has changed. Here is the new one.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",
@@ -19652,6 +19652,37 @@
                 "none-alone": "A row of lamps takes two or more. Invite a friend, and yours goes up on the next Monday.",
                 "none-yet": "Your Guild's lamps go up on Monday.",
                 "pennants": "Pennants"
+            },
+            "night": {
+                "heading": "Guild night",
+                "line": "Guild night: {{day}} at {{time}}",
+                "when": "{{day}} at {{time}}",
+                "activity": {
+                    "raid": "The raid",
+                    "cafe": "Spinda's Café",
+                    "fishing": "Fishing",
+                    "colosseum": "The Colosseum",
+                    "home-visit": "A home visit"
+                },
+                "come": "I'll come",
+                "not-come": "I can't come after all",
+                "coming": "Coming: {{names}}",
+                "today": "Tonight is guild night: {{activity}}, at {{time}}.",
+                "started": "Guild night has started in the square.",
+                "dismiss": "OK",
+                "pick": "Pick guild night",
+                "stop": "Stop guild night",
+                "wait": "Guild night can change once a day. You can change it again {{when}}.",
+                "wait-today": "today at {{time}}",
+                "wait-tomorrow": "tomorrow at {{time}}",
+                "stop-body": "Guild night can change once a day, so you can pick a new one tomorrow.",
+                "stopped": "Guild night has been stopped.",
+                "form": {
+                    "hint": "It comes round every week, and everyone sees it in their own local time. It can change once a day.",
+                    "day": "Day",
+                    "time": "Time",
+                    "activity": "What to do"
+                }
             }
         },
         "playerStories": {

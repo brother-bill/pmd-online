@@ -40,8 +40,9 @@ interface Stand<Body> {
  * called every frame with what should stand there and changes only what
  * differs, so a Guild left, a member muted or one who walks in shows at once.
  *
- * The banner walks up to the Guild's own card under whose home is the home of
- * the week (idea 6), or, while none is known, under the Guild's name and tag.
+ * The banner walks up to the Guild's own card under when the next guild night
+ * is (idea 7), else under whose home is the home of the week (idea 6), else
+ * under the Guild's name and tag.
  * This week's lamps hang from the beam beside it and the Guild's pennants on
  * cords under it (idea 2). They are scenery: the card the banner opens says
  * both in words.
@@ -183,7 +184,8 @@ export class GuildCornerLayer<Body> {
     }
 }
 
-function bannerLabel({ guild, weekHome }: GuildCornerView): DistrictInteractable['label'] {
+function bannerLabel({ guild, night, weekHome }: GuildCornerView): DistrictInteractable['label'] {
+    if (night) return { key: 'story.guild_roll.night.line', params: night };
     if (weekHome?.own) return { key: 'story.guild-corner.week-home-own' };
     if (weekHome) return { key: 'story.guild-corner.week-home', params: { player: weekHome.player.alias } };
     return { key: 'story.guild_roll.guild-label', params: { name: guild.name, tag: guild.tag } };

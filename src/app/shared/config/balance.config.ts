@@ -8963,6 +8963,20 @@ export const BALANCE = {
         foundMinRankTier: 3,
     },
     /**
+     * Guild night (doc 102 §4 idea 7), on this side of the wire
+     * (`GuildNightService`); its hours and its wait are the contract's
+     * `GUILD_NIGHT`.
+     *  - `rereadMs`: entering the square reads the guild again when it was last
+     *    read there this long ago.
+     *  - `checkMs`: the longest between two looks at whether it has started,
+     *    or at whether another notice has gone, while a line is due. Also how
+     *    often the open card looks at the clock.
+     */
+    guildNight: {
+        rereadMs: 10 * 60_000,
+        checkMs: 15_000,
+    },
+    /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
      * relay's `t: 'cafe'` frames (`WorldRoom.sendCafe`, `ZosmaCafeService`).
      *

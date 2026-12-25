@@ -19,6 +19,7 @@ const player = (userId: number, leaderSpecies = 'Pikachu') =>
 const view = (players: ReturnType<typeof player>[], guild: Partial<PennantGuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null, lamps: GuildLampRow | null = null): GuildCornerView => ({
     weekHome,
     lamps,
+    night: null,
     guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as PennantGuildCard,
     guildmates: players.map((card, spot) => ({ spot, player: card })),
 });
@@ -153,6 +154,15 @@ describe('GuildCornerLayer', () => {
         expect(label()).toMatchObject({ key: 'story.guild_roll.guild-label' });
         // The cloth itself never came down for the words.
         expect(h.images.map(image => image.destroyed)).toEqual([false]);
+    });
+
+    it('names the next guild night on the banner, before the home of the week (doc 102 §4 idea 7)', async () => {
+        const h = setup();
+        const night = { day: 'Friday', time: '8:00 PM' };
+        await h.sync({ ...view([], {}, { player: player(3), changed: false, own: false }), night });
+        expect(h.rows.get(GUILD_BANNER_POI)!.def.label).toEqual({ key: 'story.guild_roll.night.line', params: night });
+        await h.sync(view([]));
+        expect(h.rows.get(GUILD_BANNER_POI)!.def.label).toMatchObject({ key: 'story.guild_roll.guild-label' });
     });
 
     it('waits for the emblem\'s art, and asks once when it cannot be drawn', async () => {

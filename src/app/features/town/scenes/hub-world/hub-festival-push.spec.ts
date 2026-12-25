@@ -182,6 +182,7 @@ describe('HubWorldScene entry flow: where the push sits', () => {
             eggHatch: { deliverOwedItems: vi.fn(async () => {}), noticeIfReady: vi.fn(async () => false) },
             rosterCapNotice: { noticeIfNear: vi.fn(async () => false) },
             taughtRecipesNotice: { noticeIfTaught: vi.fn(async () => false) },
+            guildNight: { enteredSquare: vi.fn(async () => undefined) },
             refreshOldWell: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
             refreshChalkStar: vi.fn(async () => {}),

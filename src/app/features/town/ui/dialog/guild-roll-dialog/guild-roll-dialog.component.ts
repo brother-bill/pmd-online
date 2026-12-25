@@ -21,6 +21,7 @@ import {
     type GuildCard,
     type GuildEmblem,
     type GuildMember,
+    type GuildMembership,
     type GuildRequest,
     type GuildRole,
     type GuildRollPage,
@@ -65,6 +66,8 @@ import { guildGround } from '../../guild-emblem/guild-ground';
 import { GuildFoundFormComponent } from './guild-found-form.component';
 import { GuildHomesComponent } from './guild-homes.component';
 import { GuildLampsComponent } from './guild-lamps.component';
+import { GuildNightComponent } from './guild-night.component';
+import { GuildNightFormComponent } from './guild-night-form.component';
 import { GuildRosterComponent, type GuildMemberAction } from './guild-roster.component';
 import { rollTileStep } from './roll-tile-step';
 
@@ -76,7 +79,8 @@ export type GuildRollView =
     | { readonly kind: 'roll' }
     | { readonly kind: 'guild'; readonly id: number }
     | { readonly kind: 'found' }
-    | { readonly kind: 'invite' };
+    | { readonly kind: 'invite' }
+    | { readonly kind: 'night' };
 
 /** What the dialog opens on: a guild's card, or with none the roll. */
 export interface GuildRollDialogData {
@@ -90,7 +94,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  * Lampkeepers' hall, where every player guild is registered (owner,
  * 2026-12-09: there is no separate guild hall).
  *
- * Four pages in one dialog, each a section with its own heading, which takes
+ * Five pages in one dialog, each a section with its own heading, which takes
  * focus when the page changes:
  *
  *  - **The roll.** The caller's own guild, their invites (join, decline,
@@ -104,13 +108,14 @@ type LoadState = 'loading' | 'ready' | 'error';
  *    (`GuildRosterComponent`), which in the caller's own guild says who is
  *    around or when they were last online.
  *    Apply, or Report its name, tag or emblem; in the caller's own guild,
- *    the week's lamps (`GuildLampsComponent`), the home of the week and its
+ *    guild night (`GuildNightComponent`), the week's lamps (`GuildLampsComponent`), the home of the week and its
  *    open homes (`GuildHomesComponent`), Leave, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
  *  - **Found a Guild**, the form (`GuildFoundFormComponent`).
  *  - **Invite a friend**: the caller's mutual friends (`FriendsService`).
+ *  - **Pick guild night** (`GuildNightFormComponent`), for the leader and officers.
  *
  * The hall's banner opens it on the caller's own guild's card
  * (`GuildRollDialogData`), the board on the roll.
@@ -131,7 +136,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent, GuildLampsComponent, GuildRosterComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent, GuildLampsComponent, GuildNightComponent, GuildNightFormComponent, GuildRosterComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -268,6 +273,9 @@ type LoadState = 'loading' | 'ready' | 'error';
                     </div>
                 </div>
 
+                @if (ownMembership(guild); as membership) {
+                <app-guild-night [style.--guild-strip]="strip(guild)" [membership]="membership" (picked)="go({ kind: 'night' })" />
+                }
                 <app-guild-lamps [guild]="guild" [lamps]="isOwnGuild(guild) ? mine()?.membership?.lamps : undefined" />
 
                 @if (isOwnGuild(guild)) {
@@ -370,6 +378,18 @@ type LoadState = 'loading' | 'ready' | 'error';
                 }
                 } @else {
                 <p class="note">{{ t('story.guild_roll.invite.loading') }}</p>
+                }
+            </section>
+            }
+
+            @case ('night') {
+            <section #subview class="view night-view" [attr.aria-labelledby]="ids.heading">
+                <div class="actions start">
+                    <button type="button" libGameBtn variant="secondary" class="small back" (click)="backToOwnGuild()">{{ t('story.guild_roll.back') }}</button>
+                </div>
+                <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.night.pick') }}</h3>
+                @if (mine()?.membership?.night; as board) {
+                <app-guild-night-form [board]="board" (done)="nightPicked()" (cancelled)="backToOwnGuild()" />
                 }
             </section>
             }
@@ -782,6 +802,11 @@ export class GuildRollDialogComponent {
         return this.mine()?.membership?.guild.id === guild.id;
     }
 
+    /** The caller's place in `guild`, when it is theirs. */
+    protected ownMembership(guild: GuildSummary): GuildMembership | null {
+        return this.isOwnGuild(guild) ? this.mine()?.membership ?? null : null;
+    }
+
     protected hasApplied(guild: GuildSummary): boolean {
         return this.mine()?.applications.some(application => application.guild.id === guild.id) ?? false;
     }
@@ -817,10 +842,10 @@ export class GuildRollDialogComponent {
         this.openedTile = id;
     }
 
-    /** B or Back on a page: the invite list goes back to the guild's card, anything else to the roll. */
+    /** B or Back on a page: the invite list and guild night go back to the guild's card, anything else to the roll. */
     back(): void {
         const from = this.view().kind;
-        if (from === 'invite') return this.backToOwnGuild();
+        if (from === 'invite' || from === 'night') return this.backToOwnGuild();
         this.go({ kind: 'roll' });
         if (from === 'guild') this.returnToTile = this.openedTile;
     }
@@ -867,6 +892,12 @@ export class GuildRollDialogComponent {
     protected backToOwnGuild(): void {
         const own = this.mine()?.membership?.guild.id;
         this.go(own === undefined ? { kind: 'roll' } : { kind: 'guild', id: own });
+    }
+
+    /** The card says the new evening; the live line says it was taken. */
+    protected nightPicked(): void {
+        this.backToOwnGuild();
+        this.say('story.guild_roll.outcome.ok');
     }
 
     protected signIn(): void {
