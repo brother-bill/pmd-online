@@ -123,12 +123,20 @@ export interface RunStartPayload {
     contentsSalt?: number;
     /**
      * The salt the run's shiny COATS roll on, when it is not `contentsSalt`:
-     * a parked run's resume keeps the coats it was parked with (owner
-     * 2026-12-19, epic #85, `DungeonRunService.coatSalt`) while its items
-     * roll again. Absent means the coats roll on `contentsSalt`; a positive
-     * int32 otherwise.
+     * the server's number for the run (`numberKey`), or the coats a parked
+     * run's resume kept (owner 2026-12-19, epic #85,
+     * `DungeonRunService.coatSalt`) while its items roll again. Absent means
+     * the coats roll on `contentsSalt`; a positive int32 otherwise. A member
+     * on a build that predates `numberKey` rolls the same coats from it.
      */
     coatSalt?: number;
+    /**
+     * The key of the run's number (doc 28 §3.1.4), which every member names
+     * when it opens its own run. Absent means the run has none: its starter
+     * is signed out, got no answer in time, or is on a build that predates
+     * the field.
+     */
+    numberKey?: string;
     /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower

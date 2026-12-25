@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 24,
+    version: 25,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1206,6 +1206,13 @@ export const pmdRunStateSchema = {
             type: 'integer',
             minimum: 1,
             maximum: 2147483647,
+        },
+        /** The key of the run's number (v25, doc 28 §3.1.4), when `coatSalt`
+         *  is one: a resume opens its run under it. Absent = it has none. */
+        numberKey: {
+            type: 'string',
+            minLength: 36,
+            maxLength: 36,
         },
         /** Coat draws on the parked floor whose shiny was knocked out (v20):
          *  they come back plain on the resume. Absent = none. */

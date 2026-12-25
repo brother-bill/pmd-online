@@ -7504,6 +7504,11 @@ export const BALANCE = {
      */
     acquisitionSlotWaitMs: 1_500,
     /**
+     * How long a fresh run waits in town for its number (doc 28 §3.1.4,
+     * `RegistryService.requestRunNumber`) before it sets out without one.
+     */
+    runNumberWaitMs: 3_000,
+    /**
      * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
      * a 429) is asked again after each of these waits (`askRunGrant`), under
      * the same Idempotency-Key, while the run lasts. Every dungeon entry must

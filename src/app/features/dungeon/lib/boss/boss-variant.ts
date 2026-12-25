@@ -40,7 +40,9 @@ export function bossAlwaysShiny(ctx: BossCoatContext): boolean {
  * (`DungeonRunService.contentsRunSeed`, the run seed under its coat salt), the
  * floor and the boss's spawn slot, never a gameplay draw, so every party
  * member holding the starter's salt sees the same coat whenever their boss
- * floor builds. Unchanged from the run-seed roll on a run with no salt.
+ * floor builds. Unchanged from the run-seed roll on a run with no salt. The
+ * formula is pmd-contracts' `bossCoatRoll` too, and changes only with it
+ * (`coat-roll-vectors.spec.ts`).
  *
  * A party member still on a build from before 2026-12-10 rolls the coat off
  * the bare run seed, so for that one boss its screen can show a different

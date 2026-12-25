@@ -17837,6 +17837,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
@@ -22166,7 +22182,8 @@
             "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
-            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana.",
+            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {

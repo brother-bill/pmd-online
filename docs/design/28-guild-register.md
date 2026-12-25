@@ -183,22 +183,52 @@ the same grant instead of disclosing a second attempt.
 
 | Key | Minted | Persisted by the client in | Meaning, uniqueness |
 |---|---|---|---|
-| `runKey` (uuid) | at the run grant | the live `DungeonRunService` and `PmdRunState` (so a parked expedition resumes with it) | one run of one account. Unique per user. Party members never share one |
+| `numberKey` (uuid) | with the run's number, before its first floor | the live `DungeonRunService`, and `PmdRunState` beside `coatSalt` (so a parked run resumes with both) | one run number. A party's members all name the one their starter was given, and so does every resume of the run |
+| `runKey` (uuid) | at the run grant | nothing: the live `DungeonScene` holds it until the visit ends | one run of one account. Unique per user. Party members never share one |
 | `slotKey` (uuid) | at the slot grant | the redemption queue entry | one authorized recruit offer. Becomes the register row's `originKey`, so `(user, 'recruit', slotKey)` admits exactly one row |
 | `acquisitionKey` (uuid) | at the slot grant | the roster entry's `id` and the queue entry | the id the register row WILL have. The roster entry is created under it, so redemption adopts the seal in place (`adoptRegisteredId` with equal ids, `save.service.ts:1022`) and no id is ever rewritten |
+
+**A parked run does not keep its `runKey`** (corrected 2026-12-25; this
+table said it did, and no build ever stored it). A resume opens a run of its
+own, as a reload and a party join do. Rest and leave names the `runKey` it had in the
+save's `suspendedRun`, and no resume reads it back. What a parked run
+keeps is its number.
+
+**The run's number** (2026-12-25). A fresh dungeon run or Pit run of a
+signed-in player asks for one from the square, once it has its floors' seed:
+`POST /pmd/registry/acquisition/numbers`
+`{ protocolVersion, dungeonId, layoutSeed }` → `{ numberKey, dungeonId,
+coatNumber, issuedAt }` (`RegistryService.requestRunNumber`). The
+`coatNumber` becomes the run's coat salt (`DungeonRunService.setCoatSalt`,
+`floor-contents.ts`), so the floors' shiny coats and a story boss's are
+rolled from it, by the formulas pmd-contracts shares (`coat-roll.ts`, held
+to the game by `coat-roll-vectors.spec.ts`).
+
+- The square waits at most `BALANCE.runNumberWaitMs`. With no answer by
+  then, or signed out, the run sets out on a coat salt of its own and has no
+  number to its end.
+- In a party the starter asks, before the run start goes out, and the run
+  start carries both (`RunStartPayload.coatSalt`, `numberKey`); a member's
+  answer to a rejoiner does too. A build from before the field rolls the
+  same coats and names no number.
+- A parked run keeps both (`PmdRunState` v25), on this device, in the cloud
+  save and in the server's record of a Rest and leave. A run parked without
+  a number is not given one later.
+- Every run grant of the run, a member's and a resume's included, names it
+  (`numberKey`).
 
 #### 3.1.5 The three calls
 
 Every request carries `protocolVersion` (`ACQUISITION_PROTOCOL_VERSION`,
-`1`). Run and slot requests also carry `catalogVersion`. No request carries
-a timestamp, a seed or a coat, and the server would not read one.
+`1`). Run and slot requests also carry `catalogVersion`. None of the three
+carries a timestamp, a seed or a coat, and the server would not read one.
 
 **1. Run grant** — `POST /pmd/registry/acquisition/runs`
-`{ protocolVersion, catalogVersion, dungeonId, partyRunId? }` →
-`{ runKey, dungeonId, floors, grantedAt, slotsUntil }`.
+`{ protocolVersion, catalogVersion, dungeonId, partyRunId?, numberKey? }` →
+`{ runKey, dungeonId, floors, grantedAt, slotsUntil, numberKey? }`.
 Asked once per run instance, in the background, when a signed-in player's
 run in a supported dungeon begins: on floor 1, on joining a party run that
-is already under way, or on resuming a parked run that has no `runKey`.
+is already under way, or on resuming a parked run.
 Refused when the protocol version is not the server's or the catalog
 version is neither the server's nor the one before it (#7062), the
 dungeon is not in the catalog, or the account has spent its run grants for
@@ -403,8 +433,8 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
 
 1. **Run start.** Signed in, a supported dungeon, not a raid, Pit, dojo or
    tutorial run: ask for the run grant in the background, and keep `runKey`
-   on the run and in `PmdRunState`. No answer, no `runKey`: every recruit of
-   this run is local, exactly as today.
+   for this visit (a resume asks for its own, §3.1.4). No answer, no
+   `runKey`: every recruit of this run is local, exactly as today.
 2. **KO and roll.** Unchanged, on the killer's own `gameplayRng`. Nothing in
    the protocol draws from that stream, so solo seeded runs and
    `combat-replay.golden.spec.ts` are untouched.
@@ -471,14 +501,15 @@ the body that just fainted. A per-floor species list shared by the party
 would need a server in the party loop, and there is none.
 
 - **Per account, always.** Each member asks for their own run grant, holds
-  their own `runKey`, and spends their own caps. No grant, key or identity
-  ever crosses the P2P wire, so no channel, message or `parse*` validator
-  changes. Teammates learn of a seal the way they do today: presence `vf`.
+  their own `runKey`, and spends their own caps. No grant, `runKey` or
+  identity ever crosses the P2P wire. The run's `numberKey` does, in the run
+  start (§3.1.4), and `parseRunStart` reads it. Teammates learn of a seal the way they do today: presence `vf`.
 - **Private RNG.** The recruit roll stays on the killer's private
   post-generation stream. The coat and gender come from the server's
   CSPRNG, never from `gameplayRng`, the run seed or `Math.random`, so a
   grant can neither desync the party nor be predicted from the seed.
-- **The shared seed is not evidence.** It is not sent. The server cannot
+- **The shared seed is not evidence.** Neither a run nor a slot request
+  sends it (the number's request does, §3.1.4). The server cannot
   regenerate a floor, and a seed in a request would look like proof it is
   not. `partyRunId` links members' runs in the audit and does nothing else.
 - **Host and members behave the same.** The floor host grants nothing,
