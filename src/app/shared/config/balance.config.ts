@@ -1112,6 +1112,13 @@ export const BALANCE = {
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
+     * The café's Weekly Shift (`CafeWeeklyService`, doc 45 §20.4): how long
+     * sending a best, or reading the friends board, waits for api-time. No
+     * results dialog waits on a send, and one with no answer goes again
+     * later. A timeout is reported to `ConnectionHealthService.record`.
+     */
+    cafeWeeklyTimeoutMs: 8_000,
+    /**
      * How long a recorded seeded attempt's input log (doc 87 §5.3, SR-6) is
      * kept on the device without its end being answered, in ms. A log is
      * dropped as soon as the server answers its end; this is for an attempt
