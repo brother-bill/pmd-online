@@ -159,7 +159,14 @@ Board rules implemented in `RangeResolver`:
   only where the corner rule allows (`RangeResolver.findAiTargetsInRange`),
   so a wild Pokémon never dashes round a corner unless the move cuts
   corners (Vine Whip). Spec: `range-resolver-corners.spec.ts`.
-- **Lines** stop at the first target; `-piercing` continues through.
+- **Lines** stop at the first body, a teammate included (2026-12-20,
+  #3144); `-piercing` continues through.
+- **2-tile moves** (`front-2`) aimed at a foe pass their user's own side and
+  hit the first foe within the two tiles, as in the original games (owner
+  2026-12-24). A teammate on the way takes nothing. A confused user hits the
+  first body instead. The rule is the same for the leader, a partner and a
+  wild Pokémon, and the AI aims by it. A calm shopkeeper is on no one's
+  side, so he still stops the move.
 - **Room moves in hallways** reach only a 2-tile pocket around the user
   (canon), instead of flooding the corridor. The pocket is every tile
   within 2 steps over open ground, room tiles included: Explorers of Sky
@@ -194,7 +201,8 @@ the next target is hit.
   Bodies at the same distance go clockwise round that ring, starting from
   the tile the attacker faces (`DIR_ORDER`). The sort (`sortAreaTargets`)
   is integer-only, so every client agrees. `party` keeps the user first.
-  Line ranges are unchanged: they stop at the first body, nearest first.
+  Line ranges are unchanged: they stop at the first body, nearest first
+  (a 2-tile move at the first foe, above).
 - **The per-target unit.** `CombatResolver.resolveStrike` runs each target
   as one unit: its announce line ("used X on Y", the ranged form, or the
   regular attack's line), then `resolveSingleTarget` (damage, secondaries,

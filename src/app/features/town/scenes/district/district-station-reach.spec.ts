@@ -10,7 +10,7 @@ import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
-import { GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
 import {
     PIER_DECK,
     SOUTH_DESCRIPTOR,
@@ -631,6 +631,25 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         }
         // The spawn is clear of every prompt: arriving opens nothing.
         expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
+    });
+
+    it("the Guild corner's four spots and its banner are walked up to, and take no station's prompt (doc 102 §4)", () => {
+        const spots = GUILD_CORNER_SPOTS.map((spot, i) => ({ key: `guildmate-${i}`, x: spot.x, y: spot.y }));
+        const banner = { key: 'banner', ...GUILD_CORNER_BANNER.foot };
+        const targets: PromptTarget[] = [
+            ...GUILD_HALL_STATIONS.map(station => ({ key: station.key, ...hallMarker(station.anchor) })),
+            ...spots,
+            banner,
+        ];
+        for (const target of targets) expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
+        for (const spot of spots) expect(reach.standable(spot), spot.key).toBe(true);
+        for (const [i, a] of spots.entries()) {
+            for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key}/${b.key}`).toBeGreaterThanOrEqual(40);
+        }
+        // Arriving opens nothing, and the floor in front of the Roll is still the Roll's.
+        expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
+        const roll = hallMarker('guildRoll');
+        expect(reach.promptAt({ x: roll.x, y: 208 }, targets)).toBe('guildRoll');
     });
 
     it('declares its keeper swappable exactly when he stands on the floor', () => {
