@@ -10717,6 +10717,8 @@
                     "any-category": "Any category",
                     "learned-by": "Learned by",
                     "any-pokemon": "Any Pokémon",
+                    "my-team": "My team",
+                    "team-member": "My team: {{name}}, level {{level}}",
                     "how": "How it learns it",
                     "any-way": "Any way"
                 },
@@ -10729,6 +10731,7 @@
                     "all": "{{count}} moves.",
                     "some": "Moves that match: {{count}} of {{total}}.",
                     "shown": "Showing the first {{shown}}.",
+                    "team": "Moves already known are left out.",
                     "none": "No moves match."
                 },
                 "clear": "Clear the filters",
@@ -10749,6 +10752,11 @@
                     "egg": "As an egg move: {{count}} Pokémon",
                     "at-level": "Level {{level}}",
                     "on-evolving": "On evolving"
+                },
+                "team": {
+                    "relearn": "Electivire gives it back",
+                    "egg": "Egg move, from Electivire",
+                    "none": "Nobody on your team can learn it."
                 },
                 "link": "Link to this move"
             }
