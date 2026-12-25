@@ -171,6 +171,16 @@ export class PendingGrantStore {
         return true;
     }
 
+    /**
+     * Part of a grant has landed (doc 104 §7): `qty` copies are still owed,
+     * and the row stays queued for them. The caller holds the save queue.
+     */
+    async leaveOwed(id: string, qty: number): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
+        if (doc?.status === 'queued') await doc.incrementalPatch({ qty });
+    }
+
     /** Hand a claimed-but-unlanded row back for a fresh attempt. */
     async requeue(id: string, owned?: () => boolean): Promise<void> {
         await this.admit(owned, async admitted => {

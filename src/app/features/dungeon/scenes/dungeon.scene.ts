@@ -596,7 +596,6 @@ import type {
     SparResultData,
 } from '../../multiplayer/ui/dialog/spar-result-dialog/spar-result-dialog.component';
 import { devFlag } from '../../../shared/lib/util/debug-query';
-import { mintId } from '../../../shared/lib/util/mint-id';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
@@ -1361,7 +1360,7 @@ export class DungeonScene extends BaseScene {
     private carriedBagCustody?: CarriedBag;
     private get carriedBag(): CarriedBag {
         return (this.carriedBagCustody ??= new CarriedBag({
-            giveBack: rows => this.saveService.returnLootToBag(rows, `carry:${mintId()}`),
+            giveBack: (rows, returnId) => this.saveService.returnLootToBag(rows, `carry:${returnId}`),
             report: (where, error) => this.crashReports.reportRejection(where)(error),
         }));
     }

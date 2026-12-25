@@ -1,5 +1,6 @@
 import type { BagRow } from '../../../core/services/save/save.service';
 import { bagLimitRoom, gatherPiles, splitIntoStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
+import { mintId } from '../../../shared/lib/util/mint-id';
 
 /** The two save calls the carry makes — `SaveService` satisfies it. */
 export interface CarrySave {
@@ -182,8 +183,12 @@ export interface EntryRunBag extends RunBagStore {
 
 /** What `CarriedBag` writes and reports through — the scene's save service and crash reporter. */
 export interface CarriedBagHooks {
-    /** Put rows back in the home bag (`SaveService.returnLootToBag`). */
-    giveBack(rows: CarriedRow[]): Promise<unknown>;
+    /**
+     * Put rows back in the home bag (`SaveService.returnLootToBag`). A row
+     * whose write failed is asked for again under the same `returnId`, so a
+     * part of it that did land is not added twice.
+     */
+    giveBack(rows: CarriedRow[], returnId: string): Promise<unknown>;
     /** A write that failed: reported, never thrown at the floor build. */
     report(where: string, error: unknown): void;
 }
@@ -216,6 +221,8 @@ export class CarriedBag {
     private unsaved: CarriedRow[] = [];
     /** The entry save in flight, with its give-back: what a shutdown waits for. */
     private settling: Promise<unknown> = Promise.resolve();
+    /** Each row's `returnId`, minted at its first try. */
+    private readonly returnIds = new WeakMap<CarriedRow, string>();
 
     constructor(private readonly hooks: CarriedBagHooks) {}
 
@@ -300,7 +307,9 @@ export class CarriedBag {
         this.unsaved = [];
         for (const row of rows) {
             try {
-                await this.hooks.giveBack([row]);
+                const returnId = this.returnIds.get(row) ?? mintId();
+                this.returnIds.set(row, returnId);
+                await this.hooks.giveBack([row], returnId);
             } catch (error) {
                 this.unsaved.push(row);
                 this.hooks.report('dungeon/carry-give-back', error);

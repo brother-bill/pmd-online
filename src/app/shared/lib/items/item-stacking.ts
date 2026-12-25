@@ -237,6 +237,23 @@ export function rowsFit(
     return rowSlotsUsed(rows) + slotsForQty(itemId, needsNew) <= cap;
 }
 
+/**
+ * Whether the bag takes a delivery of `qty`: with limits off, `rowsFit`. With
+ * them on (doc 104 §7) the item's limit turns nothing away, because the copies
+ * past it go to storage. Only the slots can still refuse, for the copies the
+ * limit does admit.
+ */
+export function bagTakesDelivery(
+    rows: readonly SlotRow[],
+    itemId: string,
+    qty: number,
+    cap: number,
+): boolean {
+    const held = rows.find(r => r.itemId === itemId)?.qty ?? 0;
+    const admitted = Math.min(qty, limitRoomBeside(itemId, held));
+    return admitted <= 0 || rowsFit(rows, itemId, admitted, cap);
+}
+
 /** What `spendStacks` did: the layout after, and how many actually came off. */
 export interface StackSpendResult {
     stacks: ItemStack[];
