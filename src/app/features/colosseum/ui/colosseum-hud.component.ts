@@ -46,7 +46,7 @@ import { PmdBandSheetDirective } from '../../../shared/directives/band-sheet.dir
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerOwn, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { openOwnPokemon } from './dialog/own-pokemon-dialog/own-pokemon-dialog.component';
-import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
+import { colosseumT, sideName, tugShare } from './colosseum-hud.model';
 import { listenForAnyPress } from './colosseum-any-press';
 
 /** The picker's card id for a starter or recruit offer, a defeated foe, and one of the player's own. */
@@ -87,8 +87,8 @@ const PAD_HOLDER = 'colosseum-hud';
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
- *   shares, the momentum of the last few turns, and the speed (1× until the
- *   player picks one, which this device remembers: `ColosseumSpeedService`).
+ *   shares, and the speed (1× until the player picks one, which this device
+ *   remembers: `ColosseumSpeedService`).
  * - **The hold on the winners** (owner 2026-12-22): after the last blow the
  *   scoreboard stays a moment before the result. Any key, pad button or tap
  *   skips it, and does nothing else (`listenForAnyPress`).
@@ -376,10 +376,7 @@ const PAD_HOLDER = 'colosseum-hud';
                         @for (side of store.screenSides(); track side; let first = $first) {
                             <div class="team" [class]="'team ' + side + (first ? ' west' : ' east')" [attr.data-testid]="'colosseum-team-' + side">
                                 <div class="team-head">
-                                    <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
-                                    @if (w.backed === side) {
-                                        <span class="backed" role="img" [attr.aria-label]="t('story.colosseum.strength.backed')">★</span>
-                                    }
+                                    <span class="badge" [class]="'badge ' + side">{{ sideLabel(side) }}</span>
                                     <span class="standing" [attr.data-testid]="'colosseum-standing-' + side">
                                         {{ t('story.colosseum.strength.standing', { n: w[side].standing, total: w[side].total }) }}
                                     </span>
@@ -401,9 +398,6 @@ const PAD_HOLDER = 'colosseum-hud';
                                         <span class="tug-mid" aria-hidden="true"></span>
                                     </div>
                                     <div class="centre-foot">
-                                        <span class="momentum" data-testid="colosseum-momentum" [attr.data-leader]="mo()?.leader ?? 'even'">
-                                            {{ momentumText() }}
-                                        </span>
                                         <span class="speeds" role="group" [attr.aria-label]="t('story.colosseum.speed.label')">
                                             @for (s of speeds; track s) {
                                                 <button type="button"
@@ -705,6 +699,15 @@ const PAD_HOLDER = 'colosseum-hud';
                 gap: 10px;
                 white-space: nowrap;
             }
+            /* An open panel leaves too little room for a long name ("きみの軍団")
+               beside the head count: the count goes under it. */
+            .side-open .team {
+                gap: 4px;
+            }
+            .side-open .team-head {
+                flex-wrap: wrap;
+                gap: 4px 10px;
+            }
             .team.east .team-head,
             .team.east .hp {
                 flex-direction: row-reverse;
@@ -718,9 +721,6 @@ const PAD_HOLDER = 'colosseum-hud';
             }
             .badge.blue {
                 background: #2d5fc4;
-            }
-            .backed {
-                color: var(--pmd-gold, #f8d030);
             }
             .standing {
                 flex: 1;
@@ -774,6 +774,9 @@ const PAD_HOLDER = 'colosseum-hud';
                 gap: 12px;
                 white-space: nowrap;
             }
+            .centre-foot {
+                justify-content: center;
+            }
             .centre-head .title {
                 color: var(--pmd-gold, #f8d030);
             }
@@ -806,16 +809,6 @@ const PAD_HOLDER = 'colosseum-hud';
                 width: 2px;
                 margin-left: -1px;
                 background: #fff;
-            }
-            .momentum {
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .momentum[data-leader='red'] {
-                color: #ff9a8e;
-            }
-            .momentum[data-leader='blue'] {
-                color: #9fc0ff;
             }
             .speeds {
                 display: flex;
@@ -1135,7 +1128,6 @@ export class ColosseumHudComponent {
         return reason ? this.t(`story.colosseum.refusal.${reason}`) : '';
     });
 
-    protected readonly mo = computed(() => momentum(this.store.samples()));
     /** The west (screen-left) side's share of the tug, so the bar fills from its end. */
     protected readonly tugWest = computed(() => (this.store.west() === 'red' ? this.tug() : 1 - this.tug()));
     protected readonly tug = computed(() => {
@@ -1143,10 +1135,23 @@ export class ColosseumHudComponent {
         return w ? tugShare(w.red, w.blue) : 0.5;
     });
 
+    /**
+     * The run's bout just fought, from its first turn until Continue. The
+     * settle moves the run on to the next bout, or ends and pays it, while
+     * the arena still holds on the winners and then shows the result.
+     */
+    private readonly foughtBout = computed(() => {
+        if (this.store.stage() === 'settled') return this.store.settled()?.bout;
+        if (this.store.stage() !== 'watching' || this.store.watch()?.exhibition !== false) return undefined;
+        const r = this.receipt();
+        return (r?.boutRecord ?? r?.last)?.bout;
+    });
+
     protected readonly boutLabel = computed(() => {
         const r = this.receipt();
-        if (!r || r.paid) return null;
-        const bout = Math.min(r.run.bout, FINAL_BOUT);
+        const fought = this.foughtBout();
+        if (!r || (r.paid && fought === undefined)) return null;
+        const bout = Math.min(fought ?? r.run.bout, FINAL_BOUT);
         const label = bout >= FINAL_BOUT
             ? this.t('story.colosseum.title.finale')
             : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINAL_BOUT + 1 });
@@ -1163,7 +1168,7 @@ export class ColosseumHudComponent {
         const hop = this.store.hop();
         const item = this.store.item();
         if (item) return this.t('story.colosseum.items.title');
-        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.pickTitle', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.pickTitle');
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
         if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
         return this.controlText();
@@ -1552,8 +1557,8 @@ export class ColosseumHudComponent {
         return Math.round(n);
     }
 
-    protected sideName(side: ColosseumSide): string {
-        return this.t(`story.colosseum.side.${side}`);
+    protected sideLabel(side: ColosseumSide): string {
+        return sideName(this.t, side, this.store.backed());
     }
 
     protected resultHeading(s: ArmySettled): string {
@@ -1591,22 +1596,12 @@ export class ColosseumHudComponent {
     protected hpLabel(side: ColosseumSide): string {
         const w = this.store.watch();
         const s = w?.[side];
-        return this.t('story.colosseum.hp', { side: this.sideName(side), pct: s ? Math.round(this.share(s.hp, s.maxHp)) : 0 });
+        return this.t('story.colosseum.hp', { side: this.sideLabel(side), pct: s ? Math.round(this.share(s.hp, s.maxHp)) : 0 });
     }
 
     protected tugLabel(): string {
         const red = Math.round(this.tug() * 100);
-        return this.t('story.colosseum.strength.tug', { red, blue: 100 - red });
-    }
-
-    protected momentumText(): string {
-        const m = this.mo();
-        const head = this.t('story.colosseum.strength.momentum');
-        if (!m || m.turns === 0) return `${head}: ${this.t('story.colosseum.strength.momentumEven')}`;
-        const lead = m.leader
-            ? this.t('story.colosseum.strength.momentumSide', { side: this.sideName(m.leader) })
-            : this.t('story.colosseum.strength.momentumEven');
-        return `${head}: ${lead}`;
+        return this.t('story.colosseum.strength.tug', { first: this.sideLabel('red'), firstPct: red, second: this.sideLabel('blue'), secondPct: 100 - red });
     }
 
     protected continueOn(): void {

@@ -122,7 +122,7 @@ describe('ColosseumHopPanelComponent — the panel', () => {
             ['2', 'Machop #2'],
         ]);
         // No bell and no count of hop-ins: control is always there to take.
-        expect(el.querySelector('#colosseum-hop-title')?.textContent?.trim()).toMatch(/^Take control of a fighter on/);
+        expect(el.querySelector('#colosseum-hop-title')?.textContent?.trim()).toBe('Take control of a fighter in your army.');
         expect(el.querySelector('.lede')?.textContent?.trim()).toBe('Before turn 2. The bout waits on each of its turns for your order.');
         // Not under control yet: back keeps watching, nothing to hand back.
         expect(el.querySelector('[data-testid=colosseum-hop-release]')).toBeNull();
