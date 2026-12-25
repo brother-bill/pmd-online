@@ -2,9 +2,10 @@ import { DestroyRef, Injectable, InjectionToken, Injector, effect, inject } from
 import type { Provider } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
-import { HANDBOOK } from '../../../../core/services/handbook/handbook';
+import { HANDBOOK, type Handbook } from '../../../../core/services/handbook/handbook';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
+import { moveFragment } from '../../move-list/move-link';
 
 import type * as JournalDialogModule from '../../ui/dialog/journal-dialog/journal-dialog.component';
 
@@ -18,7 +19,7 @@ interface JournalOpening { retired: boolean; promise?: Promise<void>; }
 
 /** The scene-callable handbook door; reading never navigates away from play. */
 @Injectable({ providedIn: 'root' })
-export class JournalService {
+export class JournalService implements Handbook {
     private readonly translation = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly scenes = inject(SceneService);
@@ -38,6 +39,11 @@ export class JournalService {
             if (this.opening === opening) this.opening = undefined;
         }).catch(() => undefined);
         return promise;
+    }
+
+    /** The move list drops everything but letters and digits from the name it is handed, as it does from a typed address. */
+    openMove(move: string): Promise<void> {
+        return this.openJournal(moveFragment(encodeURIComponent(move)));
     }
 
     private async openOwned(section: string, opening: JournalOpening): Promise<void> {

@@ -20,7 +20,7 @@
  *   A `strip` icon (one row of square frames) is cropped to frame 0 with
  *   `object-fit` and `object-position` in a square box;
  * - its name and what it does, `describeItem` word for word. A TM's move, in
- *   those words, opens its row on its type's page (`moveHref`);
+ *   those words, opens the move's own page (`moveLink`);
  * - who can trade it: a party trade by `TRADE_CATEGORY_RULES` (through
  *   `isTradeable`, which also refuses Poké), and Pelipper's Trade Post by
  *   `isVaultEligible`, the Post's own rule. They are two different rules,
@@ -40,7 +40,7 @@ import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
-import { moveHref } from '../moves/page.ts';
+import { moveLink } from '../moves/page.ts';
 
 /** The `items` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/items/';
@@ -214,15 +214,15 @@ export function explorersCell(itemId: string): Html {
     return html`${EXPLORERS_DIFFERENT[itemId] ?? NOT_COMPARED}`;
 }
 
-/** What an item does, `describeItem` word for word; a TM's move in it links to the move's row. */
+/** What an item does, `describeItem` word for word; a TM's move in it links to the move. */
 export function effectCell(item: ItemDef, site: SiteContext): Html {
     const words = describeItem(item.id);
     if (item.effect.kind !== 'teach-move') return html`${words}`;
     const { move } = item.effect;
     const facts = moveByName(move);
     const at = words.indexOf(move);
-    if (!facts || at < 0) throw new Error(`${item.id}: no row to link for the move "${move}"`);
-    return html`${words.slice(0, at)}${site.link(moveHref(facts), move)}${words.slice(at + move.length)}`;
+    if (!facts || at < 0) throw new Error(`${item.id}: no move to link called "${move}"`);
+    return html`${words.slice(0, at)}${moveLink(facts, site)}${words.slice(at + move.length)}`;
 }
 
 function row(item: ItemDef, site: SiteContext): Html {

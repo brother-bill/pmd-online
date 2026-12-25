@@ -453,8 +453,13 @@ export class OpeningRunSim {
             if (this.teams.length === 0) continue;
             // Whoever walks over it: the party's items are each player's own.
             const team = this.teams[Math.floor(this.rand() * this.teams.length)]!;
-            team.bag[item] = (team.bag[item] ?? 0) + 1;
+            this.pickUp(team, item, 1);
         }
+    }
+
+    /** `qty` of a find goes in this team's bag. */
+    protected pickUp(team: Team, item: string, qty: number): void {
+        team.bag[item] = (team.bag[item] ?? 0) + qty;
     }
 
     private weakestLeaderShare(): number {

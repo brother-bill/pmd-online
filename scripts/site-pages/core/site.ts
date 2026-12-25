@@ -38,6 +38,9 @@ export const DEFAULT_SHARE_IMAGE = Object.freeze({
  */
 export const SEARCH_PATH = '/wiki/search/';
 
+/** The About page (`pages/about/`), linked from every page's footer. */
+export const ABOUT_PATH = '/about/';
+
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 

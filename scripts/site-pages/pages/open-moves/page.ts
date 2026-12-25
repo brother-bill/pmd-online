@@ -575,7 +575,7 @@ export async function pages(): Promise<SitePage[]> {
             description: 'The moves and abilities PMD Online does not yet play the way Pokémon Mystery Dungeon does, rebuilt from the game’s audits on every build.',
             h1: OPEN_MOVES_H1,
             parent: WIKI_CONTENTS_PATH,
-            hub: { label: OPEN_MOVES_H1, order: 80 },
+            hub: { label: OPEN_MOVES_H1 },
             body: site => openBody(data, site),
         },
     ];
