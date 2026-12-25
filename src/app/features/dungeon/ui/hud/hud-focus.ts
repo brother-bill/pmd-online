@@ -1,6 +1,6 @@
 import type { LogLine, LogTone } from '../../../../shared/lib/log-line/log-line';
 import { isEntityRef } from '../../../../shared/lib/log-line/log-line';
-import { MOVE_WAIT_KEY } from '../../../multiplayer/lib/party-wait-lines';
+import { isPartyWaitLine } from '../../../multiplayer/lib/party-wait-lines';
 import type { ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 
 /**
@@ -133,7 +133,7 @@ const IMPORTANT_TONES: ReadonlySet<LogTone> = new Set(['danger', 'levelUp', 'rew
 export function logLineSpoken(line: LogLine, tone: LogTone, setting: ReadLogAloud): boolean {
     if (setting === 'off') return false;
     if (setting === 'everything') return true;
-    if (IMPORTANT_TONES.has(tone) || line.key.startsWith(MOVE_WAIT_KEY)) return true;
+    if (IMPORTANT_TONES.has(tone) || isPartyWaitLine(line)) return true;
     if (tone !== 'hurt') return false;
     const name = line.params?.['name'];
     return name !== undefined && typeof name === 'object' && isEntityRef(name) && name.ref === 'self';

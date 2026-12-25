@@ -50,11 +50,12 @@ export type BazaarServiceKind =
 
 /**
  * Anyone in a hand-built room who opens a counter when walked up to: the
- * bazaar's five, and the Pit's move tutor on a rest floor (doc 97 §3), who
- * shares their tile, prompt and sprite and nothing else. He is no row of
- * `BAZAAR_STALLS`, so he never stands in a bazaar.
+ * bazaar's five, and on a Pit rest floor the move tutor (doc 97 §3) and
+ * Kangaskhan with a restock (doc 104 §6). Those two share the tile, prompt
+ * and sprite and nothing else. They are no rows of `BAZAAR_STALLS`, so they
+ * never stand in a bazaar.
  */
-export type KeeperKind = BazaarServiceKind | 'tutor';
+export type KeeperKind = BazaarServiceKind | 'tutor' | 'restock';
 
 export interface BazaarStallDef {
     /** Stable key — the i18n suffix, the dialog's discriminator, the spec's id. */
