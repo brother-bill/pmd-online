@@ -1808,7 +1808,9 @@ export class RegistryService {
 
     /**
      * Take a held prize home. Returns the roster entry, or null when the
-     * roster is still at cap (the prize stays exactly where it was).
+     * roster is still at cap (the prize stays exactly where it was). It joins
+     * under the id it was held under, which is the one its receipt names
+     * (`KeptRecruitsStore.hold`), so claiming it twice brings one.
      */
     async claimPrize(prizeId: string): Promise<PmdRosterEntry | null> {
         const records = await this.save.getTownRecords();
@@ -1817,6 +1819,7 @@ export class RegistryService {
         if (!(await this.save.canAddToRoster())) return null;
         const prizeSource = heldPrizeSource(prize);
         const entry = await this.save.addToRoster(prize.species, prize.level, {
+            id: prize.id,
             moves: prize.moves,
             isBossRecruit: prize.isBossRecruit,
             shiny: prize.shiny,
@@ -1824,6 +1827,7 @@ export class RegistryService {
             origin: prize.origin,
             ...(prizeSource ? { prizeSource } : {}),
             ...(prize.spotSeed !== undefined ? { spotSeed: prize.spotSeed } : {}),
+            ...(prize.gender !== undefined ? { gender: prize.gender } : {}),
             // The run it was WON in, not the moment it was collected — the
             // ledger's floor rule is about where the prize came from.
             ...(prize.run ? { run: prize.run } : {}),

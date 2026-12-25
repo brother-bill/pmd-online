@@ -499,6 +499,7 @@ import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor } from '../lib/boss/boss-receipt';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
@@ -1718,6 +1719,8 @@ export class DungeonScene extends BaseScene {
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
             joinBossOnce: (recruit, member) => scene.joinBossOnce(recruit, member),
             bossTaken: slot => scene.bossTaken(slot),
+            sayNoAccount: async () => { if (BALANCE.recruitReceipts) await scene.registerList.sayNoAccount(); },
+            sayPrizeRegisters: species => scene.sayPrizeRegisters(species),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
@@ -11310,6 +11313,19 @@ export class DungeonScene extends BaseScene {
         };
     }
 
+    /** The same for this floor's boss, or its Pit trial's prize. */
+    private bossReceiptWanted({ species, shiny }: RecruitJoin, member?: BossGroupMember): ReceiptWanted | undefined {
+        const open = this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return undefined;
+        const ask = bossReceiptAsk(open.ask, {
+            species,
+            shiny: shiny === true,
+            floor: this.dungeonTurnStore.floorNumber(),
+            slot: member?.slot ?? 0,
+        });
+        return ask ? { run: open.ask, ask } : undefined;
+    }
+
     /** That shiny is this save's: say so on the save, then take its question off the run. */
     private async settleJoinedShiny(met: ShinyMet): Promise<void> {
         await this.saveService.noteShinyTaken(met)
@@ -11575,17 +11591,36 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A signed-in player's expedition that has no number says at its start
-     * what that means for the Pokémon that join on it (doc 28 §3.1.17): the
-     * register was out of reach, or the party's host has no account.
+     * A signed-in player's run that has no number says at its start what that
+     * means for the Pokémon that join on it (doc 28 §3.1.17): the register
+     * was out of reach, or the party's host has no account. An expedition
+     * says it of its shinies, the Pit of its prizes.
      */
     private sayNoRunNumber(): void {
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey() !== null) return;
         const id = this.run.dungeon()?.id;
-        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || !this.mayAskAcquisition()) return;
-        if (this.run.numberKey() !== null || !id || !acquisitionDungeon(id)) return;
-        this.dungeonTurnStore.addMessage(
-            this.run.starterSignedOut() ? 'story.register.run.host-signed-out' : 'story.register.run.no-number',
-        );
+        const hostSignedOut = this.run.starterSignedOut();
+        if (this.run.isActive() && this.run.capRunKind() === 'pit') {
+            this.dungeonTurnStore.addMessage(
+                hostSignedOut ? 'story.register.run.pit-host-signed-out' : 'story.register.run.pit-no-number',
+            );
+        } else if (this.mayAskAcquisition() && id && acquisitionDungeon(id)) {
+            this.dungeonTurnStore.addMessage(
+                hostSignedOut ? 'story.register.run.host-signed-out' : 'story.register.run.no-number',
+            );
+        }
+    }
+
+    /**
+     * A Pit trial's prize says whether it can be registered, and if not, the
+     * next one that can (doc 103 §7). Nothing where none of the run's can:
+     * its start said why (`sayNoRunNumber`).
+     */
+    private sayPrizeRegisters(name: string): void {
+        if (!BALANCE.recruitReceipts || !this.auth.isSignedIn() || this.run.numberKey() === null) return;
+        const floor = this.dungeonTurnStore.floorNumber();
+        if (isPitReceiptFloor(floor)) this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-registers', { name });
+        else this.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-unregistered', { name, floor: nextPitReceiptFloor(floor) });
     }
 
     /**
@@ -14529,7 +14564,7 @@ export class DungeonScene extends BaseScene {
     private async joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean> {
         const boss = BALANCE.recruitReceipts ? this.bossMet(member?.slot) : null;
         if (!boss) return false;
-        await this.recruitReceipts.join({ id: newRecruitId(recruit.species), join: recruit, boss });
+        await this.recruitReceipts.join({ id: newRecruitId(recruit.species), join: recruit, boss }, this.bossReceiptWanted(recruit, member));
         // The save's mark already says it: a row that cannot is only behind.
         await this.noteBossTaken(true, member).catch(this.crashReports.reportRejection('dungeon/boss-taken'));
         return true;

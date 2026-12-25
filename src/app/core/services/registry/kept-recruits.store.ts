@@ -118,7 +118,7 @@ export class KeptRecruitsStore {
         }));
     }
 
-    private async hold(id: string, wonAt: string, { species, level, moves, shiny, isBossRecruit, prizeSource, run }: RecruitJoin): Promise<void> {
+    private async hold(id: string, wonAt: string, { species, level, moves, gender, shiny, isBossRecruit, prizeSource, run }: RecruitJoin): Promise<void> {
         const prize: PendingPrize = {
             id,
             species,
@@ -127,6 +127,7 @@ export class KeptRecruitsStore {
             shiny: shiny === true,
             isBossRecruit: isBossRecruit === true,
             origin: 'boss',
+            ...(gender !== undefined ? { gender } : {}),
             ...(prizeSource ? { prizeSource } : {}),
             ...(run ? { run } : {}),
             wonAt,

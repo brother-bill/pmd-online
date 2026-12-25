@@ -1,0 +1,53 @@
+import {
+    ACQUISITION_CATALOG,
+    REGISTRATION_CONFIG,
+    acquisitionBossIn,
+    acquisitionPitBossIn,
+} from '@singularity/pmd-contracts';
+import type { ReceiptAsk } from '../../../../shared/lib/registry/waiting-receipts';
+import type { RunGrantAsk } from '../run-grant-entry';
+
+/** A boss that joins, or a Pit trial's prize, where it was won. */
+export interface JoiningBoss {
+    readonly species: string;
+    readonly shiny: boolean;
+    /** The floor it was fought on. */
+    readonly floor: number;
+    /** Its place in its group (`BossGroupMember.slot`); 0 for a boss on its own. */
+    readonly slot: number;
+}
+
+/** Can the shiny of the Pit trial on `floor` be registered: every 100th floor, with no last one (doc 103 §4). */
+export function isPitReceiptFloor(floor: number): boolean {
+    return floor > 0 && floor % REGISTRATION_CONFIG.pitFloorInterval === 0;
+}
+
+/** The next such floor below `floor`. */
+export function nextPitReceiptFloor(floor: number): number {
+    return (Math.floor(floor / REGISTRATION_CONFIG.pitFloorInterval) + 1) * REGISTRATION_CONFIG.pitFloorInterval;
+}
+
+/**
+ * What a boss's receipt is asked with on `run` (doc 28 §3.1.16), or null
+ * where the Guild Register files none: a dungeon's own boss on an expedition,
+ * and the prize of a Pit trial on `isPitReceiptFloor`.
+ *
+ * A shiny is filed under the run's number, or not at all. A story descent's
+ * boss stands higher up than the dungeon's own, on a floor the catalog does
+ * not list, so a shiny there has no receipt either.
+ */
+export function bossReceiptAsk(
+    run: Pick<RunGrantAsk, 'dungeonId' | 'entryKind' | 'numberKey'>,
+    { species, shiny, floor, slot }: JoiningBoss,
+): ReceiptAsk | null {
+    // The gender is the kept one's (`KeptRecruitsStore.keep`)
+    if (run.entryKind === 'pit') {
+        if (!shiny || !run.numberKey || !isPitReceiptFloor(floor)) return null;
+        return acquisitionPitBossIn(ACQUISITION_CATALOG, floor)?.species === species ? { kind: 'pit', floor, gender: null } : null;
+    }
+    if (run.entryKind !== undefined) return null;
+    const boss = acquisitionBossIn(ACQUISITION_CATALOG, run.dungeonId);
+    if (boss?.species !== species || slot >= boss.count) return null;
+    if (shiny ? !run.numberKey || floor !== boss.floors + 1 : boss.count > 1) return null;
+    return { kind: 'boss', slot, shiny, gender: null };
+}

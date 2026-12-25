@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { PIT_NAME } from '../../../../../shared/config/pit-config';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { registerByDate } from '../../../../../shared/lib/registry/register-by-date';
@@ -15,7 +17,7 @@ import { RecruitRegisterPaneComponent } from './recruit-register-pane.component'
  */
 useRecruitReceipts(true);
 
-async function setup({ inDialog = false, ids = ['a', 'b', 'c'], online = true, signedIn = true, places = 8, before = () => undefined as void } = {}) {
+async function setup({ inDialog = false, ids = ['a', 'b', 'c'], online = true, signedIn = true, places = 8, before = () => undefined as void, more = async (_page: ReturnType<ReturnType<typeof registerListWorld>['page']>) => undefined as void } = {}) {
     const world = registerListWorld();
     world.register.state.places = places;
     if (!signedIn) world.account.id = null;
@@ -25,6 +27,7 @@ async function setup({ inDialog = false, ids = ['a', 'b', 'c'], online = true, s
         { provide: PortraitLoaderService, useValue: { getManifest: async () => null, preloadTraits: async () => undefined, buildImageUrl: () => '' } },
     ]);
     if (signedIn) await s.joins(...ids);
+    await more(s);
     before();
     if (inDialog) await s.open.refresh();
     const fixture = TestBed.createComponent(RecruitRegisterPaneComponent);
@@ -86,6 +89,36 @@ describe('the list of who can be registered', () => {
         await s.press(s.rows()[1]);
         expect(s.rows().map(row => row.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
         expect(s.text('.notice')).toBe(enText('story.register.list.full'));
+    });
+
+    it('ticks no more bosses than have a place, and a shiny one or a wild one all the same', async () => {
+        const s = await setup({ ids: ['a'], more: page => page.bosses({ id: 'one' }, { id: 'two' }, { id: 'three' }, { id: 'bright', shiny: true }) });
+        const [bright, three, two, one, wild] = s.rows();
+        for (const row of [three, two, one]) await s.press(row);
+        expect(s.text('.notice')).toBe(enText('story.register.list.no-boss-places'));
+        await s.press(bright);
+        await s.press(wild);
+        expect(s.rows().map(row => row.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true', 'false', 'true']);
+        expect(three.getAttribute('aria-label')).toMatch(/^Zapdos, boss · Lv 30 · Mt\. Thunder B\d+F · /);
+        expect(bright.getAttribute('aria-label')).toMatch(/^Zapdos, shiny, boss · /);
+    });
+
+    it('names the Pit and its floor for a prize, and says a held one has to be claimed first', async () => {
+        const cap = BALANCE.rosterCap;
+        const balance = BALANCE as { rosterCap: number };
+        try {
+            balance.rosterCap = 1;
+            const s = await setup({ ids: [], more: page => page.prize('prize', 100) });
+            const [row] = s.rows();
+            expect(row.querySelector('.name')!.textContent).toContain('Rayquaza');
+            expect(row.querySelector('.place')!.textContent).toBe(`${PIT_NAME} B100F`);
+            expect(row.querySelector('.until')!.textContent).toBe(enText('story.register.list.row.held_short'));
+            await s.press(row);
+            expect(s.text('.notice')).toBe(enText('story.register.list.row.held'));
+            expect(row.getAttribute('aria-pressed')).toBe('false');
+        } finally {
+            balance.rosterCap = cap;
+        }
     });
 
     it('with nobody ticked the button stays in reach and says what to do', async () => {

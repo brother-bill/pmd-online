@@ -24,6 +24,8 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { DatabaseService, type PmdRosterEntry } from '../database/database.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { SaveService } from '../save/save.service';
+import { RUN_IN_PLAY } from '../sync/run-in-play';
+import { SyncService } from '../sync/sync.service';
 import { KeptRecruitsStore, type RecruitYes } from './kept-recruits.store';
 import { RegistryService, type RunGrantRequest } from './registry.service';
 
@@ -45,6 +47,8 @@ export type RegisterOutcome =
     /** The save has no such Pokémon to seal, so its place was not asked for. */
     | 'missing'
     | 'no-places'
+    /** No place left today for a boss in its ordinary coat; there may be one for any other Pokémon. */
+    | 'no-boss-places'
     | 'roster-full'
     /** It can't be registered any more. */
     | 'expired'
@@ -54,7 +58,7 @@ export type RegisterOutcome =
 /** The refusals that end a pick: the player can pick it again, or never. Any other keeps it, one this build does not know included. */
 const PICK_REFUSALS: Readonly<Record<string, RegisterOutcome>> = {
     [REGISTRATION_ERRORS.dayCap]: 'no-places',
-    [REGISTRATION_ERRORS.bossDayCap]: 'no-places',
+    [REGISTRATION_ERRORS.bossDayCap]: 'no-boss-places',
     [REGISTRATION_ERRORS.rosterCap]: 'roster-full',
     [REGISTRATION_ERRORS.receiptExpired]: 'expired',
     [REGISTRATION_ERRORS.receiptUnknown]: 'expired',
@@ -78,8 +82,10 @@ export class RecruitReceiptsService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly kept = inject(KeptRecruitsStore);
     private readonly registry = inject(RegistryService);
+    private readonly runInPlay = inject(RUN_IN_PLAY);
     private readonly save = inject(SaveService);
     private readonly storyDev = inject(StoryDevStateService);
+    private readonly sync = inject(SyncService);
 
     private listening = false;
     private sending: Promise<void> | null = null;
@@ -89,6 +95,8 @@ export class RecruitReceiptsService {
     private readonly runKeys = new Map<string, string>();
     /** What the register said to ask again later, by run or roster id, and from when. */
     private readonly notBefore = new Map<string, number>();
+    /** The picks a save was already sent for: one that landed and changed nothing is not sent again at once. */
+    private readonly savedFor = new Set<string>();
     /** What the last answer about each picked receipt came to, for whoever picked it. */
     private readonly outcomes = new Map<string, RegisterOutcome>();
     /** Grows each time the register issued a receipt: a list read before is short. */
@@ -131,6 +139,7 @@ export class RecruitReceiptsService {
         await this.kept.change(rows => withPicks(rows, account, receipts));
         for (const { receiptKey } of receipts) {
             this.notBefore.delete(receiptKey);
+            this.savedFor.delete(receiptKey);
             this.outcomes.delete(receiptKey);
         }
         this.listen();
@@ -272,14 +281,30 @@ export class RecruitReceiptsService {
             return true;
         }
         const settled: [string, RegisterOutcome][] = [];
+        const waiting: string[] = [];
         for (const { receipt } of picks) {
             const result = answer.results.find(({ receiptKey }) => receiptKey === receipt.receiptKey);
             const outcome = await this.pickOutcome(receipt, result);
-            if (outcome === 'waiting') this.holdOff([receipt.receiptKey]);
+            if (outcome === 'waiting') waiting.push(receipt.receiptKey);
             else settled.push([receipt.receiptKey, outcome]);
         }
         this.placesAfter.set(answer.places);
         await this.settlePicks(settled);
+        const wantSave = answer.results.flatMap(result =>
+            result.outcome === 'refused' && result.code === REGISTRATION_ERRORS.saveFirst ? [result.receiptKey] : []);
+        const sentAgain = (await this.saveSent(wantSave)) ? wantSave : [];
+        this.holdOff(waiting.filter(key => !sentAgain.includes(key)));
+        return current();
+    }
+
+    /**
+     * The register wants to see the save before it takes these picks: send
+     * it, once for each, and never from inside a run, whose end sends it.
+     */
+    private async saveSent(keys: readonly string[]): Promise<boolean> {
+        if (this.runInPlay.inPlay() || keys.every(key => this.savedFor.has(key))) return false;
+        if (!(await this.sync.pushSnapshot())) return false;
+        for (const key of keys) this.savedFor.add(key);
         return true;
     }
 

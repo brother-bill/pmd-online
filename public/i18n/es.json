@@ -362,7 +362,8 @@
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
                 "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja rellenar cada objeto hasta una pila desde tu almacén y guardar otros, una sola vez.",
                 "resume": "Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo.",
+                "registered": "El legendario variocolor de cada {{interval}} pisos se puede registrar en el gremio. Los demás, no."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -3652,7 +3653,9 @@
             },
             "run": {
                 "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
-                "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor."
+                "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
+                "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar."
             },
             "list": {
                 "tab": "Por registrar",
@@ -3676,7 +3679,10 @@
                     "missing": "Este Pokémon no está en esta partida.",
                     "missing_short": "No está aquí",
                     "picked": "Elegido. El gremio lo registrará en cuanto pueda.",
-                    "picked_short": "Elegido"
+                    "picked_short": "Elegido",
+                    "boss": "jefe",
+                    "held": "No había sitio en tu lista para este Pokémon. Libera a algunos Pokémon y reclámalo; después podrás registrarlo.",
+                    "held_short": "Por reclamar"
                 },
                 "action": {
                     "register": "Registrar",
@@ -3689,7 +3695,7 @@
                 "sending": "Preguntando al gremio…",
                 "loading": "Abriendo el Registro del Gremio…",
                 "unheard": "Ahora no se puede contactar con el gremio. No se pierde ningún Pokémon: la lista volverá cuando recuperes la conexión.",
-                "empty": "Ahora no hay nadie por registrar. Aquí aparecen los Pokémon salvajes que se unen a ti en una expedición.",
+                "empty": "Ahora no hay nadie por registrar. Aquí aparecen los Pokémon que se unen a ti en una expedición y el variocolor de cada 100 pisos de la Sima.",
                 "unsent_one": "Falta 1 Pokémon: aparecerá aquí cuando el gremio sepa de él.",
                 "unsent_other": "Faltan {{count}} Pokémon: aparecerán aquí cuando el gremio sepa de ellos.",
                 "done_one": "{{name}} está registrado.",
@@ -3702,7 +3708,8 @@
                     "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede registrar Pokémon.",
                     "account-frozen": "Esta cuenta está en revisión, así que no puede registrar Pokémon hasta que se resuelva.",
                     "failed": "Algo ha salido mal. Inténtalo de nuevo."
-                }
+                },
+                "no-boss-places": "Hoy no se pueden registrar más jefes, salvo los variocolor. Mañana habrá más plazas."
             },
             "ask": {
                 "yes": "Se podrá registrar tras la expedición.",
@@ -20921,7 +20928,9 @@
                 "boss-declined": "{{name}} te vio marchar...",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!",
                 "raid-already-yours": "{{name}} hace una reverencia al equipo. Ya tienes el de esta semana.",
-                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen."
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
+                "trial-registers": "Podrás registrar a {{name}} en el gremio después de esta expedición.",
+                "trial-unregistered": "{{name}} no se puede registrar. El del piso {{floor}}, sí."
             },
             "party": {
                 "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero, o que el equipo llegue al siguiente piso, te reanimará.",
