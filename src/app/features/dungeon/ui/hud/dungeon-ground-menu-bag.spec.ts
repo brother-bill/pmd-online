@@ -54,7 +54,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void, ex
         providers: [
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>
@@ -128,35 +128,19 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
 
-        it("each pile and the item's box say its limit, and a lookalike its original's", () => {
+        it("each stack and the item's box say how many go to one, and a lookalike its original's number", () => {
             const view = render(store => {
-                store.addToInventory('reviver_seed', 3);
+                store.addToInventory('reviver_seed', 13);
                 store.addToInventory('reviser_seed', 2);
                 store.addToInventory('power_band', 1);
             });
             view.openBag();
 
-            expect(view.rowsNamed(/^Reviver Seed, 3, 10 at most$/)).toHaveLength(1);
-            expect(view.rowsNamed(/^Reviser Seed, 2, 10 at most$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Reviver Seed, 10, 10 a stack$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Reviver Seed, 3, 10 a stack$/)).toHaveLength(1);
+            expect(view.rowsNamed(/^Reviser Seed, 2, 10 a stack$/)).toHaveLength(1);
             expect(view.rowsNamed(/^Power Band, 1$/)).toHaveLength(1);
-            expect(view.fixture.nativeElement.querySelector('app-item-box .limit')?.textContent).toBe('10 at most');
-        });
-
-        it('a pile over its limit says so in words, stuck copies counted', () => {
-            const view = render(store => {
-                store.restoreInventory([
-                    { itemKey: 'reviver_seed', count: 9 },
-                    { itemKey: 'reviver_seed', count: 2, sticky: true },
-                ]);
-            });
-            view.openBag();
-
-            const rows = view.rowsNamed(/reviver seed/i);
-            expect(rows).toHaveLength(2);
-            for (const row of rows) {
-                expect(row.getAttribute('aria-label')).toContain('Over the limit of 10');
-                expect(row.querySelector('.limit.over')?.textContent).toBe('Over the limit of 10');
-            }
+            expect(view.fixture.nativeElement.querySelector('app-item-box .limit')?.textContent).toBe('10 a stack');
         });
     });
 

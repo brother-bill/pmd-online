@@ -49,7 +49,7 @@ import {
     bazaarWares,
 } from '../../dungeon/config/secret-bazaar.config';
 import { DungeonStateManager } from '../../dungeon/lib/dungeon-state';
-import { shopTheftRpPenalty } from '../../dungeon/scenes/expedition-settlement';
+import { shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 import { RESCUE_REWARD_RP } from '../../dungeon/services/rescue.service';
 
 /**

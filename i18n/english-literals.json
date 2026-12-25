@@ -642,6 +642,10 @@
             "count": 41,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-groups.ts": {
+            "count": 7,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
             "count": 2,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -655,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1569,
+            "count": 1568,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

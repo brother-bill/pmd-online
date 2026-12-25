@@ -1101,6 +1101,14 @@ export interface TurnEngineContext {
      */
     leaderVacatedTile?(): GridPosition | null;
     /**
+     * Has the leader taken a step since the partners last had their turn?
+     * Unlike `leaderVacatedTile` it answers on a co-op floor too, where a
+     * null tile says nothing about whether he walked. A partner shoots at a
+     * foe outside its engagement set only while this is false
+     * (`EnemyAI.standingShot`); a context without it never says he stood.
+     */
+    leaderWalked?(): boolean;
+    /**
      * The tiles the leader walked off on this floor, oldest first, the last
      * one the tile he most recently left: the route a partner that lost him
      * walks back along (`EnemyAI.leashStep`). At most

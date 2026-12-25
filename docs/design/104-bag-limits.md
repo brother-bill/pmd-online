@@ -1,10 +1,12 @@
 # 104. Bag limits: a limit for each item, a bigger bag early on, and a restock in the Pit
 
 _Provenance: **approved by the owner on 2026-12-24, all six recommendations**
-("these all look good, go with recommended"); nothing here is built yet. A
-plan written by an automated job (fleet job 11698, 2026-12-24). The direction
-is the owner's (2026-12-23 and 24, from a Discord thread): different limits for
-different items, starting with what most players hold a lot of; storage keeps
+("these all look good, go with recommended"), **and Q1 changed by the owner on
+2026-12-25: a limit is for one stack, not for the whole bag** (§1). §10 marks
+what is built, all of it behind the switch of §8. A plan written by an
+automated job (fleet job 11698, 2026-12-24). The direction is the owner's
+(2026-12-23 and 24, from a Discord thread): different limits for different
+items, starting with what most players hold a lot of; storage keeps
 its stacks; "increase bag inventory size for lower tiers, but lower the
 amount of items you can stack"; and "maybe restocking every 100F would be
 fair". The numbers were this job's proposal and are now approved. Data from
@@ -13,8 +15,16 @@ pmd-online `1b8ff0338`. This replaces the poll #7088._
 
 ## §1 What the owner decided
 
-Yes to every recommendation (2026-12-24). The owner added four rules for the
-build:
+Yes to every recommendation (2026-12-24), and then a change to Q1
+(2026-12-25):
+
+> I think the fair approach is to just let you get more than 10 reviver seeds
+> as long as you have space in your bag for another stack. So you'd start a new
+> stack of 10. And if you run out of bag slots, then you need to manage your
+> bag.
+
+The limits of §3 and the bag sizes of §4 stay. The owner added four rules for
+the build:
 
 - The Pit has no last floor, so the restock comes after **every** 100th floor,
   without end.
@@ -24,28 +34,32 @@ build:
 
 | # | Question | Decided | Not taken |
 |---|---|---|---|
-| Q1 | Is the limit for the whole bag, or for each slot? | **The whole bag.** One limit and one slot for each item: "Reviver Seed, 10 at most". | For each slot: an 11th Reviver Seed opens a second slot. A 56-slot bag could then still hold 560 of them. |
+| Q1 | Is the limit for the whole bag, or for each slot? | **For each slot** (changed 2026-12-25). An 11th Reviver Seed opens a second slot while one is free. The bag's slots are what runs out. | The whole bag, "10 at most", which the owner chose first. A player with room to spare had to leave a seed on the floor. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. In the simulator, 49 of 60 runs reached that one, against 9 of 60 for every 100 (§5). |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. The owner looks at this again with §5's table. |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
-| Q6 | What happens to a run parked with more than the new limits? | **It keeps what it has.** Nothing is taken away, and nothing can be added to a pile that is over. | Send the extra to storage when the run is resumed. |
+| Q6 | What happens to a run parked with a bag that is now too big? | **It keeps every item.** While its stacks need more slots than the bag has, it takes nothing new. | Send the extra to storage when the run is resumed. |
 
 ## §2 In one screen
 
 - **Today** every item that stacks goes 99 to a slot, so one slot holds 99
   Reviver Seeds. A Normal bag of 16 slots can hold 1,584 items.
-- **The limits:** each item gets its own, from 3 to 99. All copies of one
-  item share one slot.
+- **The limits:** each item gets its own, from 3 to 99, and that is what one
+  slot holds. The next copy opens another slot, as the 100th does today.
+- **No item is refused while a slot is free.** With none, it is today's full
+  bag: the same line and the same question.
 - **The bag:** bigger at every rank but the last, most of all at the start.
 - **Storage does not change.** Kangaskhan still keeps 99 to a space.
-- **Nobody loses an item.** Extra copies in the town bag move to storage.
+- **Nobody loses an item.** A town bag with more stacks than slots
+  keeps as many as fit, and the rest moves to storage.
 - **New players are not worse off.** In the first 13 dungeons the limits
   almost never come up, and the bigger bag helps on most runs (§4).
-- **The Pit gets much harder for hoarders.** That is what the limits do, and
-  it is the part to look at most closely (§5).
+- **The Pit gets harder for hoarders.** A hoard now costs slots. How much
+  harder depends on how many stacks a player brings and on the restock, so it
+  is the part to look at most closely (§5).
 - **The Pit restock:** Kangaskhan stands on one rest floor in every 100 and
-  lets each player refill from their own storage, once.
+  lets each player refill from their own storage, once, while slots are free.
 
 ## §3 The limits
 
@@ -100,8 +114,8 @@ That is all 117 items that stack.
 - **Other orbs, held items, TMs and boxes** do not stack today and do not
   change. Players asked for limits on "orbs"; of the 12 orbs, only the
   Escape Orb stacks.
-- **Held copies and quest items do not count.** A Reviver Seed held by a team
-  member is outside the bag, and an item found for a job is always accepted.
+- **Held copies do not count.** A Reviver Seed held by a team member is outside
+  the bag. An item found for a job needs a slot, as it does today.
 
 ### §3.1 How the big hoards came to be
 
@@ -114,7 +128,7 @@ That is all 117 items that stack.
 - **Nothing made anyone choose.** The first copy of an item costs a slot and
   the next 98 are free, so a player who clears often and uses little only
   ever gains.
-- So the fix is what a bag can carry. Spawn rates do not need to drop, and
+- So the fix is what a bag slot can carry. Spawn rates do not need to drop, and
   this plan does not change them.
 
 ## §4 The bag by rank
@@ -138,7 +152,7 @@ What new players carry, over about 300 simulated runs a row. The player
 starts with 12 kinds of supplies, picks up everything and uses nothing, so
 real runs need less:
 
-| Dungeons | Slots needed, 9 runs in 10 | Need more than 16 (today) | Need more than 24 | Need more than 28 | Runs where a limit stops an item |
+| Dungeons | Slots needed, 9 runs in 10 | Need more than 16 (today) | Need more than 24 | Need more than 28 | Runs where an item passes its limit and needs a second slot |
 |---|---|---|---|---|---|
 | 1 to 5 | 23 | 84% | 4% | 0% | 0% |
 | 6 to 13 | 32 | 100% | 74% | 31% | 3% |
@@ -146,38 +160,77 @@ real runs need less:
 | 61 to 104 | 114 | 100% | 100% | 100% | 94% |
 
 So the bag is too small at the start today, and the limits are not what a new
-player meets. In the deepest dungeons a limit turns away about 7% of what is
-found, on a run that uses nothing.
+player meets. In the deepest dungeons about 7% of what is found is past a limit
+and needs another slot, on a run that uses nothing.
 
 ## §5 What it does to the Pit
 
 `pnpm sim:pit`'s simulator, 12 strong teams on 5 seeds each (60 runs a row),
-stopped at floor 300, with rest floors on. The bags and the restock were
-added in a one-off copy that is not committed; step 6 of §10 adds them to the
-tool.
+stopped at floor 300, with rest floors on and healed to full. Measured
+2026-12-25. A slot holds §3's limit, the bag has the last rank's 56 slots, and
+the restock is on the real floor (§6).
 
-| Bag at the start | Average floor | Runs past floor 50 | Past 100 | Past 200 | Reach floor 300 |
+**For the owner: how often should the Pit restock?** Every bag has 20 Oran
+Berries, 20 Sitrus Berries and 10 Max Elixirs, one stack of each. Only the
+Reviver Seeds and the restock change. "Restocked" is how many of the 60 runs got
+as far as one.
+
+| Reviver Seeds at the start | Restock | Average floor | Past 50 | Past 100 | Past 200 | Reach floor 300 | Restocked |
+|---|---|---|---|---|---|---|---|
+| **1 stack** (10) | none | 87 ± 7 | 85% | 33% | 0% | 0% | |
+| | **every 100** | **95 ± 12** | 85% | 33% | 3% | 2% | 11 |
+| | every 75 | 105 ± 14 | 85% | 50% | 5% | 5% | 31 |
+| | every 50 | 122 ± 17 | 85% | 60% | 10% | 7% | 48 |
+| **2 stacks** (20) | none | 104 ± 8 | 87% | 58% | 0% | 0% | |
+| | **every 100** | **131 ± 16** | 87% | 58% | 7% | 7% | 32 |
+| | every 75 | 138 ± 17 | 87% | 72% | 15% | 8% | 43 |
+| | every 50 | 188 ± 23 | 87% | 83% | 48% | 23% | 52 |
+| **3 stacks** (30) | none | 120 ± 9 | 92% | 75% | 5% | 0% | |
+| | **every 100** | **164 ± 19** | 92% | 75% | 23% | 8% | 40 |
+| | every 75 | 185 ± 22 | 92% | 80% | 45% | 18% | 48 |
+| | every 50 | 222 ± 23 | 92% | 90% | 63% | 43% | 54 |
+| **5 stacks** (50) | none | 149 ± 13 | 100% | 87% | 10% | 0% | |
+| | **every 100** | **216 ± 22** | 100% | 87% | 57% | 40% | 47 |
+| | every 75 | 231 ± 22 | 100% | 88% | 67% | 53% | 53 |
+| | every 50 | 254 ± 18 | 100% | 95% | 80% | 62% | 57 |
+
+For scale:
+
+| Bag at the start | Restock | Average floor | Past 100 | Past 200 | Reach floor 300 |
 |---|---|---|---|---|---|
-| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir | 266 or more | 100% | 100% | 88% | 57% |
-| **The proposed limits, no restock** | **85 ± 7** | 83% | 28% | 0% | 0% |
-| **The proposed limits, restock every 100** | **94 ± 13** | 83% | 28% | 5% | 3% |
-| The proposed limits, restock every 50 | 116 ± 17 | 83% | 58% | 8% | 8% |
-| 10 Reviver Seeds, 10 Sitrus, 5 Max Elixirs, no restock | 68 ± 5 | 80% | 2% | 0% | 0% |
-| 5 Reviver Seeds, 10 Sitrus, 5 Max Elixirs, no restock | 58 ± 4 | 68% | 0% | 0% | 0% |
+| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir (4 slots) | none | 265 or more | 100% | 87% | 55% |
+| 5 stacks of each of the four (20 slots) | none | 227 ± 14 | 100% | 65% | 10% |
+| 5 stacks of each of the four (20 slots) | every 100 | 274 ± 12 | 100% | 85% | 65% |
 
-- **The hoard is what makes very deep runs possible.** A bag of 99s takes the
-  same teams about 180 floors further than the proposed limits do.
-- **Reviver Seeds decide it.** Going from 5 to 10 is worth about 10 floors.
-- **A restock at floor 100 only helps those who get there:** 9 of the 60 runs
-  reached it. That was the case for every 50 (Q4). The owner chose 100: the
-  Pit is supposed to be hard.
+- **Every stack of Reviver Seeds buys depth.** Without a restock, each one adds
+  about 15 floors to the average.
+- **The restock is worth more to a bigger bag,** because it fills the bag back
+  up to what it set out with. Every 100 floors adds 8 floors to a bag with one
+  stack, 26 with two, 43 with three and 67 with five.
+- **A shorter gap adds most between 75 and 50.** With two or three stacks, going
+  from every 100 to every 75 adds 8 and 21 floors, and from 75 to 50 another 49
+  and 37.
+- **20 slots of supplies and a restock every 100 go as deep as today's 99s.** A
+  player who gives up those slots carries less of everything else home, which
+  the simulator does not count.
+- **What that suggests:** keep every 100. A bag with three stacks already gets
+  further on it (164) than a bag with one stack does on every 50 (122), and
+  every 50 would bring 43% of the runs with three stacks to floor 300. If 100
+  turns out to be too rare, 75 is the smaller step.
+- **Rows that reach floor 300 average more than they say,** since a run stops
+  there.
 - **Read the rows against each other, not as real depths.** The simulator
   fights well, but it uses no seeds, orbs or thrown items, never retreats,
-  and does not count Belly. It refills on the 12th floor after each 50 or
-  100, near where the real floor would be. A good player gets deeper.
+  and does not count Belly. The storage it restocks from never runs out. A good
+  player gets deeper.
 
-A smaller packed bag (5 Reviver Seeds, 5 Sitrus, 4 Max Elixirs, doc 97's)
-averages floor 51, so the limits still leave plenty to pack for.
+The rows, split over three processes (run it once for each `N` from 1 to 3; the
+last to finish prints the table):
+
+```bash
+S=reviver_seed
+PIT_SIM_SHARD=N/3 PIT_SIM_SEEDS=5 PIT_SIM_BAGS="limits,limits@100,limits@75,limits@50,limits+$S=20,limits+$S=20@100,limits+$S=20@75,limits+$S=20@50,limits+$S=30,limits+$S=30@100,limits+$S=30@75,limits+$S=30@50,limits+$S=50,limits+$S=50@100,limits+$S=50@75,limits+$S=50@50" pnpm sim:pit
+```
 
 ## §6 The Pit restock
 
@@ -187,8 +240,9 @@ averages floor 51, so the limits still leave plenty to pack for.
   floor 2,000). The run's seed picks it, so every player,
   reload and late joiner agrees with nothing sent.
 - **Who:** Kangaskhan, in the room with Electivire.
-- **What she does:** each player takes items out of **their own** storage, up
-  to the limits and the bag's slots. It is free, as in town.
+- **What she does:** each player takes items out of **their own** storage,
+  while the bag has slots free. A second stack of an item is allowed, as
+  anywhere. It is free, as in town.
 - **Once a floor.** The player picks everything, then confirms. Otherwise
   somebody could eat 10 Huge Apples, refill, and repeat. A reload does not
   give a second turn.
@@ -206,33 +260,40 @@ averages floor 51, so the limits still leave plenty to pack for.
 the town bag, so that a job's item taken out of storage reaches its client.
 The Pit has no jobs. There, a resume would leave the town bag in town, and
 the panel says so before the player sets out. Every other dungeon keeps
-today's rule, and the limits bound what it can bring.
+today's rule, and the bag's slots bound what it can bring.
 
-## §7 What happens to a bag that is over a limit
+## §7 What happens to a bag with more stacks than slots
+
+A bag from before the limits, 99 to a slot, can need more slots than it has
+once a slot holds 10.
 
 | Where the extra is | What happens |
 |---|---|
-| The town bag | On the next visit to town, each item keeps its limit and the rest moves to storage. If storage is full, it waits there locked, as extra items do today. One message lists what moved. |
-| A parked run (Q6) | It resumes with every item. A pile over its limit takes one slot, can be used, dropped or given, and takes nothing more until it is under. |
+| The town bag | On the next visit to town, as many stacks as fit stay and the rest moves to storage. If storage is full, it waits there locked, as extra items do today. One message lists what moved. |
+| A parked run (Q6) | It resumes with every item, in as many stacks as that takes. They can be used, dropped or given. The bag takes nothing new, and asks nothing, until its stacks fit. |
 | A run waiting for a rescue (SOS) | The same as a parked run. If the player gives up, half goes to storage as today, and storage's stacks do not change. |
-| The end of any run | The town bag fills to the limits, the rest goes to storage, and what has no room is offered in the make-room panel. |
+| The end of any run | The town bag takes what it has slots for, the rest goes to storage, and what has no room is offered in the make-room panel. |
 | A save from a device on the old build | The town rule runs on every visit, so it is put right the next time. |
-| A reward, gift, trade or market parcel | Up to the limit in the bag, the rest in storage. Today a delivery goes whole to one place, and that has to change first. |
-| A shop purchase past the limit | It goes to storage, and the shop says so. |
+| A reward, gift, trade or market parcel | What the bag has slots for goes in it, the rest in storage. |
+| A shop purchase with no slot for it | The shop offers to make room, as today. Throwing items are sold by the handful: what the last stack has no room for goes to storage, and the shop says so. |
 
-**On the floor.** At the limit, an item stays where it is with one line in the
-log. The "bag is full" question is not asked, because swapping out something
-else would not help. From a bigger pile, the player takes what fits and the
-rest stays.
+**Which stacks leave the town bag** (`bagOverflow`). One at a time, from the
+item that takes the most slots, its smallest stack first. So a hoard gives up
+its extra stacks, and every item keeps one for as long as it can. Stuck copies
+and the Egg stay.
 
-**In co-op.** Each player has their own bag and limits, and no message
-carries a bag. A player at a limit asks for no pickup, so a teammate can take
-the item. Something thrown to a player who is at the limit lands on the
-floor. During the update a player on the old build still carries 99; nothing
-breaks for either side.
+**On the floor.** There is no rule of its own. A copy past a full stack opens
+another while a slot is free. With none, the bag is full, and the player is
+asked what to swap, as today. A pile is taken whole or left whole, as today. The
+one new case is a parked bag that is over its slots: putting one stack down
+would not make room, so the item is stepped over with today's line and no
+question.
 
-**A trap that spoils food** still turns an item into Grimy Food when there
-are already 10.
+**In co-op.** Each player has their own bag, and no message carries a bag. Party
+messages do not change. During the update a player on the old build still
+carries 99 to a slot; nothing breaks for either side.
+
+**A trap that spoils food** still turns an item into Grimy Food in a full bag.
 
 ## §8 For the build
 
@@ -251,39 +312,34 @@ are already 10.
   none of them can go live without the others. The bigger bags do not wait
   for it.
 
+**The bag's rule is `bagSlotDepth(itemId)`**, how many copies a slot holds: the
+item's limit with the switch on, 99 with it off. Everything that lays a bag out
+in slots reads it, and nothing else knows about limits.
+
 | Uses the new limit | Keeps 99 |
 |---|---|
 | `addStacked`, `splitIntoStacks`, `rowSlotsUsed`, `rowsFit` (`item-stacking.ts`) | `storage-pools.ts`: Kangaskhan, home and the materials shelf |
 | `bagRoomFor` (`storage-quantity.ts`) | `parse.ts`, `floor-host.ts`, `host-strike.ts`, `pay-day.ts`: party messages |
 | `cleanseStickyItems` and `convertRandomItem` (`dungeon-turn.store.ts`) | `trade-dialog` and the trade parser: two builds must agree |
-| `grantDestination`, `returnLootToBag` and `returnParkedItems`, which must also learn to split a delivery | `craft-resolver.ts`; gifts and market parcels (pmd-contracts) |
+| `grantDestination`, `returnLootToBag` and `returnParkedItems`, which split a delivery at the last free slot | `craft-resolver.ts`; gifts and market parcels (pmd-contracts) |
 
-- **A trap in today's code: lowering the cap by itself destroys items.**
-  `mergeLooseStacks` runs after every use and cuts each pile to the cap. With
-  the cap at 5, using one of 99 Reviver Seeds left 5, and 93 were gone (run
-  on the real function). A pile over its limit must be left alone, with a
-  test, before any limit goes live.
-- **Reports to the server keep rows of 99 at most.** A pile over its limit is
-  one slot in the bag, but it is split into rows of 99 when the run is
-  reported (`runItemRows`). The server still expects 99 to a row.
-- **Stuck copies** (a Sticky Trap) keep a slot of their own and count toward
-  the item's limit.
+- **No layout may cut a pile.** `mergeLooseStacks` runs after every use and once
+  cut each pile to the cap: with the cap at 5, using one of 99 Reviver Seeds
+  left 5. It now spills into stacks of the limit, and `splitDeepPiles` does the
+  same for a bag that was parked with 99 to a slot.
+  `bag-limits-keep-every-copy.spec.ts` counts every copy through random runs.
+- **A bag over its slots takes nothing**, not even onto a stack with room
+  (`addStacked`, `rowsFit` and `bagRoomFor` agree). Copies that left the bag and
+  come back, such as a throw the host refused, always fit.
+- **Stuck copies** (a Sticky Trap) keep stacks of their own, as today.
 - **The save format does not change.** The restock's "already used" mark goes
   beside `tutorMoves` on the Pit copies' row, which the save holds as an open
   object. The reader of a restored run (`carriedRunOf`) must learn it.
-- **The server keeps its own copy** of the bag sizes and of 99, for its
-  reports. It never refuses a run over them. The new bag sizes must reach it
-  **before** the game ships them, or honest bags are reported as too big.
-  Its 99 can only come down once old parked runs have ended (#7533).
 - **The party waits** for an open restock as it does for a move (doc 97
   §5.1). The flag is the same. The chat line is new, since today's says
   "to choose a move".
-- **Player text:** the bag tile and the item's details say "10 at most".
-  New keys in en, es and ja, and the owner sees each one before merge. One
-  existing line would become false, so its new wording needs the owner's yes.
-  The wiki says "A stackable item fills a slot up to 99."
-  Proposed: "Each item has a limit, and all copies of it share one slot. The
-  item tables show the limits."
+- **Player text:** the bag tile and the item's details say "10 a stack". New
+  keys in en, es and ja, and the owner sees each one before merge (§11).
 
 ## §9 The query for the owner
 
@@ -382,13 +438,13 @@ neither the bag sizes nor the limits.
 |---|---|---|
 | `server-bag` | The server learns the new bag sizes (§4) | none |
 | `bigger-bags` | The game's new bag sizes. Live as soon as it ships | `server-bag` |
-| `bag-rule` | The table (§3), the switch, the counting, and a pile over its limit is never cut | none |
-| `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage | `bag-rule` |
-| `floor-pickups` | What happens at a limit on a dungeon floor | `bag-rule` |
-| `town-and-text` | The town bag's move to storage and its message, "10 at most", the wiki | `deliveries` |
-| `pit-rules` | Where the restock is, the once-only move out of storage, and a resume that leaves the town bag in town | `deliveries` |
+| `bag-rule` | The table (§3), the switch, the counting, and no pile is ever cut. Built, reworked on 2026-12-25 for one limit a stack (#7745) | none |
+| `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage (#7897). Built | `bag-rule` |
+| `floor-pickups` | A dungeon floor: today's full-bag rule, and the parked bag that is over its slots (§7). Built. The refusals and part takes the whole-bag rule needed are gone | `bag-rule` |
+| `town-and-text` | The town bag's move to storage and its message, "10 a stack", the wiki. Built | `deliveries` |
+| `pit-rules` | Where the restock is, the once-only move out of storage, and a resume that leaves the town bag in town. Built | `deliveries` |
 | `restock-room` | Kangaskhan, her dialog and the party's wait | `pit-rules` |
-| `pit-sim` | `pnpm sim:pit` learns bags, limits and the restock | `pit-rules` |
+| `pit-sim` | `pnpm sim:pit` learns bags, limits and the restock. Built | `pit-rules` |
 | `switch-on` | The final simulator numbers and any limit the data changed go to the owner, then the switch goes on | all of them |
 
 Only `bigger-bags` changes anything for players before `switch-on`.
@@ -396,48 +452,58 @@ Only `bigger-bags` changes anything for players before `switch-on`.
 ## §11 The new lines in town, the bag and the wiki
 
 All of them wait behind the switch (`town-and-text`, §10). The numbers in
-`{{ }}` come from the limits table.
+`{{ }}` come from the limits table. "Before" is the wording of the whole-bag
+rule, which was never shown to players.
 
-| Where | English | Spanish | Japanese |
-|---|---|---|---|
-| Bag row, item details, storage tile | {{max}} at most | Máx. {{max}} | {{max}}こまで |
-| The same, for a pile over its limit | Over the limit of {{max}} | Supera el máx. de {{max}} | {{max}}こを オーバー |
-| Town message, title | Extra items moved to storage | Objetos de más, al almacén | こえた ぶんを 倉庫へ うつした |
-| Town message, first line | Your bag holds only so many of each item. These extra copies are in storage now: | Tu bolsa solo admite cierta cantidad de cada objeto. Las copias de más ya están en el almacén: | どうぐばこに 入る かずは どうぐごとに きまっている。こえた ぶんは いま 倉庫に ある： |
-| Town message, one row an item | {{item}} ×{{count}} | {{item}} ×{{count}} | {{item}} ×{{count}} |
-| Town message and the shop, when storage is full | {{count}} locked: storage is full. | Bloqueados por almacén lleno: {{count}}. | {{count}}こは ロック中。倉庫が いっぱい。 |
-| Town message, button | Continue | Continuar | つづける |
-| Kecleon's counter, after "Bought ..." or the buyback line | Your bag holds {{max}} at most, so {{count}} went to storage. | Tu bolsa admite {{max}} como máximo. Al almacén: {{count}}. | どうぐばこに 入るのは {{max}}こまで。{{count}}こは 倉庫へ おくった。 |
+| Where | | English | Spanish | Japanese |
+|---|---|---|---|---|
+| Bag row, item details, storage tile | Before | {{max}} at most | Máx. {{max}} | {{max}}こまで |
+| | **Now** | **{{max}} a stack** | **{{max}} por pila** | **ひとまとめ {{max}}こ** |
+| The same, for a pile over its limit | Before | Over the limit of {{max}} | Supera el máx. de {{max}} | {{max}}こを オーバー |
+| | **Now** | gone | gone | gone |
+| Town message, title | Before | Extra items moved to storage | Objetos de más, al almacén | こえた ぶんを 倉庫へ うつした |
+| | **Now** | the same | the same | **入りきらない ぶんを 倉庫へ うつした** |
+| Town message, first line | Before | Your bag holds only so many of each item. These extra copies are in storage now: | Tu bolsa solo admite cierta cantidad de cada objeto. Las copias de más ya están en el almacén: | どうぐばこに 入る かずは どうぐごとに きまっている。こえた ぶんは いま 倉庫に ある： |
+| | **Now** | **Your bag is out of slots. These are in storage now:** | **A tu bolsa no le quedan huecos. Esto ya está en el almacén:** | **どうぐばこに あきが ない。これは いま 倉庫に ある：** |
+| Town message, one row an item | the same | {{item}} ×{{count}} | {{item}} ×{{count}} | {{item}} ×{{count}} |
+| Town message and the shop, when storage is full | the same | {{count}} locked: storage is full. | Bloqueados por almacén lleno: {{count}}. | {{count}}こは ロック中。倉庫が いっぱい。 |
+| Town message, button | the same | Continue | Continuar | つづける |
+| Kecleon's counter, after "Bought ..." | Before | Your bag holds {{max}} at most, so {{count}} went to storage. | Tu bolsa admite {{max}} como máximo. Al almacén: {{count}}. | どうぐばこに 入るのは {{max}}こまで。{{count}}こは 倉庫へ おくった。 |
+| | **Now** | **Your bag is full, so {{count}} went to storage.** | **Tu bolsa está llena. Al almacén: {{count}}.** | **どうぐばこが いっぱいなので、{{count}}こは 倉庫へ おくった。** |
+
+The nine lines for a limit on a dungeon floor (`at-limit`, `left-rest` and the
+rest) are gone. A full bag says what it says today.
 
 **The wiki** is English only:
 
-- The item tables get a last column, "Bag limit", with the number, or "None"
-  for an item that does not stack.
+- The item tables get a last column, "Per bag slot", with the number: 1 for an
+  item that does not stack.
 - **Two lines that exist change, and need the owner's yes.** The words around
   them stay:
 
-| Where | Now | With the limits on |
+| Where | Today | With the limits on |
 |---|---|---|
-| The bag | A stackable item fills a slot up to 99. | Each item has a limit, and all copies of it share one slot. The item tables show the limits. |
+| The bag | A stackable item fills a slot up to 99. | A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit. |
 | Storage limits | She counts the way the bag does: a stack of up to 99 takes one space | In storage a stack of up to 99 takes one space |
 
 **Pictures**, from a test build with the switch on:
 [the town message](previews/104-bag-limits/1-town-message-desktop.jpg),
-[the town Bag](previews/104-bag-limits/2-town-bag-desktop.jpg) and
-[the town Bag on an upright phone](previews/104-bag-limits/3-town-bag-phone.jpg).
+[a bag with two stacks of one item](previews/104-bag-limits/2-bag-two-stacks-desktop.jpg)
+and [a full bag on a floor](previews/104-bag-limits/3-full-bag-floor-desktop.jpg).
 
 **How it reads:**
 
 - The town message is one dialog with a row for each item, for example "Reviver
-  Seed ×89". It comes up before what the player is owed is placed, and only
+  Seed ×15". It comes up before what the player is owed is placed, and only
   when something moved.
-- A pile over its limit changes its words, not only its color.
-- A bag row's spoken name has the same words: "Reviver Seed, 3, 10 at most".
-- In the town Bag the limit follows the name over the row's two lines, so a
+- A bag row's spoken name has the same words: "Reviver Seed, 3, 10 a stack".
+- The town Bag has one row an item, as today, with every copy counted. In a
+  dungeon each stack has its own row.
+- In the town Bag the number follows the name over the row's two lines, so a
   name is never cut for it. The longest Spanish Gummi names leave it no room
   there on a wide screen. The item's details and the row's spoken name still
   say it.
-- A held copy says no limit on its row, because held copies do not count.
+- A held copy says no number on its row, because it is not in a stack.
 
 ## §12 The Pit's restock room, and its new lines
 
@@ -513,7 +579,9 @@ up to 10", "Does not stack" and an empty storage.
 
 ## Open items
 
-- none (approved, not built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
+- #7745 done: one limit a stack, on a dungeon floor, in town and in the words (§7, §11).
+- #7902: the restock room (§6). A player refills while slots are free.
+- none (approved, partly built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)
 - #7745 done: the Pit's restock room, her dialog and the party's wait (§12), behind the switch.
-- #7533: the server's copy of the 99, once the runs parked before the change have ended (§8).
+- #7533: a follow-up for after the runs parked before the change have ended.

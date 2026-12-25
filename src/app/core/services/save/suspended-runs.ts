@@ -103,8 +103,10 @@ export function parkedRunItemsFlag(row: Pick<PmdRunState, 'dungeonId' | 'updated
 /**
  * How a parked row's bag is coming home. `round` is set for a run that was
  * played to its end (`SaveService.settleRunBag`, `run-loot-round.ts`): its row
- * holds the bag exactly as it comes home, and what has no room is owed under
- * the run. Null for a parked run ended from town (`returnParkedItems`).
+ * holds the bag exactly as it comes home and what the run pays, and what has
+ * no room is owed under the run. A played run's `'storage'` is a collapse,
+ * which also costs the purse its share (`SaveService.payFinishedRun`). Null
+ * for a parked run ended from town (`returnParkedItems`).
  */
 export interface BagWayHome {
     readonly to: 'bag' | 'storage';
@@ -153,7 +155,7 @@ export function withBagHomeward(flags: Flags, row: Pick<PmdRunState, 'dungeonId'
         const key = /^parked\.home\.(?:bag|storage)\.(.+?)(#\d+)?$/.exec(flag);
         if (!key?.[1].startsWith(`${row.dungeonId}@`)) continue;
         stale.add(flag);
-        if (key[2]) stale.add(`parked.items.${key[1]}`);
+        if (key[2]) stale.add(`parked.items.${key[1]}`).add(`parked.money.${key[1]}`);
     }
     return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !stale.has(flag))), [bagHomewardFlag(row, way)]: true };
 }
@@ -166,7 +168,7 @@ export function withBagHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | '
 
 /** The flags once a played run's row is deleted: every run ends, so nothing of its return may pile up. */
 export function withoutBagReturn(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
-    const mine = new Set([parkedRunItemsFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
+    const mine = new Set([parkedRunItemsFlag(row), parkedRunMoneyFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
     return Object.fromEntries(Object.entries(flags).filter(([flag]) => !mine.has(flag)));
 }
 

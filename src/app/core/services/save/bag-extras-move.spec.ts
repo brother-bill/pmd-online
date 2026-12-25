@@ -3,13 +3,15 @@ import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { PAGE_DIED, stopAtWrite } from '../../../../testing/stop-at-write';
 import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { EGG_ITEM_ID, ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { rowSlotsUsed } from '../../../shared/lib/items/item-stacking';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { DatabaseService } from '../database/database.service';
 import { fakeDatabaseService, type FakeCollection } from '../database/database.testing';
 import { SaveService } from './save.service';
 
 /**
- * The town bag's move at an item's limit (doc 104 §7), counted copy by copy:
+ * The town bag with more stacks than slots (doc 104 §7), counted copy by copy:
  * with storage free, nearly full and full, stopped at every write it makes,
  * and run twice.
  */
@@ -65,30 +67,40 @@ function setup(bag: Row[], storage: Row[] = []) {
     };
 }
 
+/** Every slot but `SLOTS` is a Scarf's, so the Seeds are what does not fit. */
+const SLOTS = 2;
+const FITS = SLOTS * LIMIT;
+const withSeeds = (qty: number, more: Partial<Row> = {}): Row[] => [
+    { itemId: SEED, qty, ...more },
+    ...Array.from({ length: TIER1.bagSlots - SLOTS }, (_, i) => ({ itemId: HELD_ITEMS[i], qty: 1 })),
+];
+/** One each: an item with one stack is the last to go. */
+const HELD_ITEMS = Object.values(ITEM_REGISTRY).filter(item => item.category === 'held' && !item.stackable).map(item => item.id);
+
 const HELD = [
-    { name: 'under', held: LIMIT - 1 },
-    { name: 'at', held: LIMIT },
-    { name: 'one over', held: LIMIT + 1 },
+    { name: 'under', held: FITS - 1 },
+    { name: 'at', held: FITS },
+    { name: 'one over', held: FITS + 1 },
     { name: 'far over', held: 3 * STACK },
 ];
 const ROOMS = [{ storage: 'free', room: Infinity }, { storage: 'nearly full', room: 2 }, { storage: 'full', room: 0 }];
 const TABLE = HELD.flatMap(h => ROOMS.map(r => ({ ...h, ...r })));
 
-/** Where every copy must be: the bag at its limit, storage to its room, the rest locked. */
+/** Where every copy must be: the bag's slots full, storage to its room, the rest locked. */
 function expected(held: number, room: number) {
-    const over = Math.max(0, held - LIMIT);
+    const over = Math.max(0, held - FITS);
     const fits = Math.min(over, room);
     return { bag: held - over, storage: (room === Infinity ? 0 : STACK - room) + fits, locked: over - fits };
 }
 
-describe('extra copies in the town bag', () => {
+describe('stacks that do not fit in the town bag', () => {
     describe('limits on', () => {
         useBagLimits(true);
 
-        it.each(TABLE)('$name the limit, storage $storage: every copy has a place, and a second visit moves nothing', async ({ held, room }) => {
-            const s = setup([{ itemId: SEED, qty: held }], storageWithRoom(room));
+        it.each(TABLE)('$name what fits, storage $storage: every copy has a place, and a second visit moves nothing', async ({ held, room }) => {
+            const s = setup(withSeeds(held), storageWithRoom(room));
             const { locked } = expected(held, room);
-            const over = Math.max(0, held - LIMIT);
+            const over = Math.max(0, held - FITS);
             expect(await s.save().moveBagExtrasToStorage()).toEqual(over > 0 ? [{ itemId: SEED, qty: over, locked }] : []);
             expect(s.count()).toEqual(expected(held, room));
             expect(s.receipts()).toEqual([]);
@@ -96,9 +108,9 @@ describe('extra copies in the town bag', () => {
             expect(s.count()).toEqual(expected(held, room));
         });
 
-        it.each(TABLE)('$name the limit, storage $storage: stopped at any write, the next visit finishes it', async ({ held, room }) => {
+        it.each(TABLE)('$name what fits, storage $storage: stopped at any write, the next visit finishes it', async ({ held, room }) => {
             for (let write = 1; ; write++) {
-                const s = setup([{ itemId: SEED, qty: held }], storageWithRoom(room));
+                const s = setup(withSeeds(held), storageWithRoom(room));
                 const all = await s.inCloudCopy();
                 s.page.dieAt(write);
                 await s.save().moveBagExtrasToStorage().catch(error => expect(error).toBe(PAGE_DIED));
@@ -113,63 +125,78 @@ describe('extra copies in the town bag', () => {
                 expect(s.count(), `run again after write ${write}`).toEqual(expected(held, room));
                 if (!stopped) {
                     // The bag, storage, and a receipt off each
-                    expect(write).toBe(held > LIMIT ? 5 : 1);
+                    expect(write).toBe(held > FITS ? 5 : 1);
                     return;
                 }
             }
         });
 
-        it('a bag of many items, stopped at any write: one list, and no copy lost', async () => {
+        it('a hoard of many items, stopped at any write: one list, no copy lost, and a stack of everything stays', async () => {
+            // 10 + 10 + 5 + 5 slots, one Orb, two Bands: 33 for a bag of fewer
             const bag: Row[] = [
-                { itemId: SEED, qty: 30, stickyQty: 12 },
+                { itemId: SEED, qty: 99, stickyQty: 12 },
+                { itemId: 'reviser_seed', qty: 99 },
                 { itemId: 'oran_berry', qty: 99 },
-                { itemId: 'reviser_seed', qty: LIMIT + 3 },
-                { itemId: 'apple_red', qty: 2 },
-                { itemId: 'power_band', qty: 3 },
+                { itemId: 'sitrus_berry', qty: 99 },
+                { itemId: 'escape_orb', qty: 2 },
+                { itemId: 'power_band', qty: 2 },
             ];
-            const done = {
-                // Two more than the limit are stuck, and stay
-                [SEED]: { bag: 12, storage: 18, locked: 0 },
-                oran_berry: { bag: 20, storage: 79, locked: 0 },
-                reviser_seed: { bag: LIMIT, storage: 3, locked: 0 },
-                apple_red: { bag: 2, storage: 0, locked: 0 },
-                power_band: { bag: 3, storage: 0, locked: 0 },
-            };
+            const slots = async (s: ReturnType<typeof setup>) => rowSlotsUsed(await s.save().getBag());
+            let whole: unknown;
             for (let write = 1; ; write++) {
                 const s = setup(bag.map(row => ({ ...row })));
+                expect(await slots(s)).toBeGreaterThan(TIER1.bagSlots);
                 s.page.dieAt(write);
                 const told = await s.save().moveBagExtrasToStorage().catch(() => null);
                 const stopped = s.page.died();
                 s.reload();
                 await s.save().moveBagExtrasToStorage();
-                for (const [itemId, count] of Object.entries(done)) expect(s.count(itemId), `${itemId}, write ${write}`).toEqual(count);
+                expect(await slots(s), `write ${write}`).toBe(TIER1.bagSlots);
+                const counts = Object.fromEntries(bag.map(({ itemId }) => [itemId, s.count(itemId)]));
+                for (const { itemId, qty } of bag) {
+                    const { bag: kept, storage, locked } = counts[itemId];
+                    expect(kept + storage + locked, `${itemId}, write ${write}`).toBe(qty);
+                    expect(kept).toBeGreaterThan(0);
+                }
+                // The stop changes nothing about what ends up where
+                expect(whole ??= counts, `write ${write}`).toEqual(counts);
                 expect(s.receipts()).toEqual([]);
                 if (stopped) continue;
-                expect(told).toEqual([
-                    { itemId: SEED, qty: 18, locked: 0 },
-                    { itemId: 'oran_berry', qty: 79, locked: 0 },
-                    { itemId: 'reviser_seed', qty: 3, locked: 0 },
-                ]);
+                expect(told!.map(({ itemId, qty }) => [itemId, qty])).toEqual(
+                    bag.map(({ itemId }) => [itemId, counts[itemId].storage]).filter(([, qty]) => qty !== 0),
+                );
                 return;
             }
         });
 
-        it('a move stopped half way survives the bag being emptied before the next visit', async () => {
+        it('two stacks of one item stay when they fit', async () => {
             const s = setup([{ itemId: SEED, qty: LIMIT + 5 }]);
+            expect(await s.save().moveBagExtrasToStorage()).toEqual([]);
+            expect(s.count()).toEqual({ bag: LIMIT + 5, storage: 0, locked: 0 });
+        });
+
+        it('stuck copies and the Egg stay whatever the slots', async () => {
+            const s = setup([{ itemId: EGG_ITEM_ID, qty: 1 }, { itemId: SEED, qty: 40 * LIMIT, stickyQty: 40 * LIMIT }]);
+            expect(await s.save().moveBagExtrasToStorage()).toEqual([]);
+            expect([s.count().bag, s.count(EGG_ITEM_ID).bag]).toEqual([40 * LIMIT, 1]);
+        });
+
+        it('a move stopped half way survives the bag being emptied before the next visit', async () => {
+            const s = setup(withSeeds(FITS + 5));
             s.page.dieAt(2);
             await s.save().moveBagExtrasToStorage().catch(() => undefined);
             s.reload();
-            expect(await s.save().removeFromBag(SEED, LIMIT)).toBe(true);
+            expect(await s.save().removeFromBag(SEED, FITS)).toBe(true);
             expect(await s.save().moveBagExtrasToStorage()).toEqual([{ itemId: SEED, qty: 5, locked: 0 }]);
             expect(s.count()).toEqual({ bag: 0, storage: 5, locked: 0 });
         });
 
-        it('an over-limit bag that comes back from another device is put right again', async () => {
-            const s = setup([{ itemId: SEED, qty: LIMIT + 5 }]);
+        it('a hoard that comes back from another device is put right again', async () => {
+            const s = setup(withSeeds(FITS + 5));
             await s.save().moveBagExtrasToStorage();
-            await s.save().setBag([{ itemId: SEED, qty: LIMIT + 7 }]);
+            await s.save().setBag(withSeeds(FITS + 7).map(({ itemId, qty }) => ({ itemId, qty, stickyQty: 0 })));
             expect(await s.save().moveBagExtrasToStorage()).toEqual([{ itemId: SEED, qty: 7, locked: 0 }]);
-            expect(s.count()).toEqual({ bag: LIMIT, storage: 12, locked: 0 });
+            expect(s.count()).toEqual({ bag: FITS, storage: 12, locked: 0 });
         });
     });
 
@@ -177,11 +204,11 @@ describe('extra copies in the town bag', () => {
         useBagLimits(false);
 
         it('moves nothing and writes nothing', async () => {
-            const s = setup([{ itemId: SEED, qty: 300 }]);
+            const s = setup([{ itemId: SEED, qty: 30_000 }]);
             s.page.dieAt(1);
             expect(await s.save().moveBagExtrasToStorage()).toEqual([]);
             expect(s.page.died()).toBe(false);
-            expect(s.count()).toEqual({ bag: 300, storage: 0, locked: 0 });
+            expect(s.count()).toEqual({ bag: 30_000, storage: 0, locked: 0 });
         });
 
         it('still finishes a move the limits left half way', async () => {

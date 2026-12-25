@@ -22,12 +22,12 @@ import { getItemDef } from '../../config/item-registry';
  * — merging them would let a Cleanse Orb's worth of value ride along with a
  * stack you could otherwise spend.
  *
- * **Bag limits (doc 103).** While `BALANCE.bagLimits.enabled` is off, a slot
- * holds `stackCapFor` copies and a longer pile opens another slot. On, an item
- * with a limit has one slot for its loose copies and one for its stuck ones,
- * however many there are (`bagSlotDepth`), and the limit only decides what may
- * be ADDED (`bagLimitRoom`). A pile that is already over its limit is therefore
- * never cut: nothing here compares a pile it holds with the limit.
+ * **Bag limits (doc 104).** While `BALANCE.bagLimits.enabled` is off, a bag
+ * slot holds `stackCapFor` copies. On, it holds `bagLimitFor` of them, and
+ * nothing else changes: the next copy opens another slot, and a bag with no
+ * free slot is full (`bagSlotDepth` is the only place the two rules differ).
+ * A bag may need more slots than it has, because it is older than the limits
+ * (`splitDeepPiles`). It keeps every copy and takes nothing new until it fits.
  *
  * Storage does not read the bag's rules: `storage-pools.ts` counts for itself.
  */
@@ -59,40 +59,14 @@ export function stackCapFor(itemKey: string): number {
     return isStackable(itemKey) ? BALANCE.itemStackCap : 1;
 }
 
-/** The bag's limit for this item, or undefined while limits are off or it has none. */
+/** How many a bag slot holds of this item, or undefined while limits are off or it does not stack. */
 export function activeBagLimit(itemKey: string): number | undefined {
     return BALANCE.bagLimits.enabled ? bagLimitFor(itemKey) : undefined;
 }
 
-/**
- * How many copies of this item one BAG slot holds. A limited item's slot has
- * no depth of its own: its limit is for the whole bag, and a pile over it
- * (a bag from before the limits, a quest item) still takes one slot.
- */
+/** How many copies of this item one BAG slot holds: its limit, or a full stack while limits are off. */
 export function bagSlotDepth(itemKey: string): number {
-    return activeBagLimit(itemKey) === undefined ? stackCapFor(itemKey) : Infinity;
-}
-
-/**
- * How many copies of a saved row leave the town bag for storage (doc 104 §7):
- * the ones past the item's limit, but never a stuck one. 0 with no limit.
- */
-export function copiesOverLimit(row: SlotRow): number {
-    const limit = activeBagLimit(row.itemId);
-    if (limit === undefined) return 0;
-    return Math.max(0, Math.min(row.qty - limit, row.qty - (row.stickyQty ?? 0)));
-}
-
-/** How many more copies the limit admits beside the `held` ones: Infinity with no limit. */
-export function limitRoomBeside(itemKey: string, held: number): number {
-    const limit = activeBagLimit(itemKey);
-    return limit === undefined ? Infinity : Math.max(0, limit - held);
-}
-
-/** `limitRoomBeside` for a slot layout. Stuck copies count toward the limit too. */
-export function bagLimitRoom(stacks: readonly ItemStack[], itemKey: string): number {
-    const held = stacks.reduce((sum, s) => (s.itemKey === itemKey ? sum + s.count : sum), 0);
-    return limitRoomBeside(itemKey, held);
+    return activeBagLimit(itemKey) ?? stackCapFor(itemKey);
 }
 
 /** Bag slots `qty` of this item occupies — the overflow stack costs a slot too. */
@@ -160,9 +134,8 @@ export interface StackAddResult {
  * fresh pickup is not stuck, and merging it into a sticky pile would glue it
  * down by accident.
  *
- * With bag limits on, no more lands than the item's limit admits.
- * `pastLimit` lifts that, for copies the bag may not refuse: a quest item, or
- * one that left the bag and is coming back. The slot cap still holds.
+ * With bag limits on, a bag that already needs more slots than `slotCap`
+ * takes nothing, not even onto a partial stack (doc 104 §7).
  *
  * `added` short of `count` is the caller's signal to run the full-bag
  * swap/leave prompt rather than silently eating the remainder.
@@ -172,12 +145,12 @@ export function addStacked(
     itemKey: string,
     count: number,
     slotCap: number,
-    opts: { pastLimit?: boolean } = {},
 ): StackAddResult {
     const next = stacks.map(s => ({ ...s }));
     if (count <= 0) return { stacks: next, added: 0 };
+    if (BALANCE.bagLimits.enabled && slotsUsed(next) > slotCap) return { stacks: next, added: 0 };
     const cap = bagSlotDepth(itemKey);
-    let left = Math.min(Math.floor(count), opts.pastLimit ? Infinity : bagLimitRoom(next, itemKey));
+    let left = Math.floor(count);
     let added = 0;
 
     for (const stack of next) {
@@ -222,8 +195,8 @@ export function rowSlotsUsed(rows: readonly SlotRow[]): number {
 
 /**
  * Whether `qty` more of an item fits in a bag of these rows under `cap`
- * slots, and under the item's own limit when limits are on: a partial CLEAN
- * stack absorbs some for free, and whatever is left needs new slots. Sticky copies are excluded from the topping-up — a
+ * slots: a partial CLEAN stack absorbs some for free, and whatever is left
+ * needs new slots. Sticky copies are excluded from the topping-up — a
  * delivery does not merge into a pile you can't spend.
  *
  * The one answer to "does it fit?" — `SaveService.addToBag` refuses on it
@@ -239,7 +212,6 @@ export function rowsFit(
     cap: number,
 ): boolean {
     const row = rows.find(r => r.itemId === itemId);
-    if (qty > limitRoomBeside(itemId, row?.qty ?? 0)) return false;
     const clean = row ? Math.max(0, row.qty - (row.stickyQty ?? 0)) : 0;
     const stackCap = bagSlotDepth(itemId);
     const roomInPartial = clean % stackCap === 0 ? 0 : stackCap - (clean % stackCap);
@@ -248,20 +220,34 @@ export function rowsFit(
 }
 
 /**
- * Whether the bag takes a delivery of `qty`: with limits off, `rowsFit`. With
- * them on (doc 104 §7) the item's limit turns nothing away, because the copies
- * past it go to storage. Only the slots can still refuse, for the copies the
- * limit does admit.
+ * What a town bag over its slots sends to storage (doc 104 §7): the copies of
+ * each row that leave, so that as many stacks as fit stay. Empty for a bag that
+ * fits, and while limits are off.
+ *
+ * One stack goes at a time, from the item that takes the most slots, its
+ * smallest stack first, so what goes is a hoard's extra stacks and every item
+ * keeps one for as long as it can. A tie goes to the row further down. Stuck
+ * copies stay, and so does any row `mayLeave` refuses.
  */
-export function bagTakesDelivery(
+export function bagOverflow(
     rows: readonly SlotRow[],
-    itemId: string,
-    qty: number,
     cap: number,
-): boolean {
-    const held = rows.find(r => r.itemId === itemId)?.qty ?? 0;
-    const admitted = Math.min(qty, limitRoomBeside(itemId, held));
-    return admitted <= 0 || rowsFit(rows, itemId, admitted, cap);
+    mayLeave: (itemId: string) => boolean = () => true,
+): { itemId: string; qty: number }[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    let over = rowSlotsUsed(rows) - cap;
+    const piles = rows.map(row => {
+        const stacks = splitIntoStacks(row.itemId, row.qty, row.stickyQty);
+        const loose = mayLeave(row.itemId) ? stacks.filter(stack => !stack.sticky).map(stack => stack.count) : [];
+        return { itemId: row.itemId, slots: stacks.length, loose, qty: 0 };
+    });
+    for (; over > 0; over--) {
+        const [most] = piles.filter(pile => pile.loose.length > 0).reverse().sort((a, b) => b.slots - a.slots);
+        if (!most) break;
+        most.qty += most.loose.pop() ?? 0;
+        most.slots--;
+    }
+    return piles.filter(pile => pile.qty > 0).map(({ itemId, qty }) => ({ itemId, qty }));
 }
 
 /** What `spendStacks` did: the layout after, and how many actually came off. */
@@ -335,10 +321,8 @@ export function spendStacks(
  * Sticky piles stay apart (see the header), and an item that does not stack
  * has nothing to merge.
  *
- * Every copy survives, whatever layout comes in. A pile deeper than a slot
- * (120 in one, from a bag parked with limits on and resumed with them off)
- * spills into stacks of its own; it used to be cut to the cap, and the rest
- * was destroyed.
+ * Every copy survives, whatever layout comes in: a pile deeper than a slot
+ * spills into stacks of its own, never cut to the cap.
  */
 export function mergeLooseStacks(stacks: readonly ItemStack[], itemKey: string): ItemStack[] {
     const cap = bagSlotDepth(itemKey);
@@ -361,20 +345,18 @@ export function mergeLooseStacks(stacks: readonly ItemStack[], itemKey: string):
 }
 
 /**
- * One slot for each limited item's loose copies and one for its stuck ones,
- * each where its first pile stood. For a layout that may hold several: a bag
- * parked before the limits (99 and 21 Oran Berries), or a second pile a Sticky
- * Trap glued down. Every copy is kept. With limits off it changes nothing.
+ * A layout whose piles may be deeper than a slot (99 Reviver Seeds in one, in a
+ * bag parked before the limits), laid out again: every copy of such an item, in
+ * as few slots as hold them, where its first pile stood. Loose and stuck copies
+ * stay apart, and an item with no pile too deep keeps the stacks it has.
  */
-export function gatherPiles(stacks: readonly ItemStack[]): ItemStack[] {
-    const gathered: ItemStack[] = [];
-    for (const stack of stacks) {
-        const pile =
-            activeBagLimit(stack.itemKey) === undefined
-                ? undefined
-                : gathered.find(s => s.itemKey === stack.itemKey && !!s.sticky === !!stack.sticky);
-        if (pile) pile.count += stack.count;
-        else gathered.push({ ...stack });
-    }
-    return gathered;
+export function splitDeepPiles(stacks: readonly ItemStack[]): ItemStack[] {
+    const alike = (a: ItemStack, b: ItemStack) => a.itemKey === b.itemKey && !!a.sticky === !!b.sticky;
+    const deep = stacks.filter(stack => stack.count > bagSlotDepth(stack.itemKey));
+    return stacks.flatMap((stack, index) => {
+        if (!deep.some(pile => alike(pile, stack))) return [{ ...stack }];
+        if (stacks.findIndex(other => alike(other, stack)) !== index) return [];
+        const total = stacks.reduce((sum, other) => (alike(other, stack) ? sum + other.count : sum), 0);
+        return splitIntoStacks(stack.itemKey, total, stack.sticky ? total : 0);
+    });
 }

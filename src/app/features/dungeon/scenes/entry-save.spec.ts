@@ -450,13 +450,13 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
 
 describe('resuming with something in the town bag, bag limits on (doc 104 §6)', () => {
     useBagLimits(true);
-    /** Parked before the limits: 120 Oran Berries, over their limit of 20. */
+    /** Parked before the limits: 120 Oran Berries, 6 stacks of 20 now. */
     const parked = [{ itemKey: 'oran_berry', count: 99 }, { itemKey: 'oran_berry', count: 21 }, { itemKey: 'heal_seed', count: 1 }];
     const resume = (): RunResume => ({ floor: 107, belly: 60, inventory: parked });
     const counts = (rows: { itemKey: string; count: number }[]) =>
         rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.itemKey]: (sum[row.itemKey] ?? 0) + row.count }), {});
 
-    it('the Pit leaves the town bag in town, and the parked bag comes back whole, over its limits or not', async () => {
+    it('the Pit leaves the town bag in town, and the parked bag comes back whole', async () => {
         const h = await harness({ pit: true, resume: resume() });
         await h.save.addToBag('reviver_seed', 3);
         await h.save.addToBag('oran_berry', 5);
@@ -469,13 +469,23 @@ describe('resuming with something in the town bag, bag limits on (doc 104 §6)',
         expect(await h.homeBag()).toEqual(town);
     });
 
-    it('every other dungeon brings the town bag in, up to the limits, and keeps what was parked', async () => {
+    it('every other dungeon brings the town bag in, and keeps what was parked', async () => {
         const h = await harness({ resume: resume() });
         await h.save.addToBag('reviver_seed', 3);
         await h.save.addToBag('oran_berry', 5);
         await h.enter();
-        expect(counts(h.runBag())).toEqual({ oran_berry: 120, heal_seed: 1, reviver_seed: 3 });
-        expect(await h.homeBag()).toEqual([{ itemId: 'oran_berry', qty: 5, stickyQty: 0 }]);
+        expect(counts(h.runBag())).toEqual({ oran_berry: 125, heal_seed: 1, reviver_seed: 3 });
+        expect(await h.homeBag()).toEqual([]);
+    });
+
+    it('a parked bag that needs more slots than it has comes back whole, and the town bag stays home', async () => {
+        const hoard = Array.from({ length: 6 }, () => ({ itemKey: 'reviver_seed', count: 99 }));
+        const h = await harness({ resume: { floor: 7, belly: 60, inventory: hoard } });
+        await h.save.addToBag('oran_berry', 5);
+        const town = await h.homeBag();
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ reviver_seed: 594 });
+        expect(await h.homeBag()).toEqual(town);
     });
 
     it('a first entry to the Pit carries the town bag', async () => {

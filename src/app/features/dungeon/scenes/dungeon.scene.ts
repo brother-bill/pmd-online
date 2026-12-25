@@ -1,5 +1,5 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
-import { bossRewardPaidFlag } from '../lib/boss-story-reward';
+import { bossRewardPaidFlag, firstClearRpPaidFlag } from '../lib/boss-story-reward';
 import { carriedItemCounts, dropFloorGains, type ItemHolder } from '../lib/floor-gains';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
@@ -218,6 +218,7 @@ import {
     teachMoveFromTm,
     type CappedRosterEntry,
 } from '../lib/progression';
+import { shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 import { canZoomDungeon, getItemDef, isEggItem, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
@@ -265,7 +266,6 @@ import {
     clearMoney,
     initialExpeditionResults,
     missionCredits,
-    shopTheftRpPenalty,
     isRaidKick,
     RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
@@ -7801,6 +7801,25 @@ export class DungeonScene extends BaseScene {
         // "How the dungeon was cleared": party end-state, captured
         // BEFORE cleanupTurnSystem tears the entities down
         results.party = this.collectPartySummary();
+        // What a run pays once per SAVE is paid here with its own receipt,
+        // before the clear is recorded: a page that closes in between resumes
+        // a run that still owes the rest of it. What it pays once per RUN
+        // goes under the mark that the run is over (`settleRunBag`, below).
+        // The boss's story reward rode in the run money (owner 2026-12-06:
+        // first clear only, `boss-story-reward.ts`). A story run records no
+        // clear, so this flag is its only record. A run that never built its
+        // boss floor paid none.
+        const storyReward = Math.min(this.bossFloorController?.storyRewardPaid ?? 0, this.dungeonTurnStore.runMoney());
+        let storyPaid = 0;
+        if (def && endReason !== 'defeat' && storyReward > 0) {
+            results.storyReward = storyReward;
+            // Not paid here, it stays in the run money and is banked with it
+            await this.saveService.claimStoryReward(bossRewardPaidFlag(def.id), storyReward, 0)
+                .then(() => { storyPaid = storyReward; })
+                .catch(this.crashReports.reportRejection('dungeon/boss-reward-paid'));
+        }
+        let clearPay = 0;
+        let clearRecorded: Promise<void> | undefined;
         if (def && endReason === 'clear') {
             // Revisit status must be read BEFORE the clear is recorded
             const revisit = this.progress.isCleared(def.id);
@@ -7814,6 +7833,23 @@ export class DungeonScene extends BaseScene {
             // dungeon either: its own id, no clear to record and no
             // first-clear ceremony. Its one reward is the story beat.
             const isRaid = this.run.isRaid() || this.run.isStoryRun?.() === true;
+            if (!revisit && !isRaid) {
+                results.firstClear = true;
+                // First clear grants a little RP (doc 04) — ceremony in the hub
+                const rp = firstClearRp(this.run.dl());
+                await this.saveService.claimStoryReward(firstClearRpPaidFlag(def.id), 0, rp)
+                    .then(award => { if (award.claimed) results.rpEarned = rp; })
+                    .catch(this.crashReports.reportRejection('dungeon/first-clear-rp'));
+                // …plus the first-clear item (doc 03 §1 victory rewards)
+                const clearReward = firstClearItem(this.run.dl(), def.index);
+                results.clearItem = clearReward;
+                await this.grants.grant({
+                    id: `clear:${def.id}`,
+                    itemId: clearReward.itemId,
+                    qty: clearReward.qty,
+                    source: 'clear',
+                });
+            }
             if (!isRaid) {
                 // Clear AND re-evaluate the web (doc 21 §2): a clear is
                 // the commonest reason a gate flips, and the results
@@ -7828,12 +7864,12 @@ export class DungeonScene extends BaseScene {
                 // guest may clear a dungeon their own save has not opened,
                 // and still did when the link dropped before the boss fell.
                 // A solo run leaves it out, which the contract reads as solo.
-                void this.progression.recordClear(def, {
+                clearRecorded = this.progression.recordClear(def, {
                     dungeonId: def.id,
                     floor: this.dungeonTurnStore.floorNumber(),
                     seed: String(this.run.runSeed()),
                     ...(this.run.partyRun() ? { party: true } : {}),
-                });
+                }).catch(this.crashReports.reportRejection('dungeon/record-clear'));
             }
             // Every clear, a raid's and a story run's too, brings the green
             // Kecleon counter a small free food delivery (owner 2026-12-04,
@@ -7856,8 +7892,7 @@ export class DungeonScene extends BaseScene {
                 );
             }
             // Victory rewards (doc 03 §1): money scales with dungeon level
-            results.moneyEarned = clearMoney(this.run.dl());
-            void this.saveService.earnMoney(results.moneyEarned);
+            clearPay = clearMoney(this.run.dl());
             // Boss drop (doc 03 §1): EVERY boss defeat pays out a
             // consumable — repeatable, unlike the first-clear item
             // Both victory items go through the grant ledger and are
@@ -7907,21 +7942,6 @@ export class DungeonScene extends BaseScene {
                     });
                 }
             }
-            if (!revisit && !isRaid) {
-                results.firstClear = true;
-                // First clear grants a little RP (doc 04) — ceremony in the hub
-                results.rpEarned = firstClearRp(this.run.dl());
-                void this.saveService.awardRp(results.rpEarned);
-                // …plus the first-clear item (doc 03 §1 victory rewards)
-                const clearReward = firstClearItem(this.run.dl(), def.index);
-                results.clearItem = clearReward;
-                await this.grants.grant({
-                    id: `clear:${def.id}`,
-                    itemId: clearReward.itemId,
-                    qty: clearReward.qty,
-                    source: 'clear',
-                });
-            }
             if (isRaid) {
                 await this.bossFloor.maybeClaimRaidReward(def);
             } else if (
@@ -7960,7 +7980,6 @@ export class DungeonScene extends BaseScene {
                     await treasures.giveBack();
                     inventory = collapseStacks(this.dungeonTurnStore.inventory());
                 }
-                results.moneyLost = await this.applyCollapsePenalty();
                 // Collapse loses a fraction of carried items (doc 03 §4)
                 const loss = applyCollapseItemLoss(inventory);
                 inventory = loss.inventory;
@@ -8020,34 +8039,21 @@ export class DungeonScene extends BaseScene {
         const stolenValue = this.dungeonTurnStore.shopTheftValue();
         // A collapse is its own punishment: the haul is gone with the
         // team, so there is nothing to have got away with.
-        if (stolenValue > 0 && !runFrozen && endReason !== 'defeat') {
-            results.stolenValue = stolenValue;
-            results.rpLost = await this.saveService.penalizeRp(shopTheftRpPenalty(stolenValue));
-        }
+        if (stolenValue > 0 && endReason !== 'defeat') results.stolenValue = stolenValue;
         // Run-locked money settles with the run: credited on a live
         // exit, LOST with the collapse (it was carried), frozen runs
         // keep it in the quicksave for the rescue
         const runMoney = this.dungeonTurnStore.runMoney();
-        if (!runFrozen && runMoney > 0) {
-            if (endReason === 'defeat') {
-                results.moneyLost += runMoney;
-            } else {
-                results.moneyEarned += runMoney;
-                void this.saveService.earnMoney(runMoney);
-            }
+        if (!runFrozen) {
+            if (endReason === 'defeat') results.moneyLost += runMoney;
+            else results.moneyEarned = clearPay + runMoney;
         }
-        // The boss's story reward rode in the run money: banked above on a
-        // live exit, so it is recorded as paid here, with the bank (owner
-        // 2026-12-06: first clear only, `boss-story-reward.ts`). A story
-        // run records no clear, so this flag is its only record. A run that
-        // never built its boss floor paid none.
-        const storyReward = this.bossFloorController?.storyRewardPaid ?? 0;
-        if (def && endReason !== 'defeat' && !runFrozen && storyReward > 0) {
-            results.storyReward = Math.min(storyReward, runMoney);
-            await this.saveService
-                .setStoryFlag(bossRewardPaidFlag(def.id))
-                .catch(this.crashReports.reportRejection('dungeon/boss-reward-paid'));
-        }
+        const pay = {
+            money: endReason === 'defeat' ? 0 : clearPay + runMoney - storyPaid,
+            stolenValue: results.stolenValue ?? 0,
+        };
+        // Once the run is marked as over nothing can record its clear again
+        await clearRecorded;
         if (runFrozen) {
             // Awaiting rescue: loot stays in the frozen run, not the bag.
             // It is still in the dungeon, so it keeps its stickiness until
@@ -8062,14 +8068,27 @@ export class DungeonScene extends BaseScene {
             // outlives the run and blocks the next entry. With an id, the
             // parked run is marked as over before the bag moves and is gone
             // with the last of it (`SaveService.settleRunBag`): a page that
-            // closes on the way finishes the return, and never resumes.
+            // closes on the way finishes the return, and never resumes. The
+            // run's Poké, a theft's rank points and a collapse's share of the
+            // purse go under the same mark, each once.
             const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
-            const settle = (to: 'bag' | 'storage') => parkedId === undefined ? null : this.saveService.settleRunBag({
-                dungeonId: parkedId,
-                runSeed: this.run.runSeed(),
-                floorNumber: this.dungeonTurnStore.floorNumber(),
-                belly: this.dungeonTurnStore.belly(),
-            }, inventory, { to, round: this.runLootRound });
+            const settle = async (to: 'bag' | 'storage') => {
+                if (parkedId === undefined) {
+                    if (to === 'storage') results.moneyLost += await this.applyCollapsePenalty();
+                    else await this.saveService.earnMoney(pay.money);
+                    if (pay.stolenValue > 0) results.rpLost = await this.saveService.penalizeRp(shopTheftRpPenalty(pay.stolenValue));
+                    return null;
+                }
+                const settled = await this.saveService.settleRunBag({
+                    dungeonId: parkedId,
+                    runSeed: this.run.runSeed(),
+                    floorNumber: this.dungeonTurnStore.floorNumber(),
+                    belly: this.dungeonTurnStore.belly(),
+                }, inventory, { to, round: this.runLootRound, pay });
+                results.moneyLost += settled.moneyLost;
+                if (pay.stolenValue > 0) results.rpLost = settled.rpLost;
+                return settled;
+            };
             if (endReason === 'defeat') {
                 // A collapse doesn't hand the haul back: what survived the
                 // loss cut is banked, not carried (anti-duplication rule).

@@ -745,7 +745,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                                 [count]="entry.count ?? 0"
                                 [holder]="entry.held?.holder ?? null"
                                 [sticky]="!!entry.held?.stuck"
-                                [inBag]="entry.held ? null : (entry.count ?? 0)"
+                                [inBag]="!entry.held"
                                 [townUse]="!!entry.townUse" />
                             } @else if (entry.move; as move) {
                             <!-- The move row (doc 85 §3), as the dungeon's
@@ -792,7 +792,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [itemId]="key"
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
-                [inBag]="boxInBag()"
+                [inBag]="true"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [townHint]="boxTownHint()"
@@ -907,7 +907,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 --bag-row-line-height: 0.78;
                 --bag-row-count-min: 1.5em;
                 --bag-row-column-max: 45%;
-                /* The item's bag limit flows after its name, over the two. */
+                /* How many go to a stack flows after the name, over the two. */
                 --bag-row-named: -webkit-box;
                 --bag-row-named-part: inline;
                 --bag-row-column-wrap: normal;
@@ -1480,12 +1480,6 @@ export class HubMenuComponent {
     /** The item the Bag's item box shows: the one on the cursor's row, or null off the Bag. */
     protected readonly boxItemKey = computed<string | null>(() => this.boxEntry()?.itemId ?? null);
 
-    /** Copies of the box's item in the bag, which its limit is read against. */
-    protected readonly boxInBag = computed(() => {
-        const key = this.boxItemKey();
-        return this.bag().find(row => row.itemId === key)?.qty ?? 0;
-    });
-
     /** The box's notice: what the last take did, else why this held item will not come off, else ''. */
     protected readonly boxNotice = computed(() => {
         const entry = this.boxEntry();
@@ -1541,7 +1535,7 @@ export class HubMenuComponent {
 
     /**
      * The bag row's accessible name: "Oran Berry, 3", "works from the bag"
-     * for an exclusive item (doc 88 §6), a TM's type, "20 at most" (doc 104 §8),
+     * for an exclusive item (doc 88 §6), a TM's type, "20 a stack" (doc 104 §8),
      * then "usable in town".
      */
     protected bagRowLabel(entry: MenuEntry): string {
@@ -1551,7 +1545,7 @@ export class HubMenuComponent {
             return stuck ? `${heldBy}, ${this.t(BAG_ROW_KEYS.sticky)}` : heldBy;
         }
         const base = `${entry.label}, ${entry.count ?? 0}`;
-        const limit = bagLimitNote(entry.itemId ?? entry.key, entry.count ?? 0);
+        const limit = bagLimitNote(entry.itemId ?? entry.key);
         return bagRowAriaLabel(
             entry.exclusive ? `${base}, ${this.t(this.exclusiveMarkKey)}` : base,
             { tmType: bagTmFacts(entry.key)?.type ?? null, townUse: entry.townUse, limit: limit && this.t(limit.key, limit.params) },

@@ -13,7 +13,6 @@ import { fakeDatabaseService, type FakeCollection } from '../../../core/services
 import type { RestockItem } from '../../../core/services/save/pit-restock';
 import { SaveService } from '../../../core/services/save/save.service';
 import { blobSuspendedRuns, suspendedRunsForBlob } from '../../../core/services/save/suspended-runs';
-import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { isPitRestFloor, isPitRestockFloor, pitRestockStretch, PIT_ID } from '../../../shared/config/pit-config';
 import { restoredRunBag } from './carry-bag';
@@ -37,15 +36,15 @@ const PLAIN_REST = floorsWhere(floor => isPitRestFloor(RUN_SEED, floor) && floor
 
 const STORED = { reviver_seed: 40, oran_berry: 200, power_band: 3, escape_orb: 2 };
 const PICKS: RestockItem[] = [
-    { itemId: 'reviver_seed', qty: 6 },
+    { itemId: 'reviver_seed', qty: 36 },
     { itemId: 'oran_berry', qty: 5 },
     { itemId: 'power_band', qty: 2 },
     { itemId: 'escape_orb', qty: 9 },
     { itemId: 'golden_apple', qty: 1 },
 ];
-/** The 6 Seeds asked for (one full stack with the 4 in the bag), the 5 Berries, both bands, the 2 Orbs there are, and no Apple. */
+/** The 36 Reviver Seeds asked for, four stacks of 10 with the 4 in the bag, the 5 Berries asked for, both bands, the 2 Orbs there are, and no Apple. */
 const MOVED: RestockItem[] = [
-    { itemId: 'reviver_seed', qty: 6 },
+    { itemId: 'reviver_seed', qty: 36 },
     { itemId: 'oran_berry', qty: 5 },
     { itemId: 'power_band', qty: 2 },
     { itemId: 'escape_orb', qty: 2 },
@@ -139,13 +138,13 @@ describe('the Pit restock', () => {
     useBagLimits(true);
     beforeEach(() => expect([FIRST, SECOND].map(floor => pitRestockStretch(floor))).toEqual([1, 2]));
 
-    it('moves what was picked from storage to the run bag, and the saved run holds it at once', async () => {
+    it('fills the run bag from storage while slots are free, and the saved run holds it at once', async () => {
         const s = setup();
         expect(await s.restock()).toEqual(MOVED);
-        expect(s.liveBag()).toEqual({ reviver_seed: bagLimitFor('reviver_seed'), oran_berry: 5, power_band: 2, escape_orb: 2 });
+        expect(s.liveBag()).toEqual({ reviver_seed: 40, oran_berry: 5, power_band: 2, escape_orb: 2 });
         // Whole, though a save drops what the team gained on its floor
         expect(s.parkedBag()).toEqual(s.liveBag());
-        expect(s.stored()).toEqual({ reviver_seed: 34, oran_berry: 195, power_band: 1 });
+        expect(s.stored()).toEqual({ reviver_seed: 4, oran_berry: 195, power_band: 1 });
         expect(s.parked()?.pitParty?.[0].restockFloor).toBe(FIRST);
         expect([s.receipts(), s.reports]).toEqual([[], []]);
     });
@@ -153,17 +152,18 @@ describe('the Pit restock', () => {
     it('takes no more than the bag has slots for', async () => {
         const s = setup();
         s.now().store.setBagCap(3);
-        expect(await s.restock()).toEqual([MOVED[0], MOVED[1], { itemId: 'power_band', qty: 1 }]);
+        // The 4 become three stacks of 10, and nothing else has a slot
+        expect(await s.restock()).toEqual([{ itemId: 'reviver_seed', qty: 26 }]);
         expect(s.together(s.stored(), s.liveBag())).toEqual(TOTALS);
     });
 
-    it('takes past one stack while slots are free, however many the bag has (owner 2026-12-25)', async () => {
+    it('leaves a hoard that needs more slots than the bag has whole, and adds nothing', async () => {
         const s = setup();
         await s.now().quicksave();
-        s.stand(FIRST, { ...s.parked()!, inventory: [{ itemKey: 'reviver_seed', count: 99 }, { itemKey: 'reviver_seed', count: 21 }] });
-        expect(await s.restock([{ itemId: 'reviver_seed', qty: 40 }])).toEqual([{ itemId: 'reviver_seed', qty: 40 }]);
-        expect(s.liveBag()['reviver_seed']).toBe(160);
-        expect(s.parkedBag()).toEqual(s.liveBag());
+        s.stand(FIRST, { ...s.parked()!, inventory: Array.from({ length: 6 }, () => ({ itemKey: 'reviver_seed', count: 99 })) });
+        expect(await s.restock()).toEqual([]);
+        expect(s.liveBag()).toEqual({ reviver_seed: 594 });
+        expect(s.stored()).toEqual(STORED);
     });
 
     it('is had once a stretch, and again in the next', async () => {
@@ -208,7 +208,7 @@ describe('the Pit restock', () => {
                 expect(s.together(s.stored(), s.parkedBag()), `write ${write}`).toEqual(TOTALS);
                 expect(s.receipts(), `write ${write}`).toEqual([]);
                 const joined = s.parked()?.pitParty?.[0].restockFloor === FIRST;
-                expect(s.parkedBag()['reviver_seed'], `write ${write}`).toBe(joined ? 10 : 4);
+                expect(s.parkedBag()['reviver_seed'], `write ${write}`).toBe(joined ? 40 : 4);
 
                 // Back on the floor: had already, or had now, and never both
                 s.stand(FIRST, s.parked());
@@ -224,7 +224,7 @@ describe('the Pit restock', () => {
                 s.stand(FIRST, s.parked());
                 await s.restock();
                 expect(s.together(s.stored(), s.liveBag()), `write ${write}`).toEqual(TOTALS);
-                expect(s.liveBag()['reviver_seed'], `write ${write}`).toBe(10);
+                expect(s.liveBag()['reviver_seed'], `write ${write}`).toBe(40);
             });
         });
 
@@ -245,7 +245,7 @@ describe('the Pit restock', () => {
                 await s.fake.service.adoptRunStates([older]);
                 await s.enterTown();
                 // What the replaced run held went with it; nothing is handed out again
-                expect(s.stored()['reviver_seed'], `write ${write}`).toBe(joined ? 34 : 40);
+                expect(s.stored()['reviver_seed'], `write ${write}`).toBe(joined ? 4 : 40);
                 expect(s.receipts()).toEqual([]);
             });
         });
@@ -383,6 +383,7 @@ describe('the Pit restock', () => {
                 ...host,
                 save: {
                     getStorage: () => save.getStorage(),
+                    normalizeStorageOverflow: () => save.normalizeStorageOverflow(),
                     settlePitRestock: ref => save.settlePitRestock(ref),
                     takeForPitRestock: async (ref, picks) => {
                         const taken = await save.takeForPitRestock(ref, picks);

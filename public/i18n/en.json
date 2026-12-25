@@ -9053,12 +9053,11 @@
                 "held_by": "Held by {{name}}"
             },
             "limit": {
-                "max": "{{max}} at most",
-                "over": "Over the limit of {{max}}",
+                "stack": "{{max}} a stack",
                 "locked": "{{count}} locked: storage is full.",
                 "moved": {
                     "title": "Extra items moved to storage",
-                    "intro": "Your bag holds only so many of each item. These extra copies are in storage now:",
+                    "intro": "Your bag is out of slots. These are in storage now:",
                     "row": "{{item}} ×{{count}}",
                     "continue": "Continue"
                 }
@@ -9272,7 +9271,7 @@
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
                 "sold": "Sold {{item}} for {{price}} Poké.",
                 "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”",
-                "to_storage": "Your bag holds {{max}} at most, so {{count}} went to storage."
+                "to_storage": "Your bag is full, so {{count}} went to storage."
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
@@ -10732,6 +10731,8 @@
                     "any-category": "Any category",
                     "learned-by": "Learned by",
                     "any-pokemon": "Any Pokémon",
+                    "my-team": "My team",
+                    "team-member": "My team: {{name}}, level {{level}}",
                     "how": "How it learns it",
                     "any-way": "Any way"
                 },
@@ -10744,6 +10745,7 @@
                     "all": "{{count}} moves.",
                     "some": "Moves that match: {{count}} of {{total}}.",
                     "shown": "Showing the first {{shown}}.",
+                    "team": "Moves already known are left out.",
                     "none": "No moves match."
                 },
                 "clear": "Clear the filters",
@@ -10765,7 +10767,16 @@
                     "at-level": "Level {{level}}",
                     "on-evolving": "On evolving"
                 },
+                "team": {
+                    "relearn": "Electivire gives it back",
+                    "egg": "Egg move, from Electivire",
+                    "none": "Nobody on your team can learn it."
+                },
                 "link": "Link to this move"
+            },
+            "readMore": {
+                "button": "Read more in the Wiki",
+                "about": "Wiki: read more about {{move}}"
             }
         },
         "restaurant": {
@@ -13353,11 +13364,10 @@
                 "empty": "No kit pieces yet. You win one after each bout you win (Spoils), and Kecleon's stall sells them.",
                 "lede": "Kit pieces add to your whole army, every bout of this run. Up to {{slots}} pieces.",
                 "piece": "Piece {{n}}",
-                "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
-                "noEffect": "On {{side}}: no effect this bout.",
-                "pickSide": "Pick a side to see which fighters each piece reaches.",
+                "applies": "On your army: {{n}} of {{total}} fighters ({{groups}}).",
+                "noEffect": "On your army: no effect this bout.",
                 "total": "Total",
-                "totalOn": "Total on {{side}}",
+                "totalOn": "Total on your army",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
                 "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
                 "onArmy": "Your kit on your army:",
@@ -13410,7 +13420,7 @@
                 "resumeButton": "Resume"
             },
             "standing": "{{n}}/{{total}} standing",
-            "hp": "{{side}} side at {{pct}}% HP",
+            "hp": "{{side}}: {{pct}}% HP",
             "turn": "Turn {{n}}/{{limit}}",
             "result": {
                 "label": "Bout result",
@@ -13474,10 +13484,12 @@
                 "regen": "{{who}} healed {{n}} HP from your kit.",
                 "faint": "{{who}} fainted.",
                 "ko": "{{who}} was knocked out by {{by}}.",
-                "kit": "Your kit is on {{side}}: {{n}} pieces.",
+                "kit": "Kit pieces on your army: {{n}}.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
                 "endWin": "{{side}} wins the bout.",
+                "endWinArmy": "Your army wins the bout.",
+                "endWinOpponent": "The opponent wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
                 "tag": {
@@ -13487,21 +13499,17 @@
                 },
                 "newLines": "{{n}} new below: jump to the newest",
                 "more": "Also {{n}} more in the log.",
-                "item": "{{side}} used the {{item}}.",
+                "item": "Your army used the {{item}}.",
                 "itemHit": "{{who}} took {{dmg}} damage."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
                 "hp": "{{pct}}% HP",
                 "kos": "KOs {{n}}",
-                "momentum": "Momentum",
-                "momentumSide": "{{side}} pressing",
-                "momentumEven": "Even",
-                "tug": "Red {{red}}% against Blue {{blue}}%",
-                "backed": "Your army"
+                "tug": "Share of the HP left: {{first}} {{firstPct}}%, {{second}} {{secondPct}}%"
             },
             "hop": {
-                "pickTitle": "Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter in your army.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -19243,7 +19251,9 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{player}}'s {{species}}"
+            "stand-in": "{{player}}'s {{species}}",
+            "week-home": "Home of the week: {{player}}",
+            "week-home-own": "Home of the week: yours"
         },
         "guild_roll": {
             "title": "Guild Roll",
@@ -19470,7 +19480,16 @@
                 "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
                 "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled."
             },
-            "lampkeepers-emblem": "The Lampkeepers' Guild"
+            "lampkeepers-emblem": "The Lampkeepers' Guild",
+            "homes": {
+                "heading": "Home of the week",
+                "week": "{{player}}'s home",
+                "week-own": "This week it's your home!",
+                "week-none": "No home is open to everyone right now.",
+                "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
+                "list": "Guildmates' open homes",
+                "changed": "Changed since your last visit"
+            }
         },
         "playerStories": {
             "editor": {

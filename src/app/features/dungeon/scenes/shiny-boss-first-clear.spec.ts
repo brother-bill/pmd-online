@@ -102,7 +102,7 @@ function device(cleared: readonly string[] = []) {
             session: { selfId: 'us', isActive: () => options.party === true, peers: () => (options.party ? [ENTRANT] : []) },
             crashReports: { reportRejection: () => () => undefined },
             progress: { isCleared: (id: string) => clearedIds.has(id) },
-            progression: { recordClear: (d: DungeonDef) => { clearedIds.add(d.id); steps.push('clear'); } },
+            progression: { recordClear: async (d: DungeonDef) => { clearedIds.add(d.id); steps.push('clear'); } },
             townRecords: { recordFoodRestock: async () => undefined },
             storyDirector: { recordFullClear: async () => undefined },
             grants: { grant: async (g: { source: string }) => void steps.push(`grant:${g.source}`) },
@@ -120,10 +120,9 @@ function device(cleared: readonly string[] = []) {
                     bossesTaken = withBossTaken(bossesTaken, boss, taken);
                 },
                 wasBossTaken: async (boss: BossMet) => bossWasTaken(bossesTaken, boss),
-                earnMoney: () => undefined,
-                awardRp: () => void steps.push('rp'),
+                claimStoryReward: async () => { steps.push('rp'); return { claimed: true, crossed: [] }; },
                 getMissions: async () => [],
-                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 }),
                 unstickAll: async () => 0,
             },
             dialogService: {

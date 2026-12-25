@@ -15,8 +15,8 @@ export interface BagExtrasData {
 }
 
 /**
- * "Extra items moved to storage" (doc 104 §7): the ONE message for every pile
- * the square found over its bag limit on arrival. A row says how many copies
+ * "Extra items moved to storage" (doc 104 §7): the ONE message for everything
+ * the square moved out of a bag that had more stacks than slots. A row says how many copies
  * went, and how many of them are locked because storage is full.
  *
  * It asks nothing, so Continue, Escape, the pad's B and the frame's X all

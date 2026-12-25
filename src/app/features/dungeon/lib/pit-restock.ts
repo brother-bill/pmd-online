@@ -11,11 +11,6 @@ export interface PackedRestock {
  * Lay picked items into the run bag (doc 104 §6), in the order picked: of each
  * as many as were asked for, as `stored` holds and as the slots have room for.
  * The rest is simply not taken.
- *
- * A limit is a stack's, not the bag's (owner 2026-12-25): a full stack opens
- * another while a slot is free. How deep a stack is and what it costs is
- * `item-stacking.ts`'s to say (`bagSlotDepth`, `slotsForQty`); `pastLimit`
- * says only that no count for the whole bag stops a copy here.
  */
 export function packRestock(
     bag: readonly ItemStack[],
@@ -31,7 +26,7 @@ export function packRestock(
     const items: RestockItem[] = [];
     for (const [itemId, qty] of wanted) {
         const held = stored.find(row => row.itemId === itemId)?.qty ?? 0;
-        const landed = addStacked(stacks, itemId, Math.min(qty, held), slotCap, { pastLimit: true });
+        const landed = addStacked(stacks, itemId, Math.min(qty, held), slotCap);
         stacks = landed.stacks;
         if (landed.added > 0) items.push({ itemId, qty: landed.added });
     }

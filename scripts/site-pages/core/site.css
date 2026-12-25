@@ -643,6 +643,66 @@ select {
     height: 100%;
 }
 
+/* The wiki's start page (pages/contents/): its search form, the label over the field and the button beside it. */
+.site-start-search {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
+.site-start-search label {
+    flex: 1;
+    min-width: 0;
+}
+
+/* The things to look up: tiles, the first (Moves) across the whole width. */
+.site-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.site-tiles li {
+    padding: 0.75rem 1rem;
+    background: var(--site-panel);
+    color: var(--site-text);
+    border-left: 4px solid var(--site-gold);
+}
+
+.site-tiles li:first-child {
+    grid-column: 1 / -1;
+}
+
+.site-tiles h3 {
+    margin: 0 0 0.3em;
+}
+
+.site-tiles p {
+    margin: 0;
+}
+
+/* The short groups, side by side where they fit. */
+.site-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0 2rem;
+}
+
+.site-groups h2 {
+    font-size: 1.2rem;
+}
+
+.site-groups ul {
+    padding-left: 1.1rem;
+}
+
+.site-groups li ul {
+    margin: 0;
+}
+
 /* The search page (pages/search/): the results, one page each. */
 .site-search-results {
     margin: 0 0 2rem;

@@ -30,24 +30,23 @@ interface BoxInputs {
     townHint?: string;
     helps?: string;
     notice?: string;
-    inBag?: number;
+    inBag?: boolean;
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
     describe('with bag limits on (doc 104 §8)', () => {
         useBagLimits(true);
         const pack: Provider[] = [{ provide: TranslationService, useValue: { instant: enInstant } }];
-        const seeds = (inBag?: number) => render({ itemId: 'reviver_seed', name: 'Reviver Seed', inBag }, pack);
+        const seeds = (inBag?: boolean) => render({ itemId: 'reviver_seed', name: 'Reviver Seed', inBag }, pack);
 
-        it('says the limit on the name’s line, and in other words that the pile is over it', () => {
-            const { text, lines } = seeds(10);
-            expect(text('.head .limit')).toBe('10 at most');
+        it('says how many go to a stack on the name’s line', () => {
+            const { text, lines } = seeds(true);
+            expect(text('.head .limit')).toBe('10 a stack');
             expect(lines()).toBe(ITEM_BOX_LINES);
-            expect(seeds(11).text('.head .limit.over')).toBe('Over the limit of 10');
         });
 
         it('says none for an item that does not stack, nor off the bag', () => {
-            expect(render({ itemId: 'power_band', name: 'Power Band', inBag: 2 }, pack).text('.limit')).toBeNull();
+            expect(render({ itemId: 'power_band', name: 'Power Band', inBag: true }, pack).text('.limit')).toBeNull();
             expect(seeds().text('.limit')).toBeNull();
         });
     });

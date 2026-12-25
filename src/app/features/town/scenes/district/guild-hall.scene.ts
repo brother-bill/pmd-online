@@ -9,12 +9,12 @@ import { isCornerGuildmateHere } from '../../lib/guild-corner/guild-corner';
 import { GuildCornerService } from '../../services/guild-roll/guild-corner.service';
 import { guildmateCardTargetOf } from '../../services/player-card/player-card-target';
 import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
-import { GuildCornerLayer } from './guild-corner-layer';
+import { GUILD_BANNER_POI, GuildCornerLayer } from './guild-corner-layer';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
-import { GuildRollDialogComponent } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
+import { GuildRollDialogComponent, type GuildRollDialogData } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
@@ -124,8 +124,12 @@ export class GuildHallScene extends DistrictScene {
         void this.guildCorner.load();
     }
 
-    /** A guildmate's stand-in opens their player card. */
+    /** A guildmate's stand-in opens their player card, and the banner the Guild's own. */
     protected override openInteractableCard(key: string): boolean {
+        if (key === GUILD_BANNER_POI) {
+            this.openGuildRoll({ guildId: this.guildCorner.view(this.cornerClock.gameDay())?.guild.id });
+            return true;
+        }
         const player = this.corner?.guildmateAt(key);
         return !!player && this.openBodyCard(key, guildmateCardTargetOf(player));
     }
@@ -348,10 +352,10 @@ export class GuildHallScene extends DistrictScene {
         });
     }
 
-    private openGuildRoll(): void {
+    private openGuildRoll(data: GuildRollDialogData = {}): void {
         if (this.dialogBusy) return;
         this.dialogBusy = true;
-        const ref = this.dialogService.open(GuildRollDialogComponent);
+        const ref = this.dialogService.open(GuildRollDialogComponent, { data });
         void firstValueFrom(ref.closed).then(() => {
             this.dialogBusy = false;
         });

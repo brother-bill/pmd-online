@@ -67,7 +67,7 @@ const PARTNER = 'roster-partner';
 async function render(opts: { coop?: boolean } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
-    const dialogs = { hasOpenDialogs: () => false, open: vi.fn() };
+    const dialogs = { hasOpenDialogs: () => false, handledPadPress: () => false, open: vi.fn() };
     // Solo, the Team page lists no online teammates; in a co-op party it
     // lists one, then Connection.
     const peers = opts.coop ? [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] : [];
@@ -149,7 +149,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 3);
-        expect(view.label(view.focused())).toBe('Options');
+        expect(view.label(view.focused())).toBe('Wiki');
         await view.press('dungeonGroundMenuUp');
         expect(view.label(view.focused())).toBe('Team');
     });
@@ -212,7 +212,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         await view.press('dungeonGroundMenuBack');
         expect(view.label(view.focused())).toBe('Team');
         await view.keyOnFocus('ArrowDown');
-        expect(view.label(view.focused())).toBe('Options');
+        expect(view.label(view.focused())).toBe('Wiki');
     });
 
     // Owner, 2026-12-17 (#6942): Co-op is the Team page's last row,

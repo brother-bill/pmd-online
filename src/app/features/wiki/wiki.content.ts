@@ -1027,22 +1027,21 @@ function itemLine(item: ItemDef): string {
     return parts.join(' ');
 }
 
-/** The bag's limit for an item, as a table cell: a number, or that it has none (it does not stack). */
+/** How many of an item one bag slot holds, as a table cell: 1 for an item that does not stack. */
 export function bagLimitCell(itemId: string): string {
-    const limit = bagLimitFor(itemId);
-    return limit === undefined ? 'None' : String(limit);
+    return String(bagLimitFor(itemId) ?? 1);
 }
 
 /**
- * A table's last column, "Bag limit" (doc 104 §8), once the limits are on and
- * for a table with an item that has one. Every reader finds the other columns
+ * A table's last column, "Per bag slot" (doc 104 §8), once the limits are on and
+ * for a table with an item that stacks. Every reader finds the other columns
  * where they always were.
  */
 function withBagLimits(table: WikiTable, itemIds: readonly string[]): WikiTable {
     if (!BALANCE.bagLimits.enabled || itemIds.every(id => bagLimitFor(id) === undefined)) return table;
     return {
         ...table,
-        headings: [...table.headings, 'Bag limit'],
+        headings: [...table.headings, 'Per bag slot'],
         rows: table.rows.map((row, i) => [...row, bagLimitCell(itemIds[i])]),
     };
 }
@@ -1050,11 +1049,11 @@ function withBagLimits(table: WikiTable, itemIds: readonly string[]): WikiTable 
 /** What one slot of the bag holds: the sentence the limits change (doc 104 §8). */
 export function bagSlotSentence(): string {
     return BALANCE.bagLimits.enabled
-        ? 'Each item has a limit, and all copies of it share one slot. The item tables show the limits.'
+        ? 'A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.'
         : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
 }
 
-/** How Kangaskhan counts a stack. The bag counts another way once its limits are on, so only the opening changes. */
+/** How Kangaskhan counts a stack. The bag's stacks are smaller once its limits are on, so only the opening changes. */
 export function storageStackSentence(): string {
     const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
     return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
@@ -2850,6 +2849,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                'A line used by a Pokémon with the Gap Prober IQ skill passes through its teammates and hits the foe behind them.',
                 `A move that reaches ${MOVE_RANGE_TILES['front-2']} tiles ahead and is aimed at a foe, such as Quick Attack, passes through the user’s teammates and hits the foe behind them. A confused user hits the first Pokémon in the way instead. Wild Pokémon follow the same rule.`,
                 `Pollen Puff stops at the first Pokémon in its line, friend or foe. A foe takes the hit; a teammate gets back ${percent(BALANCE.pollenPuffAllyHealShare)} of its max HP instead.`,
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',

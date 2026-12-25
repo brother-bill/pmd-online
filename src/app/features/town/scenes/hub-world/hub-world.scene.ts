@@ -3682,9 +3682,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // may play in this same visit.
         await this.turnInFinishedJobs(alive);
         if (!alive()) return;
-        // The bag keeps each item's limit and the rest goes to storage (doc 104
-        // §7). Every visit: a device on an older build can sync an over-limit
-        // bag again. Before the drain, so what is owed is placed against a
+        // The bag keeps as many stacks as it has slots and the rest goes to
+        // storage (doc 104 §7). Every visit: a device on an older build can
+        // sync a bag of 99s again. Before the drain, so what is owed is placed against a
         // bag that is already right.
         try {
             await this.bagExtras.moveOnArrival(alive);
