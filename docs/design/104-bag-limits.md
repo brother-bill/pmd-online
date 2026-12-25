@@ -37,7 +37,7 @@ the build:
 | Q1 | Is the limit for the whole bag, or for each slot? | **For each slot** (changed 2026-12-25). An 11th Reviver Seed opens a second slot while one is free. The bag's slots are what runs out. | The whole bag, "10 at most", which the owner chose first. A player with room to spare had to leave a seed on the floor. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. The owner looks at this again with §5's second table. |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. The owner looks at this again with §5's table. |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
 | Q6 | What happens to a run parked with a bag that is now too big? | **It keeps every item.** While its stacks need more slots than the bag has, it takes nothing new. | Send the extra to storage when the run is resumed. |
 

@@ -3419,7 +3419,7 @@ export class SaveService {
     }
 
     /**
-     * Deliver one owed grant with bag limits on: the bag up to its limit, the
+     * Deliver one owed grant with bag limits on: what the bag has slots for, the
      * rest to storage, and what storage has no room for stays owed on the row
      * (`leaveOwed`) for the make-room panel. Answers where the row's copies
      * went, or null when there is nothing to deliver.
