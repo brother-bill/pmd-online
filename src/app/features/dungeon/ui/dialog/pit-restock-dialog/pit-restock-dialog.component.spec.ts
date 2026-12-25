@@ -94,10 +94,10 @@ describe('PitRestockDialogComponent', () => {
         await press(fill());
     }
 
-    it("says of each item what storage and the bag hold and how many go in a stack, in the bag's words", async () => {
+    it('says of each item what storage and the bag hold, how far a restock fills it, and in the bag how many go in a stack', async () => {
         await open();
         expect(tiles()).toHaveLength(SHEET.stored.length);
-        expect(label('Reviver Seed')).toBe('Reviver Seed, 40 in storage, 4 in your bag, 10 a stack');
+        expect(label('Reviver Seed')).toBe('Reviver Seed, 40 in storage, 4 in your bag, Fills up to 10');
         expect(label('Power Band')).toBe('Power Band, 3 in storage, Does not stack');
         expect(el().textContent).not.toContain('tacks up to');
         await toStore();
@@ -111,10 +111,10 @@ describe('PitRestockDialogComponent', () => {
         expect(confirm().disabled).toBe(true);
         expect(foot()).toBe('Free bag slots: 2 of 5 Kangaskhan 6/20 6 of 20 Kangaskhan storage spaces used Taking 0 Storing 0');
         await press(tile('Reviver Seed'));
-        // The 6 the open stack has left, and two stacks
-        expect(fill().textContent!.trim()).toBe('Take as many as fit: 26');
+        // The 6 its one stack has left, though two slots are free
+        expect(fill().textContent!.trim()).toBe('Take as many as fit: 6');
         await press(fill());
-        expect(label('Reviver Seed')).toContain('Taking 26');
+        expect(label('Reviver Seed')).toContain('Taking 6');
         await fillOf('Reviver Seed');
         expect(label('Reviver Seed')).not.toContain('Taking');
         await fillOf('Max Elixir');
@@ -130,11 +130,49 @@ describe('PitRestockDialogComponent', () => {
         expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'max_elixir', qty: 7 }], store: [{ itemId: 'sleep_seed', qty: 7 }] });
     });
 
+    const why = () => el().querySelector('.panel-actions .why')?.textContent!.trim() ?? '';
+    const plus = () => el().querySelector<HTMLButtonElement>('.lib-game-stepper__step--increase')!;
+
+    it('says why the plus is off, under the number and in its spoken value, before anything is confirmed (owner 2026-12-25)', async () => {
+        await open();
+        await press(tile('Reviver Seed'));
+        expect([why(), plus().getAttribute('aria-disabled')]).toEqual(['', null]);
+        for (let i = 0; i < 6; i++) await press(plus());
+        const oneStack = 'A restock fills an item up to one stack: 10.';
+        expect([why(), plus().getAttribute('aria-disabled')]).toEqual([oneStack, 'true']);
+        expect(spin()!.getAttribute('aria-valuetext')).toBe(`${text('story.storage.qty.valuetext', { count: 6, max: 6 })}. ${oneStack}`);
+        await press(plus());
+        expect(label('Reviver Seed')).toContain('Taking 6');
+        // All of what there is, on either side
+        await press(tile('Max Elixir'));
+        await press(fill());
+        expect(why()).toBe('That is all there is.');
+        await toStore();
+        await fillOf('Sleep Seed');
+        expect(why()).toBe('That is all there is.');
+    });
+
+    it('a stack that is full, or bigger from finds, gets no more and keeps what it has', async () => {
+        const bag = [{ itemKey: 'reviver_seed', count: 10 }, { itemKey: 'reviver_seed', count: 5 }, { itemKey: 'oran_berry', count: 20 }];
+        await open({ bag, storable: storableItems(bag) });
+        for (const [name, held, max] of [['Reviver Seed', 15, 10], ['Oran Berry', 20, 20]] as const) {
+            expect(label(name)).toContain(`${held} in your bag, Fills up to ${max}, You have a full stack`);
+            await press(tile(name));
+            expect([fill().disabled, plus().getAttribute('aria-disabled')]).toEqual([true, 'true']);
+            expect(why()).toBe(`A restock fills an item up to one stack: ${max}.`);
+        }
+        // Storing them has no such limit
+        await toStore();
+        await fillOf('Reviver Seed');
+        expect(label('Reviver Seed')).toContain('Storing 15');
+    });
+
     it('what is stored frees slots for what is taken, and taking it back says what is over', async () => {
         await open({ slotCap: 3 });
         expect(label('Max Elixir')).toContain('No free slot');
         await press(tile('Max Elixir'));
         expect(fill().disabled).toBe(true);
+        expect(why()).toBe('No free slot');
         await toStore();
         await fillOf('Reviver Seed');
         await side('In storage');
@@ -182,7 +220,7 @@ describe('PitRestockDialogComponent', () => {
         await open();
         await fillOf('Reviver Seed');
         await toStore();
-        expect(label('Reviver Seed')).toContain('Taking 26');
+        expect(label('Reviver Seed')).toContain('Taking 6');
         await fillOf('Reviver Seed');
         await press(confirm());
         expect(close).toHaveBeenCalledExactlyOnceWith({ take: [], store: [{ itemId: 'reviver_seed', qty: 4 }] });
@@ -195,9 +233,9 @@ describe('PitRestockDialogComponent', () => {
         expect(tiles()).toHaveLength(2);
         expect(label('Sleep Seed')).toBe('Sleep Seed, 3 in your bag, Stuck ×3, 10 a stack');
         expect(label('Max Elixir')).toContain('Picked up on this floor, so it stays in your bag');
-        for (const name of ['Sleep Seed', 'Max Elixir']) {
+        for (const [name, reason] of [['Sleep Seed', text('story.bag.sticky.cantDeposit')], ['Max Elixir', 'Picked up on this floor, so it stays in your bag']]) {
             await press(tile(name));
-            expect(fill().disabled).toBe(true);
+            expect([fill().disabled, why()]).toEqual([true, reason]);
         }
     });
 
@@ -208,12 +246,12 @@ describe('PitRestockDialogComponent', () => {
         expect(document.activeElement).toBe(spin());
         await key(spin()!, 'ArrowUp');
         await key(spin()!, 'ArrowUp');
-        expect(spin()!.getAttribute('aria-valuetext')).toBe(text('story.storage.qty.valuetext', { count: 2, max: 26 }));
+        expect(spin()!.getAttribute('aria-valuetext')).toBe(text('story.storage.qty.valuetext', { count: 2, max: 6 }));
         await key(spin()!, 'End');
         await key(spin()!, 'ArrowDown');
         await key(spin()!, 'Enter');
         expect(document.activeElement).toBe(tile('Reviver Seed'));
-        expect(label('Reviver Seed')).toContain('Taking 25');
+        expect(label('Reviver Seed')).toContain('Taking 5');
         await press(tile('Reviver Seed'));
         await key(spin()!, 'Escape');
         expect(document.activeElement).toBe(tile('Reviver Seed'));
@@ -235,7 +273,7 @@ describe('PitRestockDialogComponent', () => {
 
     it('F on a tile picks as many as fit, and lets them go, on either side', async () => {
         await open();
-        for (const word of ['Taking 26', 'Storing 4']) {
+        for (const word of ['Taking 6', 'Storing 4']) {
             tile('Reviver Seed').focus();
             await key(tile('Reviver Seed'), 'f');
             expect(label('Reviver Seed')).toContain(word);
@@ -256,7 +294,7 @@ describe('PitRestockDialogComponent', () => {
         const panel = el().querySelector('[role="tabpanel"]')!;
         expect(panel.getAttribute('aria-labelledby')).toBe(el().querySelector('[role="tab"][aria-selected="true"]')!.id);
         await press(confirm());
-        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'reviver_seed', qty: 26 }], store: [] });
+        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'reviver_seed', qty: 6 }], store: [] });
     });
 
     it("the frame's X closes it with no answer", async () => {

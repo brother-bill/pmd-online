@@ -43,7 +43,7 @@ import {
     type StorageKind,
 } from '../../../../../shared/lib/items/storage-pools';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
-import { layRestock, NO_MOVES, restockFits, storeRoom, takeRoom, type PitRestockSheet } from '../../../lib/pit-restock';
+import { layRestock, NO_MOVES, refillRoom, restockFits, storeRoom, takeRoom, type PitRestockSheet } from '../../../lib/pit-restock';
 
 const copies = (items: readonly RestockItem[]): number => items.reduce((sum, { qty }) => sum + qty, 0);
 const qtyOf = (items: readonly RestockItem[], itemId: string): number => items.find(item => item.itemId === itemId)?.qty ?? 0;
@@ -66,7 +66,9 @@ interface RestockRow {
     /** Copies picked to go either way: an item goes one. */
     readonly taking: number;
     readonly storing: number;
-    /** The most that fits beside the other picks. */
+    /** Copies on this side that could go: storage's, or the loose ones she takes. */
+    readonly available: number;
+    /** The most of them that may go beside the other picks. */
     readonly room: number;
 }
 
@@ -77,6 +79,10 @@ interface RestockRow {
  * shares (`PmdItemShelfComponent`). Here nothing moves by itself. The player
  * picks how many of each, on both sides, and one press of the button at the
  * foot closes the dialog with every pick.
+ *
+ * Taking fills an item back up to the one stack a new run sets out with, and
+ * storing has no limit but storage's (owner 2026-12-25). Each item to take says
+ * how far it fills, and with the plus off the pane says why.
  *
  * What is stored frees slots for what is taken, and what is taken makes room
  * for what is stored, so the foot counts both as they will be. A pick taken
@@ -215,7 +221,7 @@ interface RestockRow {
                     <!-- A page owner: with focus in here LT/RT step the number, not the shelf. -->
                     <div class="moves" pmdShelfActions appPmdPager (pmdPageTurn)="nudge($event)">
                         @if (selected(); as row) {
-                        @if (row.room > 1) {
+                        @if (row.available > 1) {
                         <lib-game-stepper
                             [value]="row.picked"
                             (valueChange)="pick(row.itemId, $event)"
@@ -237,6 +243,10 @@ interface RestockRow {
                             (click)="fill(row); returnToShelf()">
                             {{ fillLabel(row) }}
                         </button>
+                        <!-- Seen under the number, and heard as part of its value (qtyText). -->
+                        @if (whyNoMore(row); as why) {
+                        <p class="why">{{ why }}</p>
+                        }
                         }
                     </div>
                 </app-pmd-item-shelf>
@@ -405,6 +415,14 @@ interface RestockRow {
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
+            .why {
+                flex: 1 0 100%;
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                color: var(--pmd-warn);
+            }
+
             .action {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.1;
@@ -544,6 +562,7 @@ export class PitRestockDialogComponent {
                 picked: take ? taking : storing,
                 taking,
                 storing,
+                available: qtyOf(take ? this.data.stored : this.data.storable, itemId),
                 room: (take ? takeRoom : storeRoom)(this.data, moves, itemId),
             };
         });
@@ -593,8 +612,12 @@ export class PitRestockDialogComponent {
         return this.t(this.side() === 'take' ? 'story.storage.vaultEmpty' : 'story.storage.bagEmpty');
     });
 
-    protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
-        this.t('story.storage.qty.valuetext', { count, max: max ?? count });
+    /** "6 of 6", and at the end why the plus goes no further. */
+    protected readonly qtyText: LibGameStepperValueText = (count, { max }) => {
+        const row = this.selected();
+        const why = row && count >= (max ?? count) ? this.whyNoMore(row) : '';
+        return [this.t('story.storage.qty.valuetext', { count, max: max ?? count }), why].filter(Boolean).join('. ');
+    };
 
     /** Items whose every picture link failed. */
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
@@ -612,9 +635,9 @@ export class PitRestockDialogComponent {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
-    /** "Taking 6 · 10 a stack": the line under a tile's name, which has room for no more. */
+    /** "Taking 6 · Fills up to 10": the line under a tile's name, which has room for no more. */
     protected tileNote(row: RestockRow): string {
-        return [this.move(row), this.stuck(row), this.refusal(row) || this.stack(row)].filter(Boolean).join(' · ');
+        return [this.move(row), this.stuck(row), this.refusal(row) || this.limit(row)].filter(Boolean).join(' · ');
     }
 
     protected cellLabel(row: RestockRow): string {
@@ -634,7 +657,7 @@ export class PitRestockDialogComponent {
             ...(this.side() === 'take' ? [stored, held] : [held, stored]),
             this.stuck(row),
             this.move(row),
-            this.stack(row) || (isStackable(row.itemId) ? '' : this.t('story.storage.no-stack')),
+            this.limit(row) || (isStackable(row.itemId) ? '' : this.t('story.storage.no-stack')),
             this.refusal(row),
         ].filter(Boolean);
     }
@@ -646,20 +669,36 @@ export class PitRestockDialogComponent {
 
     /** Copies a Sticky Trap glued down, which she cannot take, in town's words. */
     private stuck(row: RestockRow): string {
-        return this.side() === 'store' && row.stuck > 0 ? `${this.t('story.bag.sticky.marker')} ×${row.stuck}` : '';
+        return row.stuck > 0 ? `${this.t('story.bag.sticky.marker')} ×${row.stuck}` : '';
     }
 
-    /** "10 a stack", as the bag says it; '' for an item that does not stack. */
-    private stack({ itemId }: RestockRow): string {
+    /** How far taking fills it, or "10 a stack" in the bag, as the bag says it; '' for an item that does not stack. */
+    private limit({ itemId }: RestockRow): string {
         const note = bagLimitNote(itemId);
-        return note ? this.t(note.key, note.params) : '';
+        if (!note) return '';
+        return this.side() === 'take' ? this.t('story.pit-restock.fills', note.params) : this.t(note.key, note.params);
+    }
+
+    /** Is it the one stack that lets no more of it in, whatever storage still has? */
+    private stackIsFull(row: RestockRow): boolean {
+        return this.side() === 'take' && refillRoom(this.data.bag, row.itemId, row.available) <= row.room && row.room < row.available;
+    }
+
+    /** Why the plus is off: it is at the most that may go. '' while it is on. */
+    protected whyNoMore(row: RestockRow): string {
+        if (row.picked < row.room) return '';
+        if (this.stackIsFull(row)) return this.t('story.pit-restock.one-stack', { max: bagLimitNote(row.itemId)?.params.max ?? 0 });
+        // Nothing she could take: a find of this floor, or stuck copies, in town's words
+        if (row.available === 0) return this.refusal(row) || this.t('story.bag.sticky.cantDeposit');
+        if (row.room >= row.available) return this.t('story.pit-restock.no-more');
+        return this.t(this.side() === 'take' ? 'story.pit-restock.no-slot' : 'story.pit-restock.storage-full');
     }
 
     /** Why none of it can move; '' when some can, or when its stuck copies say so already. */
     private refusal(row: RestockRow): string {
         if (row.room > 0) return '';
-        if (this.side() === 'take') return this.t('story.pit-restock.no-slot');
-        if (qtyOf(this.data.storable, row.itemId) > 0) return this.t('story.pit-restock.storage-full');
+        if (this.side() === 'take') return this.t(this.stackIsFull(row) ? 'story.pit-restock.full-stack' : 'story.pit-restock.no-slot');
+        if (row.available > 0) return this.t('story.pit-restock.storage-full');
         return row.stuck < row.held ? this.t('story.pit-restock.found-here') : '';
     }
 

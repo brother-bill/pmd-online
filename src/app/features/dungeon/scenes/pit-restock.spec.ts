@@ -13,10 +13,11 @@ import { fakeDatabaseService, type FakeCollection } from '../../../core/services
 import type { RestockItem, RestockMoves } from '../../../core/services/save/pit-restock';
 import { SaveService } from '../../../core/services/save/save.service';
 import { blobSuspendedRuns, suspendedRunsForBlob } from '../../../core/services/save/suspended-runs';
+import { bagLimitFor } from '../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 import { isPitRestFloor, isPitRestockFloor, pitRestockStretch, PIT_ID } from '../../../shared/config/pit-config';
-import type { ItemStack } from '../../../shared/lib/items/item-stacking';
+import { setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import { restoredRunBag } from './carry-bag';
 import { DungeonScene } from './dungeon.scene';
 import { restockPitRun, type PitRestockHost } from './pit-restock';
@@ -40,18 +41,18 @@ const STORED = { reviver_seed: 40, oran_berry: 200, power_band: 3, escape_orb: 2
 const BAG = { reviver_seed: 4, sleep_seed: 9, max_elixir: 7 };
 const take = (...items: RestockItem[]): RestockMoves => ({ take: items, store: [] });
 const store = (...items: RestockItem[]): RestockMoves => ({ take: [], store: items });
-/** Out of storage: four items. Into it: one it has already, and one it has not. */
+/** Out of storage: four items, the Reviver Seeds back to their one stack. Into it: one it has already, and one it has not. */
 const MOVES: RestockMoves = {
     take: [
-        { itemId: 'reviver_seed', qty: 36 },
+        { itemId: 'reviver_seed', qty: 6 },
         { itemId: 'oran_berry', qty: 5 },
         { itemId: 'power_band', qty: 2 },
         { itemId: 'escape_orb', qty: 2 },
     ],
     store: [{ itemId: 'max_elixir', qty: 5 }, { itemId: 'sleep_seed', qty: 9 }],
 };
-const BAG_AFTER = { reviver_seed: 40, oran_berry: 5, power_band: 2, escape_orb: 2, max_elixir: 2 };
-const STORED_AFTER = { reviver_seed: 4, oran_berry: 195, power_band: 1, max_elixir: 8, sleep_seed: 9 };
+const BAG_AFTER = { reviver_seed: 10, oran_berry: 5, power_band: 2, escape_orb: 2, max_elixir: 2 };
+const STORED_AFTER = { reviver_seed: 34, oran_berry: 195, power_band: 1, max_elixir: 8, sleep_seed: 9 };
 type Counts = Record<string, number>;
 const TOTALS: Counts = { ...STORED, reviver_seed: 44, sleep_seed: 9, max_elixir: 10 };
 
@@ -162,6 +163,62 @@ describe('the Pit restock', () => {
         expect(s.stored()['reviver_seed']).toBe(44);
         expect(s.now().store.floorArrivalItems()).toMatchObject({ reviver_seed: 0, sleep_seed: 9 });
         expect(await s.restock()).toBeNull();
+    });
+
+    describe('back to one stack, what a new run sets out with (owner 2026-12-25)', () => {
+        const LIMITED = Object.keys(STORED).filter(itemId => bagLimitFor(itemId) !== undefined);
+
+        it('fills each item to its stack and not one copy past it, though storage and the slots have room', async () => {
+            expect(LIMITED).toHaveLength(4);
+            for (const itemId of LIMITED) {
+                const s = setup();
+                const missing = bagLimitFor(itemId)! - (BAG[itemId as keyof typeof BAG] ?? 0);
+                const there = STORED[itemId as keyof typeof STORED];
+                expect(await s.restock(take({ itemId, qty: missing + 1 })), itemId).toBeNull();
+                expect(await s.restock(take({ itemId, qty: Math.min(missing, there) })), itemId).not.toBeNull();
+                expect(s.liveBag()[itemId]).toBeLessThanOrEqual(bagLimitFor(itemId)!);
+            }
+        });
+
+        it('leaves the bag with nothing a new run would have to leave in town', async () => {
+            const s = setup();
+            await s.restock();
+            const rows = Object.entries(s.liveBag()).map(([itemId, qty]) => ({ itemId, qty }));
+            expect(setOutExtras(rows)).toEqual([]);
+        });
+
+        it('a stack that finds made bigger is never cut, and gets no more', async () => {
+            const s = setup();
+            const { store: bag } = s.now();
+            bag.restoreInventory([{ itemKey: 'reviver_seed', count: 10 }, { itemKey: 'reviver_seed', count: 5 }]);
+            bag.markFloorArrival(s.liveBag());
+            expect(await s.restock(take({ itemId: 'reviver_seed', qty: 1 }))).toBeNull();
+            const berries = take({ itemId: 'oran_berry', qty: 20 });
+            expect(await s.restock(berries)).toEqual(berries);
+            expect(s.liveBag()).toEqual({ reviver_seed: 15, oran_berry: 20 });
+            expect(s.parkedBag()).toEqual(s.liveBag());
+        });
+
+        it('counts a find of this floor, which stays in the bag, and no stuck copy, as setting out does', async () => {
+            const s = setup();
+            const { store: bag } = s.now();
+            bag.addToInventory('reviver_seed', 2);
+            expect(await s.restock(take({ itemId: 'reviver_seed', qty: 5 }))).toBeNull();
+            bag.restoreInventory([{ itemKey: 'reviver_seed', count: 3, sticky: true }, { itemKey: 'reviver_seed', count: 4 }]);
+            bag.markFloorArrival(s.liveBag());
+            expect(await s.restock(take({ itemId: 'reviver_seed', qty: 6 }))).not.toBeNull();
+            expect(bag.inventory()).toEqual([{ itemKey: 'reviver_seed', count: 3, sticky: true }, { itemKey: 'reviver_seed', count: 10 }]);
+        });
+
+        it('storing has no such limit, and what does not stack is held to the slots alone', async () => {
+            const s = setup();
+            const { store: bag } = s.now();
+            bag.restoreInventory(Array.from({ length: 5 }, () => ({ itemKey: 'sleep_seed', count: 10 })));
+            bag.markFloorArrival(s.liveBag());
+            const moves = { take: [{ itemId: 'power_band', qty: 3 }], store: [{ itemId: 'sleep_seed', qty: 50 }] };
+            expect(await s.restock(moves)).toEqual(moves);
+            expect([s.liveBag(), s.stored()['sleep_seed']]).toEqual([{ power_band: 3 }, 50]);
+        });
     });
 
     describe('all of it or none', () => {
@@ -398,7 +455,7 @@ describe('the Pit restock', () => {
             expect(s.tally(first.sheet!.bag)).toEqual(BAG);
             expect(Object.fromEntries(first.sheet!.storable.map(({ itemId, qty }) => [itemId, qty]))).toEqual(BAG);
             expect(s.tally(first.sheet!.stored.map(({ itemId, qty }) => ({ itemKey: itemId, count: qty })))).toEqual(STORED);
-            expect(lines()).toEqual([['dungeon.log.floor.restock-stored', { count: 14 }], ['dungeon.log.floor.restocked', { count: 45 }]]);
+            expect(lines()).toEqual([['dungeon.log.floor.restock-stored', { count: 14 }], ['dungeon.log.floor.restocked', { count: 15 }]]);
             expect(s.together(s.stored(), s.parkedBag())).toEqual(TOTALS);
 
             const after = [s.stored(), s.liveBag()];

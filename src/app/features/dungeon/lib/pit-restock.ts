@@ -1,6 +1,6 @@
 import { storageAfter, storageOverfilled, type RestockItem, type RestockMoves } from '../../../core/services/save/pit-restock';
 import { isEggItem } from '../../../shared/config/item-registry';
-import { addStacked, slotsUsed, spendStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
+import { addStacked, setOutExtras, slotsUsed, spendStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import { storageRoomFor, type StorageCaps, type StoragePool } from '../../../shared/lib/items/storage-pools';
 
 /** What Kangaskhan's dialog opens with: the run bag and its slots, and the player's storage and its limits. */
@@ -61,20 +61,32 @@ export function layRestock({ bag, slotCap, stored, caps }: PitRestockSheet, move
     };
 }
 
-/** Can all of `moves` be done at once: there to move, each item one way, and with room both ways? */
+/**
+ * How many of the `stored` copies of an item a restock may add to this bag
+ * (owner 2026-12-25): what brings it back to the one stack a new run sets out
+ * with, so it is that rule which answers (`setOutExtras`). A bag that has more
+ * already, from what it found, gets none and loses none. An item that does not
+ * stack has no such limit, there as here, and only the slots stop it.
+ */
+export function refillRoom(bag: readonly ItemStack[], itemId: string, stored: number): number {
+    return stored - (setOutExtras([{ itemId, qty: stored }], bag)[0]?.qty ?? 0);
+}
+
+/** Can all of `moves` be done at once: there to move, each item one way and to one stack, and with room both ways? */
 export function restockFits(sheet: PitRestockSheet, moves: RestockMoves): boolean {
     const there = (items: readonly RestockItem[], held: readonly RestockItem[]) =>
         items.every(({ itemId, qty }) => qty >= 1 && countOf(held, itemId) >= qty);
     if (!there(moves.take, sheet.stored) || !there(moves.store, sheet.storable)) return false;
     if (moves.take.some(({ itemId }) => countOf(moves.store, itemId) > 0)) return false;
+    if (moves.take.some(({ itemId, qty }) => qty > refillRoom(sheet.bag, itemId, countOf(sheet.stored, itemId)))) return false;
     const { slotsOver, full } = layRestock(sheet, moves);
     return slotsOver === 0 && full.length === 0;
 }
 
-/** The most of `itemId` the bag takes beside the other moves: what storage has, and the slots left. */
+/** The most of `itemId` the bag takes beside the other moves: up to one stack of it, and the slots left. */
 export function takeRoom(sheet: PitRestockSheet, moves: RestockMoves, itemId: string): number {
     const { stacks } = layRestock(sheet, without(moves, itemId));
-    return addStacked(stacks, itemId, countOf(sheet.stored, itemId), sheet.slotCap).added;
+    return addStacked(stacks, itemId, refillRoom(sheet.bag, itemId, countOf(sheet.stored, itemId)), sheet.slotCap).added;
 }
 
 /** The most of `itemId` storage takes beside the other moves: the loose copies, and its limit. */

@@ -1586,7 +1586,7 @@ export function pitRestockBullets(): string[] {
     const every = BALANCE.pitRest.restockEveryFloors;
     return [
         ...(BALANCE.pitRest.enabled
-            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player take items out of their own storage and put items in, as in town. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
             : []),
         'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
     ];
