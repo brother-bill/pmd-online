@@ -700,13 +700,18 @@ const PAD_HOLDER = 'colosseum-hud';
                 white-space: nowrap;
             }
             /* An open panel leaves too little room for a long name ("きみの軍団")
-               beside the head count: the count goes under it. */
+               beside the head count: the count goes under it, and three rows
+               still fit the bar. */
             .side-open .team {
-                gap: 4px;
+                gap: 2px;
+                line-height: 1;
             }
             .side-open .team-head {
                 flex-wrap: wrap;
-                gap: 4px 10px;
+                gap: 2px 10px;
+            }
+            .side-open .badge {
+                padding-block: 1px;
             }
             .team.east .team-head,
             .team.east .hp {
