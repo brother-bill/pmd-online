@@ -144,8 +144,23 @@ interface ReceiptDoc {
  * would be lost. No storage rows is a spec that opens the run-state collection alone.
  */
 export async function closeRestocksOf(storage: ReceiptRows | undefined, run: ParkedPit): Promise<void> {
-    if (!storage || !run.pitParty?.[0]?.restockFloor) return;
-    const held = (book: ReceiptBook) => pitRestockHolds(book).filter(hold => runHoldsRestock([run], hold));
+    if (!run.pitParty?.[0]?.restockFloor) return;
+    await settleRestocks(storage, run, hold => runHoldsRestock([run], hold));
+}
+
+/**
+ * `run`'s parked row is about to be replaced by another device's copy of it
+ * (`DatabaseService.adoptRunStates`): settle every restock of the run by what
+ * this row says, the ones that never got as far as it too. The other copy may
+ * name the same floor for a restock of its own.
+ */
+export async function closeAllRestocksOf(storage: ReceiptRows | undefined, run: ParkedPit): Promise<void> {
+    if (run.dungeonId === PIT_ID) await settleRestocks(storage, run, hold => hold.runSeed === run.runSeed);
+}
+
+async function settleRestocks(storage: ReceiptRows | undefined, run: ParkedPit, which: (hold: PitRestockHold) => boolean): Promise<void> {
+    if (!storage) return;
+    const held = (book: ReceiptBook) => pitRestockHolds(book).filter(which);
     for (const doc of await storage.find().exec()) {
         if (held(doc.tutorialSkipReceipts).length === 0) continue;
         await doc.incrementalModify(row => settleHolds(row, held(row.tutorialSkipReceipts), [run]));

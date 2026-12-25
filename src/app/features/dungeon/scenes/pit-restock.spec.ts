@@ -326,6 +326,20 @@ describe('the Pit restock', () => {
         });
     });
 
+    it("a restock stopped before the run was saved is not finished by another device's restock on the same floor", async () => {
+        const s = setup();
+        await s.now().quicksave();
+        // Both items announced and the four taken out, and the page dies on the run's save
+        s.page.dieAt(7);
+        await s.restock();
+        s.reload();
+        expect(s.receipts()).toHaveLength(6);
+        const [mine] = s.parked()!.pitParty!;
+        await s.fake.service.adoptRunStates([{ ...s.parked()!, pitParty: [{ ...mine, restockFloor: FIRST }] }]);
+        await s.enterTown();
+        expect([s.stored(), s.receipts()]).toEqual([STORED, []]);
+    });
+
     it('a restored cloud copy of the run has no second restock', async () => {
         const s = setup();
         await s.restock();
