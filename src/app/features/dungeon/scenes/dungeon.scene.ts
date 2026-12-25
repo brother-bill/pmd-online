@@ -47,7 +47,7 @@ import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './flo
 import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import type { AcquisitionRunGrant, AcquisitionSlotGrant, RunLoadout } from '@singularity/pmd-contracts';
+import { ACQUISITION_CATALOG_VERSION, acquisitionEligibility, type AcquisitionRunGrant, type AcquisitionSlotGrant, type RunLoadout } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
@@ -448,7 +448,7 @@ import {
     sealedChamberShape,
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
-import type { BossMet, RunMet, ShinyMet } from '../../../shared/lib/boss-taken/boss-taken';
+import { shinyRosterId, type BossMet, type RunMet, type ShinyMet } from '../../../shared/lib/boss-taken/boss-taken';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
@@ -583,12 +583,14 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
 import { askRunGrant } from '../lib/run-grant-retry';
-import { runGrantAsk } from '../lib/run-grant-entry';
+import { runGrantAsk, type RunGrantAsk } from '../lib/run-grant-entry';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
 import { PIT_MINI_BOSS_DRAW, RECRUIT_ASK_MOVES_MAX, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
+import { newRecruitId, type RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
+import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
 import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
@@ -923,6 +925,7 @@ export class DungeonScene extends BaseScene {
     private readonly storyState = inject(StoryStateService);
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly recruitReceipts = inject(RecruitReceiptsService);
     private readonly trans = inject(TranslationService);
     /** The pack's word for a bare key, for `dungeonName`. */
     private readonly nameText = (key: string): string => String(this.trans.instant(key));
@@ -1319,6 +1322,8 @@ export class DungeonScene extends BaseScene {
      */
     private acquisitionRun: {
         runId: string;
+        /** As it was asked: a receipt that has no key for it yet asks it again. */
+        ask: RunGrantAsk;
         grant: AcquisitionRunGrant | null;
         missed?: AcquisitionAnswer<AcquisitionRunGrant>;
     } | null = null;
@@ -1707,6 +1712,7 @@ export class DungeonScene extends BaseScene {
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
+            joinBossOnce: (recruit, member) => scene.joinBossOnce(recruit, member),
             bossTaken: slot => scene.bossTaken(slot),
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
@@ -4377,6 +4383,8 @@ export class DungeonScene extends BaseScene {
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
         }
+        // Each new floor sends the receipts that still wait (doc 28 §3.1.16).
+        if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
 
         const bossFloor = this.inBossArena();
         /** The bout on the mat, or null outside the dojo (dojo-config). */
@@ -11185,7 +11193,9 @@ export class DungeonScene extends BaseScene {
             return null;
         }
         // Accepted: on the roster before anything else.
-        const joined = met
+        const joined = BALANCE.recruitReceipts
+            ? await this.joinKept(met, recruit, inPit)
+            : met
             ? await this.joinShiny(met, recruit, inPit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
@@ -11196,7 +11206,7 @@ export class DungeonScene extends BaseScene {
               });
         if (!joined) return null;
         // Only now is the slot asked (§3.1.9 step 4).
-        const grant = await this.askRecruitSlot(recruit);
+        const grant = BALANCE.recruitReceipts ? null : await this.askRecruitSlot(recruit);
         const entry = grant ? await this.joinGrantedRecruit(grant, recruit, joined.id) : joined;
         if (!entry) return null;
         const placement = await this.placeWildRecruit(entry, recruit.position);
@@ -11236,6 +11246,55 @@ export class DungeonScene extends BaseScene {
         const entry = await this.saveService.joinShiny(met, recruit, toStorage);
         await this.settleJoinedShiny(met);
         return entry;
+    }
+
+    /**
+     * With receipts on: the yes is kept whole, and a shiny's mark with it,
+     * before the Pokémon is written (`RecruitReceiptsService.join`). Then its
+     * question comes off the run. Null when that shiny joined before.
+     */
+    private async joinKept(
+        met: ShinyMet | null,
+        recruit: { species: string; level: number; moves: string[]; shiny?: boolean; spotSeed?: number; coat?: ShinyCoat },
+        toStorage: boolean,
+    ): Promise<PmdRosterEntry | null> {
+        const { species, level, moves, spotSeed } = recruit;
+        const joined = await this.recruitReceipts.join({
+            id: met ? shinyRosterId(met, species) : newRecruitId(species),
+            join: {
+                species,
+                level,
+                moves,
+                ...(recruit.shiny === true ? { shiny: true } : {}),
+                ...(spotSeed !== undefined ? { spotSeed } : {}),
+                ...(toStorage ? { toStorage } : {}),
+                origin: 'wild',
+            },
+            ...(met ? { shiny: met } : {}),
+        }, this.receiptWanted(recruit));
+        if (recruit.coat) this.closeRecruitAsk(recruit.coat);
+        return typeof joined === 'string' ? null : joined;
+    }
+
+    /** What a wild one's receipt is asked with, or undefined where the register files none (doc 28 §3.1.16). */
+    private receiptWanted({ species, shiny, coat }: { species: string; shiny?: boolean; coat?: ShinyCoat }): ReceiptWanted | undefined {
+        const open = this.acquisitionRun;
+        if (this.secretRoom || !this.mayAskAcquisition() || !open || open.runId !== this.run.runInstanceId()) return undefined;
+        // A shiny is filed by its draw under the run's number, or not at all
+        if (shiny === true && (!coat || !open.ask.numberKey)) return undefined;
+        const floor = coat?.floor ?? this.dungeonTurnStore.floorNumber();
+        const { eligible } = acquisitionEligibility({
+            catalogVersion: ACQUISITION_CATALOG_VERSION,
+            dungeonId: open.ask.dungeonId,
+            floor,
+            species,
+        });
+        if (!eligible) return undefined;
+        return {
+            run: open.ask,
+            // The gender is the kept one's (`KeptRecruitsStore.keep`)
+            ask: { kind: 'wild', floor, species, gender: null, ...(shiny === true && coat ? { coatDraw: coat.draw } : {}) },
+        };
     }
 
     /** That shiny is this save's: say so on the save, then take its question off the run. */
@@ -11474,6 +11533,7 @@ export class DungeonScene extends BaseScene {
         const ask = planned.ask;
         const open: NonNullable<DungeonScene['acquisitionRun']> = {
             runId: this.run.runInstanceId(),
+            ask,
             grant: null,
         };
         this.acquisitionRun = open;
@@ -11486,8 +11546,10 @@ export class DungeonScene extends BaseScene {
         })
             .then(answer => {
                 if (!answer) return;
-                if (answer.ok) open.grant = answer.grant;
-                else open.missed = answer;
+                if (answer.ok) {
+                    open.grant = answer.grant;
+                    if (BALANCE.recruitReceipts) this.recruitReceipts.runOpened(ask.requestKey, answer.grant.runKey);
+                } else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
     }
@@ -14422,6 +14484,21 @@ export class DungeonScene extends BaseScene {
         if (wholeFloor) await this.db.noteRunBossTaken(id, this.run.runSeed(), floor, taken);
         const boss = this.bossMet(member?.slot);
         if (boss) await this.saveService.noteBossTaken(boss, taken);
+    }
+
+    /**
+     * With receipts on: this floor's boss or trial prize, kept whole in the
+     * write that marks it on the save, then written, then marked on the run
+     * and its parked row as `noteBossTaken` does. False where the switch is
+     * off, or the save has no name for this boss.
+     */
+    private async joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean> {
+        const boss = BALANCE.recruitReceipts ? this.bossMet(member?.slot) : null;
+        if (!boss) return false;
+        await this.recruitReceipts.join({ id: newRecruitId(recruit.species), join: recruit, boss });
+        // The save's mark already says it: a row that cannot is only behind.
+        await this.noteBossTaken(true, member).catch(this.crashReports.reportRejection('dungeon/boss-taken'));
+        return true;
     }
 
     /**

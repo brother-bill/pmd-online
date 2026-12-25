@@ -1,6 +1,7 @@
 import type { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import type { SaveService } from '../../../core/services/save/save.service';
+import type { RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDefaultMoveset, type DungeonTurnStore } from '../lib/turn-system';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
@@ -21,8 +22,8 @@ export interface AskingBoss {
     shiny: boolean;
     /** How it joins: into storage, and under which id. Absent, it takes a free place in the party and an id is made up. */
     joinsAs?: { id: string; toStorage: true };
-    /** Runs the hand-over so that no reload can have it twice (`BossFloor.payBossOnce`). */
-    once(handOver: () => Promise<unknown>): Promise<void>;
+    /** Runs the hand-over so that no reload can have it twice (`BossFloor.payBossOnce`); `recruit` is what it hands over. */
+    once(handOver: () => Promise<unknown>, recruit: RecruitJoin): Promise<void>;
 }
 
 export type BossAnswer = 'joined' | 'declined' | 'full';
@@ -68,12 +69,16 @@ export async function offerBossRecruit(host: BossOfferHost, boss: AskingBoss): P
     const moves = await getDefaultMoveset(species, level);
     // No `prizeSource`: a boss moved to join is a recruit, not a prize, and
     // it has no run to name, so it writes no ledger row.
-    await boss.once(() => host.saveService.addToRoster(species, level, {
+    const joins = {
         moves,
         isBossRecruit: true,
         ...(shiny ? { shiny: true } : {}),
-        ...boss.joinsAs,
-        origin: 'boss',
-    }));
+        ...(boss.joinsAs ? { toStorage: boss.joinsAs.toStorage } : {}),
+        origin: 'boss' as const,
+    };
+    await boss.once(
+        () => host.saveService.addToRoster(species, level, { ...joins, ...(boss.joinsAs ? { id: boss.joinsAs.id } : {}) }),
+        { species, level, ...joins },
+    );
     return 'joined';
 }

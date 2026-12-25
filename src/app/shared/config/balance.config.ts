@@ -7516,6 +7516,15 @@ export const BALANCE = {
      * at most, and only for an entry whose ask failed.
      */
     acquisitionRunRetryMs: [5_000, 30_000, 120_000],
+    /**
+     * The switch of doc 28 §3.1.16, off until its list and desk are built:
+     * a yes to a Pokémon is kept before the Pokémon is written, and a receipt
+     * is asked for it instead of a slot. What an earlier page kept is
+     * finished either way (`KeptRecruitsStore.settle`).
+     */
+    recruitReceipts: false as boolean,
+    /** How long a receipt the register put off waits before it is asked for again. */
+    receiptRetryMs: 10 * 60_000,
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its

@@ -86,6 +86,7 @@ import {
     REGISTERED_SEAL_EMOJI,
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { RecruitReceiptsService } from '../../../../core/services/registry/recruit-receipts.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
@@ -571,6 +572,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly recruitReceipts = inject(RecruitReceiptsService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
@@ -1101,6 +1103,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // either of them from HERE would put that rule in the wrong place —
         // there is more than one door.
         void this.guildRegistry.syncPending();
+        if (BALANCE.recruitReceipts) this.recruitReceipts.nudge();
         void this.guildRegistry.refreshAttestation();
         // Presence carries the leader's seal so teammates' sidebars and hub
         // ghosts read it (cosmetic — MP-1 keeps the real gate on the

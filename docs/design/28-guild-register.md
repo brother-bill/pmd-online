@@ -646,6 +646,48 @@ catalogs behind, are in §3.1.8.
 
 ---
 
+#### 3.1.16 A yes is kept, and gets its receipt (switched off)
+
+Built 2026-12-25 behind `BALANCE.recruitReceipts`, which is off: nothing
+below happens in the shipped game until the list at a run's end and the desk
+are built. It takes the place of the slot (§3.1.9 steps 5 to 7) for a wild
+Pokémon, and of the bare mark for a boss that joins and a Pit trial's prize.
+
+**The yes is stored first.** `KeptRecruitsStore.keep` writes everything the
+Pokémon is made of (its roster id, species, level, moves, gender and coat) to
+`pmdTownRecords.pendingReceipts` (schema v12, `waiting-receipts.ts`). The mark
+that this shiny or this boss was taken (`bossesTaken`) goes down in the same
+write. `join` then writes the Pokémon and takes that half off the row. The
+next town visit or dungeon entry writes one an earlier page did not get to
+(`RegistryService.settleReplacedRecruits`), online or not, once. One that
+joined and was set free stays gone.
+
+| The game closes… | On the next start |
+|---|---|
+| while a beaten shiny is asking | the resume asks again ([doc 03](03-bosses-and-recruitment.md) §3) |
+| right after the yes | the Pokémon is written, under the same id |
+| in the instant after a yes to a boss, or as a trial pays | the same; a prize with no room on the roster is held at the register |
+| with no connection | the Pokémon is there; its receipt waits in the save |
+
+**Then its receipt.** `RecruitReceiptsService` asks
+`POST /pmd/registry/acquisition/receipts` for each wild Pokémon that joined on
+an expedition, naming it as it joined, so one that has evolved since is still
+the same Pokémon. It is asked for in the background: after each yes, at each
+new floor and town visit, when the browser is back online, and when an account
+signs in. A waiting receipt names the account that said yes, and no other
+account asks for it. With no account there is none, also not after signing in.
+
+- A run the register has not opened yet waits in the same list and is opened
+  under the key it was first asked with, however long that takes.
+- `issued`, `acquisition.not-eligible` and `acquisition.run-unknown` settle a
+  receipt. Any other answer keeps it for `BALANCE.receiptRetryMs`, and no
+  answer keeps it for the next try.
+- The list is one of its own because a tab on an older build retires what it
+  cannot read from `pendingAcquisitions`.
+- Waiting receipts are not in the Register page's count, and nothing new is
+  said on screen.
+- `recruit-yes-reload.spec.ts` closes the page at each row of the table.
+
 ## §4 The server model
 
 Entities (api-time, `src/entities/pmd/`, `TimestampedEntity`,
@@ -1033,3 +1075,4 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
+- none (the steps after this one have tickets of their own) §3.1.16's switch: the list at a run's end, the desk and their words come first, then the receipts of bosses and Pit prizes.

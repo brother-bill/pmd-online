@@ -15,6 +15,7 @@ import type {
     QueuedRunReport,
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
+import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
@@ -762,6 +763,12 @@ export interface PmdTownRecords {
      * Optional because the town-records defaults fill it on read.
      */
     pendingAcquisitions?: QueuedAcquisition[];
+    /**
+     * Each yes to a Pokémon until the Pokémon is written and its receipt is
+     * had (doc 28 §3.1.16, schema v12). Written through `KeptRecruitsStore`;
+     * read with `waitingRowsOf`.
+     */
+    pendingReceipts?: WaitingRow[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
     /** Raid legendaries won while the roster was at cap — still claimable. */
@@ -961,6 +968,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // ever received — identity.
             // v11 added optional `bossesTaken` (owner 2026-12-23, bosses a
             // resumed run may not give twice). Absent = none noted — identity.
+            // v12 added optional `pendingReceipts` (doc 28 §3.1.16, each yes
+            // to a Pokémon until it is settled). Absent = none waits — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -973,6 +982,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
+                12: (d: unknown) => d,
             },
         },
         pmdBag: {

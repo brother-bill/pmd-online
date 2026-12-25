@@ -18,10 +18,13 @@ import {
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
+    RequestReceiptsResponseSchema,
     RunNumberSchema,
     pmdRegister,
     type PostCredit,
     type PrizeSource,
+    type ReceiptRequestItem,
+    type ReceiptResult,
     type RegisteredPokemon,
     type RunEntryKind,
     type RunLoadout,
@@ -53,10 +56,12 @@ import {
     acquisitionRefusalKey,
     grantAnswersAsk,
     grantMatchesEntry,
+    isCatalogPending,
     parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
+import type { WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
 import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
@@ -80,6 +85,7 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
+import { KeptRecruitsStore } from './kept-recruits.store';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
@@ -271,6 +277,16 @@ export type AcquisitionAnswer<T> =
     | { ok: true; grant: T }
     | { ok: false; reason: AcquisitionMiss; code: AcquisitionErrorCode | null };
 
+/** What a dungeon entry asks its run grant with (`RegistryService.requestRunGrant`). */
+export interface RunGrantRequest {
+    readonly dungeonId: string;
+    readonly partyRunId?: string;
+    readonly loadout?: RunLoadout;
+    readonly entryKind?: RunEntryKind;
+    readonly numberKey?: string;
+    readonly requestKey: string;
+}
+
 /** What a redemption did to the roster entry it names. */
 export type RedemptionOutcome =
     /** Redeemed and bound: the entry carries the seal now. */
@@ -461,6 +477,7 @@ export class RegistryService {
     private readonly attestationAccountEffect = effect(() => { this.syncAttestationOwner(); });
     private readonly deviceKeys = inject(DeviceKeyStore);
     private readonly catalogMismatch = inject(AcquisitionCatalogMismatchService);
+    private readonly kept = inject(KeptRecruitsStore);
     /** Why the last attestation we checked could not be ours to seal with. */
     private readonly _holderRefusal = signal<HolderRefusal | null>(null);
     /**
@@ -967,14 +984,7 @@ export class RegistryService {
      * no recruit slots. Sent only for those kinds, so an expedition's request
      * is the one it always was.
      */
-    async requestRunGrant(ask: {
-        dungeonId: string;
-        partyRunId?: string;
-        loadout?: RunLoadout;
-        entryKind?: RunEntryKind;
-        numberKey?: string;
-        requestKey: string;
-    }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
+    async requestRunGrant(ask: RunGrantRequest): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         const expedition = (ask.entryKind ?? 'expedition') === 'expedition';
         // The catalog is the server's too: a dungeon outside it is refused
         // there, so asking would spend a request on a known answer. Only an
@@ -982,25 +992,14 @@ export class RegistryService {
         if (expedition && !acquisitionDungeon(ask.dungeonId)) {
             return { ok: false, reason: 'ineligible', code: ACQUISITION_ERRORS.dungeonUnknown };
         }
-        const partyRunId =
-            ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
-        const slot = activeSaveSlot();
-        const carried = {
-            ...(ask.loadout ? { loadout: ask.loadout } : {}),
-            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
-            ...(expedition ? {} : { entryKind: ask.entryKind }),
-            ...(ask.numberKey ? { numberKey: ask.numberKey } : {}),
-        };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
             pmdRegister.pmdOpenAcquisitionRun,
             {
                 body: {
                     protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                    catalogVersion: ACQUISITION_CATALOG_VERSION,
-                    dungeonId: ask.dungeonId,
-                    ...partyRunId,
-                    ...carried,
+                    ...this.runBody(ask),
+                    ...(ask.loadout ? { loadout: ask.loadout } : {}),
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },
@@ -1017,6 +1016,65 @@ export class RegistryService {
             return { ok: false, reason: 'invalid', code: null };
         }
         return { ok: true, grant: parsed.data };
+    }
+
+    /**
+     * What opens `ask`'s run, less its bag: the same words however often and
+     * however late it is asked, as its Idempotency-Key wants.
+     */
+    runBody(ask: RunGrantRequest): WaitingRunBody {
+        const slot = activeSaveSlot();
+        return {
+            catalogVersion: ACQUISITION_CATALOG_VERSION,
+            dungeonId: ask.dungeonId,
+            ...(ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {}),
+            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
+            ...((ask.entryKind ?? 'expedition') === 'expedition' ? {} : { entryKind: ask.entryKind }),
+            ...(ask.numberKey ? { numberKey: ask.numberKey } : {}),
+        };
+    }
+
+    /**
+     * Open a run that receipts wait for (§3.1.16), perhaps long after it
+     * ended, as it was first asked. `later`: the register answered, and may
+     * take it another time. `never`: it will not. `unheard`: no answer.
+     */
+    async openWaitingRun(body: WaitingRunBody, requestKey: string): Promise<{ runKey: string } | 'later' | 'never' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdOpenAcquisitionRun,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, ...body } },
+            { headers: { 'Idempotency-Key': requestKey } },
+        ));
+        if (res === 'unheard') return res;
+        if (res.data !== null) {
+            const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
+            return parsed.success && parsed.data.dungeonId === body.dungeonId ? { runKey: parsed.data.runKey } : 'later';
+        }
+        const code = parseAcquisitionCode(res.refusal);
+        // A new day has room again, and a register behind this build catches up
+        const passing = code === ACQUISITION_ERRORS.runDayCap ||
+            (code === ACQUISITION_ERRORS.catalogMismatch && isCatalogPending(res.refusal));
+        return passing || this.verdictFor(res) === 'retry' ? 'later' : 'never';
+    }
+
+    /** Ask for the receipts of `items` (§3.1.16), at most a request's worth; one answer each. */
+    async requestReceipts(items: ReceiptRequestItem[]): Promise<ReceiptResult[] | 'later' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/receipts`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdRequestReceipts,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, items } },
+        ));
+        if (res === 'unheard') return res;
+        const parsed = RequestReceiptsResponseSchema.safeParse(res.data);
+        return parsed.success ? parsed.data.results : 'later';
+    }
+
+    /** A write nobody waits for: its failures are no sync trouble on the Register page. */
+    private async receiptWrite(path: string, send: PmdCallSend): Promise<WriteResult<unknown> | 'unheard'> {
+        const res = await this.write<unknown>(path, send, { readRefusal: true });
+        this.setFailure(path, null);
+        return res.halted || res.status === undefined || res.status === 429 ? 'unheard' : res;
     }
 
     /**
@@ -1186,12 +1244,14 @@ export class RegistryService {
     }
 
     /**
-     * Finish what a closed page left half done: a recruit whose granted entry
-     * is on the roster beside the local one it replaces. Asks no server, so
-     * it holds offline and signed out, and it runs before a town or a floor
-     * can show both.
+     * Finish what a closed page left half done: a Pokémon that was kept and
+     * not yet written (`KeptRecruitsStore`), and a recruit whose granted
+     * entry is on the roster beside the local one it replaces. Asks no
+     * server, so it holds offline and signed out, and it runs before a town
+     * or a floor can show both.
      */
     async settleReplacedRecruits(): Promise<void> {
+        await this.kept.settle();
         const swaps = ((await this.save.getTownRecords()).pendingAcquisitions ?? []).filter(queued => queued.replaces);
         if (swaps.length === 0) return;
         const held = new Set((await this.save.getRoster()).map(entry => entry.id));
@@ -1220,7 +1280,7 @@ export class RegistryService {
         const parsed = AcquisitionSlotGrantSchema.safeParse(queued.body);
         if (!parsed.success || redemptionExpired(queued, this.clock.now())) return 'drop';
         const entry = (await this.save.getRoster()).find(row => row.id === parsed.data.acquisitionKey);
-        if (!entry || entry.registered === true || !grantMatchesEntry(parsed.data, entry)) return 'drop';
+        if (!entry || entry.registered === true || !this.isStillGranted(parsed.data, entry)) return 'drop';
         return 'send';
     }
 
@@ -1279,9 +1339,14 @@ export class RegistryService {
                 registeredAt: parsed.data.pokemon.createdAt,
             },
             { origin: 'wild' },
-            current => current.registered !== true && grantMatchesEntry(grant, current),
+            current => current.registered !== true && this.isStillGranted(grant, current),
         );
         return { verdict: 'ok', ...(sealed ? { sealed } : {}) };
+    }
+
+    /** `grantMatchesEntry`; with receipts on, also one that has evolved since it joined. */
+    private isStillGranted(grant: AcquisitionSlotGrant, entry: PmdRosterEntry): boolean {
+        return grantMatchesEntry(grant, entry, BALANCE.recruitReceipts);
     }
 
     /** Dequeue settled redemptions by key, from the queue as it is now. */

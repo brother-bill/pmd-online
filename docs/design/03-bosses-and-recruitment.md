@@ -305,7 +305,9 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   this run already has down as knocked out is never asked about again.
 - **A yes is written at once.** The Pokémon is on the roster before the
   register is asked for its slot; a grant then gives that entry its identity
-  (doc 28 §3.1.9).
+  (doc 28 §3.1.9). Behind a switch that is off, the yes itself is stored
+  first, a boss's and a Pit prize's too, and the next start finishes one the
+  page closed on (doc 28 §3.1.16).
 
 ## §4 Party model
 

@@ -1280,7 +1280,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 11,
+    version: 12,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1426,6 +1426,15 @@ export const pmdTownRecordsSchema = {
          * v8.
          */
         pendingAcquisitions: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /**
+         * Each yes to a Pokémon until the Pokémon is written and its receipt
+         * is had (doc 28 §3.1.16), read by `waiting-receipts.ts`. Added in
+         * v12.
+         */
+        pendingReceipts: {
             type: 'array',
             items: { type: 'object' },
         },

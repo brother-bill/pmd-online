@@ -1,0 +1,492 @@
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { NEVER, of } from 'rxjs';
+import { ACQUISITION_CATALOG_VERSION } from '@singularity/pmd-contracts';
+
+import { fakeReceiptRegister } from '../../../../testing/fake-receipt-register';
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { provideGameClock } from '../../../core/services/clock/game-clock';
+import { DatabaseService, type PmdRosterEntry } from '../../../core/services/database/database.service';
+import { AcquisitionCatalogMismatchService } from '../../../core/services/registry/acquisition-catalog-mismatch';
+import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from '../../../core/services/registry/device-key.store';
+import { KeptRecruitsStore } from '../../../core/services/registry/kept-recruits.store';
+import { RecruitReceiptsService } from '../../../core/services/registry/recruit-receipts.service';
+import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../../../core/services/registry/registry.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { FakeCollection, FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
+import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
+import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
+import { EntityGrid } from '../lib/turn-system/entity-grid';
+import { DungeonRunService } from '../services/dungeon-run.service';
+import { parkedRunResume } from '../services/parked-resume';
+import type { BossFloor } from './boss-floor';
+import { DungeonScene } from './dungeon.scene';
+
+/**
+ * A page that closes around a yes, at every moment it can (doc 28 §3.1.16):
+ * the Pokémon is there once, and so is its receipt.
+ *
+ * A "page" is a whole new set of services, a scene and a run over one save
+ * and one register, so a reload keeps exactly what was written. A page is
+ * closed in the middle of something by holding that write forever: nothing
+ * after it happens. The scene's seams, the run, the save, the database's own
+ * methods and the register's client are the real ones.
+ */
+
+const WILD = 'tiny-woods';
+const BOSS = getDungeonById('mt-thunder')!;
+const FLOOR = 2;
+const SEED = 4242;
+const NUMBER = { salt: 987654321, key: crypto.randomUUID() };
+const ASK = { species: 'Whismur', level: 7, moves: ['Pound'], floor: FLOOR, draw: 9, x: 5, y: 3 };
+const PLAIN = { species: 'Whismur', level: 4, moves: ['Pound'], position: { x: 3, y: 3 } };
+
+type Any = Record<string, (...args: unknown[]) => unknown>;
+const call = (scene: object, method: string, ...args: unknown[]) =>
+    (DungeonScene.prototype as unknown as Any)[method].apply(scene, args);
+const never = <T>() => new Promise<T>(() => undefined);
+
+let db: FakeDatabaseService;
+let register: ReturnType<typeof fakeReceiptRegister>;
+let account: number | null;
+
+interface PageOptions {
+    from?: 'fresh' | 'resume';
+    where?: 'wild' | 'boss' | 'pit';
+    /** Signed in, and given a number at Set Out. */
+    numbered?: boolean;
+    boxStaysUp?: boolean;
+}
+
+/** The services of one page: gone with it, over the save that stays. */
+function services() {
+    TestBed.resetTestingModule();
+    const user = signal(account === null ? null : { id: account });
+    TestBed.configureTestingModule({ providers: [
+        provideGameClock(),
+        { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: '' },
+        { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
+        { provide: DatabaseService, useValue: db },
+        { provide: AcquisitionCatalogMismatchService, useValue: { noticed: async () => undefined } },
+        { provide: PmdAuthService, useValue: {
+            user, accountId: () => user()?.id ?? null, accountVersion: 0, isSignedIn: () => user() !== null,
+            sessionStarted$: NEVER, renewSession: async () => false,
+        } },
+        answerPmdApiAsSent(request => register.reply(request)),
+    ] });
+    return {
+        save: TestBed.inject(SaveService),
+        registry: TestBed.inject(RegistryService),
+        receipts: TestBed.inject(RecruitReceiptsService),
+        kept: TestBed.inject(KeptRecruitsStore),
+    };
+}
+
+async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false }: PageOptions = {}) {
+    const { save, registry, receipts, kept } = services();
+    const run = TestBed.runInInjectionContext(() => new DungeonRunService());
+    const id = where === 'wild' ? WILD : where === 'boss' ? BOSS.id : PIT_ID;
+    if (where === 'pit') run.startPitRun(SEED);
+    else run.startRun(where === 'boss' ? BOSS : getDungeonById(WILD)!, SEED);
+    const floor = where === 'wild' ? FLOOR : where === 'boss' ? run.totalFloors() : PIT_BOSS_INTERVAL;
+    if (where === 'pit') run.pitAdvanceTo(floor);
+    const row = from === 'resume' ? await db.getRunState(id) : null;
+    if (row) run.setResume(parkedRunResume(row, row.floorNumber));
+    else if (numbered) run.setCoatSalt(NUMBER.salt, NUMBER.key);
+    if (!row) {
+        await db.saveRunState({
+            dungeonId: id, runSeed: SEED, floorNumber: floor, belly: 80, inventory: [], status: 'active', rescueJobId: null,
+            ...run.coatRecord(floor),
+        });
+    }
+    /** The questions this page put to the player, each waiting for its answer. */
+    const questions: ((yes: boolean) => void)[] = [];
+    const placed: PmdRosterEntry[] = [];
+    const log: string[] = [];
+    const reported: string[] = [];
+    const leader = { id: 'player', position: { x: 4, y: 3 } };
+    const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+        run, db, saveService: save, guildRegistry: registry, recruitReceipts: receipts,
+        entityGrid: new EntityGrid(), playerAdapter: leader,
+        session: { selfId: 'me', isActive: () => false, peers: () => [] },
+        trans: { instant: (key: string) => key },
+        dungeonTurnStore: {
+            addMessage: (key: string) => log.push(key), floorNumber: () => floor, inventory: () => [], resumeDungeon: vi.fn(),
+        },
+        dialogService: {
+            confirm: () => new Promise<boolean>(answer => questions.push(answer)),
+            open: () => ({ closed: boxStaysUp ? NEVER : of(undefined) }),
+        },
+        battleSfx: { play: async () => undefined },
+        crashReports: { reportRejection: (at: string) => () => reported.push(at) },
+        acquisitionRun: null, acquisitionRefusalsSaid: new Set<string>(), carriedInLoadout: null,
+        inBossArena: () => false, ringWalkable: () => () => true, freeTileNear: () => ({ x: 1, y: 1 }),
+        spawnAllyEntity: async (entry: PmdRosterEntry) => placed.push(entry) > 0,
+    });
+    Object.defineProperty(scene, 'advanceFloor', { value: vi.fn(async () => undefined) });
+    // The engine's half of a question asked again: straight to the scene
+    Object.assign(scene, { turnEngine: { offerRecruit: (ask: unknown) => call(scene, 'offerWildRecruit', ask) } });
+    const boss = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
+    boss.shinySlots = [0];
+    // What a dungeon entry does before the team walks in, and as it does
+    await call(scene, 'settleEntryRecruits');
+    call(scene, 'openAcquisitionRun');
+    receipts.nudge();
+    return {
+        scene, run, save, registry, receipts, kept, boss, questions, placed, log, reported,
+        /** The next question on the screen, answered. */
+        answer: async (yes: boolean) => {
+            await vi.waitFor(() => expect(questions).toHaveLength(1));
+            questions[0](yes);
+        },
+        offer: (recruit: object = PLAIN) => call(scene, 'offerWildRecruit', recruit) as Promise<'party' | 'storage' | null>,
+        askAgain: () => call(scene, 'askOpenRecruits') as Promise<void>,
+    };
+}
+
+/** The game opened again, in town. */
+async function town() {
+    const s = services();
+    await s.registry.syncPending();
+    s.receipts.nudge();
+    return s;
+}
+
+const roster = async () => ((await db.store['pmdRoster'].find().exec()) as unknown as PmdRosterEntry[]).filter(entry => entry.id !== 'hero');
+const records = async () => (await db.extras['pmdTownRecords'].findOne('main').exec()) as unknown as {
+    pendingReceipts?: { kind: string; id?: string }[]; pendingPrizes: { id: string }[];
+};
+const waiting = async () => ((await records()).pendingReceipts ?? []).map(row => row.id ?? row.kind);
+const settled = () => vi.waitFor(async () => expect(await waiting()).toEqual([]));
+
+/** The one Pokémon, and the one receipt that names it. */
+async function onceWithReceipt() {
+    await settled();
+    const [entry, ...more] = await roster();
+    expect(more).toEqual([]);
+    expect([...register.receipts.keys()]).toEqual([entry.id]);
+    return entry;
+}
+
+useRecruitReceipts(true);
+beforeEach(async () => {
+    account = 42;
+    register = fakeReceiptRegister();
+    db = new FakeDatabaseService();
+    db.extras['pmdTownRecords'] = new FakeCollection('id');
+    await db.store['pmdRoster'].insert({
+        id: 'hero', species: 'Pikachu', dexNo: 25, level: 8, xp: 0, moves: [], heldItem: null, partySlot: 0,
+        isBossRecruit: false, recruitedAt: '2026-12-01T00:00:00.000Z',
+    });
+    await services().save.updateProfile({
+        heroRosterId: 'hero', storyFlags: { [campOwnedFlag(habitatOf('Whismur')!)]: true },
+    });
+    vi.spyOn(CutsceneDirector.prototype, 'flashWhite').mockResolvedValue(undefined);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('nothing closes: a yes, its Pokémon and its receipt', () => {
+    it('a plain wild joins at once, and no slot is asked for it', async () => {
+        const one = await page();
+        const placement = one.offer();
+        await one.answer(true);
+        expect(await placement).toBe('party');
+        const entry = await onceWithReceipt();
+        expect(entry).toMatchObject({ species: 'Whismur', level: 4, moves: ['Pound'], origin: 'wild' });
+        expect(one.placed.map(each => each.id)).toEqual([entry.id]);
+        expect(new Set(register.calls.map(each => each.path))).toEqual(new Set(['runs', 'receipts']));
+        // The entry's own run is the one it is filed under: opened once, whoever asked first
+        expect(register.runsOpened()).toBe(1);
+        const [[item]] = register.items();
+        expect(item).toMatchObject({ kind: 'wild', floor: FLOOR, species: 'Whismur', gender: entry.gender });
+        expect(item).not.toHaveProperty('coatDraw');
+        expect(register.asked('runs')[0].body).toMatchObject({ catalogVersion: ACQUISITION_CATALOG_VERSION, dungeonId: WILD, numberKey: NUMBER.key });
+        expect(one.reported).toEqual([]);
+    });
+
+    it('a no asks for nothing and keeps nothing', async () => {
+        const one = await page();
+        const placement = one.offer();
+        await one.answer(false);
+        expect(await placement).toBeNull();
+        await one.receipts.send();
+        expect(await roster()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+
+    it.each([
+        ['a shiny of a run with no number', { numbered: false }, { ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: 9 } }],
+        ['a shiny no draw names', {}, { ...PLAIN, shiny: true }],
+        ['one the register files nowhere on that floor', {}, { ...PLAIN, species: 'Magikarp' }],
+    ])('%s joins, and is not asked about as anything else', async (_what, options, recruit) => {
+        const one = await page(options);
+        const placement = one.offer(recruit);
+        await one.answer(true);
+        await placement;
+        await one.receipts.send();
+        expect(await roster()).toHaveLength(1);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+});
+
+describe('closed while a beaten shiny is asking', () => {
+    async function asking() {
+        const one = await page();
+        await db.noteRunCoatTaken(WILD, SEED, FLOOR, ASK.draw, ASK);
+        one.run.openRecruitAsk(ASK, true);
+        void one.askAgain();
+        await vi.waitFor(() => expect(one.questions).toHaveLength(1));
+        return one;
+    }
+
+    it('the resume asks again, and the yes brings it and its receipt, by its draw', async () => {
+        await asking();
+        const back = await page({ from: 'resume' });
+        const done = back.askAgain();
+        await back.answer(true);
+        await done;
+        expect(await onceWithReceipt()).toMatchObject({ species: 'Whismur', level: 7, shiny: true });
+        expect(register.items().flat()).toMatchObject([{ kind: 'wild', floor: FLOOR, coatDraw: ASK.draw }]);
+        // The resume's own run, under the number the parked row kept
+        expect(register.asked('runs').at(-1)!.body).toMatchObject({ numberKey: NUMBER.key });
+        await db.saveSettled();
+        expect((await db.getRunState(WILD))?.recruitAsks ?? []).toEqual([]);
+
+        const again = await page({ from: 'resume' });
+        await again.askAgain();
+        expect(again.questions).toEqual([]);
+    });
+
+    it('a yes in two tabs brings one, with one receipt', async () => {
+        const first = await asking();
+        const second = await page({ from: 'resume' });
+        const done = second.askAgain();
+        await second.answer(true);
+        first.questions[0](true);
+        await done;
+        await vi.waitFor(async () => expect((await db.getRunState(WILD))?.recruitAsks ?? []).toEqual([]));
+        await onceWithReceipt();
+    });
+});
+
+describe('closed right after the yes', () => {
+    /** The page stops at the roster write: the yes is said, the Pokémon is not there. */
+    async function stoppedBeforeTheRoster(recruit: object = PLAIN) {
+        const one = await page();
+        register.state.online = false;
+        vi.spyOn(one.save, 'addToRoster').mockImplementation(never);
+        void one.offer(recruit);
+        await one.answer(true);
+        await vi.waitFor(async () => expect(await waiting()).not.toEqual([]));
+        expect(await roster()).toEqual([]);
+        register.state.online = true;
+    }
+
+    it('back in town, it is there, with its receipt', async () => {
+        await stoppedBeforeTheRoster();
+        await town();
+        expect(await onceWithReceipt()).toMatchObject({ species: 'Whismur', level: 4, moves: ['Pound'], origin: 'wild' });
+        await town();
+        await onceWithReceipt();
+    });
+
+    it('straight back into the run, it is there before the team walks in', async () => {
+        await stoppedBeforeTheRoster();
+        const back = await page({ from: 'resume' });
+        expect(await roster()).toHaveLength(1);
+        expect(back.reported).toEqual([]);
+        await onceWithReceipt();
+    });
+
+    it('a shiny is there, and the resume does not ask about it again', async () => {
+        await stoppedBeforeTheRoster({ ...PLAIN, shiny: true, coat: { floor: FLOOR, draw: ASK.draw } });
+        // Its question, on the parked row since the knockout
+        await db.noteRunCoatTaken(WILD, SEED, FLOOR, ASK.draw, ASK);
+        expect((await db.getRunState(WILD))?.recruitAsks).toHaveLength(1);
+        const back = await page({ from: 'resume' });
+        await back.askAgain();
+        expect(back.questions).toEqual([]);
+        expect(await onceWithReceipt()).toMatchObject({ shiny: true });
+        await db.saveSettled();
+        expect((await db.getRunState(WILD))?.recruitAsks ?? []).toEqual([]);
+    });
+
+    it('stopped after the roster write instead, it is not written twice, and set free it stays gone', async () => {
+        const one = await page();
+        register.state.online = false;
+        vi.spyOn(one.kept, 'change').mockImplementation(never);
+        void one.offer();
+        await one.answer(true);
+        await vi.waitFor(async () => expect(await roster()).toHaveLength(1));
+        const [{ id }] = await roster();
+
+        const back = await town();
+        expect(await roster()).toHaveLength(1);
+        await back.save.removeFromRoster([id]);
+        await town();
+        await page({ from: 'resume' });
+        expect(await roster()).toEqual([]);
+    });
+
+    it('with the answer about its receipt on the way, it is asked for again and is the same one', async () => {
+        const one = await page();
+        register.state.loseNextAnswer = true;
+        void one.offer();
+        await one.answer(true);
+        await vi.waitFor(() => expect(register.receipts.size).toBe(1));
+        await town();
+        await onceWithReceipt();
+    });
+});
+
+describe('closed in the instant after yes to a boss, or of a trial\'s prize', () => {
+    const joinedBoss = async () => (await roster()).map(({ species, shiny, isBossRecruit }) => ({ species, shiny, isBossRecruit }));
+
+    it('a boss: marked, not there yet, and the next start brings it once', async () => {
+        const one = await page({ where: 'boss' });
+        vi.spyOn(one.save, 'addToRoster').mockImplementation(never);
+        void one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await vi.waitFor(async () => expect(await waiting()).toHaveLength(1));
+        expect(await roster()).toEqual([]);
+
+        await town();
+        expect(await joinedBoss()).toEqual([{ species: BOSS.boss.species, shiny: true, isBossRecruit: true }]);
+        const back = await page({ from: 'resume', where: 'boss' });
+        await back.boss.maybeRecruitBoss(BOSS);
+        expect(back.questions).toEqual([]);
+        expect(await roster()).toHaveLength(1);
+    });
+
+    it('a boss: closed on the "joined" box, the resume of its fight does not ask', async () => {
+        const one = await page({ where: 'boss', boxStaysUp: true });
+        void one.boss.maybeRecruitBoss(BOSS);
+        await one.answer(true);
+        await vi.waitFor(async () => expect((await db.getRunState(BOSS.id))?.bossTakenFloor).toBe(one.run.totalFloors()));
+        const back = await page({ from: 'resume', where: 'boss' });
+        await back.boss.maybeRecruitBoss(BOSS);
+        expect(back.questions).toEqual([]);
+        expect(await joinedBoss()).toHaveLength(1);
+        expect(await waiting()).toEqual([]);
+    });
+
+    it('a boss whose yes could not be kept is not marked either, and asks again', async () => {
+        const one = await page({ where: 'boss' });
+        vi.spyOn(one.save, 'mutateTownRecords').mockRejectedValue(new Error('the save is closed'));
+        const asked = one.boss.maybeRecruitBoss(BOSS);
+        const failed = expect(asked).rejects.toThrow('the save is closed');
+        await one.answer(true);
+        await failed;
+        const back = await page({ from: 'resume', where: 'boss' });
+        void back.boss.maybeRecruitBoss(BOSS);
+        await vi.waitFor(() => expect(back.questions).toHaveLength(1));
+    });
+
+    it.each([['into storage', false], ['held at the register, with no room', true]])('a trial\'s prize, %s', async (_where, full) => {
+        const cap = BALANCE.rosterCap;
+        const balance = BALANCE as { rosterCap: number };
+        try {
+            if (full) balance.rosterCap = 1;
+            const one = await page({ where: 'pit' });
+            vi.spyOn(one.kept, 'join').mockImplementation(never);
+            void one.boss.handlePitBossVictory();
+            await vi.waitFor(async () => expect(await waiting()).toHaveLength(1));
+
+            await town();
+            const paid = async () => [(await roster()).length, (await records()).pendingPrizes.length];
+            expect(await paid()).toEqual(full ? [0, 1] : [1, 0]);
+            // The same trial again, off the parked row, pays nothing more
+            const back = await page({ from: 'resume', where: 'pit' });
+            expect(await back.boss.handlePitBossVictory()).toBe('continue');
+            await town();
+            expect(await paid()).toEqual(full ? [0, 1] : [1, 0]);
+            if (!full) return;
+            balance.rosterCap = cap;
+            const { registry } = await town();
+            const [{ id }] = (await records()).pendingPrizes;
+            expect(await registry.claimPrize(id)).toMatchObject({ shiny: true, isBossRecruit: true, origin: 'boss' });
+        } finally {
+            balance.rosterCap = cap;
+        }
+    });
+});
+
+describe('closed with no connection', () => {
+    it('the yes waits in the save, and goes out at the next floor, in town, or when the browser is back online', async () => {
+        for (const back of [
+            async () => void (await town()),
+            async () => void (await page({ from: 'resume' })),
+            async () => {
+                register.state.online = false;
+                await town();
+                register.state.online = true;
+                window.dispatchEvent(new Event('online'));
+            },
+        ]) {
+            register = fakeReceiptRegister();
+            register.state.online = false;
+            for (const entry of await roster()) await db.store['pmdRoster'].findOne(entry.id).exec().then(doc => doc?.remove());
+            const one = await page();
+            const placement = one.offer();
+            await one.answer(true);
+            expect(await placement).toBe('party');
+            expect(await roster()).toHaveLength(1);
+            expect(await waiting()).toEqual(['run', (await roster())[0].id]);
+            register.state.online = true;
+            await back();
+            await onceWithReceipt();
+        }
+    });
+
+    it('a yes on a run given up from the board still gets its receipt', async () => {
+        register.state.online = false;
+        const one = await page();
+        const placement = one.offer();
+        await one.answer(true);
+        await placement;
+        await db.clearRunState(WILD);
+        register.state.online = true;
+        await town();
+        await onceWithReceipt();
+    });
+
+    it('one that evolved meanwhile is asked about as it joined', async () => {
+        register.state.online = false;
+        const one = await page();
+        const placement = one.offer();
+        await one.answer(true);
+        await placement;
+        const [{ id }] = await roster();
+        await one.save.applyEvolution(id, 'Loudred', 294);
+        register.state.online = true;
+        await town();
+        await onceWithReceipt();
+        expect(register.items().flat()[0]).toMatchObject({ entryId: id, species: 'Whismur' });
+    });
+
+    it('with no account there is no receipt, then or later', async () => {
+        account = null;
+        const one = await page();
+        const placement = one.offer();
+        await one.answer(true);
+        await placement;
+        account = 42;
+        await town();
+        await settled();
+        expect(await roster()).toHaveLength(1);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+});

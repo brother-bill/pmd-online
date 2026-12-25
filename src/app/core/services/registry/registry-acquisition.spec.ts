@@ -24,6 +24,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/dat
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { isSpotSeed } from '../../../shared/lib/sprites/spot-seed';
 
@@ -819,6 +820,25 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294 });
             expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
             expect(server.rows.size).toBe(0);
+        });
+
+        it('with receipts on, one that evolved meanwhile is sealed as what it is now', async () => {
+            const switchable = BALANCE as { recruitReceipts: boolean };
+            switchable.recruitReceipts = true;
+            try {
+                const server = fakeServer();
+                const { registry, queue, entry, save } = setup();
+                const grant = await grantedSlot(registry);
+                server.state.online = false;
+                await registry.acceptGrant(grant, { level: 4 });
+                await save.applyEvolution(grant.acquisitionKey, 'Loudred', 294);
+                server.state.online = true;
+                await registry.syncPending();
+                expect(await queue()).toEqual([]);
+                expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294, registered: true });
+            } finally {
+                switchable.recruitReceipts = false;
+            }
         });
 
         it('a final refusal retires the redemption with its keyed line; the recruit stays, unsealed', async () => {

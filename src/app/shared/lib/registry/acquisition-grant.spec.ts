@@ -140,6 +140,16 @@ describe('acquisition grant rules (doc 28 §3.1)', () => {
         ])('refuses an entry with %s', (_label, overrides) => {
             expect(grantMatchesEntry(grant(), entry(overrides))).toBe(false);
         });
+
+        it('takes one that has evolved since, where asked to, and nothing else with it', () => {
+            for (const species of ['Whismur', 'Loudred', 'Exploud']) {
+                expect(grantMatchesEntry(grant(), entry({ species }), true)).toBe(true);
+            }
+            expect(grantMatchesEntry(grant(), entry({ species: 'Rattata' }), true)).toBe(false);
+            expect(grantMatchesEntry(grant({ species: 'Loudred' }), entry({ species: 'Whismur' }), true)).toBe(false);
+            expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', shiny: true }), true)).toBe(false);
+            expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', gender: 'M' }), true)).toBe(false);
+        });
     });
 
     describe('receiptMatchesGrant', () => {

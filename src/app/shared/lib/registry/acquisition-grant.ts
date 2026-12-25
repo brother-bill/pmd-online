@@ -8,6 +8,7 @@ import {
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { evolutionLine } from './starter-mint';
 
 /**
  * The wild-recruit acquisition protocol's client rules (doc 28 §3.1), as pure
@@ -76,6 +77,11 @@ export function parseAcquisitionCatalogVersion(body: unknown): string | null {
     return parsed.success ? parsed.data : null;
 }
 
+/** Does a `catalog-mismatch` refusal say the server has not got this catalog yet (`pending`)? */
+export function isCatalogPending(body: unknown): boolean {
+    return typeof body === 'object' && body !== null && (body as Record<string, unknown>)['pending'] === true;
+}
+
 /** What the client asked a slot for, and what its catalog says about it. */
 export interface SlotAsk {
     readonly runKey: string;
@@ -118,12 +124,16 @@ export function grantAnswersAsk(grant: AcquisitionSlotGrant, ask: SlotAsk): bool
  * Deliberately strict: a recruit that has since evolved, or whose entry was
  * written by anything but `acceptGrant`, is not sealed by this grant. It
  * stays caught and unsealed — never re-skinned to match.
+ *
+ * `evolvedToo` takes one that has evolved since: the register files what
+ * joined, and the next save moves its row forward, as for every registered
+ * Pokémon.
  */
-export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterEntry): boolean {
+export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterEntry, evolvedToo = false): boolean {
     return (
         entry.id === grant.acquisitionKey &&
         entry.acquisitionKey === grant.acquisitionKey &&
-        entry.species === grant.species &&
+        (entry.species === grant.species || (evolvedToo && evolutionLine(entry.species).includes(grant.species))) &&
         (entry.shiny === true) === grant.shiny &&
         (entry.gender ?? null) === grant.gender
     );
