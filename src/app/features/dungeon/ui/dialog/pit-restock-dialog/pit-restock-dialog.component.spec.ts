@@ -4,6 +4,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { useBagLimits } from '../../../../../../testing/bag-limits-switch';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
+import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
 import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
 import type { PitRestockSheet } from '../../../lib/pit-restock';
@@ -38,12 +40,15 @@ describe('PitRestockDialogComponent', () => {
     useBagLimits(true);
     let fixture: ComponentFixture<unknown>;
     const close = vi.fn();
+    let media: FakeMediaMatcher;
+    beforeEach(() => (media = new FakeMediaMatcher()));
 
     async function open(patch: Partial<PitRestockSheet> = {}, component: new () => unknown = PitRestockDialogComponent) {
         close.mockClear();
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
+                media.provider(),
                 { provide: DialogRef, useValue: { close } },
                 { provide: DIALOG_DATA, useValue: { ...SHEET, ...patch } },
                 { provide: TranslationService, useValue: { instant: text } },
@@ -165,6 +170,17 @@ describe('PitRestockDialogComponent', () => {
         await press(el().querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!);
         expect(close.mock.calls.every(([answer]) => !answer)).toBe(true);
         expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('on a phone held sideways the counts and the confirm share the page rail\'s row, once', async () => {
+        media.set(UI_SHORT_SCREEN_QUERY, true);
+        await open();
+        expect(el().querySelectorAll('button.confirm')).toHaveLength(1);
+        expect(el().querySelector('.shelf-foot.row')!.contains(confirm())).toBe(true);
+        await press(tile('Reviver Seed'));
+        await press(fill());
+        await press(confirm());
+        expect(close).toHaveBeenCalledExactlyOnceWith([{ itemId: 'reviver_seed', qty: 6 }]);
     });
 
     it('an empty storage says so and has nothing to confirm', async () => {

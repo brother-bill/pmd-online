@@ -9,6 +9,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameStepperComponent, type LibGameStepperValueText } from '@singularity/ngx-ui';
@@ -79,6 +80,7 @@ interface RestockRow {
         LibGameButtonDirective,
         LibGameStepperComponent,
         MoveWaitLineComponent,
+        NgTemplateOutlet,
         PmdCursorRailComponent,
         PmdDialogFrameComponent,
         PmdHoverDetailDirective,
@@ -90,7 +92,7 @@ interface RestockRow {
         PmdTabStripComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.pit-restock.title')" size="full" scroll="none" fillBody="rest">
+        <app-pmd-dialog-frame [label]="t('story.pit-restock.title')" size="full" scroll="none" fillBody="rest" [quietFooter]="short()">
             <h2 class="title" pmdDialogHeader>{{ t('story.pit-restock.title') }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -151,7 +153,15 @@ interface RestockRow {
                         </li>
                         }
                     </ul>
-                    <app-pmd-cursor-rail [list]="grid" [hideSingle]="true" />
+                    <!-- On a short screen the foot's row and the page rail share one
+                         row under the shelf, as town storage's do: two rows of
+                         their own pushed the confirm off a phone held sideways. -->
+                    <div class="shelf-foot" [class.row]="short()">
+                        <app-pmd-cursor-rail [list]="grid" [hideSingle]="true" />
+                        @if (short()) {
+                        <ng-container [ngTemplateOutlet]="foot" />
+                        }
+                    </div>
 
                     <ng-container ngProjectAs="[pmdShelfArt]">
                         @if (selected(); as row) {
@@ -192,6 +202,11 @@ interface RestockRow {
             }
 
             <div class="foot" pmdDialogFooter>
+                @if (!short()) {
+                <ng-container [ngTemplateOutlet]="foot" />
+                }
+            </div>
+            <ng-template #foot>
                 <p class="count" role="status">
                     <span data-pit-restock-slots>{{ t('story.pit-restock.slots', { free: freeSlots(), cap: data.slotCap }) }}</span>
                     <!-- The space keeps the two apart where the gap is not drawn -->
@@ -204,7 +219,7 @@ interface RestockRow {
                     (click)="confirm()">
                     {{ t('story.pit-restock.confirm') }}
                 </button>
-            </div>
+            </ng-template>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -311,6 +326,24 @@ interface RestockRow {
                 gap: var(--ui-space-3) var(--ui-space-5);
                 /* Clear of the page rail the frame may draw over it. */
                 margin-top: var(--ui-space-3);
+            }
+
+            /* No box of its own on a tall screen: the rail is the shelf's. */
+            .shelf-foot {
+                display: contents;
+            }
+
+            .shelf-foot.row {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-4);
+                flex: 0 0 auto;
+                min-width: 0;
+            }
+
+            .shelf-foot.row .count {
+                flex: 1 1 0;
+                min-width: 0;
             }
 
             .count {
