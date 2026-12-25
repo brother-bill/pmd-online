@@ -18,6 +18,8 @@ import { BuildVersionService } from '../../../../../core/services/build-version/
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
 import { FakeFriendMessages } from '../../../../../../testing/fake-friend-messages';
+import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
+import { FakeGuildMessages } from '../../../../../../testing/fake-guild-messages';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { FullscreenService } from '../../../../../core/services/fullscreen/fullscreen.service';
@@ -104,6 +106,7 @@ function configureSettings(
             } },
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
+            { provide: GuildMessagesService, useValue: new FakeGuildMessages() },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
             // The account section's player card fetches the pseudonym (its own spec covers it).
@@ -468,7 +471,7 @@ describe('Settings Friends chat', () => {
     it('is not offered to a guest', async () => {
         await open(false);
         expect(toggle()).toBeNull();
-        expect(document.querySelector('.friend-messages-clear')).toBeNull();
+        expect(document.querySelector('.friend-messages-clear, #guild-chat-toggle')).toBeNull();
     });
 
     it('is a named checkbox, off by default, described by what it does and the warning', async () => {
@@ -482,6 +485,19 @@ describe('Settings Friends chat', () => {
         expect(enText('story.chat.friends.historyNotice')).toBe(
             "Messages are saved on this device only. You won't see them on another device, or after clearing your browser's data.",
         );
+    });
+
+    it('has the Guild channel under it: off by default, said by its own hint, and never for a guest', async () => {
+        await open(true);
+        const guild = () => document.querySelector<HTMLInputElement>('#guild-chat-toggle');
+        const service = TestBed.inject(GuildMessagesService) as unknown as FakeGuildMessages;
+        expect(nameFromLabel(guild()!)).toBe('story.chat.guild.label');
+        expect(document.getElementById(guild()!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('story.chat.guild.hint');
+        expect(guild()!.checked).toBe(false);
+        guild()!.click();
+        await stable();
+        expect([service.enabled(), messages.enabled()], 'apart from Friends chat').toEqual([true, false]);
+        expect(guild()!.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('story.chat.on');
     });
 
     it('turns the service on and off, and the row follows it', async () => {

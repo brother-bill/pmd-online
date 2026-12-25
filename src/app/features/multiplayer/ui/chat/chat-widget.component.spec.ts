@@ -36,8 +36,10 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { PlayerProfileService, type WorldPeerProfileResult } from '../../services/player-profile.service';
 import { FriendsService, type FriendsActionResult } from '../../services/friends.service';
 import { FriendMessagesService } from '../../services/friend-messages.service';
+import { GuildMessagesService } from '../../services/guild-messages.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { FakeFriendMessages, friendCard } from '../../../../../testing/fake-friend-messages';
+import { FakeGuildMessages, guildmate } from '../../../../../testing/fake-guild-messages';
 import { enText } from '../../../../../testing/en-pack';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
@@ -151,7 +153,7 @@ class FakeSession {
     }
 
     readonly dmReports: { from: string; line: string }[] = [];
-    reportWorldDm(from: string, line: string): boolean {
+    reportWorldAccount(from: string, line: string): boolean {
         this.dmReports.push({ from, line });
         return true;
     }
@@ -253,6 +255,9 @@ async function setup(
         },
     };
     const messages = new FakeFriendMessages();
+    const guild = new FakeGuildMessages();
+    /** Block's question, and the answer it gets. */
+    const confirm = vi.fn(async (_question: { body: string }) => true);
     const friends = {
         friends: signal([friendCard(42, 'Team Ana'), friendCard(43, 'Team Bea')]),
         sent: [] as string[],
@@ -264,6 +269,11 @@ async function setup(
         },
         accept(id: number) {
             this.accepted.push(id);
+            return Promise.resolve(this.answer);
+        },
+        blocked: [] as number[],
+        block(id: number) {
+            this.blocked.push(id);
             return Promise.resolve(this.answer);
         },
     };
@@ -280,6 +290,7 @@ async function setup(
             { provide: PlayerProfileService, useValue: profiles },
             { provide: FriendsService, useValue: friends },
             { provide: FriendMessagesService, useValue: messages },
+            { provide: GuildMessagesService, useValue: guild },
             {
                 provide: SceneService,
                 useValue: {
@@ -293,6 +304,7 @@ async function setup(
                     hasOpenDialogs: modalOpen,
                     // PageOwnerService's pane: no dialog drives input here.
                     inputPane: () => null,
+                    confirm,
                     open: (component: unknown) => {
                         opened.push(component);
                         firstOpened();
@@ -331,6 +343,8 @@ async function setup(
         profiles,
         friends,
         messages,
+        guild,
+        confirm,
         hubMenu: TestBed.inject(HubMenuService),
         store: TestBed.inject(DungeonTurnStore),
         chat,
@@ -4820,5 +4834,107 @@ describe('ChatWidgetComponent — the Friends channel', () => {
         expect(ui.chat.panelOpen()).toBe(false);
         expect(ui.root.querySelector('.history-notice')).toBeNull();
         expect(ui.rows().at(-1)?.textContent).toContain('good luck');
+    });
+});
+
+/** The Guild channel in the widget (doc 102 §4, idea 3): the switch's fourth option, in the one transcript. */
+describe('ChatWidgetComponent — the Guild channel', () => {
+    const noor = guildmate(42, 'Brave Totodile #0042');
+
+    async function onGuild() {
+        worldTalk(true);
+        const ui = await setup();
+        ui.session.enterWorld();
+        ui.guild.enabled.set(true);
+        ui.signedIn.set(true);
+        ui.detect();
+        ui.press('t');
+        const settle = async () => {
+            ui.detect();
+            await new Promise(resolve => setTimeout(resolve));
+            ui.detect();
+        };
+        ui.root.querySelector<HTMLButtonElement>('.channel-group [data-channel="guild"] button')!.click();
+        await settle();
+        return {
+            ...ui,
+            settle,
+            status: () => ui.root.querySelector('app-chat-widget > [role="status"]')?.textContent?.trim(),
+            tags: () => Array.from(ui.root.querySelectorAll('.chat-log .channel')).map(tag => [tag.getAttribute('data-channel'), tag.textContent?.trim()]),
+            menu: () => Array.from(ui.root.querySelectorAll<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item')),
+            type: (text: string) => {
+                ui.input()!.value = text;
+                ui.input()!.dispatchEvent(new Event('input'));
+                ui.input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+                ui.detect();
+            },
+        };
+    }
+
+    it('says who hears, on the switch, in the field and in the empty log, and sends there', async () => {
+        const ui = await onGuild();
+        expect(ui.status()).toBe('story.chat.channel.nowGuild');
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.guild.placeholder');
+        expect(ui.root.querySelector('.chat-log .empty')?.textContent?.trim()).toBe('story.chat.guild.empty');
+        ui.type('raid tonight?');
+        expect(ui.guild.sent.map(({ t }) => t)).toEqual(['raid tonight?']);
+        expect(ui.session.sent).toEqual([]);
+        expect(ui.tags()).toEqual([['guild', 'story.chat.channel.guild']]);
+    });
+
+    it('announces a guildmate’s line once, its channel first, whatever channel is up', async () => {
+        const ui = await onGuild();
+        ui.chat.setChannel('town');
+        ui.guild.arrive(noor, 'yes!');
+        await ui.settle();
+        expect(ui.status()).toBe('story.chat.channel.guild · Brave Totodile #0042: yes!');
+        expect(ui.rows()[0].getAttribute('aria-label')).toContain('story.chat.channel.guild · ');
+    });
+
+    it('puts one line under ours when nobody was there to hear it, and says it', async () => {
+        const ui = await onGuild();
+        ui.type('anyone?');
+        ui.guild.unheard.next();
+        ui.detect();
+        expect(ui.root.querySelector('.chat-log .undelivered')?.textContent?.trim()).toBe('story.chat.guild.unheard');
+        expect(ui.status()).toBe('story.chat.guild.unheard');
+    });
+
+    it('the channel going away sends nothing: the line stays, and the next press goes where it now says', async () => {
+        const ui = await onGuild();
+        ui.guild.reachable.set(false);
+        ui.detect();
+        expect(ui.status()).toBe('story.chat.guild.lost');
+        ui.type('for the Guild');
+        expect(ui.session.sent).toEqual([]);
+        expect(ui.input()!.value).toBe('for the Guild');
+        expect(ui.status()).toBe('story.chat.friends.notSent story.chat.channel.nowTownAlone');
+    });
+
+    it('a guildmate’s line can be reported by account, and its sender blocked, after a question', async () => {
+        const ui = await onGuild();
+        ui.guild.arrive(noor, 'rude');
+        await ui.settle();
+        ui.rows()[0].click();
+        await ui.settle();
+        expect(ui.menu().map(row => row.textContent?.trim())).toEqual([
+            'story.chat.actions.mute', 'story.chat.actions.report', 'story.friends.block.label',
+        ]);
+        ui.menu()[1].click();
+        ui.detect();
+        expect(ui.session.dmReports).toEqual([{ from: '42', line: 'rude' }]);
+
+        ui.confirm.mockResolvedValueOnce(false);
+        ui.menu()[2].click();
+        await ui.settle();
+        expect(ui.friends.blocked, 'the answer was no').toEqual([]);
+        expect(ui.menu(), 'still on the line').toHaveLength(3);
+        ui.menu()[2].click();
+        await ui.settle();
+        // Noor is on the friends list here, so the question says that ends.
+        expect(ui.confirm.mock.lastCall![0].body).toBe('story.friends.block.body');
+        expect(ui.friends.blocked).toEqual([42]);
+        expect(ui.chat.isMuted(noor.name)).toBe(true);
+        expect(ui.menu(), 'back in the log').toEqual([]);
     });
 });

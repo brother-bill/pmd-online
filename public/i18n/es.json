@@ -5853,7 +5853,9 @@
                 "pick": "Hablar con: {{channel}}",
                 "nowTownAlone": "Pueblo: todos los que están aquí oyen lo que dices.",
                 "nowFriends": "Amigos: solo {{name}} oye lo que dices.",
-                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas."
+                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas.",
+                "guild": "Gremio",
+                "nowGuild": "Gremio: te oyen los compañeros de Gremio que están en Zosma y tienen este canal activado."
             },
             "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices.",
             "ui": {
@@ -5925,6 +5927,14 @@
                 "notSent": "Esa línea no se envió. Puedes enviarla de nuevo.",
                 "toYou": "{{name}} a ti",
                 "youTo": "Tú a {{name}}"
+            },
+            "guild": {
+                "label": "Canal del Gremio",
+                "hint": "Habla con tu Gremio desde cualquier lugar de Zosma. Mientras esté activado, los compañeros que también lo tengan activado ven dónde estás, con palabras como «En la plaza» o «Explorando», y nadie más. Desactivado, no envías ni recibes nada y no ves a nadie. Nada de lo que digas aquí se guarda.",
+                "placeholder": "Escribe a tu Gremio…",
+                "empty": "Aún no hay mensajes. En Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
+                "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
+                "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
             }
         },
         "party": {
@@ -18077,6 +18087,19 @@
                 "raids": "Recompensas de incursión",
                 "roster": "Miembros",
                 "team": "Equipo {{team}}",
+                "online-recently": "En línea hace poco",
+                "last-online": "Última vez en línea: {{when}}",
+                "last-online-over": "Última vez en línea: hace más de {{days}} días",
+                "actions": "Acciones para {{player}}",
+                "last-online-while": "Última vez en línea: hace tiempo",
+                "around": {
+                    "square": "En la plaza",
+                    "town": "En el pueblo",
+                    "out": "Explorando",
+                    "around": "Por aquí ahora"
+                },
+                "played-this-week": "Ha jugado esta semana",
+                "channel-off": "Para ver quién anda por aquí y hablar con tu Gremio, activa el canal del Gremio en Ajustes ▸ Chat.",
                 "make-leader": "Hacer líder",
                 "make-officer": "Hacer oficial",
                 "make-member": "Hacer miembro",

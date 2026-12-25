@@ -313,7 +313,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 [rank]="rankBadge(entry)"
                 [decorative]="true" />
             }
-            <!-- The line's channel in words (doc 84): Team, Town or Friends.
+            <!-- The line's channel in words (doc 84): Team, Town, Friends or Guild.
                  Its colour repeats the word and carries nothing alone. -->
             @let channel = chat.channelOf(entry);
             @if (channel) {
@@ -328,6 +328,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         @if (entry.direct?.undelivered) {
         <!-- What the relay said, which is never why (doc 84 §4.2). -->
         <p class="notice undelivered">{{ t('story.chat.friends.unreachable', { name: entry.direct.name }) }}</p>
+        } @else if (entry.guild?.unheard) {
+        <p class="notice undelivered">{{ t('story.chat.guild.unheard') }}</p>
         }
         </ng-template>
 
@@ -394,7 +396,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             <div class="log-head">
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (chat.channelChoice() && !logOnly() && !compactRest()) {
-                <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
+                <!-- Team / Town / Friends / Guild (doc 84 §3, §4.3, doc 102): only the ones
                      there are, and only with two or more. A radio group:
                      each option's word opens its name (2.5.3), which says
                      who hears the next line. A press keeps focus where it
@@ -586,8 +588,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             @if (compactRest()) {
             <!-- No footer: every px of a phone on its side is the log's. -->
             } @else if (!logOnly()) {
-            @if (chat.friendsLost() && chat.panelOpen()) {
-            <p class="notice undelivered">{{ t('story.chat.friends.lost') }}</p>
+            @if (lostKey(); as lost) {
+            @if (chat.panelOpen()) {
+            <p class="notice undelivered">{{ t(lost) }}</p>
+            }
             }
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
@@ -1264,7 +1268,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 text-transform: uppercase;
             }
 
-            /* Team / Town / Friends (doc 84): beside the fold arrow, each
+            /* Team / Town / Friends / Guild (doc 84): beside the fold arrow, each
                option's hit area the 24 CSS px floor (2.5.8). */
             .channel-group {
                 margin-left: auto;
@@ -1291,7 +1295,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             /* A line's channel tag: the word, in the colour of its channel,
                the accents this log already draws text in (an ally's name, a
-               peer's, and the key hint's gold for Friends). */
+               peer's, and the key hint's gold for Friends), and the Guild's own. */
             .channel {
                 flex: none;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
@@ -1304,6 +1308,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             .channel[data-channel='friends'] {
                 color: var(--pmd-gold);
+            }
+
+            .channel[data-channel='guild'] {
+                color: var(--pmd-guild);
             }
 
             .undelivered {
@@ -2293,17 +2301,19 @@ export class ChatWidgetComponent {
 
     /**
      * In the world with no party and world talk off: strangers hear Quick
-     * Chat and emotes only (doc 50 §10.4 A). A friend hears both.
+     * Chat and emotes only (doc 50 §10.4 A). A friend and the Guild hear both.
      */
     protected readonly quickOnly = computed(
-        () => this.reach() === 'world' && !this.worldTalk && !this.friendsChannel(),
+        () => this.reach() === 'world' && !this.worldTalk && !this.awayChannel(),
     );
 
     /** The empty log's line: what a first line would reach. */
     protected readonly emptyKey = computed(() =>
         this.logOnly()
             ? 'dungeon.hud.log.empty'
-            : {
+            : this.guildChannel()
+              ? 'story.chat.guild.empty'
+              : {
                   solo: 'story.chat.emptySolo',
                   world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
                   party: 'story.chat.empty',
@@ -2325,6 +2335,19 @@ export class ChatWidgetComponent {
 
     /** Talking to one friend (doc 84 §4.3), or about to pick them. */
     protected readonly friendsChannel = computed(() => this.chat.channel() === 'friends');
+
+    /** Talking to the Guild (doc 102 §4, idea 3). */
+    protected readonly guildChannel = computed(() => this.chat.channel() === 'guild');
+
+    /** Friends or Guild: whoever stands here hears nothing of it. */
+    private readonly awayChannel = computed(() => this.friendsChannel() || this.guildChannel());
+
+    /** Why nothing is sent although a channel is picked: it is gone for now. */
+    protected readonly lostKey = computed(() => {
+        const lost = this.chat.lostChannel();
+        if (lost === null) return null;
+        return lost === 'guild' ? 'story.chat.guild.lost' : 'story.chat.friends.lost';
+    });
 
     private readonly friendPicker = viewChild(ChatFriendPickerComponent);
     /** The player asked for the picker with somebody already picked. */
@@ -2367,6 +2390,7 @@ export class ChatWidgetComponent {
         if (channel === 'town') {
             return this.t(this.session.isActive() ? 'story.chat.channel.nowTown' : 'story.chat.channel.nowTownAlone');
         }
+        if (channel === 'guild') return this.t('story.chat.channel.nowGuild');
         const friend = this.chat.friend();
         return friend
             ? this.t('story.chat.channel.nowFriends', { name: friend.name })
@@ -2442,8 +2466,8 @@ export class ChatWidgetComponent {
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
-        // On Friends nobody standing here hears it, whoever is around.
-        if (this.friendsChannel()) return this.t('story.chat.open');
+        // On Friends and Guild nobody standing here hears it, whoever is around.
+        if (this.awayChannel()) return this.t('story.chat.open');
         // Solo (and the world) carries the same one-liner the panel's
         // notice does, so "is there anyone to talk to?" is answerable
         // without opening anything.
@@ -2458,7 +2482,7 @@ export class ChatWidgetComponent {
      * clicked as well as after.
      */
     protected readonly pillTitle = computed(() => {
-        if (this.inParty() || this.friendsChannel()) return this.hintText();
+        if (this.inParty() || this.awayChannel()) return this.hintText();
         const reach = this.t(this.reach() === 'world' ? this.worldNoticeKey : 'story.chat.solo');
         return `${reach} ${this.hintText()}`;
     });
@@ -2475,6 +2499,7 @@ export class ChatWidgetComponent {
                 ? this.t('story.chat.friends.placeholder', { name: friend.name })
                 : this.t('story.chat.friends.pickFirst');
         }
+        if (this.guildChannel()) return this.t('story.chat.guild.placeholder');
         // On the Team channel (doc 84) only the party reads it.
         if (this.teamChannel()) return this.t('story.chat.teamtalk.placeholder');
         // In a world with world talk on, everyone standing here reads it.
@@ -2742,14 +2767,14 @@ export class ChatWidgetComponent {
         });
 
         // Track arrivals only: opening history must not re-announce old lines.
-        // A direct message says itself below, wherever it sorts in the log.
+        // A direct message or a Guild line says itself below, wherever it sorts in the log.
         let announced: { entry: ChatEntry; line: string } | null = null;
         effect(() => {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
                 // A replayed earlier line is history the player walked into, not news.
-                if (!latest || latest.direct || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
+                if (!latest || latest.direct || latest.guild || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
                 const line = this.withChannel(latest, chatLineSpeech(latest));
                 // The log moves for other reasons too, and an old line must
                 // not talk over what was said since.
@@ -2777,8 +2802,12 @@ export class ChatWidgetComponent {
         this.chat.directFailed
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(({ name }) => this.say(this.t('story.chat.friends.unreachable', { name })));
+        this.chat.guildUnheard
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.say(this.t('story.chat.guild.unheard')));
         effect(() => {
-            if (this.chat.friendsLost()) untracked(() => this.say(this.t('story.chat.friends.lost')));
+            const lost = this.lostKey();
+            if (lost) untracked(() => this.say(this.t(lost)));
         });
 
         // Scene handoff (or the feature going away) mid-open: release the
@@ -3274,7 +3303,7 @@ export class ChatWidgetComponent {
      *
      * A REFUSED send (throttled, filtered, empty, Team Talk off) leaves the
      * composer open with the draft intact, so a player never loses a line
-     * without being told. On Friends it also says why (`sayRefused`).
+     * without being told. On Friends and Guild it also says why (`sayRefused`).
      */
     protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
         if (!this.chat.sendTeamTalk(text)) {
@@ -3429,12 +3458,12 @@ export class ChatWidgetComponent {
     }
 
     /**
-     * Why a line was not sent, where the reason is the Friends channel's.
-     * Friends gone, the next press sends to whoever is left to hear it, which
+     * Why a line was not sent, where the reason is the Friends or the Guild
+     * channel's. The channel gone, the next press sends to whoever is left to hear it, which
      * is what this says.
      */
     private sayRefused(): void {
-        if (this.chat.friendsLost()) {
+        if (this.chat.lostChannel()) {
             this.chat.setChannel('town');
             const hears = this.session.inWorld()
                 ? this.channelSays('town')
@@ -3442,6 +3471,8 @@ export class ChatWidgetComponent {
             this.say(`${this.t('story.chat.friends.notSent')} ${hears}`);
         } else if (this.friendsChannel()) {
             this.say(this.t(this.chat.friend() ? 'story.chat.friends.notSent' : 'story.chat.friends.pickFirst'));
+        } else if (this.guildChannel()) {
+            this.say(this.t('story.chat.friends.notSent'));
         }
     }
 
