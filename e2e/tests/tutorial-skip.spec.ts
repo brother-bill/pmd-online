@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import {
