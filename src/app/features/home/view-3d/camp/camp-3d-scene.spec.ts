@@ -26,7 +26,9 @@ import type { Home3dSheetLookup } from '../home/home-3d-art';
 import type { Home3dCursorState } from '../home/home-3d-cursor';
 import { home3dCursorRect, home3dPieces, type Home3dDefLookup } from '../home/home-3d-layout';
 import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal';
-import { FULL_FOLIAGE } from './camp-3d-foliage';
+import { FULL_FOLIAGE, type FoliageDetail } from './camp-3d-foliage';
+import { conifer, oak, type Palette, type TreeGeometry } from './camp-3d-foliage-geometry';
+import { CampLazyLawn } from './camp-3d-grass';
 import type { CampPost } from './camp-3d-post';
 import * as Camp3dEditorChunk from './camp-3d-editor';
 import { camp3dEditorDistance } from './camp-3d-editor';
@@ -113,6 +115,19 @@ class HeadlessCamp3dScene extends Camp3dScene {
         return Promise.resolve(Camp3dVfxChunk);
     }
 
+    /**
+     * Does the camp grow its lawn? Off for every test, and on for those whose
+     * subject the blades are part of (`growLawns`): scattering them over a
+     * ground read node by node was nearly half of every scene built here.
+     */
+    static lawn = false;
+
+    /** The blades' chunk, or a lawn of nothing (`CampLazyLawn` with no loader, the Snow's). */
+    protected override async loadBladeGrass(): ReturnType<Camp3dScene['loadBladeGrass']> {
+        if (HeadlessCamp3dScene.lawn) return super.loadBladeGrass();
+        return { campLawn: () => Promise.resolve(new CampLazyLawn(null)) } as unknown as Awaited<ReturnType<Camp3dScene['loadBladeGrass']>>;
+    }
+
     /** The Spring's falls, the module itself, for the same reason. A spec awaits `fallsSettled`. */
     protected override loadFalls(): Promise<typeof Camp3dFallsChunk> {
         return Promise.resolve(Camp3dFallsChunk);
@@ -129,8 +144,24 @@ class HeadlessCamp3dScene extends Camp3dScene {
     }
 }
 
+/** `grow`, growing each seed and palette's tree once for the file and giving out copies, each scene's own to free. */
+function grownOnce<Rest extends readonly unknown[]>(grow: (seed: number, pal: Palette, ...rest: Rest) => TreeGeometry): typeof grow {
+    const grown = new Map<string, TreeGeometry>();
+    return (seed, pal, ...rest) => {
+        const key = JSON.stringify([seed, pal.map(colour => colour.toArray()), rest]);
+        const tree = grown.get(key) ?? grow(seed, pal, ...rest);
+        grown.set(key, tree);
+        return { kind: tree.kind, bark: tree.bark.clone(), leaves: tree.leaves.clone() };
+    };
+}
+
+const TREES = { oak: grownOnce(oak), conifer: grownOnce(conifer) } satisfies FoliageDetail['trees'];
+
 /** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
-const SLIVER = { foliage: { cover: 0.05, reach: 24 }, ground: { size: 48, coarseStep: 3 } } as const;
+const SLIVER = { foliage: { cover: 0.05, reach: 24, trees: TREES }, ground: { size: 48, coarseStep: 3 } } as const;
+
+/** All of the world, its trees still grown once. */
+const WHOLE = { foliage: { ...FULL_FOLIAGE, trees: TREES }, ground: CAMP_3D.world } as const;
 
 /**
  * The camp scene (ticket #3303): terrain, house, yard pieces, sign and
@@ -247,6 +278,7 @@ beforeEach(() => {
     HeadlessCamp3dScene.gpu = HeadlessCamp3dScene.fakeGpu();
     HeadlessCamp3dScene.post = fakePost();
     HeadlessCamp3dScene.gpuName = '';
+    HeadlessCamp3dScene.lawn = false;
     tick = undefined;
     raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
         tick = next;
@@ -261,6 +293,13 @@ beforeEach(() => {
 afterEach(() => {
     vi.restoreAllMocks();
 });
+
+/** For a `describe` whose scenes grow their lawn (`HeadlessCamp3dScene.lawn`). */
+function growLawns(): void {
+    beforeEach(() => {
+        HeadlessCamp3dScene.lawn = true;
+    });
+}
 
 function build(over: Partial<Camp3dSceneOptions> & { yard?: RoomLayout | null; frame?: () => PlotFrame | null } = {}) {
     const { yard, frame, ...rest } = over;
@@ -316,6 +355,7 @@ describe('Camp3dScene — build and dispose', () => {
     });
 
     it('frees every geometry, material, texture and render target on dispose, then forces the context lost', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { scene, three } = build({ graphics: graphicsPreset('high') });
         await run(scene);
         const freed: ReturnType<typeof vi.spyOn>[] = [];
@@ -568,6 +608,8 @@ function revealed(scene: Camp3dScene): boolean {
 }
 
 describe('Camp3dScene — the staged reveal', () => {
+    growLawns();
+
     /**
      * A fake GPU's compile: each `compile` call records the objects it walked
      * and asks for their materials' programs, which link at once or once the
@@ -916,6 +958,8 @@ describe("Camp3dScene — a story's cast (B3D-12)", () => {
 });
 
 describe('Camp3dScene — draw-call budget and quality', () => {
+    growLawns();
+
     it('keeps the budget: terrain 1 + house ≤ houseCalls + one a yard piece + one an actor + sceneryCalls + worldCalls', async () => {
         const { scene, three } = build();
         await run(scene);
@@ -1058,10 +1102,12 @@ function passes(three: THREE.Scene, hiddenFromAo: readonly THREE.Object3D[], set
 }
 
 describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
+    growLawns();
+
     it('keeps the measured budget at Full and Light: the whole world, a full largest-tier yard, a full party', async () => {
         const fullest = fullestYard();
         expect([fullest.w, fullest.h, fullest.placed.length]).toEqual([13, 13, 12]);
-        const { scene, three } = build({ yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world });
+        const { scene, three } = build({ yard: fullest, frame: fullestFrame, ...WHOLE });
         await run(scene);
         // Every slot's answer in: a placeholder waits out of the scene until then.
         await scene.propsSettled();
@@ -1096,7 +1142,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         const sceneryKinds = CAMP_SCENERY_KINDS.forest.map(kind => sceneryModelId(kind));
         const fullest = fullestYard();
         const { scene, three } = build({
-            yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world,
+            yard: fullest, frame: fullestFrame, ...WHOLE,
             models: { registry: registryWith(...sceneryKinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
         });
         await run(scene);
@@ -1125,7 +1171,7 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         const fetch = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) as Response);
         const createParser = vi.fn(async () => ({ parse: vi.fn(async () => flowerTree()), dispose: vi.fn() }));
         const { scene, three } = build({
-            yard: fullestYard(), frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world,
+            yard: fullestYard(), frame: fullestFrame, ...WHOLE,
             models: { registry: registryWith(...kinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
         });
         await run(scene);
@@ -1565,6 +1611,7 @@ describe('Camp3dScene — the Spring\'s falls', () => {
 
 describe('Camp3dScene — video settings (#3531)', () => {
     it('applies a preset: render scale, fog at the draw distance, the cover\'s share and the trees\' split', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { scene, three } = build({ graphics: graphicsPreset('ultra') });
         await run(scene, 1);
         await scene.grassSettled();
@@ -1626,6 +1673,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
     });
 
     it('the software row coarsens the ground outside the camp, live, and leaves the camp\'s own grid and every draw as Low has them', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { scene, three } = build({ graphics: graphicsPreset('low') });
         await run(scene, 1);
         const camp = (scene as unknown as { world: { camp: { x0: number; x1: number; z0: number; z1: number } } }).world.camp;
@@ -1720,6 +1768,7 @@ describe('Camp3dScene — video settings (#3531)', () => {
     });
 
     it('grades every program it draws by the time of day: each ShaderMaterial includes the tone curve and reads the one grade', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { scene, three } = build({ graphics: graphicsPreset('high'), yard: fullestYard(), frame: fullestFrame });
         await run(scene, 3);
         const programs: string[] = [];
@@ -1927,6 +1976,7 @@ describe('Camp3dScene — the look', () => {
     });
 
     it('draws every plant opaque: cut-out leaves, never a transparent sort', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { scene, three } = build();
         await scene.grassSettled();
         expect(three.getObjectByName('camp-3d-grass')!.children.length).toBeGreaterThan(0);
@@ -2284,6 +2334,7 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
     });
 
     it('keeps the budget counting one call per model mesh, in place of the placeholder\'s one', async () => {
+        HeadlessCamp3dScene.lawn = true;
         const { fetch, createParser } = shippedModels(3);
         const { scene, three } = build({
             frame: pickupFrame,
@@ -2738,6 +2789,8 @@ describe('Camp3dScene — the bell\'s rock, the watering and the dig target, fra
  * own falloff (the water, a light shaft) and is not a quad of this kind.
  */
 describe('Camp3dScene — no straight-edged quad on the ground outside the editor', () => {
+    growLawns();
+
     const CELL = 16;
     const lit = (furnitureId: string, x: number, y: number) => item(furnitureId, x, y);
     /** The operator's yard: the campfire before the house and two lanterns beside it. */

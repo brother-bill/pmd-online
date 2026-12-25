@@ -168,7 +168,7 @@ const MiB = 1024 ** 2;
  * files sum to minutes that were really ~1.5 s (timing report PU-5,
  * `guidelines/workflow/test-and-deploy-timing-2026-10.md`).
  */
-const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
+const SUITE_MEMORY = { mainBytes: 5376 * MiB, workerBytes: 2560 * MiB };
 
 /**
  * `VITEST_PROFILE=<file>`: also record every file's heap and every test's
