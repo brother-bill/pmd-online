@@ -17837,6 +17837,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
@@ -18199,6 +18215,9 @@
                 "declined-for-good": "Pidieron que no se les vuelva a preguntar.",
                 "rejoin-wait": "Dejaste un Gremio hace menos de un día. Vuelve a intentarlo más tarde.",
                 "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "night-out-of-range": "La noche del Gremio solo se puede fijar para los próximos días. Elige otra noche.",
+                "night-change-wait": "La noche del Gremio solo se puede cambiar una vez al día. Vuelve a intentarlo más tarde.",
+                "night-changed": "La noche del Gremio ha cambiado. Mira la nueva hora.",
                 "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
                 "role-unchanged": "Ya tiene ese rol.",
                 "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
