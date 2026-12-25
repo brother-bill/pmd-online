@@ -66,6 +66,8 @@ export type GhostPresence = Pick<
     | 'fm'
     | 'il'
     | 'shiny'
+    | 'lk'
+    | 'sp'
     | 'mvs'
     | 'accessories'
     | 'inCutscene'
@@ -185,10 +187,11 @@ export function dungeonPresenceStatus(
  * Illusion (#6486, part 19): the presence a teammate's ghost is drawn
  * from. While its leader wears a guise (`PeerPresence.il`, a species the
  * dex knows) the ghost is that species in its plain form, its shiny flag
- * kept; otherwise the presence as it came.
+ * kept and the leader's own look and spots left off; otherwise the presence
+ * as it came.
  */
 export function ghostLook<T extends GhostPresence>(peer: T): T {
-    return peer.il && isKnownSpecies(peer.il) ? { ...peer, species: peer.il, fm: '', mega: '' } : peer;
+    return peer.il && isKnownSpecies(peer.il) ? { ...peer, species: peer.il, fm: '', mega: '', lk: 0, sp: 0 } : peer;
 }
 
 export class PartyPresence {
@@ -200,11 +203,15 @@ export class PartyPresence {
     readonly statusRigs = new Map<string, StatusBadgeRig>();
     /** Peer id → the identity a spawn is loading (a newer one supersedes it). */
     private readonly loading = new Map<string, string>();
-    /** Latest render identity, so a late old-species/forme load is discarded. */
-    private readonly wanted = new Map<
-        string,
-        { species: string; x: number; y: number; mega: string; fm: string; shiny: number }
-    >();
+    /**
+     * Peer id → the identity presence last asked for (`peerSpriteIdentity`)
+     * and where they stand, so a late old-species/forme load is discarded.
+     * The identity itself, never the fields it is made of: a copy of some of
+     * them missed the look and the Spinda spots, so every load of a teammate
+     * in either was discarded and their ghost was never drawn (player report
+     * 2026-12-25).
+     */
+    private readonly wanted = new Map<string, { identity: string; x: number; y: number }>();
     /** Peer id → the moveset whose particle sheets we already fetched. */
     private readonly movesPreloaded = new Map<string, string>();
     private lastTick = 0;
@@ -244,12 +251,9 @@ export class PartyPresence {
         const present = new Set(onFloor.map(p => p.peerId));
         for (const peer of onFloor) {
             this.wanted.set(peer.peerId, {
-                species: peer.species,
+                identity: peerSpriteIdentity(peer, 'dungeon'),
                 x: peer.x,
                 y: peer.y,
-                mega: peer.mega ?? '',
-                fm: peer.fm ?? '',
-                shiny: peer.shiny ?? 0,
             });
             this.preloadPeerMoves(peer.peerId, peer.mvs);
         }
@@ -303,7 +307,7 @@ export class PartyPresence {
             if (!isKnownSpecies(peer.species)) continue;
             if (this.loading.get(peer.peerId) === identity) continue;
             this.loading.set(peer.peerId, identity);
-            void this.spawnGhost(peer.peerId, peer);
+            void this.spawnGhost(peer, identity);
         }
     }
 
@@ -450,12 +454,8 @@ export class PartyPresence {
         }
     }
 
-    private async spawnGhost(
-        peerId: string,
-        peer: { species: string; mega?: string; fm?: string; shiny?: number },
-    ): Promise<void> {
-        const { species } = peer;
-        const identity = peerSpriteIdentity(peer, 'dungeon');
+    private async spawnGhost(peer: GhostPresence, identity: string): Promise<void> {
+        const { peerId, species } = peer;
         const stage = this.host.stage;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
@@ -475,7 +475,7 @@ export class PartyPresence {
             if (!manager) return;
             if (
                 !latest ||
-                peerSpriteIdentity(latest, 'dungeon') !== identity ||
+                latest.identity !== identity ||
                 this.ghosts.has(peerId)
             ) {
                 // Never `manager.destroy()`: the loader shares this manager
