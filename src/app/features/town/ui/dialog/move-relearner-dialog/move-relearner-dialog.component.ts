@@ -210,7 +210,7 @@ let nextDetailsId = 0;
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
                         (selected)="onSelected($event)"
-                        (back)="goBack()">
+                        (back)="onMenuBack()">
                         <!-- A move page's row is app-move-row (doc 85 §3);
                              the option's aria-label says it in words. Every
                              other page keeps its label. -->
@@ -921,6 +921,11 @@ export class MoveRelearnerDialogComponent {
                 this.showStep('confirm');
                 return;
         }
+    }
+
+    /** The menu's Escape, unless that Escape was the wiki's, closing over this dialog. */
+    protected onMenuBack(): void {
+        if (!this.dialogs.escapeWasForAnother(this.dialogRef)) this.goBack();
     }
 
     /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */

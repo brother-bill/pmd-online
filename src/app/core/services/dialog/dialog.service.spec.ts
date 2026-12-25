@@ -167,6 +167,29 @@ describe('DialogService', () => {
         expect(service.hasOpenDialogs()).toBe(false);
     });
 
+    it('tells the dialog under another that an Escape was for the one over it', () => {
+        const escape = () => {
+            const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            Object.defineProperty(event, 'keyCode', { value: 27 });
+            document.body.dispatchEvent(event);
+        };
+        const under = service.open(PlainDialogComponent);
+        const over = service.open(PlainDialogComponent);
+        const closed: string[] = [];
+        under.closed.subscribe(() => closed.push('under'));
+        over.closed.subscribe(() => closed.push('over'));
+        // What a menu in `under` hears: the document, after CDK's body listener.
+        const heard: boolean[] = [];
+        const listen = () => heard.push(service.escapeWasForAnother(under));
+        document.addEventListener('keydown', listen);
+        escape();
+        expect(closed).toEqual(['over']);
+        escape();
+        document.removeEventListener('keydown', listen);
+        expect(closed).toEqual(['over', 'under']);
+        expect(heard).toEqual([true, false]);
+    });
+
     /**
      * Arrow-key ownership (doc 26 §5). The dialog layer walks focus between
      * controls with the arrow keys, which is right for a column of buttons

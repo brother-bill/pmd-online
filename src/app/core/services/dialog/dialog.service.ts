@@ -1202,7 +1202,22 @@ export class DialogService {
         return this.navKeyFor(event, event.target as HTMLElement | null) !== null;
     }
 
+    /** The dialog on top as the latest Escape went down, before anything answered it. */
+    private escapeTop: DialogRef<unknown> | undefined;
+
+    /**
+     * Was the latest Escape pressed over ANOTHER dialog than `ref`? For a
+     * dialog whose `lib-game-menu` answers Escape (`(back)`): the menu hears
+     * the key on the document, after CDK has closed whatever stood over the
+     * dialog, so one Escape out of the wiki also closed the dialog it was
+     * opened from. The keyboard's half of `handledPadPress`.
+     */
+    escapeWasForAnother(ref: DialogRef<unknown>): boolean {
+        return this.escapeTop !== undefined && this.escapeTop !== ref;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
         if (this.isHeldDirection(event)) {
             event.preventDefault();
             event.stopPropagation();

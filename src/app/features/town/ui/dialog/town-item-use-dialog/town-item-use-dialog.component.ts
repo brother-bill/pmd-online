@@ -86,7 +86,7 @@ export interface TownItemUseData {
                     [gamepadEnabled]="false"
                     [crossAxisNav]="false"
                     (selected)="onSelected($event)"
-                    (back)="dialogRef.close()" />
+                    (back)="onMenuBack()" />
             </div>
 
             @if (notice()) {
@@ -264,6 +264,11 @@ export class TownItemUseDialogComponent {
         if (this.def?.effect.kind === 'teach-move') {
             this.learnable.set(await this.use.learnability(this.def, roster));
         }
+    }
+
+    /** The menu's Escape, unless that Escape was the wiki's, closing over this dialog. */
+    protected onMenuBack(): void {
+        if (!this.dialogs.escapeWasForAnother(this.dialogRef)) this.dialogRef.close();
     }
 
     /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */
