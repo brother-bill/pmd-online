@@ -677,6 +677,36 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         expect(front.shown()).toBe('main');
     });
 
+    // In-game report 2026-12-24, on a build where only the door's own cell
+    // answered: "I can't exit the house when I press E". The scene's own rule
+    // here (`atDoor`), not the helper it reads (`room-map.spec.ts`).
+    it('[E] a step beside or in front of the front door leaves too, unless a piece or a resident there wants the key', () => {
+        const press = (cell: { x: number; y: number }, stands: { piece?: RoomLayout['placed'][number]; resident?: { x: number; y: number } } = {}) => {
+            const f = subject({ shown: 'main', cell });
+            const read = (name: string) => Reflect.get(PlotScene.prototype, name) as unknown;
+            const placed = stands.piece ? [stands.piece] : [];
+            Object.assign(f.s, {
+                atDoor: read('atDoor'), nearbyResident: read('nearbyResident'), interiorInteraction: read('interiorInteraction'),
+                viewRoom: () => ({ ...main, placed }),
+                residentAt: (x: number, y: number) => (stands.resident?.x === x && stands.resident.y === y ? { label: 'Eevee' } : undefined),
+            });
+            f.call('interact');
+            return (f.s['leaveInterior'] as ReturnType<typeof vi.fn>).mock.calls.length;
+        };
+        // The House deed's 12x8 main room: its door is the bottom edge's middle.
+        for (const cell of [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 6 }]) {
+            expect(press(cell), `at ${cell.x},${cell.y}`).toBe(1);
+        }
+        expect(press({ x: 7, y: 7 }), 'two steps off').toBe(0);
+        expect(press({ x: 6, y: 6 }), 'a corner off').toBe(0);
+
+        const chair = { instanceId: 'chair-1', furnitureId: 'chair_wood', x: 7, y: 7, rot: 0, layer: 'object' } as const;
+        expect(press({ x: 6, y: 7 }, { piece: chair }), 'the chair beside them').toBe(0);
+        expect(press({ x: 6, y: 7 }, { resident: { x: 7, y: 7 } }), 'the resident beside them').toBe(0);
+        // On the door itself nothing takes the key from it.
+        expect(press({ x: 5, y: 7 }, { piece: { ...chair, x: 6 }, resident: { x: 4, y: 7 } })).toBe(1);
+    });
+
     it('in the back room, [E] at its door goes back to the main room, never outside', async () => {
         const f = subject({ shown: 'ext', cell: { x: 3, y: 5 } });
         f.s['atDoor'] = () => true;

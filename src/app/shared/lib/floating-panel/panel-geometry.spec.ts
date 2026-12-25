@@ -8,8 +8,8 @@ import {
     solveFloatingRect,
     type PanelFrame,
     type ResizeInput,
-} from './chat-panel-geometry';
-import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
+} from './panel-geometry';
+import { NO_INSETS, type NoticeRect } from '../screen-notice/screen-notice-placement';
 
 /** A 1920x1080 desktop at the shipped magnification: 36px to the widget's em. */
 const FRAME: PanelFrame = {
@@ -31,7 +31,7 @@ const rect = (left: number, top: number, width: number, height: number): NoticeR
     bottom: top + height,
 });
 
-describe('chat-panel-geometry', () => {
+describe('panel-geometry', () => {
     describe('layoutToRect / rectToLayout', () => {
         it('reads x and y as fractions of the travel, and the size in em', () => {
             const at = layoutToRect({ x: 0, y: 1, widthEm: 20, heightEm: 10 }, FRAME);

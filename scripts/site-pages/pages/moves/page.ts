@@ -22,7 +22,11 @@
  *   description for a move that table does not cover;
  * - whether it works in the game, `isMoveImplemented`, and for a withheld
  *   move the reason the in-game wiki gives (`blockedReason`, the buckets of
- *   its `BLOCKED_MOVES` table).
+ *   its `BLOCKED_MOVES` table);
+ * - a Discuss link to the move's Discord post (`discussLink`, by the row's
+ *   id), under what the move does. Not a column of its own: a ninth column
+ *   made the page itself scroll sideways on a 1024px screen, where the table
+ *   has no scroll box (`site.css`).
  *
  * A move with a page of its own (`pages/move/`: every move a Pokémon learns
  * here) has its name linked there, and its search result is that page. The
@@ -50,6 +54,7 @@ import {
     type MoveFacts,
 } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
+import { discussLink } from '../../core/discuss-link.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -140,7 +145,8 @@ function row(move: MoveFacts, site: SiteContext): Html {
 <td>${move.accuracy}</td>
 <td>${move.pp}</td>
 <td>${rangeLabel(move.range)}</td>
-<td>${move.description ?? NO_DESCRIPTION}</td>
+<td>${move.description ?? NO_DESCRIPTION}<br>
+${discussLink('move', move.id, move.name)}</td>
 <td>${inGameText(move)}${unlearned && html`. ${unlearned}.`}</td>
 </tr>
 `;

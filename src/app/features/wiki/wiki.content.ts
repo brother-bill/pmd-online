@@ -1534,6 +1534,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
     : [];
 
+/**
+ * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
+ * while they are off.
+ */
+export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pitMiniBoss): readonly string[] {
+    if (!mini.enabled) return [];
+    return [
+        `Every ${mini.intervalFloors} floors a mini boss guards the stairs, on a floor of its own, except on every ${PIT_BOSS_INTERVAL}th floor, where a trial’s shiny legendary waits. The floor is one arena with the look and the weather of the dungeon you have just come through, with no other wild Pokémon and nothing lying on it.`,
+        `The mini boss is one of the strongest wild Pokémon of the floors just above, never a legendary, up to ${mini.levelBonus} levels over what the depth gives and with more HP, and more again for each partner or teammate in the run.`,
+        `The stairs are shut until the mini boss is beaten. Then each player on the floor gets ${commas(mini.poke)} Poké and ${mini.items === 1 ? 'an item' : `${mini.items} items`}. The Poké goes with what you found in the run, and a collapse loses it the same way. An item with no room in the bag waits in town. Once beaten, the mini boss stays gone and pays nothing more, after a reload too.`,
+        'Sometimes a beaten mini boss asks to join you. If you say yes, it goes to storage.',
+        'A rest floor is never on a mini boss’s floor. The wild Pokémon that wait after a rest floor skip a mini boss’s floor and stand on the one below it.',
+    ];
+}
+
 /** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
 export const PIT_PICKER_BULLETS: readonly string[] = [
     `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
@@ -2539,6 +2554,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',

@@ -551,6 +551,22 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
                         }
 
+                        <!-- The café's order slips, moved and sized the same way
+                             (owner 2026-12-25), so their way back is beside the chat's. -->
+                        <div class="scale-actions chat-layout-actions">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                class="cafe-slips-reset"
+                                aria-describedby="cafe-slips-reset-hint"
+                                [disabled]="!uiSettings.panelsChosen()"
+                                (click)="onResetCafeSlips()">
+                                {{ t('story.restaurant.hud.slips.reset.label') }}
+                            </button>
+                        </div>
+                        <p id="cafe-slips-reset-hint" class="chat-hint">{{ t('story.restaurant.hud.slips.reset.hint') }}</p>
+                        <p class="cafe-slips-reset-status" role="status" aria-live="polite">{{ cafeSlipsResetAnnounced() && !uiSettings.panelsChosen() ? t('story.restaurant.hud.slips.reset.done') : '' }}</p>
+
                         <!-- Team Talk only while there is a chat to talk in: unlocked,
                              and shown. -->
                         @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
@@ -1106,14 +1122,16 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             /* Styled like a hint but its own class: .chat-hint with a status
                role already names the account section's notice line. */
             .language-pending,
-            .chat-layout-reset-status {
+            .chat-layout-reset-status,
+            .cafe-slips-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
             .language-pending:empty,
-            .chat-layout-reset-status:empty {
+            .chat-layout-reset-status:empty,
+            .cafe-slips-reset-status:empty {
                 margin: 0;
             }
 
@@ -1226,6 +1244,8 @@ export class SettingsDialogComponent {
     protected readonly fullScreenRefused = signal(false);
     /** Set by Reset chat position and size; the status line says the chat is back in its corner. */
     protected readonly chatLayoutResetAnnounced = signal(false);
+    /** The café's order slips were put back in this dialog (the status line above). */
+    protected readonly cafeSlipsResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
@@ -1675,6 +1695,16 @@ export class SettingsDialogComponent {
     protected onResetChatLayout(): void {
         this.uiSettings.resetChatLayout();
         this.chatLayoutResetAnnounced.set(true);
+        this.afterPanelReset();
+    }
+
+    protected onResetCafeSlips(): void {
+        this.uiSettings.resetPanels();
+        this.cafeSlipsResetAnnounced.set(true);
+        this.afterPanelReset();
+    }
+
+    private afterPanelReset(): void {
         this.blip();
         // The press disables the button, and a disabled button drops focus to
         // the page: keep the keyboard or pad cursor in the Chat section, on
