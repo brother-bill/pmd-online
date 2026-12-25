@@ -393,6 +393,52 @@ neither the bag sizes nor the limits.
 
 Only `bigger-bags` changes anything for players before `switch-on`.
 
+## §11 The new lines in town, the bag and the wiki
+
+All of them wait behind the switch (`town-and-text`, §10). The numbers in
+`{{ }}` come from the limits table.
+
+| Where | English | Spanish | Japanese |
+|---|---|---|---|
+| Bag row, item details, storage tile | {{max}} at most | Máx. {{max}} | {{max}}こまで |
+| The same, for a pile over its limit | Over the limit of {{max}} | Supera el máx. de {{max}} | {{max}}こを オーバー |
+| Town message, title | Extra items moved to storage | Objetos de más, al almacén | こえた ぶんを 倉庫へ うつした |
+| Town message, first line | Your bag holds only so many of each item. These extra copies are in storage now: | Tu bolsa solo admite cierta cantidad de cada objeto. Las copias de más ya están en el almacén: | どうぐばこに 入る かずは どうぐごとに きまっている。こえた ぶんは いま 倉庫に ある： |
+| Town message, one row an item | {{item}} ×{{count}} | {{item}} ×{{count}} | {{item}} ×{{count}} |
+| Town message and the shop, when storage is full | {{count}} locked: storage is full. | Bloqueados por almacén lleno: {{count}}. | {{count}}こは ロック中。倉庫が いっぱい。 |
+| Town message, button | Continue | Continuar | つづける |
+| Kecleon's counter, after "Bought ..." or the buyback line | Your bag holds {{max}} at most, so {{count}} went to storage. | Tu bolsa admite {{max}} como máximo. Al almacén: {{count}}. | どうぐばこに 入るのは {{max}}こまで。{{count}}こは 倉庫へ おくった。 |
+
+**The wiki** is English only:
+
+- The item tables get a last column, "Bag limit", with the number, or "None"
+  for an item that does not stack.
+- **Two lines that exist change, and need the owner's yes.** The words around
+  them stay:
+
+| Where | Now | With the limits on |
+|---|---|---|
+| The bag | A stackable item fills a slot up to 99. | Each item has a limit, and all copies of it share one slot. The item tables show the limits. |
+| Storage limits | She counts the way the bag does: a stack of up to 99 takes one space | In storage a stack of up to 99 takes one space |
+
+**Pictures**, from a test build with the switch on:
+[the town message](previews/104-bag-limits/1-town-message-desktop.jpg),
+[the town Bag](previews/104-bag-limits/2-town-bag-desktop.jpg) and
+[the town Bag on an upright phone](previews/104-bag-limits/3-town-bag-phone.jpg).
+
+**How it reads:**
+
+- The town message is one dialog with a row for each item, for example "Reviver
+  Seed ×89". It comes up before what the player is owed is placed, and only
+  when something moved.
+- A pile over its limit changes its words, not only its color.
+- A bag row's spoken name has the same words: "Reviver Seed, 3, 10 at most".
+- In the town Bag the limit follows the name over the row's two lines, so a
+  name is never cut for it. The longest Spanish Gummi names leave it no room
+  there on a wide screen. The item's details and the row's spoken name still
+  say it.
+- A held copy says no limit on its row, because held copies do not count.
+
 ## Open items
 
 - none (approved, not built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)

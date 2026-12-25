@@ -24,7 +24,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { afterSplit, landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { copiesReceived, hasReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
     pitRestockReceipt,
@@ -98,7 +98,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { bagTakesDelivery, rowsFit } from '../../../shared/lib/items/item-stacking';
+import { bagTakesDelivery, copiesOverLimit, rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
@@ -206,6 +206,15 @@ export interface BagDelivery {
     /** Past what the bag takes: in storage, `locked` included. */
     toStorage: number;
     /** Of `toStorage`, the copies in the withdraw-only bin: storage was full. */
+    locked: number;
+}
+
+/** One item `SaveService.moveBagExtrasToStorage` took out of the bag. */
+export interface MovedExtra {
+    itemId: string;
+    /** Copies now in storage, `locked` included. */
+    qty: number;
+    /** Of `qty`, the copies in the withdraw-only bin: storage was full. */
     locked: number;
 }
 
@@ -2701,9 +2710,27 @@ export class SaveService {
 
     // ─── bag ───
 
-    async getBag(): Promise<BagRow[]> {
+    /**
+     * The bag's rows. `moving` is for the copy of the save that leaves this
+     * device: it counts the copies an over-limit move has taken out of the bag
+     * and not yet put in storage (`moveBagExtrasToStorage`, stopped by a
+     * closed tab), which are otherwise in neither list.
+     */
+    async getBag(opts: { moving?: boolean } = {}): Promise<BagRow[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
+        if (opts.moving) {
+            const rows: BagRow[] = [];
+            for (const doc of docs) {
+                let qty = doc.qty;
+                for (const { receipt, copies } of leftBagMoves(doc.tutorialSkipReceipts)) {
+                    const stored = await collections.pmdStorage.findOne(doc.itemId).exec();
+                    if (!hasReceipt(stored?.tutorialSkipReceipts, receipt)) qty += copies;
+                }
+                if (qty > 0) rows.push({ itemId: doc.itemId, qty, stickyQty: doc.stickyQty ?? 0 });
+            }
+            return rows;
+        }
         return docs.filter(d => d.qty > 0).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
     }
 
@@ -2782,6 +2809,74 @@ export class SaveService {
         const split = await this.deliverGrantOwned(id, () => true, { to: 'bag', lockRest: true });
         if (!split) return { toBag: 0, toStorage: 0, locked: 0 };
         return { toBag: split.toBag, toStorage: qty - split.toBag, locked: split.locked };
+    }
+
+    /**
+     * The town bag's rule at an item's limit (doc 104 §7): each item keeps its
+     * limit, and the rest moves to storage, or to its locked bin when storage
+     * is full. Run on every visit to town, because a device on a build from
+     * before the limits can sync an over-limit bag again. Stuck copies stay.
+     * Answers what moved, for the square to say.
+     *
+     * Bag and storage are two writes, so both carry one receipt. The bag's
+     * says how many copies left it, in the write that takes them out, and
+     * stays until storage has them, so a tab that dies in between leaves a
+     * move the next visit finishes: no copy is lost, and none is added twice.
+     * With limits off nothing new starts, and a move left half way is still
+     * finished.
+     */
+    async moveBagExtrasToStorage(): Promise<MovedExtra[]> {
+        return (await this.storageMutation(() => this.moveBagExtrasOwned())) ?? [];
+    }
+
+    private async moveBagExtrasOwned(): Promise<MovedExtra[]> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const moved = new Map<string, MovedExtra>();
+        const store = async (itemId: string, receipt: string, copies: number): Promise<void> => {
+            const locked = await this.storeExtra(itemId, receipt, copies);
+            const before = moved.get(itemId) ?? { itemId, qty: 0, locked: 0 };
+            moved.set(itemId, { itemId, qty: before.qty + copies, locked: before.locked + locked });
+        };
+        // What an earlier visit left half way
+        for (const doc of await pmdBag.find().exec()) {
+            for (const { receipt, copies } of leftBagMoves(doc.tutorialSkipReceipts)) await store(doc.itemId, receipt, copies);
+        }
+        // A receipt whose bag half is already gone speaks for nothing
+        for (const doc of await pmdStorage.find().exec()) {
+            for (const { receipt } of leftBagMoves(doc.tutorialSkipReceipts)) await this.dropItemReceipts([doc.itemId], receipt);
+        }
+        const receipt = leftBagReceipt(mintId());
+        for (const row of await this.getBag()) {
+            const over = copiesOverLimit(row);
+            if (over <= 0) continue;
+            const doc = await pmdBag.findOne(row.itemId).exec();
+            await doc?.incrementalModify(current => ({
+                ...current,
+                qty: current.qty - over,
+                tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, over, Infinity),
+            }));
+            await store(row.itemId, receipt, over);
+        }
+        return [...moved.values()];
+    }
+
+    /**
+     * The storage half of `moveBagExtrasOwned`, unless the visit that stopped
+     * got that far, then both receipts, the bag's first: while it is there the
+     * move is not over. Answers how many of the copies went to the locked bin.
+     * (`Infinity`: a receipt of this move always spells its count.)
+     */
+    private async storeExtra(itemId: string, receipt: string, copies: number): Promise<number> {
+        const { pmdStorage } = await this.db.collections();
+        const stored = await pmdStorage.findOne(itemId).exec();
+        let locked = Math.min(copies, stored?.lockedQty ?? 0);
+        if (!hasReceipt(stored?.tutorialSkipReceipts, receipt)) {
+            const fits = Math.min(copies, await this.storageRoom(itemId));
+            locked = copies - fits;
+            await this.creditPart('storage', itemId, fits, locked, receipt, Infinity, () => true);
+        }
+        await this.dropItemReceipts([itemId], receipt);
+        return locked;
     }
 
     /** Add copies to an item's bag row, creating it if absent. No cap or limit is read here. */

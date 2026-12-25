@@ -72,18 +72,21 @@ export interface BagRowLabelExtras {
     readonly tmType?: string | null;
     /** The town Use marker shows: "usable in town" goes last. */
     readonly townUse?: boolean;
+    /** The item's bag limit in words (`bagLimitNote`), where the row draws it. */
+    readonly limit?: string | null;
 }
 
 /**
  * A bag row's accessible name (doc 85 §4): the host's own words
  * (`itemAriaLabel`: "Oran Berry, 3", plus stuck and the quick slot), then
- * a TM's type, then "usable in town" where the marker shows. The row's
+ * a TM's type, its bag limit, then "usable in town" where the marker shows. The row's
  * button carries it as its `aria-label`, so it says in words everything the
  * sprite, the badge and the markers draw.
  */
 export function bagRowAriaLabel(base: string, extras: BagRowLabelExtras, t: BagRowTranslate): string {
     const words = [base];
     if (extras.tmType) words.push(extras.tmType);
+    if (extras.limit) words.push(extras.limit);
     if (extras.townUse) words.push(t(BAG_ROW_KEYS.townAria));
     return words.join(', ');
 }

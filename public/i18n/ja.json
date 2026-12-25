@@ -7200,6 +7200,17 @@
                 "town": "つかえる",
                 "town_aria": "まちで つかえる",
                 "held_by": "{{name}}が もっている"
+            },
+            "limit": {
+                "max": "{{max}}こまで",
+                "over": "{{max}}こを オーバー",
+                "locked": "{{count}}こは ロック中。倉庫が いっぱい。",
+                "moved": {
+                    "title": "こえた ぶんを 倉庫へ うつした",
+                    "intro": "どうぐばこに 入る かずは どうぐごとに きまっている。こえた ぶんは いま 倉庫に ある：",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "つづける"
+                }
             }
         },
         "shop": {
@@ -7409,7 +7420,8 @@
                 "bought": "{{item}}を 買った！",
                 "bought_bundle": "{{item}} ×{{count}}を 買った！",
                 "sold": "{{item}}を {{price}}ポケで 売った。",
-                "bought_back": "{{keeper}}「気が かわったの？ {{item}}を {{price}}ポケで かえすよ。」"
+                "bought_back": "{{keeper}}「気が かわったの？ {{item}}を {{price}}ポケで かえすよ。」",
+                "to_storage": "どうぐばこに 入るのは {{max}}こまで。{{count}}こは 倉庫へ おくった。"
             },
             "buyback": {
                 "empty": "{{keeper}}「きょうは まだ なにも 売ってもらってないよ。さいごに 売った 5こは つぎの しいれまで とっておくから、ここで はらった ポケの 2ばいで 買いもどせるよ。」"

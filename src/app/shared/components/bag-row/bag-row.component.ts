@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { isExclusiveItem } from '../../config/item-registry';
 import { hasItemIcon } from '../../lib/items/item-icon';
 import { EXCLUSIVE_BAG_GLYPH, EXCLUSIVE_BAG_KEYS } from '../../lib/items/exclusive-team-helps';
+import { bagLimitNote } from '../../lib/items/bag-limit-note';
 import { itemNameLang } from '../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
@@ -88,7 +89,13 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
             <app-item-icon [itemId]="itemId()" (failed)="artFailed.set(true)" />
             }
         </span>
+        @if (limit(); as limit) {
+        <span class="named">
+            <span class="name" [attr.lang]="nameLang()">{{ name() }}</span>{{ ' ' }}<span class="mark limit" [class.over]="limit.over">{{ t(limit.key, limit.params) }}</span>
+        </span>
+        } @else {
         <span class="name" [attr.lang]="nameLang()">{{ name() }}</span>
+        }
         @if (tm(); as tm) {
         <app-type-icon class="tm-type" [type]="tm.type" />
         }
@@ -201,6 +208,40 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 display: none;
             }
 
+            /* The name and how many the bag holds (doc 104 §8). Side by side,
+               the name giving way; or, where the host's rows have the height
+               for --bag-row-lines (--bag-row-named: -webkit-box and
+               --bag-row-named-part: inline), one text that flows over them,
+               the limit after the name, so a long name is never cut for it.
+               The item box and the row's accessible name say both whole. */
+            .named {
+                display: var(--bag-row-named, flex);
+                flex: 0 1 auto;
+                align-items: center;
+                gap: 0.3em;
+                min-width: 0;
+                overflow: hidden;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: var(--bag-row-lines, 1);
+                line-clamp: var(--bag-row-lines, 1);
+                line-height: var(--bag-row-line-height, inherit);
+            }
+
+            .named .name {
+                display: var(--bag-row-named-part, -webkit-box);
+            }
+
+            /* Quiet; over the limit the words change, and the color with them. */
+            .mark.limit {
+                display: inline-block;
+                opacity: 0.7;
+            }
+
+            .mark.limit.over {
+                color: var(--pmd-warn);
+                opacity: 1;
+            }
+
             .mark.sticky {
                 color: var(--pmd-warn);
             }
@@ -267,6 +308,12 @@ export class BagRowComponent {
     readonly sticky = input(false);
     /** The item can be used or given in town, which only a town host knows. */
     readonly townUse = input(false);
+    /**
+     * Every copy of the item in the bag, loose and stuck, which its limit is
+     * read against (doc 104 §8). Null on a row that is not a pile in the bag:
+     * it says no limit.
+     */
+    readonly inBag = input<number | null>(null);
     /** A fixed side for the sprite's box, in px (the dungeon bag's 16); none: the text's size. */
     readonly artPx = input<number | null>(null);
 
@@ -278,6 +325,11 @@ export class BagRowComponent {
     protected readonly artSize = computed(() => {
         const px = this.artPx();
         return px === null ? null : `${px}px`;
+    });
+    /** "10 at most", or that the pile is over it. */
+    protected readonly limit = computed(() => {
+        const held = this.inBag();
+        return held === null ? null : bagLimitNote(this.itemId(), held);
     });
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
     /** An exclusive item works from the bag (doc 88 §6): its marker. */
@@ -293,8 +345,8 @@ export class BagRowComponent {
     protected readonly showArt = computed(() => !this.artFailed() && hasItemIcon(this.itemId()));
 
     /** The game's one translator, as every menu around the row reads it. */
-    protected t(key: string): string {
+    protected t(key: string, params?: Record<string, string | number>): string {
         this.language();
-        return String(this.trans.instant(key));
+        return String(this.trans.instant(key, params));
     }
 }
