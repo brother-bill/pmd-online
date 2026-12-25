@@ -20,6 +20,12 @@ import { TouchDeckService } from '../../../../core/services/touch-device/touch-d
 import type { FloatingPanelId } from '../../../../core/services/ui-settings/panel-prefs';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
+/** The slip's paper edge, top and bottom, px. */
+const SLIP_FRAME = 22;
+/** A notice of one line and its hint with the gaps around it, px; and how far it stands above START on a phone on its side. */
+const NOTICE = 58;
+const NOTICE_FOOT = 56;
+
 /**
  * The café's HUD on a phone (the owner, 2026-11-06: "will probably be hard
  * to see most things, need to consolidate there"). Up while the café's
@@ -334,6 +340,11 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
             .day .lost {
                 font-size: max(12px, 0.8em);
             }
+            /* Two lines in a bar 56px tall, whatever the text size. */
+            .day {
+                font-size: min(1em, 20px);
+                line-height: 1.1;
+            }
             .day.danger .lost {
                 text-decoration: underline;
             }
@@ -539,8 +550,11 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
                 align-items: center;
                 justify-items: stretch;
                 gap: 0.2em 0.4em;
-                padding: 0;
+                /* Clear of the focus ring, which is drawn inside its edge. */
+                padding: 0 6px;
                 --hud-icon-size: 1em;
+                --lib-game-btn-bg-hover: #f0d898;
+                --lib-game-btn-bg-active: #f0d898;
                 color: #282018;
                 font-size: inherit;
                 line-height: 1.1;
@@ -715,12 +729,20 @@ export class RestaurantCompactHudComponent {
         content: () => this.slipContent()?.nativeElement ?? null,
         room: () => this.host.nativeElement,
         // The bar, and the line under it that says what a press does.
-        clearTop: () => this.barPx() + 2 * Number.parseFloat(getComputedStyle(this.host.nativeElement).fontSize || '12') + 8,
+        clearTop: () => this.barPx() + this.facingLine(),
         min: { widthEm: 16, heightEm: 2 },
         margin: 4,
         place: (bounds, height, emPx) => cafeSlipPlace(bounds, height, emPx, this.upright()),
         say: key => this.said.set(this.t({ key })),
     });
+
+    /** Room kept under the bar for the line that says what a press does, unless the slip needs it: the largest text on a phone on its side. */
+    private facingLine(): number {
+        const line = 2 * (Number.parseFloat(getComputedStyle(this.host.nativeElement).fontSize) || 12) + 8;
+        const slip = (this.slipContent()?.nativeElement.offsetHeight ?? 0) + SLIP_FRAME;
+        const foot = this.deck.corners() ? NOTICE_FOOT + NOTICE : NOTICE;
+        return this.host.nativeElement.clientHeight - this.barPx() - line - foot >= slip ? line : 4;
+    }
 
     protected readonly shown = computed(() => this.store.compact() && this.store.feed() !== null);
     protected readonly pausable = computed(() => this.store.feed()?.pausable === true);

@@ -189,8 +189,7 @@ describe('railPlan: every open order is on the rail', () => {
             for (let n = 1; n <= 12; n++) {
                 const plan = railPlan(orders(n), sizes);
                 const lines = plan.shown - plan.whole.size;
-                const more = plan.shown < n ? 44 : 0;
-                expect(plan.whole.size * sizes.whole + lines * sizes.short + more - RAIL_GAP, `${n} orders on ${sizes.rail}`).toBeLessThanOrEqual(sizes.rail);
+                expect(plan.whole.size * sizes.whole + lines * sizes.short - RAIL_GAP, `${n} orders on ${sizes.rail}`).toBeLessThanOrEqual(sizes.rail);
             }
         }
     });

@@ -62,6 +62,8 @@ import type { OrdersPanel } from './orders-panel';
             }
             /* The host sets the two sizes: design px on a computer, real px on a phone. */
             .handle {
+                /* The HUD around them lets the mouse through to the room. */
+                pointer-events: auto;
                 flex: none;
                 box-sizing: border-box;
                 width: var(--slip-tool-w, 40px);
@@ -70,7 +72,13 @@ import type { OrdersPanel } from './orders-panel';
                 padding: 0;
                 --hud-icon-size: var(--slip-tool-icon, 20px);
             }
+            /* Ink on the slip's own paper, at rest, under the pointer and held. */
             .handle[data-variant='ghost'] {
+                --lib-game-btn-color: #282018;
+                --lib-game-btn-bg-hover: #f0d898;
+                --lib-game-btn-bg-active: #e8b030;
+                --lib-game-btn-bg-selected: #e8b030;
+                --lib-game-btn-bg-selected-hover: #e8b030;
                 color: #282018;
             }
         `,

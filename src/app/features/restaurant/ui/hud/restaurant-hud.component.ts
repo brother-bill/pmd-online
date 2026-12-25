@@ -172,11 +172,15 @@ const TOOLS_ROW = 44;
                     <div #column class="orders-column" [class.folded]="slips.folded()" [style]="slips.style()">
                     <div #columnIn class="orders-in">
                     <div class="slip-tools lib-game-focus-strong" role="group" [attr.aria-label]="t({ key: 'story.restaurant.hud.ordersShort' })">
+                        @if (tickets().length > plan().shown) {
+                            <!-- The ones with no room for a line are in the list for a screen reader. -->
+                            <span class="more" aria-hidden="true">+{{ tickets().length - plan().shown }}</span>
+                        }
                         <button
                             type="button"
                             libGameBtn
                             variant="secondary"
-                            class="slip-fold"
+                            class="slip-fold pmd-hud-btn"
                             [attr.aria-expanded]="!slips.folded()"
                             [attr.aria-label]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })"
                             [libTooltip]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })" libTooltipPassEscape
@@ -294,10 +298,6 @@ const TOOLS_ROW = 44;
                             @if (clock().phase !== 'countdown') {
                                 <li class="ticket empty">{{ t({ key: 'story.restaurant.hud.noOrders' }) }}</li>
                             }
-                        }
-                        @if (tickets().length > plan().shown) {
-                            <!-- The ones with no room for a line are in the list for a screen reader. -->
-                            <li class="more" aria-hidden="true">+{{ tickets().length - plan().shown }}</li>
                         }
                     </ol>
                     </div>
@@ -616,12 +616,12 @@ const TOOLS_ROW = 44;
                 --slip-tool-icon: 24px;
                 flex: none;
                 display: flex;
+                align-items: center;
                 justify-content: flex-end;
                 gap: 4px;
-                pointer-events: auto;
-                align-self: flex-end;
             }
             .slip-fold {
+                pointer-events: auto;
                 box-sizing: border-box;
                 width: var(--slip-tool-w);
                 height: var(--slip-tool-h);
@@ -645,8 +645,8 @@ const TOOLS_ROW = 44;
                 flex: none;
             }
             .more {
-                align-self: flex-start;
-                padding: 4px 8px;
+                margin-right: auto;
+                padding: 4px;
                 background: var(--cafe-ink);
                 color: var(--cafe-cream);
                 font-size: calc(14px * var(--ui-font-scale, 1));

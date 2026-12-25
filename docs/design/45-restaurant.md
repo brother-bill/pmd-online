@@ -3275,8 +3275,9 @@ café name too. The pictures are the game's own, and no line was reworded.
 
 ### §22.4 The service screen and the phone's bar (waits for the owner)
 
-Pictures: `docs/design/previews/cafe-service/`. Not in the game: the code is
-commit `f08af65bd`, taken out again by the commit after it.
+Pictures: `docs/design/previews/cafe-service/`, taken with
+`scripts/capture-cafe-screens.cjs --busy`. Built, and its merge waits for the
+owner's yes.
 
 A busy kitchen showed a worse fault than small text. On a computer the rail
 held two order slips and a third order could not be seen at all. On an
@@ -3285,13 +3286,41 @@ on cream.
 
 - **A computer**: every open order is on the rail. The oldest keep their
   whole slip; past what fits, each later one is a line with its table, dish,
-  seconds and patience bar (`wholeSlips`). The critic's slip is always whole.
-  Up to eight orders fit. The table's number is cream on ink.
+  seconds and patience bar (`railPlan`, over the rail and slips as measured).
+  The critic's slip is whole first. Seven orders fit at the normal text size,
+  and a "+N" over the column counts any more. The table's number is cream on ink.
 - **A phone held upright**: the orders have a row of their own under the
   clock, seven to a row, and the camera keeps the chef under both rows. The
   bar is 104 px tall instead of 56.
 - **Both ways up**: table numbers are 14 px or more, the day's box says the
   customers lost in words, and the arrows are ink.
+
+**The slips move, resize and fold** (owner, 2026-12-25: "can we make it so
+that the UI panel that blocks the HUD in the top left, can be
+movable/resizable like the chat log").
+
+- The column on a computer and the open slip on a phone are panels on the
+  chat's own geometry, placement and drag (`shared/lib/floating-panel/`,
+  which the chat uses too): two handles, each for a pointer, the arrow keys
+  and the pad. `OrdersPanel` is the café's side of it.
+- Place, size and fold are kept per device, and apart for a computer, a
+  phone upright and a phone on its side (`panel-prefs.ts`). Settings resets
+  them beside the chat's own reset. They stay in the room, below the bar and
+  clear of the touch buttons and the notices.
+- An open slip starts low, over the dining floor (`cafeSlipPlace`): upright
+  along the foot of the room, on its side between the stick and the chef. It
+  used to open over the crates and the stoves.
+- A tap on the slip's head folds it to one line: the table, the dish and the
+  seconds. The computer's column folds to a line an order.
+- At the largest text size a computer's top bar leaves out the café's name,
+  so the money, tips and combo stay on the screen.
+
+**The stick's notches** (owner, same day: "why doesnt the joypad have the
+notches in the UI? is that only for certain spots?"). They mean eight
+directions. A chef on a shift moves in eight, as a dungeon floor does, so the
+café's shift draws them too (`TouchDeckService.setEightDirections`). The
+square, the camps and the café between shifts walk freely, at any angle, and
+their stick stays plain.
 
 ### §22.5 Proposed next, in this order
 
@@ -3309,7 +3338,7 @@ take up: the weekly board (designed since, §20), an idea ticket, and two
 ideas dropped.
 
 - none (waits for the owner to see its pictures, §22.4) **The service
-  screen's redraw**: drawn, not in the game.
+  screen's redraw**: built, its merge held for the owner.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
   café screens not redrawn yet** (§22.5): the day card, the run summary, the
   juice bar and the records board.

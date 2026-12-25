@@ -80,6 +80,6 @@ describe('RestaurantHudComponent: the order rail', () => {
     it('counts the orders with no room for a line, and still lists them for a screen reader', () => {
         const slips = rail(9);
         expect(slips.map(slip => slip.classList.contains('sr-only'))).toEqual([false, false, false, false, false, false, false, true, true]);
-        expect(slips[0].parentElement!.querySelector('.more')?.textContent).toBe('+2');
+        expect(slips[0].closest('.orders-column')!.querySelector('.more')?.textContent).toBe('+2');
     });
 });
