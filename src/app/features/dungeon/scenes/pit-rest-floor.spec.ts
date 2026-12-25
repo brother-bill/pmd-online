@@ -11,11 +11,12 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EnemySpawner } from '../lib/turn-system';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { PitRestRule } from '../../../shared/config/pit-config';
+import { isPitRestFloor, isPitRestockFloor, type PitRestRule } from '../../../shared/config/pit-config';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
 import type { GridPosition } from '../../../shared/types/grid';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { resetGameplayRng } from '../../../shared/lib/util/rng';
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
 
 /**
@@ -153,6 +154,34 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         expect(generate).toHaveBeenCalledTimes(2);
         const info = generate.mock.results[1].value.result.generationSteps.at(-1).dungeon_generation_info;
         expect(spawned.at(-1)).toEqual({ x: info.player_spawn_x, y: info.player_spawn_y });
+    });
+
+    describe('with a restock (doc 104 §6)', () => {
+        useBagLimits(true);
+        const [restock] = Array.from({ length: 30 }, (_, i) => 101 + i).filter(floor => isPitRestockFloor(RUN_SEED, floor));
+        const [plain] = Array.from({ length: 30 }, (_, i) => 1 + i).filter(floor => isPitRestFloor(RUN_SEED, floor));
+        const keepers = (scene: Record<string, unknown>) => (scene['bazaarStalls'] as BazaarStallPlacement[]).map(({ species }) => species);
+
+        it('Kangaskhan stands beside Electivire, a tile and a sprite, on that floor and no other rest floor', async () => {
+            pitOn(restock);
+            const { scene, state, build } = sceneOver();
+            await build(restock);
+            expect(keepers(scene)).toEqual(['Electivire', 'Kangaskhan']);
+            const at = (scene['bazaarStalls'] as BazaarStallPlacement[])[1];
+            expect(state.getTileStateAt(at.x, at.y)?.hasBazaarStall).toEqual({ kind: 'restock', species: 'Kangaskhan' });
+            pitOn(plain);
+            const other = sceneOver();
+            await other.build(plain);
+            expect(keepers(other.scene)).toEqual(['Electivire']);
+        });
+
+        it('not while the bag limits are off', async () => {
+            (BALANCE.bagLimits as { enabled: boolean }).enabled = false;
+            pitOn(restock);
+            const { scene, build } = sceneOver();
+            await build(restock);
+            expect(keepers(scene)).toEqual(['Electivire']);
+        });
     });
 
     it('a detour off floor 9 still comes back out onto the rest floor', async () => {

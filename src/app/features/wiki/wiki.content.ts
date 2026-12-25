@@ -1571,6 +1571,21 @@ export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
     : [];
 
+/**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player take items out of their own storage, up to each item’s limit and the bag’s free slots. You pick everything first and confirm once. She takes nothing in.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
 /** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
 export const PIT_PICKER_BULLETS: readonly string[] = [
     `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
@@ -2576,6 +2591,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
                 'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',

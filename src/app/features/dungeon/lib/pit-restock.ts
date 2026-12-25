@@ -32,3 +32,17 @@ export function packRestock(
     }
     return { stacks, items };
 }
+
+/** What Kangaskhan's dialog opens with: the run bag, its slots and what storage holds. */
+export interface PitRestockSheet {
+    readonly bag: readonly ItemStack[];
+    readonly slotCap: number;
+    readonly stored: readonly RestockItem[];
+}
+
+/** The most of `itemId` that fits beside the other `picks`: what storage has, its limit and the slots left. */
+export function restockRoom({ bag, slotCap, stored }: PitRestockSheet, picks: readonly RestockItem[], itemId: string): number {
+    const others = packRestock(bag, slotCap, stored, picks.filter(pick => pick.itemId !== itemId));
+    const held = stored.find(row => row.itemId === itemId)?.qty ?? 0;
+    return addStacked(others.stacks, itemId, held, slotCap).added;
+}

@@ -11524,7 +11524,7 @@ export class TurnEngine implements TurnEngineContext {
         // vote resolved, the run ended): nothing of it is synced onto the next.
         if (this.halted) return true;
         // The input log is a seeded run's, which has no rest floor (doc 97 §1).
-        if (offer !== undefined && kind !== 'tutor') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
+        if (offer !== undefined && kind !== 'tutor' && kind !== 'restock') this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));

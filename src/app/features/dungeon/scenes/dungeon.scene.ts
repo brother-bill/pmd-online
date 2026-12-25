@@ -449,6 +449,7 @@ import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { PitPartyWait } from './pit-party-wait';
+import { PitRestockCounter } from './pit-restock-counter';
 import { PitTutorCounter } from './pit-tutor-counter';
 import type { TutorMember } from '../lib/progression/pit-tutor';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
@@ -1310,9 +1311,11 @@ export class DungeonScene extends BaseScene {
     private carriedInLoadout: RunLoadout | null = null;
     /** The Pit relearner's counter on a rest floor (doc 97 §3), built on the first walk up to him. */
     private pitTutor?: PitTutorCounter;
+    /** Kangaskhan's restock there (doc 104 §6), built on the first walk up to her. */
+    private pitRestock?: PitRestockCounter;
     /** The party waiting for an open move decision (doc 97 §5.1), once this scene needs it (`moveWait`). */
     private pitWait?: PitPartyWait;
-    /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one. */
+    /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one or two. */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
     private bazaarStallSprites: { destroy(): void }[] = [];
@@ -6556,6 +6559,7 @@ export class DungeonScene extends BaseScene {
         // paid for is dropped, and a move nobody answered for is not learned.
         this.pitWait?.withdrawAll();
         this.pitTutor?.withdraw();
+        this.pitRestock?.withdraw();
         // A vote that outlived the scene (left the run, a disconnect back
         // to town) has no floor to leave: the camera, the board and the
         // party wiring went with the shutdown (PMD-ONLINE 7878969271,
@@ -6571,13 +6575,14 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The floor (or this build of it) is going: whatever question about
-     * leaving it was asked on it is withdrawn, the Pit's counter closed, and
+     * leaving it was asked on it is withdrawn, the Pit's counters closed, and
      * any answer still on its way is dropped.
      */
     private retireLeavingQuestion(): void {
         this.leavingQuestionBuild++;
         this.withdrawLeavingQuestion();
         this.pitTutor?.withdraw();
+        this.pitRestock?.withdraw();
     }
 
     private clearStairsVote(): void {
@@ -9832,12 +9837,13 @@ export class DungeonScene extends BaseScene {
      * Build a Pit rest floor (doc 97 §2, `rest-floor-builder.ts`): a detour's
      * room on a floor number of its own, with nothing lying in it and
      * Electivire at his counter, a bazaar keeper in all but his sheet
-     * (`openPitTutor`).
+     * (`openPitTutor`). Once in every hundred floors Kangaskhan stands
+     * beside him (`openPitRestock`).
      */
     private async buildRestFloor(mapName: string, floorNumber: number): Promise<void> {
-        const room = buildRestFloor(this.run.floorSeed(floorNumber));
+        const room = buildRestFloor(this.run.floorSeed(floorNumber), this.run.isRestockFloor?.(floorNumber) === true);
         this.secretRoom = room;
-        this.bazaarStalls = [room.keeper];
+        this.bazaarStalls = room.restocker ? [room.keeper, room.restocker] : [room.keeper];
         this.layHandBuiltRoom(mapName, floorNumber, room);
         this.standKeepers();
         await this.dressHandBuiltRoom(mapName);
@@ -9966,6 +9972,7 @@ export class DungeonScene extends BaseScene {
      */
     private async openBazaarStall(kind: KeeperKind): Promise<string | null | undefined> {
         if (kind === 'tutor') return this.openPitTutor();
+        if (kind === 'restock') return this.openPitRestock();
         const stall = bazaarStall(kind);
         if (!stall || !this.playerAdapter) return undefined;
         // The wallet as the save holds it now, as Kecleon's sheet reads it
@@ -10070,6 +10077,26 @@ export class DungeonScene extends BaseScene {
         });
         const counter = this.pitTutor;
         return this.moveWait().decide(() => counter.open(), () => counter.withdraw());
+    }
+
+    /**
+     * Kangaskhan's restock (doc 104 §6, `PitRestockCounter`). The party waits
+     * for it as it does for a move, but not while she only says that this
+     * player's is used: there is nothing left to choose.
+     */
+    private async openPitRestock(): Promise<undefined> {
+        this.pitRestock ??= new PitRestockCounter({
+            save: this.saveService,
+            store: this.dungeonTurnStore,
+            run: this.run,
+            dialogs: this.dialogService,
+            parkRun: () => this.quicksaveRun(),
+            report: this.crashReports.reportRejection('dungeon/pit-restock'),
+        });
+        const counter = this.pitRestock;
+        if (!this.run.restockOpen(this.dungeonTurnStore.floorNumber())) await counter.sayUsed();
+        else await this.moveWait().decide(() => counter.open(), () => counter.withdraw(), true);
+        return undefined;
     }
 
     /**

@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 );
 
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { stopAtWrite } from '../../../../testing/stop-at-write';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
@@ -18,7 +19,10 @@ import { isPitRestFloor, isPitRestockFloor, PIT_ID } from '../../../shared/confi
 import { restoredRunBag } from './carry-bag';
 import { DungeonScene } from './dungeon.scene';
 import { restockPitRun, type PitRestockHost } from './pit-restock';
+import type { PitRestockSheet } from '../lib/pit-restock';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
+import { PitRestockDialogComponent } from '../ui/dialog/pit-restock-dialog/pit-restock-dialog.component';
+import { PitRestockUsedDialogComponent } from '../ui/dialog/pit-restock-dialog/pit-restock-used-dialog.component';
 import { DungeonRunService } from '../services/dungeon-run.service';
 
 /**
@@ -257,6 +261,84 @@ describe('the Pit restock', () => {
         s.now().run.startPitRun(RUN_SEED);
         s.now().run.pitAdvanceTo(FIRST);
         expect(s.now().run.restockOpen(FIRST)).toBe(true);
+    });
+
+    describe('at her counter', () => {
+        /** Walk up to her on the restock floor: the real `openBazaarStall`, with a dialog the test answers. */
+        function counter(s: ReturnType<typeof setup>) {
+            const { run, store, save, quicksave } = s.now();
+            const opened: { component: unknown; sheet?: PitRestockSheet; answer(picks?: RestockItem[]): void }[] = [];
+            const addMessage = vi.spyOn(store, 'addMessage');
+            const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+                run, dungeonTurnStore: store, saveService: save, quicksaveRun: quicksave,
+                crashReports: { reportRejection: () => (error: unknown) => s.reports.push(error) },
+                session: { isActive: () => false },
+                floorSync: { setMoveDecision: vi.fn(), partyExit: () => ({ deciding: [], leave: null }) },
+                moveWaitNotice: { show: vi.fn() },
+                inputDevice: { idleMs: () => 0 },
+                dialogService: {
+                    open: (component: unknown, config?: { data: PitRestockSheet }) => {
+                        const closed = new Subject<RestockItem[] | undefined>();
+                        const answer = (picks?: RestockItem[]) => {
+                            closed.next(picks);
+                            closed.complete();
+                        };
+                        opened.push({ component, sheet: config?.data, answer });
+                        return { closed, close: () => answer() };
+                    },
+                },
+            });
+            const talk = async (picks?: RestockItem[]) => {
+                const n = opened.length;
+                const visit = (scene as unknown as { openBazaarStall(kind: string): Promise<unknown> }).openBazaarStall('restock');
+                await vi.waitFor(() => expect(opened).toHaveLength(n + 1));
+                opened[n].answer(picks);
+                // Her visit is nothing the engine records
+                expect(await visit).toBeUndefined();
+                return opened[n];
+            };
+            return { talk, lines: () => addMessage.mock.calls };
+        }
+
+        it('lists storage, moves what was confirmed, says how many, and then says it is used', async () => {
+            const s = setup();
+            const { talk, lines } = counter(s);
+            const first = await talk(PICKS);
+            expect(first.component).toBe(PitRestockDialogComponent);
+            expect(first.sheet).toMatchObject({ slotCap: 28, bag: [{ itemKey: 'reviver_seed', count: 4 }] });
+            expect(s.tally(first.sheet!.stored.map(({ itemId, qty }) => ({ itemKey: itemId, count: qty })))).toEqual(STORED);
+            expect(lines()).toEqual([['dungeon.log.floor.restocked', { count: 15 }]]);
+            expect(s.together(s.stored(), s.parkedBag())).toEqual(TOTALS);
+
+            const after = [s.stored(), s.liveBag()];
+            const second = await talk();
+            expect(second.component).toBe(PitRestockUsedDialogComponent);
+            expect([s.stored(), s.liveBag()]).toEqual(after);
+            expect(lines()).toHaveLength(1);
+        });
+
+        it('closed without confirming takes nothing and is still there on the next visit', async () => {
+            const s = setup();
+            const { talk, lines } = counter(s);
+            for (const answer of [undefined, []]) {
+                expect((await talk(answer)).component).toBe(PitRestockDialogComponent);
+                expect([s.stored(), s.liveBag(), s.receipts(), s.parked()]).toEqual([STORED, { reviver_seed: 4 }, [], undefined]);
+            }
+            expect(lines()).toEqual([]);
+            await talk(PICKS);
+            expect(s.liveBag()['reviver_seed']).toBe(10);
+        });
+
+        it('one that falls through says so, and the player may ask again', async () => {
+            const s = setup();
+            const { talk, lines } = counter(s);
+            vi.spyOn(s.now().save, 'takeForPitRestock').mockRejectedValueOnce(new Error('QuotaExceededError'));
+            await talk(PICKS);
+            expect(lines()).toEqual([['dungeon.log.floor.restock-failed']]);
+            expect([s.stored(), s.liveBag()]).toEqual([STORED, { reviver_seed: 4 }]);
+            expect((await talk(PICKS)).component).toBe(PitRestockDialogComponent);
+            expect(s.liveBag()['reviver_seed']).toBe(10);
+        });
     });
 
     describe('while the page lives', () => {

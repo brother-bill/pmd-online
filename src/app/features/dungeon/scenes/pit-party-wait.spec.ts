@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { enNode } from '../../../../testing/en-pack';
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { deliver, FloorNet, holdQueue, type NetClient } from '../../../../testing/floor-net';
+import type { RestockItem } from '../../../core/services/save/pit-restock';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { ItemStack } from '../../../shared/lib/items/item-stacking';
 import { translateLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { toLogLine } from '../../../shared/lib/log-line/log-line-model';
 import { FLOOR_SWEEP_INTERVAL_MS } from '../../multiplayer/lib/protocol';
@@ -34,12 +37,20 @@ interface Player {
     /** When this client left a floor, and by which stairs. */
     readonly left: { at: number; by: string | undefined }[];
     /** The forget prompt on screen, if any. */
-    prompt: Subject<string | null> | null;
+    prompt: Subject<unknown> | null;
     /** Take the stairs. */
     stairs(): void;
     /** Open the question of which move to forget; resolves with its answer. */
     ask(): Promise<string | null>;
     answer(move: string | null): void;
+    /** Walk up to Kangaskhan; resolves once she is done with them. */
+    restock(): Promise<unknown>;
+    /** Confirm these at her dialog. */
+    take(...picks: RestockItem[]): void;
+    /** Their own run bag and storage, and the floor their restock was used on. */
+    bag: ItemStack[];
+    stored: RestockItem[];
+    restocked: number;
     /** When this player last pressed anything (`Date.now()`); they are there by default. */
     pressedAt: () => number;
     /** What their own dialog says of the wait. */
@@ -63,7 +74,7 @@ describe('the party waits for an open move decision', () => {
         vi.useRealTimers();
     });
 
-    function player(id: string, { old = false, pit = true } = {}): Player {
+    function player(id: string, { old = false, pit = true }: { old?: NetClient['old']; pit?: boolean } = {}): Player {
         const client = net.add(id, FLOOR, old);
         const log: string[] = [];
         const left: Player['left'] = [];
@@ -77,21 +88,42 @@ describe('the party waits for an open move decision', () => {
         const relay = (send: (to: typeof session) => void) => {
             for (const to of net.others(id)) queueMicrotask(() => to.here && send(to.session as typeof session));
         };
-        const self = { net: client, log, left, prompt: null, pressedAt: () => Date.now(), dialogSays: null } as unknown as Player;
+        const self = { net: client, log, left, prompt: null, pressedAt: () => Date.now(), dialogSays: null,
+            bag: [], stored: [{ itemId: 'oran_berry', qty: 50 }], restocked: 0 } as unknown as Player;
         const scene = Object.assign(Object.create(DungeonScene.prototype) as Player['scene'], {
             scene: { isActive: () => true },
             session,
             floorSync: client.sync,
-            run: { isActive: () => true, isPit: () => pit },
+            run: {
+                isActive: () => true, isPit: () => pit, runSeed: () => 7,
+                restockOpen: (floor: number) => self.restocked !== floor,
+                restockedFloor: () => self.restocked,
+                noteRestock: (floor: number) => void (self.restocked = floor),
+            },
+            // Her writes are `pit-restock.spec.ts`'s: here they always land
+            saveService: {
+                getStorage: async () => self.stored,
+                takeForPitRestock: async (_ref: unknown, picks: RestockItem[]) => {
+                    self.stored = self.stored.map(row => ({ ...row, qty: row.qty - (picks.find(p => p.itemId === row.itemId)?.qty ?? 0) }));
+                    return picks;
+                },
+                settlePitRestock: async () => 'joined',
+            },
+            quicksaveRun: async () => true,
+            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
             dungeonTurnStore: {
                 floorNumber: () => client.here?.floor,
+                inventory: () => self.bag,
+                bagCap: () => 28,
+                restoreInventory: (bag: ItemStack[]) => void (self.bag = bag),
+                floorArrivalItems: () => null,
                 addMessage: (key: string | LogLine, params?: LogLine['params']) => void log.push(translateLine(toLogLine(key, params), t)),
             },
             dialogService: {
                 open: () => {
-                    const closed = new Subject<string | null>();
+                    const closed = new Subject<unknown>();
                     self.prompt = closed;
-                    return { closed, close: (value: string | null) => settle(value) };
+                    return { closed, close: (value: unknown) => settle(value) };
                 },
             },
             inputDevice: { idleMs: () => Date.now() - self.pressedAt() },
@@ -112,7 +144,7 @@ describe('the party waits for an open move decision', () => {
                 client.sync.stopFloor();
             }),
         });
-        const settle = (value: string | null) => {
+        const settle = (value: unknown) => {
             const closed = self.prompt;
             self.prompt = null;
             closed?.next(value);
@@ -123,6 +155,8 @@ describe('the party waits for an open move decision', () => {
             stairs: () => void call(scene, 'leaveFloorByStairs'),
             ask: () => call(scene, 'promptMoveReplace', { id: 'leader', speciesName: 'Pikachu' }, 'Thunder', ['A', 'B', 'C', 'D']) as Promise<string | null>,
             answer: settle,
+            restock: () => call(scene, 'openBazaarStall', 'restock') as Promise<unknown>,
+            take: (...picks: RestockItem[]) => settle(picks),
         });
         call(scene, 'wireStairsVote');
         self.hook = () => {
@@ -425,6 +459,122 @@ describe('the party waits for an open move decision', () => {
         await deliver();
         expect(all.slice(1).map(p => p.left.map(l => l.at))).toEqual([[start + VOTE], [start + VOTE]]);
         expect(await asked, 'taken away unanswered: nothing learned').toBeNull();
+    });
+
+    describe('an open restock (doc 104 §6, §8)', () => {
+        useBagLimits(true);
+        const ORAN = { itemId: 'oran_berry', qty: 5 };
+        const lines = (p: Player) => p.log.filter(line => /restock/.test(line));
+        /** The stairs taken by `at` and the countdown over. */
+        const leaveBy = async (p: Player) => {
+            p.stairs();
+            await vi.advanceTimersByTimeAsync(VOTE);
+            await deliver();
+        };
+
+        it('one takes the stairs while the other shops: the party waits, says for what, and goes as she is done', async () => {
+            const [a, b] = party(() => player('aaa'), () => player('bbb'));
+            const shopping = b.restock();
+            await deliver();
+            await leaveBy(a);
+            await vi.advanceTimersByTimeAsync(10 * 60_000);
+            expect([a.left, b.left]).toEqual([[], []]);
+            expect(new Set(lines(a))).toEqual(new Set(['Waiting for Team bbb to finish restocking.']));
+            expect(new Set(lines(b))).toEqual(new Set(['Your party is waiting for you to finish restocking.']));
+            expect(b.dialogSays).toBe('Your party is waiting for you to finish restocking.');
+            expect([a, b].flatMap(waits)).toEqual([]);
+
+            b.take(ORAN);
+            await shopping;
+            await vi.advanceTimersByTimeAsync(SETTLE);
+            await deliver();
+            expect([a.left.length, b.left.length]).toEqual([1, 1]);
+            expect(b.bag).toEqual([{ itemKey: 'oran_berry', count: 5 }]);
+            expect(b.log).toContain('Items taken from your storage: 5.');
+        });
+
+        it('both shop at once, each from their own storage, and the party goes after the second', async () => {
+            const [a, b, c] = three();
+            const shopping = [b.restock(), c.restock()];
+            await deliver();
+            await leaveBy(a);
+            expect(lines(a)).toEqual(['Waiting for Team bbb, Team ccc to finish restocking.']);
+            b.take(ORAN);
+            await shopping[0];
+            await vi.advanceTimersByTimeAsync(20_000);
+            expect([a, b, c].map(p => p.left.length)).toEqual([0, 0, 0]);
+            c.take({ itemId: 'oran_berry', qty: 20 });
+            await shopping[1];
+            await vi.advanceTimersByTimeAsync(SETTLE);
+            await deliver();
+            expect([a, b, c].map(p => p.left.length)).toEqual([1, 1, 1]);
+            expect([a, b, c].map(p => p.bag[0]?.count ?? 0)).toEqual([0, 5, 20]);
+            expect([a, b, c].map(p => p.stored[0].qty)).toEqual([50, 45, 30]);
+        });
+
+        it('a player who is away: told every 30 seconds, closed at two minutes, nothing taken and the restock not used', async () => {
+            const [a, b] = party(() => player('aaa'), () => player('bbb'));
+            b.pressedAt = () => 0;
+            const shopping = b.restock();
+            await deliver();
+            await leaveBy(a);
+            await vi.advanceTimersByTimeAsync(121_000);
+            await deliver();
+            await shopping;
+            const left = (s: number) => `Still waiting for Team bbb to finish restocking. If they stay away, their restock closes in ${s}s.`;
+            expect(lines(a)).toEqual([
+                'Waiting for Team bbb to finish restocking.', left(90), left(60), left(30),
+                'Team bbb was away too long, so their restock closed by itself. Nothing was taken.',
+            ]);
+            expect(lines(b).at(-1)).toBe('You were away too long, so your restock closed by itself. Nothing was taken.');
+            expect([b.prompt, b.bag, b.stored[0].qty, b.restocked]).toEqual([null, [], 50, 0]);
+            expect([a.left.length, b.left.length]).toEqual([1, 1]);
+        });
+
+        it('one at her counter and one choosing a move get a line each, in words of their own', async () => {
+            const [a, b, c] = three();
+            void b.restock();
+            void c.ask();
+            await deliver();
+            await leaveBy(a);
+            expect(a.log.slice(-2)).toEqual(['Waiting for Team ccc to choose a move.', 'Waiting for Team bbb to finish restocking.']);
+        });
+
+        it.each([['the host', 0], ['a guest', 1]] as const)('%s on a build from before her still waits, and nobody freezes', async (_who, oldAt) => {
+            const all = party(...['aaa', 'bbb', 'ccc'].map((id, i) => () => player(id, { old: i === oldAt ? 'restock' : false })));
+            const shopping = all[2].restock();
+            await deliver();
+            await leaveBy(all[1]);
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(all.map(p => p.left.length)).toEqual([0, 0, 0]);
+            all[2].take(ORAN);
+            await shopping;
+            await vi.advanceTimersByTimeAsync(SETTLE);
+            await deliver();
+            expect(all.map(p => p.left.length)).toEqual([1, 1, 1]);
+        });
+
+        it('a party that goes without waiting takes her dialog away, and nothing is taken', async () => {
+            const all = party(() => player('aaa', { old: true }), () => player('bbb'));
+            const shopping = all[1].restock();
+            await deliver();
+            await leaveBy(all[1]);
+            await shopping;
+            expect(all[1].left).toHaveLength(1);
+            expect([all[1].prompt, all[1].bag, all[1].restocked]).toEqual([null, [], 0]);
+        });
+
+        it('a used one holds nobody: she only says so, and the stairs take that away too', async () => {
+            const [a, b] = party(() => player('aaa'), () => player('bbb'));
+            b.restocked = FLOOR;
+            const told = b.restock();
+            await deliver();
+            expect(b.prompt).not.toBeNull();
+            await leaveBy(a);
+            await told;
+            expect([a.left.length, b.left.length, b.prompt]).toEqual([1, 1, null]);
+            expect([a, b].flatMap(lines)).toEqual([]);
+        });
     });
 
     it('a dungeon that is not the Pit never waits', async () => {

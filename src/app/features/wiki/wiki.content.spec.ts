@@ -27,7 +27,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -811,6 +811,13 @@ describe('player wiki derived tables', () => {
             expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('None');
         });
 
+        it("says how often the Pit restocks, never which floor, and that a resumed run leaves the town bag (doc 104 §6)", () => {
+            const [restock, resume] = pitRestockBullets();
+            expect(restock).toContain('one restock in every 100 floors');
+            expect(restock.match(/\d+/g)).toEqual(['100', '100']);
+            expect(resume).toContain('does not bring in what is in your town bag');
+        });
+
         it('says each item has a limit, and no longer that a slot takes 99', () => {
             expect(bagSlotSentence()).toBe('Each item has a limit, and all copies of it share one slot. The item tables show the limits.');
         });
@@ -827,6 +834,7 @@ describe('player wiki derived tables', () => {
         expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
         expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
         expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
+        expect(pitRestockBullets()).toEqual([]);
     });
 
     it('finds the Specs by the flags the engine gates on, not by id', () => {

@@ -274,6 +274,20 @@ describe('gateDetail', () => {
         } finally {
             miniSwitch.enabled = shippedMini;
         }
+        // The restock and the town bag's rule wait for the bag limits (doc 104 §6): how often, never which floor.
+        const restock = 'one restock in every 100 floors';
+        const resume = enInstant('dungeon_select.info.pit_rule.resume');
+        const bagLimits: { enabled: boolean } = BALANCE.bagLimits;
+        const shippedLimits = bagLimits.enabled;
+        try {
+            for (const on of [false, true]) {
+                bagLimits.enabled = on;
+                const { rules } = entryInfo(infoContext(), { kind: 'pit' });
+                expect([rules.some(rule => rule.includes(restock)), rules.includes(resume)]).toEqual([on, on]);
+            }
+        } finally {
+            bagLimits.enabled = shippedLimits;
+        }
         // Off, the gate promises no rest floor.
         const pitRest: { enabled: boolean } = BALANCE.pitRest;
         const shipped = pitRest.enabled;
