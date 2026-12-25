@@ -420,6 +420,7 @@ const TURN_OUTCOMES: readonly NonNullable<JoinAttemptDiagnostics['turn']>[] = [
     'ok',
     'unconfigured',
     'signed-out',
+    'consent-required',
     'timeout',
     'error',
 ];
@@ -926,7 +927,9 @@ function reportAttempt(attempt: IssueReportAttempt): BugReportAttempt {
         endedAt: reportInstant(attempt.endedAt),
         measuredAt: reportInstant(attempt.measuredAt),
         sockets: attempt.sockets ? attempt.sockets.slice(0, L.connectionsMax) : null,
-        turn: attempt.turn,
+        // Not in the report's contract, and an api-time without it would refuse
+        // the whole report. The log's `turn-creds` line still says which it was.
+        turn: attempt.turn === 'consent-required' ? 'error' : attempt.turn,
         connectedPeers: safeCount(attempt.connectedPeers),
         failure: attempt.failure,
         signalingMs: safeMeasure(attempt.signalingMs),

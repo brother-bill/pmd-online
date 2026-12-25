@@ -95,7 +95,9 @@ describe("pmd-online's unions are the contract's word lists", () => {
         same<Equal<MpLogRoom, BugReportLogRoom>>();
         same<Equal<MpLogDir, BugReportLogDir>>();
         same<Equal<TurnAccount, BugReportTurnAccount>>();
-        same<Equal<NonNullable<JoinAttemptDiagnostics['turn']>, BugReportTurnOutcome>>();
+        // `consent-required` is reported as `error` (`reportAttempt`): an
+        // api-time without the word would refuse the whole report.
+        same<Equal<Exclude<NonNullable<JoinAttemptDiagnostics['turn']>, 'consent-required'>, BugReportTurnOutcome>>();
         same<Equal<RecordedJoinFailure, BugReportJoinFailure>>();
         same<Equal<NonNullable<JoinAttemptDiagnostics['intent']>, BugReportAttemptIntent>>();
         same<Equal<IssueReportAttempt['state'], BugReportAttemptState>>();
@@ -345,6 +347,14 @@ describe('buildBugReportConnection (#6942)', () => {
         // The report has its own build; the section does not repeat it.
         expect(JSON.stringify(section)).not.toContain('2026.12.17+abc1234');
         expect(worstRoute(section)).toBe('relayed');
+    });
+
+    it('reports TURN refused for the online-play notice as an error, which every api-time takes', () => {
+        const input = partyOnFloor();
+        const attempts = (input.attempts ?? []).map(attempt => ({ ...attempt, turn: 'consent-required' as const }));
+        const summary = buildIssueReportSummary({ ...input, attempts });
+        const section = parses(buildBugReportConnection({ summary, round: null, events: [] }));
+        expect(section.attempts.map(attempt => attempt.turn)).toEqual(['error']);
     });
 
     it('names no peer id, in the links, the round or the events', () => {
