@@ -3943,8 +3943,8 @@ A hundred letters put into the Bouts column left the table's width as it was.
 ## §17 Renown
 
 _Planned 2026-12-22 for #6471 by fleet job 11247, after the owner unfroze it
-that day ("unfrozen, go ahead. Plan it"). The core is built and switched off
-(§17.7); nothing shows yet. §17.2 holds
+that day ("unfrozen, go ahead. Plan it"). The core (§17.7) and the screen
+(§17.8) are built and switched off, so nothing shows yet. §17.2 holds
 the owner's questions; the rest is written to the recommended answers, and an
 answer that differs wins over the text. §16 is kept for the Daily Card
 (#6469), written on a branch of its own._
@@ -4116,6 +4116,21 @@ built.
   red and no blue, which say whose side is whose in the pit.
 - A choice shows only while its look is open, and with the switch off every
   signal says 0 and closed.
+
+### §17.8 As built: the screen (2026-12-25)
+
+- The start panel's line and Renown button sit between the Daily Card and
+  Marowak's line. A record that cannot be read says so in the line's place.
+- The Final's result is the Champion screen, so that is where its "+10
+  Renown" and "New: Champion's Laurel" go, under the payout.
+- The dialog opens with the focus on the flag color in use, or on Close while
+  the flags are closed. The buttons of a closed look are drawn and disabled,
+  so the player sees what is coming. A choice that could not be saved says so.
+- The two worn pieces go by their wardrobe names (`story.wardrobe.arena-sash`,
+  `story.wardrobe.champion-laurel`), and every string of the feature is in,
+  the wardrobe's four rows included.
+- Pictures: `docs/design/previews/colosseum-renown/`, taken with the switch
+  turned on in the served build only.
 
 ---
 

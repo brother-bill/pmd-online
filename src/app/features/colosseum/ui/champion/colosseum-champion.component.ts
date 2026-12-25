@@ -299,6 +299,12 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
             .sheet .lines {
                 gap: 4px;
             }
+            /* Side by side where they fit: two rows would make the screen scroll on an 844 px phone. */
+            .sheet .renown {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 16px;
+            }
             /* A short phone's band is shorter than the screen, which scrolls
                there. Continue stays at its foot, so it is a child of the
                scrolling box: inside the payout it could only stick that far. */

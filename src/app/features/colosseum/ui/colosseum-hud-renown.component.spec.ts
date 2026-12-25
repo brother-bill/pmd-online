@@ -37,7 +37,7 @@ const shipped = switchable.renownOpen;
 
 const q = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
 const text = (id: string) => q(id)?.textContent?.trim() ?? null;
-const said = () => document.querySelector('app-colosseum-hud [aria-live=polite]')!.textContent;
+const said = () => document.querySelector('.sr-only[aria-live=polite]')!.textContent;
 
 async function mount(points: number | string, { open = true, upright = false } = {}) {
     switchable.renownOpen = open;
@@ -125,11 +125,14 @@ describe('ColosseumHudComponent: Renown (doc 64 §17.4)', () => {
     let restoreLayout = () => {};
     beforeEach(() => {
         restoreLayout = makeElementsVisible();
+        // The CDK opens a dialog on its `cdkFocusInitial` only where that has a size.
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
     });
     afterEach(() => {
         TestBed.inject(DialogService).closeAll();
         TestBed.resetTestingModule();
         restoreLayout();
+        vi.restoreAllMocks();
         switchable.renownOpen = shipped;
         document.body.innerHTML = '';
     });
@@ -162,9 +165,9 @@ describe('ColosseumHudComponent: Renown (doc 64 §17.4)', () => {
         await mount(37);
         const button = q('colosseum-renown-open')!;
         expect(button.textContent!.trim()).toBe('Renown');
-        expect(button.classList).toContain('lib-game-btn--secondary');
+        expect(button.dataset['variant']).toBe('secondary');
         expect(button.getAttribute('aria-haspopup')).toBe('dialog');
-        expect(q('colosseum-start')!.classList).not.toContain('lib-game-btn--secondary');
+        expect(q('colosseum-start')!.dataset['variant']).toBe('primary');
         expect(document.activeElement).toBe(q('colosseum-start'));
     });
 
@@ -211,7 +214,7 @@ describe('ColosseumHudComponent: Renown (doc 64 §17.4)', () => {
         expect(document.activeElement).toBe(q('colosseum-continue'));
     });
 
-    for (const key of ['Enter', ' ']) {
+    for (const key of ['Enter', ' '] as const) {
         it(`by keyboard, ${key === ' ' ? 'Space' : key} opens the dialog, makes both choices, and Escape gives the button back`, async () => {
             const m = await mount(100);
             const button = q('colosseum-renown-open')!;
