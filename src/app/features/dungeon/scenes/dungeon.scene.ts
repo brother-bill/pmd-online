@@ -467,7 +467,7 @@ import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CARRIED_EGG } from '../../../core/services/town-ledger/carried-egg';
-import { EggWalk } from '../lib/egg-walk/egg-walk';
+import { EggWalk, eggWalkBag } from '../lib/egg-walk/egg-walk';
 import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
@@ -839,7 +839,7 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
-    /** The player's Egg, walked while the run's bag holds it (doc 91 §2.2). */
+    /** The player's Egg, walked while a bag this run answers for holds it (`eggWalkBag`). */
     private readonly carriedEgg = inject(CARRIED_EGG);
     /** This run's Egg walk: built at a fresh entry, written at each floor change and the run's end. */
     private eggWalk?: EggWalk;
@@ -18621,11 +18621,17 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A run's Egg walk (doc 91 §2.2): it counts while this run's bag holds
-     * the Egg, and its one line is the log's "Your Egg moved!" (§9).
+     * the Egg, or, in the daily and the week's rewarded attempt, while the
+     * town bag does (`eggWalkBag`). Its one line is the log's "Your Egg
+     * moved!" (§9).
      */
     private newEggWalk(): EggWalk {
         return new EggWalk(this.carriedEgg, {
-            carrying: () => this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            carrying: () => eggWalkBag({
+                seeded: this.run.seededRun?.()?.mode ?? null,
+                rewarded: this.run.seededRewarded?.() === true,
+                eggInRunBag: this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            }),
             moved: () => this.dungeonTurnStore.addMessage('dungeon.log.egg.moved'),
             failed: this.crashReports.reportRejection('dungeon/egg-walk'),
         });

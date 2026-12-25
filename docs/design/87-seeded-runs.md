@@ -1563,6 +1563,22 @@ FLEET_TICKET_END
   so the daily has none.
 - **The badges** are four rows of `PLAYER_BADGE_VIEWS`.
 
+### §10.11 The Egg's walk as built (fleet job 11884, 2026-12-25)
+
+- **Which bag.** `EggWalkHost.carrying()` answers with a bag, not a yes:
+  `eggWalkBag` (`features/dungeon/lib/egg-walk/egg-walk.ts`) says `'run'`
+  for a run that took its bag along and holds an Egg in it, `'town'` for the
+  daily's attempt and for a weekly attempt whose ticket was `rewarded`, and
+  null for a practice weekly.
+- **The daily asks nothing more.** A guest's attempt and one opened offline
+  walk the Egg too: neither the account nor the recording is read.
+- **The town bag is looked in once**, at the run's first step
+  (`CarriedEgg.walking('town')`). An Egg in the Eggs tab, or in the bag of
+  a run parked elsewhere, is not in the town bag and gains nothing.
+- **The rest is doc 91 §2.2's:** the 250 cap, the write at each floor change
+  and at the end, and the one "Your Egg moved!" line. A faint takes nothing,
+  because the Egg never left town.
+
 ## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
 
 _Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
@@ -1850,8 +1866,8 @@ What that settles, from §11.3's row for (d):
   after the owner approved §10.8; the board assigns the ids): the rewarded
   Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,
   weekly-reward-client, weekly-reward-egg and weekly-reward-laurel (§10.9).
-  The contracts are merged and the client is built (§10.10); the Egg's walk
-  and the Laurel are still to build.
+  The contracts are merged, and the client (§10.10) and the Egg's walk
+  (§10.11) are built; the Laurel is still to build.
 - none (part of the proposed weekly-reward-api ticket, §10.9): the pace rule
   (`paceMsPerFloor`, 15 s a floor) is still the acquisition run's guess. Once
   seals pay, it is the only bound on a forged depth (§10.4), so it should be
