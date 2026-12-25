@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
-import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../../shared/config/ui-scale.config';
 import { HUD_BANDS, ROOM_CELL_PX, WALL_ROWS_ABOVE } from '../restaurant-map';
 import type { RestaurantLayout } from '../restaurant-map';
 
@@ -30,15 +29,8 @@ import type { RestaurantLayout } from '../restaurant-map';
 export const ROOM_MIN_ART_CSS_PX = 2;
 /** The close camera's floor: an art pixel at least this many CSS px (the brief's ≥ 2.5). */
 export const CLOSE_ART_CSS_PX = 2.5;
-/**
- * The compact HUD bar's height in CSS px (the phone HUD), which the close
- * camera keeps the chef under: one row on a phone on its side, and on a
- * narrow one the orders have a row of their own under the clock.
- */
-export const COMPACT_BAR = { oneRow: 56, twoRows: 104, twoRowsUpTo: UI_PHONE_MAX_SHORT_SIDE_PX } as const;
-export function compactBarCssPx(cssWidth: number): number {
-    return cssWidth <= COMPACT_BAR.twoRowsUpTo ? COMPACT_BAR.twoRows : COMPACT_BAR.oneRow;
-}
+/** The compact HUD bar's height in CSS px (the phone HUD), which the close camera keeps the chef under. */
+export const COMPACT_BAR_CSS_PX = 56;
 /** How much of the way to its target the close camera moves each frame. */
 const FOLLOW_LERP = 0.18;
 
@@ -173,7 +165,7 @@ export class CafeCamera {
         let centre: MapPoint;
         if (close) {
             const target = this.host.target();
-            const bar = (compactBarCssPx(display.width) * (scene.scale.height / Math.max(1, display.height))) / zoom;
+            const bar = (COMPACT_BAR_CSS_PX * (scene.scale.height / Math.max(1, display.height))) / zoom;
             centre = closeCentre(target ?? { x: room.x + room.w / 2, y: room.y + room.h / 2 }, {
                 w: camera.width / zoom,
                 h: camera.height / zoom,

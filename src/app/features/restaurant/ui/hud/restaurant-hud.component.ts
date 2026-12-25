@@ -21,7 +21,6 @@ import {
     hudTickets,
     hudUpgrades,
     hudWatching,
-    wholeSlips,
 } from './restaurant-hud.model';
 import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText } from './restaurant-hud.model';
@@ -45,9 +44,7 @@ import type { HudText } from './restaurant-hud.model';
  *   ingredients as pictures ticked as each exists somewhere in the kitchen
  *   (§16.3), the stations the dish goes through with the next one boxed and
  *   the ones behind it ticked (R23), and patience as a bar AND seconds AND a
- *   face. Every ticket's accessible name says all of it in words. Every open
- *   order is on the rail: past what fits whole, the later ones are one line
- *   each (`wholeSlips`).
+ *   face. Every ticket's accessible name says all of it in words.
  * - **Notices** (over the front wall): "Last orders!" at 0:30, the
  *   spectator's banner, and Spinda's coach.
  * - **Chips** (bottom right — the chat's composer has the bottom left):
@@ -147,7 +144,6 @@ import type { HudText } from './restaurant-hud.model';
                         @for (ticket of tickets(); track ticket.id) {
                             <li
                                 class="ticket"
-                                [class.short]="!whole().has(ticket.id)"
                                 [class.impatient]="ticket.stage === 1"
                                 [class.cross]="ticket.stage === 2"
                                 [attr.aria-label]="
@@ -170,26 +166,7 @@ import type { HudText } from './restaurant-hud.model';
                                     @if (ticket.icon; as icon) {
                                         <img class="dish-icon" [src]="asset(icon)" alt="" />
                                     }
-                                    @if (whole().has(ticket.id)) {
-                                        <img class="face" [src]="ui(faceIcons[ticket.stage])" alt="" />
-                                    } @else {
-                                        <span class="secs">{{ ticket.seconds }}s</span>
-                                    }
-                                    @if (!whole().has(ticket.id) && (ticket.stage > 0 || ticket.done)) {
-                                        <span class="marks">
-                                            @if (ticket.done; as done) {
-                                                <svg viewBox="0 0 16 16">
-                                                    <circle class="done-disc" cx="8" cy="8" r="6" />
-                                                    <path [attr.d]="done.icon" [style.fill]="done.colour" />
-                                                </svg>
-                                            }
-                                            @if (ticket.stage > 0) {
-                                                <img [src]="ui(faceIcons[ticket.stage])" alt="" />
-                                            }
-                                        </span>
-                                    }
                                 </div>
-                                @if (whole().has(ticket.id)) {
                                 <p class="dish" aria-hidden="true">
                                     {{ t(ticket.dish) }}
                                     @if (ticket.critic) {
@@ -238,12 +215,10 @@ import type { HudText } from './restaurant-hud.model';
                                 @if (nextLabel(ticket.chain); as next) {
                                     <p class="next-word" aria-hidden="true">{{ t(next) }}</p>
                                 }
-                                }
                                 <div class="patience" aria-hidden="true">
                                     <span class="bar"><span class="fill" [style.width.%]="ticket.patience"></span></span>
-                                    @if (whole().has(ticket.id)) {
-                                        <span class="secs">{{ ticket.seconds }}s</span>
-                                    }
+                                    <span class="secs">{{ ticket.seconds }}s</span>
+                                    <img class="face" [src]="ui(faceIcons[ticket.stage])" [attr.alt]="t({ key: patience[ticket.stage].word })" />
                                 </div>
                             </li>
                         } @empty {
@@ -502,21 +477,20 @@ import type { HudText } from './restaurant-hud.model';
                 display: block;
             }
 
-            /* ── the order rail: cream slips (hud_ticket_frame, slice 7 3 4 3) ──
-               Its height and its slips' are what wholeSlips() counts with. */
+            /* ── the order rail: cream slips (hud_ticket_frame, slice 7 3 4 3) ── */
             .rail {
                 position: absolute;
-                top: 164px;
-                left: 8px;
-                width: 184px;
-                max-height: calc(var(--ui-box-h, 1080px) - 264px);
+                top: 200px;
+                left: 12px;
+                width: 176px;
+                max-height: calc(var(--ui-box-h, 1080px) - 300px);
                 overflow: hidden;
                 margin: 0;
                 padding: 0;
                 list-style: none;
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
+                gap: 12px;
             }
             .ticket {
                 box-sizing: border-box;
@@ -530,48 +504,19 @@ import type { HudText } from './restaurant-hud.model';
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: 6px;
             }
             .ticket.empty {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-            }
-            /* An order past what the rail has room for whole: table, dish, seconds. */
-            .ticket.short {
-                gap: 2px;
-                border: 12px solid var(--cafe-wood);
-                border-image: var(--cafe-chip) 4 fill / 12px / 0 stretch;
-            }
-            .ticket.short .dish-icon {
-                width: 40px;
-                height: 40px;
-            }
-            .ticket.short .bar {
-                height: 12px;
-            }
-            .marks {
-                position: absolute;
-                left: 50%;
-                bottom: -4px;
-                display: flex;
-            }
-            .marks > * {
-                width: 24px;
-                height: 24px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
             }
             .ticket-head {
-                position: relative;
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
                 gap: 4px;
             }
-            /* The table's number, the first thing a chef with a plate looks for. */
             .table {
-                padding: 4px 6px;
-                background: var(--cafe-ink);
-                color: var(--cafe-cream);
                 font-size: calc(18px * var(--ui-font-scale, 1));
-                line-height: 1;
             }
             .dish-icon {
                 width: 48px;
@@ -618,7 +563,6 @@ import type { HudText } from './restaurant-hud.model';
             }
             .steps li,
             .chain li {
-                box-sizing: content-box;
                 position: relative;
                 display: inline-flex;
                 align-items: flex-end;
@@ -639,22 +583,9 @@ import type { HudText } from './restaurant-hud.model';
             .times {
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }
-            /* The whole way on one line: five stations at most, 9 px art at twice its size. */
-            .chain {
-                flex-wrap: nowrap;
-            }
-            .chain li {
-                border-width: 3px;
-            }
             .stage-icon {
-                width: 18px;
-                height: 18px;
-            }
-            .chain .tick {
-                right: -5px;
-                bottom: -5px;
-                width: 14px;
-                height: 14px;
+                width: 27px;
+                height: 27px;
             }
             .tick {
                 position: absolute;
@@ -673,15 +604,16 @@ import type { HudText } from './restaurant-hud.model';
                 background: var(--cafe-parchment);
             }
             .patience {
-                display: flex;
+                display: grid;
+                grid-template-columns: 1fr auto;
+                grid-template-rows: auto auto;
                 align-items: center;
-                gap: 8px;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                gap: 4px 8px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
             }
             .bar {
-                flex: 1;
-                box-sizing: border-box;
-                height: 20px;
+                grid-column: 1 / -1;
+                height: 16px;
                 border: 4px solid var(--cafe-ink);
                 background: var(--cafe-parchment);
                 overflow: hidden;
@@ -700,6 +632,7 @@ import type { HudText } from './restaurant-hud.model';
             .face {
                 width: 36px;
                 height: 36px;
+                justify-self: end;
             }
 
             /* ── notices ── */
@@ -845,8 +778,6 @@ export class RestaurantHudComponent {
         const feed = this.feed();
         return feed ? hudTickets(feed.state, feed.tables) : [];
     });
-    /** The orders whose slip is whole; the rest are one line (`wholeSlips`). */
-    protected readonly whole = computed(() => wholeSlips(this.tickets()));
     protected readonly chefs = computed(() => {
         const feed = this.feed();
         return feed ? hudChefs(feed) : [];

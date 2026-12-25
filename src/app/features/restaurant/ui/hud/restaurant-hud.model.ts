@@ -429,27 +429,6 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
         .sort((a, b) => a.id - b.id);
 }
 
-/**
- * What the rail has for its slips, and what each kind takes at its tallest
- * with its gap, in design px (`restaurant-hud.component.ts`, measured 2026-12-25).
- */
-const RAIL_PX = 816;
-const SLIP_PX = 346;
-const SHORT_SLIP_PX = 102;
-
-/**
- * Which orders get their whole slip on the rail, by id. Every open order is
- * on the rail: a third one used to fall off its end unseen (2026-12-25), so
- * past what fits, the later ones are one line each. The critic's slip is
- * always whole, then the oldest first.
- */
-export function wholeSlips(tickets: readonly HudTicket[]): ReadonlySet<number> {
-    const n = tickets.length;
-    const room = Math.floor((RAIL_PX - n * SHORT_SLIP_PX) / (SLIP_PX - SHORT_SLIP_PX));
-    const first = [...tickets.filter(ticket => ticket.critic), ...tickets.filter(ticket => !ticket.critic)];
-    return new Set(first.slice(0, Math.max(0, room)).map(ticket => ticket.id));
-}
-
 function heldText(state: KitchenState, id: number): HudText | null {
     const item = state.items[id];
     if (!item) return null;

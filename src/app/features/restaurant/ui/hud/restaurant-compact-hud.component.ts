@@ -1,10 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { MediaMatcher } from '@angular/cdk/layout';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
-import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
-import { COMPACT_BAR } from '../../scenes/room/cafe-camera';
 import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
@@ -13,6 +10,9 @@ import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText, HudTicket } from './restaurant-hud.model';
 import { RestaurantHudStore } from './restaurant-hud.store';
 
+/** The bar's height in CSS px — `COMPACT_BAR_CSS_PX` in `cafe-camera.ts` keeps the chef under it. */
+export const COMPACT_HUD_BAR_PX = 56;
+
 /**
  * The café's HUD on a phone (the owner, 2026-11-06: "will probably be hard
  * to see most things, need to consolidate there"). Up while the café's
@@ -20,9 +20,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
  * design-space HUD steps aside for it.
  *
  * ONE bar over the top of the canvas, either way up — never in the deck's
- * corners, where the stick and the face buttons are. Held upright the orders
- * take a row of their own under the rest (`COMPACT_BAR`): beside it there was
- * room for one of them (2026-12-25).
+ * corners, where the stick and the face buttons are:
  *
  * - the clock and the day;
  * - the orders as a strip of chips (`lib-game-scroll-strip`, a swipe or its
@@ -50,8 +48,6 @@ import { RestaurantHudStore } from './restaurant-hud.store';
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.up]': 'shown()',
-        '[class.two-rows]': 'twoRows()',
-        '[style.--cafe-bar-h.px]': 'barPx()',
         '[style.--cafe-chip]': 'frameUrl("hud_chip_frame")',
         '[style.--cafe-ticket]': 'frameUrl("hud_ticket_frame")',
     },
@@ -72,7 +68,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                     @if (run(); as r) {
                         <p class="day" [class.danger]="r.danger">
                             {{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}
-                            <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
+                            <span class="lost">{{ r.lost }}/{{ r.limit }}</span>
                         </p>
                     }
                     <lib-game-scroll-strip
@@ -266,7 +262,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 display: flex;
                 align-items: center;
                 gap: 0.35em;
-                height: var(--cafe-bar-h);
+                height: 56px;
                 padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
                 border-bottom: 8px solid #583818;
                 border-image: var(--cafe-chip) 4 fill / 8px / 0 stretch;
@@ -286,8 +282,6 @@ import { RestaurantHudStore } from './restaurant-hud.store';
             }
             .day {
                 flex: none;
-                display: grid;
-                justify-items: center;
                 padding: 0.1em 0.45em;
                 background: #a83830;
                 color: #f8f0c8;
@@ -295,7 +289,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 white-space: nowrap;
             }
             .day .lost {
-                font-size: max(12px, 0.8em);
+                font-size: 0.8em;
             }
             .day.danger .lost {
                 text-decoration: underline;
@@ -306,22 +300,6 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 height: 48px;
                 --lib-game-scroll-strip-gap: 4px;
                 --lib-game-scroll-strip-arrow-width: 28px;
-            }
-            /* The strip's arrows are a ghost button's white, 1.1:1 on the bar's cream. */
-            .orders ::ng-deep .lib-game-scroll-strip__arrow {
-                color: #282018;
-            }
-            :host(.two-rows) .bar {
-                flex-wrap: wrap;
-                align-content: center;
-                row-gap: 0;
-            }
-            :host(.two-rows) .orders {
-                order: 1;
-                flex: 1 0 100%;
-            }
-            :host(.two-rows) .coins {
-                margin-inline-start: auto;
             }
             .order {
                 position: relative;
@@ -368,9 +346,8 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 position: absolute;
                 left: 0;
                 top: 0;
-                font-size: max(14px, 0.95em);
-                line-height: 1;
-                padding: 1px 3px;
+                font-size: 0.75em;
+                padding: 0 2px;
                 background: #282018;
                 color: #f8f0c8;
             }
@@ -394,7 +371,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 height: 18px;
             }
             .none {
-                font-size: max(12px, 0.8em);
+                font-size: 0.8em;
                 align-self: center;
             }
             .coins {
@@ -422,7 +399,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
             }
             .avatars {
                 position: absolute;
-                top: calc(var(--cafe-bar-h) + 4px);
+                top: 60px;
                 right: calc(6px + env(safe-area-inset-right));
                 display: flex;
                 gap: 4px;
@@ -447,7 +424,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
             }
             .facing {
                 position: absolute;
-                top: calc(var(--cafe-bar-h) + 4px);
+                top: 60px;
                 /* Beside the chat's icon where that has this corner (HUD_DOCK_TOP_START_VAR). */
                 left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
@@ -468,11 +445,11 @@ import { RestaurantHudStore } from './restaurant-hud.store';
             }
             .ticket {
                 position: absolute;
-                top: calc(var(--cafe-bar-h) + 4px);
+                top: 60px;
                 left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
                 width: min(22em, calc(100% - 12px - var(--hud-dock-top-start, 0px)));
-                max-height: calc(100% - var(--cafe-bar-h) - 8px);
+                max-height: calc(100% - 64px);
                 overflow-y: auto;
                 display: grid;
                 gap: 0.3em;
@@ -484,6 +461,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
                 background: #f8f0c8;
                 background-clip: padding-box;
                 pointer-events: auto;
+                font-size: 0.85em;
             }
             .ticket-table {
                 padding: 0 0.3em;
@@ -593,14 +571,6 @@ export class RestaurantCompactHudComponent {
     /** The ticket open under the bar, by order id. */
     protected readonly open = signal<number | null>(null);
 
-    /** A narrow screen: the orders under the rest of the bar. The camera asks its canvas the same (`compactBarCssPx`). */
-    protected readonly twoRows = trackMediaQuery(
-        inject(MediaMatcher),
-        inject(DestroyRef),
-        `(max-width: ${COMPACT_BAR.twoRowsUpTo}px)`,
-    );
-    protected readonly barPx = computed(() => (this.twoRows() ? COMPACT_BAR.twoRows : COMPACT_BAR.oneRow));
-
     protected readonly shown = computed(() => this.store.compact() && this.store.feed() !== null);
     protected readonly pausable = computed(() => this.store.feed()?.pausable === true);
     protected readonly clock = computed(() => {
@@ -629,7 +599,7 @@ export class RestaurantCompactHudComponent {
         // The deck's HUD dock sits under the bar while it is up (hud-dock reads the reserve on a phone on its side).
         effect(() => {
             const root = document.documentElement.style;
-            if (this.shown()) root.setProperty('--pmd-hud-top-reserve', `${this.barPx()}px`);
+            if (this.shown()) root.setProperty('--pmd-hud-top-reserve', `${COMPACT_HUD_BAR_PX}px`);
             else root.removeProperty('--pmd-hud-top-reserve');
         });
         inject(DestroyRef).onDestroy(() => document.documentElement.style.removeProperty('--pmd-hud-top-reserve'));
