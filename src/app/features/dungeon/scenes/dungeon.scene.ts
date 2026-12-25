@@ -256,6 +256,7 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
+import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 import {
     tutorialSettlement,
     applyCollapseItemLoss,
@@ -331,7 +332,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
-import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
 import { ownDefeat, participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
 import { isEmptyRepair, planEnemyRosterRepair } from '../../multiplayer/lib/enemy-roster';
@@ -509,6 +510,7 @@ import {
 import type { KecleonSellOffer } from '../ui/dialog/kecleon-counter-dialog/kecleon-counter-dialog.component';
 import {
     TRAP_TEXTURE_LOADS,
+    TrapType,
     trapBandForDl,
     trapBlocksWayOut,
     trapObjectKey,
@@ -549,6 +551,7 @@ import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { pickMissionTile, type MissionTileFloor } from '../lib/missions/mission-tile';
 import { outlawRoom, type OutlawRoom } from '../lib/missions/outlaw-room';
+import { isPitMiniBossId } from '../lib/pit-mini-boss';
 import { missionObjectiveLabel } from '../lib/missions/mission-objective-label';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -1352,6 +1355,9 @@ export class DungeonScene extends BaseScene {
         return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
     }
 
+    /** Built by the first floor one guards — see `pit-mini-boss.ts` (doc 103 §2). */
+    private pitMiniBoss?: PitMiniBoss;
+
     /** Built on first use — see `floorWeather`. */
     private floorWeatherController?: FloorWeather;
 
@@ -1514,6 +1520,53 @@ export class DungeonScene extends BaseScene {
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
+        };
+    }
+
+    /** What the Pit's mini boss borrows: live reads, as `bossFloorHost`. */
+    private static pitMiniBossHost(scene: DungeonScene): PitMiniBossHost {
+        const store = scene.dungeonTurnStore;
+        return {
+            get stage() { return scene; },
+            get pokemonLoader() { return scene.pokemonLoader; },
+            board: () => scene.turnEngine,
+            floor: () => store.floorNumber(),
+            dungeonLevel: () => scene.run.dl(),
+            runSeed: () => scene.run.runSeed(),
+            coatSalt: () => scene.run.coatSalt() ?? 0,
+            crowd: () => bossCrowd(
+                scene.entityGrid?.getAllAllies().filter(ally => !ally.isRemotePeer).length ?? 0,
+                scene.session.isActive() ? scene.session.peers() : null,
+            ),
+            partyRoster: () => (scene.session.isActive() ? scene.floorSync.sharedEnemyRoster() : null),
+            pickTile: () => scene.floorEncounterTile(),
+            running: () => scene.run.isActive() && store.dungeonActive() && store.endReason() === null,
+            alreadyDown: () => scene.bossTaken(),
+            markDown: () => scene.run.noteBossTaken(store.floorNumber()),
+            keepItem: (itemId, qty) => {
+                if (!store.addToInventory(itemId, qty)) return false;
+                // Carried as if the team had arrived with it: the save written
+                // now keeps it, where a floor's own finds wait for the stairs
+                // (`floor-gains.ts`).
+                const arrival = store.floorArrivalItems();
+                if (arrival) store.markFloorArrival({ ...arrival, [itemId]: (arrival[itemId] ?? 0) + qty });
+                scene.pickupSfx.pickedUp(itemId);
+                return true;
+            },
+            oweItem: (id, itemId, qty) => {
+                scene.grants.grant({ id, itemId, qty, source: 'boss' })
+                    .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss-item'));
+            },
+            park: () => {
+                // The row first, whole: the item and the mark in one write.
+                // Then the mark that outlives it, of the floor it fell on: a
+                // party can be a floor further by the time the row is down.
+                const boss = scene.bossMet();
+                scene.quicksaveRun()
+                    .then(() => (boss ? scene.saveService.noteBossTaken(boss, true) : undefined))
+                    .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss'));
+            },
+            say: (key, params) => store.addMessage(key, params),
         };
     }
 
@@ -2379,6 +2432,8 @@ export class DungeonScene extends BaseScene {
             this.settleDoubtedJobs();
             // No-op unless a story encounter is staged on this floor
             this.floorEncounter.poll();
+            // No-op unless a mini boss guards this Pit floor (doc 103 §2)
+            this.pitMiniBoss?.poll();
             // No-op unless a Hiding floor's walk is open (doc 71 §15 item 7)
             this.bossFloor.pollHiding(() => !this.isDungeonInputCaptured() && !!this.player && !this.player.isMidStep);
             // The engine asks these first, as each player phase begins
@@ -4751,6 +4806,14 @@ export class DungeonScene extends BaseScene {
         // made inside the patch even played its exit).
         if (!continuesFloor) {
             await this.maybeArmGraypatch(bossFloor, { x: _playerSpawnX, y: _playerSpawnY });
+            if (superseded()) return;
+        }
+        // The Pit's mini boss by the stairs (doc 103 §2), after the floor's own
+        // foes. A trial's number is never one of its floors, and a room off
+        // the floor's stairs shares the number and not the guard.
+        if (!this.secretRoom && this.run.isMiniBossFloor?.(this.dungeonTurnStore.floorNumber())) {
+            this.pitMiniBoss ??= new PitMiniBoss(DungeonScene.pitMiniBossHost(this));
+            await this.pitMiniBoss.arm(enemyPool.map(entry => entry.name), continuesFloor);
             if (superseded()) return;
         }
 
@@ -9369,7 +9432,8 @@ export class DungeonScene extends BaseScene {
                     BALANCE.trapBandMidDl,
                     BALANCE.trapBandLateDl,
                 ),
-            ),
+                // No way down past a mini boss (doc 103 §2.1)
+            ).filter(trap => trap !== TrapType.Pitfall || !this.run.isMiniBossFloor?.(floorNumber)),
         );
 
         // (Re)generate dungeon data — registry runs scale the floor footprint
@@ -11501,6 +11565,7 @@ export class DungeonScene extends BaseScene {
      */
     private adoptSharedFloor(state: FloorSimState, reason: FloorAdoption): void {
         if (state.shopHostile) void this.turnShopHostile();
+        if (reason === 'cold-join') this.pitMiniBoss?.arrivedLate(state.defeatedEnemies);
         // Completions caught up on, not watched: no question for them.
         for (const missionId of state.completedMissions ?? []) {
             this.partySaysJobDone(missionId, undefined, false);
@@ -12852,7 +12917,7 @@ export class DungeonScene extends BaseScene {
     /**
      * Every kind of foe this floor can hold, each at the highest level it can
      * stand at here: the spawn table, this floor's outlaws, a Kecleon shop's
-     * own, a story mini-boss, and on a boss floor the fight's bodies (with
+     * own, a story mini-boss, the Pit's, and on a boss floor the fight's bodies (with
      * the table only where the boss calls for help). A detour or rest room
      * holds none of them.
      */
@@ -12878,6 +12943,8 @@ export class DungeonScene extends BaseScene {
             foes.push({ species: KECLEON_SPECIES, level: BALANCE.kecleonStats.level });
         }
         if (this.storyFoe) foes.push(this.storyFoe);
+        const miniBoss = this.run.isMiniBossFloor?.(floor) ? this.pitMiniBoss?.foe() : null;
+        if (miniBoss) foes.push(miniBoss);
         return foes;
     }
 
@@ -13717,7 +13784,8 @@ export class DungeonScene extends BaseScene {
     /**
      * The moves of a body the shared roster names, the host's own: it rolled
      * them off this floor's seed and this id. A mission outlaw is no wild:
-     * it is what `spawnOutlaw` staged.
+     * it is what `spawnOutlaw` staged. Nor is the Pit's mini boss, which has
+     * its level-up moves (`pit-mini-boss.ts`).
      */
     private sharedEnemyMoves(
         species: string,
@@ -13725,7 +13793,7 @@ export class DungeonScene extends BaseScene {
         enemyId: string,
         seeded: { movesetSeed: number } | undefined,
     ): Promise<string[]> {
-        return enemyId.startsWith('outlaw-')
+        return enemyId.startsWith('outlaw-') || isPitMiniBossId(enemyId)
             ? getDefaultMoveset(species, level)
             : spawnMovesetFor(species, level, enemyId, seeded);
     }
@@ -13773,15 +13841,16 @@ export class DungeonScene extends BaseScene {
             const outlaw = spawn.enemyId.startsWith('outlaw-');
             const moves = await this.sharedEnemyMoves(spawn.species, spawn.level, spawn.enemyId, seeded);
             const shopEnemy = isKecleonShopEnemy(spawn.enemyId);
+            const miniBossStats = this.pitMiniBoss?.statsFor(spawn.enemyId, spawn.species, spawn.level);
             const stats = shopEnemy
                 ? createKecleonStats()
                 : outlaw
                   ? this.outlawStats(spawn.enemyId, spawn.species, spawn.level)
-                  : createEntityStats(spawn.species, spawn.level);
+                  : (miniBossStats ?? createEntityStats(spawn.species, spawn.level));
             if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
             // Illusion (#6486, part 19): the same guise the host's body wears,
             // off the same seed, id and spawn table (`wildSpawnLook`).
-            if (!shopEnemy && !outlaw) {
+            if (!shopEnemy && !outlaw && !miniBossStats) {
                 const worn = wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId, seeded?.hallucination);
                 if (worn) stats.illusion = worn;
             }
@@ -13833,6 +13902,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (miniBossStats) this.pitMiniBoss?.dress(enemy);
             if (spawn.coatDraw !== undefined) enemy.coatDraw = spawn.coatDraw;
             if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {

@@ -18,7 +18,7 @@ import type { DungeonEntity, EntityAction, EntityStats, EntityStatus, ShownStatS
 import type { GridPosition } from '../../../../shared/types/grid';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
-import { SpeciesNameplate, nameplateIfPlaceholder } from '../badges/species-nameplate';
+import { SpeciesNameplate, nameplateIfPlaceholder, nameplateOver } from '../badges/species-nameplate';
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
 import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
@@ -90,6 +90,8 @@ export class EnemyEntity implements DungeonEntity {
     isPassive = false;
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
     shopPost?: GridPosition;
+    /** A guard with nobody in sight waits instead of wandering (`DungeonEntity.holdsPost`). */
+    holdsPost = false;
     /**
      * Mega forme suffix, set only on a party ally. Only the leader Mega
      * Evolves, but the Mega stays on its member for the expedition (owner,
@@ -882,14 +884,16 @@ export class EnemyEntity implements DungeonEntity {
      * Write the species' name over this body when it is drawn as the
      * placeholder (no sprite on the CDN, owner R7): a boss you cannot
      * recognize by its art is still named. Nothing for a species with its
-     * own sprite. Idempotent; the label goes with the body.
+     * own sprite, unless `always` (a Pit mini boss, doc 103 §7). Idempotent;
+     * the label goes with the body.
      */
-    showNameplate(): void {
+    showNameplate(always = false): void {
         if (this.nameplate && !this.nameplate.isDestroyed) return;
         if (!this.sprite?.scene) return;
         // Illusion (#6486, part 19): a guise is drawn, and named, as the
         // Pokémon it is.
-        this.nameplate = nameplateIfPlaceholder(this.scene, this.sprite, this.stats.illusion?.species ?? this.speciesName);
+        const name = this.stats.illusion?.species ?? this.speciesName;
+        this.nameplate = (always ? nameplateOver : nameplateIfPlaceholder)(this.scene, this.sprite, name);
     }
 
     /**

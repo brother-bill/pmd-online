@@ -325,3 +325,24 @@ describe('EnemyAI — fog sight radius', () => {
         }
     });
 });
+
+describe('EnemyAI: a guard (`holdsPost`, doc 103 §2.1)', () => {
+    const wild = (holdsPost: boolean) => ({
+        id: 'boss-pit-mini-10', speciesName: 'Rattata', pokemonId: '0019', position: { x: 5, y: 5 }, direction: 'down',
+        isPlayer: false, isAlly: false, isBoss: true, holdsPost, moves: ['Tackle'], statuses: [], stats: createEntityStats('Rattata', 13),
+    }) as unknown as DungeonEntity;
+    const emptyFloor = {
+        isWalkable: () => true, isWalkableFor: () => true, canMoveTo: () => true,
+        getEntityAt: () => undefined, getEntitiesById: () => undefined,
+    } as unknown as TurnEngineContext;
+
+    it('stays where it stands with nobody in sight, where any other foe wanders', () => {
+        expect(EnemyAI.decide(wild(true), emptyFloor)).toEqual({ type: 'wait' });
+        expect(EnemyAI.decide(wild(false), emptyFloor).type).toBe('move');
+    });
+
+    it('goes after somebody it saw, as any foe does', () => {
+        const guard = Object.assign(wild(true), { lastKnownPlayerPos: { x: 9, y: 5 }, turnsSinceLastSeen: 1 });
+        expect(EnemyAI.decide(guard, emptyFloor).type).toBe('move');
+    });
+});

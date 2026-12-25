@@ -2520,6 +2520,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
+    const miniBossDown = optional(raw['miniBossDown'], flag);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2531,7 +2532,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2542,6 +2543,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
+    if (miniBossDown === true) payload.miniBossDown = true;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;

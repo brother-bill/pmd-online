@@ -371,7 +371,7 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
  * most. One that is only slow is not: the loader would hand back the same
  * request, and dropping it would throw away a download that may be nearly in.
  */
-async function loadSpawnSprite(
+export async function loadSpawnSprite(
     ask: () => Promise<PokemonSpriteManager | undefined>,
     artBy: number,
 ): Promise<PokemonSpriteManager | undefined> {

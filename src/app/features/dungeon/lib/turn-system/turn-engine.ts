@@ -209,7 +209,7 @@ import { EnemyAI } from './enemy-ai';
 import { shieldedBlast } from './explosion-blast';
 import { EscortFollowTargets } from './escort-follow-target';
 import { alliesFrontToBack } from './ally-order';
-import { entityRef, logLine, toLogLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { entityRef, logLine, toLogLine, type AddMessage, type LogEntityRef, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../../shared/lib/items/indefinite-item';
 import { staysInBag } from '../../../../shared/lib/items/stays-in-bag';
 import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
@@ -859,6 +859,13 @@ export class TurnEngine implements TurnEngineContext {
      * Unset = declined, same inert-extra-staircase fallback as above.
      */
     onSealedStairs?: () => Promise<LeaveAnswer>;
+    /**
+     * Who keeps every staircase of this floor shut, as the log names it (a
+     * Pit mini boss, doc 103 §2.1), or null when nobody does. Asked at each
+     * step onto one, the hidden and the sealed one included, before the
+     * staircase's own question. Unset = never shut.
+     */
+    stairsGuard?: () => LogEntityRef | null;
     /**
      * Is a mission objective staged on THIS floor still unfinished (a
      * client waiting, an outlaw loose, a quest item on the ground)? Read
@@ -7428,10 +7435,12 @@ export class TurnEngine implements TurnEngineContext {
      * floor. A plain mob falls out of this floor entirely; anything with a
      * story job on it — a boss, an outlaw, an escort, an ally — scrambles
      * back out, because dropping one down a hole would silently fail the
-     * mission it belongs to. Returns true when the turn loop must stop.
+     * mission it belongs to. So does the leader while the stairs are shut
+     * (`stairsGuard`): such a floor lays no Pitfall, but a Random Trap can
+     * still turn out to be one. Returns true when the turn loop must stop.
      */
     private applyPitfall(entity: DungeonEntity): boolean {
-        if (entity.isPlayer) {
+        if (entity.isPlayer && !this.stairsGuard?.()) {
             const floor = this.store.floorNumber() + 1;
             EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor });
             return true;
@@ -11309,9 +11318,11 @@ export class TurnEngine implements TurnEngineContext {
      * idle teammate there would otherwise leave the party no way off the
      * floor. From beside, the question and its answer are the same ones;
      * only the leader stays on their own tile. The detours are never offered
-     * from beside: neither is the only way on.
+     * from beside: neither is the only way on. Nothing is offered while the
+     * stairs are shut (`stairsGuard`).
      */
     stairsOffer(): (StairsOffer & { readonly beside: boolean }) | null {
+        if (this.stairsGuard?.()) return null;
         const here = this.playerAdapter.position;
         const under = this.tileHandler.standingStairsOffer(here);
         if (under) return { ...under, beside: false };
@@ -11394,8 +11405,16 @@ export class TurnEngine implements TurnEngineContext {
      * than off the tile handler's result: the item that was on the stairs
      * may be the quest item itself, and a full-bag swap picks it up only
      * after the handler has returned.
+     *
+     * Shut stairs (`stairsGuard`) ask nothing: the log says who has to fall
+     * first, and the step is spent.
      */
     private async resolveStairsStep(offer: StairsOffer): Promise<boolean> {
+        const guard = this.stairsGuard?.();
+        if (guard) {
+            this.addMessage('dungeon.log.stairs.shut', { name: guard });
+            return false;
+        }
         switch (offer.kind) {
             case 'hidden':
                 return this.offerHiddenStairs();

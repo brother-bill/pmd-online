@@ -1498,6 +1498,38 @@ export const BALANCE = {
         roomHeight: 7,
     },
     /**
+     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an
+     * ordinary floor with one more Pokémon on it, by the stairs, which stay
+     * shut until it falls.
+     *
+     * - `enabled`: the launch switch, off until the operator turns it on. Off,
+     *   every Pit floor is built as if there were none, and the rest floors
+     *   (`pitRest`) stand where they always did.
+     * - `intervalFloors`: every floor that is a multiple of this, except the
+     *   trials (`isPitBossFloor`) and with no deepest one.
+     * - `levelBonus`: its levels over the floor's wild Pokémon
+     *   (`pitMiniBossLevel`), never past `MAX_LEVEL`.
+     * - `hpMultiplier` / `hpPerExtraMember`: its HP against one player alone,
+     *   and what each partner or teammate more adds (`pitMiniBossHpScale`):
+     *   half of a trial's `bossHpMultiplier` and a third of its
+     *   `bossHpPerExtraMember`.
+     * - `strongest`: it is one of this many of the floor's strongest wild
+     *   Pokémon (`pitMiniBossSpecies`).
+     *
+     * The HP is the strongest that left a packed team as deep as before, with
+     * an item for every one beaten (doc 103 §3). `PIT_SIM_MINI=1 pnpm sim:pit`
+     * plays the same teams and seeds with and without them: run it again
+     * before changing a number here.
+     */
+    pitMiniBoss: {
+        enabled: false as boolean,
+        intervalFloors: 10,
+        levelBonus: 3,
+        hpMultiplier: 1.5,
+        hpPerExtraMember: 0.5,
+        strongest: 3,
+    },
+    /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
      * `scale`, and the share slides linearly from there to

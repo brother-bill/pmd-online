@@ -766,6 +766,12 @@ export interface DungeonEntity {
      */
     shopPost?: GridPosition;
     /**
+     * It guards the tile it stands on (a Pit mini boss by the stairs, doc 103
+     * §2.1): with nobody in sight and nobody to remember it waits, where any
+     * other wild Pokémon wanders. It still fights and chases as they do.
+     */
+    holdsPost?: boolean;
+    /**
      * Decoy (Substitute / PMD's Decoy Maker, doc 30 §1.1): a bait body on
      * the caster's side that foes aggro onto instead of the real target.
      * It stands on the grid and it can be hit, and that is ALL it is — it
