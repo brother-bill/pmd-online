@@ -71,7 +71,9 @@ import {
     rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
-import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
+import { rescueFromGuildmate, rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
+import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
@@ -175,6 +177,8 @@ interface BoardRow {
      * claimed: rescue points only" here (parent #6019). '' for none.
      */
     rewardNote?: string;
+    /** "Your guildmate" on an SOS a member of the player's own guild posted (doc 102 §4 idea 4), before the detail. */
+    guildmate?: string;
     /**
      * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
      * Pokémon who asks to join (`board-recruit.ts`): the "???" shown, and
@@ -295,6 +299,7 @@ interface BoardRow {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        GuildEmblemComponent,
         ItemIconComponent,
         LibGameButtonDirective,
         PmdDialogFrameComponent,
@@ -375,9 +380,18 @@ interface BoardRow {
                     [ariaLabel]="listLabel()">
                     @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
                     <li class="mission" [appPmdCursorRow]="slot">
+                        <!-- A guildmate's SOS (doc 102 §4 idea 4) carries
+                             the guild's emblem. It is decoration: the words
+                             beside it, and the button's name, say it. -->
+                        @if (row.guildmate && guildEmblem(); as emblem) {
+                        <app-guild-emblem class="guild-emblem" [emblem]="emblem" />
+                        }
                         <span class="lines">
                             <span class="mission-title" appAutoScrollLine>{{ row.title }}</span>
                             <span class="mission-detail" appAutoScrollLine>
+                                @if (row.guildmate) {
+                                <span class="guildmate">{{ row.guildmate }}</span> ·
+                                }
                                 {{ row.detail }}
                                 <!-- The item a posting pays is rolled per posting
                                      (board-rewards.ts) — it is half of what makes
@@ -854,6 +868,16 @@ interface BoardRow {
                 color: var(--pmd-gold-bright);
             }
 
+            /* As tall as the row's two lines (12 + 10) and no taller, so a
+               guildmate's row is the height of every other row. */
+            .guild-emblem {
+                font-size: calc(22px * var(--ui-font-scale, 1));
+            }
+
+            .guildmate {
+                color: var(--pmd-gold-bright);
+            }
+
             /* Exactly the line's own height, so a row with a picture is as
                tall as one without and the measured window stays true. */
             .item-art {
@@ -1025,6 +1049,9 @@ export class BulletinBoardDialogComponent {
     private readonly online = inject(ONLINE_FEATURES);
     protected readonly rescueJobs = signal<RescueJob[]>([]);
     protected readonly mineJobs = signal<RescueJob[]>([]);
+    private readonly guilds = inject(GuildRollService);
+    /** The player's own guild's emblem, for a guildmate's SOS; null until it is known. */
+    protected readonly guildEmblem = computed(() => this.guilds.myGuild()?.emblem ?? null);
     private readonly destroyRef = inject(DestroyRef);
     private readonly closed = signal(false);
     protected readonly now = signal(this.serverClock.now().getTime());
@@ -1181,6 +1208,9 @@ export class BulletinBoardDialogComponent {
      * count still in the detail. The Claim button's name replaces the row
      * text for a screen reader, so it carries the same count and note, each
      * case one whole sentence of its own. Accepting never depends on it.
+     *
+     * A guildmate's SOS (doc 102 §4 idea 4) says "Your guildmate" before the
+     * detail and before the button's name. It pays what any other SOS pays.
      */
     private rescueJobRow(job: RescueJob): BoardRow {
         const pointsOnly = rescueRewardClaimed(job);
@@ -1191,6 +1221,8 @@ export class BulletinBoardDialogComponent {
             : pointsOnly
                 ? (one ? 'story.board.aria.claim-rescue-points-only-on-the-way-one' : 'story.board.aria.claim-rescue-points-only-on-the-way-many')
                 : (one ? 'story.board.aria.claim-rescue-in-time-one' : 'story.board.aria.claim-rescue-in-time-many');
+        const guildmate = rescueFromGuildmate(job);
+        const claimName = this.t(ariaKey, { team: job.teamName, count });
         const onTheWay = count === 0 ? ''
             : ` · ${this.t(one ? 'story.board.rescue-job.on-the-way-one' : 'story.board.rescue-job.on-the-way-many', { count })}`;
         return {
@@ -1205,7 +1237,8 @@ export class BulletinBoardDialogComponent {
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
                 : count > 0 ? this.t('story.board.rescue-job.set-out-in-time') : '',
             action: this.t('story.board.action.claim'),
-            actionAria: this.t(ariaKey, { team: job.teamName, count }),
+            guildmate: guildmate ? this.t('story.board.rescue-job.guildmate') : '',
+            actionAria: guildmate ? this.t('story.board.aria.claim-rescue-guildmate', { claim: claimName }) : claimName,
             claim: true,
             disabled: false,
             run: () => this.claimRescue(job),
@@ -1555,7 +1588,8 @@ export class BulletinBoardDialogComponent {
                         disabled: false,
                         run: () => this.withdrawSos(job),
                     }, ...(job.status === 'claimed' ? [this.releaseRow(job)] : [])]);
-                // The reward still there first, then an offer, then the
+                // A guildmate's SOS first (doc 102 §4 idea 4), then the
+                // reward still there, then an offer, then the
                 // shallower floor, then the soonest to close
                 // (`sortRescueJobs`), each row saying its time left. A shared
                 // SOS a first rescue already paid out says so, with no offer
@@ -2152,6 +2186,9 @@ export class BulletinBoardDialogComponent {
         this.rescueJobs.set(
             jobs.filter(j => !myJobIds.has(j.id) && this.progress.isUnlocked(j.dungeonId)),
         );
+        // The emblem those rows wear is the player's own guild's. Asked for
+        // only when a row needs it; without an answer the words stand alone.
+        if (this.guilds.myGuild() === null && this.rescueJobs().some(rescueFromGuildmate)) void this.guilds.loadMine();
     }
 
     /** One shared notice for every job type blocked by a parked expedition. */
