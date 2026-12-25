@@ -86,7 +86,16 @@ open. Every panel button can be tapped directly.
 
 *Built 2026-12-24, for a phone held sideways: R, the face buttons, START and
 the ! beside it (it covered the scoreboard too) are hidden from the start panel
-until you leave. The stick and L stay.*
+until you leave.*
+
+*Built 2026-12-24, the rest of it: the stick (or the D-pad) and L are hidden
+with them. They covered the left end of the scoreboard, and the title and the
+first fighter in "Take control", where a tap on the fighter pressed the stick.
+The hidden stick takes no touch either: it used to keep every tap on the left of
+the arena, so tapping a fighter and then a tile, before a bout, did nothing. The
+picker has the whole width. Upright phones and tablets keep their buttons.*
+
+![The picker, the placement and taking control at 844 × 390, before and after](previews/colosseum-polish/15-sideways-stick-844x390.png)
 
 ### 3. Winning the whole run looks like winning bout 1 (medium)
 
@@ -179,7 +188,9 @@ quietly again.
 again, and the reference player now wins 70, 63, 61, 60, 57 and 47% of bouts
 1 to 6. One money target of the check still failed (`restart2` loses Poké),
 because of the 100 Poké fee, not the levels. The owner dropped that target the
-same day, and the check passes.
+same day, and the check passes. The levels were tuned again on 2026-12-24,
+for the chosen move ranges (§9.8), for room moves that reach the whole pit
+(§9.9) and for 2-tile moves passing teammates (§9.10).
 
 **Guard built 2026-12-24** (`retune-guard`): a unit test now fails when the
 opponent file changes and the check has not been run on it
@@ -226,8 +237,8 @@ over Confirm. Move focus to Confirm once a Pokémon is picked.
 
 *Built 2026-12-24: the choices stand three to a row, the next opponent and your
 army share a column beside them, and what does not fit scrolls beside a
-scrollbar, with Confirm always on screen. On a phone held sideways the picker
-stands right of the stick and L, and on the narrower ones the opponent and the
+scrollbar, with Confirm always on screen. On a tablet held sideways the picker
+stands right of the stick and L, and on a narrow screen the opponent and the
 army go under the choices. A pick moves focus to Confirm, and the key or button
 that picked has to be let go before it can confirm. One brought from your own
 roster (doc 64 §15.9) is one more card in the grid and keeps the focus on itself.
@@ -279,7 +290,21 @@ the manual: 1,416 words, about seven screens, inside the wiki.
 **Fix:** on each card, add a short line such as "Strong against Vigoroth" or
 "Weak to Vigoroth", in words and not as odds. Before a bout, show both teams side
 by side as faces and types, with moves on demand. Open the manual on a half-page
-summary. *Built 2026-12-24: the manual's summary.*
+summary. *Built 2026-12-24: the manual's summary, and both teams side by side:
+your army on the left, the opponent on the right, one row a Pokémon, and a press
+opens its moves, one Pokémon at a time. The Final's six against six is 773 px
+long at 1920 × 1080, in the same 863 px. On an upright phone the teams stack.*
+
+![The Final's panel with both teams side by side](previews/colosseum-polish/11-both-teams.jpg)
+
+*Also built 2026-12-24: the line on each choice. It reads types and moves only, names two foes at most (the most super effective
+first), and leaves out attacks whose damage reads no type, such as Night Shade.*
+
+![The picker at 1280 x 720: Dugtrio's card says Strong against Nosepass and Weak to Corphish](previews/colosseum-polish/11-matchup-words-1280x720.jpg)
+
+![The same picker on a phone held sideways, 844 x 390](previews/colosseum-polish/11-matchup-words-844x390.jpg)
+
+![The same picker on a phone held upright, 390 x 844](previews/colosseum-polish/11-matchup-words-390x844.jpg)
 
 ### 12. Scoreboard and header words that mislead (small)
 

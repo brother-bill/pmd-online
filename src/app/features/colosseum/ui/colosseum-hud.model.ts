@@ -11,42 +11,73 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { portraitOf, portraitSubjectKey, type PortraitSubject } from '../../../shared/lib/portraits/species-portrait';
+import { cardDexName, cardTypes } from './army-picker/colosseum-army-picker.model';
 
 /**
  * What the Colosseum overlay shows, derived (doc 64 v2): the scouting
- * groups, the kit's lines and the strength readout. Pure, so the copy the
+ * rows, the kit's lines and the strength readout. Pure, so the copy the
  * player reads is tested.
  */
 
-export interface ScoutGroup {
+/** One row of the scouting report: a fighter, or the ones that look the same. */
+export interface ScoutRow {
+    /** Unique in its side: whose face it is. */
+    key: string;
     species: string;
+    /** How many fighters the row stands for; the panel says it only from 2 up. */
     count: number;
     /** "12" or "12–15". */
     levels: string;
     moves: string[];
-    /** The species' types, as the dex names them ("Water", "Flying"). */
+    /** The types as the dex names them ("Water", "Flying"), a mega's forme's own. */
     types: string[];
+    /** Its own face: the coat, the mega forme, and an own Pokémon's looks. */
+    portrait: PortraitSubject;
+    shiny: boolean;
+    /** The mega forme's suffix ("Mega-X"). */
+    mega?: string;
 }
 
-/** A side grouped by species, biggest group first (§1.2: "Rattata ×9"). */
-export function scoutSide(fighters: readonly ColosseumFighterSpec[]): ScoutGroup[] {
-    const groups = new Map<string, { count: number; lo: number; hi: number; moves: Set<string> }>();
+/**
+ * A side as the scouting report lists it, most copies first: one row a
+ * Pokémon, and copies share a row only when their faces are the same, so a
+ * shiny is never hidden behind its plain double.
+ */
+export function scoutSide(fighters: readonly ColosseumFighterSpec[]): ScoutRow[] {
+    const rows = new Map<string, { first: ColosseumFighterSpec; portrait: PortraitSubject; all: ColosseumFighterSpec[] }>();
     for (const f of fighters) {
-        const g = groups.get(f.species) ?? { count: 0, lo: f.level, hi: f.level, moves: new Set<string>() };
-        g.count++;
-        g.lo = Math.min(g.lo, f.level);
-        g.hi = Math.max(g.hi, f.level);
-        f.moves.forEach(m => g.moves.add(m));
-        groups.set(f.species, g);
+        const portrait = portraitOf({ ...f.looks, species: cardDexName(f), shiny: f.shiny });
+        const key = portraitSubjectKey(portrait);
+        const row = rows.get(key);
+        if (row) row.all.push(f);
+        else rows.set(key, { first: f, portrait, all: [f] });
     }
-    return [...groups]
-        .map(([species, g]) => ({
-            species,
-            count: g.count,
-            levels: g.lo === g.hi ? `${g.lo}` : `${g.lo}–${g.hi}`,
-            moves: [...g.moves],
-            types: [...(getPMDSpecies(species)?.types ?? [])],
-        }))
+    return [...rows]
+        .map(([key, { first, portrait, all }]) => {
+            const lo = Math.min(...all.map(f => f.level));
+            const hi = Math.max(...all.map(f => f.level));
+            return {
+                key,
+                species: first.species,
+                count: all.length,
+                levels: lo === hi ? `${lo}` : `${lo}–${hi}`,
+                moves: [...new Set(all.flatMap(f => f.moves))],
+                types: [...cardTypes(first)],
+                portrait,
+                shiny: !!first.shiny,
+                ...(first.mega ? { mega: first.mega } : {}),
+            };
+        })
+        .sort((a, b) => b.count - a.count || a.species.localeCompare(b.species));
+}
+
+/** A side's head count by species, biggest first: who a kit piece reaches, whatever coat they wear. */
+function speciesGroups(fighters: readonly ColosseumFighterSpec[]): { species: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const f of fighters) counts.set(f.species, (counts.get(f.species) ?? 0) + 1);
+    return [...counts]
+        .map(([species, count]) => ({ species, count }))
         .sort((a, b) => b.count - a.count || a.species.localeCompare(b.species));
 }
 
@@ -267,7 +298,7 @@ export function affixReach(affix: KitAffix, matchup: ColosseumMatchup, side: Col
     const C = BALANCE.colosseum;
     const fighters = matchup[side];
     const other = matchup[side === 'red' ? 'blue' : 'red'];
-    const groups = scoutSide(fighters).map(g => ({ species: g.species, count: g.count }));
+    const groups = speciesGroups(fighters);
     const everyone = (): AffixReach => ({ applies: true, groups, count: fighters.length });
     const nobody = (): AffixReach => ({ applies: false, groups: [], count: 0 });
     switch (affix.kind) {

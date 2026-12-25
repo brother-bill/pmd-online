@@ -247,6 +247,15 @@ describe('SetOutDetailComponent', () => {
             expect(title.querySelector('.disclosure-count')!.textContent).toBe('(2)');
         });
 
+        it('the kind of place is one open line right over Materials, left out where there is none', () => {
+            render({ ...everything(), placeKind: 'Kind of place: ice' });
+            const line = host().querySelector('[data-set-out-place-kind]')!;
+            expect(line.textContent).toBe('Kind of place: ice');
+            expect(line.nextElementSibling!.getAttribute('data-set-out-section')).toBe('materials');
+            render({ placeKind: '' });
+            expect(host().querySelector('[data-set-out-place-kind]')).toBeNull();
+        });
+
         it('Local wildlife and Rules are named by their headings', () => {
             render(everything());
             expect(header('wildlife').textContent!.trim()).toBe('Local wildlife');

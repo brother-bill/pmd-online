@@ -112,6 +112,15 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
                 white-space: nowrap;
             }
 
+            /* As the vitals beside it: a long line ("Hearty meal: 2 floors")
+               takes a second row before it takes the map's room. */
+            :host-context(.top-narrow) .pill {
+                flex-wrap: wrap;
+                justify-content: center;
+                row-gap: 0;
+                border-radius: chrome.$radius;
+            }
+
             .dot {
                 color: var(--dhud-text-dim);
             }
