@@ -360,7 +360,7 @@
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -7563,7 +7563,8 @@
                     "title": "¡{{species}} quiere unirse a vuestro equipo!",
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
-                }
+                },
+                "pit-shout": "¡NO PASARÁS!"
             },
             "request-leave": {
                 "title": "¿Salir de la mazmorra?",
@@ -20813,7 +20814,8 @@
                         "3": "{{name}}: ¡Kekeke! Apuntad ese, ha sido precioso.",
                         "4": "{{name}}: ¡Las peleas limpias son para equipos sin nada que robar!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",

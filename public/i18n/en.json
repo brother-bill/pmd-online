@@ -362,7 +362,7 @@
                 "items": "Items are real: your bag goes in and comes out like any other run.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
-                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs."
+                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -9412,7 +9412,8 @@
                     "title": "{{species}} wants to join your team!",
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
-                }
+                },
+                "pit-shout": "YOU SHALL NOT PASS!"
             },
             "request-leave": {
                 "title": "Leave the dungeon?",
@@ -21380,7 +21381,8 @@
                         "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
                         "4": "{{name}}: Fair fights are for teams with nothing to steal!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",
