@@ -449,6 +449,8 @@ describe('StatusEngine', () => {
                 'mirrorCoat',
                 'metalBurst',
                 'shellTrap',
+                'vitalThrow',
+                'enraged',
                 // Dungeon moves 1/2: every one is cast on the user or its
                 // team, so every one is a boon a tile leaves standing.
                 'enduring',

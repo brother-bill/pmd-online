@@ -4459,6 +4459,11 @@ export const BALANCE = {
      */
     flingRangeTiles: 10,
     flingDamage: 10,
+    /**
+     * Vital Throw with nobody to throw its attacker at: how far from a holder
+     * in a corridor the attacker may land. In a room it is `flingRangeTiles`.
+     */
+    vitalThrowCorridorTiles: 2,
 
     // ─── Utility states (status-engine, doc 30 §1.1 G4b) ───
     /**
@@ -7259,13 +7264,13 @@ export const BALANCE = {
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
          * army's win share falls at every bout from the opener to the Final:
-         * 67, 67, 65, 60, 53 and 45% of the bouts `steady` plays, over 8,000
-         * runs (doc 64 v2 §9.11, re-tuned 2026-12-25 on the bank rebuilt for
-         * multi-hit moves; §9.10 had +1 at bout 2). Uneven
-         * because the bank's rows are:
+         * 70, 69, 63, 58, 54 and 43% of the bouts `steady` plays, over 8,000
+         * runs (doc 64 v2 §9.12, re-tuned 2026-12-25 on the bank rebuilt for
+         * the moves with a condition; §9.11 had +14 at bout 5 and +6 at the
+         * Final). Uneven because the bank's rows are:
          * bout 5's are hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [1, 0, 3, 5, 14, 6],
+        opponentLevelGap: [1, 0, 3, 5, 12, 5],
         /**
          * The opponents those levels were last checked on: the sim's
          * fingerprint and a hash of the bank file. Never edit it by hand:
@@ -7273,7 +7278,7 @@ export const BALANCE = {
          * target passes, and `colosseum-levels-checked.spec.ts` fails while
          * it names other opponents than the shipped ones (doc 64 §13.2).
          */
-        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: 'ddc181b6' },
+        opponentLevelGapCheckedOn: { simVersion: 'ff55c1c2', bank: '70d3a812' },
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

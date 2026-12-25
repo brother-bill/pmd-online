@@ -49,6 +49,7 @@ import {
     chebyshev,
     deltaToDir,
     dirToDelta,
+    isAdjacent,
     DIRECTION_OFFSETS,
     manhattan,
     ROW_MAJOR_OFFSETS,
@@ -65,6 +66,7 @@ import {
     swapsPastShopkeeper,
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
+import { noteMoveUsed } from './move-conditions';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -78,6 +80,7 @@ import {
     hasStatus,
     countsAsAsleep,
     isAsleep,
+    SLEEP_STATUSES,
     sleepsUntilRoused,
     isBlinded,
     hasDropeye,
@@ -98,6 +101,7 @@ import {
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import type { ShinyCoat } from '../../../../shared/lib/recruit-ask/recruit-ask';
 import {
+    answersAsleep,
     battleFormeDisplayName,
     isBattleFormeOf,
     DEFAULT_PMD_STAT_STAGES,
@@ -550,6 +554,14 @@ interface ExclusiveSeen {
     readonly party: string;
     /** This client's own bodies, then the teammates' mirrors. */
     readonly team: readonly ExclusiveSeenBody[];
+}
+
+/** One strike out of its user's own turn, waiting for the strike that set it off to resolve (`answerTraps`). */
+interface OutOfTurnAnswer {
+    readonly holder: DungeonEntity;
+    readonly moveName: string;
+    /** A sleeper's Snore: the foe that struck it. Absent for a sprung trap. */
+    readonly asleepAt?: DungeonEntity;
 }
 
 export class TurnEngine implements TurnEngineContext {
@@ -1176,11 +1188,12 @@ export class TurnEngine implements TurnEngineContext {
     private readonly dancedThisTurn = new Set<string>();
 
     /**
-     * Shell Trap (doc 83 §3.15): the traps the strike being played has
-     * sprung, each holder with the move that laid its trap, in the order
-     * they went off (`springTrap`, `answerTraps`).
+     * The strikes the strike being played has set off, in that order: the
+     * Shell Traps it sprang (doc 83 §3.15, `springTrap`) and the sleepers
+     * that may answer it with Snore (§3.18, `answerAsleep`). `answerTraps`
+     * plays them.
      */
-    private readonly sprungTraps: { holder: DungeonEntity; moveName: string }[] = [];
+    private readonly sprungTraps: OutOfTurnAnswer[] = [];
 
     /**
      * Core Enforcer (doc 83 §3.11): the bodies that have used a move or the
@@ -3822,6 +3835,7 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAdapter.stats.hp -= damage;
             this.addMessage('dungeon.log.belly.starving', { amount: damage });
             this.restorePpFromDamage(this.playerAdapter);
+            CombatResolver.enrageUnreported(this.playerAdapter, this);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3851,6 +3865,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, this.playerAdapter.stats.hp),
             });
             this.restorePpFromDamage(this.playerAdapter);
+            CombatResolver.enrageUnreported(this.playerAdapter, this);
 
             if (this.playerAdapter.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
@@ -3949,6 +3964,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, leader.stats.hp),
             });
             this.restorePpFromDamage(leader);
+            CombatResolver.enrageUnreported(leader, this);
             if (leader.stats.hp <= 0) {
                 if (!(await this.handlePlayerDown())) return false;
             }
@@ -3971,6 +3987,7 @@ export class TurnEngine implements TurnEngineContext {
                 remainingHp: Math.max(0, ally.stats.hp),
             });
             this.restorePpFromDamage(ally);
+            CombatResolver.enrageUnreported(ally, this);
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
                 this.addMessage('dungeon.log.weather.fainted', { name: who(ally), weather: label });
@@ -4024,6 +4041,7 @@ export class TurnEngine implements TurnEngineContext {
                     remainingHp: Math.max(0, ally.stats.hp),
                 });
                 this.restorePpFromDamage(ally);
+                CombatResolver.enrageUnreported(ally, this);
             }
             // Cud Chew, on the same personal clock as the statuses.
             if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
@@ -4094,6 +4112,7 @@ export class TurnEngine implements TurnEngineContext {
                 }
                 if (enemyTick.damage > 0) {
                     enemy.stats.hp -= enemyTick.damage;
+                    CombatResolver.enrageUnreported(enemy, this);
                     if (enemy.stats.hp <= 0) {
                         await this.faintOnFloorClock(
                             enemy,
@@ -4136,6 +4155,7 @@ export class TurnEngine implements TurnEngineContext {
             for (const enemy of [...this.enemies]) {
                 if (!chipImmune(enemy, weatherTick) && enemy.stats.hp > 0) {
                     enemy.stats.hp -= chip;
+                    CombatResolver.enrageUnreported(enemy, this);
                     if (enemy.stats.hp <= 0) {
                         await this.faintOnFloorClock(
                             enemy,
@@ -5065,6 +5085,12 @@ export class TurnEngine implements TurnEngineContext {
             deferred,
             ...(struggle ? { struggle } : {}),
         });
+        // Last Resort's record, ours as `lastMoveUsed` is, every link of the
+        // chain we paid for. After the sheet, which tells the host what was
+        // used BEFORE this strike: the host adds each link as it casts it.
+        if (moveName && !struggle) {
+            for (const link of new Set([moveName, ...this.linkedChainFor(playerAction)])) noteMoveUsed(adapter, link);
+        }
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
@@ -5595,6 +5621,7 @@ export class TurnEngine implements TurnEngineContext {
             remainingHp: Math.max(0, target.stats.hp),
         });
         this.restorePpFromDamage(target);
+        CombatResolver.enrageUnreported(target, this);
 
         // A KO here is a combat blow's KO: the leader's seed first, then the
         // faint line and report, and the caller runs the defeat pipeline
@@ -6052,6 +6079,31 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * TurnEngineContext: `attacker` just hurt `sleeper` (Snore, doc 83
+     * §3.18). Noted only: whether it answers is asked once the strike has
+     * resolved (`answerTraps`), because the hit may still wake it. Never on a
+     * party floor, for `trapsSpring`'s reason, and once a strike however many
+     * times it was hit.
+     */
+    answerAsleep(sleeper: DungeonEntity, attacker: DungeonEntity): void {
+        if (!this.trapsSpring() || !isAsleep(sleeper)) return;
+        const moveName = sleeper.moves.find(name => answersAsleep(name));
+        if (!moveName || this.sprungTraps.some(answer => answer.holder === sleeper && answer.asleepAt)) return;
+        this.sprungTraps.push({ holder: sleeper, moveName, asleepAt: attacker });
+    }
+
+    /**
+     * Can `sleeper` answer `foe` with `moveName` now? Still asleep, the foe
+     * still standing beside it, nothing but the sleep taking its turn, and the
+     * move usable (`canEntityUseMove`: its PP, its locks, and a partner's
+     * switched-off moves, which EoS asks too).
+     */
+    private answersInItsSleep(sleeper: DungeonEntity, foe: DungeonEntity, moveName: string): boolean {
+        if (!isAsleep(sleeper) || foe.stats.hp <= 0 || !isAdjacent(sleeper.position, foe.position)) return false;
+        return !losesTurnOutright(sleeper, SLEEP_STATUSES) && this.canEntityUseMove(sleeper.id, moveName);
+    }
+
+    /**
      * Shell Trap (doc 83 §3.15): each sprung trap's holder uses the move that
      * laid it, out of its own turn: a strike through the damage calc, at
      * every foe around it (the move's own `around-1`), with the same flashes,
@@ -6062,17 +6114,34 @@ export class TurnEngine implements TurnEngineContext {
      * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not,
      * nor does an ally whose blast would hit a calm shopkeeper
      * (`sparesShopkeeper`). Reads no RNG of its own.
+     *
+     * A sleeper's Snore goes the same way (doc 83 §3.18, `answerAsleep`):
+     * asleep, it turns on the foe that struck it and strikes, and stays
+     * asleep. No cast paid for that one, so it pays its own PP.
      */
     private async answerTraps(): Promise<void> {
         while (this.sprungTraps.length > 0) {
-            const { holder, moveName } = this.sprungTraps.shift()!;
+            const { holder, moveName, asleepAt } = this.sprungTraps.shift()!;
             if (!this.running || this.playerAdapter.stats.hp <= 0) {
                 this.sprungTraps.length = 0;
                 return;
             }
-            if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
-            const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            if (holder.stats.hp <= 0) continue;
+            if (asleepAt ? !this.answersInItsSleep(holder, asleepAt, moveName) : losesTurnOutright(holder)) continue;
+            const direction = asleepAt
+                ? deltaToDir(asleepAt.position.x - holder.position.x, asleepAt.position.y - holder.position.y)
+                : holder.direction;
+            const blast: EntityAction = {
+                type: 'attack',
+                moveName,
+                direction,
+                ...(asleepAt ? { asleep: true } : { sprungTrap: true }),
+            };
             if (this.sparesShopkeeper(holder, blast)) continue;
+            if (asleepAt) {
+                holder.direction = direction;
+                this.payEntityMovePp(holder, blast);
+            }
             const animDone = holder.executeAction(blast, this);
             const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
             if (hitDelay > 0) await this.delayMs(hitDelay);
@@ -7305,6 +7374,7 @@ export class TurnEngine implements TurnEngineContext {
             ...(hiddenTrap ? { hiddenTrap } : {}),
         });
         this.restorePpFromDamage(target);
+        CombatResolver.enrageUnreported(target, this);
         await target.playDamageFlash?.();
         if (target.stats.hp > 0) return false;
 
@@ -8758,6 +8828,7 @@ export class TurnEngine implements TurnEngineContext {
                 ...(opts.hiddenTrap ? { hiddenTrap: true } : {}),
             });
             this.restorePpFromDamage(e);
+            CombatResolver.enrageUnreported(e, this);
             // An enemy the blast felled faints through `defeatEntity`'s blast
             // settle with no killer, which reports nothing: the defeat goes
             // out here, so a party removes it through the ordered
@@ -9374,6 +9445,7 @@ export class TurnEngine implements TurnEngineContext {
                     source: who(holder),
                     ability: abilityNamed(holder, 'sleepAura'),
                 });
+                CombatResolver.enrageUnreported(victim, this);
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
                     entityId: victim.id,
                     damage: aura.damage,
@@ -9991,6 +10063,8 @@ export class TurnEngine implements TurnEngineContext {
         // No move named is the regular attack: the host's wild draw swings it
         // (`EnemyAI.eosMoveDraw`), and it is never the enemy's first move.
         const resolvedMove = moveName ?? REGULAR_ATTACK_MOVE;
+        // Kept here too, so a teammate promoted to host knows what it has cast.
+        if (moveName) noteMoveUsed(enemy, moveName);
         let results: CombatResult[];
         let landed: Promise<void> | undefined;
         if (hits !== undefined) {
@@ -10812,6 +10886,7 @@ export class TurnEngine implements TurnEngineContext {
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
         stats.hitsTaken = undefined;
+        stats.movesUsed = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;

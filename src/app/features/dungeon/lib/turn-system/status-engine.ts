@@ -2,7 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
 import { heldBonuses } from './held-item-gate';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
-import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
+import { ENRAGED_RULE, REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
@@ -885,6 +885,37 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         expireMsg: msg('dungeon.log.status.shellTrap.expired'),
     },
 
+    // Vital Throw (doc 83 §3.15, EoS): a physical hit from a foe next to the
+    // holder sends that foe flying (`CombatResolver.hurlAttacker`). It stays
+    // up for its whole length, however many it throws.
+    vitalThrow: {
+        label: 'Vital Throw',
+        glyph: '🤼',
+        icon: 'Sword_Brown.None',
+        major: false,
+        beneficial: true,
+        duration: [...REACTIVE_STATE_RULES.vitalThrow.turns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.vitalThrow.applied'),
+        expireMsg: msg('dungeon.log.status.vitalThrow.expired'),
+    },
+    // Enraged (Rage, doc 83 §3.15, EoS): whatever hurts the holder raises
+    // its Attack a stage (`CombatResolver.enrage`). Its own doing, so it is
+    // beneficial like the reactive states above.
+    enraged: {
+        label: 'Enraged',
+        glyph: '💢',
+        icon: 'Sword_Pink.None',
+        major: false,
+        beneficial: true,
+        duration: [...ENRAGED_RULE.turns],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.enraged.applied'),
+        expireMsg: msg('dungeon.log.status.enraged.expired'),
+    },
+
     // ─── The self and team states (dungeon moves 1/2) ───
     // Each is the EoS status its move gives, cast on the user or its team,
     // so every one is beneficial: a Wonder Tile, Hydration and Natural Cure
@@ -1434,6 +1465,8 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     mirrorCoat: FREE,
     metalBurst: FREE,
     shellTrap: FREE,
+    vitalThrow: FREE,
+    enraged: FREE,
     enduring: FREE,
     focusEnergy: FREE,
     aquaRing: FREE,
@@ -1487,10 +1520,12 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
  * freeze, petrified, a nap, a cringe, a recharge, Paused …)? The coin-flip
  * states (paralysis, infatuation) are not read: asking them would draw.
  * Nothing is spent. Dancer reads it, so a body that could not act does not
- * dance (`TurnEngine.answerDance`).
+ * dance (`TurnEngine.answerDance`). `besides` leaves some states out of the
+ * question: a Snore asks what else than its sleep holds the user.
  */
-export function losesTurnOutright(entity: DungeonEntity): boolean {
+export function losesTurnOutright(entity: DungeonEntity, besides: readonly StatusType[] = []): boolean {
     return getStatuses(entity).some(status => {
+        if (besides.includes(status.type)) return false;
         const turn = STATUS_ACTIONS[status.type]?.turn;
         return turn === 'lost' || turn === 'lostOnce';
     });

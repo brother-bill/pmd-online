@@ -729,6 +729,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     const stockpile = optional(raw['stockpile'], stockpileCount);
     const lastMoveFailed = optional(raw['lastMoveFailed'], flag);
     const hitsTaken = optional(raw['hitsTaken'], hitsTakenCount);
+    const movesUsed = optional(raw['movesUsed'], v => list(v, MAX_MOVES, entry => id(entry)));
     const statsRose = optional(raw['statsRose'], flag);
     const pp = optional(raw['pp'], v =>
         list(v, MAX_MOVES, entry => {
@@ -740,7 +741,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     );
     const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
-    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(statsRose) || bad(pp)) return null;
+    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(movesUsed) || bad(statsRose) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -779,6 +780,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
     if (hitsTaken) sheet.hitsTaken = hitsTaken;
+    if (movesUsed && movesUsed.length > 0) sheet.movesUsed = movesUsed;
     if (statsRose === true) sheet.statsRose = true;
     if (pp !== undefined) sheet.pp = pp;
     if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
