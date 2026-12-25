@@ -250,7 +250,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
 
     function arrival(
         rows: PmdMissionDoc[],
-        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number } = {},
+        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number; recordMissedClaims?: () => Promise<void> } = {},
     ) {
         const order: string[] = [];
         const pending: Pending[] = [];
@@ -303,6 +303,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                     provide: StoryQuestService,
                     useValue: {
                         recordClaim: async () => {},
+                        recordMissedClaims: options.recordMissedClaims ?? (async () => {}),
                         lines: (keys: readonly string[]) => [...keys],
                         lineParams: async () => ({}),
                     },
@@ -373,6 +374,14 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.summaries).toEqual([]);
         expect(h.walker.history).toEqual([]);
         expect(h.completeBoardMission).not.toHaveBeenCalled();
+    });
+
+    it('a quest beat repair that throws is reported, and the finished job is still turned in', async () => {
+        const job = dailyDoc(TODAY, 1);
+        const h = arrival([job], { recordMissedClaims: async () => { throw new Error('repair broke'); } });
+        await h.run();
+        expect(h.crashReports.wheres()).toEqual(['hub/quest-beats']);
+        expect(h.paidIds).toEqual([job.id]);
     });
 
     it("asks the server about every job at once, saying how many; pays oldest first once the words are back", async () => {
