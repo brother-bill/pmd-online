@@ -20238,7 +20238,7 @@
         },
         "pit-restock": {
             "title": "Kangaskhan's Restock",
-            "lede": "Pick everything you want from your storage, then confirm once. Nothing moves until you confirm, and if you close this first, the restock is still here. Nothing can be put into storage.",
+            "lede": "Pick everything you want, then confirm once. Until then nothing moves, and closing this keeps the restock for later.",
             "used": "You already restocked here. There is one restock in every {{floors}} floors.",
             "continue": "Continue",
             "stored": "{{count}} in storage",

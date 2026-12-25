@@ -18874,7 +18874,7 @@
         },
         "pit-restock": {
             "title": "Reabastecimiento de Kangaskhan",
-            "lede": "Elige todo lo que quieras de tu almacén y confirma una sola vez. Nada se mueve hasta que confirmes, y si cierras antes, el reabastecimiento sigue aquí. No se puede guardar nada en el almacén.",
+            "lede": "Elige todo lo que quieras y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible.",
             "used": "Ya te has reabastecido aquí. Hay un reabastecimiento cada {{floors}} pisos.",
             "continue": "Continuar",
             "stored": "{{count}} en el almacén",

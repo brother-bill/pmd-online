@@ -309,6 +309,8 @@ interface RestockRow {
                 align-items: center;
                 justify-content: space-between;
                 gap: var(--ui-space-3) var(--ui-space-5);
+                /* Clear of the page rail the frame may draw over it. */
+                margin-top: var(--ui-space-3);
             }
 
             .count {
