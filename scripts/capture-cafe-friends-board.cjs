@@ -1,7 +1,6 @@
 /**
  * The Weekly Shift's friends board, its results and the four Weekly Trial
- * badges (docs/design/previews/cafe-friends-board/), on a computer
- * (1280x720), a phone upright (390x844) and the same phone sideways.
+ * badges, on a computer (1280x720), a phone upright (390x844) and the same phone sideways.
  *
  * Boots a BUILT e2e app signed in by stub, as `capture-guild-roll.cjs` does:
  * the last-known-user hint, an `/api/auth/current-user` stub, a save that is
@@ -36,7 +35,7 @@ function option(name, fallback) {
 
 const BASE = option('base', 'http://localhost:4201');
 const SHOTS = path.resolve(APP, option('shots', 'node_modules/.cache/cafe-friends-board-shots'));
-const OUT = path.resolve(APP, option('out', 'docs/design/previews/cafe-friends-board'));
+const OUT = path.resolve(APP, option('out', '/tmp/cafe-friends-board'));
 
 const VIEWS = [
     { touch: {}, screens: [{ tag: 'computer', width: 1280, height: 720 }] },

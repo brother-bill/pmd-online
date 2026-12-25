@@ -211,7 +211,7 @@ friends-only SOS, which already tells the server to look at who is asking.
 
 **Size:** S. **Server:** yes, one mark on each SOS. **Migration:** no.
 
-**As built (the rescue board, 2026-12-25; [pictures](previews/guild-sos/README.md)):**
+**As built (the rescue board, 2026-12-25):**
 
 - Guildmates' calls stand above everybody else's. Inside each of the two
   groups the order is the board's own, as before: the reward still there, an
