@@ -24,6 +24,7 @@ import {
     type GuildOutcome,
     type GuildReportOutcome,
 } from './guild-roll.model';
+import { pmdUpdateGuildSettings, type UpdateGuildSettingsRequest } from './guild-settings.route';
 
 /**
  * The Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
@@ -143,6 +144,16 @@ export class GuildRollService {
     /** `POST /pmd/guilds/mine/members/{userId}/demote`. */
     demote(userId: number): Promise<GuildOutcome> {
         return this.write(pmdRouteSend(this.http, pmdGuilds.pmdDemoteGuildMember, { params: { userId: String(userId) } }));
+    }
+
+    /** `PUT /pmd/guilds/mine/name`: the leader, once a week. */
+    rename(name: string): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdRenameGuild, { body: { name } }));
+    }
+
+    /** `PATCH /pmd/guilds/mine/settings`: the leader; a setting left out stays as it is. */
+    updateSettings(change: UpdateGuildSettingsRequest): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdUpdateGuildSettings, { body: change }));
     }
 
     /**

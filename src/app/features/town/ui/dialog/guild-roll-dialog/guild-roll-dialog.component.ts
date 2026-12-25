@@ -8,6 +8,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
@@ -41,6 +42,7 @@ import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import {
     FOUND_BLOCK_KEYS,
@@ -50,17 +52,19 @@ import {
     LAMPKEEPERS_EMBLEM,
     LAMPKEEPERS_EMBLEM_LABEL_KEY,
     canDemote,
+    canEdit,
     canManage,
     canPromote,
     canRemove,
     foundBlock,
-    foundRefusalField,
-    type FoundRefusal,
+    guildFormRefusalField,
+    guildSettingsChange,
+    type GuildFormRefusal,
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
-import { GuildFoundFormComponent } from './guild-found-form.component';
+import { GuildFormComponent } from './guild-form.component';
 import { GuildHomesComponent } from './guild-homes.component';
 import { rollTileStep } from './roll-tile-step';
 
@@ -72,7 +76,9 @@ export type GuildRollView =
     | { readonly kind: 'roll' }
     | { readonly kind: 'guild'; readonly id: number }
     | { readonly kind: 'found' }
-    | { readonly kind: 'invite' };
+    | { readonly kind: 'invite' }
+    | { readonly kind: 'rename' }
+    | { readonly kind: 'edit' };
 
 /** What the dialog opens on: a guild's card, or with none the roll. */
 export interface GuildRollDialogData {
@@ -86,7 +92,7 @@ type LoadState = 'loading' | 'ready' | 'error';
  * Lampkeepers' hall, where every player guild is registered (owner,
  * 2026-12-09: there is no separate guild hall).
  *
- * Four pages in one dialog, each a section with its own heading, which takes
+ * Six pages in one dialog, each a section with its own heading, which takes
  * focus when the page changes:
  *
  *  - **The roll.** The caller's own guild, their invites (join, decline,
@@ -98,11 +104,14 @@ type LoadState = 'loading' | 'ready' | 'error';
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
  *    by badge, confirmed rescues, raid claims) and its roster. Apply, or
  *    Report its name, tag or emblem; in the caller's own guild, the home of
- *    the week and its open homes (`GuildHomesComponent`), Leave, and
+ *    the week and its open homes (`GuildHomesComponent`), Leave, for
+ *    its leader Rename and Edit, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
- *  - **Found a Guild**, the form (`GuildFoundFormComponent`).
+ *  - **Found a Guild**, the form (`GuildFormComponent`); **Rename** (once a
+ *    week) and **Edit** (tag, emblem, Open to new players) are the same form
+ *    with only their own fields.
  *  - **Invite a friend**: the caller's mutual friends (`FriendsService`).
  *
  * The hall's banner opens it on the caller's own guild's card
@@ -124,7 +133,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFormComponent, GuildHomesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -261,6 +270,18 @@ type LoadState = 'loading' | 'ready' | 'error';
                     </div>
                 </div>
 
+                @if (isOwnGuild(guild) && leads()) {
+                @if (renameWait(); as date) {
+                <p class="note rename-wait">{{ t('story.guild_roll.rename.wait', { date }) }}</p>
+                }
+                <div class="actions start">
+                    @if (!renameWait()) {
+                    <button type="button" libGameBtn variant="secondary" class="small rename" (click)="go({ kind: 'rename' })">{{ t('story.guild_roll.rename.open') }}</button>
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="small edit" (click)="go({ kind: 'edit' })">{{ t('story.guild_roll.edit.open') }}</button>
+                </div>
+                }
+
                 @if (isOwnGuild(guild)) {
                 <app-guild-homes [emblem]="guild.emblem" />
                 }
@@ -359,7 +380,23 @@ type LoadState = 'loading' | 'ready' | 'error';
             <section #subview class="view found-view" [attr.aria-labelledby]="ids.heading">
                 <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.found.heading') }}</h3>
                 <p class="intro">{{ t('story.guild_roll.found.intro') }}</p>
-                <app-guild-found-form [busy]="busyOn('found')" [refusal]="foundRefusal()" (submitted)="found($event)" (cancelled)="go({ kind: 'roll' })" />
+                <app-guild-form [busy]="busyOn('found')" [refusal]="formRefusal()" (submitted)="found($event)" (cancelled)="go({ kind: 'roll' })" />
+            </section>
+            }
+
+            @case ('rename') {
+            <section #subview class="view rename-view" [attr.aria-labelledby]="ids.heading">
+                <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.rename.heading') }}</h3>
+                <p class="intro">{{ t('story.guild_roll.rename.intro') }}</p>
+                <app-guild-form mode="rename" [guild]="guildCard()" [busy]="busyOn('rename')" [refusal]="formRefusal()" (submitted)="rename($event)" (cancelled)="backToOwnGuild()" />
+            </section>
+            }
+
+            @case ('edit') {
+            <section #subview class="view edit-view" [attr.aria-labelledby]="ids.heading">
+                <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ t('story.guild_roll.edit.heading') }}</h3>
+                <p class="intro">{{ t('story.guild_roll.edit.intro') }}</p>
+                <app-guild-form mode="edit" [guild]="guildCard()" [busy]="busyOn('edit')" [refusal]="formRefusal()" (submitted)="edit($event)" (cancelled)="backToOwnGuild()" />
             </section>
             }
 
@@ -625,6 +662,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 export class GuildRollDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly guilds = inject(GuildRollService);
+    private readonly news = inject(GuildNewsService);
     private readonly auth = inject(PmdAuthService);
     private readonly authFlow = inject(AuthFlowHostService);
     private readonly dialogs = inject(DialogService);
@@ -683,14 +721,20 @@ export class GuildRollDialogComponent {
     protected readonly cardError = signal('');
 
     // ── founding ──
-    /** api-time's last refusal of a found, shown by the form itself (in-game report, 2026-12-19). */
-    protected readonly foundRefusal = signal<FoundRefusal | null>(null);
+    /** api-time's last refusal of what the form sent, shown by the form itself (in-game report, 2026-12-19). */
+    protected readonly formRefusal = signal<GuildFormRefusal | null>(null);
     private readonly charter = signal<boolean | null>(null);
     private readonly rankTier = signal<number | null>(null);
 
     protected readonly mine = this.guilds.mine;
     private readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
     protected readonly manages = computed(() => canManage(this.myRole()));
+    protected readonly leads = computed(() => canEdit(this.myRole()));
+    /** The day the caller's guild may next be renamed, in words; null when it may be now. */
+    protected readonly renameWait = computed(() => {
+        const at = this.mine()?.membership?.renameAvailableAt ?? null;
+        return at !== null && Date.parse(at) > Date.now() ? this.dateText(at, { month: 'long', day: 'numeric' }) : null;
+    });
     protected readonly applications = computed<readonly GuildRequest[]>(() => this.mine()?.membership?.applications ?? []);
 
     /** Why the founding form is not offered, as its line's key; null when it is (or not known yet). */
@@ -747,6 +791,16 @@ export class GuildRollDialogComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releasePageClaim());
+        // What the board shows, the square does not say again. The own guild's
+        // card lists who asks to join, the roll the caller's invites.
+        effect(() => {
+            const mine = this.mine();
+            const view = this.view();
+            if (!mine) return;
+            const invites = view.kind === 'roll';
+            const requests = view.kind === 'guild' && view.id === mine.membership?.guild.id && this.cardState() === 'ready';
+            untracked(() => this.news.seen(mine, { invites, requests })).catch(this.crashReports.reportRejection('GuildRollDialog.news'));
+        });
         // Read once there is an account: at once, or when the player signs in over the dialog.
         effect(() => {
             if (this.signedIn() && !this.started) {
@@ -791,13 +845,17 @@ export class GuildRollDialogComponent {
     }
 
     protected monthYear(iso: string): string {
+        return this.dateText(iso, { year: 'numeric', month: 'long' });
+    }
+
+    private dateText(iso: string, format: Intl.DateTimeFormatOptions): string {
         const date = new Date(iso);
         if (Number.isNaN(date.getTime())) return '';
         const lang = this.trans.getCurrentLang() || 'en';
         try {
-            return new Intl.DateTimeFormat(lang, { year: 'numeric', month: 'long' }).format(date);
+            return new Intl.DateTimeFormat(lang, format).format(date);
         } catch {
-            return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'long' }).format(date);
+            return new Intl.DateTimeFormat('en', format).format(date);
         }
     }
 
@@ -838,7 +896,7 @@ export class GuildRollDialogComponent {
         this.view.set(view);
         this.returnToTile = null;
         this.notice.set('');
-        this.foundRefusal.set(null);
+        this.formRefusal.set(null);
         if (view.kind === 'guild') void this.loadGuild(view.id);
         if (view.kind === 'invite') void this.friends.refresh();
         if (view.kind === 'roll') void this.loadPage();
@@ -856,10 +914,10 @@ export class GuildRollDialogComponent {
         this.openedTile = id;
     }
 
-    /** B or Back on a page: the invite list goes back to the guild's card, anything else to the roll. */
+    /** B or Back on a page: the invite list, Rename and Edit go back to the guild's card, anything else to the roll. */
     back(): void {
         const from = this.view().kind;
-        if (from === 'invite') return this.backToOwnGuild();
+        if (from === 'invite' || from === 'rename' || from === 'edit') return this.backToOwnGuild();
         this.go({ kind: 'roll' });
         if (from === 'guild') this.returnToTile = this.openedTile;
     }
@@ -1029,9 +1087,9 @@ export class GuildRollDialogComponent {
      * "Founding…" flick back to "Found the Guild" (in-game report, 2026-12-19).
      */
     async found(request: FoundGuildRequest): Promise<void> {
-        this.foundRefusal.set(null);
-        const done = await this.act('found', () => this.guilds.found(request), 'story.guild_roll.found.done', { guild: this.label(request) }, outcome =>
-            this.foundRefusal.set({ field: foundRefusalField(outcome), text: this.t(GUILD_OUTCOME_KEYS[outcome]) }),
+        this.formRefusal.set(null);
+        const done = await this.act(
+            'found', () => this.guilds.found(request), 'story.guild_roll.found.done', { guild: this.label(request) }, this.refuseForm,
         );
         if (!done) return;
         // Founded. If the standing read after it did not come back, the roll
@@ -1039,6 +1097,44 @@ export class GuildRollDialogComponent {
         const own = this.mine()?.membership?.guild.id;
         this.go(own === undefined ? { kind: 'roll' } : { kind: 'guild', id: own });
         this.say('story.guild_roll.found.done', { guild: this.label(request) });
+    }
+
+    /** A refused form says why itself (`found`). */
+    private readonly refuseForm = (outcome: GuildOutcome): void =>
+        this.formRefusal.set({ field: guildFormRefusalField(outcome), text: this.t(GUILD_OUTCOME_KEYS[outcome]) });
+
+    /** Rename the caller's guild. The name it has already is not sent: that would spend the week's one rename. */
+    protected async rename({ name }: FoundGuildRequest): Promise<void> {
+        const guild = this.guildCard();
+        if (!guild) return;
+        const change = name === guild.name ? null : () => this.guilds.rename(name);
+        await this.saveGuild('rename', change, 'story.guild_roll.rename.done', { guild: this.label({ name, tag: guild.tag }) });
+    }
+
+    /** Save the Edit page: only what was changed is sent. */
+    protected async edit(request: FoundGuildRequest): Promise<void> {
+        const guild = this.guildCard();
+        if (!guild) return;
+        const change = guildSettingsChange(guild, request);
+        await this.saveGuild('edit', change && (() => this.guilds.updateSettings(change)), 'story.guild_roll.edit.done');
+    }
+
+    /** Send one of the leader's forms and go back to the guild's card; a null `run` had nothing to send. */
+    private async saveGuild(
+        key: 'rename' | 'edit',
+        run: (() => Promise<GuildOutcome>) | null,
+        success: string,
+        params?: Record<string, string | number>,
+    ): Promise<void> {
+        if (!run) {
+            this.backToOwnGuild();
+            this.say('story.guild_roll.unchanged');
+            return;
+        }
+        this.formRefusal.set(null);
+        if (!(await this.act(key, run, success, params, this.refuseForm))) return;
+        this.backToOwnGuild();
+        this.say(success, params);
     }
 
     protected async accept(request: GuildRequest): Promise<void> {
