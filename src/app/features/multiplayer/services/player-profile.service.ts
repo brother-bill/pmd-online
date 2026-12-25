@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-    WorldPlayerCardResponseSchema,
     pmdHome,
     type PlayerCard,
     type PlayerProfileStats,
@@ -13,6 +12,7 @@ import { pmdRoute } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { MarkedWorldPlayerCardResponseSchema, type GuildMark } from '../lib/guild-mark.contract';
 import { presenceName } from '../lib/parse';
 import { PartySessionService } from './party-session.service';
 
@@ -29,8 +29,8 @@ import { PartySessionService } from './party-session.service';
  * (`FriendsService.sendToWorldPeer`).
  */
 
-/** The card as api-time answers it, without `userId`. */
-export type WorldPeerCard = Omit<PlayerCard, 'userId'>;
+/** The card as api-time answers it, without `userId`; with their Guild when it says one. */
+export type WorldPeerCard = Omit<PlayerCard, 'userId'> & { guild?: GuildMark };
 
 /** A world peer's card, with what the card's actions need. */
 export interface WorldPeerProfile {
@@ -126,7 +126,7 @@ export class PlayerProfileService {
         if (token === null) return missing('no-world');
         const answer = await pmdRoute(pmdHome.pmdGetWorldPlayerCard, { body: { token } }, {
             http: this.http,
-            schema: WorldPlayerCardResponseSchema,
+            schema: MarkedWorldPlayerCardResponseSchema,
             timeoutMs: BALANCE.playerCard.requestTimeoutMs,
             session: this.auth,
         });

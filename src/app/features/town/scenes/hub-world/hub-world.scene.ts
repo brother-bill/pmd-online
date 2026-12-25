@@ -50,6 +50,8 @@ import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
 import { BagExtrasService } from '../../services/bag-extras.service';
+import { GuildNewsService } from '../../services/guild-roll/guild-news.service';
+import { GuildNightService } from '../../services/guild-roll/guild-night.service';
 import { RosterCapNoticeService } from '../../services/roster-cap-notice.service';
 import { TaughtRecipesNoticeService } from '../../services/taught-recipes-notice.service';
 import { GatheringLineService } from '../../services/gathering-line.service';
@@ -393,7 +395,9 @@ import {
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { townPeerLabelMark } from '../district/town-peers';
+import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
+import type { GhostNameplate } from '../district/ghost-nameplate';
+import { ghostGuildWords, townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
@@ -508,9 +512,9 @@ interface HubGhost {
     identity: string;
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
-    label: Phaser.GameObjects.Text;
-    /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
-    labelColour: string;
+    label: GhostNameplate;
+    /** What the label shows now, reworded only on a change (a re-raster). */
+    labelView: GhostLabelView;
     driver: PMDAnimationDriver;
     /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
     track: GhostTrack;
@@ -540,7 +544,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly bagExtras = inject(BagExtrasService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
+    private readonly guildNews = inject(GuildNewsService);
     private readonly taughtRecipesNotice = inject(TaughtRecipesNoticeService);
+    private readonly guildNight = inject(GuildNightService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -3149,17 +3155,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Reword and recolor a ghost's label from its peer's row (set only on a change). */
     private refreshHubGhostLabel(
-        ghost: { label: Phaser.GameObjects.Text; labelColour: string; labelAt: number },
+        ghost: Pick<HubGhost, 'label' | 'labelView' | 'labelAt'>,
         peer: PeerPresence,
         now: number,
     ): void {
         ghost.labelAt = now;
-        const label = this.hubGhostLabel(peer);
-        if (label.text !== ghost.label.text) ghost.label.setText(label.text);
-        if (label.colour !== ghost.labelColour) {
-            ghost.labelColour = label.colour;
-            ghost.label.setColor(label.colour);
-        }
+        const view = this.hubGhostLabel(peer);
+        if (view.text !== ghost.label.text) ghost.label.setText(view.text);
+        if (view.colour !== ghost.labelView.colour) ghost.label.setColor(view.colour);
+        if (!sameEmblem(view.emblem, ghost.labelView.emblem)) ghost.label.setEmblem(view.emblem ?? null);
+        ghost.labelView = view;
     }
 
     /**
@@ -3202,7 +3207,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * A hub ghost's floating label: the name (a team name for a party-mate, a
      * pseudonym for a stranger), the cutscene marker, the guild seal (doc 28
-     * §2) and the party tag (doc 50 §7a.3), in the tag's colour.
+     * §2), the party tag (doc 50 §7a.3), in the tag's colour, and their
+     * Guild's tag and emblem (doc 102 §4 idea 5).
      *
      * Canvas text can't host the SVG seal the Angular surfaces draw, so this
      * is the emoji glyph AND the keyed word — the same "never colour or icon
@@ -3219,9 +3225,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 : '';
         // Fishing pose (doc 27, presence fs): the ghost shows the rod.
         const pose = peer.inCutscene ? ` ${this.storyText('story.party.in-scene')}…` : (peer.fs ?? 0) > 0 ? ' 🎣' : '';
+        const guild = this.guildMarks.of(peer);
+        const { tag, note } = ghostGuildWords(guild);
         return {
-            text: `${mark.prefix}${peer.name}${pose}${seal}${mark.suffix}`,
+            text: `${mark.prefix}${peer.name}${tag}${pose}${seal}${mark.suffix}${note}`,
             colour: mark.colour,
+            ...(guild ? { emblem: guild.emblem } : {}),
         };
     }
 
@@ -3271,18 +3280,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
             const labelView = this.hubGhostLabel(latest);
-            const label = makeWorldTextReadable(
-                this.addDistrictText(latest.x, latest.y - GHOST_LABEL_DY_PX, labelView.text, 8, { color: labelView.colour }),
-            )
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.ghostLabel);
+            const label = this.addGhostNameplate(latest.x, latest.y - GHOST_LABEL_DY_PX, labelView);
             const ghost = {
                 species,
                 identity,
                 sprite: sprites.sprite,
                 shadow: sprites.shadow,
                 label,
-                labelColour: labelView.colour,
+                labelView,
                 driver,
                 track: new GhostTrack({ t: latest.lastSeen || Date.now(), x: latest.x, y: latest.y, dir, mv: latest.mv }),
                 lastSeen: latest.lastSeen,
@@ -3541,6 +3546,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.taughtRecipesNotice.noticeIfTaught().catch(this.crashReports.reportRejection('hub/taught-recipes'));
     }
 
+    /** The Guild Roll's one line (`GuildNewsService`), once the stairs down to the Roll are lit: before that there is nowhere to answer. */
+    private async noticeGuildNews(alive: () => boolean): Promise<void> {
+        if (!this.guildStairsLit) return;
+        await this.guildNews.noticeIfNews(alive).catch(this.crashReports.reportRejection('hub/guild-news'));
+    }
+
     private async performHubEntryFlow(): Promise<void> {
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
@@ -3731,6 +3742,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/roster-cap-notice')(error);
         }
         if (!alive()) return;
+        // Tonight's guild night (doc 102 §4 idea 7). Last, since it waits for
+        // the notices above to go, and nothing here waits for its read.
+        void this.guildNight.enteredSquare(alive);
         // The Old Well stands before the entry's scene plays, so a scene that
         // walks past it or frames its corner (the walk to the gate, the Return,
         // Two seats at the stone beside it) finds it there (owner playtest
@@ -3758,6 +3772,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (alive()) void this.refreshSquareWeather();
         // The recipes again, for one the beat just played teaches.
         if (alive()) await this.noticeTaughtRecipes();
+        // A Guild invite, a request to join, or the answer to one (doc 102
+        // §3), after every notice above, so it keeps when one of them is up.
+        // Not awaited: it is a server round trip, and nothing here waits on it.
+        if (alive()) void this.trackDebugLifecycle(this.noticeGuildNews(alive), false, 'guild news');
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the

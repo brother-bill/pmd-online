@@ -1,7 +1,6 @@
 import {
     PLAYER_REPORT_REASONS,
     type Friend,
-    type GuildSummary,
     type PlayerProfileStats,
     type PlayerReportReason,
     type WorldPlayerRelation,
@@ -11,6 +10,7 @@ import type { LibIconName } from '@singularity/ngx-ui';
 import { ACCESSORIES, canWearAccessory, selectAccessories, wardrobeKey } from '../../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS, type AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
 import { accessoryPreview, type AccessoryPreview } from '../../../../shared/lib/wardrobe/accessory-preview';
+import type { GuildMark } from '../../../multiplayer/lib/guild-mark.contract';
 import type { WorldPeerProfile, WorldPeerProfileResult } from '../../../multiplayer/services/player-profile.service';
 import type { PlayerCardTarget } from '../../services/player-card/player-card-target';
 import type { PlayerReportOutcome } from '../../services/player-card/player-report.service';
@@ -132,13 +132,13 @@ export function playerCardOrigin(target: PlayerCardTarget, walker: WorldPlayerWa
  *    guest, or it has not been read yet.
  *  - A guildmate's card (the hall's Guild corner): the same Guild, which is
  *    where the card came from.
- *  - A peer's card: none. api-time's card (`PlayerCardSchema`,
- *    `WorldPlayerCardResponseSchema`) does not carry a guild yet, and the
- *    peer's own presence is never trusted to name one (a name nobody
- *    checked is exactly what the roll's chat filter is for).
+ *  - A peer's card: the Guild api-time's card says they wear
+ *    (`MarkedWorldPlayerCardResponseSchema`, doc 102 §4 idea 5); none when
+ *    they are in none or hide it, and none before the card is in. Never
+ *    anything the peer's own game says.
  */
-export function playerCardGuild(target: PlayerCardTarget, myGuild: GuildSummary | null): GuildSummary | null {
-    return target.own || target.guildmate ? myGuild : null;
+export function playerCardGuild(target: PlayerCardTarget, myGuild: GuildMark | null, theirs: GuildMark | null): GuildMark | null {
+    return target.own || target.guildmate ? myGuild : theirs;
 }
 
 /**
