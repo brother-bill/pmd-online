@@ -5,6 +5,7 @@ import {
     FoundGuildRequestSchema,
     GuildDeclineRequestSchema,
     PlayerReportRequestSchema,
+    RenameGuildRequestSchema,
     type GuildCard,
     type GuildSummary,
     type MyGuildResponse,
@@ -13,6 +14,7 @@ import { answerPmdRequest, failPmdRequestOffline, sentPmdApi } from '../../../..
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { GuildRollService } from './guild-roll.service';
+import { UpdateGuildSettingsRequestSchema } from './guild-settings.route';
 
 /**
  * The Guild Roll's calls (doc 87 §6): the REAL route definitions against
@@ -105,6 +107,31 @@ describe('GuildRollService (doc 87 §6)', () => {
         const gone = service.loadGuild(8);
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/8'), { status: 404, body: { message: 'guild-gone' } });
         await expect(gone).resolves.toEqual({ ok: false, outcome: 'guild-gone' });
+    });
+
+    it('renames the caller\'s guild and reads their standing again; a rename inside the week is its own refusal', async () => {
+        const renamed = service.rename('Lamp Lighters');
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/name'), { body: CARD });
+        expect(RenameGuildRequestSchema.parse(sent.request.body)).toEqual({ name: 'Lamp Lighters' });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(renamed).resolves.toBe('ok');
+
+        const again = service.rename('Lamp Keepers');
+        answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/name'), { status: 409, body: { message: 'rename-cooldown' } });
+        await expect(again).resolves.toBe('rename-cooldown');
+    });
+
+    it('sends only the settings that change, and an api-time without the route is unavailable', async () => {
+        const saved = service.updateSettings({ openToNewPlayers: false });
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { body: CARD });
+        expect(sent.request.body).toEqual({ openToNewPlayers: false });
+        expect(UpdateGuildSettingsRequestSchema.parse(sent.request.body)).toEqual({ openToNewPlayers: false });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(saved).resolves.toBe('ok');
+
+        const old = service.updateSettings({ tag: 'LITE' });
+        answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { status: 404, body: { message: 'Cannot PATCH /pmd/guilds/mine/settings' } });
+        await expect(old).resolves.toBe('unavailable');
     });
 
     it('reads the Guild\'s open homes, and an api-time without the route is unavailable', async () => {

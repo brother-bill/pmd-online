@@ -54,7 +54,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; bagExtrasThrow?: boolean; recipesThrow?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; bagExtrasThrow?: boolean; recipesThrow?: boolean; stairsLit?: boolean; newsThrows?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -111,6 +111,14 @@ describe('the square entry: where the turn-in step sits', () => {
             eggHatch: { deliverOwedItems: async () => { order.push('eggs'); }, noticeIfReady },
             rosterCapNotice: { noticeIfNear },
             taughtRecipesNotice: { noticeIfTaught },
+            guildStairsLit: options.stairsLit ?? false,
+            guildNews: {
+                noticeIfNews: async () => {
+                    order.push('guild-news');
+                    if (options.newsThrows) throw new Error('guild news broke');
+                    return false;
+                },
+            },
             refreshOldWell: vi.fn(async () => { order.push('old-well'); }),
             refreshLanternWall: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
@@ -140,6 +148,18 @@ describe('the square entry: where the turn-in step sits', () => {
         await run();
         expect(noticeIfNear).not.toHaveBeenCalled();
         expect(order).toContain('beat');
+    });
+
+    it('the Guild line comes last, once the stairs to the Guild Roll are lit, and one that throws is reported', async () => {
+        const lit = entry({ stairsLit: true });
+        await lit.run();
+        expect(lit.order.at(-1)).toBe('guild-news');
+        const dark = entry();
+        await dark.run();
+        expect(dark.order).not.toContain('guild-news');
+        const broken = entry({ stairsLit: true, newsThrows: true });
+        await broken.run();
+        await vi.waitFor(() => expect(broken.crashReports.wheres()).toEqual(['hub/guild-news']));
     });
 
     it('an Egg step that throws does not cost the roster cap notice, and one that throws itself is reported', async () => {
