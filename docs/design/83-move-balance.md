@@ -529,9 +529,9 @@ The partner scorer prices the odds of getting that far
 - **20 power a strike** (`pmdPower`, owner 2026-12-25), not the dex's 30.
   Measured through the real resolver, a Lv 30 Sandshrew on a Lv 30 Meowth
   (68 HP), a use averages 47 HP, where it was 14 as one hit, Rock Slide does
-  34 and Slash 38. At 30 it was 68. [The multi-hit
-  audit](https://github.com/brother-bill/pmd-online/pull/3631) has the rule
-  behind the number: 0.5 to 1.3 times a plain hit of the same PP.
+  34 and Slash 38. At 30 it was 68. That is 1.29 times a plain hit of the
+  same PP, inside the family's 1.3 above. `multi-hit-family.spec.ts` counts
+  it as it is played: a miss ends the use.
 - **Against the main series:** there a Rollout is five turns, 30 power
   doubling to 480, over at a miss. In the same setup its five hits deal about
   16, 31, 60, 119 and 238. Misses counted, that is 14 on the first turn
