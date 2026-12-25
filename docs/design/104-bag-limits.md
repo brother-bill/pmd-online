@@ -37,7 +37,7 @@ the build:
 | Q1 | Is the limit for the whole bag, or for each slot? | **For each slot** (changed 2026-12-25). An 11th Reviver Seed opens a second slot while one is free. The bag's slots are what runs out. | The whole bag, "10 at most", which the owner chose first. A player with room to spare had to leave a seed on the floor. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. The owner looks at this again with §5's table. |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. Asked again on 2026-12-25 with §5's numbers: 100 stays. |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
 | Q6 | What happens to a run parked with a bag that is now too big? | **It keeps every item.** While its stacks need more slots than the bag has, it takes nothing new. | Send the extra to storage when the run is resumed. |
 
@@ -170,10 +170,10 @@ stopped at floor 300, with rest floors on and healed to full. Measured
 2026-12-25. A slot holds §3's limit, the bag has the last rank's 56 slots, and
 the restock is on the real floor (§6).
 
-**For the owner: how often should the Pit restock?** Every bag has 20 Oran
-Berries, 20 Sitrus Berries and 10 Max Elixirs, one stack of each. Only the
-Reviver Seeds and the restock change. "Restocked" is how many of the 60 runs got
-as far as one.
+**How often should the Pit restock? Every 100 floors stays** (owner,
+2026-12-25). Every bag has 20 Oran Berries, 20 Sitrus Berries and 10 Max
+Elixirs, one stack of each. Only the Reviver Seeds and the restock change.
+"Restocked" is how many of the 60 runs got as far as one.
 
 | Reviver Seeds at the start | Restock | Average floor | Past 50 | Past 100 | Past 200 | Reach floor 300 | Restocked |
 |---|---|---|---|---|---|---|---|
@@ -213,7 +213,7 @@ For scale:
 - **20 slots of supplies and a restock every 100 go as deep as today's 99s.** A
   player who gives up those slots carries less of everything else home, which
   the simulator does not count.
-- **What that suggests:** keep every 100. A bag with three stacks already gets
+- **What that suggested, and the owner kept:** every 100. A bag with three stacks already gets
   further on it (164) than a bag with one stack does on every 50 (122), and
   every 50 would bring 43% of the runs with three stacks to floor 300. If 100
   turns out to be too rare, 75 is the smaller step.
