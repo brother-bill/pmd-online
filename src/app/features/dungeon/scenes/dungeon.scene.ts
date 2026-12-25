@@ -477,6 +477,7 @@ import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { entityRef } from '../../../shared/lib/log-line/log-line';
 import { PIT_BOSS_SHOUT_KEY, shoutShake } from '../lib/boss/pit-boss-shout';
 import { ChatBubbleManager, resolveBubbleAnchor } from '../../multiplayer/lib/chat/chat-bubbles';
+import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { canvasTextScaleOf, cssPxPerGamePx, screenTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
 import { chatBubbleAnchor, raisedPoint, type OverheadPoint } from '../../multiplayer/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../multiplayer/lib/turn-clock';
@@ -629,6 +630,8 @@ import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buf
  * the reason this needs no second texture off the CDN.
  */
 const HIDDEN_STAIRS_TINT = 0xffcc33;
+/** The text size every chat bubble on the floor asks for, a Pit boss's shout included. */
+const CHAT_BUBBLE_TEXT_WORLD_PX = 8;
 
 /**
  * The sealed staircase's own art and its fallback (doc 30 §1.3.3).
@@ -2371,13 +2374,14 @@ export class DungeonScene extends BaseScene {
             }
             return key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
         };
-        this.chatBubbles = new ChatBubbleManager(this, (text, iconKey) =>
+        this.chatBubbles = new ChatBubbleManager(this, (text, iconKey, maxWidthPx) =>
             createSpeechBubble(this, text, {
+                maxWidthPx,
                 // Read at CREATE time, not build time: the dungeon camera is
                 // the one the player can pinch (1..10), and the raster rule
                 // is only exact for the zoom the bubble was rasterised at.
                 zoom: this.cameras.main.zoom,
-                textSizeWorldPx: 8,
+                textSizeWorldPx: CHAT_BUBBLE_TEXT_WORLD_PX,
                 depth: 61,
                 reducedMotion,
                 // Portrait reactions (doc 23 §11.1). A key the scene has not
@@ -6883,15 +6887,24 @@ export class DungeonScene extends BaseScene {
         // Measured once, on its post: it leaves it for the fight
         const head = post ?? Math.max(0, arena.boss.y * size - (top ?? arena.boss.y * size));
         if (post === undefined && top !== undefined && this.arenaView) this.arenaView.head = head;
-        const line = (worldPx: number) => screenTextSize({
-            requestedWorldPx: worldPx,
-            cssPxPerWorldPx: (cssPxPerGamePx(this.game) ?? 0) * zoom || null,
-            textScale: canvasTextScaleOf(this.game),
-        }).sizeWorldPx;
+        // What the raster draws, which on a phone is coarser than what is asked
+        const cssPx = (cssPxPerGamePx(this.game) ?? 0) * zoom || null;
+        const line = (requestedWorldPx: number) => {
+            const drawn = screenTextSize({
+                requestedWorldPx,
+                cssPxPerWorldPx: cssPx,
+                textScale: canvasTextScaleOf(this.game),
+                devicePxPerWorldPx: zoom * renderScaleOf(this.game).x,
+            });
+            return { height: cssPx && drawn.cssPx ? drawn.cssPx / cssPx : drawn.sizeWorldPx, unit: drawn.unit };
+        };
         const gap = BALANCE.overheadStackGapPx;
         const shouting = (this.arenaView?.shoutUntil ?? 0) > (this.time?.now ?? 0);
-        // A name is its glyph box and outline; a bubble its line, padding and tail
-        return { head, labels: line(BALANCE.speciesNameplateWorldPx) * 1.35 + gap + (shouting ? line(8) * 1.9 + gap : 0) };
+        const name = line(BALANCE.speciesNameplateWorldPx).height;
+        const shout = line(CHAT_BUBBLE_TEXT_WORLD_PX);
+        // The game font's line is 0.625 of its glyph box, and a name has its
+        // outline round that. A bubble has the line's ink, its padding and tail.
+        return { head, labels: name + gap + (shouting ? shout.height * 0.625 + 10 * shout.unit + gap : 0) };
     }
 
     /** The HUD's two bars over a mini boss's arena, as shares of the view: the open ones while a scene folds them. */
@@ -6921,6 +6934,8 @@ export class DungeonScene extends BaseScene {
         this.shouter = { key, sprite };
         this.chatBubbles?.show(key, this.promptText(PIT_BOSS_SHOUT_KEY, {}), {
             lifetimeMs: holdMs,
+            // One line, whatever the zoom: the bubble holds it to the view
+            maxWidthPx: this.cameras.main.width,
             ...(prefersReducedMotion() ? {} : { offset: () => shoutShake(this.time.now - since) }),
         });
     }
@@ -6994,7 +7009,9 @@ export class DungeonScene extends BaseScene {
     /** The follow's offset for the HUD bar at `zoom`, in the board's directions. */
     private hudBarOffset(zoom: number): { x: number; y: number } {
         const up = hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, zoom);
-        const { dx, dy } = rotateStepQuarterTurns(0, up, -viewTurnOf(this).quarters);
+        // A mini boss's arena is stood in the lane beside the floor pill too
+        const lane = this.miniArena() ? this.dungeonTurnStore.hudTopLane() : 0;
+        const { dx, dy } = rotateStepQuarterTurns(Math.round((lane * this.cameras.main.width) / zoom), up, -viewTurnOf(this).quarters);
         return { x: dx, y: dy };
     }
 

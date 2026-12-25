@@ -28,6 +28,7 @@ describe('the shout itself', () => {
             dungeonTurnStore: { addMessage },
             chatBubbles: { show },
             time,
+            cameras: { main: { width: 1920 } },
             trans: { instant: (key: string) => key },
         });
         const { sprite = {} } = opts;
@@ -44,6 +45,7 @@ describe('the shout itself', () => {
         });
         expect(show).toHaveBeenCalledExactlyOnceWith('boss-pit-mini-60', PIT_BOSS_SHOUT_KEY, {
             lifetimeMs: BALANCE.pitBossShout.holdMs,
+            maxWidthPx: 1920,
             offset: expect.any(Function),
         });
         const { offset } = show.mock.calls[0][2] as { offset: () => { x: number; y: number } };
@@ -54,7 +56,7 @@ describe('the shout itself', () => {
 
     it('does not shake under reduced motion', () => {
         setReducedMotionOverride(true);
-        expect(shout().show.mock.calls[0][2]).toEqual({ lifetimeMs: BALANCE.pitBossShout.holdMs });
+        expect(shout().show.mock.calls[0][2]).toEqual({ lifetimeMs: BALANCE.pitBossShout.holdMs, maxWidthPx: 1920 });
     });
 
     it('is still in the log for a boss whose body will not draw', () => {

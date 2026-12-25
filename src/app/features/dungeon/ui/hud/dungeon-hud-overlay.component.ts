@@ -36,7 +36,7 @@ import { PartySessionService } from '../../../multiplayer/services/party-session
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { hudBarCover, hudTopCover } from '../../../../shared/lib/rendering/hud-bar-framing';
+import { hudBarCover, hudTopCover, hudTopLane } from '../../../../shared/lib/rendering/hud-bar-framing';
 import {
     HUD_BAR_BLOCK_SIZE_VAR,
     HUD_BAR_INLINE_START_VAR,
@@ -1275,6 +1275,19 @@ export class DungeonHudOverlayComponent {
         style.setProperty('--dhud-party-bottom', `${Math.floor(bottom / scale) - gap}px`);
     }
 
+    /** What the HP bar and the floor pill leave free, for a mini boss's arena (`arenaZoom`). */
+    private publishTop(shown: boolean): void {
+        const box = (selector: string) => this.host.querySelector(selector)?.getBoundingClientRect();
+        const vitals = shown ? box('app-dungeon-vitals') : undefined;
+        const pill = box('app-dungeon-floor-pill');
+        const frame = this.host.getBoundingClientRect();
+        const top = vitals ? hudTopCover(vitals.bottom, frame) : 0;
+        const lane = vitals && pill ? hudTopLane(frame, vitals, pill, box('.side-panel') ?? { right: frame.left }) : 0;
+        if (Math.abs(top - this.store.hudTopCover()) > 0.002 || Math.abs(lane - this.store.hudTopLane()) > 0.002) {
+            this.store.setHudTop(top, lane);
+        }
+    }
+
     private measureBarCover(): void {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
@@ -1295,11 +1308,7 @@ export class DungeonHudOverlayComponent {
             if (Math.abs(cover - was) > 0.002 || (cover === 0 && was !== 0)) {
                 this.store.setHudBarCover(cover);
             }
-            const vitals = this.host.querySelector<HTMLElement>('app-dungeon-vitals');
-            const top = vitals && cover > 0
-                ? hudTopCover(vitals.getBoundingClientRect().bottom, this.host.getBoundingClientRect())
-                : 0;
-            if (Math.abs(top - this.store.hudTopCover()) > 0.002) this.store.setHudTopCover(top);
+            this.publishTop(cover > 0);
             this.publishBarStart(cover > 0 ? bar : null);
         };
         afterNextRender(() => {
@@ -1356,7 +1365,7 @@ export class DungeonHudOverlayComponent {
                 observer.disconnect();
                 track.destroy();
                 this.store.setHudBarCover(0);
-                this.store.setHudTopCover(0);
+                this.store.setHudTop(0, 0);
                 this.publishBarStart(null);
                 const box = this.host.closest<HTMLElement>('#game-container');
                 box?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);

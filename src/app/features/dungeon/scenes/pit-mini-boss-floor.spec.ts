@@ -143,6 +143,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
                       openAcquisitionRun: vi.fn(), runDungeonName: () => 'The Pit', settleLootRound: async () => undefined,
                       megaHintsShown: new Set(), storyGuestHealed: new Set(),
                       chatBubbles: { show: (key: string) => void shouts.push(key) },
+                      cameras: { main: { width: 1920 } },
                       time: { now: 0, delayedCall: vi.fn() },
                       trans: { instant: (key: string) => key },
                   }

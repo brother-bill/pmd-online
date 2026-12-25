@@ -42,10 +42,10 @@ describe('buildPitMiniArena', () => {
         { name: 'the tallest bars', cssPerGamePx: 0.1667, top: 0.13, bar: HUD_BAR_COVER_MAX },
     ];
     const VIEW = 1080;
-    /** The lines over a boss, in world px: a name, and with it the shout, each at least 14 CSS px on the screen. */
+    /** The lines over a boss, in world px: a name, and with it the shout, each 16 CSS px on the screen or more, as a phone draws them. */
     const overhead = (cssPerGamePx: number, shout: boolean) => (zoom: number): ArenaOverhead => {
-        const line = (worldPx: number) => Math.max(worldPx, BALANCE.canvasTextMinCssPx / (cssPerGamePx * zoom));
-        return { head: 20, labels: line(10) * 1.35 + 2 + (shout ? line(8) * 1.9 + 2 : 0) };
+        const line = (worldPx: number) => Math.max(worldPx, 16 / (cssPerGamePx * zoom));
+        return { head: 20, labels: line(10) + 2 + (shout ? line(8) * 0.625 + 12 : 0) };
     };
 
     it.each(SCREENS)('on $name, the leader, the boss, its name, the stairs and the shout all clear both bars', ({ cssPerGamePx, top, bar }) => {
@@ -79,7 +79,8 @@ describe('buildPitMiniArena', () => {
         expect([at(SCREENS[1], true), at(SCREENS[1], false)]).toEqual([BALANCE.dungeonZoom.base, BALANCE.dungeonZoom.base]);
         // On the phone the shout needs the most room, and the fight gets it back
         expect(at(SCREENS[2], true)).toBeLessThan(at(SCREENS[2], false));
-        expect(at(SCREENS[2], false)).toBeGreaterThanOrEqual(4.5);
+        expect(at(SCREENS[2], true)).toBeGreaterThanOrEqual(3.5);
+        expect(at(SCREENS[2], false)).toBeGreaterThanOrEqual(4.25);
         expect(arenaZoom(arena, () => ({ head: 900, labels: 900 }), VIEW, { top: 0, bar: 0 })).toBe(BALANCE.pitArenaCamera.minZoom);
     });
 

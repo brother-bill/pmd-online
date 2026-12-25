@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUD_BAR_COVER_MAX, hudBarCover, hudBarFollowOffsetY, hudTopCover } from './hud-bar-framing';
+import { HUD_BAR_COVER_MAX, hudBarCover, hudBarFollowOffsetY, hudTopCover, hudTopLane } from './hud-bar-framing';
 
 /** The camera framing offset for the bottom bar (doc 69 §12 risk 1, H10). */
 describe('hud-bar-framing (doc 69 §12 risk 1, H10)', () => {
@@ -31,5 +31,23 @@ describe('hudTopCover', () => {
         expect(hudTopCover(20, { top: 50, bottom: 1050 })).toBe(0);
         expect(hudTopCover(900, { top: 0, bottom: 1000 })).toBe(HUD_BAR_COVER_MAX);
         expect(hudTopCover(10, { top: 0, bottom: 0 })).toBe(0);
+    });
+});
+
+describe('hudTopLane', () => {
+    const frame = { left: 0, right: 390 };
+
+    it('is the middle of what an upright phone leaves between the party panel and the wrapped floor pill', () => {
+        // 390x844, as measured: the panel to 59, the HP bar to y 22, the pill from x 199 at y 26
+        const lane = hudTopLane(frame, { bottom: 22 }, { left: 199, top: 26 }, { right: 59 });
+        expect((lane + 0.5) * 390).toBeCloseTo(129);
+    });
+
+    it('is the view\'s own middle where the pill is beside the HP bar, or leaves no lane', () => {
+        expect(hudTopLane({ left: 0, right: 1280 }, { bottom: 49 }, { left: 732, top: 14 }, { right: 236 })).toBe(0);
+        expect(hudTopLane(frame, { bottom: 22 }, { left: 50, top: 26 }, { right: 59 })).toBe(0);
+        // Never to the right of it, and never further than a quarter
+        expect(hudTopLane(frame, { bottom: 22 }, { left: 380, top: 26 }, { right: 59 })).toBe(0);
+        expect(hudTopLane(frame, { bottom: 22 }, { left: 70, top: 26 }, { right: 59 })).toBe(-0.25);
     });
 });
