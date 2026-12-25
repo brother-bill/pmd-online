@@ -16,6 +16,7 @@ import { DatabaseService } from '../../../../../core/services/database/database.
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
@@ -156,6 +157,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 { provide: RescueService, useValue: { listOpen: async () => [], listMine: async () => [] } },
                 // Signed out as far as the board's own rescue reads go: the sync stub
                 // stands in for the account's half of a turn-in.
+                { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
