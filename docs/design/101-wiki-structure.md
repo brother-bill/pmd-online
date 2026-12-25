@@ -348,6 +348,10 @@ English only today, and this plan does not change that.
   fixed now, because players share them. Who learns what is a file of 52 KB,
   fetched when that filter is first used. "How it learns it" with no Pokémon
   lists the moves any Pokémon learns that way)
-- none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
+- none (ticket 10 is built: a Pokémon's page lists, under its level-up moves,
+  the moves a TM teaches it and its egg moves, by type and with nothing folded.
+  Those, the level-up moves and each TM on `/wiki/items/tm/` open the move's
+  page. A withheld level-up move has no page, so it still opens its row)
+- none (tickets 9, 12 and 13: the owner said yes to Q3, Q4 and Q5)
 - #7321 the Discuss links, which had not landed when ticket 8 was built, so
   #7321 adds one to each move page (`body` in `pages/move/page.ts`)
