@@ -1563,6 +1563,26 @@ FLEET_TICKET_END
   so the daily has none.
 - **The badges** are four rows of `PLAYER_BADGE_VIEWS`.
 
+### §10.11 The Trial Laurel as built (fleet job 11885, 2026-12-25)
+
+- **The hat** is the `trial-laurel` row of `ACCESSORIES`: a low wreath of
+  gold leaves, open at the top, with a blue stone at the brow, posed like the top hat. The
+  Champion's Laurel of doc 64 §17 is green with gold berries, so the two are
+  told apart. Its source is `docs/art/wardrobe-src/Wear_Trial_Laurel.None.png`,
+  drawn by hand in the wardrobe's style.
+- **The card owns it.** `cardBadgeFor` names the badge behind a piece
+  (`trial-master`), and `WardrobeOwnershipService` adds the card's pieces to
+  the save's owned set as it is read. The save's record drops the id and a
+  grant of it writes nothing, so no save can claim it.
+- **Offline** goes by the badge ids of the last card this device read for this
+  account (`card-badges-hint.ts`, localStorage, not in the save). Signed out,
+  the hat is locked.
+- **After a clear** the wardrobe and Edit look ask for the card as they open,
+  for `BALANCE.wardrobeCardWaitMs` at most, so the hat is there without a
+  reload. The card read is cached for `MARKET.readCacheMs` (15 s).
+- **Previews** are in `docs/design/previews/trial-laurel/`: locked, worn, and
+  on four species from all eight sides.
+
 ## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
 
 _Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
@@ -1850,8 +1870,8 @@ What that settles, from §11.3's row for (d):
   after the owner approved §10.8; the board assigns the ids): the rewarded
   Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,
   weekly-reward-client, weekly-reward-egg and weekly-reward-laurel (§10.9).
-  The contracts are merged and the client is built (§10.10); the Egg's walk
-  and the Laurel are still to build.
+  The contracts are merged, and the client (§10.10) and the Laurel (§10.11)
+  are built; the Egg's walk is still to build.
 - none (part of the proposed weekly-reward-api ticket, §10.9): the pace rule
   (`paceMsPerFloor`, 15 s a floor) is still the acquisition run's guess. Once
   seals pay, it is the only bound on a forged depth (§10.4), so it should be

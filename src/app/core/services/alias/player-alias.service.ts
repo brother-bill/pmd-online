@@ -12,11 +12,17 @@ import {
 import type { MyPlayerCard, PlayerNameProblem } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
+import { keepCardBadges, keptCardBadges } from './card-badges-hint';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../shared/lib/player-badges/player-badges';
+
+/** A card's badge ids as the server sent them; an absent list is none. */
+function badgeIdsOf(card: MyPlayerCard): string[] {
+    return (cardBadges(card) ?? []).filter((id): id is string => typeof id === 'string');
+}
 
 /** What a surface needs to draw a player: a byline and a face. */
 export interface PlayerAlias {
@@ -141,6 +147,20 @@ export class PlayerAliasService {
     });
 
     /**
+     * The badge ids on the signed-in account's card: the card's own once it
+     * has been read, and until then (offline, a boot still waiting) the last
+     * ones this device saw for this account. None signed out.
+     */
+    lastKnownBadgeIds(): readonly string[] {
+        // Not `user()`: offline from the start it is null, and the kept ids
+        // are for exactly then.
+        const userId = this.auth.lastKnownUserId();
+        if (userId === null) return [];
+        const card = this._card();
+        return card?.userId === userId ? badgeIdsOf(card) : keptCardBadges(userId);
+    }
+
+    /**
      * Fetch it once per session. Best-effort in the same sense as every other
      * read in this app: an unreachable server leaves the account line saying
      * nothing rather than showing an error over a cosmetic field.
@@ -195,7 +215,7 @@ export class PlayerAliasService {
             if (account === this.accountKey()) {
                 const before = this._card();
                 this.cardWrites += 1;
-                this._card.set(card);
+                this.hold(card);
                 // Unknown before (never read) counts as changed: a renewal
                 // that was not needed costs one reconnect, a missed one
                 // leaves the old name up for everyone else.
@@ -240,8 +260,14 @@ export class PlayerAliasService {
         // A failed read (offline, a refusal, a malformed body) keeps the last
         // answer: it never clears the name, and never turns Helper on.
         // A card `setName` stored meanwhile is newer than this answer.
-        if (data && writes === this.cardWrites) this._card.set(data);
+        if (data && writes === this.cardWrites) this.hold(data);
         return this.alias();
+    }
+
+    /** The server's latest card: the one shown, and its badges kept for offline. */
+    private hold(card: MyPlayerCard): void {
+        this._card.set(card);
+        keepCardBadges(card.userId, badgeIdsOf(card));
     }
 
     private accountKey(): string {

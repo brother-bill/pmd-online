@@ -406,6 +406,15 @@ export class PmdAuthService implements PmdApiSession {
         }
     });
 
+    /**
+     * The signed-in account's id, also while `user()` is still null because
+     * the server has not named anybody this page (`isSignedIn` on the last
+     * user's hint: a boot in progress, offline, an outage). Null signed out.
+     * For what this device keeps per account, never for a request.
+     */
+    readonly lastKnownUserId = computed(() =>
+        this.isSignedIn() ? this._user()?.id ?? this._hint()?.id ?? null : null);
+
     /** Callbacks fired after a successful interactive sign-in (sync flow). */
     onSignedIn?: () => void;
 

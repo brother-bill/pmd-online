@@ -1,7 +1,7 @@
 {
     "format": "pmd-item-manifest",
     "schema": 1,
-    "counts": {"byKind":{"item":868,"furniture":404,"swatch":216,"accessory":75,"emote":48},"bySource":{"wares":496,"shop":981,"stall":384,"loot":472,"prize":26,"fishing":15,"board":400,"craft":231,"reward":50,"starter":13,"derived":41,"authored":1},"withoutSource":0},
+    "counts": {"byKind":{"item":868,"furniture":404,"swatch":216,"accessory":76,"emote":48},"bySource":{"wares":496,"shop":981,"stall":384,"loot":472,"prize":27,"fishing":15,"board":400,"craft":231,"reward":50,"starter":13,"derived":41,"authored":1},"withoutSource":0},
     "entries": [
         {"key":"accessory:3d-glasses","id":"3d-glasses","kind":"accessory","name":"3D glasses","group":"face","art":["code"],"placeholder":"none","sources":[{"kind":"wares","via":"Wares wardrobe shelf"}],"ownership":"owned-set","availability":{"kind":"always"}},
         {"key":"accessory:bandana-head","id":"bandana-head","kind":"accessory","name":"Head bandana","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"craft","via":"Sewing Machine (once its recipe scroll is learned)"}],"ownership":"owned-set","availability":{"kind":"always"}},
@@ -72,6 +72,7 @@
         {"key":"accessory:sunglasses","id":"sunglasses","kind":"accessory","name":"Sunglasses","group":"face","art":["code"],"placeholder":"none","sources":[{"kind":"starter","via":"in every wardrobe"}],"ownership":"free","availability":{"kind":"always"}},
         {"key":"accessory:tiara","id":"tiara","kind":"accessory","name":"Tiara","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"wares","via":"Wares wardrobe shelf"}],"ownership":"owned-set","availability":{"kind":"always"}},
         {"key":"accessory:top-hat","id":"top-hat","kind":"accessory","name":"Top hat","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"prize","via":"café milestone cafe-remix"}],"ownership":"owned-set","availability":{"kind":"always"}},
+        {"key":"accessory:trial-laurel","id":"trial-laurel","kind":"accessory","name":"Trial Laurel","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"prize","via":"player card badge trial-master"}],"ownership":"owned-set","availability":{"kind":"always"}},
         {"key":"accessory:viking-helm","id":"viking-helm","kind":"accessory","name":"Viking helm","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"wares","via":"Wares wardrobe shelf"}],"ownership":"owned-set","availability":{"kind":"always"}},
         {"key":"accessory:visor","id":"visor","kind":"accessory","name":"Visor","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"wares","via":"Wares wardrobe shelf"}],"ownership":"owned-set","availability":{"kind":"always"}},
         {"key":"accessory:witch-hat","id":"witch-hat","kind":"accessory","name":"Witch hat","group":"hat","art":["code"],"placeholder":"none","sources":[{"kind":"wares","via":"Wares wardrobe shelf"}],"ownership":"owned-set","availability":{"kind":"always"}},

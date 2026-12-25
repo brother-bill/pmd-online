@@ -2251,7 +2251,8 @@
                 "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
                 "craft-story": "Craft it under {{station}}, once the story teaches you how",
                 "colosseum-sash": "Earn 40 Renown at Marowak's Colosseum",
-                "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum"
+                "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum",
+                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2341,7 +2342,8 @@
                 "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
             },
             "arena-sash": "Arena Sash",
-            "champion-laurel": "Champion's Laurel"
+            "champion-laurel": "Champion's Laurel",
+            "trial-laurel": "Trial Laurel"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",

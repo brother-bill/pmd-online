@@ -944,7 +944,8 @@
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta",
                 "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
                 "colosseum-sash": "Consigue 40 de Renombre en el Coliseo de Marowak",
-                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak"
+                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak",
+                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1034,7 +1035,8 @@
                 "drag_pad": "Pulsa {{confirm}} en la imagen y usa la cruceta."
             },
             "arena-sash": "Banda de la Arena",
-            "champion-laurel": "Laurel de Campeón"
+            "champion-laurel": "Laurel de Campeón",
+            "trial-laurel": "Laurel de la Prueba"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",

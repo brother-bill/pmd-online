@@ -76,11 +76,11 @@ describe('accessory poses from PMD offset data', () => {
         expect(selectAccessories([])).toEqual([]);
     });
 
-    it('ships seventy-five nonempty rectangular pixel assets using the declared palette', () => {
+    it('ships seventy-six nonempty rectangular pixel assets using the declared palette', () => {
         // 3 originals + doc 45 §16.7's nine café pieces + the 48 Wares pieces
         // + doc 53 §10's four crafted pieces + crafting v2's ten (§15) + the
-        // flower crafts' Bloom Crown.
-        expect(ACCESSORIES).toHaveLength(75);
+        // flower crafts' Bloom Crown + the Weekly Trial's laurel (doc 87 §10.2).
+        expect(ACCESSORIES).toHaveLength(76);
         expect(new Set(ACCESSORIES.map(def => def.id)).size).toBe(ACCESSORIES.length);
         for (const def of ACCESSORIES) {
             expect(def.pixels.every(row => row.length === def.pixels[0].length)).toBe(true);
@@ -122,10 +122,11 @@ describe('accessory poses from PMD offset data', () => {
             expect(canWearAccessory(ACCESSORIES.find(def => def.id === id)!, none)).toBe(true);
         }
         const earned = ACCESSORIES.filter(def => def.unlock === 'earned' && def.earnedBy !== WARDROBE_WARES);
-        // The café's milestones, and every crafted piece (doc 53 §10, §15).
+        // The café's milestones, the Weekly Trial's clear (doc 87 §10.2), and every
+        // crafted piece (doc 53 §10, §15).
         const crafted = ACCESSORIES.filter(def => def.earnedBy?.startsWith('craft:')).map(def => def.id);
         expect(earned.map(def => def.id).sort()).toEqual([
-            'bow-tie', 'critic-beret', 'golden-toque', 'party-hat', 'top-hat', ...crafted,
+            'bow-tie', 'critic-beret', 'golden-toque', 'party-hat', 'top-hat', 'trial-laurel', ...crafted,
         ].sort());
         for (const def of earned) {
             expect(def.earnedBy).toBeTruthy();

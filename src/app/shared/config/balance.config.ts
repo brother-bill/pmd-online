@@ -1073,6 +1073,12 @@ export const BALANCE = {
      */
     playerNameTimeoutMs: 10_000,
     /**
+     * How long the wardrobe waits, as it opens, for the player card that owns
+     * the Trial Laurel (`WardrobeOwnershipService.load`). A slow server never
+     * holds the wardrobe shut: past this it goes by the last known card.
+     */
+    wardrobeCardWaitMs: 1_500,
+    /**
      * Salted layout seeds (`LayoutSeedService`, doc 87 §9.2.3): how long an
      * expedition start waits for `GET /pmd/seeds/layout`. The Set Out gate
      * asks as it opens, so a run start usually finds the answer there and
