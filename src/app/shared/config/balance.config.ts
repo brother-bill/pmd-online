@@ -4858,6 +4858,13 @@ export const BALANCE = {
     /** Share of floor item spawns that are Poké piles instead of items. */
     moneyPileChance: 0.22,
     /**
+     * How many of a throwing item lie in one pile a floor (or a wall) makes;
+     * every other item it makes lies alone. A party believes no more than
+     * this of a floor's own pile (`floorLeaves`). A change remaps seeded
+     * floors: bump `GENERATOR_VERSION` with it.
+     */
+    floorThrowablePile: { min: 3, max: 5 },
+    /**
      * Floor loot by dungeon theme and level band (docs/audit/loot-pool-sources.md
      * §7 and §8; owner 2026-12-09, option A). A floor's pool is
      * `floorLootPool(key)` (`shared/lib/items/floor-loot-pool.ts`): every

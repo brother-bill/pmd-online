@@ -551,6 +551,32 @@ describe('applyBazaarOffer — buying it', () => {
         ).toBe(true);
     });
 
+    describe('a ware at its bag limit', () => {
+        useBagLimits(true);
+
+        it('is refused for the limit, unpaid and still on the shelf', () => {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({});
+            const store = TestBed.inject(DungeonTurnStore);
+            store.startDungeon();
+            store.setBagCap(16);
+            store.earnRunMoney(1_000_000);
+            const ware = bazaarWares(SEED, DL).find(w => bagLimitFor(w.itemKey) !== undefined)!;
+            const limit = bagLimitFor(ware.itemKey)!;
+            store.addToInventory(ware.itemKey, limit - ware.count + 1);
+            const purse = store.carriedMoney();
+            const buy = () => applyBazaarOffer('wares', `buy:${ware.itemKey}`, store, harness().party, SEED, DL);
+            expect(buy()).toEqual({
+                ok: false,
+                messages: [{ key: 'dungeon.log.bazaar.at-limit', params: { item: ware.name, max: limit } }],
+            });
+            expect([store.carriedMoney(), store.bazaarWaresSold()]).toEqual([purse, []]);
+            store.removeFromInventory(ware.itemKey, 1);
+            expect(buy().ok).toBe(true);
+            expect(store.looseCount(ware.itemKey)).toBe(limit);
+        });
+    });
+
     it('refuses an offer id it never minted', () => {
         const { store, party, purse } = harness();
         expect(applyBazaarOffer('wares', 'buy:nonesuch', store as never, party, SEED, DL).ok).toBe(

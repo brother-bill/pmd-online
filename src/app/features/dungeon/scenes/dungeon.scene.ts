@@ -2896,7 +2896,10 @@ export class DungeonScene extends BaseScene {
             }
         }
         if (kept) this.dungeonTurnStore.addMessage('dungeon.log.party.claim-out-of-reach');
-        if (this.dungeonState.putItemBack(at.x, at.y)) this.redrawFloorItems();
+        // A partial take left the rest there; a whole one left the tile bare.
+        if (this.dungeonState.returnToPile(at.x, at.y, itemKey, count) || this.dungeonState.putItemBack(at.x, at.y)) {
+            this.redrawFloorItems();
+        }
     }
 
     /**
@@ -3421,11 +3424,17 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Why we may not take what lies on `at` (doc 100 §4.8): it is another
-     * player's goods and today's limit has no room for the whole stack. Null
+     * player's goods and today's limit has no room for the whole stack. Or it
+     * is what we just left of a pile, and the host has not answered for our
+     * part yet (`leftoverPending`). Null
      * for everything else: the floor's loot, our own drop, a quest item.
      */
     private floorItemRefusal(at: GridPosition): LogLine | null {
         if (!this.session.isActive() || this.dungeonState.ownItemAt(at.x, at.y)) return null;
+        if (this.floorSync.leftoverPending(at)) {
+            const rest = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem?.itemKey ?? '';
+            return logLine('dungeon.log.mp.rest-pending', { item: getItemDef(rest)?.name ?? rest });
+        }
         const goods = this.floorSync.othersGoodsAt(at);
         if (!goods) return null;
         const room = Math.max(0, this.partyGoods.room() - this.floorSync.othersGoodsPending());
@@ -5093,6 +5102,10 @@ export class DungeonScene extends BaseScene {
         // asked too, before the disc is spent
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
 
+        // A job that names no copy of its own takes the next one picked up,
+        // as `onItemPickedUp` pays it, whatever the bag's limit says.
+        this.turnEngine.jobWantsItem = itemKey => this.jobForPickup(itemKey) !== null;
+
         // Full-bag swap/leave prompt (doc 06 §3.1)
         this.turnEngine.onFullBagPrompt = async (itemKey, source) => {
             // Sticky stacks can't be traded away (doc 30 §1.4), so they
@@ -5428,8 +5441,8 @@ export class DungeonScene extends BaseScene {
             // occupied. That is the "dropping items not synced… player host
             // doesn't see it" half of the 2026-09-21 owner report, and it
             // was a symptom of the claim never arriving, not of the drop.
-            this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt, byPeerId) =>
-                this.landPeerDrop(at, itemKey, count, catchIt, byPeerId);
+            this.floorSync.onPeerItemDropped = (at, itemKey, count, catchIt, byPeerId, leftover) =>
+                this.landPeerDrop(at, itemKey, count, catchIt, byPeerId, leftover);
             // Goods from other players: the day's limit is asked before a
             // pickup, and the pickup is counted once the host has granted it
             // (doc 100 §4.8).
@@ -7254,6 +7267,7 @@ export class DungeonScene extends BaseScene {
                         consumed,
                         // An ally of ours holds it now, so it was received
                         kept: data.cause === 'pickup' && !data.byWild,
+                        left: tile.left,
                     });
                 }
             }
@@ -13296,9 +13310,18 @@ export class DungeonScene extends BaseScene {
      * air. Anything else they drop has no swing in progress and lands at
      * once.
      */
-    private landPeerDrop(at: GridPosition, itemKey: string, count: number, catchIt: boolean, byPeerId: string): void {
+    private landPeerDrop(
+        at: GridPosition,
+        itemKey: string,
+        count: number,
+        catchIt: boolean,
+        byPeerId: string,
+        leftover = false,
+    ): void {
         const land = () => {
-            this.layPartyItem(at, () => this.dungeonState.setItemAt(at.x, at.y, itemKey, count));
+            this.layPartyItem(at, () => leftover
+                ? this.layLeftover(at, itemKey, count)
+                : this.dungeonState.setItemAt(at.x, at.y, itemKey, count));
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: at.x,
                 y: at.y,
@@ -13328,6 +13351,19 @@ export class DungeonScene extends BaseScene {
             if (pending.cancelled || floor !== this.dungeonTurnStore.floorNumber()) return;
             land();
         });
+    }
+
+    /**
+     * Lay what a partial take left of a pile (`itemDropped.leftBy`). On a
+     * wall tile that pile was buried and a phasing player took part of it:
+     * the rest stays in the rock, for another phaser or a broken wall.
+     */
+    private layLeftover(at: GridPosition, itemKey: string, count: number): void {
+        if (this.dungeonRenderer?.getDataManager().getTileAt(at.x, at.y)?.type === 0) {
+            this.dungeonState.restoreBuriedItem(at.x, at.y, { itemKey, count });
+        } else {
+            this.dungeonState.setItemAt(at.x, at.y, itemKey, count);
+        }
     }
 
     /** Somebody took a thrown item before it landed here: it never lands. */
@@ -13506,6 +13542,7 @@ export class DungeonScene extends BaseScene {
                 by?: string;
                 missionId?: string;
                 shopPrice?: number;
+                leftBy?: string;
             };
         }[],
     ): void {
@@ -13518,19 +13555,25 @@ export class DungeonScene extends BaseScene {
                 this.dungeonState.retireClaimedItem(at.x, at.y);
                 continue;
             }
+            // We took part of this pile and the host has not answered: its
+            // answer settles the tile, and our own count is the one it undoes.
+            if (this.floorSync.leftoverPending(at)) continue;
             // Still free: a drop we may never have heard about. Re-lay it.
             const existing = this.dungeonState.getTileStateAt(at.x, at.y)?.hasItem;
             if (
                 existing &&
                 !existing.pickedUp &&
                 existing.itemKey === item.itemKey &&
+                existing.count === item.count &&
                 existing.shopPrice === item.shopPrice &&
                 existing.missionId === item.missionId
             ) {
                 continue;
             }
             this.layPartyItem(at, () => {
-                if (item.shopPrice !== undefined) {
+                if (item.leftBy !== undefined) {
+                    this.layLeftover(at, item.itemKey, item.count);
+                } else if (item.shopPrice !== undefined) {
                     this.dungeonState.setShopItemAt(at.x, at.y, item.itemKey, item.count, item.shopPrice);
                 } else {
                     this.dungeonState.setItemAt(at.x, at.y, item.itemKey, item.count, item.missionId);
@@ -15279,7 +15322,7 @@ export class DungeonScene extends BaseScene {
                 data.itemKey,
                 data.count,
                 ownTag ? undefined : data.missionId,
-                { kept: true },
+                { kept: true, left: data.left },
             );
         }
         // Owner-routed plan items settle only after the host confirms
@@ -15295,18 +15338,20 @@ export class DungeonScene extends BaseScene {
         // same-item job in the dungeon found, so two Mt. Thunder jobs
         // were both paid for one item. The scene's copy of the doc is
         // updated at once, so a second pickup this turn picks the next.
-        const satisfied = missionForPickup(
-            // Owner-aware plan jobs are tied to their staged physical
-            // instance; an ordinary berry cannot satisfy one while
-            // leaving its quest berry free to become extra loot.
-            this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
-            data.itemKey,
-        );
+        const satisfied = this.jobForPickup(data.itemKey);
         // The same record as a tagged quest item's, "Leave the
         // dungeon?" included. A solo find-item's is staged untagged, so
         // this is the path every solo find-item takes; it used to write
         // the evidence here by hand and never ask (Discord 2026-12-19).
         if (satisfied) this.recordFoundMissionItem(satisfied.mission.id, data.itemKey);
+    }
+
+    /** The job an ordinary copy of `itemKey` would satisfy if we picked one up now. */
+    private jobForPickup(itemKey: string): ReturnType<typeof missionForPickup> {
+        // Owner-aware plan jobs are tied to their staged physical
+        // instance; an ordinary berry cannot satisfy one while
+        // leaving its quest berry free to become extra loot.
+        return missionForPickup(this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)), itemKey);
     }
 
     /** Record exact find-item evidence; terminal collapse removes it again. */

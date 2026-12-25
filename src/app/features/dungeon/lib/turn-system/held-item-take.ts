@@ -1,3 +1,4 @@
+import { limitParams } from './bag-pickup';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { logLine, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { isEnemy } from './entity-queries';
@@ -12,7 +13,7 @@ import type { DungeonEntity } from './entity-types';
  * queued-action drop check and the ground menu's greyed-out row all refuse
  * on the same thing (the same pattern as `leaderSwitchRefusal`).
  */
-export type HeldTakeRefusal = 'nothing-held' | 'stuck' | 'bag-full';
+export type HeldTakeRefusal = 'nothing-held' | 'stuck' | 'at-limit' | 'bag-full';
 
 export interface HeldTakeRequest {
     /** The holder's live held item; null or absent when its hands are empty. */
@@ -21,13 +22,18 @@ export interface HeldTakeRequest {
     sticky: boolean | undefined;
     /** `DungeonTurnStore.hasRoomFor(heldItem)`: would the bag take one more? */
     bagHasRoom: boolean;
+    /**
+     * The bag already holds as many of it as its limit allows
+     * (`DungeonTurnStore.limitRoom` is 0), so making room would not help.
+     */
+    atLimit?: boolean;
 }
 
 /** Why a take cannot happen, or null when it can. */
 export function heldTakeRefusal(req: HeldTakeRequest): HeldTakeRefusal | null {
     if (!req.heldItem) return 'nothing-held';
     if (req.sticky) return 'stuck';
-    if (!req.bagHasRoom) return 'bag-full';
+    if (!req.bagHasRoom) return req.atLimit ? 'at-limit' : 'bag-full';
     return null;
 }
 
@@ -54,6 +60,8 @@ export function heldTakeRefusalLogLine(refusal: HeldTakeRefusal, ctx: HeldTakeLi
             return logLine('dungeon.log.item.take-nothing', { name: ctx.name });
         case 'stuck':
             return logLine('dungeon.log.item.stuck-held', { item, name: ctx.name });
+        case 'at-limit':
+            return logLine('dungeon.log.item.take-at-limit', { ...limitParams(ctx.heldItem ?? ''), name: ctx.name });
         case 'bag-full':
             return logLine('dungeon.log.item.take-bag-full', {
                 item,

@@ -1031,6 +1031,12 @@ export interface TurnEngineContext {
      */
     floorItemRefusal?(at: GridPosition): LogLine | null;
     /**
+     * An accepted find-item job still wants one of these and names no copy of
+     * its own, so the next one picked up is the job's. The bag's limit never
+     * turns that one away (doc 104 §3).
+     */
+    jobWantsItem?(itemKey: string): boolean;
+    /**
      * An area move resolves its targets one at a time (doc 07 §3.5). Called
      * just before target `index` (0-based, the strike's order) is announced
      * and hit, so a caller can tag the log lines and events that follow as

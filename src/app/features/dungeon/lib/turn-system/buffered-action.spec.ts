@@ -9,6 +9,7 @@ describe('buffered action helpers', () => {
         leaderIsMega: () => false,
         heldBy: () => ({ heldItem: 'power_band', sticky: false, name: 'Pikachu' }),
         hasRoomFor: () => true,
+        atLimit: () => false,
         bagSlots: () => ({ used: 16, max: 16 }),
         ...over,
     });
@@ -91,6 +92,14 @@ describe('buffered action helpers', () => {
                 key: 'dungeon.log.item.take-bag-full',
                 params: { item: 'Power Band', name: 'Pikachu', used: 16, max: 16 },
             });
+        });
+
+        it("drops with the limit's line when the item reached its bag limit", () => {
+            expect(bufferedActionDropLine(take, world({
+                hasRoomFor: () => false,
+                atLimit: () => true,
+                heldBy: () => ({ heldItem: 'reviver_seed', sticky: false, name: 'Pikachu' }),
+            }))?.key).toBe('dungeon.log.item.take-at-limit');
         });
 
         it('drops when the holder is down', () => {

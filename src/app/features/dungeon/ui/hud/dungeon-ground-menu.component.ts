@@ -3111,6 +3111,7 @@ export class DungeonGroundMenuComponent {
             heldItem: held,
             sticky: member?.heldItemSticky,
             bagHasRoom: !!held && this.store.hasRoomFor(held),
+            atLimit: !!held && this.store.limitRoom?.(held) === 0,
         });
     });
 

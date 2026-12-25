@@ -963,19 +963,25 @@ export const DungeonTurnStore = signalStore(
          * the caller runs the full-bag swap/leave prompt (doc 06 §3.1)
          * rather than dropping the remainder on the floor of the function.
          *
-         * All-or-nothing on purpose: a half-taken pile would leave the tile
-         * holding a count nobody re-rendered, and the swap prompt has no way
-         * to say "you already got 40 of these".
+         * All-or-nothing on purpose: the swap prompt has no way to say "you
+         * already got 40 of these". A pile only part of which the item's
+         * limit admits (bag limits, doc 104 §7) is split by the caller, who
+         * owns the tile the rest stays on (`bagPickup`).
          *
-         * With bag limits on (doc 103), an item at its limit is refused the
-         * same way. `returned` is for copies that left this bag and are
-         * coming back (a throw the host refused, a swap that fell through):
-         * the limit does not apply to them, or an item the player never
-         * spent would be lost. The slot cap still does.
+         * With bag limits on, an item at its limit is refused the same way.
+         * `returned` is for copies that left this bag and are coming back (a
+         * throw the host refused, a swap that fell through): the limit does
+         * not apply to them, or an item the player never spent would be
+         * lost. `quest` is for a job's item, which is always accepted. The
+         * slot cap still holds for both.
          */
-        addToInventory(itemKey: string, count = 1, opts: { returned?: boolean } = {}): boolean {
+        addToInventory(
+            itemKey: string,
+            count = 1,
+            opts: { returned?: boolean; quest?: boolean } = {},
+        ): boolean {
             const result = addStacked(store.inventory(), itemKey, count, store.bagCap(), {
-                pastLimit: opts.returned,
+                pastLimit: opts.returned || opts.quest,
             });
             if (result.added < count) return false;
             patchState(store, { inventory: result.stacks });
@@ -992,6 +998,14 @@ export const DungeonTurnStore = signalStore(
                 pastLimit: opts.returned,
             });
             return result.added >= count;
+        },
+        /**
+         * How many more copies the item's bag limit admits, free slots aside:
+         * 0 at the limit or over it, Infinity with limits off or for an item
+         * without one. Tells a refusal a swap cannot help from a full bag.
+         */
+        limitRoom(itemKey: string): number {
+            return bagLimitRoom(store.inventory(), itemKey);
         },
         /**
          * Receive the one physical copy of a teammate-found mission item.
