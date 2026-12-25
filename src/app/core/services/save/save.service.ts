@@ -2214,6 +2214,7 @@ export class SaveService {
     async joinShiny(
         met: ShinyMet,
         recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        toStorage = false,
     ): Promise<PmdRosterEntry | null> {
         const id = shinyRosterId(met, recruit.species);
         if (await this.wasShinyTaken(met)) return (await this.getRoster()).find(entry => entry.id === id) ?? null;
@@ -2222,6 +2223,7 @@ export class SaveService {
             moves: recruit.moves,
             shiny: true,
             ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+            ...(toStorage ? { toStorage } : {}),
             origin: 'wild',
         });
     }

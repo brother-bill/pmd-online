@@ -420,7 +420,7 @@ import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-o
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_ENTRY_LEVEL, PIT_ID, pitShinyJoinLevel } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -4943,12 +4943,14 @@ export class DungeonScene extends BaseScene {
             );
         this.turnEngine.onAllyRevived = ally => this.escortRevived(ally);
 
-        // Pit and dojo: recruitment off — a recruit would write the REAL
-        // roster from inside a mode that must never touch progression. In
-        // the dojo it would also be a category error: the cast are sparring
-        // partners who live in town, not wild pokemon to be collected.
+        // Dojo: recruitment off — a recruit would write the REAL roster from
+        // inside a mode that must never touch progression, and the cast are
+        // sparring partners who live in town, not wild pokemon to be
+        // collected. The Pit is off too, but for a shiny, which goes to
+        // storage (`offerWildRecruit`; owner 2026-12-25).
+        this.turnEngine.onlyShiniesJoin = this.run.isPit();
         this.turnEngine.onWildRecruit =
-            this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
+            this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
                 : async recruit => this.offerWildRecruit(recruit);
         // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
@@ -11123,8 +11125,12 @@ export class DungeonScene extends BaseScene {
      * grant then gives the entry its identity. A shiny's question stays on
      * the parked run from its knockout until it is answered here
      * (`recruitAsks`), and it joins this save once (`SaveService.joinShiny`).
+     *
+     * In the Pit only a shiny gets here (`TurnEngine.onlyShiniesJoin`). It
+     * joins at its dungeon's level (`pitShinyRecruit`), which the question
+     * names, and goes to storage: the team down there is level-5 copies.
      */
-    private async offerWildRecruit(recruit: {
+    private async offerWildRecruit(beaten: {
         species: string;
         level: number;
         moves: string[];
@@ -11135,6 +11141,8 @@ export class DungeonScene extends BaseScene {
         /** Which shiny of the run it is; absent for a plain wild, or a shiny no coat draw names. */
         coat?: ShinyCoat;
     }): Promise<'party' | 'storage' | null> {
+        const inPit = this.run.isPit();
+        const recruit = inPit ? await this.pitShinyRecruit(beaten) : beaten;
         const met = this.shinyMet(recruit.coat);
         const answered = (): void => {
             if (recruit.coat) this.closeRecruitAsk(recruit.coat);
@@ -11177,11 +11185,12 @@ export class DungeonScene extends BaseScene {
         }
         // Accepted: on the roster before anything else.
         const joined = met
-            ? await this.joinShiny(met, recruit)
+            ? await this.joinShiny(met, recruit, inPit)
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
                   ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+                  ...(inPit ? { toStorage: true } : {}),
                   origin: 'wild',
               });
         if (!joined) return null;
@@ -11206,6 +11215,12 @@ export class DungeonScene extends BaseScene {
         return placement;
     }
 
+    /** A shiny of the Pit as it joins: at its dungeon's level (`pitShinyJoinLevel`), with that level's moves. */
+    private async pitShinyRecruit<T extends { species: string; level: number; moves: string[]; coat?: ShinyCoat }>(beaten: T): Promise<T> {
+        const level = pitShinyJoinLevel(beaten.coat?.floor ?? this.dungeonTurnStore.floorNumber(), beaten.level);
+        return level === beaten.level ? beaten : { ...beaten, level, moves: await getDefaultMoveset(beaten.species, level) };
+    }
+
     /**
      * The shiny the player said yes to, written once whichever page or tab
      * asked, then marked as joined and its question closed, in that order: a
@@ -11215,8 +11230,9 @@ export class DungeonScene extends BaseScene {
     private async joinShiny(
         met: ShinyMet,
         recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        toStorage: boolean,
     ): Promise<PmdRosterEntry | null> {
-        const entry = await this.saveService.joinShiny(met, recruit);
+        const entry = await this.saveService.joinShiny(met, recruit, toStorage);
         await this.settleJoinedShiny(met);
         return entry;
     }

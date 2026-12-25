@@ -25,6 +25,7 @@ interface Candidate {
     moves: string[];
     position: { x: number; y: number };
     shiny?: boolean;
+    coat?: { floor: number; draw: number };
 }
 
 function makeEngine(room?: boolean) {
@@ -60,6 +61,7 @@ function makeEngine(room?: boolean) {
     const offered: Candidate[] = [];
     const internals = engine as unknown as {
         running: boolean;
+        onlyShiniesJoin: boolean;
         onWildRecruit?: (c: Candidate) => Promise<'party' | 'storage' | null>;
         hasRecruitRoom?: () => Promise<boolean>;
         tryWildRecruit(candidate: Candidate): Promise<void>;
@@ -72,7 +74,7 @@ function makeEngine(room?: boolean) {
     const hasRecruitRoom = vi.fn(async () => room === true);
     if (room !== undefined) internals.hasRecruitRoom = hasRecruitRoom;
     const logged = () => store.addMessage.mock.calls.map(call => (call[0] as { key?: string }).key ?? call[0]);
-    return { recruit: (c: Candidate) => internals.tryWildRecruit(c), offered, store, logged, hasRecruitRoom };
+    return { engine: internals, recruit: (c: Candidate) => internals.tryWildRecruit(c), offered, store, logged, hasRecruitRoom };
 }
 
 /** Every draw is just under 1, so no chance below 100% passes; counts the draws. */
@@ -170,6 +172,35 @@ describe('wild recruit at the roster cap', () => {
         await recruit(ZUBAT);
         expect(stream.draws()).toBe(1);
         expect(hasRecruitRoom).not.toHaveBeenCalled();
+        expect(offered).toEqual([]);
+    });
+});
+
+/** The Pit (owner, 2026-12-25; doc 03 §3). */
+describe('where only shinies join', () => {
+    afterEach(() => resetGameplayRng());
+
+    it('a plain wild never asks, and a shiny the floor rolled always does, with no draw for either', async () => {
+        const { engine, recruit, offered, logged } = makeEngine();
+        engine.onlyShiniesJoin = true;
+        let draws = 0;
+        setGameplayRng(() => {
+            draws++;
+            return 0;
+        });
+        await recruit(ZUBAT);
+        expect(offered).toEqual([]);
+        const shiny = { ...ZUBAT, shiny: true, coat: { floor: 12, draw: 3 } };
+        await recruit(shiny);
+        expect(offered).toEqual([shiny]);
+        expect(logged()).toEqual(['dungeon.log.recruit.offer-shiny']);
+        expect(draws).toBe(0);
+    });
+
+    it('the purple Kecleon, shiny by design and rolled by no floor, does not ask', async () => {
+        const { engine, recruit, offered } = makeEngine();
+        engine.onlyShiniesJoin = true;
+        await recruit({ ...ZUBAT, species: 'Kecleon', shiny: true });
         expect(offered).toEqual([]);
     });
 });
