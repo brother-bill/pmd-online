@@ -3,6 +3,8 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { lowHpStepBack } from './ally-positioning';
 import { allyTacticRules, type AllyTactic } from './ally-tactics';
+import { strikeDamageContext } from './strike-inputs';
+import { calculatePMDDamage } from '../../../../shared/lib/pokemon-data';
 import { randInt, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -126,6 +128,25 @@ describe('ally low HP — rule 1: a heal outranks a swing', () => {
     it('a sure knockout of the only adjacent foe beats the heal', () => {
         const b = board({ allyMoves: ['Recover', 'Tackle'], allyHp: LOW, foes: [{ at: { x: 4, y: 2 }, hp: 1 }] });
         expect(b.decide()).toMatchObject({ type: 'attack', moveName: 'Tackle', direction: 'right' });
+    });
+
+    it.each([
+        ['Double Kick', 2],
+        ['Fury Swipes', 2],
+        ['Fury Cutter', 2],
+        ['Triple Dive', 3],
+    ])('%s is a sure knockout for its fewest strikes (%i), no more', (moveName, strikes) => {
+        const at = { x: 4, y: 2 };
+        const probe = board({ allyMoves: [moveName], allyHp: LOW, foes: [{ at }] });
+        const strike = Math.min(...calculatePMDDamage(
+            'Chansey', 'Sandshrew', moveName,
+            strikeDamageContext(probe.ally, probe.foes[0]!, moveName, {}, probe.context, false),
+        ).damageRolls);
+        const sure = strike * strikes;
+        const decide = (hp: number) =>
+            board({ allyMoves: ['Recover', moveName], allyHp: LOW, foes: [{ at, hp }] }).decide();
+        expect(decide(sure)).toMatchObject({ type: 'attack', moveName });
+        expect(decide(sure + 1)).toMatchObject({ type: 'attack', moveName: 'Recover' });
     });
 
     it('with a second foe beside it, the knockout no longer beats the heal', () => {
