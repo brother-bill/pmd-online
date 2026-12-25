@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -60,6 +61,7 @@ import {
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
 import { GuildFoundFormComponent } from './guild-found-form.component';
+import { GuildHomesComponent } from './guild-homes.component';
 import { rollTileStep } from './roll-tile-step';
 
 /** The beat that says the Lampkeepers' Guild's Charter is recovered: founding waits for it. */
@@ -71,6 +73,11 @@ export type GuildRollView =
     | { readonly kind: 'guild'; readonly id: number }
     | { readonly kind: 'found' }
     | { readonly kind: 'invite' };
+
+/** What the dialog opens on: a guild's card, or with none the roll. */
+export interface GuildRollDialogData {
+    readonly guildId?: number;
+}
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -90,12 +97,16 @@ type LoadState = 'loading' | 'ready' | 'error';
  *    as fit.
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
  *    by badge, confirmed rescues, raid claims) and its roster. Apply, or
- *    Report its name, tag or emblem; in the caller's own guild, Leave, and
+ *    Report its name, tag or emblem; in the caller's own guild, the home of
+ *    the week and its open homes (`GuildHomesComponent`), Leave, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
  *  - **Found a Guild**, the form (`GuildFoundFormComponent`).
  *  - **Invite a friend**: the caller's mutual friends (`FriendsService`).
+ *
+ * The hall's banner opens it on the caller's own guild's card
+ * (`GuildRollDialogData`), the board on the roll.
  *
  * Signed-in only, because every `/pmd/guilds/*` route is: a guest is told
  * what the roll is and offered Sign in, and nothing is asked for.
@@ -113,7 +124,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -249,6 +260,10 @@ type LoadState = 'loading' | 'ready' | 'error';
                         }
                     </div>
                 </div>
+
+                @if (isOwnGuild(guild)) {
+                <app-guild-homes [emblem]="guild.emblem" />
+                }
 
                 <h4 class="sub-title">{{ t('story.guild_roll.card.facts') }}</h4>
                 <dl class="facts">
@@ -620,6 +635,7 @@ export class GuildRollDialogComponent {
     private readonly soundFx = inject(LibSoundFxService);
     private readonly injector = inject(Injector);
     private readonly document = inject(DOCUMENT);
+    private readonly data = inject<GuildRollDialogData | null>(DIALOG_DATA, { optional: true });
 
     private static nextId = 0;
     private readonly instance = GuildRollDialogComponent.nextId++;
@@ -902,7 +918,9 @@ export class GuildRollDialogComponent {
         void this.guilds.loadMine().then(read => {
             if (!read.ok) this.say(GUILD_OUTCOME_KEYS[read.outcome]);
         });
-        void this.loadPage();
+        const guildId = this.data?.guildId;
+        if (guildId === undefined) void this.loadPage();
+        else this.openGuild(guildId);
         void this.loadFoundFacts();
     }
 

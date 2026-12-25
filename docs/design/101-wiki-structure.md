@@ -324,7 +324,13 @@ English only today, and this plan does not change that.
   public page learn 718 of them, the 1,086 the game's wiki lists learn 746, and
   every form in the data learns 757. Ticket 8 counts its pages from it, not
   from the 759 above)
-- none (tickets 3 and 4: the owner said yes to Q1)
+- none (ticket 3 is built: `src/app/features/wiki/wiki-groups.ts` is the table
+  of groups. The start page, the public header and the list on the search page
+  are drawn from it, and a section in no group, or in two, fails
+  `wiki-groups.spec.ts`. The Items tile names all twelve kinds, and Furniture
+  and Base camps sit under Home, because no other list links them)
+- none (ticket 4: the owner said yes to Q1; the game's wiki reads the same
+  table)
 - none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
   all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
   page, with a line of links to the headings below. A withheld move says why
@@ -332,9 +338,17 @@ English only today, and this plan does not change that.
   other moves without a page their reason)
 - none (ticket 11 is built: `src/app/features/wiki/move-list/` draws every move
   in the Moves section of the game's wiki, with the filters of ticket 7's list
-  except My team, which is ticket 12's. A move opens in place, also from
+  and, since ticket 12, My team. A move opens in place, also from
   `/wiki#moves?move=flamethrower`. It shows 25 moves at first and more on
   request, so the text below it stays near)
+- none (ticket 12 is built: `src/app/features/wiki/lib/team-moves.ts` asks
+  `speciesMoves` about each Pokémon on the team, and "Learned by" offers My team
+  and each member when the device has a save. A move a member already knows is
+  left out, because a TM and Electivire both refuse it. A level it has passed
+  counts as Electivire giving the move back. An egg move stays in below Silver
+  rank, with his counter's own line about the rank. An open move says who on the
+  team can learn it, how, and who knows it. `team-moves.spec.ts` holds every
+  answer to `teachMoveFromTm` and to the lists his counter sells from)
 - none (ticket 7 is built: `scripts/site-pages/pages/moves/move-filters.ts`
   filters the list by name, type, category, power, range, who learns it and
   how. The address holds the filters, such as
@@ -342,7 +356,16 @@ English only today, and this plan does not change that.
   fixed now, because players share them. Who learns what is a file of 52 KB,
   fetched when that filter is first used. "How it learns it" with no Pokémon
   lists the moves any Pokémon learns that way)
-- none (tickets 9, 10, 12 and 13: the owner said yes to Q2, Q3, Q4 and Q5)
+- none (ticket 10 is built: a Pokémon's page lists, under its level-up moves,
+  the moves a TM teaches it and its egg moves, by type and with nothing folded.
+  Those, the level-up moves and each TM on `/wiki/items/tm/` open the move's
+  page. A withheld level-up move has no page, so it still opens its row)
+- none (ticket 13 is built: Electivire's counter, a TM in the bag (in town and
+  on a floor) and each move on the Team box's Info panel open the game's wiki
+  on that move, and the dungeon menu has a Wiki row before Options, as the town
+  menu does. The wiki opens over the screen it was opened from, which waits on
+  the same row. It takes no turn, and in a party the turn clock runs on)
+- none (ticket 9: the owner said yes to Q3)
 - #7321 done: the Discuss links on every move row of the type pages, every
   ability row, every open-moves row and each move page (`body` in
   `pages/move/page.ts`)

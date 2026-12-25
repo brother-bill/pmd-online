@@ -45,6 +45,13 @@ interface MovementInput {
     timestamp: number;
 }
 
+/** How a floor of its own draws the Face hold's grid: the lines' color, and the tiles they rule, edges included. */
+export interface RotationGridLook {
+    readonly color: number;
+    readonly alpha: number;
+    readonly tiles: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+}
+
 export class DungeonPlayer {
     public sprite!: Phaser.GameObjects.Sprite;
     public shadow!: Phaser.GameObjects.Sprite;
@@ -306,6 +313,8 @@ export class DungeonPlayer {
      * already undoes the turn.
      */
     private viewQuarterTurns = 0;
+    /** The Face hold's grid on this floor, or null for the usual thin red one over the whole map. */
+    private gridLook: RotationGridLook | null = null;
     private hasArrivedAtTile = false;
 
     private dataManager: DungeonDataManager; // Add this property
@@ -1398,6 +1407,13 @@ export class DungeonPlayer {
         return this.viewQuarterTurns;
     }
 
+    /** Draw the Face hold's grid as `look` from now on (null: as usual), at once when it is up. */
+    public setRotationGridLook(look: RotationGridLook | null): void {
+        if (look === this.gridLook) return;
+        this.gridLook = look;
+        if (this.rotationLocked) this.drawRotationGrid();
+    }
+
     /** A direction pressed on the screen, as a step on the board under a turned view. */
     private fromScreen(step: { dx: number; dy: number }): { dx: number; dy: number } {
         if (!this.viewQuarterTurns) return step;
@@ -1431,6 +1447,18 @@ export class DungeonPlayer {
         this.rotationGrid.clear();
 
         const tileSize = this.TILE_SIZE;
+        const look = this.gridLook;
+        if (look) {
+            const { left, top, right, bottom } = look.tiles;
+            this.rotationGrid.lineStyle(1, look.color, look.alpha);
+            for (let x = left; x <= right + 1; x++) {
+                this.rotationGrid.lineBetween(x * tileSize, top * tileSize, x * tileSize, (bottom + 1) * tileSize);
+            }
+            for (let y = top; y <= bottom + 1; y++) {
+                this.rotationGrid.lineBetween(left * tileSize, y * tileSize, (right + 1) * tileSize, y * tileSize);
+            }
+            return;
+        }
         const worldWidth = DungeonConfig.TILE.PATCHED.FLOOR_MAX_X * tileSize;
         const worldHeight = DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y * tileSize;
 

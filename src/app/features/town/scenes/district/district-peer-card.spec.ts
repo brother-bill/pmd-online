@@ -1,3 +1,4 @@
+import { NEVER } from 'rxjs';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { ACCESSORY_FIT_FACINGS } from '@singularity/pmd-contracts';
@@ -17,7 +18,7 @@ import { SQUARE_STATIONS } from '../hub-world/square-stations';
 import { LandingScene } from './landing.scene';
 import { GuildGroundsScene } from './guild-grounds.scene';
 import { GuildHallScene } from './guild-hall.scene';
-import { cornerGuildmateKey } from './guild-corner-layer';
+import { GUILD_BANNER_POI, cornerGuildmateKey } from './guild-corner-layer';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { setVirtualButton, setVirtualPadEnabled } from '../../../../shared/lib/input/virtual-pad';
 import { ghostAtPoint, drawnGhostBox } from './peer-ghosts';
@@ -1075,6 +1076,23 @@ describe("a guildmate's card, over the Pokémon standing in for them in the hall
     it('opens nothing for a key nobody stands in for', () => {
         const h = hall();
         expect(h.call('openInteractableCard', cornerGuildmateKey(99))).toBe(false);
+        expect(h.card.isOpen()).toBe(false);
+    });
+
+    it('opens the Guild Roll on the player\'s own Guild from the banner, one dialog at a time', () => {
+        const h = hall();
+        const open = vi.fn((_dialog: unknown, _config: unknown) => ({ closed: NEVER }));
+        Object.assign(h.scene, {
+            dialogBusy: false,
+            dialogService: { open },
+            cornerClock: { gameDay: () => '2026-12-24' },
+            guildCorner: { view: () => ({ guild: { id: 7 } }) },
+            openGuildRoll: Reflect.get(GuildHallScene.prototype, 'openGuildRoll'),
+        });
+        expect(h.call('openInteractableCard', GUILD_BANNER_POI)).toBe(true);
+        expect(open.mock.calls[0]![1]).toEqual({ data: { guildId: 7 } });
+        h.call('openInteractableCard', GUILD_BANNER_POI);
+        expect(open).toHaveBeenCalledOnce();
         expect(h.card.isOpen()).toBe(false);
     });
 });

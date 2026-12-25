@@ -123,17 +123,6 @@ export function applyCollapseItemLoss(
 }
 
 /**
- * Rank points docked for walking off with a Kecleon's wares (doc 30 §1.3):
- * per 100 Poké stolen, rounded up, capped.
- */
-export function shopTheftRpPenalty(stolenValue: number): number {
-    return Math.min(
-        BALANCE.kecleonTheftRpPenaltyCap,
-        Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
-    );
-}
-
-/**
  * Mission credits: whatever this run's carried missions finished. A player
  * rescue (board job or code) is counted, not labelled — it has its own
  * credit line. Labels keep the save's order.

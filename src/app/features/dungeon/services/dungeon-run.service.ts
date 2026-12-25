@@ -56,12 +56,15 @@ import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
+    isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitDungeonLevel,
     pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitFoeScale,
+    pitRestockStretch,
     pitSegmentDef,
     pitSegmentSlot,
     PIT_ID,
@@ -454,6 +457,8 @@ export class DungeonRunService implements RunInPlay {
     private _moveRanks = new MoveRankLedger();
     /** Moves bought from the Pit's relearner this run (`tutorMovesLeft`). */
     private _tutorMoves = 0;
+    /** The floor of this run's last refill from storage, 0 before the first (`restockOpen`). */
+    private _restockFloor = 0;
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
     /**
      * The floor a Dough Seed was eaten on (#6643), or null: the next floor
@@ -863,6 +868,7 @@ export class DungeonRunService implements RunInPlay {
         // taken since is in the host's floor snapshot.
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
+        if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         // A run set out on solo agreed no plan: its jobs, in its own order.
         else if (this._runMissions) payload.missions = [...this._runMissions];
@@ -1155,12 +1161,12 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatsTaken.draws.size < RUN_COATS_TAKEN_MAX) this._coatsTaken.draws.add(draw);
     }
 
-    /** The boss on `floor` joined this save, or its Pit trial paid; `taken` false takes it back. */
+    /** The boss on `floor` joined this save, its Pit trial paid, or its mini boss fell; `taken` false takes it back. */
     noteBossTaken(floor: number, taken = true): void {
         this._bossTakenFloor = taken ? floor : null;
     }
 
-    /** Has the boss on `floor` already joined this save, or its Pit trial already paid, on this run? */
+    /** Has the boss on `floor` already joined this save, its Pit trial paid, or its mini boss fallen, on this run? */
     bossTakenOn(floor: number): boolean {
         return this._bossTakenFloor === floor;
     }
@@ -1350,6 +1356,7 @@ export class DungeonRunService implements RunInPlay {
         // banked yet come back with it (doc 87 §5).
         this._moveRanks = new MoveRankLedger({}, resume.moveRankPoints);
         this._tutorMoves = resume.pitParty?.[0]?.tutorMoves ?? 0;
+        this._restockFloor = resume.pitParty?.[0]?.restockFloor ?? 0;
     }
 
     /**
@@ -1398,6 +1405,7 @@ export class DungeonRunService implements RunInPlay {
         this._doughEatenOn = null;
         this._moveRanks = new MoveRankLedger();
         this._tutorMoves = 0;
+        this._restockFloor = 0;
     }
 
     /** Moves the Pit's relearner has taught this run (doc 97 §3), as a park records them. */
@@ -1413,6 +1421,26 @@ export class DungeonRunService implements RunInPlay {
     /** One was bought. The caller parks the run straight after. */
     noteTutorMove(): void {
         this._tutorMoves++;
+    }
+
+    /** The floor of the last refill from storage (doc 104 §6), 0 before the first, as a park records it. */
+    restockedFloor(): number {
+        return this._restockFloor;
+    }
+
+    /** Record a refill on `floor`, or put back what `restockedFloor` said before one that fell through. */
+    noteRestock(floor: number): void {
+        this._restockFloor = floor;
+    }
+
+    /**
+     * May the player refill from storage on `floor`: it is a restock floor
+     * (`isRestockFloor`) and this run has not used the one of its hundred.
+     * By the hundred and not by the floor, because a change to where rest
+     * floors fall can move a parked run's by a floor or two.
+     */
+    restockOpen(floor: number): boolean {
+        return this.isRestockFloor(floor) && pitRestockStretch(this._restockFloor) !== pitRestockStretch(floor);
     }
 
     /**
@@ -1906,6 +1934,32 @@ export class DungeonRunService implements RunInPlay {
      */
     isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
         return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+    }
+
+    /**
+     * Whether `floor` is the Pit's rest floor with a restock (doc 104 §6,
+     * `isPitRestockFloor`). Never a seeded run, whose bag is a fixed kit, and
+     * none while `BALANCE.bagLimits` is off.
+     */
+    isRestockFloor(floor: number): boolean {
+        return BALANCE.bagLimits.enabled && this.isPit() && isPitRestockFloor(this._runSeed(), floor);
+    }
+
+    /**
+     * Whether a mini boss guards the stairs of `floor` (doc 103 §2,
+     * `isPitMiniBossFloor`): the Pit's alone, as the rest floors are. Off
+     * while `BALANCE.pitMiniBoss.enabled` is.
+     */
+    isMiniBossFloor(floor: number): boolean {
+        return this.isPit() && isPitMiniBossFloor(floor);
+    }
+
+    /**
+     * Has the mini boss of `floor` fallen on this run (`bossTakenFloor`)?
+     * What a member who joins there is told (`RunStartPayload.miniBossDown`).
+     */
+    miniBossDown(floor: number): boolean {
+        return this.isMiniBossFloor(floor) && this.bossTakenOn(floor);
     }
 
     /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */

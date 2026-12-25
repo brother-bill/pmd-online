@@ -2553,7 +2553,7 @@ export function describeItem(itemId: string): string {
         if (t.pierce) bits.push('pierces every target in line');
         bits.push(
             t.arc
-                ? `lobbed in an arc over walls (range ${t.range ?? 10})`
+                ? `lobbed in an arc over walls and teammates (range ${t.range ?? 10})`
                 : `flies straight and stops at walls (range ${t.range ?? 10})`,
         );
         parts.push(`Thrown: ${bits.join('; ')}.`);

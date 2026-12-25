@@ -1415,9 +1415,13 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   'inverted-world' }`), and on the CDN since 2026-11-18. Since 2026-12-14
   the fight itself is turned and inverted (`inverted-arena.ts`, its row in
   `inverted-arena.config.ts`), mounted by `BossFloor` once the intro has
-  ended, on a first visit and a revisit alike: a camera ColorMatrix
-  `negative()` over the arena (a flat violet wash without WebGL), the view
-  turned 90° at two thirds of Giratina's HP and 180° at one third, turning
+  ended, on a first visit and a revisit alike: a violet floor in dark
+  inverted walls with a pale gold line round it, painted over the tiles
+  (`arena-paint.ts`), the fighters in their own colors (owner 2026-12-24,
+  version C of `docs/design/previews/giratina-arena/README.md`; until then
+  a camera ColorMatrix turned the whole picture negative, fighters and
+  shadows too), the view turned 90° at two thirds of Giratina's HP and 180°
+  at one third with the fighters upright in it (`view-turn.ts`), turning
   back to 0° on the last hit, and the paper lanterns and the door
   (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
   swinging slowly. Since 2026-12-16 all five props the intro names hang

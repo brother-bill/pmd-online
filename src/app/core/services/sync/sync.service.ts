@@ -106,6 +106,7 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
 import {
@@ -944,6 +945,10 @@ export class SyncService {
      * has none.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
+        // A finished run's bag is all in its run or all home: a save read
+        // half way through its return would carry some of it in both, without
+        // the receipts that tell. One that cannot be finished holds up no save.
+        await this.save.finishBagReturns().catch((error: unknown) => this.crashReports.reportRejection('sync/finish-bag-return')(error));
         // Read before AND after the profile, for the wallets on the move (`sosWalletAway`).
         const parkedBefore = await this.parkedRunsForBlob();
         const [wallet, roster, bag, storage, missions, progress, home, townRecords] =
@@ -951,7 +956,7 @@ export class SyncService {
                 this.save.getProfile(),
                 this.save.getRoster(),
                 this.save.getBag(),
-                this.save.getStorage(),
+                this.save.getStorage({ restocks: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
@@ -978,7 +983,7 @@ export class SyncService {
             profile,
             roster,
             bag,
-            storage,
+            storage: storageWithRestocksBack(storage, parked ?? []),
             progress,
             missions,
             ...(home === undefined ? {} : { home }),

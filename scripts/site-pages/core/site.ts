@@ -54,6 +54,9 @@ export function discussHref(kind: DiscussKind, id: string): string {
     return `${API_LINK_PREFIX}${kind}/${id}`;
 }
 
+/** The About page (`pages/about/`), linked from every page's footer. */
+export const ABOUT_PATH = '/about/';
+
 /** The app root (`apps/pmd-online/`). */
 export const APP_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 

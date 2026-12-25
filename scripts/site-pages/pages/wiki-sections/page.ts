@@ -518,7 +518,7 @@ export function pages(): SitePage[] {
             description: sectionDescription(section),
             h1: section.title,
             parent: PARENT_PATH,
-            hub: { label: section.title, order: index },
+            hub: { label: section.title },
             ogType: 'article',
             body: site => body(section, index, site),
             jsonLd: site => [articleNode(page, site.origin)],

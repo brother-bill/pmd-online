@@ -299,6 +299,18 @@ describe('a suspended run on the wire', () => {
         expect(back({ ...record, detail: forged } as SuspendedRunRecord)![0]).not.toHaveProperty('tutorMoves');
     });
 
+    it("a Pit run's last restock rides both copies, however deep, so a restored run has no second one (doc 104 §6)", () => {
+        const copy = { rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 100, xp: 1_000_000, moves: ['Ember'], heldItem: null };
+        const row = (restockFloor: unknown) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, restockFloor }] }) as PmdRunState;
+        for (const floor of [107, 1216]) {
+            const record: SuspendedRunRecord = { ...suspendedRunState(row(floor))!, slot: 1, storedAt: '2026-12-25T13:40:01.000Z' };
+            expect(parkedRunOf(record)?.pitParty).toEqual([{ ...copy, restockFloor: floor }]);
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([row(floor)]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)![0].pitParty).toEqual([{ ...copy, restockFloor: floor }]);
+        }
+        for (const bad of [0, -1, 107.5, '107']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
+    });
+
     describe('the story guest standing at the park (bug #7010)', () => {
         const guest = {
             id: 'story-guest-tyranitar',

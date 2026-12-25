@@ -649,8 +649,8 @@ export const BALANCE = {
      * `inverted-arena.ts`; the HP shares that turn it are its config row).
      * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
      * so the 90° to 180° step and the turn back from 180° on the last hit
-     * take one and two of these. `invertMs`: the colors going negative as
-     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * take one and two of these. `invertMs`: the arena's own colors coming
+     * in as the fight opens, and going as it ends. `swayPeriodMs` and
      * `swayDegrees`: one swing of a hanging prop, there and back, and how
      * far it swings each way.
      */
@@ -1479,6 +1479,9 @@ export const BALANCE = {
      * - `maxMovePower`: the strongest attack he sells, every strike of a use
      *   added up (`tutorMovePower`); a status move is always for sale.
      * - `roomWidth` / `roomHeight`: the room's footprint, walls included.
+     * - `restockEveryFloors`: the first rest floor after each multiple of this
+     *   lets a player take items out of their own storage, once (doc 104 §6,
+     *   `isPitRestockFloor`). Only while `bagLimits` is on.
      *
      * The Pit is meant to be hard (owner 2026-12-22). `pnpm sim:pit` plays the
      * same teams and seeds with and without these floors: run it again before
@@ -1496,6 +1499,39 @@ export const BALANCE = {
         maxMovePower: 50,
         roomWidth: 11,
         roomHeight: 7,
+        restockEveryFloors: 100,
+    },
+    /**
+     * The Pit's mini bosses (doc 103 §2 and §3; `isPitMiniBossFloor`): an
+     * ordinary floor with one more Pokémon on it, by the stairs, which stay
+     * shut until it falls.
+     *
+     * - `enabled`: the launch switch, off until the operator turns it on. Off,
+     *   every Pit floor is built as if there were none, and the rest floors
+     *   (`pitRest`) stand where they always did.
+     * - `intervalFloors`: every floor that is a multiple of this, except the
+     *   trials (`isPitBossFloor`) and with no deepest one.
+     * - `levelBonus`: its levels over the floor's wild Pokémon
+     *   (`pitMiniBossLevel`), never past `MAX_LEVEL`.
+     * - `hpMultiplier` / `hpPerExtraMember`: its HP against one player alone,
+     *   and what each partner or teammate more adds (`pitMiniBossHpScale`):
+     *   half of a trial's `bossHpMultiplier` and a third of its
+     *   `bossHpPerExtraMember`.
+     * - `strongest`: it is one of this many of the floor's strongest wild
+     *   Pokémon (`pitMiniBossSpecies`).
+     *
+     * The HP is the strongest that left a packed team as deep as before, with
+     * an item for every one beaten (doc 103 §3). `PIT_SIM_MINI=1 pnpm sim:pit`
+     * plays the same teams and seeds with and without them: run it again
+     * before changing a number here.
+     */
+    pitMiniBoss: {
+        enabled: false as boolean,
+        intervalFloors: 10,
+        levelBonus: 3,
+        hpMultiplier: 1.5,
+        hpPerExtraMember: 0.5,
+        strongest: 3,
     },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
@@ -2978,6 +3014,33 @@ export const BALANCE = {
          * millisecond rather than on the event's cadence.
          */
         armMs: 1_000,
+        /**
+         * A track that loops inside its file (`loopPoint`, 270-odd of them,
+         * measured by `pnpm run measure:music-loops`): the next pass plays
+         * from the top of the file, muted, until it reaches the joining point
+         * just as the playing pass reaches the leaving point, and the two
+         * trade places. Muted from the top and never sought: the library's
+         * MP3s have no seek table, so a seek lands off by up to a frame.
+         */
+        points: {
+            /** The least music played muted before a join, where the file has it: time to start and line up. */
+            leadMs: 2_000,
+            /** The two passes trade places over this long. They are the same music, so nothing dips. */
+            crossfadeMs: 120,
+            /**
+             * The muted pass is corrected when it is further off than this.
+             * Not less: recorded in Chromium (2026-12-24), a pass left alone
+             * lands 1-8 ms off, `currentTime` itself is only good to about
+             * 10 ms, and correcting smaller errors made them larger.
+             */
+            toleranceMs: 12,
+            /** One correction: the muted pass runs fast or slow for this long, then at 1 again. */
+            alignMs: 400,
+            /** Further off than this (the tab slept, the network stalled), it is sought into place instead. */
+            alignMaxMs: 300,
+            /** A piece with an ending starts over under its tail when the ending holds at least this much quiet. */
+            tailMinMs: 350,
+        },
     },
 
     /**
@@ -3212,6 +3275,14 @@ export const BALANCE = {
      */
     bossDamageScalar: 0.8,
     /**
+     * On top of bossDamageScalar, a named attack kit's body whose hits are
+     * eased (`bossAttackKitDamageScale`, `BossDef.attackKit`), by species;
+     * anybody else is 1. Deoxys's Attack Forme at Meteor Cave (owner
+     * 2026-12-24): its Knock Off and Psyshock took 80% of a usual team
+     * member's HP a hit on average, and take about 55% with this (doc 03 §1).
+     */
+    attackKitDamageScale: { 'Deoxys-Attack': 0.69 } as Readonly<Record<string, number>>,
+    /**
      * Bosses read from their own BP cap (never below the mob tier cap):
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
@@ -3377,8 +3448,18 @@ export const BALANCE = {
      * costs its own slot. Both halves are what makes the rank bag cap mean
      * anything — before this the bag held one slot per item id and a stack of
      * 300 Oran Berries was free.
+     *
+     * Storage, party messages, trades, crafting, gifts and parcels always use
+     * this number. The bag stops using it once `bagLimits` is on.
      */
     itemStackCap: 99,
+    /**
+     * The bag's own limit for each item (doc 103 §8). Off, the bag stacks 99 to
+     * a slot. On, all loose copies of an item share one slot and the bag takes
+     * no more of it than `bagLimitFor` says (`bag-limits.config.ts`, the one
+     * table of numbers). Off until the last ticket of doc 103 §10.
+     */
+    bagLimits: { enabled: false as boolean },
     /**
      * How far one PageUp/PageDown or trigger press moves Kangaskhan's
      * quantity picker (owner playtest 2026-09-27, "a lot of button presses
@@ -11176,6 +11257,8 @@ export interface EnemyDamageTuningContext {
     range: PMDMoveRange;
     /** True when the attacker is a boss (uses bossDamageScalar instead). */
     isBoss?: boolean;
+    /** A boss body's own factor on top (`DungeonEntity.bossDamageScale`), 1 when absent. */
+    bossDamageScale?: number;
     /** True when the attacker is a weekly raid boss (its own, harder scalar). */
     isRaidBoss?: boolean;
     /** Attacker's current HP fraction — drives the raid enrage phase. */
@@ -11205,7 +11288,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
         (ctx.isRaidBoss
             ? BALANCE.raidBossDamageScalar
             : ctx.isBoss
-              ? BALANCE.bossDamageScalar
+              ? BALANCE.bossDamageScalar * (ctx.bossDamageScale ?? 1)
               : enemyDamageScalarFor(ctx.attackerLevel ?? 1));
     if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
