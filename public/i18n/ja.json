@@ -17864,7 +17864,9 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{player}}の {{species}}"
+            "stand-in": "{{player}}の {{species}}",
+            "week-home": "こんしゅうの いえ：{{player}}",
+            "week-home-own": "こんしゅうの いえ：きみの いえ"
         },
         "guild_roll": {
             "title": "ギルドめいぼ",
@@ -18091,7 +18093,16 @@
                 "account-banned": "この アカウントは オンラインプレイが 停止されているので、ギルドめいぼを かえられません。",
                 "account-frozen": "この アカウントは 審査中です。片が つくまで ギルドめいぼを かえられません。"
             },
-            "lampkeepers-emblem": "ともしびギルド"
+            "lampkeepers-emblem": "ともしびギルド",
+            "homes": {
+                "heading": "こんしゅうの いえ",
+                "week": "{{player}}の いえ",
+                "week-own": "こんしゅうは きみの いえ！",
+                "week-none": "いま だれでも はいれる いえは ありません。",
+                "note": "だれでも はいれる いえが、1しゅうかんに 1けんずつ じゅんばんに えらばれます。とびらは いえの そばの 道しるべで あけられます。",
+                "list": "なかまの あいている いえ",
+                "changed": "まえに たずねてから かわりました"
+            }
         },
         "playerStories": {
             "editor": {

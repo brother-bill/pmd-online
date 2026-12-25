@@ -17864,7 +17864,9 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{species}} de {{player}}"
+            "stand-in": "{{species}} de {{player}}",
+            "week-home": "Casa de la semana: {{player}}",
+            "week-home-own": "Casa de la semana: la tuya"
         },
         "guild_roll": {
             "title": "Registro de Gremios",
@@ -18091,7 +18093,16 @@
                 "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede hacer cambios en el Registro de Gremios.",
                 "account-frozen": "Esta cuenta está en revisión. No puede hacer cambios en el Registro de Gremios hasta que se resuelva."
             },
-            "lampkeepers-emblem": "El Gremio de los Fareros"
+            "lampkeepers-emblem": "El Gremio de los Fareros",
+            "homes": {
+                "heading": "La casa de la semana",
+                "week": "La casa de {{player}}",
+                "week-own": "¡Esta semana es tu casa!",
+                "week-none": "Ahora mismo no hay ninguna casa abierta a todos.",
+                "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
+                "list": "Casas abiertas del Gremio",
+                "changed": "Ha cambiado desde tu última visita"
+            }
         },
         "playerStories": {
             "editor": {
