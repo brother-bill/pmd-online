@@ -11914,7 +11914,34 @@
                 "special": "Special, pays extra",
                 "upgrades": "Upgrades on loan",
                 "start": "Start",
-                "back": "Back"
+                "back": "Back",
+                "board": {
+                    "title": "Friends board",
+                    "about": "You and your friends, highest takings first.",
+                    "weeks": "Which week",
+                    "thisWeek": "This week",
+                    "lastWeek": "Last week",
+                    "loading": "Loading the board…",
+                    "empty": "Nobody on your friends list has finished this week's shift yet.",
+                    "emptyLast": "Nobody on your friends list finished last week's shift.",
+                    "signedOut": "Sign in to put your best on the board and see your friends' results.",
+                    "unavailable": "The board can't be reached right now.",
+                    "retry": "Try again",
+                    "close": "Close",
+                    "you": "{{name}} (you)",
+                    "col": {
+                        "rank": "Rank",
+                        "player": "Player",
+                        "takings": "Takings",
+                        "served": "Served"
+                    },
+                    "standing": {
+                        "sent": "Your best is on the friends board.",
+                        "waiting": "Your best isn't on the friends board yet. It's sent when the server can be reached.",
+                        "guest": "Your best is kept on this device. Sign in to put it on the friends board.",
+                        "closed": "That week is over, so this best isn't sent to the friends board."
+                    }
+                }
             },
             "recipes": {
                 "title": "Recipes",
@@ -18801,6 +18828,22 @@
                 "raid-veteran": {
                     "name": "Raid Veteran",
                     "about": "Cleared the weekly raid in ten different weeks."
+                },
+                "trial-explorer": {
+                    "name": "Trial Explorer",
+                    "about": "Reached B25F in the week's rewarded Weekly Trial."
+                },
+                "trial-expert": {
+                    "name": "Trial Expert",
+                    "about": "Reached B50F in the week's rewarded Weekly Trial."
+                },
+                "trial-master": {
+                    "name": "Trial Master",
+                    "about": "Cleared the week's rewarded Weekly Trial."
+                },
+                "trial-veteran": {
+                    "name": "Trial Veteran",
+                    "about": "Reached B25F in the rewarded Weekly Trial in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}",

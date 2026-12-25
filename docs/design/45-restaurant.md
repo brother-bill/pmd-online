@@ -1183,7 +1183,7 @@ other minigames: nothing here gates story or dungeon progression, every
 unlock is local and cosmetic-or-convenience (dishes, layouts, appliances),
 and doc 21 §6's offline rule is satisfied with no server question anywhere.
 The one server-shaped wish, a weekly leaderboard, was left out of v1
-(§1.5). §20 proposes it as the Weekly Shift and its friends board (#6476);
+(§1.5). §20 built it since, as the Weekly Shift and its friends board (#6476);
 it gates nothing either, so this section still holds.
 
 ---
@@ -1281,7 +1281,7 @@ Both behind `environment.debugHooks`, like every hook.
 - It does not implement doc 39 for the floor or the tables; it builds doc
   39's two pure modules for `ck*` and leaves the adoption to doc 39's own
   ticket (§3.4).
-- It does not add a server surface in v1. A leaderboard is §20's proposal
+- It does not add a server surface in v1. The leaderboard came later, as §20
   (the Weekly Shift and its friends board, #6476). Cross-device café sharing
   (visiting someone's café when they are offline) would be a later proposal.
 - It does not design dishes as bag items (§7.1) or the §2.7 mechanics beyond
@@ -2899,7 +2899,10 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 > **Update 2026-12-23: the shift is built in the game** (fleet job 11320, on
 > the owner's answer to #6476), with no server call: it works offline and for
 > guests. §20.9 says what was built and where it differs from the proposal
-> below. The friends board and its routes are not built.
+> below.
+
+> **Update 2026-12-24: the friends board is built in the game** (fleet job
+> 11642), on api-time's two routes. §20.10 says how.
 
 ### §20.1 What this adds over doc 87
 
@@ -3155,6 +3158,42 @@ differ from the recommendation.
 - **The start card** is `WeeklyShiftDialogComponent`, with the three assists.
   They are remembered on the device, never in the record.
 
+### §20.10 As built: sending the best, and the friends board
+
+The shapes and the two routes are `cafe-weekly.ts` and `pmdCafe` in
+pmd-contracts. `CafeWeeklyService` is the client side; its requests are a
+lazy chunk, `cafe-weekly-fetch.ts`.
+
+- **What the save remembers.** `PmdRestaurantRecord.weekly` gains two
+  optional fields: `account`, whose save the best was cooked on (absent for a
+  guest's), and `board`, which is `sent` once api-time has answered for the
+  best and `closed` once it has said `cafe.week-closed`. A best with no
+  `board` is still to be sent, so one kept before this shipped goes up too. A
+  new best clears it.
+- **When it is sent.** After the shift is settled, when the café's title card
+  opens, and when the board opens, while its week is the one being played.
+  The results never wait on it. Only `cafe.week-closed` drops a best: every
+  other failure, an api-time older than the route included, is no answer, and
+  the best goes again the next time.
+- **Whose best it is.** It is sent only by the account that owns the save on
+  the device, and never when another account set it. When a save is carried
+  over from one account to another, the new account's first try replaces the
+  old best, whatever it took; the week's paid mark stays. A guest's best goes
+  up under the account the guest's save moves into, and is that account's
+  from then on.
+- **The results** say where the best stands: on the board, not sent yet, kept
+  on this device until the player signs in, or too late for its week. They
+  stand under the pay, at the top of the redrawn results (§22.2).
+- **The board** is `WeeklyBoardDialogComponent`, opened from the shift's
+  results and from the records board. The start card has no button for it
+  (§20.3 proposed one). It shows this week, with last week's final board one
+  button away, in api-time's order and with its ranks. The player's own best
+  of this week is read off the save, so a guest sees it too. It goes when the
+  board's own row says the same. Pictures:
+  [`previews/cafe-friends-board/`](previews/cafe-friends-board/README.md).
+- **The takings ceiling** per row (§20.4) was not built. The server holds a
+  result to one bound for every row, `CAFE_WEEKLY_LIMITS`.
+
 ## §21 Berry juice at the Juice Bar (owner, 2026-12-23; built 2026-12-23)
 
 The Juice Bar (a row on the café's card, #6030 and #6337) blends Gummis,
@@ -3336,7 +3375,7 @@ their stick stays plain.
 Checked against the code on 2026-12-12. The tickets are built (commit
 subjects run through R24, the status note), 2D only (§18), and OP's art is
 the café atlas (§19). These are what the doc proposed and the build did not
-take up: the weekly board (designed since, §20), an idea ticket, and two
+take up: the weekly board (built since, §20), an idea ticket, and two
 ideas dropped.
 
 - none (waits for the owner to see its pictures, §22.4) **The service
@@ -3344,10 +3383,9 @@ ideas dropped.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
   café screens not redrawn yet** (§22.5): the day card, the run summary, the
   juice bar and the records board.
-- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
-  by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
-  friends board. The shift is built, with the player's own best on their save
-  (§20.9). The friends board, its table and its routes (§20.3, §20.4) are not.
+- #6476 done: **a weekly café leaderboard.** Left out of v1 (§1.5, §9),
+  unfrozen by the owner on 2026-12-22 and built as the Weekly Shift (§20.9)
+  and, in the game, its friends board (§20.10).
 - none (D4's option (c), never chosen: the build took (a), appliances per
   run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
   that starts one appliance installed on day 1.
