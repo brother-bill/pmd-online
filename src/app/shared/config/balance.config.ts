@@ -1899,6 +1899,19 @@ export const BALANCE = {
     },
 
     /**
+     * The Daily Card's friends ranking (doc 64 §16.7,
+     * `ColosseumDailyBoardService`). `readTimeoutMs` bounds the ranking's
+     * read, `sendTimeoutMs` the day's result on its way, which is sent again
+     * after the next save push when it runs out. `pushWaitMs` is how long the
+     * ranking waits, as it opens, for a result still unsent to go up first.
+     * Give-up bounds, not balance.
+     */
+    colosseumDailyBoard: {
+        readTimeoutMs: 8_000,
+        sendTimeoutMs: 10_000,
+        pushWaitMs: 6_000,
+    },
+    /**
      * The lantern wall (doc 92, `LanternWallService`). `readTimeoutMs` bounds
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
      * no answer at all. `writeTimeoutMs` bounds the queued

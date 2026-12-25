@@ -11901,7 +11901,48 @@
                 "copy": "Copiar resultado",
                 "copied": "Resultado copiado.",
                 "copyFailed": "No se pudo copiar. Selecciona la línea y cópiala tú.",
-                "bout": "Cartel diario {{day}} · {{bout}}"
+                "bout": "Cartel diario {{day}} · {{bout}}",
+                "standing": {
+                    "counted": "Este resultado está en la clasificación de tus amigos.",
+                    "other": "Tu primer resultado de hoy es el que ven tus amigos.",
+                    "otherDay": "Tu primer resultado de ese día es el que ven tus amigos.",
+                    "late": "Este resultado se envió demasiado tarde para contar en la clasificación de tus amigos.",
+                    "lateDay": "Tu Cartel diario del {{day}} se envió demasiado tarde para contar en la clasificación de tus amigos.",
+                    "waiting": "Este resultado está pendiente de enviarse a la clasificación de tus amigos.",
+                    "guest": "Este resultado no se envía a ninguna clasificación de amigos porque no has iniciado sesión.",
+                    "banned": "Esta cuenta tiene prohibido el juego en línea, así que tus resultados no aparecen en la clasificación de tus amigos.",
+                    "frozen": "Esta cuenta está en revisión, así que tus resultados no aparecen en la clasificación de tus amigos hasta que se resuelva."
+                },
+                "board": {
+                    "title": "Clasificación de amigos",
+                    "days": "Qué día",
+                    "today": "Hoy",
+                    "yesterday": "Ayer",
+                    "about": "Tú y tus amigos con el mismo cartel: primero quien ganó más combates, luego quien se llevó más Poké. El puesto no da ningún premio.",
+                    "loading": "Cargando la clasificación…",
+                    "guest": "La clasificación necesita una cuenta. Tu resultado se queda en esta partida guardada.",
+                    "unavailable": "Ahora no se puede consultar la clasificación.",
+                    "retry": "Reintentar",
+                    "close": "Cerrar",
+                    "friends": "Amigos",
+                    "noFriends": "Añade amigos para ver cómo les fue con el mismo cartel.",
+                    "nobodyToday": "Nadie ha jugado todavía el cartel de hoy.",
+                    "nobodyYesterday": "Nadie tiene un resultado en el cartel de ayer.",
+                    "noFriendPlayed": "Ninguno de tus amigos ha jugado todavía este cartel.",
+                    "unfinished": "Termina el cartel de hoy para ver cómo les fue.",
+                    "names": "Amigos que ya han jugado:",
+                    "own": "Tu resultado:",
+                    "you": "{{name}} (tú)",
+                    "other": "Jugaron otro cartel ({{code}})",
+                    "col": {
+                        "rank": "Puesto",
+                        "player": "Jugador",
+                        "won": "Combates ganados",
+                        "bouts": "Combates",
+                        "paid": "Poké",
+                        "end": "Cómo terminó"
+                    }
+                }
             },
             "end": {
                 "champion": "¡Campeón! Se pagan {{amount}} P.",

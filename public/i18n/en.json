@@ -13786,7 +13786,48 @@
                 "copy": "Copy result",
                 "copied": "Result copied.",
                 "copyFailed": "Couldn't copy. Select the line and copy it yourself.",
-                "bout": "Daily Card {{day}} · {{bout}}"
+                "bout": "Daily Card {{day}} · {{bout}}",
+                "standing": {
+                    "counted": "This result is on your friends' ranking.",
+                    "other": "Your first result today is the one your friends see.",
+                    "otherDay": "Your first result that day is the one your friends see.",
+                    "late": "This result was sent too late to count on your friends' ranking.",
+                    "lateDay": "Your Daily Card of {{day}} was sent too late to count on your friends' ranking.",
+                    "waiting": "This result is waiting to be sent to your friends' ranking.",
+                    "guest": "This result is not sent to a friends ranking, because you are not signed in.",
+                    "banned": "This account is banned from online play, so your results are not on your friends' ranking.",
+                    "frozen": "This account is under review, so your results are not on your friends' ranking until that is settled."
+                },
+                "board": {
+                    "title": "Friends ranking",
+                    "days": "Which day",
+                    "today": "Today",
+                    "yesterday": "Yesterday",
+                    "about": "You and your friends on the same card: most bouts won first, then most Poké. Rank pays nothing.",
+                    "loading": "Loading the ranking…",
+                    "guest": "The ranking needs an account. Your result stays in this save.",
+                    "unavailable": "The ranking cannot be read right now.",
+                    "retry": "Try again",
+                    "close": "Close",
+                    "friends": "Friends",
+                    "noFriends": "Add friends to see how they did on the same card.",
+                    "nobodyToday": "Nobody has played today's card yet.",
+                    "nobodyYesterday": "Nobody has a result on yesterday's card.",
+                    "noFriendPlayed": "None of your friends has played this card yet.",
+                    "unfinished": "Finish today's card to see how they did.",
+                    "names": "Friends who have played:",
+                    "own": "Your result:",
+                    "you": "{{name}} (you)",
+                    "other": "Played a different card ({{code}})",
+                    "col": {
+                        "rank": "Rank",
+                        "player": "Player",
+                        "won": "Bouts won",
+                        "bouts": "Bouts",
+                        "paid": "Poké",
+                        "end": "How it ended"
+                    }
+                }
             },
             "end": {
                 "champion": "Champion! {{amount}} P paid out.",

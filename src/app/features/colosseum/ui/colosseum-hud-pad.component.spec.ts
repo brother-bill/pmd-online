@@ -38,7 +38,7 @@ function mount(sideways = true) {
                 provide: ColosseumRunService,
                 useValue: {
                     receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null,
-                    gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null, dailyBest: () => null,
+                    gateOpen: () => true, dailyStatus: () => 'open', dailyToday: () => null, dailyLatest: () => null, dailyBest: () => null,
                 },
             },
         ],

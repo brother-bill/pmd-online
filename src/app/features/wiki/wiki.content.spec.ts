@@ -1460,6 +1460,15 @@ describe('Marowak’s Colosseum manual', () => {
         expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily.ts');
     });
 
+    it('says who sees the friends ranking, which result counts, and that rank pays nothing (doc 64 §16.7)', () => {
+        const text = section('colosseum').topics.find(t => t.title === 'The Daily Card')?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain(`Open it with ${enText('story.colosseum.daily.board.title')}`);
+        expect(text).toContain('Only your friends see your result');
+        expect(text).toContain('The first result of the day counts');
+        expect(text).toContain('Your place in the ranking pays nothing');
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily-board.ts');
+    });
+
     it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {
         expect(COLOSSEUM_RUN_CEILING).toBe(runCeiling());
         expect(COLOSSEUM_TURN_LIMIT).toBe(colosseumTurnLimit(C.teamCap * 2));

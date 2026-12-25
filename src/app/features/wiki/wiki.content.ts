@@ -3577,6 +3577,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/colosseum/lib/colosseum-army-run.ts',
             'src/app/features/colosseum/lib/colosseum-daily.ts',
+            'src/app/features/colosseum/lib/colosseum-daily-board.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
             'src/app/features/colosseum/lib/colosseum-own.ts',
@@ -3639,6 +3640,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
                 'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',
                 'You can copy your result as one line to share. It includes a short card code. A game update during the day can change the card, so compare results only when the date and the code both match.',
+                'Signed in, you and your friends are ranked on the same card: the most bouts won first, then the most Poké. Open it with Friends ranking on the arena’s start panel. Only your friends see your result, and you see only theirs. It shows today and yesterday.',
+                'The game sends your result by itself. The first result of the day counts, whichever save slot or device it came from. It counts if it is sent before the next game day ends.',
+                'Your place in the ranking pays nothing. Until you finish today’s card you see which friends have played, but not how they did.',
                 'If an update changes the card during your run, Marowak calls it off. You get the purse, the fee and your attempt back, and can play the new card until the day turns.',
             ] },
         ],

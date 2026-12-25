@@ -7,6 +7,7 @@ import type {
     KitPiece,
 } from '../lib/colosseum-types';
 import type { DailyAttempt, DailyResult } from '../lib/colosseum-daily';
+import type { DailyStanding } from '../lib/colosseum-daily-board';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
@@ -136,21 +137,32 @@ export function colosseumT(trans: { instant(key: string, params?: object): unkno
 // ─── The Daily Card's result (doc 64 §16.3) ────────────────────────────────
 
 /** A day's bouts as letters: "W W L W W W". */
-export function dailyLetters(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyLetters(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.letter.${o}`)).join(' ');
 }
 
 /** The same in words, for the panel and as the letters' accessible name: "won, won, lost". */
-export function dailyWords(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyWords(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.outcome.${o}`)).join(', ');
 }
 
 /** How the day's run ended, in a word or two. A called-off card is never recorded, so it has none. */
-export function dailyEnd(t: ColosseumT, result: DailyResult): string {
+export function dailyEnd(t: ColosseumT, result: Pick<DailyResult, 'end'>): string {
     return t(`story.colosseum.daily.end.${result.end}`);
 }
+
+/** Where the day's result stands on the friends ranking, in words (§16.7.7). */
+export const DAILY_STANDING_KEYS: Readonly<Record<DailyStanding, string>> = {
+    counted: 'story.colosseum.daily.standing.counted',
+    other: 'story.colosseum.daily.standing.other',
+    late: 'story.colosseum.daily.standing.late',
+    waiting: 'story.colosseum.daily.standing.waiting',
+    guest: 'story.colosseum.daily.standing.guest',
+    banned: 'story.colosseum.daily.standing.banned',
+    frozen: 'story.colosseum.daily.standing.frozen',
+};
 
 /**
  * The line Copy result puts on the clipboard: `Daily Card 2026-12-22 · C661 ·
