@@ -8783,7 +8783,7 @@
             },
             "boardDepth": {
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
-                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
+                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más haya alcanzado tu equipo, más profundos serán los encargos de su tablón. Los más profundos llegan al {{deepest}}.",
                 "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
             },
             "floorGeneration": {

@@ -75,14 +75,31 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 
 ## §2 Daily bulletin board
 
-- **Server-generated** (needs auth, doc 09): endpoint `GET /api/pmd/board?date=`
-  returns the day's missions, generated deterministically from
-  `seed = hash(dateUTC)` — same board for every player, resets at 00:00 UTC.
-  8–12 missions/day spanning difficulty 1–5, targeting dungeons across the DL
-  range plus 1–2 bonus-pool dungeons (doc 02 §6).
-- **Offline/guest fallback:** client generates the identical board locally
-  from the same seed function (shared pure code in
-  **`libs/pmd-shared/pmd-contracts/src/board-gen.ts`** — the superproject package, NOT
+- **Generated from the date** (doc 09): the same pure code makes the jobs in
+  the game and on the server, and a new day starts at 02:00 New York time
+  (`gameDayKey`).
+- **From `DAILY_POOLS_FROM_DAY` (2027-01-04) on, a pool per dungeon** (owner
+  2026-12-24, #7786; `daily-pool.ts` in pmd-contracts). Each dungeon has three
+  jobs a day, made from the date and the dungeon, the same for everybody. One
+  team's board is a selection of them, `dailyJobsFor`: 3, 5, 7 and then 8
+  jobs for 1, 2, 3 and 4 or more dungeons reached, most of them in the newer
+  ones. A job's id is `daily-<date>-<dungeon>-<n>`, and the server pays any
+  job of the day in a dungeon the team has reached, at most eight a day.
+- **The board stays all day.** The save keeps the ids posted today in
+  `townRecords.daily.board` (`{ day, jobs }`, `daily-board.ts`).
+  `TownRecordsService.postDailyJobs` is the one place the bulletin board and
+  the Set Out gate get the jobs, so they show the same ones: a job posted
+  keeps its place, and a dungeon reached at noon adds its jobs after them
+  while there is room. The list needs no database version and no contract
+  field (town records are one opaque field of the cloud save). It holds at
+  most eight ids and the next day's replaces it (`save-list-keepers.spec.ts`).
+- **Before that day**, one board of 8 to 12 jobs for everybody
+  (`generateDailyBoard`), spanning difficulty 1–5. Those boards are
+  unchanged, each team is shown the ones in dungeons it has reached, and
+  nothing about them is written to the save.
+- **Offline and guests:** the client makes the jobs itself, always, from the
+  same code (shared and pure, in
+  **`libs/pmd-shared/pmd-contracts/src/`** — the superproject package, NOT
   `features/dungeon/lib/missions/`, so both the client and api-time import the one
   copy) — server and client literally run the
   same function; the server call exists for completion validation + RP award
@@ -97,11 +114,10 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   `DUNGEON_FLOORS` by `pmd-contracts.spec.ts` and
   `validate-dungeon-registry.ts`), so changing a length moves the floors of
   boards already served and needs a from-day of its own.
-  - **The board never asks who is reading it**, so the game and api-time cannot
-    disagree. Depth follows progress because each notice comes from its own
-    stretch of the 104 dungeons, which grow from 3 to 98 floors: the dungeons
-    a player has opened decide how deep a job they can finish. Team rank is not
-    read.
+  - **A job never depends on who is reading it**, so the game and api-time cannot
+    disagree. Depth follows progress because the 104 dungeons grow from 3 to
+    98 floors: the dungeons a team has reached decide how deep a job it is
+    shown. Team rank is not read.
   - **Pay is linear in depth and has no cap**: 12% of the base for each floor
     below the first (`floorDepthBonus`). A 5★ job pays 2,220 Poké and 222 RP
     on B5F, 12,120 and 1,212 on B60F, 18,960 and 1,896 on B98F, before the
@@ -109,24 +125,23 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
     at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
     Player rescues read the same bonus. The vault Post credit is a quarter of
     the Poké, so it grows too.
-- **What a team is shown** (owner 2026-12-23). The seed is one board for
-  everybody, and each client leaves out the notices its team has not come to
-  (`noticesInReach`, `features/story/lib/notice-reach.ts`): nothing is rolled
-  again. A notice is shown when its dungeon is open AND the story has reached
-  its boss, or when the dungeon is cleared. Open alone is not enough, because
-  Tiny Woods opens five doors at once and a rank opens whole regions.
+- **Which dungeons a team has reached** (owner 2026-12-23): `dungeonsInReach`
+  (`features/story/lib/notice-reach.ts`). A dungeon counts when it is open AND
+  the story has reached its boss, or when it is cleared. Open alone is not
+  enough, because Tiny Woods opens five doors at once and a rank opens whole
+  regions.
   - Act 1 goes by the guild's leads (`Act1Lead.follows`): down the road to
     Lugia, with the three beasts one after another off Mt. Blaze. After Lugia
-    every Act 1 dungeon is shown.
+    every Act 1 dungeon counts.
   - Acts 2 to 4 go by the movement the dungeon is in and its boss scene's own
     gate. A dungeon no act holds needs only its open door.
-  - The Set Out gate counts the same notices. A job already taken stays on
-    both tabs and can be finished. Rescue requests are not filtered by story.
+  - A job already taken stays on both tabs and can be finished. Rescue
+    requests are not filtered by story.
   - The side quests that lead to a boss say the same with
     `requires.dungeonCleared`: Magnemite's outlaw waits for Frosty Forest,
     Torchic's walk for Mt. Thunder, Growlithe's relic for Mt. Blaze.
-  - A new team's board is often bare: few of a day's 8 to 12 notices are for
-    the first dungeons.
+  - Before the pools a new team's board is often bare: few of a day's 8 to 12
+    notices are for the first dungeons.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
@@ -408,6 +423,8 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 ## Open items
 
+- #7786 The daily jobs' pools (§2) are built here; they start on 2027-01-04,
+  and the client ships only after the server that pays them.
 - #5360 The e2e assertion of the Accepted tab's read-only "Turned in" row:
   the row is built (§2), but `e2e/tests/hub.spec.ts`'s return-journey test
   still carries a comment marking where its assertion goes (doc 82 Open

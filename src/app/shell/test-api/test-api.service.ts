@@ -35,7 +35,7 @@ import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-lo
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../features/dungeon/lib/sheets/beam-renderer.service';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { dailyJobsFor } from '@singularity/pmd-contracts';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
@@ -60,7 +60,7 @@ import { forgetQuizLength, quizResumeStorage } from '../../features/story/scenes
 import { StoryStateService } from '../../features/story/services/story-state.service';
 import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
-import { getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../shared/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../shared/config/scene-registry';
@@ -2539,8 +2539,16 @@ export class TestApiService implements TestApiHookSink {
              * the state machine applies (false = refused).
              */
             completeMission: (id: string) => this.save.completeMission(id, {}),
-            /** The board for today's game day on `ServerClock`. */
-            todaysBoard: () => generateDailyBoard(this.serverClock.gameDay()),
+            /**
+             * The daily jobs of today's game day on `ServerClock`, as a team
+             * that has reached every dungeon is first shown them. Not this
+             * save's own board: that is the dialog's, from what it has reached.
+             */
+            todaysBoard: () => dailyJobsFor({
+                dateUtc: this.serverClock.gameDay(),
+                reached: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                posted: [],
+            }),
             startTutorialRun: async (seed?: number) => {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
@@ -4305,7 +4313,6 @@ export class TestApiService implements TestApiHookSink {
              */
             titleNumbers: async () => {
                 const wiki = await import('../../features/wiki/wiki.content');
-                const { DUNGEON_REGISTRY } = await import('../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../shared/config/pokemon.config');
                 const { REGIONS } = await import('../../shared/config/regions/regions.config');
                 return {

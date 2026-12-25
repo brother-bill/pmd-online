@@ -1,16 +1,19 @@
-import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import { ACT1_LEADS } from '../config/act1-leads.config';
 import { STORY_QUESTS } from '../config/story-quests';
 import { ACT2_CAMPAIGN } from './campaigns/act2.campaign';
 import { CAMPAIGN_ROUTE, routeActOf } from './campaigns/campaign-route';
-import { noticesInReach } from './notice-reach';
+import { dungeonsInReach } from './notice-reach';
 import { evaluateUnlocks } from './progression/unlock';
 
-/** One notice per dungeon, so a test reads the rule for every place at once. */
-const EVERYWHERE = DUNGEON_REGISTRY.map(({ id }) => ({ id: `daily-spec-${id}`, dungeonId: id }) as Mission);
 const EVERY_ID = DUNGEON_REGISTRY.map(({ id }) => id);
+
+/** The dungeons in reach, in the registry's order. */
+const inReach = (clearedIds: string[], beats: string[], unlockedIds: string[]): string[] => {
+    const reached = dungeonsInReach({ beats: new Set(beats), clearedIds, unlockedIds });
+    return EVERY_ID.filter(id => reached.has(id));
+};
 
 /** The dungeons named to a team, its doors opened by the real web from the same save. */
 function named(clearedIds: string[], { rankTier = 1, beats = [] as string[] } = {}): string[] {
@@ -20,16 +23,15 @@ function named(clearedIds: string[], { rankTier = 1, beats = [] as string[] } = 
         beats: new Set(beats),
         clearedCounts: Object.fromEntries(clearedIds.map(id => [id, 1])),
     });
-    return noticesInReach(EVERYWHERE, { beats: new Set(beats), clearedIds, unlockedIds: [...dungeons] }).map(m => m.dungeonId);
+    return inReach(clearedIds, beats, [...dungeons]);
 }
 
-/** The same with every door open, so only the story can hold a notice back. */
-const namedAllOpen = (clearedIds: string[], beats: string[]): string[] =>
-    noticesInReach(EVERYWHERE, { beats: new Set(beats), clearedIds, unlockedIds: EVERY_ID }).map(m => m.dungeonId);
+/** The same with every door open, so only the story can hold a place back. */
+const namedAllOpen = (clearedIds: string[], beats: string[]): string[] => inReach(clearedIds, beats, EVERY_ID);
 
 const BIRDS = ['tiny-woods', 'frosty-forest', 'mt-thunder', 'mt-blaze'];
 
-describe('the daily notices a team is shown (owner 2026-12-23)', () => {
+describe('the dungeons a team\'s daily jobs may be in (owner 2026-12-23)', () => {
     it('names Tiny Woods and Frosty Forest to a new team, though five doors opened', () => {
         expect(named(['tiny-woods'])).toEqual(['tiny-woods', 'frosty-forest']);
     });
@@ -86,22 +88,11 @@ describe('the daily notices a team is shown (owner 2026-12-23)', () => {
         expect(ACT2_CAMPAIGN.movements?.length).toBeGreaterThan(0);
     });
 
-    it('leaves the seeded board exactly as it is for a team past every step', () => {
-        const beats = CAMPAIGN_ROUTE.map(act => act.completionBeat);
-        for (const day of ['2026-12-24', '2026-12-28', '2027-02-01']) {
-            const board = generateDailyBoard(day);
-            expect(noticesInReach(board, { beats: new Set(beats), clearedIds: [], unlockedIds: EVERY_ID })).toEqual(board);
-        }
+    it('reaches every open dungeon for a team past every step', () => {
+        expect(namedAllOpen([], CAMPAIGN_ROUTE.map(act => act.completionBeat))).toEqual(EVERY_ID);
     });
 
-    it('only leaves rows out: what is shown is the seed\'s own notice, in its order', () => {
-        const board = generateDailyBoard('2026-12-28');
-        const shown = noticesInReach(board, { beats: new Set(), clearedIds: BIRDS, unlockedIds: EVERY_ID });
-        expect(shown.length).toBeLessThan(board.length);
-        expect(shown).toEqual(board.filter(mission => shown.includes(mission)));
-    });
-
-    it("the side quests held back wait on the same clear as their dungeon's notices", () => {
+    it("the side quests held back wait on the same clear as their dungeon's jobs", () => {
         for (const [id, dungeonId] of [
             ['poochyena-outlaw', 'mt-thunder'],
             ['torchic-blaze-walk', 'mt-blaze'],

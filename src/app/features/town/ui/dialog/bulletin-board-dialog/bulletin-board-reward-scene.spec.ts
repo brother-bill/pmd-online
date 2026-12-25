@@ -16,7 +16,7 @@ import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -145,7 +145,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                     useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false },
                 },
                 { provide: RewardSceneService, useValue: { play } },
-                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                fakeTownRecords(),
                 {
                     provide: ServerClock,
                     useValue: { gameDay: () => '2026-10-13', now: () => new Date('2026-10-13T16:00:00Z') },

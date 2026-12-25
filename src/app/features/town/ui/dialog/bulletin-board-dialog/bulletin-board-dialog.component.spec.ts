@@ -11,7 +11,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { onTestFinished, vi } from 'vitest';
-import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
+import { DAILY_POOLS_FROM_DAY, dailyJobsFor, gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -39,7 +39,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { FakePartyGoods } from '../../../../../../testing/fake-party-goods';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
@@ -117,7 +117,7 @@ describe('BulletinBoardDialogComponent', () => {
                 { provide: DungeonSpawnTablesService, useValue: { tables: () => null, load: async () => ({}) } },
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
-                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                fakeTownRecords(),
                 (goods = new FakePartyGoods()).provider(),
                 // The build plays today's seeded run: the generator today's
                 // game day is pinned to, whatever the pins say (#7345).
@@ -363,6 +363,19 @@ describe('BulletinBoardDialogComponent', () => {
 
             const el = await render();
             expect(el.querySelector('.missions li.empty')!.textContent).toBe(boardInstant('story.board.empty.daily'));
+        });
+
+        it("from the pools' first day a new team has jobs in the dungeons it has reached, and no others", async () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date(`${DAILY_POOLS_FROM_DAY}T17:00:00Z`));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            clearedIds = [...ACT1_START];
+            await render();
+            const expected = dailyJobsFor({ dateUtc: DAILY_POOLS_FROM_DAY, reached: ACT1_START, posted: [] });
+            expect(expected).toHaveLength(5);
+            expect(fixture.componentInstance['rows']().map(row => row.id)).toEqual(expected.map(job => job.id));
         });
 
         it('keeps a job already accepted, on the daily tab and on the Accepted tab', async () => {

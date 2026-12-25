@@ -314,9 +314,9 @@ test.describe('hub stations (doc 08)', () => {
     test('bulletin board: accepting a daily mission persists it, a finished job turns in on return to the square, and claiming one of two Mt. Thunder jobs leaves the other accepted', async ({ game }) => {
         const { page } = game;
 
-        // A new team is shown only the notices its story has come to, on most
-        // days none (`notice-reach.ts`). A cleared dungeon's notice is always
-        // shown, so clear the last one's: a deep place no early beat waits on.
+        // A new team is shown only jobs in the dungeons it has reached
+        // (`notice-reach.ts`). A cleared dungeon always is one, so clear the
+        // last job's: a deep place no early beat waits on.
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.arrange(async () => {
@@ -336,12 +336,11 @@ test.describe('hub stations (doc 08)', () => {
         ).toBeVisible();
         await expect(board.getByText('Accepted', { exact: true }).first()).toBeVisible();
 
-        // Persisted with the shared seeded board's mission id
+        // Persisted under the job's own dated id
         const missions = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
-        const daily = await page.evaluate(() => (window as any).__pmdTestApi.todaysBoard());
         expect(missions).toHaveLength(1);
         expect(missions[0].status).toBe('accepted');
-        expect(daily.map((m: { id: string }) => m.id)).toContain(missions[0].id);
+        expect(missions[0].id).toMatch(/^daily-\d{4}-\d{2}-\d{2}-/);
         await page.keyboard.press('Escape');
         await expect(board).toHaveCount(0);
 

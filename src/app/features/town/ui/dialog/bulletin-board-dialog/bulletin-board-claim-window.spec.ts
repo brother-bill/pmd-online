@@ -19,7 +19,7 @@ import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -162,7 +162,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
                 { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },
-                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                fakeTownRecords(),
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {
                     provide: ServerClock,

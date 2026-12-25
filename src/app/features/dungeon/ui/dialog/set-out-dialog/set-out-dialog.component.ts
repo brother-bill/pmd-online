@@ -7,8 +7,10 @@ import {
     afterNextRender,
     afterRenderEffect,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
     type Signal,
 } from '@angular/core';
@@ -25,7 +27,7 @@ import {
     LibRovingToolbarItemDirective,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
+import type { Mission } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -81,7 +83,7 @@ import {
 import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
-import { noticesInReach, type NoticeProgress } from '../../../../story/lib/notice-reach';
+import { dungeonsInReach } from '../../../../story/lib/notice-reach';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -1450,17 +1452,12 @@ export class SetOutDialogComponent {
     private readonly missionCounts = signal<Record<string, number>>({});
     /** The save's mission docs (G4: requests for a place, the board's "taken"). */
     private readonly missionDocs = signal<readonly PlaceMissionDoc[]>([]);
-    /** Where this save stands in the story; null until `loadStoryQuests` has read it. */
-    private readonly noticeProgress = signal<NoticeProgress | null>(null);
     /**
-     * Today's board, seeded on the server game day (the board's own offline
-     * fallback), less the notices the board holds back from this team
-     * (`notice-reach.ts`): the gate counts only what the board shows.
+     * Today's daily jobs for this team, the ones the bulletin board shows
+     * (`TownRecordsService.postDailyJobs`). None until `loadStoryQuests` has
+     * read the save.
      */
-    private readonly board = computed<readonly Mission[]>(() => {
-        const progress = this.noticeProgress();
-        return progress ? noticesInReach(generateDailyBoard(this.serverClock.gameDay()), progress) : [];
-    });
+    private readonly board = signal<readonly Mission[]>([]);
     /** The "Has requests" filter, remembered on this device. */
     protected readonly noticesOnly = signal(readGateNoticesOnly());
     /** The dungeons starred in this save; null until it has been read (a star pressed before then does nothing). */
@@ -2480,6 +2477,15 @@ export class SetOutDialogComponent {
             .catch(this.crashReports.reportRejection('SetOutDialog.party'));
         this.loadSpawnTables();
 
+        // A gate left open over the daily rollover asks for the new day's jobs.
+        let boardDay = this.serverClock.gameDay();
+        effect(() => {
+            const today = this.serverClock.gameDay();
+            if (today === boardDay) return;
+            boardDay = today;
+            untracked(() => this.refreshRequests()).catch(this.crashReports.reportRejection('SetOutDialog.requests'));
+        });
+
         // The event panel's countdowns: one read of the clock a second.
         const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
         inject(DestroyRef).onDestroy(() => clearInterval(tick));
@@ -3238,7 +3244,6 @@ export class SetOutDialogComponent {
                     .filter(mission => mission.id.startsWith('story-') && status(mission.status))
                     .map(mission => mission.id.replace(/^story-/, ''));
             const beats = storyBeatIds(profile.story);
-            this.noticeProgress.set({ beats, clearedIds, unlockedIds });
             this.storyQuests.set(
                 availableStoryQuests({
                     tutorialSettled: tutorialSettled(profile.story),
@@ -3255,6 +3260,10 @@ export class SetOutDialogComponent {
                     board: 'square',
                 }),
             );
+            this.board.set(await this.townRecords.postDailyJobs(
+                dungeonsInReach({ beats, clearedIds, unlockedIds }),
+                missions.map(mission => mission.id),
+            ));
         } catch {
             // The pane stays usable without a profile; quests appear on the next refresh.
         }
