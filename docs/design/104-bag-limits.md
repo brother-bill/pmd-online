@@ -240,17 +240,24 @@ PIT_SIM_SHARD=N/3 PIT_SIM_SEEDS=5 PIT_SIM_BAGS="limits,limits@100,limits@75,limi
   floor 2,000). The run's seed picks it, so every player,
   reload and late joiner agrees with nothing sent.
 - **Who:** Kangaskhan, in the room with Electivire.
-- **What she does:** each player takes items out of **their own** storage,
-  while the bag has slots free. A second stack of an item is allowed, as
-  anywhere. It is free, as in town.
+- **What she does:** each player takes items out of **their own** storage and
+  puts items in, as at her counter in town, and as free. A second stack of an
+  item is allowed, as anywhere. What is stored frees slots for what is taken,
+  and what is taken makes room for what is stored.
 - **Once a floor.** The player picks everything, then confirms. Otherwise
   somebody could eat 10 Huge Apples, refill, and repeat. A reload does not
   give a second turn.
-- **She takes nothing in.** Banking finds halfway would remove the risk of
-  fainting with them, which is what the Pit is about.
-- **Nothing is lost or doubled.** The items leave storage and join the saved
-  run under one receipt, the way a parked run's bag goes home today
-  (`returnParkedItems`), so a crash in between finishes the move or undoes it.
+- **Both ways, no limit** (owner, 2026-12-25). The plan had her take nothing
+  in, because banking finds halfway removes the risk of fainting with them. The
+  owner was asked, and chose both ways with no limit on how much. Town's rules
+  hold: a full storage takes no more, and stuck items, held items and the Egg
+  stay with the team. The Pit has no jobs, so no quest item needs a rule. §5's
+  numbers do not count what a player banks.
+- **Nothing is lost or doubled.** One receipt covers both directions
+  (`save/pit-restock.ts`). The write of the saved run decides for both, so a
+  crash in between finishes everything or undoes everything.
+- **An item picked up on that very floor is not banked.** A teammate's saved run
+  may still have it, and there would be two.
 - **Runs that start from a fixed kit** (the Daily Descent and the Weekly
   Trial) have no restock and never touch storage.
 - **Players are told** on the Pit's panel and in the wiki that there is one
@@ -442,8 +449,8 @@ neither the bag sizes nor the limits.
 | `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage (#7897). Built | `bag-rule` |
 | `floor-pickups` | A dungeon floor: today's full-bag rule, and the parked bag that is over its slots (§7). Built. The refusals and part takes the whole-bag rule needed are gone | `bag-rule` |
 | `town-and-text` | The town bag's move to storage and its message, "10 a stack", the wiki. Built | `deliveries` |
-| `pit-rules` | Where the restock is, the once-only move out of storage, and a resume that leaves the town bag in town. Built | `deliveries` |
-| `restock-room` | Kangaskhan, her dialog and the party's wait | `pit-rules` |
+| `pit-rules` | Where the restock is, the once-only move, and a resume that leaves the town bag in town. Built | `deliveries` |
+| `restock-room` | Kangaskhan, her dialog and the party's wait. Built | `pit-rules` |
 | `pit-sim` | `pnpm sim:pit` learns bags, limits and the restock. Built | `pit-rules` |
 | `switch-on` | The final simulator numbers and any limit the data changed go to the owner, then the switch goes on | all of them |
 
@@ -514,65 +521,101 @@ Built behind the switch (`restock-room`, §10). The rule of §6 is
   of Electivire: a sprite and a tile, never an entity. No tile is beside both,
   so a step up to one never opens the other.
 - **Her dialog** (`PitRestockDialogComponent`) is town storage's shelf and
-  details, without the bag side. Each item says how many are in storage and
-  in the bag, and how deep a stack is. The foot counts the free slots and the
-  picks as they change. One button takes everything picked.
-- **The limit is a stack's** (owner, 2026-12-25), not the whole bag's as §1
-  and §6 say. A full stack opens another while the bag has a free slot, so
-  the only refusal is "No free slot". `item-stacking.ts` says how deep a stack
-  is, and the room follows it.
+  details, with town's two sides: "In storage" to take from, "Your bag" to
+  store from. An item goes one way. The foot counts the free slots, the
+  storage space and the picks as they will be, and one button does all of it.
+- **A pick taken back** can leave too little room for the others. They stand,
+  the foot says what is missing, and the button waits until everything fits.
 - **How often she comes** is `BALANCE.pitRest.restockEveryFloors` and nothing
   else. The numbers in the lines are read from it, so another interval changes
   no text.
-- **Closing** it with the X, Escape or B takes nothing and does not use the
+- **Closing** it with the X, Escape or B moves nothing and does not use the
   restock up. A visit after it is used says so, and holds nobody.
 - **The party waits** through the flag of doc 97 §5.3. An optional `restock`
   beside `deciding` only picks the words. A build from before it drops the
   field, waits all the same and says "to choose a move".
 - **A player who is away** for two minutes while the party waits has the
-  dialog closed for them. Nothing is taken and the restock is not used.
+  dialog closed for them. Nothing is moved and the restock is not used.
 - **The panel and the wiki** say "past floor 100", because the first stretch
   has no restock. They never say which floor.
 
 | Where | English | Spanish | Japanese |
 |---|---|---|---|
-| Set Out, the Pit's panel | Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you take items out of your storage, once. | Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén, una sola vez. | {{floors}}階より先では、{{floors}}階ごとに1回だけ補給できます。休憩の階のどれかで、ガルーラが倉庫の道具を1回だけ取り出させてくれます。 |
+| Set Out, the Pit's panel | Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you take items out of your storage and put items in, once. | Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén y guardar otros, una sola vez. | {{floors}}階より先では、{{floors}}階ごとに1回だけ補給できます。休憩の階のどれかで、ガルーラが倉庫の道具を取り出したり、道具をあずかったりしてくれます。できるのは1回だけです。 |
 | The same | If you save and leave, your Pit run keeps the bag it had. What is in your town bag stays in town when you resume. | Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar. | 保存して外に出ると、試練の穴の探検はそのときのバッグのまま残ります。再開しても、町のバッグの中身は町に残ります。 |
 | Dialog, title | Kangaskhan's Restock | Reabastecimiento de Kangaskhan | ガルーラの ほきゅう |
-| Dialog, intro | Pick everything you want, then confirm once. Until then nothing moves, and closing this keeps the restock for later. | Elige los objetos que quieras y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible. | ほしい ものを ぜんぶ えらんで、 さいごに 1かいだけ けっていする。 それまでは なにも うごかない。 とじても ほきゅうは のこる。 |
+| Dialog, intro | Pick what to take and what to store, then confirm once. Until then nothing moves, and closing this keeps the restock for later. | Elige qué llevarte y qué guardar, y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible. | もっていく ものと あずける ものを えらんで、 さいごに 1かいだけ けっていする。 それまでは なにも うごかない。 とじても ほきゅうは のこる。 |
 | An item: how many are in storage | {{count}} in storage | {{count}} en el almacén | 倉庫に {{count}}こ |
 | An item: how many the bag holds | {{count}} in your bag | {{count}} en tu bolsa | どうぐばこに {{count}}こ |
 | An item: how many are picked | Taking {{count}} | Te llevas {{count}} | {{count}}こ もっていく |
+| The same, to store | Storing {{count}} | Guardas {{count}} | {{count}}こ あずける |
 | An item none of which fits | No free slot | Sin huecos libres | どうぐばこに あきが ない |
+| An item storage has no room for | Storage is full | El almacén está lleno | 倉庫が いっぱい |
+| An item picked up on this floor | Picked up on this floor, so it stays in your bag | Recogido en este piso: se queda en tu bolsa | この フロアで ひろった ものなので あずけられない |
 | Button in the item's details | Take as many as fit: {{count}} | Llevar todos los que quepan: {{count}} | はいるだけ もっていく：{{count}}こ |
 | The same, once they are picked | Take none | No llevar ninguno | もっていかない |
+| The same button, on the bag's side | Store as many as fit: {{count}} | Guardar todos los que quepan: {{count}} | はいるだけ あずける：{{count}}こ |
+| The same, once they are picked | Store none | No guardar ninguno | あずけない |
 | Foot of the dialog | Free bag slots: {{free}} of {{cap}} | Huecos libres en la bolsa: {{free}} de {{cap}} | どうぐばこの あき：{{cap}}の うち {{free}} |
-| Foot of the dialog | Items picked: {{count}} | Objetos elegidos: {{count}} | えらんだ どうぐ：{{count}}こ |
-| Foot of the dialog, the one confirm | Take the picked items | Llevar lo elegido | えらんだ ものを もっていく |
+| Foot of the dialog, when the bag is short of slots | Free slots your bag still needs: {{count}}. Store more or take less. | Huecos que le faltan a tu bolsa: {{count}}. Guarda más o llévate menos. | どうぐばこの あきが {{count}}つ たりない。 もっと あずけるか、 もっていく ものを へらそう。 |
+| Foot of the dialog, when storage is short of room | Storage has no room for all of this. Store less or take more. | En el almacén no cabe tanto. Guarda menos o llévate más. | 倉庫に ぜんぶは はいらない。 あずける ものを へらすか、 もっと もっていこう。 |
+| Foot of the dialog, the one confirm | Confirm | Confirmar | けってい |
 | Second visit | You already restocked here. There is one restock in every {{floors}} floors. | Ya te has reabastecido aquí. Hay un reabastecimiento cada {{floors}} pisos. | ここでは もう ほきゅうした。 ほきゅうは {{floors}}かいごとに 1かいだけだ。 |
 | Second visit, button | Continue | Continuar | つづける |
 | Dungeon log, done | Items taken from your storage: {{count}}. | Objetos sacados de tu almacén: {{count}}. | 倉庫から どうぐを {{count}}こ とりだした。 |
+| Dungeon log, what was stored | Items put into your storage: {{count}}. | Objetos guardados en tu almacén: {{count}}. | 倉庫に どうぐを {{count}}こ あずけた。 |
 | Dungeon log, a save that failed | The restock did not go through. Your storage and your bag are as they were. Talk to Kangaskhan to try again. | No se ha podido completar el reabastecimiento. Tu almacén y tu bolsa están como estaban. Habla con Kangaskhan para volver a intentarlo. | ほきゅうは できなかった。 倉庫も どうぐばこも もとのままだ。 ガルーラに はなしかけると もういちど ためせる。 |
 | Chat, for the others | Waiting for {{name}} to finish restocking. | Esperando a que {{name}} termine de reabastecerse. | {{name}}の ほきゅうが おわるのを まっている。 |
 | Chat and dialog, for the player shopping | Your party is waiting for you to finish restocking. | Tu grupo está esperando a que termines de reabastecerte. | パーティは きみの ほきゅうが おわるのを まっている。 |
 | The others, while that player is away | Still waiting for {{name}} to finish restocking. If they stay away, their restock closes in {{seconds}}s. | Aún esperando a que {{name}} termine de reabastecerse. Si sigue sin responder, su reabastecimiento se cerrará en {{seconds}} s. | まだ {{name}}の ほきゅうが おわるのを まっている。このまま へんじが ないと {{seconds}}びょうで ほきゅうが とじる。 |
 | The player who is away | Your party is waiting for you to finish restocking. With no input, the restock closes in {{seconds}}s. Press or tap anything to keep it open. | Tu grupo está esperando a que termines de reabastecerte. Si no haces nada, el reabastecimiento se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerlo abierto. | パーティは きみの ほきゅうが おわるのを まっている。なにも しないと {{seconds}}びょうで ほきゅうが とじる。なにか おすか さわると そのまま えらべる。 |
-| The others, once it closed by itself | {{name}} was away too long, so their restock closed by itself. Nothing was taken. | {{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se sacó nada. | {{name}}は ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 |
-| That player | You were away too long, so your restock closed by itself. Nothing was taken. | Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se sacó nada. | ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 |
+| The others, once it closed by itself | {{name}} was away too long, so their restock closed by itself. Nothing was moved. | {{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se movió nada. | {{name}}は ながく はなれていたので ほきゅうが ひとりでに とじた。なにも うごいていない。 |
+| That player | You were away too long, so your restock closed by itself. Nothing was moved. | Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada. | ながく はなれていたので ほきゅうが ひとりでに とじた。なにも うごいていない。 |
 
-Lines town already has are used again for the filter tabs, "How many", "Stacks
-up to 10", "Does not stack" and an empty storage.
+Lines town already has are used again for the two sides ("In storage", "Your
+bag"), the filter, "How many", "10 a stack", "Stuck", "Does not stack", the
+storage counter, and an empty storage or bag.
+
+**What changed on 2026-12-25,** when she began to take items in. The owner had
+seen the old line of each pair:
+
+| Where | Language | Before | Now |
+|---|---|---|---|
+| Set Out, the Pit's panel | English | Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you take items out of your storage, once. | Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you take items out of your storage and put items in, once. |
+| Set Out, the Pit's panel | Spanish | Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén, una sola vez. | Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén y guardar otros, una sola vez. |
+| Set Out, the Pit's panel | Japanese | {{floors}}階より先では、{{floors}}階ごとに1回だけ補給できます。休憩の階のどれかで、ガルーラが倉庫の道具を1回だけ取り出させてくれます。 | {{floors}}階より先では、{{floors}}階ごとに1回だけ補給できます。休憩の階のどれかで、ガルーラが倉庫の道具を取り出したり、道具をあずかったりしてくれます。できるのは1回だけです。 |
+| Dialog, intro | English | Pick everything you want, then confirm once. Until then nothing moves, and closing this keeps the restock for later. | Pick what to take and what to store, then confirm once. Until then nothing moves, and closing this keeps the restock for later. |
+| Dialog, intro | Spanish | Elige los objetos que quieras y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible. | Elige qué llevarte y qué guardar, y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible. |
+| Dialog, intro | Japanese | ほしい ものを ぜんぶ えらんで、 さいごに 1かいだけ けっていする。 それまでは なにも うごかない。 とじても ほきゅうは のこる。 | もっていく ものと あずける ものを えらんで、 さいごに 1かいだけ けっていする。 それまでは なにも うごかない。 とじても ほきゅうは のこる。 |
+| The one confirm | English | Take the picked items | Confirm |
+| The one confirm | Spanish | Llevar lo elegido | Confirmar |
+| The one confirm | Japanese | えらんだ ものを もっていく | けってい |
+| Chat, a restock that closed by itself | English | {{name}} was away too long, so their restock closed by itself. Nothing was taken. | {{name}} was away too long, so their restock closed by itself. Nothing was moved. |
+| Chat, a restock that closed by itself | Spanish | {{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se sacó nada. | {{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se movió nada. |
+| Chat, a restock that closed by itself | Japanese | {{name}}は ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 | {{name}}は ながく はなれていたので ほきゅうが ひとりでに とじた。なにも うごいていない。 |
+| The same, for that player | English | You were away too long, so your restock closed by itself. Nothing was taken. | You were away too long, so your restock closed by itself. Nothing was moved. |
+| The same, for that player | Spanish | Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se sacó nada. | Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada. |
+| The same, for that player | Japanese | ながく はなれていたので ほきゅうが ひとりでに とじた。なにも とりだされていない。 | ながく はなれていたので ほきゅうが ひとりでに とじた。なにも うごいていない。 |
+| Foot of the dialog | English | Items picked: {{count}} | Taking {{count}} · Storing {{count}} |
+| Foot of the dialog | Spanish | Objetos elegidos: {{count}} | Te llevas {{count}} · Guardas {{count}} |
+| Foot of the dialog | Japanese | えらんだ どうぐ：{{count}}こ | {{count}}こ もっていく · {{count}}こ あずける |
+| An item's stack, now in the bag's words | English | Stacks up to {{max}} | {{max}} a stack |
+| An item's stack, now in the bag's words | Spanish | Se apila hasta {{max}} | {{max}} por pila |
+| An item's stack, now in the bag's words | Japanese | {{max}}こまで まとめられる | ひとまとめ {{max}}こ |
+| The wiki | English | Past floor 100 there is one restock in every 100 floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player take items out of their own storage while the bag has free slots. You pick everything first and confirm once. She takes nothing in. | Past floor 100 there is one restock in every 100 floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player take items out of their own storage and put items in, as in town. What you store frees bag slots for what you take. You pick everything first and confirm once. |
 
 **The wiki** is English only, two new lines in the Pit's topic:
 
 - "Past floor 100 there is one restock in every 100 floors. On one of the rest
   floors there, Kangaskhan stands beside Electivire and lets each player take
-  items out of their own storage while the bag has free slots. You pick
-  everything first and confirm once. She takes nothing in."
+  items out of their own storage and put items in, as in town. What you store
+  frees bag slots for what you take. You pick everything first and confirm
+  once."
 - "If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run
   does not bring in what is in your town bag."
 
-**Pictures**, from a test build with the switch on and a limit for each stack:
+**Pictures**, from a test build with the switch on. The one on a computer shows
+the storage side, and the one on a phone the bag's:
 [the room](previews/104-bag-limits/4-pit-restock-room.jpg),
 [her dialog](previews/104-bag-limits/5-pit-restock-dialog-desktop.jpg) and
 [her dialog on an upright phone](previews/104-bag-limits/6-pit-restock-dialog-phone.jpg).
@@ -580,8 +623,7 @@ up to 10", "Does not stack" and an empty storage.
 ## Open items
 
 - #7745 done: one limit a stack, on a dungeon floor, in town and in the words (§7, §11).
-- #7902: the restock room (§6). A player refills while slots are free.
 - none (approved, partly built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)
-- #7745 done: the Pit's restock room, her dialog and the party's wait (§12), behind the switch.
+- #7902 done: the Pit's restock room, both ways, her dialog and the party's wait (§6, §12), behind the switch.
 - #7533: a follow-up for after the runs parked before the change have ended.

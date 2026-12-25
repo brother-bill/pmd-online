@@ -360,7 +360,7 @@
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
-                "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén, una sola vez.",
+                "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja sacar objetos de tu almacén y guardar otros, una sola vez.",
                 "resume": "Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar.",
                 "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
             },
@@ -18893,18 +18893,24 @@
         },
         "pit-restock": {
             "title": "Reabastecimiento de Kangaskhan",
-            "lede": "Elige los objetos que quieras y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible.",
+            "lede": "Elige qué llevarte y qué guardar, y confirma una sola vez. Hasta entonces nada se mueve, y si cierras, el reabastecimiento sigue disponible.",
             "used": "Ya te has reabastecido aquí. Hay un reabastecimiento cada {{floors}} pisos.",
             "continue": "Continuar",
             "stored": "{{count}} en el almacén",
             "held": "{{count}} en tu bolsa",
             "taking": "Te llevas {{count}}",
+            "storing": "Guardas {{count}}",
             "no-slot": "Sin huecos libres",
+            "storage-full": "El almacén está lleno",
+            "found-here": "Recogido en este piso: se queda en tu bolsa",
             "fill": "Llevar todos los que quepan: {{count}}",
             "none": "No llevar ninguno",
+            "fill-store": "Guardar todos los que quepan: {{count}}",
+            "none-store": "No guardar ninguno",
             "slots": "Huecos libres en la bolsa: {{free}} de {{cap}}",
-            "picked": "Objetos elegidos: {{count}}",
-            "confirm": "Llevar lo elegido"
+            "bag-over": "Huecos que le faltan a tu bolsa: {{count}}. Guarda más o llévate menos.",
+            "storage-over": "En el almacén no cabe tanto. Guarda menos o llévate más.",
+            "confirm": "Confirmar"
         }
     },
     "species": {
@@ -20681,6 +20687,7 @@
                 "mini-boss": "¡{{name}} vigila las escaleras!",
                 "tutor-refused": "Electivire no ha podido enseñar ese movimiento. No se ha cobrado nada.",
                 "restocked": "Objetos sacados de tu almacén: {{count}}.",
+                "restock-stored": "Objetos guardados en tu almacén: {{count}}.",
                 "restock-failed": "No se ha podido completar el reabastecimiento. Tu almacén y tu bolsa están como estaban. Habla con Kangaskhan para volver a intentarlo."
             },
             "stairs": {
@@ -20759,8 +20766,8 @@
                 "restock-wait-self": "Tu grupo está esperando a que termines de reabastecerte.",
                 "restock-wait-left": "Aún esperando a que {{name}} termine de reabastecerse. Si sigue sin responder, su reabastecimiento se cerrará en {{seconds}} s.",
                 "restock-wait-left-self": "Tu grupo está esperando a que termines de reabastecerte. Si no haces nada, el reabastecimiento se cerrará en {{seconds}} s. Pulsa o toca cualquier cosa para mantenerlo abierto.",
-                "restock-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se sacó nada.",
-                "restock-wait-closed-self": "Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se sacó nada."
+                "restock-wait-closed": "{{name}} estuvo ausente demasiado tiempo y su reabastecimiento se cerró solo. No se movió nada.",
+                "restock-wait-closed-self": "Estuviste ausente demasiado tiempo y tu reabastecimiento se cerró solo. No se movió nada."
             },
             "exp": {
                 "gained": "¡{{name}} ganó {{amount}} puntos de Exp.!",

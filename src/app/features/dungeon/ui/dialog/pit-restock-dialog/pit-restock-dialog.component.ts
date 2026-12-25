@@ -15,7 +15,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameStepperComponent, type LibGameStepperValueText } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
-import type { RestockItem } from '../../../../../core/services/save/pit-restock';
+import { storageAfter, type RestockItem, type RestockMoves } from '../../../../../core/services/save/pit-restock';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
@@ -28,17 +28,30 @@ import { PmdItemShelfComponent, type ItemShelfDetail } from '../../../../../shar
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
-import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { describeItem } from '../../../../../shared/config/item-registry';
+import { describeItem, isEggItem } from '../../../../../shared/config/item-registry';
+import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
-import { matchesStorageKind, type StorageKind } from '../../../../../shared/lib/items/storage-pools';
+import {
+    matchesStorageKind,
+    poolUsage,
+    STORAGE_COUNTER_KEYS,
+    STORAGE_POOLS,
+    storagePoolFor,
+    type StorageKind,
+} from '../../../../../shared/lib/items/storage-pools';
 import { MoveWaitLineComponent } from '../../../../multiplayer/ui/move-wait-line.component';
-import { packRestock, restockRoom, type PitRestockSheet } from '../../../lib/pit-restock';
+import { layRestock, NO_MOVES, restockFits, storeRoom, takeRoom, type PitRestockSheet } from '../../../lib/pit-restock';
 
-/** One item in storage, as the shelf draws it. */
+const copies = (items: readonly RestockItem[]): number => items.reduce((sum, { qty }) => sum + qty, 0);
+const qtyOf = (items: readonly RestockItem[], itemId: string): number => items.find(item => item.itemId === itemId)?.qty ?? 0;
+
+/** The two sides, as town storage's: her shelf, to take from, and the run's bag, to store from. */
+type Side = 'take' | 'store';
+
+/** One item of the side that is up, as the shelf draws it. */
 interface RestockRow {
     readonly itemId: string;
     readonly name: string;
@@ -46,26 +59,37 @@ interface RestockRow {
     readonly stored: number;
     /** Copies in the run bag, loose and stuck. */
     readonly held: number;
-    /** Copies the player has picked. */
+    /** Those of `held` that are stuck to it. */
+    readonly stuck: number;
+    /** Copies picked to go this side's way. */
     readonly picked: number;
+    /** Copies picked to go either way: an item goes one. */
+    readonly taking: number;
+    readonly storing: number;
     /** The most that fits beside the other picks. */
     readonly room: number;
 }
 
 /**
- * Kangaskhan's restock in the Pit (doc 104 §6): the player's own storage on
- * the shelf and pane every item counter shares (`PmdItemShelfComponent`), as
- * in town. Here nothing moves by itself. The player picks how many of each,
- * and one press of the button at the foot closes the dialog with every pick.
- * She takes nothing in, so there is no bag side.
+ * Kangaskhan's restock in the Pit (doc 104 §6), both ways like her counter in
+ * town and in its words: a side for what is in storage, to take from, and one
+ * for the run's bag, to store from, on the shelf and pane every item counter
+ * shares (`PmdItemShelfComponent`). Here nothing moves by itself. The player
+ * picks how many of each, on both sides, and one press of the button at the
+ * foot closes the dialog with every pick.
+ *
+ * What is stored frees slots for what is taken, and what is taken makes room
+ * for what is stored, so the foot counts both as they will be. A pick taken
+ * back can leave too little room for the others: they stand, the foot says
+ * what is over, and nothing can be confirmed until it fits.
  *
  * It draws the sheet it was opened with and touches nothing:
  * `PitRestockCounter` moves the items. Closing any other way (the frame's X,
  * Escape, B) answers nothing, and the restock is still there.
  *
  * A press on a tile puts focus in the pane: on How many, or on the one button
- * for a single copy. Enter there goes back to the tile. F / Y on a tile takes
- * as many as fit, or puts them back.
+ * for a single copy. Enter there goes back to the tile. F / Y on a tile picks
+ * as many as fit, or none again.
  */
 @Component({
     selector: 'app-pit-restock-dialog',
@@ -94,19 +118,37 @@ interface RestockRow {
     template: `
         <app-pmd-dialog-frame [label]="t('story.pit-restock.title')" size="full" scroll="none" fillBody="rest" [quietFooter]="short()">
             <h2 class="title" pmdDialogHeader>{{ t('story.pit-restock.title') }}</h2>
-            <app-pmd-tab-strip
-                #strip="pmdTabStrip"
-                class="tabs"
-                pmdDialogHeader
-                [tabs]="tabs()"
-                [selected]="kind()"
-                (selectedChange)="showKind($event)"
-                [ariaLabel]="t('story.storage.filter.label')" />
+            <div class="head-row" pmdDialogHeader>
+                <app-pmd-tab-strip
+                    #strip="pmdTabStrip"
+                    class="tabs"
+                    [tabs]="tabs()"
+                    [selected]="side()"
+                    (selectedChange)="showSide($event)"
+                    [ariaLabel]="t('story.storage.lists')" />
+                @if (short()) {
+                <ng-container [ngTemplateOutlet]="filter" />
+                }
+            </div>
+            <ng-template #filter>
+                <label class="filter">
+                    <span>{{ t('story.storage.filter.label') }}</span>
+                    <select class="filter-input" [value]="kind()" (change)="showKind($event)">
+                        @for (option of kinds(); track option.kind) {
+                        <option [value]="option.kind">{{ option.label }}</option>
+                        }
+                    </select>
+                </label>
+            </ng-template>
             <app-move-wait-line />
             <p class="lede" [class.sr-only]="short()">{{ t('story.pit-restock.lede') }}</p>
 
-            <!-- Rebuilt for each kind, so no grid keeps the last one's cursor. -->
-            @for (shown of [kind()]; track shown) {
+            @if (!short()) {
+            <ng-container [ngTemplateOutlet]="filter" />
+            }
+
+            <!-- Rebuilt for each side, so no grid keeps the last one's cursor. -->
+            @for (shown of [side()]; track shown) {
             <div class="pane" role="tabpanel" [id]="strip.panelId(shown)" [attr.aria-labelledby]="strip.tabId(shown)">
                 <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="shortcut()" (back)="returnToShelf()">
                     <ul
@@ -121,7 +163,7 @@ interface RestockRow {
                         [appPmdItemTileHeight]="short() ? shortTileHeight : tileHeight"
                         [appPmdHoverDetail]="hoverDetail()"
                         [hoverDetailPreview]="false"
-                        [ariaLabel]="t('story.storage.vault')">
+                        [ariaLabel]="t(shown === 'take' ? 'story.storage.vault' : 'story.storage.bag')">
                         @for (gridRow of grid.rows(); track gridRow.index) {
                         <li class="grid-row" ngGridRow [rowIndex]="gridRow.index">
                             @for (slot of gridRow.cells; track slot.item.itemId) {
@@ -135,9 +177,9 @@ interface RestockRow {
                                     [name]="row.name"
                                     [iconId]="hasIcon(row.itemId) ? row.itemId : null"
                                     [glyph]="hasIcon(row.itemId) ? null : '?'"
-                                    [qty]="row.stored"
+                                    [qty]="shown === 'take' ? row.stored : row.held"
                                     [detail]="tileNote(row)"
-                                    [mark]="row.picked > 0 ? '✓' : ''"
+                                    [mark]="row.taking + row.storing > 0 ? '✓' : ''"
                                     [tone]="row.room > 0 ? 'plain' : 'blocked'"
                                     [active]="slot.active"
                                     [attr.aria-label]="cellLabel(row)"
@@ -207,15 +249,25 @@ interface RestockRow {
                 }
             </div>
             <ng-template #foot>
+                <!-- The spaces keep the counts apart where the gap is not drawn. -->
                 <p class="count" role="status">
-                    <span data-pit-restock-slots>{{ t('story.pit-restock.slots', { free: freeSlots(), cap: data.slotCap }) }}</span>
-                    <!-- The space keeps the two apart where the gap is not drawn -->
-                    <span data-pit-restock-picked>{{ ' ' + t('story.pit-restock.picked', { count: pickedCount() }) }}</span>
+                    <span>{{ t('story.pit-restock.slots', { free: freeSlots(), cap: data.slotCap }) }}</span>
+                    @for (counter of storageCounters(); track counter.pool) {
+                    <span>
+                        <span aria-hidden="true">{{ ' ' + counter.label }}</span>
+                        <span class="sr-only">{{ ' ' + counter.aria + ' ' }}</span>
+                    </span>
+                    }
+                    <span>{{ ' ' + t('story.pit-restock.taking', { count: taking() }) }}</span>
+                    <span>{{ ' ' + t('story.pit-restock.storing', { count: storing() }) }}</span>
+                    @for (line of over(); track line) {
+                    <strong class="over">{{ ' ' + line }}</strong>
+                    }
                 </p>
                 <button
                     type="button"
                     libGameBtn class="confirm"
-                    [disabled]="pickedCount() === 0"
+                    [disabled]="!ready()"
                     (click)="confirm()">
                     {{ t('story.pit-restock.confirm') }}
                 </button>
@@ -234,8 +286,50 @@ interface RestockRow {
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
-            .tabs {
+            .head-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-3) var(--ui-space-4);
                 margin-bottom: var(--ui-space-3);
+            }
+
+            .tabs {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            /* Town storage's filter. */
+            .filter {
+                display: flex;
+                align-items: center;
+                flex: 0 0 auto;
+                gap: var(--ui-space-3);
+                min-width: 0;
+                margin-bottom: var(--ui-space-3);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1;
+            }
+
+            .head-row .filter {
+                margin-bottom: 0;
+            }
+
+            .filter-input {
+                flex: 0 1 auto;
+                min-width: 0;
+                min-height: var(--ui-target-min, 24px);
+                background: rgba(255, 255, 255, 0.07);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: var(--ui-radius-sm);
+                color: inherit;
+                font: inherit;
+            }
+
+            .over {
+                flex-basis: 100%;
+                font-weight: inherit;
+                color: var(--pmd-warn);
             }
 
             .lede {
@@ -365,7 +459,7 @@ interface RestockRow {
 })
 export class PitRestockDialogComponent {
     protected readonly data = inject<PitRestockSheet>(DIALOG_DATA);
-    private readonly dialogRef = inject<DialogRef<RestockItem[]>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<RestockMoves>>(DialogRef);
     private readonly trans = inject(TranslationService);
     /** Read by `t`, so every line follows a language switch. */
     private readonly language = inject(PAGE_LANGUAGE);
@@ -383,34 +477,76 @@ export class PitRestockDialogComponent {
         'aria-keyshortcuts': 'PageUp PageDown Home End',
     } as const;
 
-    protected readonly kind = signal<StorageKind>('all');
-    protected readonly tabs = computed<PmdTab<StorageKind>[]>(() => [
-        { key: 'all', label: this.t('story.storage.filter.all') },
-        { key: 'dungeon', label: this.t('story.storage.filter.dungeon') },
-        { key: 'held', label: this.t('story.storage.filter.held') },
-        { key: 'crafting', label: this.t('story.storage.filter.crafting') },
-        { key: 'furniture', label: this.t('story.storage.filter.furniture') },
+    protected readonly side = signal<Side>('take');
+    protected readonly tabs = computed<PmdTab<Side>[]>(() => [
+        { key: 'take', label: this.t('story.storage.vault') },
+        { key: 'store', label: this.t('story.storage.bag') },
     ]);
 
-    private readonly picks = signal<readonly RestockItem[]>([]);
-    protected readonly pickedCount = computed(() => this.picks().reduce((sum, { qty }) => sum + qty, 0));
-    protected readonly freeSlots = computed(() => {
-        const { bag, slotCap, stored } = this.data;
-        return Math.max(0, slotCap - slotsUsed(packRestock(bag, slotCap, stored, this.picks()).stacks));
+    protected readonly kind = signal<StorageKind>('all');
+    protected readonly kinds = computed<{ kind: StorageKind; label: string }[]>(() => [
+        { kind: 'all', label: this.t('story.storage.filter.all') },
+        { kind: 'dungeon', label: this.t('story.storage.filter.dungeon') },
+        { kind: 'held', label: this.t('story.storage.filter.held') },
+        { kind: 'materials', label: this.t('story.storage.filter.materials') },
+        { kind: 'crafting', label: this.t('story.storage.filter.crafting') },
+        { kind: 'furniture', label: this.t('story.storage.filter.furniture') },
+    ]);
+
+    /** Everything picked, both ways. */
+    private readonly moves = signal<RestockMoves>(NO_MOVES);
+    private readonly laid = computed(() => layRestock(this.data, this.moves()));
+    protected readonly taking = computed(() => copies(this.moves().take));
+    protected readonly storing = computed(() => copies(this.moves().store));
+    protected readonly freeSlots = computed(() => Math.max(0, this.data.slotCap - slotsUsed(this.laid().stacks)));
+    /** Something is picked, and all of it fits. */
+    protected readonly ready = computed(() => this.taking() + this.storing() > 0 && restockFits(this.data, this.moves()));
+
+    /** Kangaskhan's limit, and any other the picks bring items to, as they will be. */
+    protected readonly storageCounters = computed(() => {
+        const { stored, caps } = this.data;
+        const moves = this.moves();
+        const after = storageAfter(stored, moves);
+        return STORAGE_POOLS
+            .filter(pool => pool === 'kangaskhan' || moves.store.some(({ itemId }) => storagePoolFor(itemId) === pool))
+            .map(pool => {
+                const numbers = { used: poolUsage(after, pool), max: caps[pool] };
+                const keys = STORAGE_COUNTER_KEYS[pool];
+                return { pool, label: this.t(keys.label, numbers), aria: this.t(keys.aria, numbers) };
+            });
+    });
+
+    /** What does not fit, and what to do about it; empty when all of it does. */
+    protected readonly over = computed(() => {
+        const { slotsOver, full } = this.laid();
+        return [
+            slotsOver > 0 ? this.t('story.pit-restock.bag-over', { count: slotsOver }) : '',
+            full.length > 0 ? this.t('story.pit-restock.storage-over') : '',
+        ].filter(Boolean);
     });
 
     protected readonly rows = computed<RestockRow[]>(() => {
-        const picks = this.picks();
-        return this.data.stored
-            .filter(({ itemId }) => matchesStorageKind(itemId, this.kind()))
-            .map(({ itemId, qty }) => ({
+        const moves = this.moves();
+        const take = this.side() === 'take';
+        const ids = take
+            ? this.data.stored.map(({ itemId }) => itemId)
+            : [...new Set(this.data.bag.map(({ itemKey }) => itemKey))].filter(itemId => !isEggItem(itemId));
+        return ids.filter(itemId => matchesStorageKind(itemId, this.kind())).map(itemId => {
+            const stacks = this.data.bag.filter(({ itemKey }) => itemKey === itemId);
+            const taking = qtyOf(moves.take, itemId);
+            const storing = qtyOf(moves.store, itemId);
+            return {
                 itemId,
                 name: itemNameText(itemId, (key, params) => this.t(key, params)),
-                stored: qty,
-                held: this.data.bag.reduce((sum, stack) => (stack.itemKey === itemId ? sum + stack.count : sum), 0),
-                picked: picks.find(pick => pick.itemId === itemId)?.qty ?? 0,
-                room: restockRoom(this.data, picks, itemId),
-            }));
+                stored: qtyOf(this.data.stored, itemId),
+                held: stacks.reduce((sum, { count }) => sum + count, 0),
+                stuck: stacks.reduce((sum, { count, sticky }) => (sticky ? sum + count : sum), 0),
+                picked: take ? taking : storing,
+                taking,
+                storing,
+                room: (take ? takeRoom : storeRoom)(this.data, moves, itemId),
+            };
+        });
     });
 
     private readonly cursor = signal(0);
@@ -451,10 +587,11 @@ export class PitRestockDialogComponent {
         };
     });
 
-    protected readonly emptyText = computed(() =>
-        this.data.stored.length === 0 || this.kind() === 'all'
-            ? this.t('story.storage.vaultEmpty')
-            : this.t('story.storage.filter.empty', { kind: this.tabs().find(tab => tab.key === this.kind())?.label ?? '' }));
+    protected readonly emptyText = computed(() => {
+        const kind = this.kinds().find(option => option.kind === this.kind());
+        if (kind && kind.kind !== 'all') return this.t('story.storage.filter.empty', { kind: kind.label });
+        return this.t(this.side() === 'take' ? 'story.storage.vaultEmpty' : 'story.storage.bagEmpty');
+    });
 
     protected readonly qtyText: LibGameStepperValueText = (count, { max }) =>
         this.t('story.storage.qty.valuetext', { count, max: max ?? count });
@@ -475,9 +612,9 @@ export class PitRestockDialogComponent {
         this.brokenIcons.update(ids => new Set(ids).add(itemId));
     }
 
-    /** "Taking 6 · Stacks up to 10": the line under a tile's name, which has room for no more. */
+    /** "Taking 6 · 10 a stack": the line under a tile's name, which has room for no more. */
     protected tileNote(row: RestockRow): string {
-        return [this.taking(row), this.refusal(row) || this.stack(row)].filter(Boolean).join(' · ');
+        return [this.move(row), this.stuck(row), this.refusal(row) || this.stack(row)].filter(Boolean).join(' · ');
     }
 
     protected cellLabel(row: RestockRow): string {
@@ -485,45 +622,74 @@ export class PitRestockDialogComponent {
     }
 
     protected fillLabel(row: RestockRow): string {
-        return row.picked > 0 && row.picked >= row.room
-            ? this.t('story.pit-restock.none')
-            : this.t('story.pit-restock.fill', { count: row.room });
+        const take = this.side() === 'take';
+        if (row.picked > 0 && row.picked >= row.room) return this.t(take ? 'story.pit-restock.none' : 'story.pit-restock.none-store');
+        return this.t(take ? 'story.pit-restock.fill' : 'story.pit-restock.fill-store', { count: row.room });
     }
 
     private facts(row: RestockRow): string[] {
+        const stored = row.stored > 0 ? this.t('story.pit-restock.stored', { count: row.stored }) : '';
+        const held = row.held > 0 ? this.t('story.pit-restock.held', { count: row.held }) : '';
         return [
-            this.t('story.pit-restock.stored', { count: row.stored }),
-            row.held > 0 ? this.t('story.pit-restock.held', { count: row.held }) : '',
-            this.taking(row),
-            this.stack(row) || this.t('story.storage.no-stack'),
+            ...(this.side() === 'take' ? [stored, held] : [held, stored]),
+            this.stuck(row),
+            this.move(row),
+            this.stack(row) || (isStackable(row.itemId) ? '' : this.t('story.storage.no-stack')),
             this.refusal(row),
         ].filter(Boolean);
     }
 
-    private taking(row: RestockRow): string {
-        return row.picked > 0 ? this.t('story.pit-restock.taking', { count: row.picked }) : '';
+    private move(row: RestockRow): string {
+        if (row.taking > 0) return this.t('story.pit-restock.taking', { count: row.taking });
+        return row.storing > 0 ? this.t('story.pit-restock.storing', { count: row.storing }) : '';
     }
 
-    /** How deep one stack of it is, for the bag's limit counts for each stack; '' for an item that has none. */
+    /** Copies a Sticky Trap glued down, which she cannot take, in town's words. */
+    private stuck(row: RestockRow): string {
+        return this.side() === 'store' && row.stuck > 0 ? `${this.t('story.bag.sticky.marker')} ×${row.stuck}` : '';
+    }
+
+    /** "10 a stack", as the bag says it; '' for an item that does not stack. */
     private stack({ itemId }: RestockRow): string {
-        const max = bagLimitFor(itemId) ?? (isStackable(itemId) ? BALANCE.itemStackCap : 0);
-        return max > 0 ? this.t('story.storage.stacks', { max }) : '';
+        const note = bagLimitNote(itemId);
+        return note ? this.t(note.key, note.params) : '';
     }
 
-    /** Why none of it fits, and there is one reason only: no slot is free. '' when some does. */
+    /** Why none of it can move; '' when some can, or when its stuck copies say so already. */
     private refusal(row: RestockRow): string {
-        return row.room > 0 ? '' : this.t('story.pit-restock.no-slot');
+        if (row.room > 0) return '';
+        if (this.side() === 'take') return this.t('story.pit-restock.no-slot');
+        if (qtyOf(this.data.storable, row.itemId) > 0) return this.t('story.pit-restock.storage-full');
+        return row.stuck < row.held ? this.t('story.pit-restock.found-here') : '';
     }
 
-    protected showKind(kind: StorageKind): void {
-        this.kind.set(kind);
+    protected showSide(side: Side): void {
+        this.side.set(side);
         this.cursor.set(0);
+        // Q / E and the pad's shoulders put focus in the new side. Its grid has
+        // no tile to stop on until it has drawn, so the strip finds the pane's
+        // minus first: once it has, the first tile takes it.
+        afterNextRender(() => queueMicrotask(() => {
+            const pane = this.host.nativeElement.querySelector('.panel-actions');
+            if (pane?.contains(this.host.nativeElement.ownerDocument.activeElement)) this.grid()?.restoreCursor(0);
+        }), { injector: this.injector });
     }
 
+    protected showKind(event: Event): void {
+        const value = (event.target as HTMLSelectElement).value;
+        this.kind.set(this.kinds().find(option => option.kind === value)?.kind ?? 'all');
+        this.point(0);
+    }
+
+    /** `qty` of it goes this side's way, and none the other. */
     protected pick(itemId: string, qty: number): void {
-        this.picks.update(picks => {
-            const others = picks.filter(pick => pick.itemId !== itemId);
-            return qty > 0 ? [...others, { itemId, qty }] : others;
+        const side = this.side();
+        this.moves.update(moves => {
+            const others = {
+                take: moves.take.filter(item => item.itemId !== itemId),
+                store: moves.store.filter(item => item.itemId !== itemId),
+            };
+            return qty > 0 ? { ...others, [side]: [...others[side], { itemId, qty }] } : others;
         });
     }
 
@@ -568,6 +734,6 @@ export class PitRestockDialogComponent {
     }
 
     protected confirm(): void {
-        if (this.pickedCount() > 0) this.dialogRef.close([...this.picks()]);
+        if (this.ready()) this.dialogRef.close(this.moves());
     }
 }

@@ -1,17 +1,19 @@
 import { firstValueFrom } from 'rxjs';
-import type { RestockItem } from '../../../core/services/save/pit-restock';
+import type { RestockItem, RestockMoves } from '../../../core/services/save/pit-restock';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import type { PitRestockSheet } from '../lib/pit-restock';
 import type { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { PitRestockDialogComponent } from '../ui/dialog/pit-restock-dialog/pit-restock-dialog.component';
 import { PitRestockUsedDialogComponent } from '../ui/dialog/pit-restock-dialog/pit-restock-used-dialog.component';
-import { restockPitRun, type PitRestockHost } from './pit-restock';
+import { readRestockSheet, restockPitRun, type PitRestockHost } from './pit-restock';
 
 /** What a visit to Kangaskhan needs of the scene. */
 export interface PitRestockCounterHost extends PitRestockHost {
     readonly store: PitRestockHost['store'] & Pick<InstanceType<typeof DungeonTurnStore>, 'addMessage'>;
     readonly dialogs: Pick<DialogService, 'open'>;
 }
+
+const copies = (items: readonly RestockItem[]): number => items.reduce((sum, { qty }) => sum + qty, 0);
 
 /** One walk up to her, from the step beside her to the last write. */
 interface Visit {
@@ -21,14 +23,15 @@ interface Visit {
 
 /**
  * Kangaskhan on a Pit restock floor (doc 104 §6): the scene's half, as
- * `PitTutorCounter` is Electivire's. She lists the player's own storage, the
- * dialog closes with everything they picked, and `restockPitRun` moves it.
+ * `PitTutorCounter` is Electivire's. She lists the player's own storage and the
+ * run's bag, the dialog closes with everything they picked to take and to
+ * store, and `restockPitRun` moves it.
  * Closing without confirming moves nothing and leaves the restock unused.
  *
  * All of it is this client's alone, with no message: their storage, their
  * bag. The party waits while her dialog is open (`PitPartyWait`), and
  * `withdraw` closes it when the party goes, or its player is away: nothing
- * is taken.
+ * moves.
  */
 export class PitRestockCounter {
     private visit: Visit | null = null;
@@ -69,10 +72,10 @@ export class PitRestockCounter {
     }
 
     private async serve(visit: Visit): Promise<void> {
-        const { save, store, dialogs } = this.host;
-        let stored: RestockItem[];
+        const { store, dialogs } = this.host;
+        let sheet: PitRestockSheet;
         try {
-            stored = (await save.getStorage()).filter(({ qty }) => qty > 0).map(({ itemId, qty }) => ({ itemId, qty }));
+            sheet = await readRestockSheet(this.host);
         } catch (error) {
             this.host.report(error);
             if (!visit.withdrawn) store.addMessage('dungeon.log.floor.restock-failed');
@@ -80,16 +83,17 @@ export class PitRestockCounter {
         }
         if (visit.withdrawn) return;
 
-        const ref = dialogs.open<PitRestockDialogComponent, PitRestockSheet, RestockItem[]>(PitRestockDialogComponent, {
-            data: { bag: store.inventory(), slotCap: store.bagCap(), stored },
-        });
+        const ref = dialogs.open<PitRestockDialogComponent, PitRestockSheet, RestockMoves>(PitRestockDialogComponent, { data: sheet });
         visit.ref = ref;
         const picks = await firstValueFrom(ref.closed, { defaultValue: undefined });
-        if (visit.withdrawn || !picks || picks.length === 0) return;
+        if (visit.withdrawn || !picks || picks.take.length + picks.store.length === 0) return;
 
-        const taken = await restockPitRun(this.host, picks);
-        const count = (taken ?? []).reduce((sum, { qty }) => sum + qty, 0);
-        if (count > 0) store.addMessage('dungeon.log.floor.restocked', { count });
+        const moved = await restockPitRun(this.host, picks);
+        if (moved) {
+            const [taken, stored] = [copies(moved.take), copies(moved.store)];
+            if (stored > 0) store.addMessage('dungeon.log.floor.restock-stored', { count: stored });
+            if (taken > 0) store.addMessage('dungeon.log.floor.restocked', { count: taken });
+        }
         // The party gone meanwhile, there is nobody to ask again
         else if (!visit.withdrawn) store.addMessage('dungeon.log.floor.restock-failed');
     }

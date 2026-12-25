@@ -1,6 +1,7 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
 import { bossRewardPaidFlag, firstClearRpPaidFlag } from '../lib/boss-story-reward';
 import { carriedItemCounts, dropFloorGains, type ItemHolder } from '../lib/floor-gains';
+import type { InventoryItem } from '../lib/turn-system/dungeon-turn.store';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -10109,6 +10110,7 @@ export class DungeonScene extends BaseScene {
             store: this.dungeonTurnStore,
             run: this.run,
             dialogs: this.dialogService,
+            keptBag: () => DungeonScene.keptBag(this),
             parkRun: () => this.quicksaveRun(),
             report: this.crashReports.reportRejection('dungeon/pit-restock'),
         });
@@ -14020,6 +14022,15 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** The run bag as a save of the run holds it: without this floor's gains (`floor-gains.ts`) or a client's box. */
+    private static keptBag(scene: DungeonScene): InventoryItem[] {
+        return dropFloorGains(
+            scene.dungeonTurnStore.floorArrivalItems(),
+            DungeonScene.treasures(scene).bagWithout(scene.dungeonTurnStore.inventory()),
+            DungeonScene.teamItemHolders(scene),
+        ).inventory;
+    }
+
     /**
      * The team's held slots, for the floor-gains count (`floor-gains.ts`):
      * the leader under its roster id, and this player's own partners (not a
@@ -14352,12 +14363,8 @@ export class DungeonScene extends BaseScene {
             // the floor rerolled, just as a Save & leave does, so a save
             // written mid-floor (a move learned, a TM) must not park them
             // either. The live bag keeps them until the stairs.
-            inventory: dropFloorGains(
-                this.dungeonTurnStore.floorArrivalItems(),
-                // …nor a client's box, which the resumed floor lays out again
-                DungeonScene.treasures(this).bagWithout(this.dungeonTurnStore.inventory()),
-                DungeonScene.teamItemHolders(this),
-            ).inventory.map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
+            // …nor a client's box, which the resumed floor lays out again
+            inventory: DungeonScene.keptBag(this).map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
             // Rank points earned since the last bank (doc 87 §5), so a reload
             // loses none. An SOS freeze carries none: the run's end banked them.
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),

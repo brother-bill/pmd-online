@@ -816,6 +816,7 @@ describe('player wiki derived tables', () => {
             const every = String(BALANCE.pitRest.restockEveryFloors);
             expect(restock).toContain(`one restock in every ${every} floors`);
             expect(restock.match(/\d+/g)).toEqual([every, every]);
+            expect(restock).toContain('take items out of their own storage and put items in');
             expect(resume).toContain('does not bring in what is in your town bag');
         });
 

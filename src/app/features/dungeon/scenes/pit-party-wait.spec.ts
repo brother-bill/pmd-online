@@ -3,7 +3,7 @@ import { Subject } from 'rxjs';
 import { enNode } from '../../../../testing/en-pack';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { deliver, FloorNet, holdQueue, type NetClient } from '../../../../testing/floor-net';
-import type { RestockItem } from '../../../core/services/save/pit-restock';
+import { storageAfter, type RestockItem, type RestockMoves } from '../../../core/services/save/pit-restock';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { ItemStack } from '../../../shared/lib/items/item-stacking';
 import { translateLine, type LogLine } from '../../../shared/lib/log-line/log-line';
@@ -47,6 +47,8 @@ interface Player {
     restock(): Promise<unknown>;
     /** Confirm these at her dialog. */
     take(...picks: RestockItem[]): void;
+    /** Confirm a restock both ways. */
+    confirm(moves: RestockMoves): void;
     /** Their own run bag and storage, and the floor their restock was used on. */
     bag: ItemStack[];
     stored: RestockItem[];
@@ -103,9 +105,13 @@ describe('the party waits for an open move decision', () => {
             // Her writes are `pit-restock.spec.ts`'s: here they always land
             saveService: {
                 getStorage: async () => self.stored,
-                takeForPitRestock: async (_ref: unknown, picks: RestockItem[]) => {
-                    self.stored = self.stored.map(row => ({ ...row, qty: row.qty - (picks.find(p => p.itemId === row.itemId)?.qty ?? 0) }));
-                    return picks;
+                getStorageCaps: async () => ({ kangaskhan: 50, home: 50, materials: 50 }),
+                normalizeStorageOverflow: async () => undefined,
+                openPitRestock: async (_ref: unknown, moves: RestockMoves) => {
+                    const after = new Map(storageAfter([], moves).map(({ itemId, qty }) => [itemId, qty]));
+                    for (const { itemId, qty } of storageAfter(self.stored, { ...moves, store: [] })) after.set(itemId, (after.get(itemId) ?? 0) + qty);
+                    self.stored = [...after].map(([itemId, qty]) => ({ itemId, qty }));
+                    return true;
                 },
                 settlePitRestock: async () => 'joined',
             },
@@ -129,7 +135,7 @@ describe('the party waits for an open move decision', () => {
             inputDevice: { idleMs: () => Date.now() - self.pressedAt() },
             moveWaitNotice: { show: (line: LogLine | null) => void (self.dialogSays = line && translateLine(line, t)) },
             playerAdapter: { stats: { hp: 20 } },
-            entityGrid: { remove: vi.fn() },
+            entityGrid: { remove: vi.fn(), getAllAllies: () => [] },
             stairsVote: null,
             waitingAtStairs: false,
             leavingQuestion: null,
@@ -156,7 +162,8 @@ describe('the party waits for an open move decision', () => {
             ask: () => call(scene, 'promptMoveReplace', { id: 'leader', speciesName: 'Pikachu' }, 'Thunder', ['A', 'B', 'C', 'D']) as Promise<string | null>,
             answer: settle,
             restock: () => call(scene, 'openBazaarStall', 'restock') as Promise<unknown>,
-            take: (...picks: RestockItem[]) => settle(picks),
+            take: (...picks: RestockItem[]) => settle({ take: picks, store: [] }),
+            confirm: (moves: RestockMoves) => settle(moves),
         });
         call(scene, 'wireStairsVote');
         self.hook = () => {
@@ -512,9 +519,26 @@ describe('the party waits for an open move decision', () => {
             expect([a, b, c].map(p => p.stored[0].qty)).toEqual([50, 45, 30]);
         });
 
+        it('two players store and take at once: each moves only their own bag and storage', async () => {
+            const [a, b] = party(() => player('aaa'), () => player('bbb'));
+            a.bag = [{ itemKey: 'reviver_seed', count: 4 }];
+            b.bag = [{ itemKey: 'reviver_seed', count: 9 }];
+            const shopping = [a.restock(), b.restock()];
+            await deliver();
+            a.confirm({ take: [ORAN], store: [{ itemId: 'reviver_seed', qty: 4 }] });
+            b.confirm({ take: [], store: [{ itemId: 'reviver_seed', qty: 2 }] });
+            await Promise.all(shopping);
+            const held = (p: Player) => [p.bag, Object.fromEntries(p.stored.map(({ itemId, qty }) => [itemId, qty]))];
+            expect(held(a)).toEqual([[{ itemKey: 'oran_berry', count: 5 }], { reviver_seed: 4, oran_berry: 45 }]);
+            expect(held(b)).toEqual([[{ itemKey: 'reviver_seed', count: 7 }], { reviver_seed: 2, oran_berry: 50 }]);
+            expect(a.log.slice(-2)).toEqual(['Items put into your storage: 4.', 'Items taken from your storage: 5.']);
+            expect(b.log.at(-1)).toBe('Items put into your storage: 2.');
+        });
+
         it('a player who is away: told every 30 seconds, closed at two minutes, nothing taken and the restock not used', async () => {
             const [a, b] = party(() => player('aaa'), () => player('bbb'));
             b.pressedAt = () => 0;
+            b.bag = [{ itemKey: 'reviver_seed', count: 4 }];
             const shopping = b.restock();
             await deliver();
             await leaveBy(a);
@@ -524,10 +548,10 @@ describe('the party waits for an open move decision', () => {
             const left = (s: number) => `Still waiting for Team bbb to finish restocking. If they stay away, their restock closes in ${s}s.`;
             expect(lines(a)).toEqual([
                 'Waiting for Team bbb to finish restocking.', left(90), left(60), left(30),
-                'Team bbb was away too long, so their restock closed by itself. Nothing was taken.',
+                'Team bbb was away too long, so their restock closed by itself. Nothing was moved.',
             ]);
-            expect(lines(b).at(-1)).toBe('You were away too long, so your restock closed by itself. Nothing was taken.');
-            expect([b.prompt, b.bag, b.stored[0].qty, b.restocked]).toEqual([null, [], 50, 0]);
+            expect(lines(b).at(-1)).toBe('You were away too long, so your restock closed by itself. Nothing was moved.');
+            expect([b.prompt, b.bag, b.stored, b.restocked]).toEqual([null, [{ itemKey: 'reviver_seed', count: 4 }], [{ itemId: 'oran_berry', qty: 50 }], 0]);
             expect([a.left.length, b.left.length]).toEqual([1, 1]);
         });
 

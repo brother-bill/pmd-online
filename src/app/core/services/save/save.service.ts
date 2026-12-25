@@ -27,11 +27,15 @@ import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit 
 import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
+    pitRestockIncoming,
     pitRestockReceipt,
     runHoldsRestock,
+    settleHolds,
+    storageOverfilled,
     type PitRestockHold,
     type PitRestockRef,
     type RestockItem,
+    type RestockMoves,
 } from './pit-restock';
 import { giftMoneyFlag } from '../grant/gift-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
@@ -3015,7 +3019,7 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    /** `restocks`: each row also names what a Pit restock has out of it, for the cloud copy (`storageWithRestocksBack`). */
+    /** `restocks`: each row also names what a Pit restock has under way in it, for the cloud copy (`storageWithRestocksBack`). */
     async getStorage(opts: { restocks?: boolean } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
@@ -4116,51 +4120,59 @@ export class SaveService {
     }
 
     /**
-     * The first half of a Pit restock (doc 104 §6): take `picks` out of the
-     * player's own storage, each item's receipt in the write that takes it.
-     * The copies are the run's once the parked row says so
+     * The first half of a Pit restock (doc 104 §6): what it takes leaves the
+     * player's own storage, and what it brings is announced there, each item's
+     * receipt in the write that does it. The parked row decides both
      * (`save/pit-restock.ts`); the caller writes that row next and then asks
      * `settlePitRestock`, whatever happened.
      *
-     * Answers what came out, which is less than asked for when storage holds
-     * less. Locked copies stay. Null when nothing was taken because this
-     * restock is used or already under way, or the save was replaced.
+     * All of `moves` or none: false, with nothing written, when storage holds
+     * too little or has no room (town's rules: locked copies stay, the Egg is
+     * never an item here), when this restock is used or already under way, or
+     * when the save was replaced.
      */
-    async takeForPitRestock(ref: PitRestockRef, picks: readonly RestockItem[]): Promise<RestockItem[] | null> {
-        const receipt = pitRestockReceipt(ref);
-        return this.storageMutation(async () => {
-            // What an earlier try left out of storage goes back first
+    async openPitRestock(ref: PitRestockRef, moves: RestockMoves): Promise<boolean> {
+        const name = pitRestockReceipt(ref);
+        const opened = await this.storageMutation(async () => {
+            // What an earlier try left half done is settled first
             await this.settlePitRestocksOwned();
             const { pmdStorage, pmdRunState } = await this.db.collections();
-            if (this.liveRestocks.has(receipt)) return null;
-            if (runHoldsRestock(await pmdRunState.find().exec(), ref)) return null;
-            this.liveRestocks.add(receipt);
-            const taken: RestockItem[] = [];
-            for (const { itemId, qty } of picks) {
-                const doc = await pmdStorage.findOne(itemId).exec();
-                if (!doc || isEggItem(itemId)) continue;
-                let out = 0;
-                await doc.incrementalModify(current => {
-                    out = Math.max(0, Math.min(Math.floor(qty), current.qty));
-                    if (out === 0) return current;
-                    const before = copiesReceived(current.tutorialSkipReceipts, receipt, 0);
-                    return {
-                        ...current,
-                        qty: current.qty - out,
-                        // No total: a hold is always counted, never "all of it"
-                        tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, before + out, Infinity),
-                    };
-                });
-                if (out > 0) taken.push({ itemId, qty: out });
+            if (this.liveRestocks.has(name)) return false;
+            if (runHoldsRestock(await pmdRunState.find().exec(), ref)) return false;
+            const [rows, caps] = await Promise.all([this.getStorage(), this.getStorageCaps()]);
+            const holds = ({ itemId, qty }: RestockItem) => (rows.find(row => row.itemId === itemId)?.qty ?? 0) >= qty;
+            if (!moves.take.every(holds) || [...moves.take, ...moves.store].some(({ itemId, qty }) => isEggItem(itemId) || qty < 1)) return false;
+            if (storageOverfilled(rows, caps, moves).length > 0) return false;
+            this.liveRestocks.add(name);
+            // No total on a receipt: a hold is always counted, never "all of it"
+            for (const { itemId, qty } of moves.take) {
+                await (await pmdStorage.findOne(itemId).exec())!.incrementalModify(current => ({
+                    ...current,
+                    qty: current.qty - qty,
+                    tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, name, qty, Infinity),
+                }));
             }
-            return taken;
+            const incoming = pitRestockIncoming(ref);
+            for (const { itemId, qty } of moves.store) {
+                const doc = await pmdStorage.findOne(itemId).exec();
+                if (!doc) {
+                    await pmdStorage.insert({ itemId, qty: 0, tutorialSkipReceipts: withCopiesReceived({}, incoming, qty, Infinity) });
+                    continue;
+                }
+                await doc.incrementalModify(current => ({
+                    ...current,
+                    tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, incoming, qty, Infinity),
+                }));
+            }
+            return true;
         });
+        return opened ?? false;
     }
 
     /**
-     * End a restock `takeForPitRestock` began. `'joined'`: the parked run holds
-     * the items, and the receipts are dropped. `'returned'`: it does not, and
-     * the items are back in storage. Null when the save was replaced under it.
+     * End a restock `openPitRestock` began. `'joined'`: the parked run names it,
+     * so it happened, both ways. `'returned'`: it does not, and storage is as it
+     * was. Null when the save was replaced under it.
      */
     async settlePitRestock(ref: PitRestockRef): Promise<'joined' | 'returned' | null> {
         this.liveRestocks.delete(pitRestockReceipt(ref));
@@ -4172,7 +4184,7 @@ export class SaveService {
         });
     }
 
-    /** Restocks this page is in the middle of: a sweep must not hand their items back. */
+    /** Restocks this page is in the middle of: a sweep must not settle them. */
     private readonly liveRestocks = new Set<string>();
 
     /**
@@ -4191,14 +4203,7 @@ export class SaveService {
         for (const doc of docs) {
             await doc.incrementalModify(current => {
                 const holds = ended(current.tutorialSkipReceipts);
-                return {
-                    ...current,
-                    qty: holds.reduce((qty, hold) => (runHoldsRestock(runs, hold) ? qty : qty + hold.qty), current.qty),
-                    tutorialSkipReceipts: holds.reduce<Record<string, boolean>>(
-                        (book, hold) => withoutReceipt(book, pitRestockReceipt(hold)),
-                        current.tutorialSkipReceipts ?? {},
-                    ),
-                };
+                return settleHolds(current, holds, runs);
             });
         }
     }

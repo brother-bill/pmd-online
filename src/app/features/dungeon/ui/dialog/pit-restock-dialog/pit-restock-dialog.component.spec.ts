@@ -1,48 +1,46 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { useBagLimits } from '../../../../../../testing/bag-limits-switch';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
+import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
 import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { bagSlotDepth } from '../../../../../shared/lib/items/item-stacking';
-import type { PitRestockSheet } from '../../../lib/pit-restock';
+import { EGG_ITEM_ID } from '../../../../../shared/config/item-registry';
+import { storableItems, type PitRestockSheet } from '../../../lib/pit-restock';
 import { PitRestockDialogComponent } from './pit-restock-dialog.component';
 import { PitRestockUsedDialogComponent } from './pit-restock-used-dialog.component';
 
 /**
  * Kangaskhan's restock (doc 104 §6) against the real en.json: what each item
- * says, what may be picked beside the other picks, and the one answer it
- * closes with. Moving the items is `pit-restock.spec.ts`'s.
+ * says on each side, what may be picked beside the other picks, and the one
+ * answer it closes with. Moving the items is `pit-restock.spec.ts`'s.
  */
+const BAG: PitRestockSheet['bag'] = [
+    { itemKey: 'reviver_seed', count: 4 },
+    { itemKey: 'sleep_seed', count: 7 },
+    { itemKey: 'sleep_seed', count: 3, sticky: true },
+];
 const SHEET: PitRestockSheet = {
-    bag: [
-        { itemKey: 'reviver_seed', count: 4 },
-        { itemKey: 'escape_orb', count: 3 },
-        { itemKey: 'oran_berry', count: 2 },
-    ],
+    bag: BAG,
     slotCap: 5,
+    storable: storableItems(BAG),
     stored: [
-        { itemId: 'reviver_seed', qty: 6 },
-        { itemId: 'escape_orb', qty: 9 },
+        { itemId: 'reviver_seed', qty: 40 },
         { itemId: 'power_band', qty: 3 },
         { itemId: 'max_elixir', qty: 7 },
-        { itemId: 'oran_berry', qty: 1 },
+        { itemId: 'oran_berry', qty: 99 },
     ],
+    caps: { kangaskhan: 20, home: 5, materials: 5 },
 };
 
 const text = (key: string, params: Record<string, unknown> = {}) =>
     enText(key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
-
-/** What fits with `free` slots: the rest of the open stack, and a stack a slot. */
-function fits(itemId: string, held: number, free: number, stored: number): number {
-    const depth = bagSlotDepth(itemId);
-    return Number.isFinite(depth) ? Math.min(stored, ((depth - (held % depth)) % depth) + free * depth) : stored;
-}
 
 describe('PitRestockDialogComponent', () => {
     useBagLimits(true);
@@ -89,62 +87,118 @@ describe('PitRestockDialogComponent', () => {
         await settle();
     }
 
-    it('says of each item what storage and the bag hold and how deep its stack is, and refuses no pile that is full (owner 2026-12-25)', async () => {
+    const side = (name: string) => press([...el().querySelectorAll<HTMLElement>('[role="tab"]')].find(tab => tab.textContent!.includes(name))!);
+    const toStore = () => side('Your bag');
+    async function fillOf(name: string) {
+        await press(tile(name));
+        await press(fill());
+    }
+
+    it("says of each item what storage and the bag hold and how many go in a stack, in the bag's words", async () => {
         await open();
         expect(tiles()).toHaveLength(SHEET.stored.length);
-        expect(label('Reviver Seed')).toBe('Reviver Seed, 6 in storage, 4 in your bag, Stacks up to 10');
-        expect(label('Escape Orb')).toBe('Escape Orb, 9 in storage, 3 in your bag, Stacks up to 3');
+        expect(label('Reviver Seed')).toBe('Reviver Seed, 40 in storage, 4 in your bag, 10 a stack');
         expect(label('Power Band')).toBe('Power Band, 3 in storage, Does not stack');
-        await press(tile('Escape Orb'));
-        expect(fill().textContent!.trim()).toBe(`Take as many as fit: ${fits('escape_orb', 3, 2, 9)}`);
-        expect(el().textContent).not.toContain('at most');
-        expect(foot()).toBe('Free bag slots: 2 of 5 Items picked: 0');
+        expect(el().textContent).not.toContain('tacks up to');
+        await toStore();
+        expect(tiles()).toHaveLength(2);
+        expect(label('Reviver Seed')).toBe('Reviver Seed, 4 in your bag, 40 in storage, 10 a stack');
+        expect(label('Sleep Seed')).toBe('Sleep Seed, 10 in your bag, Stuck ×3, 10 a stack');
     });
 
-    it('closes once, with everything picked, and a pick can be taken back first', async () => {
+    it('closes once, with everything picked on both sides, and a pick can be taken back first', async () => {
         await open();
         expect(confirm().disabled).toBe(true);
+        expect(foot()).toBe('Free bag slots: 2 of 5 Kangaskhan 6/20 6 of 20 Kangaskhan storage spaces used Taking 0 Storing 0');
         await press(tile('Reviver Seed'));
-        expect(fill().textContent!.trim()).toBe('Take as many as fit: 6');
+        // The 6 the open stack has left, and two stacks
+        expect(fill().textContent!.trim()).toBe('Take as many as fit: 26');
         await press(fill());
-        expect(label('Reviver Seed')).toContain('Taking 6');
-        await press(tile('Oran Berry'));
+        expect(label('Reviver Seed')).toContain('Taking 26');
+        await fillOf('Reviver Seed');
+        expect(label('Reviver Seed')).not.toContain('Taking');
+        await fillOf('Max Elixir');
+        await toStore();
+        await press(tile('Sleep Seed'));
+        expect(fill().textContent!.trim()).toBe('Store as many as fit: 7');
         await press(fill());
-        await press(tile('Max Elixir'));
-        await press(fill());
-        await press(tile('Oran Berry'));
-        expect(fill().textContent!.trim()).toBe('Take none');
-        await press(fill());
-        expect(foot()).toBe('Free bag slots: 1 of 5 Items picked: 13');
+        // The 7 loose ones freed the slot the Elixirs took, and the 3 stuck ones keep theirs
+        expect(foot()).toContain('Free bag slots: 2 of 5');
+        expect(foot()).toContain('Taking 7 Storing 7');
         expect(close).not.toHaveBeenCalled();
         await press(confirm());
-        expect(close).toHaveBeenCalledExactlyOnceWith([{ itemId: 'reviver_seed', qty: 6 }, { itemId: 'max_elixir', qty: 7 }]);
+        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'max_elixir', qty: 7 }], store: [{ itemId: 'sleep_seed', qty: 7 }] });
     });
 
-    it('never offers more than the slots the other picks leave', async () => {
-        await open();
-        await press(tile('Power Band'));
-        expect(fill().textContent!.trim()).toBe('Take as many as fit: 2');
-        await press(fill());
-        expect(foot()).toBe('Free bag slots: 0 of 5 Items picked: 2');
-        // The one refusal: the bag is full
+    it('what is stored frees slots for what is taken, and taking it back says what is over', async () => {
+        await open({ slotCap: 3 });
         expect(label('Max Elixir')).toContain('No free slot');
         await press(tile('Max Elixir'));
         expect(fill().disabled).toBe(true);
-        // What has a stack open still tops up
-        expect(label('Reviver Seed')).not.toContain('No free slot');
+        await toStore();
+        await fillOf('Reviver Seed');
+        await side('In storage');
+        expect(label('Max Elixir')).not.toContain('No free slot');
+        await fillOf('Max Elixir');
+        expect(foot()).toContain('Free bag slots: 0 of 3');
+        expect(confirm().disabled).toBe(false);
+
+        await toStore();
+        await fillOf('Reviver Seed');
+        // The Elixirs stay picked, and nothing goes until there is a slot for them
+        expect(foot()).toContain('Taking 7 Storing 0');
+        expect(foot()).toContain('Free slots your bag still needs: 1. Store more or take less.');
+        expect(confirm().disabled).toBe(true);
+        await press(confirm());
+        expect(close).not.toHaveBeenCalled();
     });
 
-    it('opens another stack while a slot is free, and counts the slot', async () => {
-        // Off, a stack is 99 deep: the same rule with a depth that is there whatever the limits do
-        (BALANCE.bagLimits as { enabled: boolean }).enabled = false;
-        await open({ bag: [{ itemKey: 'oran_berry', count: 90 }], slotCap: 3, stored: [{ itemId: 'oran_berry', qty: 500 }] });
-        expect(fill().textContent!.trim()).toBe('Take as many as fit: 207');
-        await press(tile('Oran Berry'));
-        await key(spin()!, 'PageUp');
-        expect(foot()).toBe('Free bag slots: 1 of 3 Items picked: 10');
-        await press(fill());
-        expect(foot()).toBe('Free bag slots: 0 of 3 Items picked: 207');
+    it('a full storage takes in only what fills an open stack, until something is taken out', async () => {
+        // 1 stack of Reviver Seeds, 3 bands, 1 of Elixirs and 1 of Berries
+        await open({ caps: { kangaskhan: 6, home: 5, materials: 5 } });
+        await toStore();
+        expect(label('Sleep Seed')).toContain('Storage is full');
+        expect(label('Reviver Seed')).not.toContain('Storage is full');
+        await side('In storage');
+        await fillOf('Oran Berry');
+        await toStore();
+        // Some Berries stay behind, so their space is still theirs
+        expect(label('Sleep Seed')).toContain('Storage is full');
+        await side('In storage');
+        await fillOf('Oran Berry');
+        expect(foot()).toContain('Taking 0');
+        await fillOf('Power Band');
+        await toStore();
+        await fillOf('Sleep Seed');
+        expect(foot()).toContain('Kangaskhan 5/6');
+        await side('In storage');
+        await press(tile('Power Band'));
+        await key(spin()!, 'Home');
+        expect(foot()).toContain('Storage has no room for all of this. Store less or take more.');
+        expect(confirm().disabled).toBe(true);
+    });
+
+    it('an item goes one way: picked on one side, it is let go on the other', async () => {
+        await open();
+        await fillOf('Reviver Seed');
+        await toStore();
+        expect(label('Reviver Seed')).toContain('Taking 26');
+        await fillOf('Reviver Seed');
+        await press(confirm());
+        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [], store: [{ itemId: 'reviver_seed', qty: 4 }] });
+    });
+
+    it('stuck copies, the Egg and a find of this floor stay in the bag, and it says why', async () => {
+        const bag = [{ itemKey: 'sleep_seed', count: 3, sticky: true }, { itemKey: EGG_ITEM_ID, count: 1 }, { itemKey: 'max_elixir', count: 2 }];
+        await open({ bag, storable: storableItems(bag.slice(0, 2)) });
+        await toStore();
+        expect(tiles()).toHaveLength(2);
+        expect(label('Sleep Seed')).toBe('Sleep Seed, 3 in your bag, Stuck ×3, 10 a stack');
+        expect(label('Max Elixir')).toContain('Picked up on this floor, so it stays in your bag');
+        for (const name of ['Sleep Seed', 'Max Elixir']) {
+            await press(tile(name));
+            expect(fill().disabled).toBe(true);
+        }
     });
 
     it('works by keys alone: tile, number, back to the tile, and Escape leaves the pane, not the dialog', async () => {
@@ -154,43 +208,60 @@ describe('PitRestockDialogComponent', () => {
         expect(document.activeElement).toBe(spin());
         await key(spin()!, 'ArrowUp');
         await key(spin()!, 'ArrowUp');
-        expect(spin()!.getAttribute('aria-valuetext')).toBe(text('story.storage.qty.valuetext', { count: 2, max: 6 }));
+        expect(spin()!.getAttribute('aria-valuetext')).toBe(text('story.storage.qty.valuetext', { count: 2, max: 26 }));
         await key(spin()!, 'End');
         await key(spin()!, 'ArrowDown');
         await key(spin()!, 'Enter');
         expect(document.activeElement).toBe(tile('Reviver Seed'));
-        expect(label('Reviver Seed')).toContain('Taking 5');
+        expect(label('Reviver Seed')).toContain('Taking 25');
         await press(tile('Reviver Seed'));
         await key(spin()!, 'Escape');
         expect(document.activeElement).toBe(tile('Reviver Seed'));
         expect(close).not.toHaveBeenCalled();
     });
 
-    it('F on a tile takes as many as fit, and puts them back', async () => {
+    it('E and Q switch sides and land on the first tile, never on a number', async () => {
         await open();
-        tile('Reviver Seed').focus();
-        await key(tile('Reviver Seed'), 'f');
-        expect(label('Reviver Seed')).toContain('Taking 6');
-        await key(tile('Reviver Seed'), 'f');
-        expect(label('Reviver Seed')).not.toContain('Taking');
+        tile('Max Elixir').focus();
+        // The strip's own answer to the keys, which it reads only in a dialog container
+        const strip = fixture.debugElement.query(By.directive(PmdTabStripComponent)).componentInstance as { choose(side: string, keepInStrip: boolean): void };
+        for (const to of ['store', 'take']) {
+            strip.choose(to, false);
+            await settle();
+            await vi.waitFor(() => expect(document.activeElement).toBe(tiles()[0]));
+        }
+        expect(document.activeElement!.getAttribute('aria-label')).toContain('Reviver Seed, 40 in storage');
+    });
+
+    it('F on a tile picks as many as fit, and lets them go, on either side', async () => {
+        await open();
+        for (const word of ['Taking 26', 'Storing 4']) {
+            tile('Reviver Seed').focus();
+            await key(tile('Reviver Seed'), 'f');
+            expect(label('Reviver Seed')).toContain(word);
+            await key(tile('Reviver Seed'), 'f');
+            expect(label('Reviver Seed')).not.toMatch(/Taking|Storing/);
+            await toStore();
+        }
     });
 
     it('keeps every pick while the list shows one kind', async () => {
         await open();
-        await press(tile('Reviver Seed'));
-        await press(fill());
-        await press([...el().querySelectorAll<HTMLElement>('[role="tab"]')].find(tab => tab.textContent!.includes('Held items'))!);
+        await fillOf('Reviver Seed');
+        const select = el().querySelector<HTMLSelectElement>('.filter select')!;
+        select.value = 'held';
+        select.dispatchEvent(new Event('change'));
+        await settle();
         expect(tiles().map(button => button.getAttribute('aria-label')!.split(',')[0])).toEqual(['Power Band']);
         const panel = el().querySelector('[role="tabpanel"]')!;
         expect(panel.getAttribute('aria-labelledby')).toBe(el().querySelector('[role="tab"][aria-selected="true"]')!.id);
         await press(confirm());
-        expect(close).toHaveBeenCalledExactlyOnceWith([{ itemId: 'reviver_seed', qty: 6 }]);
+        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'reviver_seed', qty: 26 }], store: [] });
     });
 
     it("the frame's X closes it with no answer", async () => {
         await open();
-        await press(tile('Reviver Seed'));
-        await press(fill());
+        await fillOf('Reviver Seed');
         await press(el().querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!);
         expect(close.mock.calls.every(([answer]) => !answer)).toBe(true);
         expect(close).toHaveBeenCalledOnce();
@@ -200,16 +271,18 @@ describe('PitRestockDialogComponent', () => {
         media.set(UI_SHORT_SCREEN_QUERY, true);
         await open();
         expect(el().querySelectorAll('button.confirm')).toHaveLength(1);
+        expect(el().querySelectorAll('.filter select')).toHaveLength(1);
         expect(el().querySelector('.shelf-foot.row')!.contains(confirm())).toBe(true);
-        await press(tile('Reviver Seed'));
-        await press(fill());
+        await fillOf('Max Elixir');
         await press(confirm());
-        expect(close).toHaveBeenCalledExactlyOnceWith([{ itemId: 'reviver_seed', qty: 6 }]);
+        expect(close).toHaveBeenCalledExactlyOnceWith({ take: [{ itemId: 'max_elixir', qty: 7 }], store: [] });
     });
 
-    it('an empty storage says so and has nothing to confirm', async () => {
-        await open({ stored: [] });
+    it('an empty storage and an empty bag say so, with nothing to confirm', async () => {
+        await open({ stored: [], bag: [], storable: [] });
         expect(el().querySelector('.cell.empty')!.textContent).toContain(text('story.storage.vaultEmpty'));
+        await toStore();
+        expect(el().querySelector('.cell.empty')!.textContent).toContain(text('story.storage.bagEmpty'));
         expect(confirm().disabled).toBe(true);
     });
 
