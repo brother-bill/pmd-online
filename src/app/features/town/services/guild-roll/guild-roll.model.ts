@@ -31,15 +31,11 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
 
 // ─── Outcomes ───
 
-/** Guild night's refusals (doc 102 §4, idea 7), which only its own routes give and this game does not call yet. */
-export const GUILD_NIGHT_CODES = ['night-out-of-range', 'night-change-wait', 'night-changed'] as const;
-export type GuildRollErrorCode = Exclude<GuildErrorCode, (typeof GUILD_NIGHT_CODES)[number]>;
-
 /**
  * How a guild call ended, each a `story.guild_roll.outcome.*` line:
  *
  *  - `ok`: done.
- *  - a `GuildRollErrorCode`: api-time's own refusal (`guild-full`, `rejoin-wait` …).
+ *  - a `GuildErrorCode`: api-time's own refusal (`guild-full`, `rejoin-wait` …).
  *  - `account-banned`, `account-frozen`: the account may not write to the
  *    roll now (`accountHoldIn`). Reading stays open.
  *  - `signed-out`: no account session, or one api-time refused (401).
@@ -51,15 +47,14 @@ export type GuildRollErrorCode = Exclude<GuildErrorCode, (typeof GUILD_NIGHT_COD
  */
 export type GuildOutcome =
     | 'ok'
-    | GuildRollErrorCode
+    | GuildErrorCode
     | `account-${AccountHold}`
     | 'signed-out'
     | 'offline'
     | 'invalid-response'
     | 'unavailable';
 
-const NIGHT_CODES: readonly string[] = GUILD_NIGHT_CODES;
-const GUILD_CODES = new Set<string>(Object.values(GUILD_ERROR_CODES).filter(code => !NIGHT_CODES.includes(code)));
+const GUILD_CODES = new Set<string>(Object.values(GUILD_ERROR_CODES));
 
 /** What a refused guild call means, read off api-time's answer. */
 export function guildOutcomeOf(answer: PmdRequestRefused): GuildOutcome {
@@ -69,7 +64,7 @@ export function guildOutcomeOf(answer: PmdRequestRefused): GuildOutcome {
     const hold = accountHoldIn(answer.body);
     if (hold) return `account-${hold}`;
     const code = errorCode(answer.body);
-    if (typeof code === 'string' && GUILD_CODES.has(code)) return code as GuildRollErrorCode;
+    if (typeof code === 'string' && GUILD_CODES.has(code)) return code as GuildErrorCode;
     if (answer.status === 429) return GUILD_ERROR_CODES.rateLimited;
     return 'unavailable';
 }
@@ -97,6 +92,9 @@ export const GUILD_OUTCOME_KEYS: Readonly<Record<GuildOutcome, string>> = {
     'declined-for-good': 'story.guild_roll.outcome.declined-for-good',
     'rejoin-wait': 'story.guild_roll.outcome.rejoin-wait',
     'rename-cooldown': 'story.guild_roll.outcome.rename-cooldown',
+    'night-out-of-range': 'story.guild_roll.outcome.night-out-of-range',
+    'night-change-wait': 'story.guild_roll.outcome.night-change-wait',
+    'night-changed': 'story.guild_roll.outcome.night-changed',
     'leader-must-hand-over': 'story.guild_roll.outcome.leader-must-hand-over',
     'role-unchanged': 'story.guild_roll.outcome.role-unchanged',
     'rate-limited': 'story.guild_roll.outcome.rate-limited',

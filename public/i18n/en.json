@@ -18811,6 +18811,22 @@
                 "raid-veteran": {
                     "name": "Raid Veteran",
                     "about": "Cleared the weekly raid in ten different weeks."
+                },
+                "trial-explorer": {
+                    "name": "Trial Explorer",
+                    "about": "Reached B25F in a rewarded Weekly Trial attempt."
+                },
+                "trial-expert": {
+                    "name": "Trial Expert",
+                    "about": "Reached B50F in a rewarded Weekly Trial attempt."
+                },
+                "trial-master": {
+                    "name": "Trial Master",
+                    "about": "Cleared all 99 floors in a rewarded Weekly Trial attempt."
+                },
+                "trial-veteran": {
+                    "name": "Trial Veteran",
+                    "about": "Reached B25F in the rewarded Weekly Trial attempt in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}",
@@ -19586,6 +19602,9 @@
                 "declined-for-good": "They asked not to be asked again.",
                 "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
                 "rename-cooldown": "A Guild can be renamed once a week.",
+                "night-out-of-range": "Guild night can only be set for the next few days. Please pick another evening.",
+                "night-change-wait": "Guild night can only be changed once a day. Please try again later.",
+                "night-changed": "Guild night has changed. Please check the new time.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",

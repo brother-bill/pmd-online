@@ -16,7 +16,6 @@ import {
     EMBLEM_SHAPE_KEYS,
     EMBLEM_SYMBOL_KEYS,
     FOUND_BLOCK_KEYS,
-    GUILD_NIGHT_CODES,
     GUILD_OUTCOME_KEYS,
     GUILD_ROLE_KEYS,
     canDemote,
@@ -29,7 +28,6 @@ import {
     guildOutcomeOf,
     guildReportOutcomeOf,
     type FoundFacts,
-    type GuildRollErrorCode,
 } from './guild-roll.model';
 
 /** The Guild Roll's client-side rules (doc 87 §6), straight off the pure module. */
@@ -39,11 +37,8 @@ function refused(status: number | null, body: unknown = null, refusal: PmdReques
 }
 
 describe('guild outcomes', () => {
-    const night: readonly string[] = GUILD_NIGHT_CODES;
-    const codes = Object.values(GUILD_ERROR_CODES).filter((code): code is GuildRollErrorCode => !night.includes(code));
-
     it('reads every guild error code as itself, from the message or a code field', () => {
-        for (const code of codes) {
+        for (const code of Object.values(GUILD_ERROR_CODES)) {
             expect(guildOutcomeOf(refused(409, { message: code }))).toBe(code);
             expect(guildOutcomeOf(refused(409, { code }))).toBe(code);
         }
@@ -68,7 +63,7 @@ describe('guild outcomes', () => {
     });
 
     it('has a line for every outcome, each under story.guild_roll.outcome', () => {
-        for (const code of codes) expect(GUILD_OUTCOME_KEYS[code], code).toBe(`story.guild_roll.outcome.${code}`);
+        for (const code of Object.values(GUILD_ERROR_CODES)) expect(GUILD_OUTCOME_KEYS[code], code).toBe(`story.guild_roll.outcome.${code}`);
         for (const [outcome, key] of Object.entries(GUILD_OUTCOME_KEYS)) expect(key).toBe(`story.guild_roll.outcome.${outcome}`);
     });
 
