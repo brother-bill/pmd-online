@@ -13,6 +13,8 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   texture uploads (Firefox on Windows, a fingerprinting protection): every
  *   image upload refused, while the probe's canvas upload goes through, so
  *   it is the guard on the live renderer that has to catch it.
+ * - A context lost under a running game and not given back (2026-12-25,
+ *   beside PMD-ONLINE-H1 and -3M): the last test, through WEBGL_lose_context.
  *
  * Each asserts the page, its focus, ONE handled report, and no uncaught
  * error. The first then takes the page's Canvas renderer ("Play with simple
@@ -39,7 +41,7 @@ function watch(page: Page) {
     const reports: string[] = [];
     page.on('pageerror', error => uncaught.push(String(error)));
     page.on('console', message => {
-        if (message.text().includes('[crash-report]') && message.text().includes('Game could not start')) {
+        if (message.text().includes('[crash-report]') && /Game (could not start|stopped drawing)/.test(message.text())) {
             reports.push(message.text());
         }
     });
@@ -134,5 +136,48 @@ test('a browser that refuses texture uploads: the page, not an uncaught Security
     await expect(failure).toHaveAttribute('data-reason', 'blocked');
     await expect(failure.getByRole('button', { name: 'Try again' })).toBeFocused();
     expect(reports, 'one handled report').toHaveLength(1);
+    expect(uncaught, 'nothing uncaught').toEqual([]);
+});
+
+test('a WebGL context lost for good: the page over the paused game, back in the game if it returns, or on Canvas from it', async ({ page }) => {
+    const { uncaught, reports } = watch(page);
+    await openApp(page);
+    const scene = () => page.evaluate(() => (window as any).__pmdTestApi.currentScene?.() ?? null);
+    await expect.poll(scene, { message: 'the game never reached a scene' }).not.toBeNull();
+
+    // The extension has to be asked for while there is a context.
+    await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#game-container canvas');
+        const gl = canvas?.getContext('webgl');
+        (window as any).__loss = gl?.getExtension('WEBGL_lose_context');
+        (window as any).__loss.loseContext();
+    });
+    const failure = page.locator(PAGE);
+    await expect(failure).toBeVisible({ timeout: 30_000 });
+    await expect(failure).toHaveAttribute('data-reason', 'no-webgl');
+    await expect(failure.getByRole('button', { name: 'Try again' })).toBeFocused();
+    await expect(page.locator('#game-container canvas'), 'the game is kept behind it').toHaveCount(1);
+
+    await page.evaluate(() => (window as any).__loss.restoreContext());
+    await expect(failure, 'the context came back').toHaveCount(0);
+    expect(await scene(), 'and the game with it').not.toBeNull();
+    const drawn = await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#game-container canvas');
+        const gl = canvas?.getContext('webgl');
+        return { canvas: [0, 0, canvas?.width, canvas?.height], viewport: gl && Array.from(gl.getParameter(gl.VIEWPORT) as Int32Array) };
+    });
+    expect(drawn.viewport, 'drawn over the whole canvas again').toEqual(drawn.canvas);
+
+    await page.evaluate(() => (window as any).__loss.loseContext());
+    await expect(failure).toBeVisible({ timeout: 30_000 });
+    expect(reports, 'one handled report for the session').toHaveLength(1);
+    await Promise.all([
+        page.waitForEvent('load'),
+        failure.getByRole('button', { name: 'Play with simple graphics' }).click(),
+    ]);
+    await expect
+        .poll(() => page.evaluate(() => (window as any).__pmdTestApi?.rendererType?.() ?? null), { message: 'Phaser.CANVAS after the reload' })
+        .toBe(1);
+    await expect(failure).toHaveCount(0);
     expect(uncaught, 'nothing uncaught').toEqual([]);
 });

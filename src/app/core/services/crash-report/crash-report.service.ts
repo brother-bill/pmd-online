@@ -33,6 +33,7 @@ import {
     type ForeignSummary,
     type TallyStorage,
 } from './foreign-reports';
+import { isOwnAbort } from './own-abort';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
 import { deviceRegion, isPairedOutcome, type PairedOutcome } from './paired-outcomes';
 import { RecentErrorRing, type RecentClientError } from './recent-errors';
@@ -312,6 +313,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - A pending `play()` the page overtook by taking off or swapping its
  *    element's source (`isMediaPlayInterrupted`, PMD-ONLINE-1Q) is not sent:
  *    the browser's `AbortError` there means the play is no longer wanted.
+ *  - A request called off on purpose (`isOwnAbort`, PMD-ONLINE-X) that
+ *    reached the window uncaught is not sent: it ended as it was meant to.
+ *    A call site that reports its own rejection still sends one.
  *  - An uncaught error that is not the game's (`foreignErrorReason`: a
  *    wallet extension's `window.ethereum`, Firefox for iOS's `__firefox__`,
  *    a throw from an extension's script or from no script of this origin)
@@ -659,6 +663,11 @@ export class CrashReportService extends SharedCrashReportService {
         if (this.isReleasedAbort(error)) return false;
         if (where === UNHANDLED_WHERE && this.dropForeign(error)) return true;
         if (isCutsceneCancelled(error)) return true;
+        if (where === UNHANDLED_WHERE && isOwnAbort(error)) {
+            // The probe that API recovery overtook (PMD-ONLINE-X).
+            console.info('[crash-report] a request aborted on purpose, not reported', { where }, error);
+            return true;
+        }
         if (isMediaStartRefusal(error)) {
             // The browser's autoplay policy, not a fault: the screen that
             // asked has its poster or its "press anything", and the sound

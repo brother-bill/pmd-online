@@ -296,6 +296,8 @@ the build):
 The Poké and the item use lines the game already has: "{{name}} dropped {{amount}}
 Poké!" and "Put in your bag: ...". The line for shut stairs also shows as a
 banner over the floor, because a phone on its side folds the log away.
+Picture: `5-shut-stairs-sideways-phone-844x390.jpg`, beside the four of §2.1
+(floor 10, 2026-12-25).
 
 **The wiki's Pit page** has these while mini bosses are on (English, as all of it):
 

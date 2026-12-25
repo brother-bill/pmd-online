@@ -2212,7 +2212,7 @@
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
                 "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
                 "craft-story": "Craft it under {{station}}, once the story teaches you how",
-                "colosseum-sash": "Earn 40 Renown at Marowak's Colosseum",
+                "colosseum-medal": "Earn 40 Renown at Marowak's Colosseum",
                 "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum"
             },
             "knit-beanie": "Knit bobble hat",
@@ -2302,7 +2302,7 @@
                 "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
                 "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
             },
-            "arena-sash": "Arena Sash",
+            "arena-medal": "Arena Medal",
             "champion-laurel": "Champion's Laurel"
         },
         "bazaar": {
@@ -13998,7 +13998,7 @@
                 "fansText": "A block of your starter's species fills the front seats of your arena.",
                 "fansOn": "Fans: on",
                 "fansOff": "Fans: off",
-                "sashText": "A necklace piece, worn wherever your Pokémon goes.",
+                "medalText": "A necklace piece, worn wherever your Pokémon goes.",
                 "laurelText": "A hat, worn wherever your Pokémon goes.",
                 "wear": "Put it on in the Wardrobe.",
                 "later": "A change to your arena shows at your next bout or visit.",

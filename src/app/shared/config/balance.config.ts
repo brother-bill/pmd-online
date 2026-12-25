@@ -1053,8 +1053,9 @@ export const BALANCE = {
      * for as long as it stays open: TURN is the fallback a pair with no
      * direct route needs, so a room is never left STUN-only for its whole
      * life over one slow answer (Sentry PMD-ONLINE-1S, 2026-12-07). Signed
-     * out or `turn_unconfigured`, nothing is retried: another answer would
-     * be the same one.
+     * out, `turn_unconfigured` or refused over the account's standing (the
+     * online-play notice, a ban), nothing is retried: another answer would be
+     * the same one.
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
@@ -1067,6 +1068,12 @@ export const BALANCE = {
      */
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
+    /**
+     * A party room open without the notice accepted, or under a ban
+     * (`OpenRoomConsentService`), looks this often for a quiet moment, and
+     * shows the notice or the ban at the second one in a row, so it never lands between two of the square's own dialogs.
+     */
+    openRoomConsentCheckMs: 2_000,
     /**
      * Settings → Account → Display name (`PlayerAliasService.setName`):
      * `PUT /pmd/players/me/name` gives up after this long, renewal included.
@@ -1675,10 +1682,11 @@ export const BALANCE = {
      * Twelve tries twenty seconds apart outlast the minute with room for a
      * dropped request or two; after that the next return to town asks again.
      *
-     * A request with no answer at all (offline, a 5xx, api-time's
-     * `rescue-write` throttle) is asked again from `retryMs`, doubling up to
+     * A request with no usable answer (offline, a 5xx, a 429 from api-time's
+     * `rescue-run` throttle) is asked again from `retryMs`, doubling up to
      * `maxRetryMs` (`rescueConfirmBackoffMs`): twelve of those span about
-     * eighty minutes, past the throttle's hour.
+     * eighty minutes, to outlast an outage. The throttle clears in a minute,
+     * long before the cap is reached.
      */
     rescueConfirm: {
         retryMs: 20_000,
@@ -5896,6 +5904,18 @@ export const BALANCE = {
     },
 
     /**
+     * A WebGL context the browser took and has not given back
+     * (`webgl-context-watch.ts`). It is usually back within a second or two,
+     * so by `stayedLostAfterMs`, with the player looking, it is not coming:
+     * the render-failure page says so. Tuning by feel, not measured.
+     */
+    contextLoss: {
+        stayedLostAfterMs: 10_000,
+        /** How often the watch asks. */
+        checkEveryMs: 1_000,
+    },
+
+    /**
      * The loading curtain over every scene handoff (doc 66,
      * `SceneLoadingService`).
      */
@@ -7344,17 +7364,18 @@ export const BALANCE = {
 
         // ─── Renown (doc 64 §17): looks, never power, never Poké ───
         /**
-         * The switch, off until the launch ticket: while it is off nothing is
-         * earned, granted or written (`ColosseumRenownService`).
+         * The launch switch, on since 2026-12-25. Off again, nothing is
+         * earned, granted or written (`ColosseumRenownService`), and the two
+         * worn pieces leave the wardrobe.
          */
-        renownOpen: false as boolean,
+        renownOpen: true as boolean,
         /** Renown for winning each bout, the Final last. A perfect run is 25. */
         renownPerBout: [1, 2, 3, 4, 5, 10],
         /**
          * The Renown each look opens at. After launch a step may go down but
          * never up: raising one closes a look somebody already has.
          */
-        renownSteps: { flags: 10, sash: 40, fans: 100, laurel: 250 },
+        renownSteps: { flags: 10, medal: 40, fans: 100, laurel: 250 },
     },
 
     /**

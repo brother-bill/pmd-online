@@ -151,7 +151,7 @@ describe('ColosseumHudComponent: Renown (doc 64 §17.4)', () => {
 
     it.each([
         [0, 'Renown 0. Flag colors at 10.'],
-        [37, 'Renown 37. Arena Sash at 40.'],
+        [37, 'Renown 37. Arena Medal at 40.'],
         [40, "Renown 40. Your starter's fans at 100."],
         [249, "Renown 249. Champion's Laurel at 250."],
         [250, 'Renown 250.'],
@@ -185,8 +185,8 @@ describe('ColosseumHudComponent: Renown (doc 64 §17.4)', () => {
         const m = await mount(38);
         await m.finish('win', 1);
         expect(text('colosseum-result-renown')).toBe('+2 Renown');
-        expect(text('colosseum-result-look')).toBe('New: Arena Sash');
-        expect(said()).toBe('Victory! +2 Renown. New: Arena Sash.');
+        expect(text('colosseum-result-look')).toBe('New: Arena Medal');
+        expect(said()).toBe('Victory! +2 Renown. New: Arena Medal.');
     });
 
     it.each(['lose', 'draw'] as const)('a %s says nothing of Renown, after a win that did', async outcome => {

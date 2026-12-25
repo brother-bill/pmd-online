@@ -11,7 +11,7 @@ import { RENOWN_LOOK_KEYS, colosseumT } from '../../colosseum-hud.model';
 /** What each look does. */
 const LOOK_TEXT_KEYS: Readonly<Record<RenownLook, string>> = {
     flags: 'story.colosseum.renown.flagsText',
-    sash: 'story.colosseum.renown.sashText',
+    medal: 'story.colosseum.renown.medalText',
     fans: 'story.colosseum.renown.fansText',
     laurel: 'story.colosseum.renown.laurelText',
 };
