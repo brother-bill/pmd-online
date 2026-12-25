@@ -25,12 +25,18 @@ import type { SecretRoom } from '../secret-room/secret-room-builder';
 export interface PitMiniArena extends SecretRoom {
     /** Where the mini boss stands: before the stairs, one tile off them. */
     boss: GridPosition;
-    /**
-     * What the camera keeps to, world px: the room and one row of its walls,
-     * as tall as a wide screen's view, so the boss and the stairs are in sight
-     * from the entrance. A taller view sees more of the walls round it.
-     */
+    /** The room and the row of wall over it, world px: what the camera keeps in view (`arenaCameraRect`). */
     frame: WorldRect;
+}
+
+/**
+ * What the camera is bounded to in an arena: its frame, and below it as much
+ * again as the HUD's bottom bar covers (`barHeight`, world px). So the boss is
+ * in sight from the entrance and the room's last row still clears the bar,
+ * which hides a third of the picture on an upright phone.
+ */
+export function arenaCameraRect({ frame }: Pick<PitMiniArena, 'frame'>, barHeight: number): WorldRect {
+    return { ...frame, height: frame.height + Math.max(0, barHeight) };
 }
 
 const ARENA_SALT = 0x3b0a2e4a;
@@ -118,6 +124,6 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
     stairsTile.spawn_or_visibility_flags.f_stairs = true;
     stairsTile.terrain_flags.f_stairs = true;
     const side = DungeonConfig.TILE.TILE_SIZE;
-    const frame: WorldRect = { x: 0, y: (ROOM.top - 1) * side, width: WIDTH * side, height: (ROOM.bottom - ROOM.top + 3) * side };
+    const frame: WorldRect = { x: 0, y: (ROOM.top - 1) * side, width: WIDTH * side, height: (ROOM.bottom - ROOM.top + 2) * side };
     return { tiles, spawn, stairs, boss, frame, width: WIDTH, height: HEIGHT, treasure: null };
 }

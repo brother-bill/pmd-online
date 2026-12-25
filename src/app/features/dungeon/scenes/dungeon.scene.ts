@@ -428,7 +428,7 @@ import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { buildRestFloor } from '../lib/secret-room/rest-floor-builder';
-import { buildPitMiniArena, type PitMiniArena } from '../lib/boss/pit-mini-arena';
+import { arenaCameraRect, buildPitMiniArena, type PitMiniArena } from '../lib/boss/pit-mini-arena';
 import { exclusiveChamberItems, exclusiveChamberTiles } from '../lib/secret-room/exclusive-chamber';
 import { buildSecretBazaar } from '../lib/secret-room/secret-bazaar-builder';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
@@ -6793,12 +6793,13 @@ export class DungeonScene extends BaseScene {
 
     /**
      * The world rect the camera is bounded to: the detour room, a mini boss's
-     * arena (`PitMiniArena.frame`), or the boss
+     * arena (`arenaCameraRect`), or the boss
      * arena's painting while no boss scene holds the camera. Null: unbounded.
      */
     private boundedRoom(): WorldRect | null {
         const arena = this.miniArena();
-        if (arena) return arena.frame;
+        // The follow's offset is half of what the bar covers
+        if (arena) return arenaCameraRect(arena, -2 * hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, this.cameras.main.zoom));
         const room = this.secretRoom;
         if (room) {
             const side = DungeonConfig.TILE.TILE_SIZE;

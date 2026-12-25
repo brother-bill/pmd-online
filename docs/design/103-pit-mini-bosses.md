@@ -1,6 +1,8 @@
 # 103. The Pit: a mini boss every 10 floors, and which prizes are registered
 
-_Provenance: **approved by the owner on 2026-12-24; nothing is built yet.** The
+_Provenance: **approved by the owner on 2026-12-24.** The mini bosses are built
+behind `BALANCE.pitMiniBoss.enabled`, which is off. The owner then changed where
+one stands: an arena of its own, not an ordinary floor (§2.1, §8 Q6). The
 direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
 register a shiny legendary every 100F". §8 has the answers. One of them changed
 this design: there is no weekly limit. It started from a player who went 400
@@ -11,12 +13,12 @@ floors deep and found that the shinies were not registered. The code was read at
 
 | Floor | What stands there | What it gives |
 |---|---|---|
-| 10, 20, 30, 40, 60, ... | **A mini boss** guarding the stairs: a strong wild Pokémon of that floor. New | An item every time, and sometimes it asks to join |
+| 10, 20, 30, 40, 60, ... | **A mini boss** before the stairs of a small arena, in the look of the floors just crossed. New | 500 Poké and an item every time, and sometimes it asks to join |
 | 50, 150, 250, ... | A trial, as today | A shiny legendary, **not registered**, as today |
 | 100, 200, 300, 400, 500, ... without end | A trial, as today | A shiny legendary, **registered**. New |
 
-- **How hard:** a mini boss is half as tough as a trial's boss. With the item it
-  gives, a well-packed team gets as deep as it does today (§3).
+- **How hard:** a mini boss is half as tough as a trial's boss. With one item
+  each, a well-packed team gets about as deep as it does today (§3).
 - **Rest floors** (doc 97) stay 20 to 25 floors apart and never land on a boss
   floor (§5).
 - **No last floor:** the Pit goes on past floor 300, and every 100th floor below
@@ -32,17 +34,33 @@ floors deep and found that the shinies were not registered. The code was read at
 
 - Every floor that is a multiple of 10, except the trials at 50, 100 and so on.
   That is 8 in every 100 floors.
-- It is **an ordinary floor with one more Pokémon on it**: same map, items,
-  wild Pokémon and turn limit. The mini boss stands by the stairs.
-- **The stairs stay shut until it falls.** That covers a hidden or sealed
-  staircase too, and the floor has no pitfall traps.
-- An arena of its own, as the trials have, was measured and not taken. It is
-  about as hard, and it takes eight floors of items away from every 100.
+- It is **a small arena of its own**, like a trial's: one room 13 tiles wide and 7
+  high, the party in on the south, the mini boss on the north, and the stairs
+  right behind it. There are no other wild Pokémon, items, traps or shops.
+- **It is built from the ground just crossed.** The Pit changes dungeon every
+  5 floors, so floor 10 wears what floors 6 to 9 wore: that dungeon's tiles, its
+  water, lava or chasm on both sides of the fight, its music and its weather. A
+  trial has a painting instead.
+- **The run's seed shapes it.** The corners, the rocks and the pools differ from
+  floor to floor and run to run. Everyone in a party gets the same arena, and so
+  does a reload.
+- **The stairs stay shut until it falls.** They are drawn as a locked staircase,
+  and as the open one from the moment it falls.
+- **The Pit's clock runs** (500 turns, then the wind), so a team can rest after
+  the fight but not without end.
+- **The mini boss, the stairs and the entrance are in view together.** The camera
+  keeps the room's last row above the HUD's bottom bar, on a phone too.
+
+Pictures, in `docs/design/previews/103-pit-mini-bosses/`: floor 10 in Frosty
+Forest, floor 20 in Mt. Blaze and floor 90 in Stormy Sea on a computer, and
+floor 60 in Purity Forest on an upright phone. All four were taken before the
+last change to the camera, which came from the phone picture: the leader stood
+behind the bar there. The view now sits a little lower on every screen.
 
 ### §2.2 Who
 
-- **One of the three strongest wild Pokémon of that floor** (by base stats),
-  never a legendary. The run's seed picks which, so two runs differ and a whole
+- **One of the three strongest wild Pokémon of the floor right above** (by base
+  stats), never a legendary. The run's seed picks which, so two runs differ and a whole
   party sees the same one.
 - Some of them, at today's spawn tables:
 
@@ -54,19 +72,25 @@ floors deep and found that the shinies were not registered. The code was read at
 | 40 | 37 | Kabuto, Lileep, Growlithe |
 | 60 | 53 | Porygon, Larvesta, Drifloon |
 | 120 | 100 | Tyranitar, Rhydon, Ninjask |
-| 130 | 100 | Salamence, Metagross, Porygon-Z |
+| 130 | 100 | Salamence, Metagross, Crobat |
 
-- 129 different Pokémon can be one, over the Pit's whole cycle.
+- 126 different Pokémon can be one, over the Pit's whole cycle.
 - **Not the dungeon's own legendary**, which would put ten legendaries in every
   100 floors when the owner wants fewer.
 
 ### §2.3 What it gives
 
+- **500 Poké, every time,** to each player on the floor. It goes with the Poké
+  the run carries, so it can be spent in the Pit (Electivire's move costs 500),
+  and a collapse loses it like any Poké found there.
 - **An item, every time,** to each player on the floor: the pool story bosses
   pay from (`bossDropItem`), at the Pit's depth, with no Reviver Seed. It goes
   into the bag. With a full bag it waits in town, as other rewards do.
 - **Sometimes it asks to join,** on the roll a story boss has on a revisit
   (20%, up to 40% with rank and a Friend Bow). The player can say no.
+- **Paid once.** The Poké, the item and the mark that this floor is won are one
+  save, so a reload finds the mini boss gone and pays nothing more. The save
+  keeps that mark after the run is over too.
 - **Its coat** is shiny as often as any wild Pokémon's (1 in 1,024). A shiny one
   always asks.
 - **One that joins goes to storage** at the level it fought at, as a trial's
@@ -90,25 +114,51 @@ floors deep and found that the shinies were not registered. The code was read at
 Levels stop at 100, which wild Pokémon reach on floor 122, mini bosses on floor
 120 and trials on floor 150.
 
-**What it does to a run.** The Pit sim played the same 12 strong teams on the
-same seeds with and without mini bosses, rest floors included, 48 runs for each
-number (2026-12-24). Floors reached, against no mini bosses:
+**What it does to a run.** The Pit sim played the same 12 strong teams of two on
+the same seeds with and without mini bosses, rest floors included, 120 runs for
+each number (2026-12-25). Every row is ×1.5 HP plus 0.5 for the partner. Floors
+reached, against no mini bosses:
 
-| Mini boss, for a team of two | Packed bag | Hoarder's bag | Beats floor 100, hoarder's bag |
+| Where it stands, and items each | Packed bag | Hoarder's bag | Beats floor 100, hoarder's bag |
 |---|---|---|---|
-| None (today) | floor 50 on average | floor 96 on average | 48% |
-| ×1.5 HP, with the item | +1.8 ± 2.1 | -0.8 ± 4.5 | 44% |
-| **×2 HP (1.5 + 0.5), with the item: proposed** | **-0.2 ± 2.1** | **-4.8 ± 3.7** | **33%** |
-| ×2.5 HP, with the item | -2.7 ± 2.3 | -12.7 ± 5.4 | 21% |
-| ×2 HP, no item | -3.2 ± 2.0 | -9.5 ± 3.7 | 29% |
-| As tough as a trial, no item | -12.0 ± 3.5 | -27.9 ± 7.0 | 10% |
+| No mini bosses (today) | floor 51.5 on average | floor 96.7 on average | 44% |
+| Ordinary floor, no item | -5.6 ± 1.9 | -11.5 ± 4.1 | 27% |
+| Ordinary floor, 1 item (the first design) | -3.0 ± 2.3 | -8.7 ± 4.0 | 35% |
+| Arena, no item | -1.4 ± 2.1 | -0.8 ± 4.7 | 45% |
+| **Arena, 1 item: proposed** | **+2.8 ± 2.7** | **+2.6 ± 5.1** | **47%** |
+| Arena, 1 item, the team never rests after the fight | +0.6 ± 2.3 | -3.9 ± 4.4 | 38% |
+| Arena, 2 items | +5.7 ± 3.0 | +7.2 ± 5.3 | 52% |
+| Arena, 2 items, never rests | +2.6 ± 2.7 | +1.8 ± 4.7 | 46% |
+| Arena, 3 items | +10.6 ± 3.8 | +10.6 ± 5.1 | 55% |
 
-- The proposed row is the strongest that leaves a packed team where it is. It
-  costs a hoarder about five floors, which fits the owner's rule that the
-  Pit is meant to be hard (2026-12-22, doc 97 §3).
-- A mini boss ended about 1 to 3 of every 100 fights with one.
+The same with the bag limits of doc 104, 60 runs for each number:
+
+| | Bag at its limits | At its limits, with a restock every 100 floors |
+|---|---|---|
+| No mini bosses | floor 85.5 on average | floor 96.1 on average |
+| Ordinary floor, 1 item | -9.5 ± 5.4 | -18.3 ± 13.0 |
+| Arena, no item | -3.5 ± 6.1 | -5.7 ± 13.9 |
+| **Arena, 1 item** | **+2.3 ± 7.8** | **+3.5 ± 12.8** |
+| Arena, 2 items | +6.0 ± 8.1 | +8.4 ± 13.7 |
+
+- **An arena is easier than an ordinary floor,** although nothing lies on it. The
+  team skips that floor's wild Pokémon, which cost it more than the items it
+  would have found, and it can rest before the stairs.
+- **So one item and no more is the proposal.** A packed team lands between +0.6
+  floors (it never rests) and +2.8 (it always rests as long as it can). No item
+  at all is -1.4. A second item makes the Pit clearly easier.
+- **500 Poké is plenty early and little later.** An ordinary floor holds about 40
+  Poké at floor 10, 260 at floor 50 and 460 at floor 90. Over the first 100
+  floors the eight mini bosses pay 4,000 and their arenas take away about 2,000,
+  on top of the 25,000 or so lying on the Pit's floors.
+- The first design was measured at -0.2 ± 2.1 for a packed team on 48 runs. The
+  120 runs above say it was a little harder than that.
+- A mini boss ended about 0.3 to 3.3 of every 100 fights with one.
 - **What the sim leaves out:** Belly, Poké, status moves and parties of several
-  players. No team in it beat floor 200, and players report going deeper.
+  players. Few teams in it passed floor 150, and players report going deeper.
+
+The owner picks the drop. It is two numbers, `BALANCE.pitMiniBoss.items` (1) and
+`BALANCE.pitMiniBoss.poke` (500).
 
 ## §4 Registered prizes, and the raid
 
@@ -176,9 +226,9 @@ the raid's legendaries without a seal, which gives a party a reason to go.
 
 | Situation | What happens |
 |---|---|
-| Everyone on the floor | The same mini boss on the same tile, from the run's seed and the floor |
+| Everyone on the floor | The same arena and mini boss, from the run's seed and the floor |
 | Its HP | Counts everyone in the run once, as a trial does, so every screen agrees |
-| Who lands the last hit | Does not matter. Each player on the floor gets their own item |
+| Who lands the last hit | Does not matter. Each player on the floor gets their own 500 Poké and item |
 | Whether it asks to join | One roll for the party. Each player answers for themselves |
 | Someone who already has one from a boss | Is not asked in a party, as with story bosses |
 | Someone joins after it fell | The stairs are open, and they get nothing from it |
@@ -209,12 +259,35 @@ the build):
 
 | Where | Line |
 |---|---|
-| The Pit's panel | "Every 10 floors a mini boss guards the stairs." |
+| The Pit's panel | "Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it." |
 | The Pit's panel | "The shiny legendary on every 100th floor is registered. The others are not registered." |
 | Arriving on the floor | "{{name}} is guarding the stairs!" |
 | Walking onto shut stairs | "The stairs are shut until {{name}} is beaten." |
 | Prize, registered | "{{name}} is registered." |
 | Prize, not registered | "{{name}} is not registered. The one on floor {{floor}} can be." |
+
+The Poké and the item use lines the game already has: "{{name}} dropped {{amount}}
+Poké!" and "Put in your bag: ...". The line for shut stairs also shows as a
+banner over the floor, because a phone on its side folds the log away.
+
+**The wiki's Pit page** has these while mini bosses are on (English, as all of it):
+
+1. "Every 10 floors a mini boss guards the stairs, on a floor of its own, except
+   on every 50th floor, where a trial’s shiny legendary waits. The floor is one
+   arena with the look and the weather of the dungeon you have just come through,
+   with no other wild Pokémon and nothing lying on it."
+2. "The mini boss is one of the strongest wild Pokémon of the floors just above,
+   never a legendary, up to 3 levels over what the depth gives and with more HP,
+   and more again for each partner or teammate in the run."
+3. "The stairs are shut until the mini boss is beaten. Then each player on the
+   floor gets 500 Poké and an item. The Poké goes with what you found in the run,
+   and a collapse loses it the same way. An item with no room in the bag waits in
+   town. Once beaten, the mini boss stays gone and pays nothing more, after a
+   reload too."
+4. "Sometimes a beaten mini boss asks to join you. If you say yes, it goes to
+   storage."
+5. "A rest floor is never on a mini boss’s floor. The wild Pokémon that wait after
+   a rest floor skip a mini boss’s floor and stand on the one below it."
 
 The line for a player who has already registered 8 that day is the one every
 other Pokémon gets.
@@ -227,7 +300,7 @@ have stayed unregistered, and the panel would have said so before floor 1.
 
 ## §8 What the owner decided
 
-All five on 2026-12-24.
+All on 2026-12-24.
 
 | # | Question | Decided | Not taken |
 |---|---|---|---|
@@ -236,6 +309,7 @@ All five on 2026-12-24.
 | Q3 | How tough? | **Half a trial, with an item every time** (§3) | ×2.5 HP, about 3 to 13 floors less a run |
 | Q4 | Can a mini boss join? | **Yes, sometimes**, counting toward the two ordinary bosses a day | Items only |
 | Q5 | What about shinies already won in the Pit? | **They stay unregistered**, and the release note says so | A gift from the owner to the players who went deepest |
+| Q6 | Where does it stand? | **On a boss floor of its own, built from the terrain just crossed,** and it also drops about 500 Poké | An ordinary floor with one more Pokémon on it, which this document first chose |
 
 ## §9 Build tickets
 
@@ -247,6 +321,7 @@ All five on 2026-12-24.
 | PB-4 | The game asks for it, holds it for a full roster, and says which prizes are registered | `features/dungeon`, `core/services/registry` | PB-3 |
 | PB-5 | A mini boss can ask to join, and registers under the boss rule | `features/dungeon` | PB-1, PB-2, the boss rule |
 | PB-6 | The wiki's Pit page and the Pit's panel, with PB-1 for mini bosses and PB-4 for registered prizes | `features/wiki`, the gate | PB-1, PB-4 |
+| PB-7 | The arena of §2.1 in place of the ordinary floor, the 500 Poké, and the words of §7 | `features/dungeon`, `features/wiki` | PB-1, PB-5, PB-6 |
 
 PB-1 is worth shipping alone. "The boss rule" is the owner's 2026-12-24 answer
 that any boss can register, which has its own work.

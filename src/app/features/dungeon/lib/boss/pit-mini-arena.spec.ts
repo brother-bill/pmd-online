@@ -7,7 +7,9 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { DungeonStateManager } from '../dungeon-state';
-import { buildPitMiniArena, type PitMiniArena } from './pit-mini-arena';
+import { HUD_BAR_COVER_MAX } from '../../../../shared/lib/rendering/hud-bar-framing';
+import { roomCameraBounds } from '../../../../shared/lib/rendering/room-camera-bounds';
+import { arenaCameraRect, buildPitMiniArena, type PitMiniArena } from './pit-mini-arena';
 
 /** The Pit mini boss's own floor (doc 103 §2.1). */
 describe('buildPitMiniArena', () => {
@@ -32,13 +34,22 @@ describe('buildPitMiniArena', () => {
         });
     });
 
-    it('has all of the room in the camera\'s frame, no taller than a wide screen shows', () => {
+    it('shows the boss from the entrance, and never puts the room\'s last row behind the HUD\'s bar', () => {
         const side = DungeonConfig.TILE.TILE_SIZE;
-        each(({ frame, spawn, stairs }) => {
-            expect(frame.y).toBeLessThan(stairs.y * side);
-            expect(frame.y + frame.height).toBeGreaterThan((spawn.y + 2) * side);
-            expect(frame.height).toBeLessThanOrEqual(1080 / BALANCE.dungeonZoom.base);
-        });
+        const view = { width: 1920, height: 1080, zoom: BALANCE.dungeonZoom.base };
+        const seen = view.height / view.zoom;
+        // No bar, a computer's, an upright phone's and the most the HUD ever measures
+        for (const cover of [0, 0.16, 0.34, HUD_BAR_COVER_MAX]) {
+            const bar = cover * seen;
+            each(arena => {
+                const rect = arenaCameraRect(arena, bar);
+                const bounds = roomCameraBounds(rect, view);
+                // Followed as far down as it goes: the leader by the entrance, or a step back from it
+                const top = bounds.y + bounds.height - seen;
+                expect(top + seen - bar).toBeGreaterThanOrEqual((arena.spawn.y + 2) * side - 1);
+                expect(top).toBeLessThanOrEqual(arena.boss.y * side);
+            });
+        }
     });
 
     it('is one walled room, the same on both sides, with no ground cut off', () => {
