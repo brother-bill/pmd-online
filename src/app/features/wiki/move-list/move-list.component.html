@@ -36,6 +36,12 @@
         <span>{{ t('story.wiki.moveList.filter.learned-by') }}</span>
         <select data-filter="learned-by" (change)="setFilter('learnedBy', $event)">
             <option value="" [selected]="current.learnedBy === ''">{{ t('story.wiki.moveList.filter.any-pokemon') }}</option>
+            @if (teamOptions().length > 0) {
+                <option [value]="myTeam" [selected]="current.learnedBy === myTeam">{{ t('story.wiki.moveList.filter.my-team') }}</option>
+            }
+            @for (option of teamOptions(); track option.value) {
+                <option [value]="option.value" [selected]="current.learnedBy === option.value">{{ option.label }}</option>
+            }
             @for (name of species(); track name) {
                 <option lang="en" [value]="name" [selected]="current.learnedBy === name">{{ name }}</option>
             }
@@ -99,6 +105,22 @@
                             <p><strong>{{ t('story.moveDetails.label.range') }}:</strong> {{ rangeInWords(move) }}</p>
                             <p><strong>{{ t('story.moveDetails.label.target') }}:</strong> {{ targetText(move) }}</p>
                             @if (move.implemented) {
+                                @if (teamOf(move); as team) {
+                                    <p class="how"><strong>{{ t('story.wiki.moveList.filter.my-team') }}</strong></p>
+                                    @if (team.can.length > 0) {
+                                        <ul class="learners" data-team>
+                                            @for (member of team.can; track member.id) {
+                                                <li><strong>{{ member.name }}:</strong>&ngsp; {{ member.ways }}</li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (team.eggLocked) { <p>{{ t('story.relearner.page.egg-locked') }}</p> }
+                                    @if (team.knows) {
+                                        <p>{{ t('story.shop.tm-learners.knows', { names: team.knows }) }}</p>
+                                    } @else if (team.can.length === 0) {
+                                        <p>{{ t('story.wiki.moveList.team.none') }}</p>
+                                    }
+                                }
                                 <p class="how"><strong>{{ t('story.wiki.moveList.learners.title') }}</strong></p>
                                 @if (learnersOf(move); as groups) {
                                     @for (group of groups; track group.way) {
@@ -116,7 +138,8 @@
                                             </ul>
                                         }
                                     } @empty {
-                                        <p>{{ t('story.wiki.moveList.learners.none') }}</p>
+                                        <!-- A form the list of Pokémon leaves out can be on the team. -->
+                                        @if (!teamOf(move)?.can?.length) { <p>{{ t('story.wiki.moveList.learners.none') }}</p> }
                                     }
                                 } @else {
                                     <p>{{ t(learnersFailed() ? 'story.wiki.moveList.learners.failed' : 'story.wiki.moveList.learners.loading') }}</p>

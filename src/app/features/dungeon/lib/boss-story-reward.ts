@@ -14,9 +14,10 @@
  *    from before this rule is covered the moment it loads. It also covers
  *    a first clear that paid nothing (Bidoof's savings refused), so a
  *    refusal is never undone by a revisit's chest.
- *  - the profile flag below, written when a live exit banks a run that
- *    carried the reward. A story run (the back-lanes chase) records no
- *    clear, so this flag is the only record it has.
+ *  - the profile flag below, written with the reward itself when a live exit
+ *    pays it (`SaveService.claimStoryReward`), before the clear is
+ *    recorded. A story run (the back-lanes chase) records no clear, so this
+ *    flag is the only record it has.
  *
  * The flag rides the profile's `storyFlags`, as the weekly raid claim does
  * (`raidClaimFlag`): a new save field would need api-time's save schema to
@@ -50,6 +51,16 @@ export const BOSS_REWARD_PAID_FLAG_PREFIX = 'boss-reward.paid.';
 /** The storyFlag recording that this save was paid this dungeon's boss reward. */
 export function bossRewardPaidFlag(dungeonId: string): string {
     return `${BOSS_REWARD_PAID_FLAG_PREFIX}${dungeonId}`;
+}
+
+/**
+ * The storyFlag a dungeon's first-clear rank points leave, written in the
+ * same commit (`SaveService.claimStoryReward`). They are paid before the clear
+ * is recorded, so a run resumed in between is still a first clear and finds
+ * them paid.
+ */
+export function firstClearRpPaidFlag(dungeonId: string): string {
+    return `first-clear.rp.${dungeonId}`;
 }
 
 /** What the rule reads from the save. */

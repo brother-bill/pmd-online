@@ -134,6 +134,18 @@ export function colosseumT(trans: { instant(key: string, params?: object): unkno
     };
 }
 
+/**
+ * What a side is called on every panel (doc 64 polish, finding 12): "Your
+ * army" and "Opponent" in a run's bout, and by its color, Red or Blue, in an
+ * exhibition, where neither side is the player's (`backed` is null). It is a
+ * label, not a word for the middle of a sentence: a sentence that names a
+ * side has its own key for each.
+ */
+export function sideName(t: ColosseumT, side: ColosseumSide, backed: ColosseumSide | null): string {
+    if (backed === null) return t(`story.colosseum.side.${side}`);
+    return t(side === backed ? 'story.colosseum.scout.army' : 'story.colosseum.scout.opponent');
+}
+
 // ─── The Daily Card's result (doc 64 §16.3) ────────────────────────────────
 
 /** A day's bouts as letters: "W W L W W W". */
@@ -338,53 +350,6 @@ export interface SideStrength {
     total: number;
     hp: number;
     maxHp: number;
-}
-
-/**
- * One turn's snapshot of both sides, which the momentum reads. Kept per
- * turn by the scene, newest last.
- */
-export interface StrengthSample {
-    turn: number;
-    red: SideStrength;
-    blue: SideStrength;
-}
-
-export interface Momentum {
-    /** HP each side LOST over the window (0 when nothing landed). */
-    redLost: number;
-    blueLost: number;
-    /** Knock-outs each side TOOK over the window. */
-    redKos: number;
-    blueKos: number;
-    /** The side the window favours, or null when it is even. */
-    leader: ColosseumSide | null;
-    /** Turns the window spans. */
-    turns: number;
-}
-
-/**
- * Who is winning the last few turns: the side that lost the smaller share
- * of its own max HP. Shares, not raw HP, so a horde of 30 small bodies and
- * three giants compare fairly. Even within 1% of max HP is a draw.
- */
-export function momentum(samples: readonly StrengthSample[], window = 3): Momentum | null {
-    if (samples.length < 2) return null;
-    const last = samples[samples.length - 1]!;
-    const first = samples[Math.max(0, samples.length - 1 - window)]!;
-    const redLost = Math.max(0, first.red.hp - last.red.hp);
-    const blueLost = Math.max(0, first.blue.hp - last.blue.hp);
-    const redShare = redLost / Math.max(1, last.red.maxHp);
-    const blueShare = blueLost / Math.max(1, last.blue.maxHp);
-    const gap = redShare - blueShare;
-    return {
-        redLost,
-        blueLost,
-        redKos: Math.max(0, first.red.standing - last.red.standing),
-        blueKos: Math.max(0, first.blue.standing - last.blue.standing),
-        leader: Math.abs(gap) < 0.01 ? null : gap < 0 ? 'red' : 'blue',
-        turns: last.turn - first.turn,
-    };
 }
 
 /**

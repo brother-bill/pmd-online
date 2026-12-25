@@ -110,7 +110,7 @@ export interface InteractableService {
     station: string;
 }
 
-/** Open the player card of whoever this body stands for: the map answers whose (`InteractableHost.openCard`). */
+/** Open the card of whoever or whatever this stands for (a player's, a Guild's): the map answers whose (`InteractableHost.openCard`). */
 export interface InteractableCard {
     kind: 'card';
 }
