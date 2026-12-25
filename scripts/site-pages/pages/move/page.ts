@@ -14,7 +14,10 @@
  * A page has the move's own line, its facts in the words of its row on the
  * type page (`features/wiki/lib/move-facts.ts`), what its range covers, and
  * every way to get it: by level, by TM, from Electivire or as an egg move. A
- * long list is folded: one TM works on nearly every Pokémon.
+ * long list is folded: one TM works on nearly every Pokémon. The last line
+ * has Discuss, to the move's Discord post, the same one its row on the type
+ * page opens; it stands there, past the start of the page the search keeps
+ * (`EXCERPT_CHARS`), so a search for "discuss" does not list every move.
  */
 import { calculableMoves } from '../../../../src/app/features/wiki/damage-calculator/damage-calculator.ts';
 import { CALCULATOR_SECTION_ID } from '../../../../src/app/features/wiki/damage-calculator/calculator-link.ts';
@@ -36,6 +39,7 @@ import { getItemDef, tmItemId } from '../../../../src/app/shared/config/item-reg
 import { RANK_TIERS } from '../../../../src/app/shared/config/rank.config.ts';
 import { pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-adapter.ts';
 import { bulbapediaUrl } from '../../../audit-move-mechanics.ts';
+import { discussLink } from '../../core/discuss-link.ts';
 import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { fitDescription, fitTitle, speciesPath } from '../dungeons/wiki-data.ts';
@@ -229,7 +233,7 @@ function body(page: LearnedMovePage, site: SiteContext): Html {
 ${calculator && html`<li>${site.link(`/wiki#${CALCULATOR_SECTION_ID}?m=${move.id}`, 'Try it in the damage calculator')}</li>
 `}<li><a href="${bulbapediaUrl(move.name)}" rel="noopener">${move.name} on Bulbapedia</a></li>
 </ul>
-${howToGetIt(page, site)}<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')}</p>
+${howToGetIt(page, site)}<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')} · ${discussLink('move', move.id, move.name)}</p>
 `;
 }
 
