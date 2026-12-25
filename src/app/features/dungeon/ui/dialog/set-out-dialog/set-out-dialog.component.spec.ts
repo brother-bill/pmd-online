@@ -24,6 +24,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../../../shared/config/pit-config';
+import { DAILY_POOLS_FROM_DAY, dailyJobsFor, generateDailyBoard } from '@singularity/pmd-contracts';
 import { raidDungeonDef } from '../../../../../shared/config/raid-config';
 import { haulPool } from '../../../../../shared/lib/material-haul/material-haul';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
@@ -37,14 +38,14 @@ import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-boar
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
-import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
+import { CAMPAIGN_ROUTE, routeActOf } from '../../../../story/lib/campaigns/campaign-route';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
 import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID } from '../../../lib/seeded-run';
 import { SeededAttemptsService, type SeededRewardStand } from '../../../services/seeded-attempts.service';
@@ -305,8 +306,8 @@ describe('SetOutDialogComponent', () => {
                     useValue: { tables: spawnTables.asReadonly(), load: () => loadSpawnTables() },
                 },
                 { provide: HANDBOOK, useValue: { openJournal } },
-                { provide: TownRecordsService, useValue: { seeded: async () => seeded } },
                 { provide: SeededAttemptsService, useValue: { weeklyReward: reward.asReadonly(), readWeeklyReward } },
+                fakeTownRecords(() => seeded),
                 { provide: SEEDED_BUILD_GENERATOR, useFactory: () => seededGenerator },
             ],
         });
@@ -2900,6 +2901,44 @@ describe('SetOutDialogComponent', () => {
             await settle();
             const node = pane().querySelector('app-gate-map button.node[data-node="the-hometown-wilds"]')!;
             expect(node.querySelector('.sr-only')!.textContent).toContain(spoken);
+        });
+
+        it('counts only the notices the board shows this team: none past its story, however many doors are open', async () => {
+            unlockAll = true;
+            cleared = false;
+            const { ref } = await openFree();
+            await settle();
+            const counted = () => ref.componentInstance!['board']().map(notice => notice.dungeonId);
+            // Nothing cleared: Tiny Woods is the only place on the story's route so far.
+            expect(counted().filter(id => id !== TINY_WOODS.id && routeActOf(id))).toEqual([]);
+        });
+
+        it("counts the day's whole board for a team that has cleared everything", async () => {
+            unlockAll = true;
+            cleared = true;
+            const { ref } = await openFree();
+            await settle();
+            const counted = ref.componentInstance!['board']().map(notice => notice.id);
+            const today = generateDailyBoard(counted[0].slice('daily-'.length, 'daily-YYYY-MM-DD'.length));
+            expect(counted).toEqual(today.map(notice => notice.id));
+        });
+
+        it('a gate left open over the daily rollover asks for the new day’s jobs', async () => {
+            unlockAll = true;
+            cleared = true;
+            const day = signal('2027-01-03');
+            vi.spyOn(TestBed.inject(ServerClock), 'gameDay').mockImplementation(() => day());
+            const { ref } = await openFree();
+            await settle();
+            const counted = () => ref.componentInstance!['board']().map(job => job.id);
+            expect(counted()).toEqual(generateDailyBoard('2027-01-03').map(job => job.id));
+
+            day.set(DAILY_POOLS_FROM_DAY);
+            await settle();
+            const reached = DUNGEON_REGISTRY.map(dungeon => dungeon.id);
+            const jobs = dailyJobsFor({ dateUtc: DAILY_POOLS_FROM_DAY, reached, posted: [] });
+            expect(jobs).toHaveLength(8);
+            expect(counted()).toEqual(jobs.map(job => job.id));
         });
 
         it("never offers Kirlia's quests: they are posted on Lastlight's own board (doc 71 §15 item 16)", async () => {

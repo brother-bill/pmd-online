@@ -1,7 +1,7 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
@@ -2629,7 +2629,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
                 `The shiny legendary on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit can be registered with the Guild, floor 100, 200, 300 and so on, with no last one. The ones on floor 50, 150 and so on can’t.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
-                'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
+                'The bulletin board has new jobs every day, in dungeons your team has reached. Player rescues go up when a team collapses.',
             ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
@@ -3317,7 +3317,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
-                'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
+                `A new board comes every day at 2 AM US Eastern, online or not. It shows up to ${DAILY_JOBS_MAX} jobs, all in dungeons your team has reached.`,
+                'When you reach a new dungeon, its jobs are added the same day while the board has room. The jobs already on it stay.',
+                'A dungeon’s jobs are the same for every player that day, so you and a friend can take the same one.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',

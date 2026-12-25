@@ -21,7 +21,7 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { boardEgg } from '@singularity/pmd-contracts';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -52,6 +52,7 @@ import {
     storyBeatIds,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
+import { dungeonsInReach } from '../../../../story/lib/notice-reach';
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
@@ -1014,10 +1015,12 @@ export class BulletinBoardDialogComponent {
     /** Parked/frozen runs (doc 05 §4) — visible again after hub entry. */
     protected readonly runStates = signal<PmdRunState[]>([]);
     /**
-     * Same seeded board the server generates (doc 05 §2 offline fallback),
-     * on the game day the server's clock says it is.
+     * Today's daily jobs for this team (`TownRecordsService.postDailyJobs`):
+     * in the dungeons it has reached (`notice-reach.ts`), and any it already
+     * took. Null until `refresh` has read the save, so a place it has not
+     * come to is never named even for a moment.
      */
-    protected readonly missions = signal<Mission[]>(generateDailyBoard(this.serverClock.gameDay()));
+    protected readonly missions = signal<readonly Mission[] | null>(null);
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
     /** Daily postings with a live (accepted/completed) doc — see `missionBoardView`. */
@@ -1405,7 +1408,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
+                return scopeToRegion(this.missions() ?? [], this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1656,6 +1659,8 @@ export class BulletinBoardDialogComponent {
         // A place's own board says it in its own words: the empty board's
         // line (the prop's, before it was a board), or nothing taken from it.
         if (this.placeBoard) return this.t(this.tab() === 'accepted' ? this.placeBoard.emptyAccepted : this.placeBoard.emptyStory);
+        // The save is still being read: not "bare", only not answered yet.
+        if (this.tab() === 'daily' && this.missions() === null) return '';
         // A region board says the region has nothing posted, in one keyed
         // line, unless the reason is the rescue board's own (signed out, or
         // a build with no server).
@@ -2509,7 +2514,7 @@ export class BulletinBoardDialogComponent {
      * fetches the tables. A failure is reported and leaves the "???" off.
      */
     private async readEggs(): Promise<void> {
-        const shown = [...this.missions(), ...this.accepted().map(doc => this.asMission(doc))];
+        const shown = [...(this.missions() ?? []), ...this.accepted().map(doc => this.asMission(doc))];
         if (!shown.some(mission => boardEgg(mission))) return;
         await Promise.all([
             this.spawnTables.load().catch(this.crashReports.reportRejection('board/egg-tables')),
@@ -2539,9 +2544,6 @@ export class BulletinBoardDialogComponent {
         this.claimRecords.set(new Map(
             missions.flatMap(doc => (doc.status === 'claimed' && doc.claim ? [[doc.id, doc.claim] as const] : [])),
         ));
-        // Not awaited: the tables are a lazy chunk, and the rest of the board
-        // need not wait for it. The rows pick the "???" up when it lands.
-        void this.readEggs();
 
         // Story availability: the tutorial rescue finished or skipped, the
         // target dungeon unlocked, then rank, flags, prior quests, and any
@@ -2561,6 +2563,7 @@ export class BulletinBoardDialogComponent {
             missions
                 .filter(m => m.id.startsWith('story-') && prefixStatus(m))
                 .map(m => m.id.replace(/^story-/, ''));
+        const beats = storyBeatIds(profile.story);
         this.storyQuests.set(
             availableStoryQuests({
                 tutorialSettled: tutorialSettled(profile.story),
@@ -2568,12 +2571,20 @@ export class BulletinBoardDialogComponent {
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
-                beats: storyBeatIds(profile.story),
+                beats,
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
                 acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
                 board: this.home,
             }),
         );
+        // No daily jobs are pinned to a place's own board.
+        if (!this.placeBoard) {
+            const reached = dungeonsInReach({ beats, clearedIds: progress.clearedIds, unlockedIds });
+            this.missions.set(await this.townRecords.postDailyJobs(reached, missions.map(doc => doc.id)));
+        }
+        // Not awaited: the tables are a lazy chunk, and the rest of the board
+        // need not wait for it. The rows pick the "???" up when it lands.
+        void this.readEggs();
     }
 
     protected dungeonName(id: string): string {

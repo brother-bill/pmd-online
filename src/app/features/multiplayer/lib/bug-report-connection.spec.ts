@@ -352,7 +352,7 @@ describe('buildBugReportConnection (#6942)', () => {
     it.each([
         ['consent-required', 'consent-required'],
         ['banned', 'error'],
-    ] as const)('reports TURN refused as %s as %s, a word the contract has', (turn, reported) => {
+    ] as const)('reports TURN refused as %s as %s, a word every api-time takes', (turn, reported) => {
         const input = partyOnFloor();
         const attempts = (input.attempts ?? []).map(attempt => ({ ...attempt, turn }));
         const summary = buildIssueReportSummary({ ...input, attempts });

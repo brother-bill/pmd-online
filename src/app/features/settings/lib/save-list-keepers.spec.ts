@@ -1,8 +1,11 @@
 import {
     DAILY_BOARD_MAX_MISSIONS,
     IQ_SKILLS_OFF_LIMIT,
+    DAILY_JOBS_MAX,
+    DAILY_POOLS_FROM_DAY,
     REGISTER_CONFIG,
     SAVE_LIMITS,
+    dailyJobsFor,
     gameDayKey,
     generateDailyBoard,
 } from '@singularity/pmd-contracts';
@@ -21,6 +24,7 @@ import {
     staleClaimedRescueJobs,
     type LedgerDocLike,
 } from '../../../shared/lib/mission-ledger/claimed-history';
+import { postedJobIds } from '../../../shared/lib/records/daily-board';
 import { STORY_QUESTS, storyQuestToMission } from '../../story/config/story-quests';
 
 /**
@@ -85,6 +89,25 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
             const largestBag = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
             expect(largestBag * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.bagMax);
         });
+
+        it('the day’s posted jobs (`townRecords.daily.board`): never over DAILY_JOBS_MAX, however the reach grows', () => {
+            const reached: string[] = [];
+            let posted: string[] = [];
+            let largest = 0;
+            for (const { id } of DUNGEON_REGISTRY) {
+                reached.push(id);
+                posted = dailyJobsFor({ dateUtc: DAILY_POOLS_FROM_DAY, reached, posted }).map(job => job.id);
+                largest = Math.max(largest, posted.length);
+            }
+            expect(largest).toBe(DAILY_JOBS_MAX);
+            // A longer list in a damaged save is cut as it is read.
+            const long = Array.from({ length: 5_000 }, (_, i) => `job-${i}`);
+            expect(postedJobIds({ day: 'today', jobs: long }, 'today')).toHaveLength(DAILY_JOBS_MAX);
+            // It has no bound of its own in the contract, where town records
+            // are one opaque field: this is its share of that field's bytes.
+            const bytes = new TextEncoder().encode(JSON.stringify({ day: DAILY_POOLS_FROM_DAY, jobs: posted })).length;
+            expect(bytes).toBeLessThan(SAVE_LIMITS.townRecordsBytes / 256);
+        });
     });
 
     describe('(c) the mission ledger: prune windows and a safety net', () => {
@@ -102,6 +125,10 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
          * its fullest.
          */
         const dailyWindow = (CLAIMED_BOARD_JOB_KEEP_DAYS + 1) * DAILY_BOARD_MAX_MISSIONS;
+
+        it('a day of the dungeons’ pools leaves no more claimed jobs than the old board’s fullest', () => {
+            expect(DAILY_JOBS_MAX).toBeLessThanOrEqual(DAILY_BOARD_MAX_MISSIONS);
+        });
 
         it('one doc per story quest: the ids are distinct', () => {
             const ids = new Set(STORY_QUESTS.map(quest => storyQuestToMission(quest).id));
