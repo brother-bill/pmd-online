@@ -653,14 +653,13 @@ describe('applyBazaarOffer — buying it', () => {
             expect(after).toEqual([{ itemKey: 'oran_berry', count: 4 }, { itemKey: back, count: 2 }]);
         });
 
-        it('refuses a return at its bag limit, even with slots free', () => {
-            const limit = bagLimitFor(back)!;
-            const { result, before, after } = swapFirstSlot([
-                { itemKey: 'oran_berry', count: 5 },
-                { itemKey: back, count: limit },
-            ], 10);
-            expect(result.ok).toBe(!limitsOn);
-            if (limitsOn) expect(after).toEqual(before);
+        it('a return whose stack is full opens another while a slot is free', () => {
+            const count = limitsOn ? bagLimitFor(back)! : BALANCE.itemStackCap;
+            const full = [{ itemKey: 'oran_berry', count: 5 }, { itemKey: back, count }];
+            expect(swapFirstSlot(full, 3).after).toEqual([{ itemKey: 'oran_berry', count: 4 }, full[1], { itemKey: back, count: 1 }]);
+            const noSlot = swapFirstSlot(full, 2);
+            expect(noSlot.result.ok).toBe(false);
+            expect(noSlot.after).toEqual(noSlot.before);
         });
 
         it('takes one off a stack when a slot is free', () => {

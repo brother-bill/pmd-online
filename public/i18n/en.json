@@ -9049,6 +9049,17 @@
                 "town": "Usable",
                 "town_aria": "usable in town",
                 "held_by": "Held by {{name}}"
+            },
+            "limit": {
+                "stack": "{{max}} a stack",
+                "locked": "{{count}} locked: storage is full.",
+                "moved": {
+                    "title": "Extra items moved to storage",
+                    "intro": "Your bag is out of slots. These are in storage now:",
+                    "set-out": "Only one stack of each item goes into a dungeon. These are in storage now:",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "Continue"
+                }
             }
         },
         "shop": {
@@ -9258,7 +9269,8 @@
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
                 "sold": "Sold {{item}} for {{price}} Poké.",
-                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”",
+                "to_storage": "Your bag is full, so {{count}} went to storage."
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"

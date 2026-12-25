@@ -6,7 +6,7 @@ import type { DungeonRunService } from '../services/dungeon-run.service';
 
 /** What a restock needs of the scene. */
 export interface PitRestockHost {
-    readonly save: Pick<SaveService, 'getStorage' | 'takeForPitRestock' | 'settlePitRestock'>;
+    readonly save: Pick<SaveService, 'getStorage' | 'normalizeStorageOverflow' | 'takeForPitRestock' | 'settlePitRestock'>;
     readonly store: Pick<
         InstanceType<typeof DungeonTurnStore>,
         'floorNumber' | 'inventory' | 'bagCap' | 'restoreInventory' | 'floorArrivalItems' | 'markFloorArrival'
@@ -20,8 +20,8 @@ export interface PitRestockHost {
 
 /**
  * Refill the run bag from the player's own storage on a restock floor (doc 104
- * §6), once per floor: `picks` up to what storage holds, each item's limit and
- * the bag's slots. The writes and their order are `save/pit-restock.ts`'s.
+ * §6), once per floor: `picks` up to what storage holds and the
+ * bag has slots for. The writes and their order are `save/pit-restock.ts`'s.
  *
  * The bag, the floor's arrival count and the used mark change together, with
  * nothing awaited between them and the save, so any save of the run has all of
@@ -49,6 +49,8 @@ export async function restockPitRun(host: PitRestockHost, picks: readonly Restoc
 
     let taken: RestockItem[] | null;
     try {
+        // Copies a restock that stopped half way has out are back in storage first
+        await save.normalizeStorageOverflow();
         const plan = packRestock(store.inventory(), store.bagCap(), await save.getStorage(), picks);
         if (plan.items.length === 0) return [];
         taken = await save.takeForPitRestock(ref, plan.items);

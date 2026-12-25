@@ -160,6 +160,12 @@
         height: 100%;
         aspect-ratio: auto;
     }
+
+    /* The dungeon menu is centered here, over the corner the open log rests
+       in: the overlay that holds it goes over the dock while it is open. */
+    app-ui-overlay.menu-open {
+        z-index: var(--pmd-z-hud-menu);
+    }
 }
 
 /* The walk renderer shares the canvas box; the existing HUD stays above it. */
