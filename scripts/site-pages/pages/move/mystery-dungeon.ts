@@ -12,8 +12,9 @@
  * The differences are written by hand, from doc 83 (docs/design/83-move-balance.md)
  * and a check on 2026-12-25 of all 434 Explorers moves with a page against the
  * Explorers row and text of its Bulbapedia page, each difference confirmed by
- * using the move in the real `CombatResolver`. The ranges are the ones after
- * #7785 (`pmd-chosen-ranges.ts`).
+ * using the move in the real `CombatResolver`, and again once the moves of
+ * #7915 and #7916 were fixed. The ranges are the ones after #7785
+ * (`pmd-chosen-ranges.ts`).
  *
  * These are sentences for players: no file, field, ticket or document name.
  * When a move changes, change its sentence here in the same pull request;
@@ -30,7 +31,6 @@ function each(ids: string, words: string): Record<string, string> {
 // ─── Moves Explorers of Sky has ───
 
 const FRONT_THERE = 'there it hits only the foe in front, and here it hits';
-const ONLY_DAMAGE = 'and here it only deals damage';
 
 /** What differs from Explorers of Sky: the end of "Explorers of Sky has this move, but ...". */
 export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
@@ -39,8 +39,7 @@ export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
     sacredfire: `${FRONT_THERE} every foe in the room`,
     ...each('lusterpurge waterspout', `${FRONT_THERE} every foe next to the user`),
     psychoboost: 'there it reaches only the foe in front, and here it flies up to ten tiles in a line',
-    vinewhip: 'there it reaches only the foe in front, and here it reaches two tiles',
-    feint: 'there it reaches one tile and breaks through Protect, and here it reaches two tiles and Protect stops it',
+    ...each('vinewhip feint', 'there it reaches only the foe in front, and here it reaches two tiles'),
     bonemerang: 'there each of its two throws stops at the first Pokémon in the line, and here both go through every foe in it',
     ...each('copycat mudslap payday spitup twister', 'here it also reaches diagonally past the corner of a wall'),
     ...each('bulletseed pinmissile twineedle', 'there the shots left when the target faints go on to the next Pokémon, and here they stop'),
@@ -48,7 +47,7 @@ export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
 
     // ── What it does, changed on purpose or by the main games' rule ──
     ...each('outrage petaldance', 'here each strike is weaker, so that one use adds up to about one full hit'),
-    growth: 'there it raises only Special Attack, and here it raises Attack as well',
+    growth: 'there it raises only Special Attack, and here it raises Attack as well, and both more in sunshine',
     disable: 'there it paralyzes the target, and here it seals the last move the target used',
     wrap: 'there it holds the user as well as the target and does not hit, and here it hits and holds only the target',
     ...each('fissure guillotine horndrill sheercold', 'here it never works on a boss or on a target of a higher level, and it hits more often the further the target is below the user’s level'),
@@ -62,30 +61,16 @@ export const SKY_DIFFERENCES: Readonly<Record<string, string>> = {
 
     // ── What it does, where this game has a simpler version ──
     ...each('bide revenge avalanche', 'there the user stores up damage for four turns, and here it does so only until its next turn'),
-    skullbash: 'there the user’s Defense is raised while it charges, and here it is not',
     charm: 'there it cuts the target’s Attack in half, and here it lowers it by four stages',
     screech: 'there it cuts the target’s Defense to a quarter, and here it lowers it by four stages',
     memento: 'there it cuts Attack and Special Attack to a quarter, and here it lowers each by four stages',
     aurorabeam: 'there it often cuts the target’s Attack in half, and here it has a 10% chance to lower it by two stages',
-    vitalthrow: 'there the user waits and throws whoever strikes it, and here it just hits the foe in front',
     strength: 'there it throws the foe in front across the room, and here it just hits that foe',
     rocksmash: 'there it only breaks walls, and here it also hits a foe in front',
     gravity: 'there it also stops Fly, Bounce, High Jump Kick and Magnet Rise, and here those still work',
-    ...each('rollout iceball', 'there it strikes up to five times in one use, and here it strikes once'),
-    rage: 'there the user’s Attack rises each time it is hurt, and here the move does nothing yet',
-    pursuit: 'there it sends physical attacks back at the attacker, and here the move does nothing yet',
-    snore: 'there it works by itself when a sleeping user is attacked, and here it is an attack the user makes while awake',
-    lastresort: 'there it fails unless one of the user’s moves is out of PP, and here it always works',
-    dreameater: 'there it hits a sleeping target hard and fails on any other, and here it deals only 1 damage, asleep or not',
-    wakeupslap: 'there it hits a sleeping target twice as hard and wakes it, and here it hits every target the same',
-    smellingsalts: 'there it hits a paralyzed target twice as hard and cures it, and here it hits every target the same',
-    facade: 'there it hits twice as hard while the user is burned or poisoned, and here it does not',
-    falseswipe: 'there it always leaves the target with 1 HP, and here it can knock the target out',
-    shadowforce: 'there it breaks through Protect, and here Protect stops it',
-    rapidspin: `there it also frees the user from anything that holds it in place, ${ONLY_DAMAGE}`,
-    ...each('thief covet', `there it also takes the target’s held item, ${ONLY_DAMAGE}`),
-    ...each('bugbite pluck', `there the user also eats food the target is carrying, ${ONLY_DAMAGE}`),
-    knockoff: `there it knocks the target’s held item away and deals no damage, ${ONLY_DAMAGE}`,
+    snore: 'there it works by itself when a sleeping user is attacked, and here it does so only in a solo run, and elsewhere it is an attack the user makes while awake',
+    lastresort: 'there it fails unless one of the user’s moves is out of PP, and here it fails until the user has used each of its other moves on the floor',
+    knockoff: 'there it knocks the target’s held item away and deals no damage, and here it hits as well',
     secretpower: 'there its extra effect depends on the dungeon, and here it is always paralysis',
 };
 
@@ -178,7 +163,7 @@ export const CHANGES: Readonly<Record<string, string>> = {
 export const POWER_NOTE = 'Power is on the main Pokémon games’ scale, so compare it with other moves here, not with the number in Explorers.';
 
 /** Moves with a power number here that deal no damage of their own in Explorers, so there is no number there to compare. */
-const NO_POWER_THERE = new Set('knockoff pursuit rage rocksmash strength vitalthrow wrap'.split(' '));
+const NO_POWER_THERE = new Set('knockoff rocksmash strength wrap'.split(' '));
 
 /** How the move differs from Pokémon Mystery Dungeon, for its page. */
 export function mysteryDungeonText(move: Pick<MoveFacts, 'id' | 'power'>): string {

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 
 import { moveByName, type MoveFacts } from '../../../../src/app/features/wiki/lib/move-facts.ts';
+import { answersAsleep, needsOthersUsed } from '../../../../src/app/shared/lib/pokemon-data/move-rules/conditional.ts';
 import { getMoveMechanics } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-mechanics.ts';
 import { PMD_MOVE_DATA } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts';
 import { CHANGES, CONDITION_DIFFERENCES, LATER_GAMES, mysteryDungeonText, POWER_NOTE, SKY_DIFFERENCES } from './mystery-dungeon.ts';
@@ -76,17 +77,24 @@ test('a sentence about a number says the number the game uses', () => {
     assert.deepEqual(mechanics(moves.get('populationbomb')!).hits, { min: 5, max: 5 });
     assert.equal(mechanics(moves.get('direclaw')!).effects[0].chance, 0.3);
     assert.equal(mechanics(moves.get('aurorabeam')!).effects[0].chance, 0.1);
-    for (const id of ['rollout', 'iceball']) assert.ok((mechanics(moves.get(id)!).hits?.max ?? 1) === 1, id);
     for (const id of ['nuzzle', 'alluringvoice', 'upperhand']) assert.ok(mechanics(moves.get(id)!).effects[0].chance < 1, id);
     for (const id of ['anchorshot', 'infestation', 'jawlock', 'snaptrap', 'spiritshackle', 'thundercage']) {
         assert.ok(mechanics(moves.get(id)!).trap!.chance < 1, id);
     }
 });
 
+test('a sentence about a rule matches the rule the game plays', () => {
+    assert.ok(needsOthersUsed('lastresort') && answersAsleep('snore'));
+    assert.equal(mechanics(moves.get('knockoff')!).heldItem, 'knock');
+    // Feint breaks a guard as there, so only its reach differs.
+    assert.ok(mechanics(moves.get('feint')!).breaksGuard);
+    assert.equal(SKY_DIFFERENCES['feint'], SKY_DIFFERENCES['vinewhip']);
+});
+
 test('the four kinds of sentence', () => {
     assert.equal(textOf('Flamethrower'), `Explorers of Sky has this move, and we know of no difference in what it does. ${POWER_NOTE}`);
     assert.equal(textOf('Swords Dance'), 'Explorers of Sky has this move, and we know of no difference in what it does.');
-    assert.equal(textOf('Growth'), 'Explorers of Sky has this move, but there it raises only Special Attack, and here it raises Attack as well.');
+    assert.equal(textOf('Growth'), 'Explorers of Sky has this move, but there it raises only Special Attack, and here it raises Attack as well, and both more in sunshine.');
     assert.match(textOf('Surf'), /teammates too\. Power is on /);
     assert.ok(!textOf('Knock Off').includes(POWER_NOTE), 'it has no power in Explorers to compare');
     assert.equal(

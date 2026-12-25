@@ -377,20 +377,15 @@ English only today, and this plan does not change that.
   the same row. It takes no turn, and in a party the turn clock runs on)
 - none (ticket 9 is built: `scripts/site-pages/pages/move/mystery-dungeon.ts`
   has the hand-written list, and each of the 757 pages says one of four things
-  under "Compared with Mystery Dungeon". 330 moves: Explorers of Sky has it and
-  we know of no difference. 104: it has it, and here is the difference. 140:
+  under "Compared with Mystery Dungeon". 347 moves: Explorers of Sky has it and
+  we know of no difference. 87: it has it, and here is the difference. 140:
   it never had it, and the range follows a later game, which is named. 183: no
   Mystery Dungeon game we know of has it. The 434 moves Explorers has were
   checked against its rows on Bulbapedia on 2026-12-25, and each difference by
   using the move in the game's own combat code)
-- none (found while building ticket 9, proposed as a ticket in its pull
-  request: 24 Explorers moves lack an effect their own description promises.
-  Rage and Pursuit do nothing; Dream Eater deals 1 damage; Rollout and Ice Ball
-  strike once; Wrap does not hold its user; Skull Bash does not raise Defense;
-  Growth is no stronger in sunshine. Vital Throw, Strength, Knock Off, Thief,
-  Covet, Bug Bite, Pluck, Rapid Spin, False Swipe, Facade, Feint, Shadow Force,
-  Wake-Up Slap, Smelling Salts, Snore and Last Resort are plain hits. All but
-  Growth's page say so today; whoever fixes one takes its sentence out)
+- #7910 done: 24 Explorers moves lacked an effect their own description
+  promises, found while building ticket 9. #7915 and #7916 built them, or the
+  owner kept them, and the sentences follow the moves as they play now
 - #7321 done: the Discuss links on every move row of the type pages, every
   ability row, every open-moves row and each move page (`body` in
   `pages/move/page.ts`)
