@@ -72,6 +72,9 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.keyboard', '.chat-panel .keyboard-toggle'],
     ['chat.send', '.chat-panel .send-btn'],
     ['chat.help', '.chat-panel .help-btn'],
+    // The fixture's save is past Lugia, so entering the square can teach that
+    // statue's recipe, and the notice's OK is a stop while it is up.
+    ['notice.ok', 'app-screen-notice .dismiss'],
     ['dock.unmute', '[data-testid="hud-dock-unmute"]'],
     ['dock.friends', '[data-testid="hub-dock-friends"]'],
     ['party.status', 'app-party-sidebar .status-btn'],
