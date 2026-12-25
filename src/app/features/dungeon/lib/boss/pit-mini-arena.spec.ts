@@ -9,7 +9,7 @@ import { isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import { DungeonStateManager } from '../dungeon-state';
 import { HUD_BAR_COVER_MAX } from '../../../../shared/lib/rendering/hud-bar-framing';
 import { roomCameraBounds } from '../../../../shared/lib/rendering/room-camera-bounds';
-import { arenaCameraRect, buildPitMiniArena, type PitMiniArena } from './pit-mini-arena';
+import { arenaCameraRect, arenaZoom, buildPitMiniArena, type ArenaOverhead, type PitMiniArena } from './pit-mini-arena';
 
 /** The Pit mini boss's own floor (doc 103 §2.1). */
 describe('buildPitMiniArena', () => {
@@ -26,7 +26,7 @@ describe('buildPitMiniArena', () => {
             const { spawn, boss, stairs } = arena;
             expect([boss.x, stairs.x]).toEqual([spawn.x, spawn.x]);
             expect(boss.y - stairs.y).toBe(2);
-            expect(spawn.y).toBeGreaterThanOrEqual(boss.y + 3);
+            expect(spawn.y - boss.y).toBe(2);
             // Straight up the middle, and wide enough to fight in
             for (let y = stairs.y; y <= spawn.y; y++) {
                 for (let x = spawn.x - 3; x <= spawn.x + 3; x++) expect(terrain(arena, x, y)).toBe(TerrainType.TERRAIN_NORMAL);
@@ -34,22 +34,61 @@ describe('buildPitMiniArena', () => {
         });
     });
 
-    it('shows the boss from the entrance, and never puts the room\'s last row behind the HUD\'s bar', () => {
+    /** The bars of a computer and of an upright phone as measured, a sideways phone's and the most the HUD ever measures below. */
+    const SCREENS = [
+        { name: 'no HUD', cssPerGamePx: 1, top: 0, bar: 0 },
+        { name: 'a computer, 1280x720', cssPerGamePx: 0.667, top: 0.075, bar: 0.17 },
+        { name: 'an upright phone, 390x844', cssPerGamePx: 0.1667, top: 0.13, bar: 0.345 },
+        { name: 'the tallest bars', cssPerGamePx: 0.1667, top: 0.13, bar: HUD_BAR_COVER_MAX },
+    ];
+    const VIEW = 1080;
+    /** The lines over a boss, in world px: a name, and with it the shout, each at least 14 CSS px on the screen. */
+    const overhead = (cssPerGamePx: number, shout: boolean) => (zoom: number): ArenaOverhead => {
+        const line = (worldPx: number) => Math.max(worldPx, BALANCE.canvasTextMinCssPx / (cssPerGamePx * zoom));
+        return { head: 20, labels: line(10) * 1.35 + 2 + (shout ? line(8) * 1.9 + 2 : 0) };
+    };
+
+    it.each(SCREENS)('on $name, the leader, the boss, its name, the stairs and the shout all clear both bars', ({ cssPerGamePx, top, bar }) => {
         const side = DungeonConfig.TILE.TILE_SIZE;
-        const view = { width: 1920, height: 1080, zoom: BALANCE.dungeonZoom.base };
-        const seen = view.height / view.zoom;
-        // No bar, a computer's, an upright phone's and the most the HUD ever measures
-        for (const cover of [0, 0.16, 0.34, HUD_BAR_COVER_MAX]) {
-            const bar = cover * seen;
-            each(arena => {
-                const rect = arenaCameraRect(arena, bar);
-                const bounds = roomCameraBounds(rect, view);
-                // Followed as far down as it goes: the leader by the entrance, or a step back from it
-                const top = bounds.y + bounds.height - seen;
-                expect(top + seen - bar).toBeGreaterThanOrEqual((arena.spawn.y + 2) * side - 1);
-                expect(top).toBeLessThanOrEqual(arena.boss.y * side);
-            });
+        const arena = buildPitMiniArena(SEEDS[0], { pools: true });
+        const foot = (arena.spawn.y + 1) * side;
+        // Under the tallest bars the shout alone may pass under the HP bar
+        for (const shout of bar === HUD_BAR_COVER_MAX ? [false] : [true, false]) {
+            const over = overhead(cssPerGamePx, shout);
+            const zoom = arenaZoom(arena, over, VIEW, { top, bar });
+            const { head, labels } = over(zoom);
+            const seen = VIEW / zoom;
+            const bounds = roomCameraBounds(arenaCameraRect(arena, { head, labels }, seen, { top, bar }, foot), { width: 2340, height: VIEW, zoom });
+            // The follow rests at the lowest the bounds let it, with the leader at the entrance
+            const viewTop = bounds.y + bounds.height - seen;
+            const clearTop = viewTop + top * seen;
+            const clearBottom = viewTop + seen - bar * seen;
+            expect(arena.stairs.y * side).toBeGreaterThanOrEqual(clearTop - 1);
+            expect(arena.boss.y * side - head - labels).toBeGreaterThanOrEqual(clearTop - 1);
+            expect(foot).toBeLessThanOrEqual(clearBottom + 1);
+            // Nobody sees past the walls
+            expect(viewTop).toBeGreaterThanOrEqual(0);
+            expect(viewTop + seen).toBeLessThanOrEqual(arena.height * side);
+            expect(2640 / zoom).toBeLessThanOrEqual(arena.width * side);
         }
+    });
+
+    it('keeps the dungeon\'s zoom where everything fits, and pulls back only as far as it must', () => {
+        const arena = buildPitMiniArena(SEEDS[0], { pools: true });
+        const at = ({ cssPerGamePx, top, bar }: (typeof SCREENS)[number], shout: boolean) => arenaZoom(arena, overhead(cssPerGamePx, shout), VIEW, { top, bar });
+        expect([at(SCREENS[1], true), at(SCREENS[1], false)]).toEqual([BALANCE.dungeonZoom.base, BALANCE.dungeonZoom.base]);
+        // On the phone the shout needs the most room, and the fight gets it back
+        expect(at(SCREENS[2], true)).toBeLessThan(at(SCREENS[2], false));
+        expect(at(SCREENS[2], false)).toBeGreaterThanOrEqual(4.5);
+        expect(arenaZoom(arena, () => ({ head: 900, labels: 900 }), VIEW, { top: 0, bar: 0 })).toBe(BALANCE.pitArenaCamera.minZoom);
+    });
+
+    it('goes along with a leader who steps back from the entrance', () => {
+        const side = DungeonConfig.TILE.TILE_SIZE;
+        const arena = buildPitMiniArena(SEEDS[0], { pools: true });
+        const rect = (row: number) => arenaCameraRect(arena, { head: 20, labels: 14 }, 216, { top: 0.1, bar: 0.2 }, (row + 1) * side);
+        expect(rect(arena.boss.y + 1)).toEqual(rect(arena.spawn.y));
+        expect(rect(arena.spawn.y + 2).height - rect(arena.spawn.y).height).toBe(2 * side);
     });
 
     it('is one walled room, the same on both sides, with no ground cut off', () => {
@@ -80,7 +119,7 @@ describe('buildPitMiniArena', () => {
 
     it('has room for a full party by the entrance', () => {
         each(arena => {
-            const near = tilesOf(arena, TerrainType.TERRAIN_NORMAL).filter(at => Math.abs(at.y - arena.spawn.y) <= 1 && Math.abs(at.x - arena.spawn.x) <= 2);
+            const near = tilesOf(arena, TerrainType.TERRAIN_NORMAL).filter(at => at.y >= arena.spawn.y && Math.abs(at.x - arena.spawn.x) <= 2);
             expect(near.length).toBeGreaterThanOrEqual(BALANCE.partyMaxPlayers);
         });
     });

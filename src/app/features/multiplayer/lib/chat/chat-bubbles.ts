@@ -50,7 +50,7 @@ export function chatBubbleLifetimeMs(text: string): number {
 }
 
 export class ChatBubbleManager {
-    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack }>();
+    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack; offset?: () => { x: number; y: number } }>();
 
     constructor(
         private readonly scene: BubbleTimerScene,
@@ -70,14 +70,21 @@ export class ChatBubbleManager {
      * `lifetimeMs` overrides the per-character reading time, because an
      * emote is not read — it is seen. A glyph would otherwise get the
      * shortest possible bubble on a formula meant for sentences.
+     *
+     * `offset` moves the bubble off its anchor, asked every frame in world px
+     * (a shouted line's shake).
      */
-    show(key: string, text: string, options?: { iconKey?: string; lifetimeMs?: number }): void {
+    show(
+        key: string,
+        text: string,
+        options?: { iconKey?: string; lifetimeMs?: number; offset?: () => { x: number; y: number } },
+    ): void {
         this.destroyOne(key);
         const bubble = this.createBubble(text, options?.iconKey);
         const token = {};
         const stack = this.stackFor?.(key) ?? undefined;
         stack?.show(token, bubble.extent?.().height ?? 0);
-        this.bubbles.set(key, { bubble, text, token, stack });
+        this.bubbles.set(key, { bubble, text, token, stack, offset: options?.offset });
         const lifetime =
             options?.lifetimeMs ??
             chatBubbleLifetimeMs(text);
@@ -105,8 +112,9 @@ export class ChatBubbleManager {
                 stack?.show(token, bubble.extent?.().height ?? 0);
                 return stack?.position(token) ?? anchor;
             });
-            if (at?.rotation) bubble.setPosition(at.x, at.y, at.rotation);
-            else if (at) bubble.setPosition(at.x, at.y);
+            const off = at && entry.offset?.();
+            if (at?.rotation) bubble.setPosition(at.x + (off?.x ?? 0), at.y + (off?.y ?? 0), at.rotation);
+            else if (at) bubble.setPosition(at.x + (off?.x ?? 0), at.y + (off?.y ?? 0));
             else this.destroyOne(key);
         }
     }

@@ -1539,6 +1539,36 @@ export const BALANCE = {
         poke: 500,
     },
     /**
+     * What every boss of the Pit shouts as the party arrives, a mini boss and
+     * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
+     * `pitMiniBoss.enabled` is on.
+     *
+     * - `holdMs`: how long the bubble stays up. Nobody waits for it.
+     * - `shakeMs`: how long it shakes, easing off to still. Reduced motion
+     *   never shakes it.
+     * - `shakePx` / `shakeStepMs`: the first jolts' size in world px, and the
+     *   time between two.
+     */
+    pitBossShout: {
+        holdMs: 4500,
+        shakeMs: 2500,
+        shakePx: 2,
+        shakeStepMs: 45,
+    },
+    /**
+     * The camera in a mini boss's arena (`arenaZoom`, doc 103 §2.1). It rests
+     * at `dungeonZoom.base` wherever the leader, the mini boss, its name and
+     * the stairs fit between the HUD's top and bottom bars, and pulls back in
+     * `zoomStep`s to `minZoom` at most where they do not (an upright phone).
+     * While the shout's bubble is up it has to fit too, and `zoomEaseMs` is
+     * the ease back in after it (a cut under reduced motion).
+     */
+    pitArenaCamera: {
+        minZoom: 2.5,
+        zoomStep: 0.25,
+        zoomEaseMs: 400,
+    },
+    /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
      * `scale`, and the share slides linearly from there to

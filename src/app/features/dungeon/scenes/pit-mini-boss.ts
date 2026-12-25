@@ -69,6 +69,8 @@ export interface PitMiniBossHost {
     /** Put the open question to the player now (`askPitMiniBoss`). */
     raiseAsk(): void;
     say(key: string, params?: LogParams): void;
+    /** The Pit bosses' line, over this body and in the log (`pit-boss-shout.ts`). */
+    shout(species: string, entityId: string): void;
 }
 
 interface Guard {
@@ -164,6 +166,17 @@ export class PitMiniBoss {
         this.host.drawStairs();
         this.host.markDown();
         this.host.park();
+    }
+
+    /** The party has just come in by the stairs, and the floor is in view: it says so. */
+    greet(): void {
+        const guard = this.guard;
+        if (guard?.body && this.stands()) this.host.shout(guard.species, pitMiniBossId(guard.floor));
+    }
+
+    /** Its body on this client's board, while it is up. */
+    body(): DungeonEntity | null {
+        return this.stands() ? (this.guard?.body ?? null) : null;
     }
 
     /** Is it still up, so that the stairs are shut? */

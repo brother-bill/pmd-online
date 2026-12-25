@@ -62,6 +62,7 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
     const state = { board: new Board() as Board | undefined, down: false, room: true, roster: null as SharedEnemyRoster | null, crowd: 0, running: true };
     const calls: string[] = [];
     const said: unknown[][] = [];
+    const shouted: unknown[][] = [];
     /** The staircase as each redraw had it. */
     const drawn: string[] = [];
     const host: PitMiniBossHost = {
@@ -96,10 +97,11 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
         park: () => void calls.push('park'),
         raiseAsk: () => void calls.push('raise'),
         say: (...line) => void said.push(line),
+        shout: (...who) => void shouted.push(who),
         ...over,
     };
     const boss = new PitMiniBoss(host);
-    return { state, calls, said, drawn, asked, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
+    return { state, calls, said, shouted, drawn, asked, boss, host, guard: () => state.board?.stairsGuard?.() ?? null };
 }
 
 const roster = (standing: boolean, defeated: string[] = []): SharedEnemyRoster =>
@@ -162,6 +164,26 @@ describe('standing it up', () => {
         expect([left.bodies, f.state.board!.bodies]).toEqual([[], []]);
         expect(f.said).toEqual([]);
         expect(f.guard()).toBeNull();
+    });
+});
+
+describe('its shout as the party arrives (doc 103 §2.4)', () => {
+    it('is said over its own body, and only when the floor is told to', async () => {
+        const f = floor();
+        await f.boss.arm(POOL);
+        expect(f.shouted).toEqual([]);
+        f.boss.greet();
+        expect(f.shouted).toEqual([[SPECIES, ID]]);
+        expect(f.boss.body()).toBe(f.state.board!.bodies[0]);
+    });
+
+    it('is not said by one that already fell', async () => {
+        const f = floor();
+        f.state.down = true;
+        await f.boss.arm(POOL);
+        f.boss.greet();
+        expect(f.shouted).toEqual([]);
+        expect(f.boss.body()).toBeNull();
     });
 });
 

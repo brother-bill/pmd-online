@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUD_BAR_COVER_MAX, hudBarCover, hudBarFollowOffsetY } from './hud-bar-framing';
+import { HUD_BAR_COVER_MAX, hudBarCover, hudBarFollowOffsetY, hudTopCover } from './hud-bar-framing';
 
 /** The camera framing offset for the bottom bar (doc 69 §12 risk 1, H10). */
 describe('hud-bar-framing (doc 69 §12 risk 1, H10)', () => {
@@ -22,5 +22,14 @@ describe('hud-bar-framing (doc 69 §12 risk 1, H10)', () => {
         expect(hudBarCover(1200, { top: 0, bottom: 1000 })).toBe(0);
         expect(hudBarCover(0, { top: 0, bottom: 1000 })).toBe(HUD_BAR_COVER_MAX);
         expect(hudBarCover(10, { top: 0, bottom: 0 })).toBe(0);
+    });
+});
+
+describe('hudTopCover', () => {
+    it('is the share the HP bar hides from the top, never more than the most a bar covers', () => {
+        expect(hudTopCover(150, { top: 50, bottom: 1050 })).toBeCloseTo(0.1);
+        expect(hudTopCover(20, { top: 50, bottom: 1050 })).toBe(0);
+        expect(hudTopCover(900, { top: 0, bottom: 1000 })).toBe(HUD_BAR_COVER_MAX);
+        expect(hudTopCover(10, { top: 0, bottom: 0 })).toBe(0);
     });
 });

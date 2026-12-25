@@ -9412,7 +9412,8 @@
                     "title": "{{species}} wants to join your team!",
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
-                }
+                },
+                "pit-shout": "YOU SHALL NOT PASS!"
             },
             "request-leave": {
                 "title": "Leave the dungeon?",
@@ -21360,7 +21361,8 @@
                         "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
                         "4": "{{name}}: Fair fights are for teams with nothing to steal!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",

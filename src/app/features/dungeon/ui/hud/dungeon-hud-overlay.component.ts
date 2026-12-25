@@ -36,7 +36,7 @@ import { PartySessionService } from '../../../multiplayer/services/party-session
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
 import { DungeonHudToolbarComponent } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
-import { hudBarCover } from '../../../../shared/lib/rendering/hud-bar-framing';
+import { hudBarCover, hudTopCover } from '../../../../shared/lib/rendering/hud-bar-framing';
 import {
     HUD_BAR_BLOCK_SIZE_VAR,
     HUD_BAR_INLINE_START_VAR,
@@ -1295,6 +1295,11 @@ export class DungeonHudOverlayComponent {
             if (Math.abs(cover - was) > 0.002 || (cover === 0 && was !== 0)) {
                 this.store.setHudBarCover(cover);
             }
+            const vitals = this.host.querySelector<HTMLElement>('app-dungeon-vitals');
+            const top = vitals && cover > 0
+                ? hudTopCover(vitals.getBoundingClientRect().bottom, this.host.getBoundingClientRect())
+                : 0;
+            if (Math.abs(top - this.store.hudTopCover()) > 0.002) this.store.setHudTopCover(top);
             this.publishBarStart(cover > 0 ? bar : null);
         };
         afterNextRender(() => {
@@ -1351,6 +1356,7 @@ export class DungeonHudOverlayComponent {
                 observer.disconnect();
                 track.destroy();
                 this.store.setHudBarCover(0);
+                this.store.setHudTopCover(0);
                 this.publishBarStart(null);
                 const box = this.host.closest<HTMLElement>('#game-container');
                 box?.style.removeProperty(HUD_PARTY_BLOCK_END_VAR);

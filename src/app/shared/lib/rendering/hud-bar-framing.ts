@@ -34,3 +34,10 @@ export function hudBarCover(barTop: number, frame: { top: number; bottom: number
     if (!(covered > 0)) return 0;
     return Math.min(covered / height, HUD_BAR_COVER_MAX);
 }
+
+/** The share of `frame`'s height covered from the top down to `bottom`: the HP bar's (`hudBarCover`'s other end). */
+export function hudTopCover(bottom: number, frame: { top: number; bottom: number }): number {
+    const height = frame.bottom - frame.top;
+    if (!(height > 0) || !(bottom > frame.top)) return 0;
+    return Math.min((bottom - frame.top) / height, HUD_BAR_COVER_MAX);
+}

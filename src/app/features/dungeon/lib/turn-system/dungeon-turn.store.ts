@@ -293,6 +293,8 @@ export interface DungeonTurnState {
      * camera follows the leader that much higher (`hud-bar-framing.ts`).
      */
     hudBarCover: number;
+    /** The same for the HP bar at the top of the view, which a mini boss's arena is framed under (`arenaZoom`). */
+    hudTopCover: number;
     /**
      * Per-ally AI orders from the ground-menu Party page (doc 30 §1.5),
      * keyed by the ally's roster id: a floor rebuild and a mid-dungeon
@@ -457,6 +459,7 @@ const initialState: DungeonTurnState = {
     moveWheelRequests: 0,
     mapWalkRequest: null as MapWalkRequest | null,
     hudBarCover: 0,
+    hudTopCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
     allyMovesOff: {} as Record<string, readonly string[]>,
     runStarts: 0,
@@ -892,6 +895,9 @@ export const DungeonTurnStore = signalStore(
         },
         setHudBarCover(cover: number) {
             patchState(store, { hudBarCover: cover });
+        },
+        setHudTopCover(cover: number) {
+            patchState(store, { hudTopCover: cover });
         },
         /** Ask for a walk to a tile picked on the minimap; the scene takes it. */
         requestMapWalk(tile: { x: number; y: number }) {

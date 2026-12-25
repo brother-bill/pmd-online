@@ -45,7 +45,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         store = TestBed.inject(DungeonTurnStore);
         miniSwitch.enabled = true;
         vi.spyOn(console, 'info').mockImplementation(() => undefined);
-        const sprite = () => ({ x: 0, y: 0, destroy: vi.fn(), setPosition: vi.fn(), setDepth: vi.fn() });
+        const sprite = () => ({ scene: {}, x: 0, y: 0, destroy: vi.fn(), setPosition: vi.fn(), setDepth: vi.fn() });
         vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => ({ sprite: sprite(), shadow: sprite() }) as never);
         vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined as never);
         vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
@@ -57,17 +57,19 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     });
 
     /** Floor `floor` of a Pit run, built as the scene builds it and stopped once its foes stand. */
-    async function arrive(floor: number, opts: { down?: boolean; seed?: number } = {}) {
+    async function arrive(floor: number, opts: { down?: boolean; seed?: number; whole?: { freshEntry: boolean } } = {}) {
         store.startDungeon();
         run.startPitRun(opts.seed ?? RUN_SEED);
         run.pitAdvanceTo(floor);
         while (store.floorNumber() < floor) store.advanceFloor();
         if (opts.down) run.noteBossTaken(floor);
+        if (opts.whole?.freshEntry) run.setResume({ floor, belly: 100, inventory: [] });
         const state = new DungeonStateManager();
         const generate = vi.spyOn(DungeonGenerator, 'generateReachableFloor').mockClear();
         const wild = vi.spyOn(EnemySpawner, 'spawnEnemies').mockClear().mockResolvedValue([]);
         const lines: string[] = [];
         const stairs: string[] = [];
+        const shouts: string[] = [];
         vi.spyOn(store, 'addMessage').mockImplementation(((key: string) => void lines.push(key)) as never);
         const scene: Record<string, unknown> = Object.assign(
             Object.create(DungeonScene.prototype) as object,
@@ -100,7 +102,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
                 drawShopCarpet: vi.fn(),
                 crashReports: { reportRejection: () => () => undefined },
                 floorSync: { sharedEnemyRoster: () => null },
-                session: { updateLocalStatus: vi.fn(), isActive: () => false },
+                session: { updateLocalStatus: vi.fn(), isActive: () => false, runExclusiveSets: () => [], publishExclusiveSet: vi.fn() },
                 nameText: (key: string) => key,
                 saveService: { wasBossTaken: async () => false, getProfile: async () => ({ rankPoints: 0 }) },
                 pokemonLoader: { loadPokemon: async () => ({}) },
@@ -132,12 +134,26 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
             spawnShopkeeper: vi.fn(async () => { scene['playerAdapter'] = undefined; }),
             spawnBazaarKeepers: vi.fn(async () => undefined),
             rollFloorWeather: vi.fn(),
+            // The whole of it, up to the turn loop
+            ...(opts.whole
+                ? {
+                      spawnShopkeeper: vi.fn(async () => undefined),
+                      quicksaveRun: async () => true, revealFloor: async () => true, applySavedVitals: vi.fn(), wakeDownedOnNewFloor: vi.fn(),
+                      registerTutorialSkip: vi.fn(), carryBagIn: async () => undefined, guardSavedRun: async () => null,
+                      openAcquisitionRun: vi.fn(), runDungeonName: () => 'The Pit', settleLootRound: async () => undefined,
+                      megaHintsShown: new Set(), storyGuestHealed: new Set(),
+                      chatBubbles: { show: (key: string) => void shouts.push(key) },
+                      time: { now: 0, delayedCall: vi.fn() },
+                      trans: { instant: (key: string) => key },
+                  }
+                : {}),
         });
+        if (opts.whole) vi.spyOn(TurnEngine.prototype, 'run').mockResolvedValue(undefined);
         const turnLimit = vi.spyOn(TurnEngine.prototype, 'setFloorTurnLimit');
-        await (method('initTurnSystem').call(scene, entrance.x, entrance.y, false) as Promise<void>);
+        await (method('initTurnSystem').call(scene, entrance.x, entrance.y, opts.whole?.freshEntry ?? false) as Promise<void>);
         const engine = scene['turnEngine'] as TurnEngine;
         return {
-            scene, engine, lines, state, stairs, entrance,
+            scene, engine, shouts, lines, state, stairs, entrance,
             arena: scene['secretRoom'] as PitMiniArena | undefined,
             boss: engine.getAllEnemies()[0] as EnemyEntity | undefined,
             generated: generate.mock.calls.length,
@@ -174,6 +190,21 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         expect(floor.lines).toContain('dungeon.log.floor.mini-boss');
         // A teammate's client knows what a kill of it may pay
         expect(floor.foes.map(foe => foe.species)).toEqual([boss.speciesName]);
+    });
+
+    it('shouts once as the party comes down the stairs, over itself and in the log', async () => {
+        const floor = await arrive(10, { whole: { freshEntry: false } });
+        expect(floor.shouts).toEqual([pitMiniBossId(10)]);
+        expect(floor.lines.filter(line => line === 'dungeon.log.boss.shout')).toHaveLength(1);
+        // Nobody waits for it: the turns have started
+        expect(TurnEngine.prototype.run).toHaveBeenCalledOnce();
+    });
+
+    it('does not shout again at a run resumed on its floor, or a member who joins there', async () => {
+        const floor = await arrive(10, { whole: { freshEntry: true } });
+        expect(floor.boss).toBeDefined();
+        expect(floor.shouts).toEqual([]);
+        expect(floor.lines).not.toContain('dungeon.log.boss.shout');
     });
 
     it('is the same Pokémon on the same tile for every client of a run', async () => {

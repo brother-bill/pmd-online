@@ -428,7 +428,14 @@ import type { DojoArena } from '../lib/dojo/dojo-arena-builder';
 import { buildSecretRoom } from '../lib/secret-room/secret-room-builder';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { buildRestFloor } from '../lib/secret-room/rest-floor-builder';
-import { arenaCameraRect, buildPitMiniArena, type PitMiniArena } from '../lib/boss/pit-mini-arena';
+import {
+    arenaCameraRect,
+    arenaZoom,
+    buildPitMiniArena,
+    type ArenaCovers,
+    type ArenaOverhead,
+    type PitMiniArena,
+} from '../lib/boss/pit-mini-arena';
 import { exclusiveChamberItems, exclusiveChamberTiles } from '../lib/secret-room/exclusive-chamber';
 import { buildSecretBazaar } from '../lib/secret-room/secret-bazaar-builder';
 import type { BazaarStallPlacement } from '../lib/secret-room/secret-bazaar-builder';
@@ -467,7 +474,10 @@ import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dial
 import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
-import { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
+import { entityRef } from '../../../shared/lib/log-line/log-line';
+import { PIT_BOSS_SHOUT_KEY, shoutShake } from '../lib/boss/pit-boss-shout';
+import { ChatBubbleManager, resolveBubbleAnchor } from '../../multiplayer/lib/chat/chat-bubbles';
+import { canvasTextScaleOf, cssPxPerGamePx, screenTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
 import { chatBubbleAnchor, raisedPoint, type OverheadPoint } from '../../multiplayer/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../multiplayer/lib/turn-clock';
 import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
@@ -1242,6 +1252,12 @@ export class DungeonScene extends BaseScene {
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
+    /** The HP bar's, likewise (`arenaCovers`). */
+    private hudTopOpenCover = 0;
+    /** The camera of the mini boss's arena being stood in: how long its shout has to fit, how tall it is, and the zoom's ease. */
+    private arenaView?: { shoutUntil: number; head?: number; ease?: { from: number; to: number; at: number } };
+    /** The Pit boss whose shout is up, for the bubble that follows it. */
+    private shouter?: { key: string; sprite: () => Phaser.GameObjects.Sprite | null };
     private bossArena?: BossArena;
     private bossBackdrop?: BossArenaBackdrop;
 
@@ -1582,6 +1598,7 @@ export class DungeonScene extends BaseScene {
                     .catch(scene.crashReports.reportRejection('dungeon/pit-mini-boss'));
             },
             say: (key, params) => store.addMessage(key, params),
+            shout: (species, id) => scene.shoutPitBoss(species, id, () => scene.miniBossSprite()),
         };
     }
 
@@ -1678,6 +1695,7 @@ export class DungeonScene extends BaseScene {
             followLeader: () => scene.followLeader(),
             leaderFollowCenter: (zoom, bounds) => scene.leaderFollowCenter(zoom, bounds),
             initTurnSystem: (x, y, freshEntry) => scene.initTurnSystem(x, y, freshEntry),
+            shoutPitBoss: (species, body) => scene.shoutPitBoss(species, 'boss-lone', () => body?.sprite ?? null),
             advanceFloor: () => scene.advanceFloor(),
             seedFloorSyncEnemies: () => scene.seedFloorSyncEnemies(),
             noteBossTaken: (taken, member) => scene.noteBossTaken(taken, member),
@@ -2345,6 +2363,14 @@ export class DungeonScene extends BaseScene {
         // ghosts. postupdate glue keeps them on the 160ms glide tweens;
         // cleanupTurnSystem destroys them (floor advance AND shutdown).
         const reducedMotion = prefersReducedMotion();
+        // …or a boss of the Pit, shouting (`shoutPitBoss`)
+        const speaker = (key: string) => {
+            if (key === this.shouter?.key) {
+                const body = this.shouter.sprite();
+                return body?.scene ? body : undefined;
+            }
+            return key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
+        };
         this.chatBubbles = new ChatBubbleManager(this, (text, iconKey) =>
             createSpeechBubble(this, text, {
                 // Read at CREATE time, not build time: the dungeon camera is
@@ -2361,14 +2387,14 @@ export class DungeonScene extends BaseScene {
                     : {}),
             }),
             key => {
-                const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
+                const sprite = speaker(key);
                 return sprite?.visible ? overheadStackFor(sprite) : null;
             },
         );
         // Just over the speaker's own drawn head (bubble-anchor.ts), which
         // also keeps it still when Idle's taller frame swaps in for Walk's.
         const bubbleAnchor = (key: string): OverheadPoint | null => {
-            const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
+            const sprite = speaker(key);
             return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
         // Emotes (doc 23 §11.3) ride the same speakers and the same bubbles.
@@ -4843,6 +4869,8 @@ export class DungeonScene extends BaseScene {
             this.pitMiniBoss ??= new PitMiniBoss(DungeonScene.pitMiniBossHost(this));
             await this.pitMiniBoss.arm(enemyPool.map(entry => entry.name), continuesFloor);
             if (superseded()) return;
+            // Framed for its shout before the curtain lifts, by the stairs only
+            if (!continuesFloor) this.arenaView = { shoutUntil: !freshEntry && this.pitMiniBoss.body() ? Infinity : 0 };
         }
 
         // Z-targeting: enemies the player can currently see. The rule itself
@@ -5740,6 +5768,9 @@ export class DungeonScene extends BaseScene {
         // either gameplay or a boss cinematic can run behind the curtain.
         if (!await this.revealFloor()) return; // scene shutdown cancelled the entry
         if (superseded()) return;
+        // A party that came by the stairs; one that resumes or joins the
+        // floor has been told already.
+        if (!freshEntry && !continuesFloor && this.onMiniBossFloor()) this.pitMiniBoss?.greet();
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
@@ -6798,8 +6829,11 @@ export class DungeonScene extends BaseScene {
      */
     private boundedRoom(): WorldRect | null {
         const arena = this.miniArena();
-        // The follow's offset is half of what the bar covers
-        if (arena) return arenaCameraRect(arena, -2 * hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, this.cameras.main.zoom));
+        if (arena) {
+            const { height, zoom } = this.cameras.main;
+            const leader = this.player?.sprite?.y ?? 0;
+            return arenaCameraRect(arena, this.arenaOverhead(arena, zoom), height / zoom, this.arenaCovers(), leader + DungeonConfig.TILE.TILE_SIZE / 2);
+        }
         const room = this.secretRoom;
         if (room) {
             const side = DungeonConfig.TILE.TILE_SIZE;
@@ -6812,13 +6846,83 @@ export class DungeonScene extends BaseScene {
     /**
      * The zoom a camera without the Specs rests at: `dungeonZoom.base`, or on
      * a painted boss arena the zoom at which the view fits inside the
-     * painting (`arenaFillZoom`), so a wide game shows no padding.
+     * painting (`arenaFillZoom`), so a wide game shows no padding, or in a
+     * mini boss's the one that shows it all between the bars (`arenaZoom`).
      */
     private dungeonRestZoom(): number {
+        const arena = this.miniArena();
+        if (arena) return this.arenaRestZoom(arena);
         const painted = this.bossBackdrop?.paintedRect();
         if (!painted || this.secretRoom) return BALANCE.dungeonZoom.base;
         const camera = this.cameras.main;
         return arenaFillZoom(painted, { width: camera.width, height: camera.height });
+    }
+
+    /** A mini boss's arena at rest: `arenaZoom` with its shout up, then without, eased between the two. */
+    private arenaRestZoom(arena: PitMiniArena): number {
+        const now = this.time?.now ?? 0;
+        const target = arenaZoom(arena, zoom => this.arenaOverhead(arena, zoom), this.cameras.main.height, this.arenaCovers());
+        const view = (this.arenaView ??= { shoutUntil: 0 });
+        const eased = (): number => {
+            const { ease } = view;
+            if (!ease) return target;
+            const share = Math.min(1, (now - ease.at) / BALANCE.pitArenaCamera.zoomEaseMs);
+            return ease.from + (ease.to - ease.from) * share * (2 - share);
+        };
+        if (!view.ease || view.shoutUntil === Infinity || prefersReducedMotion()) view.ease = { from: target, to: target, at: now };
+        else if (view.ease.to !== target) view.ease = { from: eased(), to: target, at: now };
+        return eased();
+    }
+
+    /** What stands over the mini boss at `zoom`: its body, its name, and its shout while that is due or up. */
+    private arenaOverhead(arena: PitMiniArena, zoom: number): ArenaOverhead {
+        const size = DungeonConfig.TILE.TILE_SIZE;
+        const sprite = this.miniBossSprite();
+        const top = sprite ? resolveBubbleAnchor(() => chatBubbleAnchor(sprite))?.y : undefined;
+        const post = this.arenaView?.head;
+        // Measured once, on its post: it leaves it for the fight
+        const head = post ?? Math.max(0, arena.boss.y * size - (top ?? arena.boss.y * size));
+        if (post === undefined && top !== undefined && this.arenaView) this.arenaView.head = head;
+        const line = (worldPx: number) => screenTextSize({
+            requestedWorldPx: worldPx,
+            cssPxPerWorldPx: (cssPxPerGamePx(this.game) ?? 0) * zoom || null,
+            textScale: canvasTextScaleOf(this.game),
+        }).sizeWorldPx;
+        const gap = BALANCE.overheadStackGapPx;
+        const shouting = (this.arenaView?.shoutUntil ?? 0) > (this.time?.now ?? 0);
+        // A name is its glyph box and outline; a bubble its line, padding and tail
+        return { head, labels: line(BALANCE.speciesNameplateWorldPx) * 1.35 + gap + (shouting ? line(8) * 1.9 + gap : 0) };
+    }
+
+    /** The HUD's two bars over a mini boss's arena, as shares of the view: the open ones while a scene folds them. */
+    private arenaCovers(): ArenaCovers {
+        const bar = this.hudBarFramingCover();
+        if (!this.dungeonTurnStore.cutsceneActive()) this.hudTopOpenCover = this.dungeonTurnStore.hudTopCover?.() ?? 0;
+        return { top: this.hudTopOpenCover, bar };
+    }
+
+    /** The mini boss's sprite while it stands. */
+    private miniBossSprite(): Phaser.GameObjects.Sprite | null {
+        const body = this.pitMiniBoss?.body();
+        return body instanceof EnemyEntity ? body.drawnSprite() : null;
+    }
+
+    /**
+     * A boss of the Pit says the bosses' line (`pit-boss-shout.ts`), in the log
+     * and over its head. It holds up nothing: the bubble goes by itself.
+     */
+    private shoutPitBoss(species: string, key: string, sprite: () => Phaser.GameObjects.Sprite | null): void {
+        if (!BALANCE.pitMiniBoss.enabled || !this.run.isPit()) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.boss.shout', { name: entityRef('foe', species), line: logLine(PIT_BOSS_SHOUT_KEY) });
+        const since = this.time.now;
+        const { holdMs } = BALANCE.pitBossShout;
+        if (this.arenaView) this.arenaView.shoutUntil = since + holdMs;
+        if (!sprite()) return;
+        this.shouter = { key, sprite };
+        this.chatBubbles?.show(key, this.promptText(PIT_BOSS_SHOUT_KEY, {}), {
+            lifetimeMs: holdMs,
+            ...(prefersReducedMotion() ? {} : { offset: () => shoutShake(this.time.now - since) }),
+        });
     }
 
     /**
@@ -9890,6 +9994,7 @@ export class DungeonScene extends BaseScene {
             pools: getSecondaryTerrainDensity(this.run.dl()) > 0,
         });
         this.secretRoom = room;
+        this.arenaView = undefined;
         this.layHandBuiltRoom(mapName, floorNumber, room);
         await this.dressHandBuiltRoom(mapName);
     }
@@ -16613,7 +16718,10 @@ export class DungeonScene extends BaseScene {
             );
             return new Map([...assignments, ...spectators]);
         }
-        return assignSpawnTiles(ids, { x, y }, this.ringWalkable());
+        // A mini boss's arena: nobody starts between the party and the boss
+        const ground = this.ringWalkable();
+        const entrance = this.miniArena()?.spawn.y ?? 0;
+        return assignSpawnTiles(ids, { x, y }, (tx, ty) => ty >= entrance && ground(tx, ty));
     }
 
     /**

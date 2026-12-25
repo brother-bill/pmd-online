@@ -7563,7 +7563,8 @@
                     "title": "¡{{species}} quiere unirse a vuestro equipo!",
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
-                }
+                },
+                "pit-shout": "¡NO PASARÁS!"
             },
             "request-leave": {
                 "title": "¿Salir de la mazmorra?",
@@ -20793,7 +20794,8 @@
                         "3": "{{name}}: ¡Kekeke! Apuntad ese, ha sido precioso.",
                         "4": "{{name}}: ¡Las peleas limpias son para equipos sin nada que robar!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",

@@ -4,6 +4,7 @@ import { mixSeed } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { WorldRect } from '../../../../shared/lib/rendering/room-camera-bounds';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import type { SecretRoom } from '../secret-room/secret-room-builder';
 
 /**
@@ -25,25 +26,71 @@ import type { SecretRoom } from '../secret-room/secret-room-builder';
 export interface PitMiniArena extends SecretRoom {
     /** Where the mini boss stands: before the stairs, one tile off them. */
     boss: GridPosition;
-    /** The room and the row of wall over it, world px: what the camera keeps in view (`arenaCameraRect`). */
-    frame: WorldRect;
+}
+
+const TILE = DungeonConfig.TILE.TILE_SIZE;
+
+/** What covers the view in an arena, as shares of its height: the HP bar over it and the HUD's bar under it. */
+export interface ArenaCovers {
+    top: number;
+    bar: number;
+}
+
+/** What stands over the mini boss's tile, in world px: how far its body rises, and the height of the lines over that. */
+export interface ArenaOverhead {
+    head: number;
+    labels: number;
+}
+
+/** The top of what must show, world px: the stairs, or whatever stands higher over the boss. */
+function sceneTop({ stairs, boss }: Pick<PitMiniArena, 'stairs' | 'boss'>, { head, labels }: ArenaOverhead): number {
+    return Math.min(stairs.y * TILE, boss.y * TILE - head - labels);
 }
 
 /**
- * What the camera is bounded to in an arena: its frame, and below it as much
- * again as the HUD's bottom bar covers (`barHeight`, world px). So the boss is
- * in sight from the entrance and the room's last row still clears the bar,
- * which hides a third of the picture on an upright phone.
+ * What the camera is bounded to in an arena, world px: from the stairs, or the
+ * lines over the mini boss, down to the row the party comes in on, and past
+ * both ends as much as the HUD's two bars hide. A leader who steps back from
+ * the entrance (`leaderBottom`, the foot of their tile) takes the view along.
  */
-export function arenaCameraRect({ frame }: Pick<PitMiniArena, 'frame'>, barHeight: number): WorldRect {
-    return { ...frame, height: frame.height + Math.max(0, barHeight) };
+export function arenaCameraRect(
+    arena: Pick<PitMiniArena, 'stairs' | 'boss' | 'spawn' | 'width'>,
+    overhead: ArenaOverhead,
+    viewHeight: number,
+    covers: ArenaCovers,
+    leaderBottom: number,
+): WorldRect {
+    const y = sceneTop(arena, overhead) - covers.top * viewHeight;
+    const bottom = Math.max((arena.spawn.y + 1) * TILE, leaderBottom) + covers.bar * viewHeight;
+    return { x: 0, y, width: arena.width * TILE, height: bottom - y };
+}
+
+/**
+ * The zoom at which all of that fits between the two bars: `dungeonZoom.base`
+ * wherever it does, and otherwise the nearest step under it that does.
+ * `overhead` is asked per zoom, because a line keeps its size on the screen.
+ * `viewPx` is the view's height in game px.
+ */
+export function arenaZoom(
+    arena: Pick<PitMiniArena, 'stairs' | 'boss' | 'spawn'>,
+    overhead: (zoom: number) => ArenaOverhead,
+    viewPx: number,
+    covers: ArenaCovers,
+    base: number = BALANCE.dungeonZoom.base,
+    { minZoom, zoomStep } = BALANCE.pitArenaCamera,
+): number {
+    const free = viewPx * (1 - covers.top - covers.bar);
+    for (let zoom = base; zoom > minZoom; zoom -= zoomStep) {
+        if (((arena.spawn.y + 1) * TILE - sceneTop(arena, overhead(zoom))) * zoom <= free) return zoom;
+    }
+    return minZoom;
 }
 
 const ARENA_SALT = 0x3b0a2e4a;
-/** Enough wall round the room that neither an upright phone nor a wide screen sees past it. */
-const WIDTH = 21;
+/** Enough wall round the room that nobody sees past it: an upright phone's view, pulled back, is the widest. */
+const WIDTH = 45;
 const HEIGHT = 27;
-const ROOM = { left: 4, right: 16, top: 10, bottom: 16 } as const;
+const ROOM = { left: 16, right: 28, top: 10, bottom: 16 } as const;
 const MIDDLE = (ROOM.left + ROOM.right) / 2;
 /** Columns either side of the middle that always stay ground: the fight's own width. */
 const CLEAR_COLUMNS = 3;
@@ -101,7 +148,7 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
         if (draw() < ROCK_CHANCE && isGround(ROOM.left, y)) dress(0, y, TerrainType.TERRAIN_WALL);
     }
 
-    const spawn: GridPosition = { x: MIDDLE, y: ROOM.bottom - 1 };
+    const spawn: GridPosition = { x: MIDDLE, y: ROOM.bottom - 2 };
     const stairs: GridPosition = { x: MIDDLE, y: ROOM.top };
     const boss: GridPosition = { x: MIDDLE, y: ROOM.top + 2 };
 
@@ -123,7 +170,5 @@ export function buildPitMiniArena(seed: number, { pools }: { pools: boolean }): 
     const stairsTile = tiles[stairs.x][stairs.y];
     stairsTile.spawn_or_visibility_flags.f_stairs = true;
     stairsTile.terrain_flags.f_stairs = true;
-    const side = DungeonConfig.TILE.TILE_SIZE;
-    const frame: WorldRect = { x: 0, y: (ROOM.top - 1) * side, width: WIDTH * side, height: (ROOM.bottom - ROOM.top + 2) * side };
-    return { tiles, spawn, stairs, boss, frame, width: WIDTH, height: HEIGHT, treasure: null };
+    return { tiles, spawn, stairs, boss, width: WIDTH, height: HEIGHT, treasure: null };
 }
