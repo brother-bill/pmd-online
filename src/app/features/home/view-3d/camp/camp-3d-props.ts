@@ -725,6 +725,7 @@ export class Camp3dProps {
             const feet = field.toWorld(wares.x, wares.y);
             void this.swapIn(WARES_STALL_MODEL, new THREE.Object3D(), model => {
                 model.position.set(feet.x, feet.y, feet.z);
+                model.name = 'camp-3d-wares';
                 this.wares = model;
             });
         }

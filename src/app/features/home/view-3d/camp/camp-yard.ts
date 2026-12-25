@@ -198,6 +198,15 @@ const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d
 /** Its own shadows lie on the ground there already. */
 const LEFT_OUT = /shadow|smoke|glow|flame|ember/;
 
+/** The one that can be moved a mesh is part of. */
+function partOf(mesh: THREE.Object3D, root: THREE.Object3D, { house, shop }: { readonly house: THREE.Group; readonly shop: THREE.Group }): THREE.Group | null {
+    for (let at: THREE.Object3D | null = mesh; at && at !== root; at = at.parent) {
+        if (at.name === 'camp-3d-house') return house;
+        if (at.name === 'camp-3d-wares') return shop;
+    }
+    return null;
+}
+
 /**
  * The camp as it stands now, to see round the yard in another picture:
  * copies that share its shapes' numbers and its pictures' files, the yard's
@@ -215,6 +224,8 @@ export function campAround({ scene, field, props }: CampStage): YardScenery | nu
     const materials = new Map<THREE.Material, THREE.Material>();
     const pictures = new Map<THREE.Texture, THREE.Texture>();
     const far: THREE.Object3D[] = [];
+    const movable = { house: new THREE.Group(), shop: new THREE.Group() };
+    group.add(movable.house, movable.shop);
     const shapeOf = (source: THREE.BufferGeometry): THREE.BufferGeometry => {
         let shape = geometries.get(source);
         if (!shape) {
@@ -256,16 +267,18 @@ export function campAround({ scene, field, props }: CampStage): YardScenery | nu
             copy.material = Array.isArray(mesh.material) ? mesh.material.map(paintOf) : paintOf(mesh.material);
             copy.matrixAutoUpdate = false;
             copy.matrix.copy(mesh.matrixWorld);
-            group.add(copy);
+            (partOf(mesh, root, movable) ?? group).add(copy);
             if (root.name !== 'camp-3d-ground') far.push(copy);
         });
     }
     return {
         group,
         far,
+        movable,
+        cell: meter,
         dispose: () => {
             group.removeFromParent();
-            for (const child of group.children) if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose();
+            group.traverse(child => { if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose(); });
             for (const each of [...geometries.values(), ...materials.values(), ...pictures.values()]) each.dispose();
         },
     };

@@ -89,12 +89,13 @@ import {
     starterGardenPlacements,
     yardOrigin,
 } from './base-ground';
+import { campSpotsCheck, houseScaleOn, type CampSpotsCheck, type StandingSpots } from './camp-spots-check';
 import { campDoor, campExitFacts, campPlotFacts, campStations, yardCampFacts } from './yard-camp-view';
 import type { CampHouse } from './yard-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { PlacedArtLoader } from './placed-art';
 import { drawPlacedItem } from './placed-props';
-import { fitHouseModel, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
+import { doorstep, houseColliderBoxes, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
@@ -116,9 +117,11 @@ import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
+import { PackHomeService } from '../services/pack-home.service';
 import { YardPiecesService } from '../services/yard-pieces.service';
+import { readSpots, type CellsAway } from '../lib/camp-spots';
 import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
-import type { YardPiece, YardPlot } from '../view-3d/rooms/pack-yard-plot';
+import type { YardBox, YardMoves, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { furnitureConverts, packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
@@ -573,6 +576,7 @@ export class PlotScene extends DistrictScene {
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly yardPieces = inject(YardPiecesService);
+    private readonly packHomes = inject(PackHomeService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
@@ -617,6 +621,14 @@ export class PlotScene extends DistrictScene {
      * is the point of authoring the points onto the maps.
      */
     private anchors: Partial<Record<PlotAnchorKey, MapPoint>> = {};
+    /** The map's own `house` point, the middle of the yard: `anchors.door` is where the house stands. */
+    private homePoint: MapPoint | undefined;
+    /** Where the house and the shop stand on this staging. */
+    private spots: StandingSpots | null = null;
+    /** What says where they should stand may have changed since. */
+    private spotsUnchecked = false;
+    private spotsWatcher?: EffectRef;
+    private spotsCheck?: { readonly key: string; readonly check: CampSpotsCheck };
     /** Which camp this visit is standing on — the descriptor's own row. */
     private terrain: TerrainDef = terrainFor(DEFAULT_TERRAIN);
     /** The structure on the plot this visit (tier 0 is always a tent). */
@@ -1167,6 +1179,9 @@ export class PlotScene extends DistrictScene {
         if (this.cache.json.get('particle_manifest')) this.particles.initFromCache(this);
         this.restaging = false;
         this.anchors = {};
+        this.homePoint = undefined;
+        this.spots = null;
+        this.spotsUnchecked = false;
         this.structure = undefined;
         this.structureSprite = undefined;
         // The door and flicker belong to this staging; the last one's swing
@@ -1221,7 +1236,7 @@ export class PlotScene extends DistrictScene {
         this.anchors = {};
         for (const station of map.stations) {
             const point = { x: station.x, y: station.y };
-            if (station.name === 'house') this.anchors.door = point;
+            if (station.name === 'house') this.anchors.door = this.homePoint = point;
             else if (station.name === 'sign') this.anchors.sign = point;
             else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
         }
@@ -1239,10 +1254,15 @@ export class PlotScene extends DistrictScene {
             );
         }
         // The yard follows the door, and the door is on the map.
-        this.yardOrigin = yardOrigin(this.doorPoint(), this.editor.tier(), this.yardSize());
+        this.yardOrigin = yardOrigin(this.yardMiddle(), this.editor.tier(), this.yardSize());
     }
 
-    /** Where the structure stands. The map's `house` point, or the spawn. */
+    /** The middle of the yard: where the camp itself puts the house. */
+    private yardMiddle(): MapPoint {
+        return this.homePoint ?? this.spawnPoint;
+    }
+
+    /** Where the structure stands: where its owner moved it, the map's `house` point, or the spawn. */
     private doorPoint(): MapPoint {
         return this.anchors.door ?? this.spawnPoint;
     }
@@ -1295,6 +1315,8 @@ export class PlotScene extends DistrictScene {
         // now, because the tier it reads decides how big the yard is and
         // therefore where its grid sits on the camp.
         await this.editor.loadForView();
+        if (!this.stillStaging(stage)) return;
+        await this.standSpots();
         if (!this.stillStaging(stage)) return;
         this.refreshYardGeometry();
 
@@ -1655,6 +1677,7 @@ export class PlotScene extends DistrictScene {
             if (!this.stillStaging(stage)) return;
             this.watchYard();
             this.watchYardPieces();
+            this.watchSpots();
             // The yard's Decorate, now that the walker is the player's.
             this.watchYardDoor();
             // The camp's 3D view (ticket #3303): on a pilot camp only, and
@@ -1944,14 +1967,7 @@ export class PlotScene extends DistrictScene {
     private async decorateGarden(): Promise<void> {
         if (!this.player?.sprite) return;
         // Where the player is, so the editor's close puts them back here.
-        const sprite = this.player.sprite;
-        const back: YardSpot = {
-            x: sprite.x,
-            y: sprite.y,
-            facing: this.player.direction,
-            heading: this.player.heading,
-            camera: this.camp3dWalk.framing(),
-        };
+        const back = this.walkerSpot(this.player.sprite);
         await this.enterInterior({ decorate: back });
         // Called off and still here: the yard's door stands again.
         if (this.scene.isActive() && !this.departing) this.publishYardDoor();
@@ -2320,7 +2336,7 @@ export class PlotScene extends DistrictScene {
             .setOrigin(houseDoorX(house) / house.art.w, 1)
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
-            .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+            .setDepth(this.structureDepth());
         // The controller puts it on the staged pose (open, just back from the
         // room) BEFORE it is lit, so the lighting pairs that frame's night twin.
         if (visual) this.houseVisuals?.attach(this.structureSprite, visual);
@@ -2402,7 +2418,7 @@ export class PlotScene extends DistrictScene {
     private refreshYardGeometry(): void {
         const tier = this.visits.snapshot()?.tier ?? this.editor.tier();
         const door = this.doorPoint();
-        this.yardOrigin = yardOrigin(door, tier, this.yardSize());
+        this.yardOrigin = yardOrigin(this.yardMiddle(), tier, this.yardSize());
         const house = this.viewStructure();
         this.structure = house;
         // The walker's depth scale moved with the origin; the stall's follows.
@@ -2412,14 +2428,18 @@ export class PlotScene extends DistrictScene {
         // `blockedGround` describes — but a visitor never places, so the
         // editor is not told about it (MP-1: render, never write).
         if (this.visits.readOnly()) return;
+        this.editor.setBlockedGround(this.blockedGround(door, house, this.anchors.wares));
+    }
+
+    /** The yard's cells nothing may be put on, with the house and Sudowoodo's stall standing there. */
+    private blockedGround(door: MapPoint, house: HouseDef | null, stall: MapPoint | null | undefined): Set<string> {
         const blocked = blockedYardCells({
             size: this.yardSize(),
             origin: this.yardOrigin,
             door,
             house,
-            // Sudowoodo's stall is solid ground too: on the one camp whose
-            // bigger yards reach it (Spring), its cells are never the owner's.
-            colliders: this.campColliders(),
+            // Sudowoodo's stall is solid ground too, wherever the yard reaches it.
+            colliders: stall ? [...this.map.colliders, waresStallCollider(stall)] : this.map.colliders,
             mapWidthPx: this.map.widthPx,
             mapHeightPx: this.map.heightPx,
             // A yard bigger than this camp holds builds only inside its limit (#6142).
@@ -2427,7 +2447,87 @@ export class PlotScene extends DistrictScene {
         });
         // The camp's own campfire's cells are never the owner's to build on.
         for (const cell of footprintYardCells(this.campDressing())) blocked.add(cell);
-        this.editor.setBlockedGround(blocked);
+        return blocked;
+    }
+
+    /** The house's depth among the yard's rows: by the row its feet are on. */
+    private structureDepth(): number {
+        return yardStructureDepth(yardDoorCell(this.yardSize()).y + (this.spots?.house.y ?? 0));
+    }
+
+    // ─── where the house and Sudowoodo's shop stand (owner 2026-12-25) ───
+
+    /**
+     * Stand the two where whoever's camp this is has them, before anything
+     * is drawn or walked here. A save that cannot be read leaves them where
+     * the camp puts them.
+     */
+    private async standSpots(): Promise<void> {
+        if (yardPiecesOn() && !this.visits.readOnly()) await this.packHomes.load().catch(this.crashReports.reportRejection('PlotScene.standSpots'));
+        if (!this.scene.isActive()) return;
+        this.spots = this.wantedSpots();
+        if (!this.spots) return;
+        this.anchors.door = { ...this.spots.door };
+        if (this.anchors.wares && this.spots.shop) this.anchors.wares = { ...this.spots.shop };
+    }
+
+    /** Where they are to stand now, only where nobody is locked in or out by it (`camp-spots-check.ts`); null without a camp's map. */
+    private wantedSpots(): StandingSpots | null {
+        const check = this.checkOfSpots();
+        if (!check) return null;
+        // The camp in 2D is the default one, nothing of it moved.
+        if (!yardPiecesOn() || this.view2d.camp()) return check.stand(null);
+        if (!this.visits.readOnly()) return check.stand(this.packHomes.home().spots);
+        const spots = this.visits.snapshot()?.spots;
+        return check.stand(spots && { camp: this.viewTerrain().id, ...spots });
+    }
+
+    private checkOfSpots(): CampSpotsCheck | null {
+        const terrain = this.viewTerrain();
+        const map = this.roomScene ? this.cachedCampMap() : this.map;
+        const home = map && (this.roomScene ? campDoor(map) : this.homePoint);
+        if (!map || !home) return null;
+        const drawn = this.viewStructure();
+        const { house, id } = this.houseOf(drawn);
+        const stands = this.sheetLoader.exists('objects', drawn.sheet);
+        const key = `${terrain.id}|${drawn.id}|${id}|${stands}`;
+        if (this.spotsCheck?.key !== key) this.spotsCheck = { key, check: campSpotsCheck(terrain, map, home, stands ? house : null) };
+        return this.spotsCheck.check;
+    }
+
+    /** They stand somewhere else now: moved in the yard's editor, by the host of a visit, or by a bigger house. */
+    private watchSpots(): void {
+        this.spotsWatcher?.destroy();
+        this.spotsWatcher = this.sceneEffect(() => {
+            this.packHomes.home();
+            this.visits.snapshot();
+            this.editor.tier();
+            this.terrains.house();
+            this.terrains.heroTheme();
+            this.view2d.camp();
+            this.spotsUnchecked = true;
+        });
+        this.onFrame('update', () => {
+            if (this.spotsUnchecked) this.followSpots();
+        });
+    }
+
+    /** The scene is staged anew round them, with the walker where they were, once nothing else has the player. */
+    private followSpots(): void {
+        if (this.roomScene || !this.stagingSettled || this.restaging || this.departing || this.handingOff || this.dialogBusy || this.visitBusy || this.interiorOpen) return;
+        if (this.isUiCaptured() || this.dialogService.hasOpenDialogs() || !this.player?.sprite || this.player.inputLocked) return;
+        this.spotsUnchecked = false;
+        const now = this.wantedSpots();
+        if (!now || !this.spots || (now.door.x === this.spots.door.x && now.door.y === this.spots.door.y && now.stall.x === this.spots.stall.x && now.stall.y === this.spots.stall.y)) return;
+        const back = this.walkerSpot(this.player.sprite);
+        this.restaging = true;
+        this.destroyGhosts();
+        void this.camp3dWalk.leavePlot();
+        this.restartVisit({ from: 'room', back });
+    }
+
+    private walkerSpot({ x, y }: { readonly x: number; readonly y: number }): YardSpot {
+        return { x, y, facing: this.player.direction, heading: this.player.heading, camera: this.camp3dWalk.framing() };
     }
 
     /**
@@ -3184,7 +3284,7 @@ export class PlotScene extends DistrictScene {
                     this.yardSet = undefined;
                 }
                 if (changed) void this.createStructure().catch(this.crashReports.reportRejection('PlotScene.createStructure'));
-                else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+                else this.structureSprite?.setDepth(this.structureDepth());
                 void this.refreshYard().catch(this.crashReports.reportRejection('PlotScene.refreshYard'));
                 this.refreshPropColliders();
                 // A visit begun or ended on this same ground: a guest has no
@@ -3294,32 +3394,21 @@ export class PlotScene extends DistrictScene {
      * once per camp, structure and door: it reads the map, never the yard.
      */
     private fittedHouse(drawn: HouseDef): { readonly house: PlotHouse; readonly scale: number } {
-        const intended = this.standingStructure();
-        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()), ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
-        const door = this.doorPoint();
-        const key = `${this.terrain.id}|${drawn.id}|${id}|${door.x},${door.y}`;
+        const { house, id } = this.houseOf(drawn);
+        const home = this.yardMiddle();
+        const key = `${this.terrain.id}|${drawn.id}|${id}|${home.x},${home.y}`;
         if (this.houseFit?.key === key) return this.houseFit;
-        const house: PlotHouse = { ...drawn, model: houseModelFootprintPx(id) };
         // Fitted on the camp's own map only: a room scene's map is the room.
-        // The camp's stall counts whether or not it stands on this staging
-        // (a visit shows none), so the house stands at one size on the camp.
-        const stall = waresStallFor(this.terrain.id);
-        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? fitHouseModel({
-            door,
-            house,
-            map: { colliders: stall ? [...this.map.colliders, waresStallCollider(stall)] : this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
-            spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
-            // The map's own walk-ups: a ground pickup comes and goes, the house's size does not.
-            stations: [
-                ...Object.entries(this.anchors)
-                    .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && entry[0] !== 'wares' && !!entry[1] && pickupNodeOf(entry[0]) === null)
-                    .map(([, point]) => point),
-                ...(stall ? [stall] : []),
-            ],
-            exit: this.exitRects.get('hub'),
-        }) : 1;
+        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? houseScaleOn(this.terrain, this.map, home, house) : 1;
         this.houseFit = { key, house: scaleHouseModel(house, scale), scale };
         return this.houseFit;
+    }
+
+    /** A structure with the ground its 3D model stands on, at the model's full size. */
+    private houseOf(drawn: HouseDef): { readonly house: PlotHouse; readonly id: string } {
+        const intended = this.standingStructure();
+        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()), ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        return { house: { ...drawn, model: houseModelFootprintPx(id) }, id };
     }
 
     /** `fittedHouse`'s last answer and what it was for. */
@@ -4733,9 +4822,53 @@ export class PlotScene extends DistrictScene {
         const { w, h: d } = this.yardSize();
         // A path or a rug is stood on; the rest of the old pieces, and every bed, keep their ground.
         const solid = room.placed.filter(item => !liesFlat(item.furnitureId));
-        // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
-        const { x, y } = yardDoorCell(this.yardSize());
-        return { w, d, taken: takenGround([...this.editor.blockedGround(), ...footprintYardCells(solid), cellKey(x, y), cellKey(x, y + 1)], { w, d }), around };
+        const old = footprintYardCells(solid);
+        const moves = this.yardMoves(old);
+        const ground = (): YardBox[] => {
+            const { house, stall } = this.wantedSpots() ?? { house: { x: 0, y: 0 }, stall: { x: 0, y: 0 } };
+            const cells = this.blockedGround(this.awayFrom(this.yardMiddle(), house), this.viewStructure(), this.stallAt(stall));
+            // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
+            const { x, y } = yardDoorCell(this.yardSize());
+            return takenGround([...cells, ...old, cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d });
+        };
+        return { w, d, get taken() { return ground(); }, around, ...(moves && { moves }) };
+    }
+
+    private awayFrom(point: MapPoint, cells: CellsAway): MapPoint {
+        return { x: point.x + cells.x * CELL_PX, y: point.y + cells.y * CELL_PX };
+    }
+
+    private stallAt(cells: CellsAway): MapPoint | null {
+        const stall = waresStallFor(this.terrain.id);
+        return stall ? this.awayFrom(stall, cells) : null;
+    }
+
+    /** What the yard's editor moves the house and the shop with; `old` are the cells of what else stands there. */
+    private yardMoves(old: ReadonlySet<string>): YardMoves | null {
+        const { spots } = this;
+        const check = this.checkOfSpots();
+        if (!spots || !check) return null;
+        const drawn = { house: spots.house, shop: spots.stall };
+        const { w, h } = this.yardSize();
+        const inYard = ({ x, y, w: wide, h: deep }: MapRect): YardBox => {
+            const [minX, minZ] = [(x - this.yardOrigin.x) / CELL_PX - w / 2, (y - this.yardOrigin.y) / CELL_PX - h / 2];
+            return { minX, minZ, maxX: minX + wide / CELL_PX, maxZ: minZ + deep / CELL_PX };
+        };
+        const needs = ({ house, shop }: YardSpots): YardBox[] => {
+            const door = this.awayFrom(this.yardMiddle(), house);
+            const stall = this.stallAt(shop);
+            return [...houseColliderBoxes(door, this.fittedHouse(this.viewStructure()).house), doorstep(door), ...(stall ? [waresStallCollider(stall)] : [])].map(inYard);
+        };
+        return {
+            drawn,
+            now: () => {
+                const now = this.wantedSpots();
+                return now ? { house: now.house, shop: now.stall } : drawn;
+            },
+            needs,
+            trouble: at => check.trouble(at.house, at.shop) ?? ([...coveredCells(needs(at), this.yardSize())].some(cell => old.has(cell)) ? 'blocked' : null),
+            keep: ({ house, shop }) => this.packHomes.keepSpots(readSpots({ camp: this.terrain.id, house, shop })),
+        };
     }
 
     /** The home of the packs' furniture, over the camp; what it is left for is done out here. */
@@ -6108,7 +6241,7 @@ export class PlotScene extends DistrictScene {
         const map = this.cachedCampMap();
         const door = map ? campDoor(map) : undefined;
         if (!door) return undefined;
-        return { descriptor, door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
+        return { descriptor, door: this.wantedSpots()?.door ?? door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
     }
 
     /** The camp on screen's map as the tilemap cache holds it, read; undefined while it is not cached. */
@@ -6134,6 +6267,7 @@ export class PlotScene extends DistrictScene {
             tier: this.editor.tier(),
             yard: this.yardRoom() ?? null,
             house: this.campHouse(),
+            spots: this.wantedSpots() ?? undefined,
         });
     }
 
@@ -6985,6 +7119,7 @@ export class PlotScene extends DistrictScene {
                 h: this.map.heightPx,
             },
             door: this.doorPoint(),
+            ...(this.spots && (this.spots.house.x || this.spots.house.y) ? { home: this.yardMiddle() } : {}),
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
             stations: campStations(this.terrain, this.map),
@@ -7191,6 +7326,8 @@ export class PlotScene extends DistrictScene {
             this.yardDoorWatcher = undefined;
             this.yardPiecesWatcher?.destroy();
             this.yardPiecesWatcher = undefined;
+            this.spotsWatcher?.destroy();
+            this.spotsWatcher = undefined;
             this.roomWatcher?.destroy();
             this.roomWatcher = undefined;
             // Only this scene's own door: Phaser may shut it down after the

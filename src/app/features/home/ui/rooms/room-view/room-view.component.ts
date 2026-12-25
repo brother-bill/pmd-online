@@ -29,6 +29,8 @@ import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
 import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
+import type { CampMovable } from '../../../lib/camp-spots';
+import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
 import type { PieceAnchor, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
 import { LightButtonsComponent } from '../light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../view-buttons/view-buttons.component';
@@ -203,6 +205,8 @@ export class RoomViewComponent {
     readonly kept = input.required<PackRoomStageDeps['kept']>();
     readonly decor = output<DecorState>();
     readonly pressed = output<RoomPress>();
+    readonly moving = output<MoveState>();
+    readonly movable = output<CampMovable>();
     /** Which room of a home the Pokémon is in now. */
     readonly entered = output<number | null>();
 
@@ -350,6 +354,8 @@ export class RoomViewComponent {
             onHint: action => this.hint.set(action),
             onNear: action => this.near.set(action),
             onDecor: state => this.decor.emit(state),
+            onMove: state => this.moving.emit(state),
+            onMovable: which => this.movable.emit(which),
             onAnchor: anchor => this.floatOver(anchor),
             onSpot: (spot, at, menu) => {
                 const rect = host.getBoundingClientRect();

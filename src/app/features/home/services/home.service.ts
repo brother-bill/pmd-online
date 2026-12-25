@@ -222,7 +222,7 @@ export class HomeService {
 
         const rank = rankForRp(profile.rankPoints);
         // Fetched here: this service is part of start-up, and the rooms' planner is not.
-        const packs = packsOn() && (await import('../view-3d/rooms/pack-home-visit')).savedHomeForVisitors(home.placed, BALANCE.packHomeRoomsByTier[tier]);
+        const packs = packsOn() && (await import('../view-3d/rooms/pack-home-visit')).savedHomeForVisitors(home.placed, BALANCE.packHomeRoomsByTier[tier], sanitizeBaseTerrain(home.terrain));
         const draft: HomeSnapshot = {
             tier,
             // The ground and the structure ride the snapshot (doc 33 §3, W5a):
@@ -248,6 +248,7 @@ export class HomeService {
             updatedAt: home.updatedAt ?? '',
             ...(packs && packs.pack && { pack: packs.pack }),
             ...(packs && packs.yard && yardPiecesOn() && { yard: packs.yard }),
+            ...(packs && packs.spots && yardPiecesOn() && { spots: packs.spots }),
         };
         // Through the same gate a peer's payload goes through: one shape
         // check, one set of caps, and the send path stays a plain JSON write.

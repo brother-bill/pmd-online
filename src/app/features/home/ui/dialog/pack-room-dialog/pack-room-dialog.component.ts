@@ -46,7 +46,9 @@ import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { NATURE_FILE, YARD_ID, natureOf, yardSet } from '../../../view-3d/rooms/pack-yard';
-import type { YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
+import type { CampMovable } from '../../../lib/camp-spots';
+import { NOT_MOVING, type MoveState, type YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
+import { YardMovesComponent, type MoveAct } from '../../rooms/yard-moves/yard-moves.component';
 import { countWares, lookWare, mostPieces, startPlan } from '../../../view-3d/rooms/pack-home';
 import { packSetEffect, packSets, setsIn, type PackSet } from '../../../view-3d/rooms/pack-sets';
 import type { RoomEffect } from '../../../view-3d/rooms/pack-set-effect';
@@ -181,6 +183,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         LibToolTipDirective,
         PanelSectionComponent, PanelSplitComponent, RoomControlsComponent,
         PieceCardComponent,
+        YardMovesComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         PmdTabStripComponent,
@@ -221,12 +224,14 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                     <div splitStage class="middle">
                         <app-room-view
                             [name]="label(selected())"
-                            [keysLabel]="t(decor().chosen ? 'packRooms.decor.hand' : 'packRooms.walk')"
-                            [keysText]="t(decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
+                            [keysLabel]="t(moving().which ? 'packRooms.yard.move.down' : decor().chosen ? 'packRooms.decor.hand' : 'packRooms.walk')"
+                            [keysText]="t(moving().which ? 'packRooms.yard.move.keys' : decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
                             [kept]="kept"
                             [bare]="compact() && decorating()"
                             [quiet]="compact() && decorating() && learned()"
                             (decor)="onDecor($event)"
+                            (moving)="onMoving($event)"
+                            (movable)="takeUp($event)"
                             (pressed)="onPress($event)">
                             @if (decor().chosen && !compact()) {
                                 <div roomViewFloat class="float" [class.held]="decor().following" data-testid="pack-room-float">
@@ -354,6 +359,11 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 }
                                 @case ('garden') {
                                     <div class="list" appPmdDialogScroll>
+                                        @if (stay?.yard?.moves) {
+                                            <app-panel-section icon="kind" [label]="t('packRooms.yard.move.title')">
+                                                <app-yard-moves [state]="moving()" (picked)="takeUp($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onMoveAct($event)" />
+                                            </app-panel-section>
+                                        }
                                         <p class="note">{{ t('packRooms.yard.gardenInfo') }}</p>
                                         <div class="stay">
                                             <button type="button" libGameBtn variant="secondary" data-stay="garden" (click)="doAct({ key: 'garden' })"><app-room-icon name="kind" />{{ t('packRooms.yard.garden') }}</button>
@@ -936,10 +946,12 @@ export class PackRoomDialogComponent {
 
     /** Escape lets go of the chosen wall first, wherever the focus is, and shuts the dialog only after that. */
     protected escape(event: Event): void {
-        if (!this.spot().wall) return;
+        const moving = this.moving().which;
+        if (!moving && !this.spot().wall) return;
         event.preventDefault();
         event.stopPropagation();
-        this.chooseSpot({ ...this.spot(), wall: null });
+        if (moving) this.onMoveAct('cancel');
+        else this.chooseSpot({ ...this.spot(), wall: null });
     }
 
     protected usePiece(): void {
@@ -1017,6 +1029,32 @@ export class PackRoomDialogComponent {
         if (added === true) this.view()?.focusKeys();
         else if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: pieceName(piece) }));
         else this.trouble.set(this.t('packRooms.decor.notAdded', { name: pieceName(piece) }));
+    }
+
+    /** The house or the shop of the yard in hand. */
+    protected readonly moving = signal<MoveState>(NOT_MOVING);
+
+    protected onMoving(state: MoveState): void {
+        this.moving.set(state);
+    }
+
+    /** Take the house or the shop up. What it stands on is kept at once, so the furniture round it is settled first. */
+    protected async takeUp(which: CampMovable | null): Promise<void> {
+        if (!this.outside()) return;
+        if (which && (!(await this.settled()) || this.destroyed)) return;
+        this.view()?.stage?.takeUp(which);
+        if (!which) return;
+        this.tab.set('garden');
+        this.view()?.focusKeys();
+    }
+
+    protected onMoveAct(act: MoveAct): void {
+        const stage = this.view()?.stage;
+        if (act === 'home') stage?.sendHome();
+        else if (act === 'cancel') stage?.takeUp(null);
+        else stage?.setDown();
+        // Its buttons went with it: the keys go back to the view, not to nothing.
+        if (!this.moving().which) this.view()?.focusKeys();
     }
 
     protected readonly trackKey = computed(() => (this.outside() ? 'packRooms.yard.track' : 'packRooms.wares.trackRoom'));

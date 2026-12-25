@@ -8,8 +8,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 /**
  * A yard bigger than its camp holds, on the plot (#6142).
  *
- * The 19×19 yard is built here (Forest, Snow, Cliff, Canyon and Cave Stop sell it),
- * after a Change of Ground onto the Garden, which holds 15×15. What
+ * The 19×19 yard is built here (Forest, Cliff and Cave Stop sell it),
+ * after a Change of Ground onto the Spring, which holds less. What
  * the scene draws, collides and hands the 3D frame is `yardRoom()`; what it
  * writes back is the save's own room, every piece in it.
  */

@@ -2016,7 +2016,7 @@ function castShadows(props: Camp3dProps): void {
  * else none.
  */
 function campYardSquareOf(facts: PlotFacts): Camp3dPlotRect | null {
-    if (facts.house) return campYardSquare(facts.house.door, facts.terrainId);
+    if (facts.house) return campYardSquare(facts.home ?? facts.house.door, facts.terrainId);
     const { yard, yardOrigin } = facts;
     return yard ? { x: yardOrigin.x, y: yardOrigin.y, w: yard.w * CELL_PX, h: yard.h * CELL_PX } : null;
 }

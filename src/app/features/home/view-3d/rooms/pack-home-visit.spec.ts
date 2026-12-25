@@ -2,7 +2,7 @@ import { HOME_LIMITS, HomePackSchema, HomeYardSchema } from '@singularity/pmd-co
 import { describe, expect, it } from 'vitest';
 
 import { HOME_PLAN_START } from './home-plan';
-import { packForVisitors, visitedHome, visitedYard, yardForVisitors } from './pack-home-visit';
+import { packForVisitors, spotsForVisitors, visitedHome, visitedYard, yardForVisitors } from './pack-home-visit';
 import type { DecorPiece } from './pack-room-decor';
 import { NATURE_FILE } from './pack-yard';
 
@@ -44,6 +44,14 @@ describe('a pack home for visitors', () => {
         const full = yardForVisitors({ pieces: Array.from({ length: 200 }, (_, i) => piece({ id: `R1_Chair_1+${i + 1}` })) })!;
         expect(full.pieces).toHaveLength(HOME_LIMITS.yardPieces);
         expect(visitedYard({ pieces: [yard.pieces[0], yard.pieces[0]] })).toEqual([]);
+    });
+
+    it('tells where the house stands on any camp, and the shop only on the one it was moved on', () => {
+        const [house, shop] = [{ x: 1, y: 2 }, { x: -3, y: 0 }];
+        expect(spotsForVisitors({ camp: 'forest', house, shop }, 'forest')).toEqual({ house, shop });
+        expect(spotsForVisitors({ camp: 'forest', house, shop }, 'cliff')).toEqual({ house });
+        expect(spotsForVisitors({ camp: 'forest', shop }, 'cliff')).toBeNull();
+        expect(spotsForVisitors(undefined, 'cliff')).toBeNull();
     });
 
     it('is refused when its rooms lie over each other or two pieces go by one name', () => {

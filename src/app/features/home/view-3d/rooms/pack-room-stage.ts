@@ -14,6 +14,7 @@ import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../sh
 import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
 import type { Direction8 } from '../../../../shared/types/grid';
+import type { CampMovable } from '../../lib/camp-spots';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { home3dShell } from '../home/home-3d-layout';
 import type { Home3dRoomArt } from '../home/home-3d-room';
@@ -25,6 +26,7 @@ import {
     planOf,
     type FloorPoint,
     type Keeper,
+    type NudgeWay,
     type PackRoomAction,
     type PackRoomDecorAct,
     type PackRoomPart,
@@ -47,7 +49,8 @@ import { RoomGuests } from './pack-room-guests';
 import { PieceInspect, overRoom } from './pack-room-inspect';
 import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
-import type { YardScenery } from './pack-yard-plot';
+import { NOT_MOVING, type MoveState, type YardBox, type YardMoves, type YardScenery } from './pack-yard-plot';
+import { YardMover } from './yard-mover';
 import { PackSet, type PackUse } from './pack-room-set';
 import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
@@ -77,6 +80,10 @@ export interface PackRoomStageDeps {
     /** What the Use key would do, on what the Pokémon is at. */
     readonly onNear?: (action: PackRoomAction | null) => void;
     readonly onDecor: (state: DecorState) => void;
+    /** The house or the shop of the yard is being moved, or neither. */
+    readonly onMove?: (state: MoveState) => void;
+    /** One of the two was pressed: `takeUp` it, or do not. */
+    readonly onMovable?: (which: CampMovable) => void;
     /** Something of the room was pressed: `menu` when what can be done with it was asked for (right button, long press, the menu key). */
     readonly onSpot: (spot: RoomSpot | null, at: { readonly x: number; readonly y: number }, menu: boolean) => void;
     /** Where the chosen piece is in the view, 0 to 1 across and down, or null: its buttons go over it. */
@@ -124,9 +131,14 @@ const IDEA = { share: 0.6, tries: 3, ownFiles: 6 } as const;
 /** As near as a pointer must come to a handle to be on it, CSS px. */
 const REACH = { mouse: 9, touch: 24 } as const;
 /** A stick at full tilt slides the chosen piece, and the view, this many meters a second. */
-const STICK = { piece: 1.4, dead: 0.2 } as const;
+const STICK = { piece: 1.4, house: 4, dead: 0.2 } as const;
 const R3 = 11;
 const TURN_STEP = Math.PI / 6;
+/** How far a piece in the yard may reach over ground the house takes, meters. */
+const TOUCH = 0.1;
+/** Right and toward the camera, as the screen has it. */
+const NUDGES: Readonly<Record<NudgeWay, readonly [number, number]>> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /** Who keeps the shop, and how near a buyer must be to talk to them: Sudowoodo has a counter before him. */
 const KEEPERS: Readonly<Record<Keeper, { readonly body: RoomBody; readonly reach: number; readonly high: number; /** Where their sign hangs, m: clear of the face. */ readonly sign: number }>> = {
     keeper: { body: { species: 'Sudowoodo', variant: {} }, reach: 4, high: 1.9, sign: 2 },
@@ -169,13 +181,15 @@ class LivePackRoomStage implements PackRoomStage {
     private readonly files: PackFiles;
     /** The camp round the yard on show. */
     private around: YardScenery | null = null;
+    /** What moves the house and the shop of the yard on show. */
+    private mover: YardMover | null = null;
     private set: PackSet | null = null;
     private pack: PackPieces | null = null;
     private shown = '';
     private decorating = false;
     private browsing = false;
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
-    private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; moved: boolean; last: { x: number; y: number } } | null = null;
+    private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; /** Where on the ground the house or the shop is held. */ carries: THREE.Vector3 | null; moved: boolean; last: { x: number; y: number } } | null = null;
     private readonly gizmo = new PackRoomGizmo();
     private kit: Promise<HomeKit> | null = null;
     /** The rooms each room was furnished after lately, so the next idea is another; and whether one is being fetched. */
@@ -277,7 +291,7 @@ class LivePackRoomStage implements PackRoomStage {
                 if (!taken) return;
                 event.stopImmediatePropagation();
                 this.press = null;
-                this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, grip: taken.grip, spins: this.browsing, moved: false, last: { x: event.clientX, y: event.clientY } };
+                this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, grip: taken.grip, spins: this.browsing, carries: taken.carries ?? null, moved: false, last: { x: event.clientX, y: event.clientY } };
                 if (this.browsing) this.inspect.hold(true);
                 canvas.setPointerCapture?.(event.pointerId);
                 return;
@@ -437,10 +451,57 @@ class LivePackRoomStage implements PackRoomStage {
         this.built = pieces;
         this.hear(next);
         this.editor.open(pieces);
+        this.standMover(yard?.moves, around);
         this.reset();
         this.scene?.start();
         this.sharing?.room(set.id);
         return { kind: 'shown' };
+    }
+
+    private standMover(moves: YardMoves | undefined, around: YardScenery | null): void {
+        const { movable, cell } = around ?? {};
+        this.mover = moves && movable && cell ? new YardMover(moves, { movable, cell }, {
+            standing: () => this.standingBoxes(),
+            onState: state => this.deps.onMove?.(state),
+            // The ground they take up is asked for again as the yard is built.
+            onKept: () => this.rebuild(this.built),
+        }) : null;
+        if (!this.mover) this.deps.onMove?.(NOT_MOVING);
+    }
+
+    /** What the pieces in the yard stand on; one may touch the house's wall. */
+    private standingBoxes(): YardBox[] {
+        return this.built.flatMap(({ id }) => {
+            const box = this.set?.boxOf(id);
+            return !box || box.isEmpty() ? [] : [{ minX: box.min.x + TOUCH, maxX: box.max.x - TOUCH, minZ: box.min.z + TOUCH, maxZ: box.max.z - TOUCH }];
+        });
+    }
+
+    takeUp(which: CampMovable | null): void {
+        const { mover } = this;
+        if (!mover || (which && !this.decorating)) return;
+        if (which) {
+            this.editor.choose(null);
+            this.stop();
+            this.held.clear();
+        }
+        this.drag = null;
+        mover.choose(which);
+    }
+
+    nudge(way: NudgeWay): void {
+        const { az } = this.orbit.goal;
+        const [across, along] = NUDGES[way];
+        this.mover?.step(across * Math.cos(az) + along * Math.sin(az), -across * Math.sin(az) + along * Math.cos(az));
+    }
+
+    sendHome(): void {
+        this.mover?.home();
+    }
+
+    setDown(): boolean {
+        this.drag = null;
+        return this.mover?.setDown() ?? false;
     }
 
     share(hooks: RoomShareHooks | null): void {
@@ -571,6 +632,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.stop();
         this.getUp();
         if (this.set) this.editor.close();
+        this.mover?.choose(null);
         this.decorating = on;
         this.drag = null;
         this.pointed = null;
@@ -942,6 +1004,7 @@ class LivePackRoomStage implements PackRoomStage {
     async addPiece(file: number, name: string): Promise<boolean | 'indoors'> {
         const { pack, set } = this;
         if (!pack || !set) return false;
+        this.mover?.choose(null);
         if (!pack.has(file, name)) {
             try {
                 pack.addFile(file, await this.files.ofPiece(file, name), name);
@@ -1052,6 +1115,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.sharing = null;
         this.guests.dispose();
         void this.kit?.then(kit => kit.dispose(), () => undefined);
+        this.mover = null;
         this.around?.dispose();
         this.around = null;
         this.files.dispose();
@@ -1182,6 +1246,11 @@ class LivePackRoomStage implements PackRoomStage {
     private onKey(event: KeyboardEvent): 'done' | 'camera' {
         if (event.target !== this.deps.keys || event.isComposing || event.metaKey || event.altKey) return 'done';
         if (event.ctrlKey && !(this.decorating && event.key.toLowerCase() === 'z')) return 'done';
+        if (this.mover?.chosen && this.moveKey(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return 'done';
+        }
         if (this.decorating && this.decorKey(event)) {
             event.preventDefault();
             event.stopPropagation();
@@ -1207,6 +1276,15 @@ class LivePackRoomStage implements PackRoomStage {
         event.preventDefault();
         event.stopPropagation();
         return 'done';
+    }
+
+    /** With the house or the shop in hand the arrows move it; Use sets it down (`use`). */
+    private moveKey(event: KeyboardEvent): boolean {
+        const meaning = keyMeaning(event);
+        if (event.key === 'Escape') this.takeUp(null);
+        else if (meaning && meaning in NUDGES) this.nudge(meaning as NudgeWay);
+        else return false;
+        return true;
     }
 
     /** The keys decorating takes over the walk; the arrows only while a piece is chosen. */
@@ -1269,12 +1347,16 @@ class LivePackRoomStage implements PackRoomStage {
     private readPad(pad: Gamepad | null, dt: number): void {
         const left = padStick(pad, 'left', STICK.dead);
         const tilted = left.x !== 0 || left.y !== 0;
-        const walks = !this.decorating || this.browsing || !this.editor.current;
+        const { mover } = this;
+        const walks = !mover?.chosen && (!this.decorating || this.browsing || !this.editor.current);
         this.stick = walks ? left : { x: 0, y: 0 };
         if (tilted && !walks) {
             const { editor } = this;
-            if (editor.current) {
-                const { az } = this.orbit.goal;
+            const { az } = this.orbit.goal;
+            if (mover?.chosen) {
+                const by = STICK.house * dt;
+                mover.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
+            } else if (editor.current) {
                 const by = STICK.piece * dt * (editor.fine ? 0.25 : 1);
                 this.pointer = null;
                 editor.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, 0, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
@@ -1340,6 +1422,10 @@ class LivePackRoomStage implements PackRoomStage {
     use(): void {
         const { editor, set } = this;
         if (!set) return;
+        if (this.mover?.chosen) {
+            this.setDown();
+            return;
+        }
         // A piece chosen comes first; then what the Pokémon stands at.
         if (this.decorating && !this.browsing && editor.current) {
             if (editor.holding) editor.putDown();
@@ -1378,11 +1464,16 @@ class LivePackRoomStage implements PackRoomStage {
     }
 
     /** Does a pointer going down take hold of the chosen piece, or of a handle on it? */
-    private takesDrag(event: PointerEvent): { readonly grip: HandleGrip | null } | null {
+    private takesDrag(event: PointerEvent): { readonly grip: HandleGrip | null; readonly carries?: THREE.Vector3 } | null {
         if (!this.decorating || this.drag || !this.set) return null;
         if (event.pointerType === 'mouse' && (event.button !== 0 || event.shiftKey)) return null;
         if (!this.aim(event.clientX, event.clientY)) return null;
         if (this.browsing) return this.inspect.isHit(this.ray.ray) ? { grip: null } : null;
+        const { mover } = this;
+        if (mover?.chosen) {
+            const at = mover.hit(this.ray)?.which === mover.chosen ? this.ray.ray.intersectPlane(GROUND, new THREE.Vector3()) : null;
+            return at && { grip: null, carries: at };
+        }
         const handle = this.editor.holding ? null : this.handleAt(event, event.pointerType === 'mouse' ? REACH.mouse : REACH.touch);
         if (handle) {
             const at = this.middle();
@@ -1415,11 +1506,18 @@ class LivePackRoomStage implements PackRoomStage {
             drag.moved = true;
             if (!drag.spins) this.getUp();
             if (drag.grip) editor.hold();
-            else if (!drag.spins) editor.grab(this.ray);
+            else if (!drag.spins && !drag.carries) editor.grab(this.ray);
         }
         if (drag.spins) {
             this.inspect.drag(clientX - drag.last.x, clientY - drag.last.y);
             drag.last = { x: clientX, y: clientY };
+            return;
+        }
+        if (drag.carries) {
+            const to = this.aim(clientX, clientY) ? this.ray.ray.intersectPlane(GROUND, new THREE.Vector3()) : null;
+            if (!to) return;
+            this.mover?.push(to.x - drag.carries.x, to.z - drag.carries.z);
+            drag.carries = to;
             return;
         }
         if (!drag.grip) {
@@ -1442,6 +1540,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.inspect.hold(false);
             return;
         }
+        if (drag.carries) return;
         if (!drag.moved) {
             if (drag.grip && type === 'pointerup') this.tapHandle(drag.grip.handle);
             return;
@@ -1506,8 +1605,14 @@ class LivePackRoomStage implements PackRoomStage {
         if (!set || !this.aim(event.clientX, event.clientY)) return;
         if (this.decorating) {
             this.pointer = null;
+            if (this.mover?.chosen) return;
             const held = this.editor.holding;
             const spot = this.spotAt(event.clientX, event.clientY);
+            const movable = !held && spot?.kind !== 'piece' && this.aim(event.clientX, event.clientY) ? this.mover?.hit(this.ray) : null;
+            if (movable) {
+                this.deps.onMovable?.(movable.which);
+                return;
+            }
             if (spot?.kind === 'keeper') this.editor.choose(null);
             else if (this.aim(event.clientX, event.clientY)) this.editor.press(this.ray);
             if (!held) this.deps.onSpot(spot, { x: event.clientX, y: event.clientY }, false);

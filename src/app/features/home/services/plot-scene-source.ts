@@ -104,6 +104,8 @@ export interface PlotFacts {
         readonly h: number;
     };
     readonly yardOrigin: PlotPoint;
+    /** Where the camp itself puts the house, the middle of its yard; absent, where the house stands. */
+    readonly home?: PlotPoint;
     readonly yard: RoomLayout | null;
     readonly house: Home3dYardHouse | null;
     readonly sign: PlotPoint | null;

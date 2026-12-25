@@ -139,4 +139,21 @@ describe('the camp round the yard while it is furnished', () => {
         expect(freed).not.toHaveBeenCalled();
         expect(scene.children).toEqual([props, sky]);
     });
+
+    it('has the house and the shop in groups of their own, so that they can be moved', () => {
+        const { scene, stage } = camp();
+        const props = new THREE.Group();
+        props.name = 'camp-3d-props';
+        const part = (name: string): THREE.Group => {
+            const model = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()));
+            model.name = name;
+            return model;
+        };
+        props.add(part('camp-3d-house'), part('camp-3d-wares'), part('camp-3d-sign'));
+        scene.add(props);
+        const { group, movable, dispose } = campAround(stage)!;
+        expect([movable!.house, movable!.shop].map(each => each.children.length)).toEqual([1, 1]);
+        expect(group.children).toHaveLength(3);
+        dispose();
+    });
 });

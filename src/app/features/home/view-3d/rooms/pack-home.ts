@@ -1,6 +1,7 @@
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { HOME_PLAN_START, type HomePlan } from './home-plan';
 import { NOTHING_CONVERTED, readConverted, type Converted } from '../../lib/furniture-conversion';
+import { readSpots, type CampSpots } from '../../lib/camp-spots';
 import { parseDecor, type DecorPiece } from './pack-room-decor';
 import { YARD_ID } from './pack-yard';
 
@@ -53,6 +54,8 @@ export interface PackHome {
     readonly converted: Converted;
     /** The last moves of a trade that this record took part in (`<trade id>:out`, `:in`, `:back`), so that none is done twice. Older ones are settled in the trades' own ledger. */
     readonly trades?: readonly string[];
+    /** Where the player moved their house and Sudowoodo's shop on the camp; absent, where the camp puts them. */
+    readonly spots?: CampSpots;
 }
 
 export function emptyPackHome(): PackHome {
@@ -78,7 +81,8 @@ export function readPackHome(placed: readonly Record<string, unknown>[] | undefi
         .flatMap(value => (isRecord(value) && isText(value['id']) ? [{ id: value['id'], wares: texts(value['wares']).slice(0, PACK_HOME_MOST.designWares) }] : []))
         .slice(-PACK_HOME_MOST.designs);
     const trades = texts(raw['trades']).slice(-PACK_HOME_MOST.trades);
-    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']).slice(-PACK_HOME_MOST.tracked), designs, converted: readConverted(raw['converted']), ...(trades.length && { trades }) };
+    const spots = readSpots(raw['spots']);
+    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']).slice(-PACK_HOME_MOST.tracked), designs, converted: readConverted(raw['converted']), ...(trades.length && { trades }), ...(spots && { spots }) };
 }
 
 /** A wall or a floor of the shop, as a ware. */

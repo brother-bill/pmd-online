@@ -4,6 +4,7 @@ import type { DecorPiece } from './pack-room-decor';
 import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
+import type { CampMovable } from '../../lib/camp-spots';
 import type { YardPlot } from './pack-yard-plot';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { SQUARE_ROOMS } from './pack-room-squares';
@@ -235,6 +236,8 @@ export interface RoomStock {
     readonly files: readonly number[];
 }
 
+export type NudgeWay = 'left' | 'right' | 'up' | 'down';
+
 export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
@@ -285,6 +288,14 @@ export interface PackRoomStage extends SharedRoomStage {
     usePiece(id: string): void;
     /** Bring in a piece of the pack; false when its file would not load, and `indoors` for one that needs a wall or a ceiling where there is none. */
     addPiece(file: number, name: string): Promise<boolean | 'indoors'>;
+    /** Take the house or the shop of the yard up to be moved, or put it back where it was. */
+    takeUp(which: CampMovable | null): void;
+    /** Move it one cell, the way it is on the screen. */
+    nudge(way: NudgeWay): void;
+    /** Hold it where the camp itself puts it. */
+    sendHome(): void;
+    /** Set it down for good; false where it may not stand. */
+    setDown(): boolean;
     /** Device px, and the ratio they were measured at. */
     resize(width: number, height: number, dpr: number): void;
     dispose(): void;

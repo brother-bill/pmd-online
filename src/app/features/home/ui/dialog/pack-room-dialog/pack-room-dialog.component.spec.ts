@@ -70,7 +70,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
-        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), actionOf: vi.fn((): string | null => null),
+        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null),
     };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
@@ -536,9 +536,39 @@ describe('the player\'s own home', () => {
         create.mock.calls[0][0].kept.write(YARD_ID, [CHAIR]);
         await settle();
         expect(save.state.placed[0]).toMatchObject({ rooms: { [BIG_HOME.id]: { pieces: [{ id: 'a' }] }, [YARD_ID]: { pieces: [{ id: 'a' }] } } });
-        await tab('Garden');
+        await tab('House and garden');
         await click('[data-stay="garden"]');
         expect(close).toHaveBeenCalledWith('garden');
+    });
+
+    it('moves the house and the shop from the yard\'s garden tab, and lets go of one on Escape', async () => {
+        const here = { x: 0, y: 0 };
+        const moves = { drawn: { house: here, shop: here }, now: () => ({ house: here, shop: here }), trouble: () => null, needs: () => [], keep: vi.fn() };
+        const { root, stage, create, settle, click, tab, close } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [], moves } }), saved());
+        const deps = create.mock.calls[0][0];
+        await tab('House and garden');
+        await click('[data-move="house"]');
+        expect(stage.takeUp).toHaveBeenLastCalledWith('house');
+        deps.onMove!({ which: 'house', trouble: 'way', away: ['house'] });
+        await settle();
+        expect(root.querySelector('[data-testid="yard-move-status"]')?.textContent).toBe('The house would block the way here.');
+        await click('[data-way="up"]');
+        expect(stage.nudge).toHaveBeenCalledWith('up');
+        await click('[data-move-act="home"]');
+        expect(stage.sendHome).toHaveBeenCalledOnce();
+        await click('[data-move-act="down"]');
+        expect(stage.setDown).toHaveBeenCalledOnce();
+        const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        root.querySelector('[data-move="house"]')!.dispatchEvent(escape);
+        expect(escape.defaultPrevented).toBe(true);
+        expect(stage.takeUp).toHaveBeenLastCalledWith(null);
+        expect(close).not.toHaveBeenCalled();
+        // Pressed in the view, it is taken up there and its buttons come up.
+        await tab('View');
+        deps.onMovable!('shop');
+        await settle();
+        expect(stage.takeUp).toHaveBeenLastCalledWith('shop');
+        expect(root.querySelector('app-yard-moves')).not.toBeNull();
     });
 
     it('asks before more than one change is thrown away, and calls the yard a yard', async () => {

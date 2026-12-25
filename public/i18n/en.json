@@ -23748,14 +23748,45 @@
         },
         "yard": {
             "name": "Your yard",
-            "tab": "Garden",
+            "tab": "House and garden",
             "garden": "Move garden beds",
             "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
             "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
             "choose": "Choose a piece in your yard to see it here.",
             "whole": "The whole yard",
             "track": "Track this yard",
-            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day."
+            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day.",
+            "move": {
+                "title": "House and shop",
+                "info": "Pick up your house or Sudowoodo's shop and set it down somewhere else in the yard. You can drag it, too.",
+                "pick": {
+                    "house": "Move the house",
+                    "shop": "Move the shop"
+                },
+                "name": {
+                    "house": "The house",
+                    "shop": "The shop"
+                },
+                "ways": {
+                    "label": "{{name}}: move it one step",
+                    "left": "Move left",
+                    "right": "Move right",
+                    "up": "Move away from you",
+                    "down": "Move toward you"
+                },
+                "down": "Set it down",
+                "home": "Back to its own place",
+                "cancel": "Cancel",
+                "fits": "It can stand here.",
+                "trouble": {
+                    "outside": "{{name}} has to stay on the camp's level ground.",
+                    "blocked": "Something is already standing here.",
+                    "near": "This is too close to another door, sign or path.",
+                    "way": "{{name}} would block the way here.",
+                    "pieces": "Your furniture is standing here. Move it first."
+                },
+                "keys": "Arrow keys or the left stick: move it one step. Enter: set it down. Escape: put it back where it was."
+            }
         },
         "stay": {
             "title": "Your home",

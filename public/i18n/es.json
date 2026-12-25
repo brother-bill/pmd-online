@@ -23377,14 +23377,45 @@
         },
         "yard": {
             "name": "Tu patio",
-            "tab": "Jardín",
+            "tab": "Casa y jardín",
             "garden": "Mover los arriates",
             "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
             "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
             "choose": "Elige un mueble de tu patio para verlo aquí.",
             "whole": "Todo el patio",
             "track": "Seguir este patio",
-            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día."
+            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día.",
+            "move": {
+                "title": "Casa y tienda",
+                "info": "Levanta tu casa o la tienda de Sudowoodo y colócala en otro lugar del patio. También puedes arrastrarla.",
+                "pick": {
+                    "house": "Mover la casa",
+                    "shop": "Mover la tienda"
+                },
+                "name": {
+                    "house": "La casa",
+                    "shop": "La tienda"
+                },
+                "ways": {
+                    "label": "{{name}}: mover un paso",
+                    "left": "Mover a la izquierda",
+                    "right": "Mover a la derecha",
+                    "up": "Alejar",
+                    "down": "Acercar"
+                },
+                "down": "Colocar aquí",
+                "home": "Volver a su sitio",
+                "cancel": "Cancelar",
+                "fits": "Puede quedarse aquí.",
+                "trouble": {
+                    "outside": "{{name}} tiene que quedarse en el terreno llano del campamento.",
+                    "blocked": "Aquí ya hay algo.",
+                    "near": "Está demasiado cerca de otra puerta, cartel o camino.",
+                    "way": "{{name}} cortaría el paso aquí.",
+                    "pieces": "Aquí están tus muebles. Muévelos primero."
+                },
+                "keys": "Flechas o stick izquierdo: mover un paso. Intro: colocar. Escape: devolver a donde estaba."
+            }
         },
         "stay": {
             "title": "Tu casa",

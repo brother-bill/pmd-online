@@ -231,7 +231,8 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     const fixed = [...house];
     for (const item of input.dressing ?? []) {
         const box = yardPieceBox(item, input.origin);
-        if (!box || input.placed.some(piece => footprintsOverlap(piece, item))) continue;
+        // …and so does one a moved house stands on (`camp-spots-check.ts`), or its doorstep.
+        if (!box || input.placed.some(piece => footprintsOverlap(piece, item)) || (input.house && [...houseBoxes, doorstep(input.door)].some(other => overlaps(other, box)))) continue;
         if (!covers(flood.routes([...fixed, box]), goal)) continue;
         fixed.push(box);
         dressing.push({ instanceId: item.instanceId, box });
@@ -261,6 +262,15 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     };
 }
 
+/** The ground in front of a door, which is walked out onto. */
+export function doorstep(door: MapPoint): MapRect {
+    return { x: door.x - WALKER_BODY_PX / 2, y: door.y, w: WALKER_BODY_PX, h: CELL_PX };
+}
+
+function overlaps(a: MapRect, b: MapRect): boolean {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
 /** Do two placements' footprint boxes share any area (touching edges do not)? */
 function footprintsOverlap(
     a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
@@ -273,7 +283,7 @@ function footprintsOverlap(
 }
 
 /** Which routes are open: one flag per requirement, in a fixed order. */
-type Routes = readonly boolean[];
+export type Routes = readonly boolean[];
 
 /** Does `now` keep every route `goal` had open? */
 function covers(now: Routes, goal: Routes): boolean {
@@ -291,7 +301,7 @@ function covers(now: Routes, goal: Routes): boolean {
  * never calls a sealed gap open; it may call a 17px gap shut, and a piece
  * there is skipped rather than kept.
  */
-class PropFlood {
+export class PropFlood {
     private readonly step = BALANCE.plotPropColliders.reachStepPx;
     private readonly body = walkerBodyBox(WALKER_BODY_PX, WALKER_BODY_PX);
     private readonly cols: number;
@@ -317,9 +327,10 @@ class PropFlood {
      * Each requirement's state with these boxes standing: the spawn, the
      * door's own point, then per walk-up point (the door first) "offered from
      * somewhere reachable" and "the spot below it reachable", then the road
-     * home.
+     * home. `at` asks it with the door and the walk-up points elsewhere
+     * (`camp-spots-check.ts`).
      */
-    routes(boxes: readonly MapRect[]): Routes {
+    routes(boxes: readonly MapRect[], at: Pick<PlotPropColliderInput, 'door' | 'stations'> = this.input): Routes {
         const walkable = this.ground.slice();
         for (const box of boxes) this.clear(walkable, box);
         const open = new Uint8Array(walkable.length);
@@ -352,8 +363,8 @@ class PropFlood {
         const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
         // The door twice over: on its own point, which a piece in the
         // doorway would take, and on the porch the walker comes out onto.
-        const out: boolean[] = [startOpen, stands(this.input.door)];
-        for (const point of [this.input.door, ...this.input.stations]) {
+        const out: boolean[] = [startOpen, stands(at.door)];
+        for (const point of [at.door, ...at.stations]) {
             out.push(this.offered(open, point), stands(below(point)));
         }
         if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));

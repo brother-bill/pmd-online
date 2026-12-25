@@ -3,11 +3,12 @@ import {
     HOME_LAYOUT_RULES_MAX,
     HOME_LIMITS,
     HomePackSchema,
+    HomeSpotsSchema,
     HomeYardSchema,
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
 } from '@singularity/pmd-contracts';
-import type { AccessoryFit, HomePack, HomeYard } from '@singularity/pmd-contracts';
+import type { AccessoryFit, HomePack, HomeSpots, HomeYard } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -178,6 +179,8 @@ export interface HomeSnapshot {
     pack?: HomePack;
     /** What stands in its yard from the packs: drawn in the camp where its art is. */
     yard?: HomeYard;
+    /** Where its house and Sudowoodo's shop stand on `terrain`, when the owner moved either. */
+    spots?: HomeSpots;
 }
 
 /**
@@ -424,6 +427,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
     // A pack home that is not one is left out, and the visitor sees the old rooms.
     const pack = HomePackSchema.safeParse(raw['pack']);
     const yard = HomeYardSchema.safeParse(raw['yard']);
+    const spots = HomeSpotsSchema.safeParse(raw['spots']);
     return {
         tier: clampHomeTier(tier),
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
@@ -446,6 +450,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         updatedAt: str(raw['updatedAt'], 32),
         ...(pack.success ? { pack: pack.data } : {}),
         ...(yard.success ? { yard: yard.data } : {}),
+        ...(spots.success ? { spots: spots.data } : {}),
     };
 }
 
@@ -474,8 +479,8 @@ export function homeSnapshotBytes(snapshot: HomeSnapshot): number {
  * schema), and take nothing from the old rooms'. Trystero sends a message of any size in
  * frames of 16 KB, so a client from before it reads this and drops the key.
  */
-export function boundHomeSnapshot({ pack, yard, ...rest }: HomeSnapshot): HomeSnapshot {
-    return { ...boundRooms(rest), ...(pack && { pack }), ...(yard && { yard }) };
+export function boundHomeSnapshot({ pack, yard, spots, ...rest }: HomeSnapshot): HomeSnapshot {
+    return { ...boundRooms(rest), ...(pack && { pack }), ...(yard && { yard }), ...(spots && { spots }) };
 }
 
 function boundRooms(snapshot: HomeSnapshot): HomeSnapshot {

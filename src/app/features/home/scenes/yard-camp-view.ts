@@ -12,6 +12,7 @@ import { EXTERIOR_ID, yardShape } from '../../../shared/lib/home-layout/placemen
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
 import { campWalls } from './camp-walls';
+import type { StandingSpots } from './camp-spots-check';
 import { plotPropColliders } from './plot-prop-colliders';
 
 /*
@@ -43,8 +44,10 @@ export interface CampHouse {
 export interface CampGround {
     readonly terrainId: TerrainId;
     readonly painting: PlotFacts['painting'];
-    /** The map's `house` point: the structure's feet, and the yard's centre. */
+    /** The structure's feet. */
     readonly door: PlotPoint;
+    /** The map's `house` point, the yard's centre, when the house was moved off it. */
+    readonly home?: PlotPoint;
     readonly sign: PlotPoint | null;
     readonly exits: readonly PlotExitFact[];
     /** Every walk-up and arrival point of the map (`campStations`); absent, none. */
@@ -77,6 +80,7 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         terrainId: ground.terrainId,
         painting: { ...ground.painting },
         yardOrigin: { ...yard.origin },
+        ...(ground.home ? { home: { ...ground.home } } : {}),
         yard: yard.room ?? (yard.dressing.length ? { id: EXTERIOR_ID, w: yard.size.w, h: yard.size.h, placed: [] } : null),
         dressing: yard.dressing.map(item => ({ ...item })),
         house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale, house.level) : null,
@@ -148,6 +152,8 @@ export function standingCampDressing(input: {
     readonly size: { readonly w: number; readonly h: number };
     readonly placed: readonly PlacedItem[];
     readonly house: HouseDef | null;
+    /** Where Sudowoodo's stall stands; absent, where the camp puts it. */
+    readonly shop?: MapPoint | null;
 }): PlacedItem[] {
     const { terrain, map } = input;
     // Empty off the solid-prop camps (`campDressingFor`).
@@ -158,7 +164,7 @@ export function standingCampDressing(input: {
         if (station.name === 'sign' || (station.name === 'pond' && terrain.water)) stations.push({ x: station.x, y: station.y });
     }
     // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
-    const wares = waresStallFor(terrain.id);
+    const wares = input.shop ?? waresStallFor(terrain.id);
     if (wares) stations.push({ ...wares });
     // The walls the walker meets on the camp (`campWalls`), as the outdoor plot guards its routes with.
     const walls = campWalls(terrain.id) ?? map.colliders;
@@ -187,6 +193,8 @@ export interface YardCampInput {
     readonly yard: RoomLayout | null;
     /** The structure drawn on the door, or null while its sheet is not up. */
     readonly house: CampHouse | null;
+    /** Where the owner has the house and the shop; absent, where the camp puts them. */
+    readonly spots?: Pick<StandingSpots, 'door' | 'shop'>;
 }
 
 /**
@@ -197,10 +205,12 @@ export interface YardCampInput {
  * the camp would stand there. Undefined on a map with no door.
  */
 export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
-    const ground = campGround(input.terrain, input.map);
-    if (!ground) return undefined;
+    const camp = campGround(input.terrain, input.map);
+    if (!camp) return undefined;
+    const { spots } = input;
+    const ground: CampGround = spots ? { ...camp, door: spots.door, ...(spots.door.x !== camp.door.x || spots.door.y !== camp.door.y ? { home: camp.door } : {}), wares: spots.shop && waresStandPoint(spots.shop) } : camp;
     const size = input.yard ? { w: input.yard.w, h: input.yard.h } : yardShape(input.tier);
-    const origin = yardOrigin(ground.door, input.tier, size);
+    const origin = yardOrigin(camp.door, input.tier, size);
     const dressing = standingCampDressing({
         terrain: input.terrain,
         map: input.map,
@@ -209,6 +219,7 @@ export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
         size,
         placed: input.yard?.placed ?? [],
         house: input.house?.def ?? null,
+        shop: spots?.shop,
     });
     return campPlotFacts(ground, { origin, size, room: input.yard, dressing }, input.house);
 }

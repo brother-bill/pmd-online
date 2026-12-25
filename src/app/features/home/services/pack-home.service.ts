@@ -6,6 +6,7 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { isCraftOnly } from '../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../shared/config/pack-prizes.config';
+import type { CampSpots } from '../lib/camp-spots';
 import { takePrize } from '../lib/furniture-conversion';
 import { withoutTraded } from '../lib/trade-furniture';
 import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
@@ -122,6 +123,13 @@ export class PackHomeService {
             // Visitors are given the home as it now is in the save.
             if (id === BIG_HOME.id) this.visitors.markDirty();
         }).catch(this.crashes.reportRejection('PackHomeService.keepRoom'));
+    }
+
+    /** Keep where the house and the shop stand; undefined, where the camp puts them. */
+    keepSpots(spots: CampSpots | undefined): void {
+        this.update(({ spots: _was, ...home }) => ({ ...home, ...(spots && { spots }) }))
+            .then(() => this.visitors.markDirty())
+            .catch(this.crashes.reportRejection('PackHomeService.keepSpots'));
     }
 
     private show(home: PackHome): void {

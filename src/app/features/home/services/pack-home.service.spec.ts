@@ -48,6 +48,20 @@ describe('PackHomeService', () => {
         expect(save.state.placed[1]).toMatchObject({ owned: { '3/0': 2 } });
     });
 
+    it('keeps where the house and the shop stand, told at once and given to visitors once it is saved', async () => {
+        const { save, homes, published } = setup();
+        await homes.load();
+        const spots = { camp: 'forest', house: { x: 2, y: -1 } };
+        homes.keepSpots(spots);
+        expect(homes.home().spots).toEqual(spots);
+        await vi.waitFor(() => expect(published).toHaveBeenCalledOnce());
+        expect(save.state.placed[1]).toEqual({ ...HOME, spots });
+        homes.keepSpots(undefined);
+        expect(homes.home()).not.toHaveProperty('spots');
+        await vi.waitFor(() => expect(published).toHaveBeenCalledTimes(2));
+        expect(save.state.placed[1]).toEqual(HOME);
+    });
+
     it('gives visitors the home anew once a change to it is in the save, and not for a design room', async () => {
         const { save, homes, published } = setup();
         published.mockImplementation(() => expect(save.state.placed[1]).toMatchObject({ rooms: { 'home-1': { pieces: [] } } }));

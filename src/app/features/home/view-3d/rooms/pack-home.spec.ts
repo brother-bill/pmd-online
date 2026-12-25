@@ -35,6 +35,12 @@ describe('the packs’ home in the save', () => {
         expect(new TextEncoder().encode(JSON.stringify(home)).length).toBeLessThan(SAVE_LIMITS.homeBytes - 128 * 1024);
     });
 
+    it('keeps where the house and the shop were moved, and forgets a place that is none', () => {
+        const spots = { camp: 'forest', house: { x: 2, y: -1 } };
+        expect(readPackHome([{ id: 'pack-home', spots }]).spots).toEqual(spots);
+        expect(readPackHome([{ id: 'pack-home', spots: { camp: 'forest', house: { x: 0, y: 0 } } }])).not.toHaveProperty('spots');
+    });
+
     it('reads no more than that back, the newest marks first', () => {
         const home = readPackHome([full(3)]);
         expect(home.rooms[BIG_HOME.id].pieces).toHaveLength(PACK_HOME_MOST.pieces);

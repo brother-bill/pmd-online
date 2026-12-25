@@ -1,5 +1,6 @@
-import { HOME_LIMITS, type HomePack, type HomeYard } from '@singularity/pmd-contracts';
+import { HOME_LIMITS, type HomePack, type HomeSpots, type HomeYard } from '@singularity/pmd-contracts';
 
+import type { CampSpots } from '../../lib/camp-spots';
 import { readPlan, type HomePlan } from './home-plan';
 import { readPackHome, startPlan, type KeptRoom } from './pack-home';
 import { BIG_HOME } from './pack-room';
@@ -74,10 +75,17 @@ export function yardForVisitors({ pieces }: KeptRoom): HomeYard | null {
     return pieces?.length ? fit({ pieces: sendPieces(pieces, HOME_LIMITS.yardPieces) }, HOME_LIMITS.yardBytes) : null;
 }
 
-/** Both of the save's `placed`, for a player whose home starts with so many rooms. */
-export function savedHomeForVisitors(placed: Parameters<typeof readPackHome>[0], rooms: number): { readonly pack: HomePack | null; readonly yard: HomeYard | null } {
-    const kept = readPackHome(placed).rooms;
-    return { pack: packForVisitors(kept[BIG_HOME.id] ?? {}, startPlan(rooms)), yard: yardForVisitors(kept[YARD_ID] ?? {}) };
+/** Where the house and the shop stand on this camp, or null where the camp puts them. */
+export function spotsForVisitors(spots: CampSpots | undefined, camp: string): HomeSpots | null {
+    const house = spots?.house;
+    const shop = spots?.camp === camp ? spots.shop : undefined;
+    return house || shop ? { ...(house && { house }), ...(shop && { shop }) } : null;
+}
+
+/** All of the save's `placed`, for a player whose home starts with so many rooms, on this camp. */
+export function savedHomeForVisitors(placed: Parameters<typeof readPackHome>[0], rooms: number, camp: string): { readonly pack: HomePack | null; readonly yard: HomeYard | null; readonly spots: HomeSpots | null } {
+    const { rooms: kept, spots } = readPackHome(placed);
+    return { pack: packForVisitors(kept[BIG_HOME.id] ?? {}, startPlan(rooms)), yard: yardForVisitors(kept[YARD_ID] ?? {}), spots: spotsForVisitors(spots, camp) };
 }
 
 /** The home a visitor was given, or null for one whose rooms do not fit together or whose pieces are not told apart. */
