@@ -31,13 +31,15 @@ interface Reading {
     rows: number;
     /** The rows need scrolling to be read. */
     scrolls: boolean;
+    /** The page at its full height stands between the picture and the window's foot. */
+    hasRoom: boolean;
 }
 
 /** Each row scrolled to in turn, then the title and the way back, which never scroll away. */
 const read = (page: Page): Promise<Reading> =>
     page.evaluate(({ sheetSelector, rowSelector }) => {
         const sheet = document.querySelector(sheetSelector);
-        if (!sheet) return { wrong: ['no sheet'], rows: 0, scrolls: false };
+        if (!sheet) return { wrong: ['no sheet'], rows: 0, scrolls: false, hasRoom: false };
         const wrong: string[] = [];
         const picture = document.querySelector('#game-container')!.getBoundingClientRect();
         const box = sheet.getBoundingClientRect();
@@ -53,23 +55,32 @@ const read = (page: Page): Promise<Reading> =>
         const rows = [...sheet.querySelectorAll(rowSelector)];
         const list = sheet.querySelector('.ground-rows, .reorder-rows');
         const scrolls = !!list && list.scrollHeight > list.clientHeight + 1;
+        // What the list hides counts toward the height the page would take.
+        const full = box.height + (list ? list.scrollHeight - list.clientHeight : 0);
+        const hasRoom = full <= innerHeight - picture.bottom + 1;
         for (const row of rows) {
             if (scrolls) row.scrollIntoView({ block: 'nearest' });
             see(row);
         }
         for (const part of sheet.querySelectorAll('.menu-title, .sheet-dismiss')) see(part);
-        return { wrong, rows: rows.length, scrolls };
+        return { wrong, rows: rows.length, scrolls, hasRoom };
     }, { sheetSelector: SHEET, rowSelector: ROWS });
 
-/** The open page on both phones: every row in the window, a finger's size, and nothing under 14px. */
+/**
+ * The open page on both phones: every row in the window, a finger's size, and
+ * nothing under 14px. `allAtOnce`: it scrolls only where its rows do not fit.
+ * The actions page has nine rows once Chat is one of them, and nine rows of
+ * 44px are taller than what a 360x640 phone has under the picture. The
+ * larger phone always shows them all.
+ */
 async function expectPageFits(page: Page, name: string, allAtOnce = false): Promise<void> {
     for (const size of PHONES) {
         const at = `${name}, ${size.width}x${size.height}`;
         await page.setViewportSize(size);
         await expect.poll(async () => (await read(page)).wrong, { message: at }).toEqual([]);
-        const { rows, scrolls } = await read(page);
+        const { rows, scrolls, hasRoom } = await read(page);
         expect(rows, `${at}: rows`).toBeGreaterThan(0);
-        if (allAtOnce) expect(scrolls, `${at}: every row at once`).toBe(false);
+        if (allAtOnce) expect(scrolls, `${at}: every row at once where they fit`).toBe(size.height < 700 && !hasRoom);
         expect(await phoneFloorFaultLines(page, at, BAND_SHEET)).toEqual([]);
     }
 }
