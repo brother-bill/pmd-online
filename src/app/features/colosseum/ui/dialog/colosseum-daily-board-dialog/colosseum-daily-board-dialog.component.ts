@@ -82,32 +82,27 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                     {{ t('story.colosseum.daily.board.yesterday') }}
                 </button>
             </div>
-            <p class="day" data-testid="colosseum-daily-board-day">{{ dayLine() }}</p>
-            <p class="line">{{ t('story.colosseum.daily.board.about') }}</p>
-            @if (own(); as mine) {
-                <p class="line" data-testid="colosseum-daily-board-own">
-                    {{ t('story.colosseum.daily.board.own') }}
-                    <span role="img" [attr.aria-label]="mine.words">{{ mine.letters }}</span>
-                    · {{ mine.end }} · {{ mine.paid }}
-                </p>
-            }
-            <p class="line" data-testid="colosseum-daily-board-standing">{{ standingLine() }}</p>
-            <p class="line" role="status" data-testid="colosseum-daily-board-state">{{ stateLine() }}</p>
-            @if (names().length > 0) {
-                <p class="line" id="colosseum-daily-board-names">{{ t('story.colosseum.daily.board.names') }}</p>
-                <app-pmd-scroll-shell fill>
-                    <div class="rows" appPmdDialogScroll>
+            <app-pmd-scroll-shell fill>
+                <div class="body" appPmdDialogScroll>
+                    <p class="day" data-testid="colosseum-daily-board-day">{{ dayLine() }}</p>
+                    @if (own(); as mine) {
+                        <p class="line" data-testid="colosseum-daily-board-own">
+                            {{ t('story.colosseum.daily.board.own') }}
+                            <span role="img" [attr.aria-label]="mine.words">{{ mine.letters }}</span>
+                            · {{ mine.end }} · {{ mine.paid }}
+                        </p>
+                    }
+                    <p class="line" data-testid="colosseum-daily-board-standing">{{ standingLine() }}</p>
+                    <p class="line" role="status" data-testid="colosseum-daily-board-state">{{ stateLine() }}</p>
+                    @if (names().length > 0) {
+                        <p class="line" id="colosseum-daily-board-names">{{ t('story.colosseum.daily.board.names') }}</p>
                         <ul class="names" aria-labelledby="colosseum-daily-board-names" data-testid="colosseum-daily-board-names">
                             @for (friend of names(); track friend.userId) {
                                 <li>{{ friend.alias }}</li>
                             }
                         </ul>
-                    </div>
-                </app-pmd-scroll-shell>
-            }
-            @if (groups().length > 0) {
-                <app-pmd-scroll-shell fill>
-                    <div class="rows" appPmdDialogScroll>
+                    }
+                    @if (groups().length > 0) {
                         <table class="board" data-testid="colosseum-daily-board-table">
                             <caption class="sr-only">{{ dayLine() }}</caption>
                             <thead>
@@ -142,9 +137,10 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                                 </tbody>
                             }
                         </table>
-                    </div>
-                </app-pmd-scroll-shell>
-            }
+                    }
+                    <p class="line">{{ t('story.colosseum.daily.board.about') }}</p>
+                </div>
+            </app-pmd-scroll-shell>
             <div class="actions" pmdDialogFooter>
                 @if (state().kind === 'unavailable') {
                     <button type="button"
@@ -209,13 +205,15 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
                 display: none;
             }
 
-            .rows {
-                max-height: 320px;
+            /* The lines scroll with the table: pinned above it, they left it
+               under one row on a 720p screen. */
+            .body {
+                max-height: 400px;
                 overflow-y: auto;
             }
 
             .names {
-                margin: 0;
+                margin: 0 0 calc(6px * var(--ui-chrome, 1));
                 padding: 0 0 0 20px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
@@ -223,6 +221,7 @@ const NOTE_KEYS: Readonly<Record<Period, Readonly<Record<DailyBoardNote, string>
 
             .board {
                 width: 100%;
+                margin: 0 0 calc(6px * var(--ui-chrome, 1));
                 border-collapse: collapse;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
