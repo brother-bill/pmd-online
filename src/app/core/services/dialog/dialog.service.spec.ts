@@ -68,6 +68,19 @@ class PictureDialogComponent {}
 })
 class CursorListDialogComponent {}
 
+/** ngx-ui's menu with every row refused: the listbox is the Tab stop, its focused row is not. */
+@Component({
+    standalone: true,
+    template: `
+        <button type="button" class="before">before</button>
+        <div role="listbox" tabindex="0" data-pmd-arrow-owner aria-label="team">
+            <button type="button" role="option" aria-selected="false" tabindex="-1" class="refused">a</button>
+        </div>
+        <button type="button" class="beside">beside</button>
+    `,
+})
+class RefusedListDialogComponent {}
+
 /**
  * A horizontal toolbar (ngx-ui's roving one: one Tab stop, every other item
  * `tabindex="-1"`) between a control above and a control below, and a
@@ -470,6 +483,20 @@ describe('DialogService', () => {
                 one.dispatchEvent(event);
                 expect(event.defaultPrevented).toBe(false);
             });
+        });
+
+        it('leaves a list whose rows are all refused on the first Right: the walk stands where the list is', () => {
+            // Such a list is one Tab stop itself, and the cursor's row is none:
+            // counted as nowhere, the first press only moved from row to list.
+            makeElementsVisible();
+            service.open(RefusedListDialogComponent);
+            const at = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+            at('.refused').focus();
+            service.walkFocus(1);
+            expect(document.activeElement).toBe(at('.beside'));
+            at('.refused').focus();
+            service.walkFocus(-1);
+            expect(document.activeElement).toBe(at('.before'));
         });
 
         it('exposes walkFocus as the decline path for an arrow owner', () => {

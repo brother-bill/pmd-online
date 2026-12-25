@@ -10751,6 +10751,10 @@
                     "on-evolving": "On evolving"
                 },
                 "link": "Link to this move"
+            },
+            "readMore": {
+                "button": "Read more in the Wiki",
+                "about": "Wiki: read more about {{move}}"
             }
         },
         "restaurant": {

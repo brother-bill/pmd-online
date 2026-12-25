@@ -5,6 +5,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import type { ComponentType } from '@angular/cdk/overlay';
 import type { BasePortalOutlet } from '@angular/cdk/portal';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import type { LibGamepadButtonEvent } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import {
     ConfirmDialogComponent,
@@ -257,8 +258,8 @@ export class DialogService {
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
-    /** The last pad press the dialog layer acted on (see `handledPadPress`). */
-    private lastHandledPadEvent: object | null = null;
+    /** The pad press the dialog layer is acting on, until its dispatch ends (see `handledPadPress`). */
+    private handledPress: LibGamepadButtonEvent | null = null;
     /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
     /** The same gates for the claims that asked for one (`guardConfirm`). */
@@ -344,7 +345,7 @@ export class DialogService {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
-            this.lastHandledPadEvent = event;
+            this.markPressHandled(event);
             switch (event.action) {
                 case PAD_ACTIONS.UP:
                     if (!this.forwardToArrowOwner('ArrowUp')) this.stepVertical(-1);
@@ -745,9 +746,22 @@ export class DialogService {
      * overlay under it receives the SAME event with no dialog open any
      * more. Without this check one B closed the Controls dialog and then
      * the home editor under it.
+     *
+     * One press is one event for EACH action its button is registered to
+     * (the dialog's Cancel, then the editor's Back), so it is told by its
+     * button, or its stick direction, never by the event object.
      */
-    handledPadPress(event: object): boolean {
-        return event === this.lastHandledPadEvent;
+    handledPadPress(event: Pick<LibGamepadButtonEvent, 'button' | 'device' | 'stick'>): boolean {
+        const press = this.handledPress;
+        return !!press && press.button === event.button && press.device === event.device && press.stick === event.stick;
+    }
+
+    /** All of a press's events go out in one synchronous run, so the mark is gone before the next press. */
+    private markPressHandled(event: LibGamepadButtonEvent): void {
+        this.handledPress = event;
+        queueMicrotask(() => {
+            if (this.handledPress === event) this.handledPress = null;
+        });
     }
 
     drivesInput(element: Element | null): boolean {
@@ -844,7 +858,11 @@ export class DialogService {
         const items = this.focusables();
         if (items.length === 0) return null;
         const active = this.documentRef.activeElement as HTMLElement | null;
-        const index = active ? items.indexOf(active) : -1;
+        let index = active ? items.indexOf(active) : -1;
+        // On a row outside the Tab order, the walk is at the stop that holds
+        // it: a list whose rows are all refused is one stop itself, and the
+        // press would otherwise only move focus from the row to its list.
+        for (let at = active?.parentElement; index < 0 && at; at = at.parentElement) index = items.indexOf(at);
         if (index < 0) return items[direction === 1 ? 0 : items.length - 1];
         if (!byRow) return items[(index + direction + items.length) % items.length];
         const n = items.length;

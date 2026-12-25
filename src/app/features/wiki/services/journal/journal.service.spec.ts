@@ -5,6 +5,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import * as JournalDialogModule from '../../ui/dialog/journal-dialog/journal-dialog.component';
+import { fragmentSectionId } from '../../damage-calculator/calculator-link';
+import { moveAnchor } from '../../lib/move-facts';
+import { linkedMove, MOVES_SECTION_ID } from '../../move-list/move-link';
 import { JOURNAL_DIALOG_LOADER, JournalService } from './journal.service';
 
 /**
@@ -68,6 +71,21 @@ describe('Journal visit ownership', () => {
         await settle(); expect(h.open).toHaveBeenCalledTimes(2);
         expect(h.open.mock.calls[1][1]).toMatchObject({ data: { section: 'recruitment' } });
         h.closed.next(); await second;
+    });
+
+    // Doc 101 §8, ticket 13: the screens that name a move open the wiki on it.
+    it('opens on a move, at an address the reader and its list read back to that move', async () => {
+        for (const [name, id] of [['Flamethrower', 'flamethrower'], ["Forest's Curse", 'forestscurse'], ['10,000,000 Volt Thunderbolt', '10000000voltthunderbolt']]) {
+            const h = harness();
+            const opening = h.journal.openMove(name);
+            await settle();
+            const { section } = (h.open.mock.calls[0][1] as { data: { section: string } }).data;
+            expect(fragmentSectionId(section)).toBe(MOVES_SECTION_ID);
+            expect(moveAnchor(linkedMove(section)!)).toBe(id);
+            h.closed.next();
+            await opening;
+            TestBed.resetTestingModule();
+        }
     });
 
     it('retires an import pending during handoff rather than opening on the next scene', async () => {

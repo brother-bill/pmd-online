@@ -52,7 +52,7 @@ function render(bag: string[], team: ExclusiveTeamView = TEAM, portrait = false)
         providers: [
             { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: enInstant } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: signal(portrait), isTouchDevice: signal(portrait) } },

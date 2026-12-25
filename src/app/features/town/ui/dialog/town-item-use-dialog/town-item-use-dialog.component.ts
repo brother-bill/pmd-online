@@ -5,8 +5,9 @@ import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEve
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
@@ -42,7 +43,8 @@ export interface TownItemUseData {
  * press still says why, the rule the bag's picker follows (doc 29 §3.2).
  *
  * Keyboard, pad and touch are the menu's: arrows, Home/End and typeahead,
- * the d-pad and A, Enter and Space through the row's own click, a tap. B,
+ * the d-pad and A, Enter and Space through the row's own click, a tap.
+ * Left/Right leave the list for the stepper or the wiki button. B,
  * Escape and the frame's X leave. A TM on a Pokémon with four moves opens
  * the dungeon's keep-4 prompt (`MOVE_REPLACE_DIALOG`) over this one.
  *
@@ -62,9 +64,10 @@ export interface TownItemUseData {
     selector: 'app-town-item-use-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent],
+    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent, WikiMoveButtonComponent],
+    host: { '(keydown)': 'onListKey($event)' },
     template: `
-        <app-pmd-dialog-frame [label]="title()">
+        <app-pmd-dialog-frame [label]="title()" [quietFooter]="!teaches">
             <h2 class="title" pmdDialogHeader><app-item-icon class="item-art" [class.missing]="iconMissing()" [itemId]="itemId" (failed)="iconFailed.set(true)" />{{ title() }}</h2>
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
@@ -72,16 +75,30 @@ export interface TownItemUseData {
             <app-gummi-qty class="qty" [max]="left() ?? 1" [(value)]="qty" />
             }
 
-            <lib-game-menu
-                [options]="options()"
-                [(activeIndex)]="cursor"
-                [ariaLabel]="title()"
-                (selected)="onSelected($event)"
-                (back)="dialogRef.close()" />
+            <!-- The list owns Up/Down, on the keys and the pad; Left/Right
+                 hand focus to the dialog's walk, which reaches what stands
+                 beside it (Electivire's counter does the same). -->
+            <div class="list" data-pmd-arrow-owner>
+                <lib-game-menu
+                    [options]="options()"
+                    [(activeIndex)]="cursor"
+                    [ariaLabel]="title()"
+                    [gamepadEnabled]="false"
+                    [crossAxisNav]="false"
+                    (selected)="onSelected($event)"
+                    (back)="dialogRef.close()" />
+            </div>
 
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
+
+            <!-- A TM's move in the wiki (doc 101 §8, ticket 13). -->
+            <div pmdDialogFooter class="foot">
+                @if (teaches) {
+                <app-wiki-move-button [move]="teaches" />
+                }
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -142,6 +159,7 @@ export class TownItemUseDialogComponent {
     private readonly data = inject<TownItemUseData>(DIALOG_DATA);
     private readonly save = inject(SaveService);
     private readonly use = inject(TownItemUseService);
+    private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
 
     private readonly def = getItemDef(this.data.itemId);
@@ -152,6 +170,8 @@ export class TownItemUseDialogComponent {
 
     private readonly roster = signal<PmdRosterEntry[]>([]);
     private readonly learnable = signal<TmLearnability>({});
+    /** The move a TM teaches, or null for anything else. */
+    protected readonly teaches = this.def?.effect.kind === 'teach-move' ? this.def.effect.move : null;
     /** Copies left where this was opened from; null until the first read. */
     protected readonly left = signal<number | null>(null);
     protected readonly notice = signal('');
@@ -244,6 +264,14 @@ export class TownItemUseDialogComponent {
         if (this.def?.effect.kind === 'teach-move') {
             this.learnable.set(await this.use.learnability(this.def, roster));
         }
+    }
+
+    /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */
+    protected onListKey(event: KeyboardEvent): void {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (!(event.target instanceof Element) || !event.target.closest('.list')) return;
+        event.preventDefault();
+        this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
     }
 
     protected onSelected(event: LibGameMenuSelectEvent<string>): void {

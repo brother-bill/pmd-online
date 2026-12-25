@@ -8892,6 +8892,10 @@
                     "on-evolving": "進化したとき"
                 },
                 "link": "このわざへのリンク"
+            },
+            "readMore": {
+                "button": "ウィキで くわしく よむ",
+                "about": "ウィキ：{{move}}を くわしく よむ"
             }
         },
         "restaurant": {
