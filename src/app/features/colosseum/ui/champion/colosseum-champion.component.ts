@@ -18,7 +18,7 @@ import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
 import type { ArmyMember } from '../../lib/colosseum-army';
-import { colosseumT } from '../colosseum-hud.model';
+import { colosseumT, type RenownGainWords } from '../colosseum-hud.model';
 import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './colosseum-champion.model';
 
 /**
@@ -94,6 +94,14 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                             <dd>{{ t('story.colosseum.champion.amount', { amount: fmt(view().total) }) }}</dd>
                         </div>
                     </dl>
+                    @if (renown(); as won) {
+                        <div class="renown">
+                            <p data-testid="colosseum-champion-renown">{{ won.gain }}</p>
+                            @if (won.opened) {
+                                <p data-testid="colosseum-champion-look">{{ won.opened }}</p>
+                            }
+                        </div>
+                    }
                     <button type="button" #continue libGameBtn class="go-on" data-testid="colosseum-continue" (click)="continued.emit()">
                         {{ t('story.colosseum.continue') }}
                     </button>
@@ -235,6 +243,9 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
                 font-size: 1.23em;
                 color: var(--pmd-gold, #f8d030);
             }
+            .renown p {
+                margin: 0;
+            }
             .go-on {
                 align-self: flex-end;
                 line-height: 1.15;
@@ -312,6 +323,8 @@ import { CHAMPION_LINE_KEYS, type ChampionLineKind, type ChampionView } from './
 })
 export class ColosseumChampionComponent {
     readonly view = input.required<ChampionView>();
+    /** What winning the Final did for the player's Renown (doc 64 §17.4). */
+    readonly renown = input<RenownGainWords | null>(null);
     /** Draw it as a sheet in the band under an upright phone's canvas. */
     readonly sheet = input(false);
     /** The Kit or the Log is open over it. */
