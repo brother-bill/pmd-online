@@ -3792,11 +3792,13 @@ export class PartySessionService {
     /**
      * Our presence as the world may see it (§6): `WORLD_PRESENCE_KEYS` only,
      * plus the party tag while we are in a party. Never `floor`, HP, stats,
-     * statuses, the raid claim, a plot or `wid`.
+     * statuses, the raid claim, a plot or `wid`, and never a Guild mark: only
+     * the relay puts one on anybody.
      */
     private worldPresence(): Record<string, string | number> {
         const out: Record<string, string | number> = {};
         for (const key of WORLD_PRESENCE_KEYS) {
+            if (key === WORLD_GUILD_MARK_KEY) continue;
             const value = this.localStatus[key];
             if (value !== undefined) out[key] = value;
         }

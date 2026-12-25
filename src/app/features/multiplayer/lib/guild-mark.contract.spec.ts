@@ -1,5 +1,5 @@
-import { WORLD_PAYLOAD_LIMITS, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
-import { decodeTownGuildMark, encodeTownGuildMark, WORLD_GUILD_MARK_KEY, type TownGuildMark } from './guild-mark.contract';
+import { WORLD_PAYLOAD_LIMITS } from '@singularity/pmd-contracts';
+import { decodeTownGuildMark, encodeTownGuildMark, type TownGuildMark } from './guild-mark.contract';
 import { parseWorldGuildMark } from './parse';
 
 const LAMP: TownGuildMark = { id: 7, tag: 'LAMP', emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' } };
@@ -29,10 +29,5 @@ describe('the Guild mark on world presence', () => {
 
     it('reads anything but a string as none', () => {
         for (const raw of [undefined, null, 7, LAMP]) expect(parseWorldGuildMark(raw)).toBeNull();
-    });
-
-    // Once the library has the key, the world presence this client sends is built from it: leave it out there.
-    it('is a key this client never sends', () => {
-        expect(WORLD_PRESENCE_KEYS as readonly string[]).not.toContain(WORLD_GUILD_MARK_KEY);
     });
 });

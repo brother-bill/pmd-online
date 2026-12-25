@@ -424,6 +424,8 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld();
+            // The relay's own word, whatever got into ours.
+            h.session.updateLocalStatus({ gm: '7:LAMP:shield:beacon:navy:gold' } as object);
             h.session.updateLocalStatus({
                 location: 'north', x: 5, y: 6, floor: 3, hp: 4, maxHp: 9, st: 'burn', stg: 'atk:1',
                 atk: 11, def: 12, spa: 13, spd: 14, rc: 1, homeOwner: 'someone', homeRoom: 'den',
@@ -436,7 +438,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'dungeonId']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'dungeonId', 'gm']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }
