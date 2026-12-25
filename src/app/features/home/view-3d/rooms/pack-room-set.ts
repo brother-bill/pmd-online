@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
+import { cardLight, cardLightOf } from '../../../../shared/lib/three/card-lighting';
+import { actorLight } from '../../../../shared/lib/three/pmd-actor-light';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { Home3dDressing, Home3dLights } from '../home/home-3d-scene';
 import {
@@ -17,9 +20,9 @@ import { emissionReader, givesLight, lightKind, type LightKind } from './pack-ro
 import { cutAway, doorwayFrame, doorwayOf } from './pack-room-doorway';
 import { isShell } from './pack-room-decor';
 import { RoomLightGrid, sunThrough, type RoomWindow } from './pack-room-light';
-import { lightPack, packBackdrop, tonePack } from './pack-room-look';
+import { lightPack, lightSunny, packBackdrop, tonePack } from './pack-room-look';
 import { SunShafts, sunAt, type SunNow } from './pack-room-sun';
-import { SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map';
+import { MOST_BODIES, SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
 import type { YardBox, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
@@ -41,6 +44,10 @@ const OUTSIDE = { day: 0xbfe3f5, dusk: 0xf2a877, night: 0x1b2647 } as const;
 /** How far from a pane tells which side of it is in, and how far in the sky's light is taken to come from, meters. */
 const INSIDE = 0.6;
 const SKY_IN = 0.45;
+/** How much of a lamp's light a body beside it takes, how quickly it has all of it, and the least light one is ever seen in. */
+const BODY_LAMP = { most: 0.42, soon: 1.2, least: 0.2 } as const;
+/** The brightest a surface is in the sun, under the bloom's threshold; out of it, in a room without windows. */
+const BRIGHTEST = { sun: 0.93, plain: 0.88 } as const;
 /** The pack paints its whites pure white: a little under, so a lit white wall still shows its shape. */
 const ALBEDO = 0.9;
 /** What a lit bulb shows of itself, and how much of its light the room takes, by day and by night. */
@@ -219,18 +226,29 @@ export class PackSet implements Home3dDressing {
     private readonly skies: number[] = [];
     private readonly sunMap: SunMap;
     private readonly shafts: SunShafts;
+    private readonly windows: readonly { readonly window: RoomWindow; readonly glass: readonly THREE.BufferGeometry[] }[];
+    /** Toward the light the windows let in, for the room's own key. */
+    private readonly sunward = new THREE.Vector3(0, 1, 0);
+    /** What fills in from the open front, in a room lit by its windows. */
+    private readonly front = new THREE.DirectionalLight(0xffffff, 0);
+    /** Who was drawn since the last frame, at their feet. */
+    private readonly bodies: THREE.Vector4[] = [];
+    private bodyCount = 0;
+    /** The light the scene's own lamps put on a body, whatever the hour. */
+    private readonly bodyLight = new THREE.Color(1, 1, 1);
+    private readonly bodyCard = cardLightOf();
     private sun: SunNow = sunAt({ nightStrength: 0, duskMix: 0 });
     private sunHour = '';
     private night = 0;
     private readonly lightMap: THREE.Data3DTexture;
     private readonly fromMap: THREE.Data3DTexture;
-    private readonly uniforms: Readonly<Record<'uLampLight' | 'uLampFrom' | 'uLampMin' | 'uLampSize' | 'uLampLevel', THREE.IUniform>>;
+    private readonly uniforms: Readonly<Record<'uLampLight' | 'uLampFrom' | 'uLampMin' | 'uLampSize' | 'uLampLevel' | 'uShade', THREE.IUniform>>;
     /** Whom to keep in sight through walls, world space, and how far the hole is open, 0 to 1; and the side of the wall it opens that they are on, a plane. */
     private readonly peek = { uPeek: { value: new THREE.Vector4() }, uPeekWall: { value: new THREE.Vector4() } };
     private readonly sight = new THREE.Raycaster();
     /** Each wall surface's twin, that draws it thin inside the hole. */
     private readonly veils: { readonly mesh: THREE.Mesh; readonly of: THREE.Material }[] = [];
-    private readonly scratch: [number, number, number] = [0, 0, 0];
+    private readonly scratch: [number, number, number, number] = [0, 0, 0, 0];
     private readonly offset = new THREE.Vector3();
 
     private readonly surface = new Map<string, Float32Array[]>();
@@ -268,6 +286,7 @@ export class PackSet implements Home3dDressing {
             uLampMin: { value: new THREE.Vector3() },
             uLampSize: { value: new THREE.Vector3(light.cols, light.layers, light.rows).multiplyScalar(CELL) },
             uLampLevel: { value: 1 },
+            uShade: { value: BRIGHTEST.plain },
         };
         this.pane = new THREE.MeshBasicMaterial({ name: 'pack-room-outside' });
         this.takePane(this.pane, 'cut');
@@ -298,15 +317,21 @@ export class PackSet implements Home3dDressing {
                 fixture.bulbs.push(light.add({ ...at.point, color: [color.r, color.g, color.b], power: power * at.share }));
             }
         }
-        const windows = this.skyWindows();
-        for (const { window } of windows) {
+        this.windows = this.skyWindows();
+        for (const { window } of this.windows) {
             const [dx, dz] = window.axis === 'x' ? [window.inward * SKY_IN, 0] : [0, window.inward * SKY_IN];
-            light.addSun(window);
             this.skies.push(light.add({ x: window.x + dx, y: window.y, z: window.z + dz, color: [1, 1, 1], power: 1 }));
         }
-        this.sunMap = new SunMap(windows, new THREE.Box3(new THREE.Vector3(-this.width / 2, -0.1, -this.depth / 2), new THREE.Vector3(this.width / 2, 4, this.depth / 2)));
-        this.shafts = new SunShafts(windows.map(({ window }) => window), this.sunMap.uniforms);
+        this.sunMap = new SunMap(new THREE.Box3(new THREE.Vector3(-this.width / 2, -0.1, -this.depth / 2), new THREE.Vector3(this.width / 2, 4, this.depth / 2)));
+        this.shafts = new SunShafts(this.sunMap.uniforms);
         this.group.add(this.shafts.mesh);
+        if (this.windows.length) {
+            // The key comes over the walls the windows are in, which would keep all of it out.
+            for (const mesh of this.slabs) if ((mesh.material as THREE.Material).userData['veil']) mesh.castShadow = false;
+            this.front.name = 'pack-room-front';
+            this.group.add(this.front, this.front.target);
+        }
+        this.turnSun();
         this.floor = new PackRoomFloor(-this.width / 2, -this.depth / 2, this.width, this.depth, (x, z) => stood[spot(x, z)] === 1 || !this.isIndoors(x, z), BODY);
         this.relight();
         this.before = null;
@@ -323,7 +348,7 @@ export class PackSet implements Home3dDressing {
             const [after, before] = this.home ? [inside(INSIDE), inside(-INSIDE)] : [middle[axis] < 0, middle[axis] >= 0];
             if (after === before) return [];
             const inward = after ? 1 : -1;
-            const window: RoomWindow = { x: middle.x, y: middle.y, z: middle.z, axis, inward, wide: axis === 'x' ? half.z : half.x, high: half.y, toward: sunThrough(axis, inward) };
+            const window: RoomWindow = { x: middle.x, y: middle.y, z: middle.z, axis, inward, wide: axis === 'x' ? half.z : half.x, high: half.y, toward: sunThrough(axis, inward, this.sun.slant) };
             return [{ window, glass }];
         });
     }
@@ -366,28 +391,49 @@ export class PackSet implements Home3dDressing {
         this.glow = GLOW.day + (GLOW.night - GLOW.day) * night;
         this.showGlow();
         // Laid again only when the hour has moved enough to see: the whole grid is.
-        const hour = `${Math.round(night * 24)} ${Math.round(duskMix * 24)}`;
+        const hour = `${Math.round(night * 24)} ${Math.round(duskMix * 24)} ${(frame.tint >> 19) & 31} ${(frame.tint >> 3) & 31}`;
         if (!this.skies.length || hour === this.sunHour) return;
         this.sunHour = hour;
         this.sun = sunAt(frame);
-        this.shafts.show(this.sun);
+        this.turnSun();
         this.relight();
     }
 
+    /** Let the sun in the way it stands now. */
+    private turnSun(): void {
+        if (!this.windows.length) return;
+        const windows = this.windows.map(({ window, glass }) => ({ window: { ...window, toward: sunThrough(window.axis, window.inward, this.sun.slant) }, glass }));
+        this.sunMap.aim(windows);
+        this.grid.addSun(windows.map(({ window }) => window));
+        this.shafts.aim(windows.map(({ window }) => ({ window, way: this.sunMap.wayOf(window), open: this.grid.openShare(window) })));
+        this.shafts.show(this.sun);
+        this.sunward.set(0, 0, 0);
+        for (const { window } of windows) this.sunward.add(new THREE.Vector3(...window.toward));
+        this.sunward.normalize();
+        this.uniforms.uShade.value = this.sun.shade;
+    }
+
     light(lights: Home3dLights): void {
-        lightPack(lights, this.outdoors ? 0 : this.night);
+        if (this.windows.length) lightSunny(lights, this.front, this.sun, this.sunward);
+        else lightPack(lights, this.outdoors ? 0 : this.night);
+        // What that puts on a Pokémon, seen from over the front corner: `tintAt` answers for the rest.
+        const { unshadowed, shadowed } = cardLight(this.windows.length ? [lights.fill, lights.key, this.front] : [lights.fill, lights.key], this.offset, BODY_NORMAL, BODY_SEEN, this.bodyCard);
+        actorLight(this.bodyLight.copy(unshadowed).add(shadowed), HOME_3D.actorLight, this.bodyLight);
     }
 
     tone(renderer: THREE.WebGLRenderer): void {
         tonePack(renderer);
-        // Where the preset draws no shadows the sun's own are asked for once a pixel, not five times, and no beam hangs in the air.
+        // Where the preset draws no shadows the sun's own are asked for once a pixel, not five times, and its beam is a plain one.
         const fine = renderer.shadowMap.enabled;
-        this.shafts.mesh.visible = fine && this.skies.length > 0;
-        this.sunMap.step(renderer, () => this.slabs.filter(mesh => mesh.castShadow && this.shown(mesh)), this.group, fine);
+        this.shafts.ready(fine);
+        this.sunMap.stands(this.bodies.slice(0, this.bodyCount));
+        this.bodyCount = 0;
+        this.sunMap.step(renderer, () => this.slabs.filter(mesh => mesh.userData['stops'] && this.shown(mesh)), this.group, fine);
     }
 
     /** One frame of whatever is opening or shutting. */
     step(dt: number, atOnce: boolean): void {
+        if (!atOnce) this.shafts.step(dt);
         for (const mover of this.movers) {
             const { motion, group } = mover;
             if (motion.back && mover.open && mover.at === 1 && (mover.held += dt) > LID_UP) mover.open = false;
@@ -478,15 +524,24 @@ export class PackSet implements Home3dDressing {
         return best;
     }
 
-    /** What the lamps add to a body's color where it stands, world space. */
+    /**
+     * What a body's own colors are multiplied by where it stands, world
+     * space: the hour's light, more and warmer by a lamp, more again in the
+     * sun, and never so little that it cannot be made out.
+     */
     tintAt(x: number, y: number, z: number, out: THREE.Color): THREE.Color {
-        const [r, g, b] = this.grid.at(x - this.offset.x, y + 0.7, z - this.offset.z, this.scratch);
+        const [r, g, b, sunny] = this.grid.onBody(x - this.offset.x, y, z - this.offset.z, this.scratch);
         const level = this.uniforms.uLampLevel.value as number;
-        // Never past a third as bright again, so a sprite beside a lamp keeps its colors.
-        const add = (value: number, sun: number): number => 1 + 0.35 * (1 - Math.exp(-value * level - sun * sunny));
-        const { color, patch } = this.sun;
-        const sunny = this.grid.sunAt(x - this.offset.x, y + 0.7, z - this.offset.z) * patch;
-        return out.setRGB(add(r, color.r), add(g, color.g), add(b, color.b));
+        const lamp = (value: number): number => BODY_LAMP.most * (1 - Math.exp(-value * level * BODY_LAMP.soon));
+        if (!this.windows.length) return out.setRGB(1 + 0.7 * lamp(r), 1 + 0.7 * lamp(g), 1 + 0.7 * lamp(b));
+        if (this.bodyCount < MOST_BODIES) (this.bodies[this.bodyCount++] ??= new THREE.Vector4()).set(x, y, z, 0);
+        const { body, bodySun } = this.sun;
+        out.setRGB(body.r + lamp(r) + bodySun.r * sunny, body.g + lamp(g) + bodySun.g * sunny, body.b + lamp(b) + bodySun.b * sunny);
+        const bright = 0.2126 * out.r + 0.7152 * out.g + 0.0722 * out.b;
+        if (bright < BODY_LAMP.least) out.multiplyScalar(BODY_LAMP.least / bright);
+        // The scene's lights are on it as well, and its colors are multiplied as they are painted, not as light.
+        const share = (want: number, has: number): number => (want / Math.max(0.05, has)) ** (1 / 2.2);
+        return out.setRGB(share(out.r, this.bodyLight.r), share(out.g, this.bodyLight.g), share(out.b, this.bodyLight.b));
     }
 
     /** What an arranged piece does, or null: the most useful of its parts. */
@@ -935,7 +990,7 @@ export class PackSet implements Home3dDressing {
             if (givesLight(source)) {
                 const material = this.dress(source, isWall) as THREE.MeshStandardMaterial;
                 const lamp = this.show(shape, material, `lamp-${node.name}`);
-                lamp.castShadow = false;
+                lamp.castShadow = lamp.userData['stops'] = false;
                 this.fill(id, points);
                 const fixture: Fixture = { id, name: node.name, mesh: lamp, material, bulbs: [], room, wall: /wall|neon|sign|light|letter|note|decor/i.test(node.name), dim: glowShare(at), on: true };
                 this.fixtures.push(fixture);
@@ -1083,6 +1138,8 @@ export class PackSet implements Home3dDressing {
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = `pack-room-${name}`;
         mesh.castShadow = !material.transparent && material !== this.pane;
+        // The walls too keep the sun out, though the room's key goes over them.
+        mesh.userData['stops'] = mesh.castShadow;
         mesh.receiveShadow = true;
         parent.add(mesh);
         this.geometries.add(geometry);
@@ -1280,6 +1337,7 @@ uniform highp sampler3D uLampFrom;
 uniform vec3 uLampMin;
 uniform vec3 uLampSize;
 uniform float uLampLevel;
+uniform float uShade;
 ${SUN_GLSL}${SUN_LIT_GLSL}`)
                 .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 {
@@ -1295,25 +1353,29 @@ ${SUN_GLSL}${SUN_LIT_GLSL}`)
     reflectedLight.directDiffuse *= 0.6 + 0.4 * open;
     float lampFacing = max(0.0, 0.4 + 0.75 * dot(lampFrom, lampNormal));
     reflectedLight.indirectDiffuse += lampLight.rgb * lampFacing * uLampLevel * diffuseColor.rgb;
-    float sun = uSunCount > 0 ? sunIn(vLampAt, lampNormal) : 0.0;
-    reflectedLight.directDiffuse += uSunColor * sun * diffuseColor.rgb;
     // A lit surface eases toward a cap under the bloom's threshold, its hue kept: only what gives light glows.
     vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular;
     float most = max(lit.r, max(lit.g, lit.b));
-    if (most > 0.5) {
-        float held = (0.5 + 0.38 * (1.0 - exp((0.5 - most) / 0.38))) / most;
+    // In a room the sun gets into that cap is lower, so that there is something left for the sun to do on a white floor.
+    float knee = uShade * 0.57;
+    float room = uShade - knee;
+    if (most > knee) {
+        float held = (knee + room * (1.0 - exp((knee - most) / room))) / most;
         reflectedLight.directDiffuse *= held;
         reflectedLight.indirectDiffuse *= held;
         reflectedLight.directSpecular *= held;
         reflectedLight.indirectSpecular *= held;
     }
-    // Up to that cap the sun lifts what it falls on; a white wall is there already, and is told by its hue, not by glare.
+    float sun = uSunCount > 0 ? min(1.0, sunIn(vLampAt, lampNormal)) : 0.0;
     if (sun > 0.0) {
+        reflectedLight.directDiffuse += uSunColor * sun * diffuseColor.rgb;
         vec3 now = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
-        float lift = clamp(0.88 / max(0.001, max(now.r, max(now.g, now.b))), 1.0, 1.35);
-        vec3 warm = mix(vec3(1.0), lift * uSunColor / max(uSunColor.r, max(uSunColor.g, uSunColor.b)), 0.7 * min(1.0, sun * 1.8));
-        reflectedLight.directDiffuse *= warm;
-        reflectedLight.indirectDiffuse *= warm;
+        // Bright, never glaring: what is over the brightest keeps its hue.
+        float over = max(now.r, max(now.g, now.b)) / ${BRIGHTEST.sun.toFixed(2)};
+        if (over > 1.0) {
+            reflectedLight.directDiffuse /= over;
+            reflectedLight.indirectDiffuse /= over;
+        }
     }
 }`);
         };
@@ -1321,6 +1383,10 @@ ${SUN_GLSL}${SUN_LIT_GLSL}`)
         return material;
     }
 }
+
+/** How a Pokémon's picture is lit: leaned up as `cardNormal` has it, seen from over the open front corner. */
+const BODY_SEEN = new THREE.Vector3(0.58, 0.58, 0.58).normalize();
+const BODY_NORMAL = new THREE.Vector3(0.28, 0.6, 0.28).normalize();
 
 /** The cell of `FILLED` meters a point is in, as one number, and back to its middle. */
 export function cellOf(x: number, y: number, z: number): number {

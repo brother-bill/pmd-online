@@ -23,14 +23,17 @@ export interface RoomWindow {
     readonly toward: readonly [number, number, number];
 }
 
-/** Which way the light of a window slants: down into the room, and along the wall. Low enough that a wall as thick as the pack's does not swallow it. */
-const SLANT = { in: 1, down: 0.62, along: 0.28 } as const;
+/** How the light slants at an hour, for each meter into the room: down, and along the wall. Never so much that a wall as thick as the pack's swallows it. */
+export interface SunSlant {
+    readonly down: number;
+    readonly along: number;
+}
 
-/** `RoomWindow.toward` for a wall that faces `axis`. */
-export function sunThrough(axis: 'x' | 'z', inward: 1 | -1): readonly [number, number, number] {
-    const long = Math.hypot(SLANT.in, SLANT.down, SLANT.along);
-    const [into, down, along] = [-inward * SLANT.in / long, SLANT.down / long, SLANT.along / long];
-    return axis === 'x' ? [into, down, along] : [along, down, into];
+/** `RoomWindow.toward` for a wall that faces `axis`: every wall has the sun of its own, or a window would be dark. */
+export function sunThrough(axis: 'x' | 'z', inward: 1 | -1, { down, along }: SunSlant): readonly [number, number, number] {
+    const long = Math.hypot(1, down, along);
+    const into = -inward / long;
+    return axis === 'x' ? [into, down / long, along / long] : [along / long, down / long, into];
 }
 
 interface Reach {
@@ -50,6 +53,8 @@ const FAINT = 0.02;
 /** How far a window's light fades out at its edges, and how far into the room its own wall and frame reach, meters. */
 const SOFT = 0.12;
 const FRAME = 0.3;
+/** Where on a body its light is read, meters up. */
+const BODY_AT = [0.3, 0.7, 1.1];
 /** The ways out of a cell that `shade` looks, and how many cells far. */
 const ROUND = [-1, 0, 1].flatMap(x => [-1, 0, 1].flatMap(y => [-1, 0, 1].map(z => [x, y, z] as const))).filter(way => way.some(Boolean));
 const SHADE_STEPS = 5;
@@ -135,11 +140,16 @@ export class RoomLightGrid {
     }
 
     /**
-     * Add the sun or the moon through a window, after everything that stands
-     * is in. Only for whoever walks through it (`sunAt`): what it falls on in
+     * Lay the sun or the moon through the windows, after everything that
+     * stands is in, in place of what was laid before. Only for whoever walks through it (`sunAt`): what it falls on in
      * the room is drawn by `SunMap`, far finer than these cells.
      */
-    addSun(window: RoomWindow): void {
+    addSun(windows: readonly RoomWindow[]): void {
+        this.sunny.fill(0);
+        for (const window of windows) this.sunThrough(window);
+    }
+
+    private sunThrough(window: RoomWindow): void {
         const { CELL } = RoomLightGrid;
         const { x, y, z, axis, inward, wide, high, toward } = window;
         const [tx, ty, tz] = toward;
@@ -176,6 +186,38 @@ export class RoomLightGrid {
     sunAt(x: number, y: number, z: number): number {
         const i = this.index(x, y, z);
         return i < 0 ? 0 : this.sunny[i];
+    }
+
+    /** How much of a window has nothing right behind it, 0 to 1: a curtain drawn over it leaves little. */
+    openShare({ x, y, z, axis, wide, high, toward: [tx, ty, tz] }: RoomWindow): number {
+        const at = [-0.75, -0.25, 0.25, 0.75];
+        const slant = Math.abs(axis === 'x' ? tx : tz);
+        let sum = 0;
+        for (const u of at) {
+            for (const v of at) {
+                const from = { x: x + (axis === 'x' ? 0 : u * wide) - (tx * FRAME) / slant, y: y + v * high - (ty * FRAME) / slant, z: z + (axis === 'x' ? u * wide : 0) - (tz * FRAME) / slant };
+                sum += this.clear(from.x - tx * 0.7, from.y - ty * 0.7, from.z - tz * 0.7, from, 0.7);
+            }
+        }
+        return sum / at.length ** 2;
+    }
+
+    /** The lamps' light and the sun's share on a body, from its knees to its head, smooth from cell to cell: into `out`. */
+    onBody(x: number, y: number, z: number, out: [number, number, number, number]): [number, number, number, number] {
+        const { CELL } = RoomLightGrid;
+        out.fill(0);
+        const [cx, cz] = [(x - this.min.x) / CELL - 0.5, (z - this.min.z) / CELL - 0.5];
+        const [col, row] = [Math.floor(cx), Math.floor(cz)];
+        for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+            const share = (dc ? cx - col : 1 - cx + col) * (dr ? cz - row : 1 - cz + row) / BODY_AT.length;
+            for (const high of BODY_AT) {
+                const i = this.index(this.min.x + (col + dc + 0.5) * CELL, y + high, this.min.z + (row + dr + 0.5) * CELL);
+                if (i < 0) continue;
+                for (let c = 0; c < 3; c++) out[c] += this.light[i * 4 + c] * share;
+                out[3] += this.sunny[i] * share;
+            }
+        }
+        return out;
     }
 
     /**
