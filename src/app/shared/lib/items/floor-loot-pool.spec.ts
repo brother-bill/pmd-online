@@ -280,19 +280,35 @@ function applesBeforeTopUp(key: FloorLootKey, table: readonly EosSignatureLootRo
     return Math.max(1, Math.round(ITEM_REGISTRY[FOOD_TOP_UP_ITEM_ID].shopWeight * multiplier * config.poolResolution));
 }
 
-/** Belly per item tile on every floor of every range of `table`, with that table's signatures. */
-function signatureBellies(
-    table: readonly EosSignatureLootRow[],
-): { def: DungeonDef; at: string; belly: number }[] {
-    const out: { def: DungeonDef; at: string; belly: number }[] = [];
+interface NamesakeFloor { def: DungeonDef; at: string; key: FloorLootKey; pool: readonly string[] }
+const NAMESAKE_FLOORS = new Map<readonly EosSignatureLootRow[], NamesakeFloor[]>();
+
+/**
+ * Every floor of every range of `table`, once, with the pool that table gives
+ * it. A dungeon has a row for each signature item, so most floors stand in
+ * several rows; a floor's pool is the same from each of them.
+ */
+function namesakeFloors(table: readonly EosSignatureLootRow[]): readonly NamesakeFloor[] {
+    const known = NAMESAKE_FLOORS.get(table);
+    if (known) return known;
+    const out = new Map<string, NamesakeFloor>();
     for (const row of table) {
         const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
         if (!def) throw new Error(`table names no registry dungeon: ${row.dungeonId}`);
         for (let floor = row.fromFloor; floor <= row.toFloor; floor++) {
-            out.push({ def, at: `${def.id} ${floor}F`, belly: bellyPerItemTile(buildFloorLootPool(keyFor(def, floor), table)) });
+            const at = `${def.id} ${floor}F`;
+            if (out.has(at)) continue;
+            const key = keyFor(def, floor);
+            out.set(at, { def, at, key, pool: buildFloorLootPool(key, table) });
         }
     }
-    return out;
+    NAMESAKE_FLOORS.set(table, [...out.values()]);
+    return [...out.values()];
+}
+
+/** Belly per item tile on each of those floors. */
+function signatureBellies(table: readonly EosSignatureLootRow[]): { def: DungeonDef; at: string; belly: number }[] {
+    return namesakeFloors(table).map(({ def, at, pool }) => ({ def, at, belly: bellyPerItemTile(pool) }));
 }
 
 describe('the food floor', () => {
@@ -329,23 +345,18 @@ describe('the food floor', () => {
     it('tops up exactly the short namesake ranges, with the fewest Apples, and nothing else', () => {
         const toppedUp = new Set<string>();
         const floor = BALANCE.floorLoot.minBellyPerItemTile;
-        for (const row of EOS_SIGNATURE_LOOT) {
-            const def = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId)!;
-            for (let f = row.fromFloor; f <= row.toFloor; f++) {
-                const key = keyFor(def, f);
-                const pool = buildFloorLootPool(key, EOS_SIGNATURE_LOOT);
-                const extra = count(pool, FOOD_TOP_UP_ITEM_ID) - applesBeforeTopUp(key);
-                expect(extra, `${def.id} ${f}F`).toBeGreaterThanOrEqual(0);
-                if (extra === 0) {
-                    expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
-                    continue;
-                }
-                toppedUp.add(def.id);
-                const oneFewer = [...pool];
-                oneFewer.splice(oneFewer.indexOf(FOOD_TOP_UP_ITEM_ID), 1);
-                expect(bellyPerItemTile(pool), `${def.id} ${f}F`).toBeGreaterThanOrEqual(floor);
-                expect(bellyPerItemTile(oneFewer), `${def.id} ${f}F: one Apple fewer`).toBeLessThan(floor);
+        for (const { def, at, key, pool } of namesakeFloors(EOS_SIGNATURE_LOOT)) {
+            const extra = count(pool, FOOD_TOP_UP_ITEM_ID) - applesBeforeTopUp(key);
+            expect(extra, at).toBeGreaterThanOrEqual(0);
+            if (extra === 0) {
+                expect(bellyPerItemTile(pool), at).toBeGreaterThanOrEqual(floor);
+                continue;
             }
+            toppedUp.add(def.id);
+            const oneFewer = [...pool];
+            oneFewer.splice(oneFewer.indexOf(FOOD_TOP_UP_ITEM_ID), 1);
+            expect(bellyPerItemTile(pool), at).toBeGreaterThanOrEqual(floor);
+            expect(bellyPerItemTile(oneFewer), `${at}: one Apple fewer`).toBeLessThan(floor);
         }
         expect([...toppedUp].sort()).toEqual([...TOPPED_UP].sort());
     });

@@ -103,6 +103,7 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { itemNameLine, itemNameText } from '../../../../shared/lib/items/item-name';
+import { bagLimitNote } from '../../../../shared/lib/items/bag-limit-note';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
@@ -474,6 +475,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                                 [count]="item.count"
                                 [sticky]="!!item.sticky"
                                 [holder]="item.heldBy ?? null"
+                                [inBag]="!item.heldBy"
                                 [artPx]="bagArtPx">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
@@ -596,6 +598,7 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 [itemId]="key"
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
+                [inBag]="true"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [notice]="boxNotice()" />
@@ -748,6 +751,8 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 --move-reorder-font-size: calc(16px * var(--ui-font-scale, 1));
                 --move-reorder-touch-target: 44px;
                 --move-reorder-name-wrap: normal;
+                --move-reorder-wrap: wrap;
+                --move-reorder-line-height: 0.8;
             }
 
             /* The bag window owns a definite design-space box so its
@@ -779,10 +784,6 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
                 /* A holder's face: the row's own height (its line box and
                    6px over and under it), less a pixel each side. */
                 --bag-row-face: calc(var(--pmd-ground-row-line) * 1em + 10px);
-            }
-
-            .ground-menu.sheet .menu-scroll .menu-item {
-                --bag-row-face: 1.5em;
             }
 
             /* Room-wide moves hit teammates too (canon) — flag it in the
@@ -839,10 +840,6 @@ const BAG_PAGES: ReadonlySet<MenuState> = new Set<MenuState>([
             .ground-menu.sheet .menu-info {
                 overflow-y: auto;
                 overscroll-behavior: contain;
-                --move-box-white-space: normal;
-                --move-box-stats-wrap: wrap;
-                --move-box-clamp: none;
-                --move-box-text-max: none;
                 --item-box-overflow: visible;
                 --item-box-clamp: none;
                 --item-box-desc-max: none;
@@ -1251,11 +1248,12 @@ export class DungeonGroundMenuComponent {
         return tmLearnersSentence(names satisfies TmLearnerNames, t);
     });
 
-    /** The bag row's accessible name: `itemAriaLabel`'s words, then a TM's type. */
+    /** The bag row's accessible name: `itemAriaLabel`'s words, a TM's type, then how many go to a stack. */
     protected bagRowLabel(item: BagListRow): string {
+        const limit = item.heldBy ? null : bagLimitNote(item.itemKey);
         return bagRowAriaLabel(
             this.itemAriaLabel(item),
-            { tmType: bagTmFacts(item.itemKey)?.type ?? null },
+            { tmType: bagTmFacts(item.itemKey)?.type ?? null, limit: limit && this.t(limit.key, limit.params) },
             (key, params) => this.t(key, params),
         );
     }

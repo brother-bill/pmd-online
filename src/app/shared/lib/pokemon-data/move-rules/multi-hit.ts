@@ -244,6 +244,16 @@ export function expectedHitCount(hits: MoveHitCount | null, hitChance = 1): numb
     return (min + max) / 2;
 }
 
+/**
+ * The fewest strikes one use makes, in strikes of the move's own damage: a
+ * fixed count's strikes (their factors summed for a rising move and for
+ * Rollout), a range's lowest. What a use is sure to add up to when every strike hits.
+ */
+export function fewestHitCount(hits: MoveHitCount | null): number {
+    if (!hits) return 1;
+    return totalStrikeFactor(hits, hits.min);
+}
+
 export const multiHitRule: MoveCategoryRule = {
     category: 'multi-hit',
     matches: (_input, fields) => fields.hits !== null,

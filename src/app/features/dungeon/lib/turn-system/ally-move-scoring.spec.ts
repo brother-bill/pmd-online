@@ -157,6 +157,14 @@ describe('partner move scoring', () => {
         expect(estimateStrike(machop, foe, 'Brick Break', context)!.landed).toBe(brick);
     });
 
+    it('counts a multi-hit move\'s strikes once: Gear Grind is worth two Metal Claws', () => {
+        const klinklang = body('ally-1', { x: 3, y: 2 }, 'Klinklang', ['Gear Grind', 'Metal Claw'], 'partner', 20);
+        const foe = body('foe-1', { x: 4, y: 2 }, 'Rattata', ['Tackle'], 'foe', 20);
+        const context = partnerRoom(klinklang, [foe]);
+        const claw = estimateStrike(klinklang, foe, 'Metal Claw', context)!.landed;
+        expect(estimateStrike(klinklang, foe, 'Gear Grind', context)!.landed).toBeCloseTo(2 * claw);
+    });
+
     it('finishes a low-HP foe with the sure move over a stronger 70%-accuracy one when both KO', () => {
         // The foe's evasion is up three stages, so only Swift (a PMD sure
         // hit) is certain to land: Thunder is 70% before that, and the

@@ -193,7 +193,7 @@ export type {
     StageSteps,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
-export { expectedHitCount, rollHitCount, strikeDamageFactor, totalStrikeFactor } from './move-rules/multi-hit';
+export { expectedHitCount, fewestHitCount, rollHitCount, strikeDamageFactor, totalStrikeFactor } from './move-rules/multi-hit';
 export {
     FACADE_STATUSES,
     answersAsleep,

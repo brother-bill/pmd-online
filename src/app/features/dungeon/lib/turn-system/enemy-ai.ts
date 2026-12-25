@@ -6,6 +6,8 @@ import {
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
+    fewestHitCount,
+    getMoveMechanics,
     getPMDMove,
     leavesOneHp,
     moveDamageRule,
@@ -995,10 +997,11 @@ function isDexHeal(moveName: string): boolean {
 }
 
 /**
- * The lowest of the sixteen damage rolls `moveName` would deal `foe`, from
- * the inputs the resolver's damage calc reads off the two bodies (no crit,
- * no variable-power context). 0 when the calc cannot answer, so a move it
- * cannot price is never counted as a knockout.
+ * The least one use of `moveName` would deal `foe` with every strike landing:
+ * the lowest of a strike's sixteen damage rolls, times the fewest strikes the
+ * move makes, from the inputs the resolver's damage calc reads off the two
+ * bodies (no crit, no variable-power context). 0 when the calc cannot answer,
+ * so a move it cannot price is never counted as a knockout.
  */
 function sureDamage(
     attacker: DungeonEntity,
@@ -1006,8 +1009,10 @@ function sureDamage(
     moveName: string,
     context: TurnEngineContext,
 ): number {
+    const { hits } = getMoveMechanics(moveName);
     try {
         const result = calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(foe), moveName, {
+            hitsOverride: hits ? 1 : undefined,
             attackerHp: attacker.stats.hp,
             defenderHp: foe.stats.hp,
             attackerLevel: attacker.stats.level,
@@ -1038,7 +1043,7 @@ function sureDamage(
             attackerIq: attacker.stats.iq ?? 0,
             attackerHoldsItem: !!attacker.heldItem,
         });
-        return Math.min(...result.damageRolls, result.damage[0]);
+        return Math.min(...result.damageRolls, result.damage[0]) * fewestHitCount(hits);
     } catch {
         return 0;
     }

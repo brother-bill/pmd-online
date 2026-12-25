@@ -9,8 +9,8 @@ export interface PackedRestock {
 
 /**
  * Lay picked items into the run bag (doc 104 §6), in the order picked: of each
- * as many as were asked for, as `stored` holds, as the item's limit admits and
- * as the slots have room for. The rest is simply not taken.
+ * as many as were asked for, as `stored` holds and as the slots have room for.
+ * The rest is simply not taken.
  */
 export function packRestock(
     bag: readonly ItemStack[],

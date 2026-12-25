@@ -281,9 +281,10 @@ export interface PMDDamageContext {
      */
     defenderPoisoned?: boolean;
     /**
-     * Force the smogon Move's hit count (multi-hit handling): the resolver
-     * passes 1 and applies per-strike rolls itself — otherwise the calc
-     * folds a fixed 3 strikes into one total and the 2-5 spread never runs.
+     * How many strikes the damage counts, in place of the dex's `multihit`.
+     * Every caller passes 1 and counts the strikes itself (the resolver rolls
+     * each one, the AI multiplies). Omitted, the calc folds the dex's own
+     * count into one total.
      */
     hitsOverride?: number;
     attackerItem?: string;

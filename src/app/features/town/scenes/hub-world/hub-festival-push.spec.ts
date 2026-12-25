@@ -177,6 +177,7 @@ describe('HubWorldScene entry flow: where the push sits', () => {
             resolveFrozenRun: vi.fn(async () => {}),
             rescueThanks: { recoverSends: vi.fn(async () => {}), receivePending: vi.fn(async () => []), announceHeld: vi.fn(async () => {}) },
             gifts: { takeArrivals: vi.fn(async () => []), dismissArrivalNotice: vi.fn() },
+            bagExtras: { moveOnArrival: vi.fn(async () => {}) },
             grants: { drain: vi.fn(async () => {}) },
             eggHatch: { deliverOwedItems: vi.fn(async () => {}), noticeIfReady: vi.fn(async () => false) },
             rosterCapNotice: { noticeIfNear: vi.fn(async () => false) },
