@@ -4841,9 +4841,9 @@ describe('ChatWidgetComponent — the Friends channel', () => {
 describe('ChatWidgetComponent — the Guild channel', () => {
     const noor = guildmate(42, 'Brave Totodile #0042');
 
-    async function onGuild() {
+    async function onGuild(screen: Parameters<typeof setup>[1] = {}) {
         worldTalk(true);
-        const ui = await setup();
+        const ui = await setup(Scenes.HubWorld, screen);
         ui.session.enterWorld();
         ui.guild.enabled.set(true);
         ui.signedIn.set(true);
@@ -4880,6 +4880,18 @@ describe('ChatWidgetComponent — the Guild channel', () => {
         expect(ui.guild.sent.map(({ t }) => t)).toEqual(['raid tonight?']);
         expect(ui.session.sent).toEqual([]);
         expect(ui.tags()).toEqual([['guild', 'story.chat.channel.guild']]);
+    });
+
+    it('on a phone held upright, all four channels take the room of the log’s name, and three do not', async () => {
+        const ui = await onGuild({ touch: true, portrait: true });
+        ui.session.join('QK7PW3');
+        ui.detect();
+        expect(ui.root.querySelector('.log-title')).not.toBeNull();
+        ui.messages.enabled.set(true);
+        ui.detect();
+        expect(ui.root.querySelectorAll('.channel-group [data-channel]')).toHaveLength(4);
+        expect(ui.root.querySelector('.log-title')).toBeNull();
+        expect(ui.panel()?.getAttribute('aria-label'), 'the panel keeps its name').toBe('story.chat.title');
     });
 
     it('announces a guildmate’s line once, its channel first, whatever channel is up', async () => {

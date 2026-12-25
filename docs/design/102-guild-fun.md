@@ -195,6 +195,32 @@ server would sign one more fact, the guild a player is in.
 **Size:** L. **Server:** yes, api-time and the town server. **Migration:**
 no, since no message is stored. It starts after Friends chat is live.
 
+**As built (game half, 2026-12-25):**
+
+- **The channel** is off until the player turns on "Guild channel" in
+  Settings, under Friends chat. It is the switch's last option, and is there
+  only for a member of a Guild in Zosma, once the town server has said who is
+  around. Its lines go in the one transcript under the word Guild, with no
+  bubble, since words over a Pokémon read as said to the square. Nothing is
+  kept, on the server or the device.
+- **Names** come from the Guild's roster, which is read again for a sender it
+  does not have. Somebody the roster still does not name is not shown.
+- **A line nobody heard** says "No guildmate was around to hear this." under
+  it, and never why.
+- **When the channel goes away** with Guild picked, nothing is sent until the
+  player picks another, as for Friends.
+- **A press on a guildmate's line** offers Mute, Report line and Block. A block
+  works at once on this device, both ways once the server has the new list.
+- **The roster says one thing about each member,** in the member list of the
+  player's own Guild: where they are ("In the square", "In town", "Out
+  exploring", "Around now"), else "Played this week", else when they were last
+  online. The first two are known only between members who both have the
+  channel on. A member nothing is known about has no line, and none says that
+  somebody has not played.
+- With the channel off, a line under the roster says where to turn it on.
+- On a phone held upright, all four channels at once take the room of the
+  panel's title.
+
 ### 4. Guildmates' calls for help come first
 
 **What a member sees and does.** When a guildmate's team goes down and they
@@ -316,7 +342,7 @@ The owner approved all of these on 2026-12-24.
 
 - #7803 done (idea 1): the Guild's corner in the hall.
 - #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
-- #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
+- #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around. The game half is built, against pmd-shared `3b92792c`. It shows nothing until the town server and api-time have their halves.
 - #7804, #7805 (idea 4): guildmates' calls for help first.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.

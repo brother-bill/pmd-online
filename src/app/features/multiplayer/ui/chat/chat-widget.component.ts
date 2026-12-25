@@ -394,7 +394,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  one roving toolbar: the two handles take the arrows
                  themselves, to move and size the panel. -->
             <div class="log-head">
+                @if (!headCrowded()) {
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
+                }
                 @if (chat.channelChoice() && !logOnly() && !compactRest()) {
                 <!-- Team / Town / Friends / Guild (doc 84 §3, §4.3, doc 102): only the ones
                      there are, and only with two or more. A radio group:
@@ -1433,6 +1435,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
 
                 .channel-group {
+                    flex-wrap: wrap;
+                    justify-content: flex-end;
                     --lib-game-toggle-min-height: 44px;
                 }
 
@@ -2323,6 +2327,11 @@ export class ChatWidgetComponent {
                         ? 'story.chat.emptyWorldPartyTalk'
                         : 'story.chat.emptyWorldParty',
               }[this.reach()],
+    );
+
+    /** All four channels on a phone held upright: the switch needs the title's room too (the panel is named without it). */
+    protected readonly headCrowded = computed(
+        () => this.touch.isPortraitTouch() && !this.logOnly() && this.chat.channels().length > 3,
     );
 
     /** The channels' words (doc 84), keyed by channel. */
