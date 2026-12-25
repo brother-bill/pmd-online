@@ -72,6 +72,7 @@ import type { PlacementMenuItem } from './features/colosseum/ui/placement/coloss
 import type { ArmyRefusal } from './features/colosseum/lib/colosseum-army-receipt';
 import type { ArmyEndReason, BoutOutcome } from './features/colosseum/lib/colosseum-army-run';
 import type { DailyOutcome } from './features/colosseum/lib/colosseum-daily';
+import { RENOWN_FLAG_COLORS } from './features/colosseum/lib/colosseum-renown';
 import type { ColosseumSide, KitRarity } from './features/colosseum/lib/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './features/colosseum/lib/colosseum-kit';
 import { CONSUMABLE_IDS } from './features/colosseum/lib/colosseum-consumables';
@@ -536,6 +537,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.daily.end.*': one(
         members<Exclude<ArmyEndReason, 'calledOff'>>()(['champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts']),
     ),
+    'story.colosseum.renown.color.*': one(RENOWN_FLAG_COLORS),
     'story.colosseum.refusal.*': one(
         members<ArmyRefusal | 'corrupt'>()([
             'liveRun', 'gateClosed', 'dailySpent', 'fee', 'card', 'stale', 'phase', 'pick', 'seed', 'formation', 'bet', 'piece', 'price',

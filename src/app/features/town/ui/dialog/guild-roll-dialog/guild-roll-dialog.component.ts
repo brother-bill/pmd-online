@@ -58,10 +58,12 @@ import {
     type FoundRefusal,
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
+import type { PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
 import { GuildFoundFormComponent } from './guild-found-form.component';
 import { GuildHomesComponent } from './guild-homes.component';
+import { GuildLampsComponent } from './guild-lamps.component';
 import { rollTileStep } from './roll-tile-step';
 
 /** The beat that says the Lampkeepers' Guild's Charter is recovered: founding waits for it. */
@@ -96,9 +98,10 @@ type LoadState = 'loading' | 'ready' | 'error';
  *    for a young account (api-time's order): a grid of tiles, as many columns
  *    as fit.
  *  - **A guild's card.** Its emblem, name and tag, its server facts (members
- *    by badge, confirmed rescues, raid claims) and its roster. Apply, or
- *    Report its name, tag or emblem; in the caller's own guild, the home of
- *    the week and its open homes (`GuildHomesComponent`), Leave, and
+ *    by badge, confirmed rescues, raid claims), its pennants and its roster.
+ *    Apply, or Report its name, tag or emblem; in the caller's own guild,
+ *    the week's lamps (`GuildLampsComponent`), the home of the week and its
+ *    open homes (`GuildHomesComponent`), Leave, and
  *    for its leader and officers the applications to answer, Invite a
  *    friend, and Promote, Demote and Remove on each member their role may
  *    act on.
@@ -124,7 +127,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFoundFormComponent, GuildHomesComponent, GuildLampsComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -260,6 +263,8 @@ type LoadState = 'loading' | 'ready' | 'error';
                         }
                     </div>
                 </div>
+
+                <app-guild-lamps [guild]="guild" [lamps]="isOwnGuild(guild) ? mine()?.membership?.lamps : undefined" />
 
                 @if (isOwnGuild(guild)) {
                 <app-guild-homes [emblem]="guild.emblem" />
@@ -678,7 +683,7 @@ export class GuildRollDialogComponent {
     );
 
     // ── a guild's card ──
-    protected readonly guildCard = signal<GuildCard | null>(null);
+    protected readonly guildCard = signal<PennantGuildCard | null>(null);
     protected readonly cardState = signal<LoadState>('loading');
     protected readonly cardError = signal('');
 

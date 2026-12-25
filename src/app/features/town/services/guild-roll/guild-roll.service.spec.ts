@@ -84,6 +84,19 @@ describe('GuildRollService (doc 87 §6)', () => {
         expect(service.myGuild()?.name).toBe('Lamp Bearers');
     });
 
+    it('keeps this week\'s lamps and the pennants api-time sends with them (doc 102 §4 idea 2)', async () => {
+        const pennants = [{ boss: 'Rayquaza', dexNo: 384, weekKey: '2026-W41' }];
+        const lamps = { weekKey: '2026-W53', size: 3, mayLight: false, lit: [{ deed: 'board', userId: 11 }, { deed: 'raid' }] };
+        const body = { ...MINE, membership: { ...MINE.membership, guild: { ...CARD, pennants }, lamps } };
+        const read = service.loadMine();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+        await expect(read).resolves.toEqual({ ok: true, data: body });
+
+        const shown = service.loadGuild(7);
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: { ...CARD, pennants } });
+        await expect(shown).resolves.toEqual({ ok: true, data: { ...CARD, pennants } });
+    });
+
     it('reads a page of the roll with the page size and the cursor', async () => {
         const first = service.loadRoll(null);
         answerPmdRequest(await sentPmdApi(http, 'GET', `/api/pmd/guilds?limit=${BALANCE.guildRoll.pageSize}`), {

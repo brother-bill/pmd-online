@@ -119,7 +119,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
-            "count": 22,
+            "count": 23,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {

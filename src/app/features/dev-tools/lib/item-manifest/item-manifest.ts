@@ -258,6 +258,8 @@ function addAccessorySources(index: SourceIndex): void {
         if (def.earnedBy === WARDROBE_WARES || craftRecipeForEarnedBy(def.earnedBy)) continue;
         // A café hat: `hatMilestonesReached` names the milestone, `accessoriesEarnedBy` grants its rows.
         if (def.earnedBy?.startsWith('cafe-')) add(index, key, 'prize', `café milestone ${def.earnedBy}`);
+        // A Renown look (doc 64 §17): `renownMilestones` names it once the points reach its step.
+        if (def.earnedBy?.startsWith('colosseum-')) add(index, key, 'prize', `Colosseum Renown ${def.earnedBy}`);
     }
 }
 

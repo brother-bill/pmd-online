@@ -1,22 +1,25 @@
 import { signal } from '@angular/core';
 import type Phaser from 'phaser';
-import type { GuildCard, GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
+import type { GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
 import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import { isInteractableKey } from '../../../../core/scenes/district-kit/district-interactables';
 import { hudClearanceCount } from '../../../../shared/lib/canvas-text/hud-clearance';
+import type { GuildLampRow, PennantGuildCard } from '../../lib/guild-corner/guild-lamps.contract';
 import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
 import { GUILD_BANNER_SIZE } from '../../ui/guild-emblem/guild-banner';
 import { GUILD_BANNER_POI, GuildCornerLayer, cornerGuildmateKey } from './guild-corner-layer';
-import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './guild-hall-stations';
+import { GUILD_LAMP_SIZE, GUILD_PENNANTS_SIZE } from '../../ui/guild-emblem/guild-lamp-art';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_LAMPS, GUILD_CORNER_PENNANTS, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './guild-hall-stations';
 
 /** The Guild corner's drawing half: the banner and the stand-ins, reconciled every frame (doc 102 §4 idea 1). */
 
 const EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
 const player = (userId: number, leaderSpecies = 'Pikachu') =>
     ({ userId, teamName: `Team ${userId}`, alias: `Player ${userId}`, aliasAvatar: 'Eevee', leaderSpecies, rankTier: 1 }) satisfies PlayerCard;
-const view = (players: ReturnType<typeof player>[], guild: Partial<GuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null): GuildCornerView => ({
+const view = (players: ReturnType<typeof player>[], guild: Partial<PennantGuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null, lamps: GuildLampRow | null = null): GuildCornerView => ({
     weekHome,
-    guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as GuildCard,
+    lamps,
+    guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as PennantGuildCard,
     guildmates: players.map((card, spot) => ({ spot, player: card })),
 });
 
@@ -168,6 +171,36 @@ describe('GuildCornerLayer', () => {
         await none.sync(view([]));
         expect(none.cell.mock.calls.length).toBe(asked);
         expect(none.images).toHaveLength(0);
+    });
+
+    it('hangs the week\'s lamps and the pennants, a new picture only when either changes (idea 2)', async () => {
+        const h = setup();
+        const up = () => h.images.filter(image => !image.destroyed).map(image => image.key).filter(key => !key.startsWith('guild-banner:'));
+        const row = (lit: number): GuildLampRow => ({ weekKey: '2026-W53', size: 3, lit: Array.from({ length: lit }, () => ({ deed: 'raid' as const })), mayLight: true });
+        const pennants = [{ boss: 'Rayquaza', dexNo: 384, weekKey: '2026-W41' }];
+        await h.sync(view([], {}, null, row(1)));
+        expect(up()).toEqual(['guild-lamps:3:1']);
+        await h.sync(view([], { pennants }, null, row(1)));
+        expect(h.images).toHaveLength(3);
+        expect(up()).toEqual(['guild-lamps:3:1', 'guild-pennants:384']);
+        await h.sync(view([], { pennants }, null, row(2)));
+        expect(up()).toEqual(['guild-pennants:384', 'guild-lamps:3:2']);
+        // The clock keeps off all three, and off none once the Guild is left.
+        expect(hudClearanceCount(h.game)).toBe(3);
+        await h.sync(view([], { pennants: [] }));
+        expect(up()).toEqual([]);
+        await h.sync(null);
+        expect(hudClearanceCount(h.game)).toBe(0);
+    });
+
+    it('keeps the lamps between the two posts and off the board\'s papers, and the pennants right under the banner', () => {
+        const half = (GUILD_LAMP_SIZE.width * 5) / 2;
+        expect(GUILD_CORNER_LAMPS.x - half).toBeGreaterThanOrEqual(403);
+        expect(GUILD_CORNER_LAMPS.x + half).toBeLessThanOrEqual(487);
+        expect(GUILD_CORNER_LAMPS.y + GUILD_LAMP_SIZE.height).toBeLessThan(154);
+        const foot = GUILD_CORNER_BANNER.corner.y + GUILD_BANNER_SIZE.height;
+        expect(GUILD_CORNER_PENNANTS.y).toBeGreaterThanOrEqual(foot);
+        expect(GUILD_CORNER_PENNANTS.y + GUILD_PENNANTS_SIZE.height).toBeLessThan(GUILD_CORNER_BANNER.foot.y);
     });
 
     it('clears the whole corner when the Guild is left, and changes the banner with the Guild', async () => {
