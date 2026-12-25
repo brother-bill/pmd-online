@@ -65,7 +65,8 @@ export class OrdersPanel {
         const rect = this.live() ?? this.placement.placed()?.rect;
         if (!rect) return null;
         const { left, top, scale } = this.origin();
-        const px = (value: number) => `${Math.round((value / scale) * 100) / 100}px`;
+        // Whole px: a saved place is a fraction of the screen, and text on a half pixel is soft.
+        const px = (value: number) => `${Math.round(value / scale)}px`;
         const height = px(rect.bottom - rect.top);
         return {
             left: px(rect.left - left),

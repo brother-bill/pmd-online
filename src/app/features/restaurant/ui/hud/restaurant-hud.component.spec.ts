@@ -7,9 +7,11 @@ import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
 import { RestaurantHudComponent } from './restaurant-hud.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
-/** The order rail on a computer: every open order is there, whole or as one line (`wholeSlips`). */
+/** The order rail on a computer: every open order is there, whole or as one line (`railPlan`). */
 describe('RestaurantHudComponent: the order rail', () => {
+    beforeEach(() => localStorage.removeItem('pmd:ui-settings'));
     afterEach(() => TestBed.resetTestingModule());
 
     function rail(orders: number, patience = 90): HTMLElement[] {
@@ -50,5 +52,34 @@ describe('RestaurantHudComponent: the order rail', () => {
         expect(rail(5)[4].querySelector('.marks')).toBeNull();
         TestBed.resetTestingModule();
         expect(rail(5, 10)[4].querySelector('.marks img')).not.toBeNull();
+    });
+
+    it('folds to one line an order and back, and remembers it on this device', () => {
+        const host = rail(2)[0].closest('.orders-column') as HTMLElement;
+        const fold = host.querySelector<HTMLButtonElement>('.slip-fold')!;
+        const lines = () => [...host.querySelectorAll('.rail > .ticket')].map(slip => slip.classList.contains('short'));
+        expect([fold.getAttribute('aria-expanded'), lines()]).toEqual(['true', [false, false]]);
+        fold.click();
+        TestBed.tick();
+        expect([fold.getAttribute('aria-expanded'), lines()]).toEqual(['false', [true, true]]);
+        expect(TestBed.inject(UiSettingsService).panel('cafe-rail')).toEqual({ folded: true });
+        fold.click();
+        TestBed.tick();
+        expect(lines()).toEqual([false, false]);
+        expect(TestBed.inject(UiSettingsService).panelsChosen()).toBe(false);
+    });
+
+    it('moves and sizes by the chat’s own two handles', () => {
+        const host = rail(2)[0].closest('.orders-column') as HTMLElement;
+        expect([...host.querySelectorAll('.handle')].map(handle => handle.getAttribute('aria-label'))).toEqual([
+            'story.restaurant.hud.slips.move',
+            'story.restaurant.hud.slips.resize',
+        ]);
+    });
+
+    it('counts the orders with no room for a line, and still lists them for a screen reader', () => {
+        const slips = rail(9);
+        expect(slips.map(slip => slip.classList.contains('sr-only'))).toEqual([false, false, false, false, false, false, true, true, true]);
+        expect(slips[0].parentElement!.querySelector('.more')?.textContent).toBe('+3');
     });
 });

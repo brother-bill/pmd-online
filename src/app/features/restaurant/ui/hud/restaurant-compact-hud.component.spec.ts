@@ -7,6 +7,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { esInstant } from '../../../../../testing/en-pack';
 import { RestaurantCompactHudComponent } from './restaurant-compact-hud.component';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
 /**
  * The café's HUD on a phone (owner 2026-11-06, "need to consolidate
@@ -16,6 +17,7 @@ import { RestaurantHudStore } from './restaurant-hud.store';
  * reads.
  */
 describe('RestaurantCompactHudComponent', () => {
+    beforeEach(() => localStorage.removeItem('pmd:ui-settings'));
     afterEach(() => {
         TestBed.resetTestingModule();
         document.documentElement.style.removeProperty('--pmd-hud-top-reserve');
@@ -29,12 +31,12 @@ describe('RestaurantCompactHudComponent', () => {
         return s;
     }
 
-    function render(compact: boolean, pausable = true, instant: (key: string, params?: Record<string, unknown>) => string = key => key, narrow = false) {
+    function render(compact: boolean, pausable = true, instant: (key: string, params?: Record<string, unknown>) => string = key => key, narrow = false, upright = false) {
         TestBed.configureTestingModule({
             imports: [RestaurantCompactHudComponent],
             providers: [
                 { provide: TranslationService, useValue: { instant } },
-                new FakeMediaMatcher({ '(max-width: 500px)': narrow }).provider(),
+                new FakeMediaMatcher({ '(max-width: 500px)': narrow, '(orientation: portrait)': upright }).provider(),
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             ],
         });
@@ -89,6 +91,34 @@ describe('RestaurantCompactHudComponent', () => {
         expect(host.querySelector('#cafe-compact-ticket')).toBeNull();
     });
 
+    it('folds the open slip to its head by a tap on it, keeps the fold for the next order, and moves by the chat’s handles', () => {
+        const { fixture, host } = render(true);
+        host.querySelector<HTMLButtonElement>('button.order')!.click();
+        fixture.detectChanges();
+        const head = () => host.querySelector<HTMLButtonElement>('#cafe-compact-ticket .ticket-fold')!;
+        expect(head().getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('#cafe-compact-ticket .handle')).toHaveLength(2);
+        head().click();
+        fixture.detectChanges();
+        expect(head().getAttribute('aria-expanded')).toBe('false');
+        expect(host.querySelector('#cafe-compact-ticket .steps')).toBeNull();
+        expect(host.querySelector('#cafe-compact-ticket .chain')).toBeNull();
+        // What is left still says whose it is, what it is and how long there is.
+        expect(head().textContent).toContain('story.restaurant.dish.oran_stew');
+        expect(head().textContent).toMatch(/\d+s/);
+        expect(TestBed.inject(UiSettingsService).panel('cafe-sideways')).toEqual({ folded: true });
+    });
+
+    it('keeps one place for the phone held upright and another for it on its side', () => {
+        const { fixture, host } = render(true, true, key => key, true, true);
+        host.querySelector<HTMLButtonElement>('button.order')!.click();
+        fixture.detectChanges();
+        host.querySelector<HTMLButtonElement>('#cafe-compact-ticket .ticket-fold')!.click();
+        const settings = TestBed.inject(UiSettingsService);
+        expect(settings.panel('cafe-upright')).toEqual({ folded: true });
+        expect(settings.panel('cafe-sideways')).toEqual({});
+    });
+
     it('says each step of the order, and the crate to go to, in the player’s language', () => {
         const { fixture, host } = render(true, true, esInstant);
         host.querySelector<HTMLButtonElement>('button.order')!.click();
@@ -115,7 +145,7 @@ describe('RestaurantCompactHudComponent', () => {
         expect(host.querySelector('button.menu')).toBeNull();
     });
 
-    it('names the faced station and what a press does there, under the bar, and stands aside for an open ticket', () => {
+    it('names the faced station and what a press does there, under the bar, with a slip open too', () => {
         const { fixture, host, store } = render(true);
         expect(host.querySelector('.facing')).toBeNull();
         store.setFacing('Juice press');
@@ -125,7 +155,8 @@ describe('RestaurantCompactHudComponent', () => {
         expect(host.querySelector('.facing-prompt')?.textContent?.trim()).toBe('[A] Take');
         host.querySelector<HTMLButtonElement>('button.order')!.click();
         fixture.detectChanges();
-        expect(host.querySelector('.facing')).toBeNull();
+        // The slip keeps below the line, so the cook still reads what a press does.
+        expect(host.querySelector('.facing')).not.toBeNull();
         // Leaving the phone view forgets it.
         store.setCompact(false);
         expect(store.facing()).toBeNull();

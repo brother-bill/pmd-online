@@ -8,7 +8,7 @@
  *   pnpm --filter @singularity/pmd-capture run build
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-cafe-screens.cjs [--base http://localhost:4201] [--out dir]
- *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast] [--title | --busy]
+ *       [--size 1920x1080,844x390,390x844] [--lang en] [--only title,lobby,…] [--fast] [--title | --busy] [--text 1]
  *
  * Writes `<size>-<screen>.png` to `--out` (default
  * `records/review/cafe-screens`). A dialog that scrolls is taken a screen at a
@@ -20,7 +20,8 @@
  * names what to photograph; what comes before it is still walked, and `--fast`
  * skips the cooked day (no results). `--title` takes the title card alone:
  * without a run (`title-new`), then with one. `--busy` takes a service with
- * several orders waiting, and one order opened on a phone.
+ * several orders waiting, one order opened on a phone, and the order slips
+ * folded and moved by their handle. `--text 2` is the largest text size.
  *
  * It also MEASURES each screen, one JSON line each (`fit`): text under 12 CSS
  * px, words cut off, controls under 24 px (44 on a touch screen), text whose
@@ -48,6 +49,8 @@ const BUSY_ONLY = process.argv.includes('--busy');
 const ONLY = BUSY_ONLY ? ['busy'] : TITLE_ONLY ? ['title'] : option('only', '').split(',').filter(Boolean);
 /** `--sign <name>`: the café's own name, to see a long one. */
 const SIGN = option('sign', '');
+/** `--text <0.75 to 2>`: the player's own text and UI size. */
+const TEXT = Number(option('text', '1'));
 const FAST = TITLE_ONLY || BUSY_ONLY || process.argv.includes('--fast');
 const phone = (width, height) => ({ viewport: { width, height }, isMobile: true, hasTouch: true });
 const SIZES = {
@@ -235,6 +238,30 @@ async function busy(page, name, planning) {
         }, undefined, { timeout: WAIT_MS });
         await shot(page, name('busy-order'));
     }
+    await foldAndMove(page, name);
+}
+
+/** The slips put somewhere else by their Move handle, then folded to one line: what a player does with them (owner, 2026-12-25). */
+async function foldAndMove(page, name) {
+    const phone = (await page.locator('#cafe-compact-ticket').count()) > 0;
+    const slips = page.locator(phone ? '#cafe-compact-ticket' : '.orders-column');
+    const handle = await slips.locator('.handle.move').boundingBox();
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    const was = await slips.boundingBox();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    const { width, height } = page.viewportSize();
+    // A computer's column goes to the right of the room; a phone's slip up a little and across.
+    const [dx, dy] = phone ? [width * 0.12, -height * 0.12] : [width * 0.62, height * 0.08];
+    await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+    const at = await slips.boundingBox();
+    console.log('slips', name('busy-moved'), JSON.stringify({ was, at }));
+    await shot(page, name('busy-moved'));
+    await slips.locator(phone ? '.ticket-fold' : '.slip-fold').click();
+    await page.mouse.move(0, 0);
+    await shot(page, name('busy-folded'));
 }
 
 async function capture(browser, size) {
@@ -248,6 +275,11 @@ async function capture(browser, size) {
         performance.now = () => at + (real() - from) * rate;
         Object.defineProperty(window, '__clock', { set(next) { at = performance.now(); from = real(); rate = next; } });
     });
+    if (TEXT !== 1) {
+        await context.addInitScript(scale => {
+            if (!localStorage.getItem('pmd:ui-settings')) localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale }));
+        }, TEXT);
+    }
     const page = await context.newPage();
     page.on('pageerror', e => console.warn('[pageerror]', e.message));
     await bootToCafe(page, { lang: LANG, cafe: VETERAN });

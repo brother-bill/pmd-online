@@ -39,6 +39,8 @@ const MARKED: readonly { piece: string; file: string; tag: RegExp }[] = [
     { piece: 'the Colosseum scoreboard in the band sheet', file: 'features/colosseum/ui/colosseum-hud.component.ts', tag: /class="bout"/ },
     { piece: 'the Colosseum control and item panels in the band sheet', file: 'features/colosseum/ui/colosseum-hud.component.ts', tag: /class="hop-wrap / },
     { piece: 'the Colosseum placement in the band sheet', file: 'features/colosseum/ui/placement/colosseum-placement.component.ts', tag: /class="placement / },
+    { piece: 'the café\'s top bar on a computer', file: 'features/restaurant/ui/hud/restaurant-hud.component.ts', tag: /class="top-bar"/ },
+    { piece: 'the café\'s notices on a phone', file: 'features/restaurant/ui/hud/restaurant-compact-hud.component.ts', tag: /class="notices"/ },
     { piece: 'the hub clock', file: 'features/town/ui/hub-clock/hub-clock.component.ts', tag: /class="hub-clock"/ },
 ];
 
