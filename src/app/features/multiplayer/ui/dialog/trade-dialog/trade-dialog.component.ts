@@ -177,6 +177,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
 
             <div class="sides">
                 <section class="side mine" [attr.aria-labelledby]="'trade-mine-' + view().id">
+                    <div class="mine-head">
                     <h3 class="side-head" [id]="'trade-mine-' + view().id">
                         {{ t('story.trade.mine.heading') }}
                         <span class="badge" [class.on]="view().myReady">{{ readyBadge(view().myReady) }}</span>
@@ -204,6 +205,7 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                         }
                     </div>
                     }
+                    </div>
 
                     <app-pmd-item-shelf [detail]="panelDetail()" (back)="returnToShelf()">
                         <ul
@@ -533,13 +535,27 @@ const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
                 border-color: var(--pmd-gold);
             }
 
-            /* Which of the two my side shows, and the search over the home's. */
-            .shelves {
+            /* The heading, which of the two my side shows, and the search over
+               the home's: one line where there is room, so the list keeps its
+               height on a short window. */
+            .mine-head {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: var(--ui-space-3);
-                margin-bottom: var(--ui-space-3);
+                column-gap: var(--ui-space-4);
+                margin-bottom: var(--ui-space-2);
+            }
+
+            .mine-head .side-head {
+                margin-bottom: 0;
+            }
+
+            .shelves {
+                display: flex;
+                flex: 1 1 auto;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-3);
             }
 
             .pair {
