@@ -23,6 +23,10 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const DUNGEON = getDungeonById('frosty-forest')!;
 const SEED = 42;

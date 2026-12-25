@@ -561,9 +561,9 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
         it('names every frame kind, both ways, the card and Friends chat frames among them', () => {
             const client = kinds(WorldClientFrameSchema as unknown as FrameSchema);
             const server = kinds(WorldServerFrameSchema as unknown as FrameSchema);
-            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card', 'friends', 'dm']);
+            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card', 'friends', 'dm', 'guild']);
             expect(client).toContain('card');
-            expect(server).toEqual(expect.arrayContaining(['card', 'dm', 'dmRe', 'friendsOnline']));
+            expect(server).toEqual(expect.arrayContaining(['card', 'dm', 'dmRe', 'friendsOnline', 'guild', 'guildRe', 'guildAround']));
             // A frame's `t` is JSON on the relay's socket, so Trystero's
             // 12-byte action id cap is not its limit; short is still the habit.
             for (const t of [...client, ...server]) expect(byteLength(t), t).toBeLessThanOrEqual(16);

@@ -444,7 +444,7 @@ describe('checkbox keyboard operability', () => {
                             refreshSyncStatus: () => Promise.resolve(),
                         },
                     },
-                    { provide: PmdAuthService, useValue: { signedIn: () => false } },
+                    { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                     {
                         provide: PartySessionService,
                         useValue: { isActive: () => false },

@@ -18,12 +18,15 @@
  * week, and the Guild's card it opens, with the open homes. api-time has no
  * route for those yet, so the stub is the only thing that answers it.
  *
+ * `--sos` takes idea 4 instead: the rescue board, with two guildmates' calls
+ * for help above two other teams'.
+ *
  * `--lamps` takes idea 2: the hall with the week's lamps and the pennants
  * hanging, and the top of the Guild's card, which says who lit them.
  *
  * Options: --base <url> (default http://localhost:4201), --out <dir>
- * (default docs/design/previews/guild-corner, guild-homes with --homes or guild-lamps
- * with --lamps).
+ * (default docs/design/previews/guild-corner, guild-homes with --homes,
+ * guild-sos with --sos or guild-lamps with --lamps).
  * Not a spec: it prints what each card says, and asserts nothing.
  */
 const path = require('node:path');
@@ -39,8 +42,9 @@ function option(name, fallback) {
 
 const BASE = option('base', 'http://localhost:4201');
 const HOMES = process.argv.includes('--homes');
+const SOS = process.argv.includes('--sos');
 const LAMPS = process.argv.includes('--lamps');
-const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${LAMPS ? 'lamps' : HOMES ? 'homes' : 'corner'}`));
+const OUT = path.resolve(APP, option('out', `docs/design/previews/guild-${LAMPS ? 'lamps' : HOMES ? 'homes' : SOS ? 'sos' : 'corner'}`));
 const SCREENS = [
     { tag: 'desktop', width: 1440, height: 810, touch: {} },
     { tag: 'phone-upright', width: 390, height: 844, touch: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
@@ -69,6 +73,18 @@ const GUILD = {
     members: PLAYERS.map((player, i) => ({ player, role: i === 0 ? 'leader' : 'member', joinedAt: JOINED })),
     stats: { membersByBadge: [], confirmedRescues: 12, raidClaims: 5 },
 };
+
+/** Four open calls for help, in the server's order; two are guildmates'. */
+const sos = (id, teamName, leaderSpecies, floor, extra) => ({
+    id, dungeonId: 'tiny-woods', dungeonIndex: 1, floor, seed: String(id), teamName, leaderSpecies, status: 'open',
+    rewardClaimed: false, rescuersOnTheWay: 0, fromGuildmate: false, createdAt: new Date(Date.now() - id * 3_600_000).toISOString(), ...extra,
+});
+const CALLS = [
+    sos(1, 'Dusk Runners', 'Murkrow', 1, { rewardItemId: 'oran_berry' }),
+    sos(2, 'Berry Patrol', 'Eevee', 3, { fromGuildmate: true }),
+    sos(3, 'Team Pebble', 'Geodude', 2),
+    sos(4, 'Team Tidepool', 'Totodile', 2, { fromGuildmate: true, rescuersOnTheWay: 1 }),
+];
 
 /** Idea 2, in the shapes of `guild-lamps.contract.ts`: three of five lamps lit, five pennants. The rest of the row is the player's to light. */
 function lampParts() {
@@ -107,6 +123,8 @@ function answer(method, pathname) {
             })),
         };
     }
+    if (SOS && pathname === '/pmd/rescues') return C.RescueJobsListResponseSchema.parse({ jobs: CALLS });
+    if (SOS && pathname === '/pmd/rescues/mine') return C.RescueJobsListResponseSchema.parse({ jobs: [] });
     if (pathname === '/pmd/friends/blocks') return C.BlocksResponseSchema.parse({ blocked: [] });
     if (pathname === '/pmd/friends') return C.FriendsResponseSchema.parse({ friends: [] });
     if (pathname === '/pmd/friends/requests') return C.FriendRequestsResponseSchema.parse({ incoming: [], outgoing: [] });
@@ -155,6 +173,22 @@ async function shootHomes(page, screen) {
     console.log('desktop: Visit home walked to', await page.evaluate(() => window.__pmdTestApi.currentScene()));
 }
 
+/** Idea 4: the bulletin board's Rescues tab. */
+async function shootSos(page, screen) {
+    await page.evaluate(() => void window.__pmdTestApi.openHubStation('board'));
+    const board = page.locator('app-bulletin-board-dialog');
+    await board.getByRole('tab', { name: 'Rescues' }).click();
+    // The emblem's pixel art, not the drawing that stands in until it loads.
+    await board.locator('app-guild-emblem image').first().waitFor({ timeout: 15_000 });
+    const rows = await board.locator('.mission').evaluateAll(all => all.map(row => ({
+        height: Math.round(row.getBoundingClientRect().height),
+        text: row.innerText.replace(/\s+/g, ' '),
+        name: row.querySelector('button')?.getAttribute('aria-label'),
+    })));
+    console.log(screen.tag, JSON.stringify(rows, null, 1));
+    await page.screenshot({ path: path.join(OUT, `${screen.tag}.png`) });
+}
+
 /** Idea 2: the wall, then the card the banner opens, scrolled to the lamps. */
 async function shootLamps(page, screen) {
     await page.evaluate(at => window.__pmdTestApi.placeWalker(at.x, at.y), UNDER_BANNER);
@@ -190,6 +224,11 @@ async function shoot(browser, screen) {
     page.on('pageerror', error => console.log(screen.tag, 'pageerror', error.message));
     await auto.bootToHub(page, { beats: [...auto.HUB_ENTRY_BEATS, 'act1.lugia', 'act1.alakazam-sighting'] });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });
+    if (SOS) {
+        await shootSos(page, screen);
+        await context.close();
+        return;
+    }
     await page.evaluate(() => void window.__pmdTestApi.openDistrictStation('stairs'));
     await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'GuildHallScene', undefined, { timeout: 30_000 });
     await page.waitForFunction(() => window.__pmdTestApi.districtStations()?.promptReady === true, undefined, { timeout: 30_000 });

@@ -13,6 +13,7 @@ import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-it
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
@@ -401,6 +402,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
@@ -500,6 +502,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyDescentBeat: row.storyDescentBeat,
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
+        numberKey: row.numberKey,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
         recruitAsks: row.recruitAsks,
@@ -536,6 +539,7 @@ type ParkedRunDetail = Partial<
         | 'storyDescentBeat'
         | 'storyGuest'
         | 'coatSalt'
+        | 'numberKey'
         | 'coatsTaken'
         | 'bossTakenFloor'
         | 'recruitAsks'
@@ -592,6 +596,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('storyGuest', storyGuestOf(detail['storyGuest'])),
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),

@@ -211,6 +211,16 @@ friends-only SOS, which already tells the server to look at who is asking.
 
 **Size:** S. **Server:** yes, one mark on each SOS. **Migration:** no.
 
+**As built (the rescue board, 2026-12-25):**
+
+- Guildmates' calls stand above everybody else's. Inside each of the two
+  groups the order is the board's own, as before: the reward still there, an
+  offered item, the shallower floor, the soonest to close.
+- Rescue codes and your own SOS keep their place above the list of calls.
+- A guildmate's call pays what any other pays.
+- A server that sends no mark leaves the board as it was. If the Guild itself
+  cannot be read, the words stand without the emblem.
+
 ### 5. Wear the Guild's mark
 
 **What a member sees and does.** Your guild's emblem and tag stand on your
@@ -317,7 +327,7 @@ The owner approved all of these on 2026-12-24.
 - #7803 done (idea 1): the Guild's corner in the hall.
 - #7806, #7807 (idea 2; one migration): five lamps a week. The game half is built. It shows nothing until api-time sends `lamps` and `pennants`. `guild-lamps.contract.ts` goes when this app's `libs/pmd-shared` pin reaches `37c743e`.
 - #7813, #7808 (idea 3; after Friends chat, #7144): a Guild channel, and who is around.
-- #7804, #7805 (idea 4): guildmates' calls for help first.
+- #7804, #7805 (idea 4): guildmates' calls for help first. The rescue board is built. The small flag on a guildmate's Pokémon in the hall's corner is not: a call says that a guildmate posted it, never which one.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
 - #7810 (idea 7; one migration): Guild night.

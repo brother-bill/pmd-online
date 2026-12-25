@@ -57,7 +57,7 @@ the build:
 ## §2 In one screen
 
 - **Today** every item that stacks goes 99 to a slot, so one slot holds 99
-  Reviver Seeds. A Normal bag of 16 slots can hold 1,584 items.
+  Reviver Seeds. A Normal bag of 16 slots (28 since §4) could hold 1,584 items.
 - **The limits:** each item gets its own, from 3 to 99, and that is what one
   slot holds. The next copy opens another slot, as the 100th does today.
 - **One stack in.** A team sets out with at most one stack of each item, and
@@ -150,7 +150,7 @@ That is all 117 items that stack.
 
 ## §4 The bag by rank
 
-| Rank | Slots today | Proposed | Change |
+| Rank | Slots before | Now | Change |
 |---|---|---|---|
 | Normal | 16 | **28** | +12 |
 | Bronze | 20 | **32** | +12 |
@@ -169,14 +169,14 @@ What new players carry, over about 300 simulated runs a row. The player
 starts with 12 kinds of supplies, picks up everything and uses nothing, so
 real runs need less:
 
-| Dungeons | Slots needed, 9 runs in 10 | Need more than 16 (today) | Need more than 24 | Need more than 28 | Runs where an item passes its limit and needs a second slot |
+| Dungeons | Slots needed, 9 runs in 10 | Need more than 16 (before) | Need more than 24 | Need more than 28 | Runs where an item passes its limit and needs a second slot |
 |---|---|---|---|---|---|
 | 1 to 5 | 23 | 84% | 4% | 0% | 0% |
 | 6 to 13 | 32 | 100% | 74% | 31% | 3% |
 | 14 to 30 | 58 | 100% | 100% | 98% | 19% |
 | 61 to 104 | 114 | 100% | 100% | 100% | 94% |
 
-So the bag is too small at the start today, and the limits are not what a new
+So the old bag was too small at the start, and the limits are not what a new
 player meets. In the deepest dungeons about 7% of what is found is past a limit
 and needs another slot, on a run that uses nothing.
 
@@ -531,7 +531,7 @@ neither the bag sizes nor the limits.
 | Key | What | Needs |
 |---|---|---|
 | `server-bag` | The server learns the new bag sizes (§4) | none |
-| `bigger-bags` | The game's new bag sizes. Live as soon as it ships | `server-bag` |
+| `bigger-bags` | The game's new bag sizes. Built. Live as soon as it ships, whatever the switch says | `server-bag` |
 | `bag-rule` | The table (§3), the switch, the counting, and no pile is ever cut. Built, reworked on 2026-12-25 for one limit a stack (#7745) | none |
 | `deliveries` | Rewards, trades, purchases and a run's bag split between the bag and storage (#7897). Built | `bag-rule` |
 | `floor-pickups` | A dungeon floor: today's full-bag rule, and the parked bag that is over its slots (§7). Built. The refusals and part takes the whole-bag rule needed are gone | `bag-rule` |

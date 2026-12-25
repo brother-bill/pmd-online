@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
+    REGISTRATION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -2068,16 +2068,16 @@ describe('rescues spelled out (#6139 audit)', () => {
 describe('the Guild Register, step by step (#6139 audit)', () => {
     const register = (): WikiSection => section(REGISTER_SECTION_ID);
 
-    it('adds the steps as a diagram after the five ways in', () => {
+    it('adds the steps as a diagram after the seven ways in', () => {
         const titles = register().topics.map(t => t.title);
         expect(titles.indexOf('How to register, step by step')).toBe(titles.indexOf('How a Pokémon gets registered') + 1);
         const steps = register().topics.find(t => t.title === 'How to register, step by step')!;
         expect(steps.diagram).toBe(REGISTER_STEPS);
         expect(REGISTER_STEPS.steps[0].label).toBe('Sign in');
-        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('Say yes to a recruit');
+        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('You choose the ones that join you');
         const ways = register().topics.find(t => t.title === 'How a Pokémon gets registered')!;
-        expect(ways.paragraphs![0]).toMatch(/^Five kinds/);
-        expect(ways.bullets).toHaveLength(5);
+        expect(ways.paragraphs![0]).toMatch(/^Seven kinds/);
+        expect(ways.bullets).toHaveLength(7);
     });
 
     it('never says the seal sells a Pokémon at the Post, and names the Minecraft rules', () => {
@@ -2091,9 +2091,11 @@ describe('the Guild Register, step by step (#6139 audit)', () => {
         expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
     });
 
-    it('keeps the recruit filing window from the acquisition config', () => {
-        expect(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000).toBe(48);
-        expect(prose(REGISTER_SECTION_ID)).toContain('waits up to 48 hours for its filing');
+    it('keeps a day\'s places and the last day to register from the registration config', () => {
+        expect(prose(REGISTER_SECTION_ID)).toContain(`you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days`);
         expect(prose(REGISTER_SECTION_ID)).toContain('a recruit that joined a guest stays unregistered');
     });
 });

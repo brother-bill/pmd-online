@@ -949,6 +949,19 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes the key of the run\'s number and refuses one that is no uuid (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const parse = (key: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 9, numberKey: key });
+        expect(parse(numberKey)).toMatchObject({ coatSalt: 9, numberKey });
+        expect(parse(undefined)).not.toHaveProperty('numberKey');
+        // …or the word that there is none for want of an account
+        const said = (noAccount: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noAccount });
+        expect(said(true)).toMatchObject({ noAccount: true });
+        expect(said(false)).not.toHaveProperty('noAccount');
+        expect(said('yes')).toBeNull();
+        for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
         const parse = (floorBoosts: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floorBoosts });
         expect(parse({ hiddenStairs: true, kecleonShop: true })?.floorBoosts).toEqual({ hiddenStairs: true, kecleonShop: true });

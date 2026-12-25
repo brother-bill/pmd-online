@@ -68,6 +68,7 @@ function setup() {
         run: { isActive: () => false },
         homeDeeds: { healGrantedPlot: vi.fn(async () => {}), recoverInterruptedPurchase: vi.fn(async () => {}) },
         resolveFrozenRun: vi.fn(async () => {}),
+        registerList: { prepare: vi.fn(async () => false) },
         grants: { drain: vi.fn(async () => {}) },
         maybePlayStoryCutscenes: vi.fn(async () => null), maybeAskTeamName: vi.fn(async () => {}),
         // The Lantern Festival push answers that it pushed nothing (`festival-push.ts`).
