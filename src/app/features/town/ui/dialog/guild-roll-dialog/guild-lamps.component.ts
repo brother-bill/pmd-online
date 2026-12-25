@@ -10,6 +10,7 @@ import {
 } from '../../../lib/guild-corner/guild-lamps.contract';
 import { pixelArtCanvas, type PixelArt } from '../../guild-emblem/guild-banner';
 import { paintLampRow, paintPennant } from '../../guild-emblem/guild-lamp-art';
+import { GuildSectionComponent } from './guild-section.component';
 
 const DEED_KEYS: Readonly<Record<GuildLampDeed, string>> = {
     board: 'story.guild_roll.lamps.deed.board',
@@ -43,9 +44,10 @@ function pictureUrl(art: PixelArt): string | null {
     selector: 'app-guild-lamps',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [GuildSectionComponent],
     template: `
         @if (lamps(); as row) {
-        <h4 class="sub-title">{{ t('story.guild_roll.lamps.heading') }}</h4>
+        <app-guild-section icon="lightbulb" [heading]="t('story.guild_roll.lamps.heading')">
         <p class="line">{{ t('story.guild_roll.lamps.count', { lit: row.lit.length, size: row.size }) }}</p>
         <ul class="lamps">
             @for (lamp of rowOf(row); track $index) {
@@ -74,12 +76,14 @@ function pictureUrl(art: PixelArt): string | null {
         </ul>
         <p class="line">{{ t('story.guild_roll.lamps.how.note') }}</p>
         }
+        </app-guild-section>
         } @else if (lamps() === null) {
-        <h4 class="sub-title">{{ t('story.guild_roll.lamps.heading') }}</h4>
+        <app-guild-section icon="lightbulb" [heading]="t('story.guild_roll.lamps.heading')">
         <p class="line">{{ t(guild().memberCount < 2 ? 'story.guild_roll.lamps.none-alone' : 'story.guild_roll.lamps.none-yet') }}</p>
+        </app-guild-section>
         }
         @if (pennants().length > 0) {
-        <h4 class="sub-title">{{ t('story.guild_roll.lamps.pennants') }}</h4>
+        <app-guild-section icon="flag" [heading]="t('story.guild_roll.lamps.pennants')">
         <ul class="pennants">
             @for (pennant of pennants(); track pennant.weekKey) {
             <li class="pennant">
@@ -90,6 +94,7 @@ function pictureUrl(art: PixelArt): string | null {
             </li>
             }
         </ul>
+        </app-guild-section>
         }
     `,
     styles: [
@@ -102,12 +107,6 @@ function pictureUrl(art: PixelArt): string | null {
 
             :host:empty {
                 display: none;
-            }
-
-            .sub-title {
-                margin: 6px 0 0;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1.3;
             }
 
             .how-title,
@@ -125,6 +124,11 @@ function pictureUrl(art: PixelArt): string | null {
                 margin: 0;
                 padding: 0;
                 list-style: none;
+            }
+
+            /* Every lamp of the row in one line, on a phone too. */
+            .lamps {
+                grid-template-columns: repeat(auto-fit, minmax(calc(52px * var(--ui-font-scale, 1)), 1fr));
             }
 
             .how {

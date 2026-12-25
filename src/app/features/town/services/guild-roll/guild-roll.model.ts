@@ -7,16 +7,19 @@ import {
     GuildTagSchema,
     PLAYER_REPORT_ERROR_CODES,
     isGuildNameAllowed,
+    type FoundGuildRequest,
     type GuildEmblem,
     type GuildEmblemColor,
     type GuildEmblemShape,
     type GuildEmblemSymbol,
     type GuildErrorCode,
     type GuildRole,
+    type GuildSummary,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { accountHoldIn, type AccountHold } from '../../../../shared/lib/http/account-hold';
 import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request';
+import type { UpdateGuildSettingsRequest } from './guild-settings.route';
 
 /**
  * The Guild Roll's rules on this side of the wire (doc 87 §6), Angular-free
@@ -221,17 +224,18 @@ export const GUILD_FIELD_REFUSAL_KEYS: Readonly<Record<GuildFieldRefusal, string
 };
 
 /**
- * api-time's refusal of a found, as the form shows it: under the field it is
- * about (a taken or refused name, a refused tag), or beside Found when it is
- * about the player (`account-too-young`, `rejoin-wait`, …) or the link.
+ * api-time's refusal of what the form sent, as the form shows it: under the
+ * field it is about (a taken or refused name, a refused tag), or beside the
+ * submit button when it is about the player (`account-too-young`,
+ * `rename-cooldown`, …) or the link.
  */
-export interface FoundRefusal {
+export interface GuildFormRefusal {
     readonly field: 'name' | 'tag' | null;
     readonly text: string;
 }
 
-/** Which field a refused found is about; null when it is about neither. */
-export function foundRefusalField(outcome: GuildOutcome): FoundRefusal['field'] {
+/** Which field a refused form is about; null when it is about neither. */
+export function guildFormRefusalField(outcome: GuildOutcome): GuildFormRefusal['field'] {
     switch (outcome) {
         case GUILD_ERROR_CODES.nameNotAllowed:
         case GUILD_ERROR_CODES.nameTaken:
@@ -241,6 +245,36 @@ export function foundRefusalField(outcome: GuildOutcome): FoundRefusal['field'] 
         default:
             return null;
     }
+}
+
+// ─── Editing ───
+
+/** What the Edit page may change. The name has its own page and its own wait. */
+export interface GuildEdit extends Pick<GuildSummary, 'tag' | 'emblem' | 'openToNewPlayers'> {
+    /** Absent when api-time does not know the setting, and then never sent. */
+    joinWithoutAsking?: boolean;
+}
+
+/** What the form hands back: a found's request, and the one setting founding does not ask about. */
+export type GuildFormRequest = FoundGuildRequest & Pick<GuildEdit, 'joinWithoutAsking'>;
+
+/**
+ * What saving `edit` sends: the settings that differ from the guild's, so a
+ * tag kept from before is not checked again; null when nothing does.
+ */
+export function guildSettingsChange(guild: GuildEdit, edit: GuildEdit): UpdateGuildSettingsRequest | null {
+    const { shape, symbol, primary, secondary } = guild.emblem;
+    const redrawn = edit.emblem.shape !== shape || edit.emblem.symbol !== symbol
+        || edit.emblem.primary !== primary || edit.emblem.secondary !== secondary;
+    const change: UpdateGuildSettingsRequest = {
+        ...(edit.tag === guild.tag ? {} : { tag: edit.tag }),
+        ...(redrawn ? { emblem: edit.emblem } : {}),
+        ...(edit.openToNewPlayers === guild.openToNewPlayers ? {} : { openToNewPlayers: edit.openToNewPlayers }),
+        ...(edit.joinWithoutAsking === undefined || edit.joinWithoutAsking === guild.joinWithoutAsking
+            ? {}
+            : { joinWithoutAsking: edit.joinWithoutAsking }),
+    };
+    return Object.keys(change).length === 0 ? null : change;
 }
 
 // ─── Roles ───
@@ -254,6 +288,11 @@ export const GUILD_ROLE_KEYS: Readonly<Record<GuildRole, string>> = {
 /** A leader or an officer invites friends and answers applications. */
 export function canManage(role: GuildRole | null): boolean {
     return role === 'leader' || role === 'officer';
+}
+
+/** The leader only: the name, the tag, the emblem and who is welcome. */
+export function canEdit(role: GuildRole | null): boolean {
+    return role === 'leader';
 }
 
 /** The leader removes anyone else; an officer removes members only. */
