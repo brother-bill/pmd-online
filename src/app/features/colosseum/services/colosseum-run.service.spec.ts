@@ -727,15 +727,30 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             ];
         });
 
-        /** A run waiting on its starter, with the feature opened for this session. */
+        const switchable = BALANCE.colosseum as { ownPokemonOpen: boolean };
+        const shipped = switchable.ownPokemonOpen;
+        afterEach(() => {
+            switchable.ownPokemonOpen = shipped;
+        });
+
+        /** A run waiting on its starter, the switch as shipped. */
         async function open(): Promise<ColosseumRunService> {
             const service = await opened();
-            service.useTestOwn(true);
             expect(await service.start()).toBe(true);
             return service;
         }
 
-        it('is closed: nothing listed, nothing taken, and the roster never read', async () => {
+        it('ships open, and a test can close it for its session', async () => {
+            const service = await opened();
+            expect(service.ownOpen()).toBe(true);
+            service.useTestOwn(false);
+            expect(service.ownOpen()).toBe(false);
+            service.useTestOwn(null);
+            expect(service.ownOpen()).toBe(true);
+        });
+
+        it('with the switch off: nothing listed, nothing taken, and the roster never read', async () => {
+            switchable.ownPokemonOpen = false;
             const service = await opened();
             expect(await service.start()).toBe(true);
             expect(service.ownOpen()).toBe(false);
@@ -744,10 +759,6 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(service.refusal()).toBe('pick');
             expect(service.phase()).toBe('starter');
             expect(rosterReads).toBe(0);
-            service.useTestOwn(true);
-            expect(service.ownOpen()).toBe(true);
-            service.useTestOwn(null);
-            expect(service.ownOpen()).toBe(false);
         });
 
         it('lists the roster in the picker\'s order, each with why it cannot come, read when asked', async () => {
@@ -819,7 +830,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             expect(await service.startBout()).toBe(true);
             const plan = service.openBoutPlan()!;
             roster = [entry('b', 'Oinkologne', { moves: ['Hyper Voice'] })];
-            // The switch is back to `BALANCE`'s, off: a run that took one plays on.
+            // The switch turned off since: a run that took one plays on.
+            switchable.ownPokemonOpen = false;
             const again = await reloaded();
             expect(again.ownOpen()).toBe(false);
             expect(again.phase()).toBe('bout');
@@ -833,13 +845,12 @@ describe('ColosseumRunService (doc 64 v2)', () => {
 
         it('says whether the pick has a seat for one, without reading the roster', async () => {
             const service = await opened();
-            service.useTestOwn(true);
             expect(service.ownSeat()).toBe(false);
             expect(await service.start()).toBe(true);
             expect(service.ownSeat()).toBe(true);
-            service.useTestOwn(null);
+            service.useTestOwn(false);
             expect(service.ownSeat()).toBe(false);
-            service.useTestOwn(true);
+            service.useTestOwn(null);
             expect(rosterReads).toBe(0);
             expect(await service.chooseOwn('b')).toBe(true);
             // Not at a pick, then at one with the seat spent.
@@ -852,7 +863,6 @@ describe('ColosseumRunService (doc 64 v2)', () => {
 
         it('has no seat on the Daily Card', async () => {
             const service = await opened();
-            service.useTestOwn(true);
             expect(await service.startDaily()).toBe(true);
             expect(service.phase()).toBe('starter');
             expect(service.ownSeat()).toBe(false);

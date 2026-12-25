@@ -17,6 +17,13 @@ function sources(dir: string): readonly string[] {
 }
 
 describe('the scene catalog (shell/game-scenes.ts)', () => {
+    // The dungeon's module graph takes seconds to load on a busy machine:
+    // loaded here once, so no test's own time limit pays for it.
+    beforeAll(async () => {
+        const source = GAME_SCENES[Scenes.Dungeon];
+        if (source && 'load' in source) await source.load();
+    }, 60_000);
+
     it('holds every scene a handoff can name', () => {
         const missing = Object.values(Scenes).filter(key => !FRONT_DOOR.includes(key) && !(key in GAME_SCENES));
         expect(missing).toEqual([]);

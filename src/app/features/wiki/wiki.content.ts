@@ -68,6 +68,7 @@ import {
 } from '../../shared/config/fishing/fishing.config';
 import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
 import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
+import { TYPE_LABEL_KEYS } from '../../shared/config/type-labels.config';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
 import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
@@ -75,7 +76,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { boardDepthLines } from './lib/board-depth';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
-import { blockedReason } from './lib/move-facts';
+import { blockedReason, MOVE_TYPES } from './lib/move-facts';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
 import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
@@ -93,7 +94,7 @@ import { exclusiveItemId } from '../../shared/config/exclusive-items/exclusive-i
 import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../shared/config/exclusive-items/exclusive-items.tracking';
 import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
 import { tmShortfall } from '../town/lib/tm-tutor';
-import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
+import type { WikiKeyedLinks, WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
 // change when the game does. The few things written by hand are named
@@ -118,6 +119,19 @@ const section = wikiSection;
  */
 export const OPEN_MOVES_URL = 'https://pmd-online.com/wiki/open-moves/';
 const OPEN_MOVES_LINK: WikiLink = { label: 'Moves and abilities still open', href: OPEN_MOVES_URL };
+
+/**
+ * The public page of each move type (`scripts/site-pages/pages/moves/`),
+ * where every move's power, accuracy, PP and range are (doc 101 §8, ticket
+ * 2). Absolute for the reason `OPEN_MOVES_URL` is.
+ */
+export const MOVE_TYPE_LINKS: WikiKeyedLinks = {
+    title: { key: 'story.wiki.moveTypes.title' },
+    links: MOVE_TYPES.map(type => ({
+        label: { key: TYPE_LABEL_KEYS[type] },
+        href: `https://pmd-online.com/wiki/moves/${type.toLowerCase()}/`,
+    })),
+};
 
 // ─── Battle ───
 
@@ -1698,6 +1712,14 @@ export const COLOSSEUM_BREAK_EVEN = ((): number | null => {
     return null;
 })();
 
+/** Which sizes of your own Pokémon fit at which pick (`ownSizeLimit`; bouts are 0-based there, 1-based here). */
+export const COLOSSEUM_OWN_SIZES = ((): string => {
+    const { mid, giants } = COLOSSEUM.recruitTierFrom;
+    const midBouts = Array.from({ length: giants - mid }, (_, i) => String(mid + i + 1));
+    return `under ${COLOSSEUM.ownSizeBelow.small} as your starter, under ${COLOSSEUM.ownSizeBelow.mid} before `
+        + `${midBouts.length === 1 ? 'bout' : 'bouts'} ${listAnd(midBouts)}, and any size from bout ${giants + 1}`;
+})();
+
 /** The most a run can pay (`runCeiling`). */
 export const COLOSSEUM_RUN_CEILING = COLOSSEUM_PURSE_MAX * COLOSSEUM.finalBetMultiple + COLOSSEUM.finalPrize;
 
@@ -2757,6 +2779,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'moves', title: 'Moves: what works and what does not',
         summary: 'The game performs most generation-9 moves. The rest are never taught or used.',
+        keyedLinks: MOVE_TYPE_LINKS,
+        tool: 'move-list',
         sources: [
             'src/app/features/dungeon/lib/turn-system/move-support.ts',
             'src/app/features/dungeon/lib/turn-system/range-resolver.ts',
@@ -2773,6 +2797,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                `A move that reaches ${MOVE_RANGE_TILES['front-2']} tiles ahead and is aimed at a foe, such as Quick Attack, passes through the user’s teammates and hits the foe behind them. A confused user hits the first Pokémon in the way instead. Wild Pokémon follow the same rule.`,
                 `Pollen Puff stops at the first Pokémon in its line, friend or foe. A foe takes the hit; a teammate gets back ${percent(BALANCE.pollenPuffAllyHealShare)} of its max HP instead.`,
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
                 'At a wall corner, the regular attack and moves aimed at the tile in front cannot hit diagonally past it, unless the move cuts corners, as Ember does. Two-tile moves such as Quick Attack, lines and thrown items always can. Wild Pokémon and partners aim a two-tile move past a corner only when it cuts corners, as Vine Whip does.',
@@ -3554,6 +3579,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/colosseum/lib/colosseum-daily.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
+            'src/app/features/colosseum/lib/colosseum-own.ts',
         ],
         topics: [
             // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
@@ -3570,7 +3596,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you carry. Pick one of ${COLOSSEUM.starterOffers} starters, then fight a card of ${COLOSSEUM.bouts} bouts, the last one the Final. After each bout one more Pokémon joins, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
                 `You have ${COLOSSEUM.hearts} hearts. A loss costs one; a draw costs none. The Final is played whatever your hearts.`,
                 'Each win adds a prize to the purse. Before any bout you may cash out, once the purse holds something. Leaving between bouts keeps the run open, and reloading replays the same bout.',
-            ], difference: 'Your own team stays home. The army belongs to the run, levels with the card, and never joins your roster.',
+            ], difference: 'The army belongs to the run, levels with the card, and never joins your roster. Of your own team, only a copy of one Pokémon can fight in it.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena is not open to players yet, and its numbers may change.' }) },
             { title: 'The card', paragraphs: [
                 'Each bout is matched head for head. You see one opponent at a time, and no species is on both sides.',
@@ -3578,7 +3604,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: COLOSSEUM_CARD_TABLE },
             { title: 'Building your army', paragraphs: [
                 `After a win, take one of the species you beat or one of ${COLOSSEUM.recruitOffers} offers. After a loss or draw, take an offer. Bigger Pokémon are offered later in the card. There are no legendaries and no repeats.`,
-                'Every fighter starts each bout at full HP. Moves are set for you.',
+                'Every fighter starts each bout at full HP. The moves of Marowak’s Pokémon are set for you.',
+                `Once a run, you may bring one of your own Pokémon as your pick, starter or later: press Bring your own. Its base stat total sets when it fits: ${COLOSSEUM_OWN_SIZES}. Legendary and Mythical Pokémon cannot come, nor can a species already in your army or on the card.`,
+                'It fights with its own moves, at your army’s level. Its held item stays home. It is a copy, so your Pokémon gains nothing and loses nothing.',
             ] },
             { title: 'Placing your army', paragraphs: [
                 `Before a bout, place your fighters on your side of the pit, up to ${COLOSSEUM.formationDepth} lines deep. Keep ranged fighters back and sturdy ones in front.`,
@@ -3605,7 +3633,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: COLOSSEUM_END_TABLE },
             { title: 'The Daily Card', paragraphs: [
                 'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
-                `You get one attempt a day. It is a normal run in every other way: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
+                `You get one attempt a day. The rest is as in a normal run: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
+                'You cannot bring your own Pokémon to the Daily Card, because everyone picks from the same offers.',
                 'Only one run can be open at a time. Finish it or cash it out before you start the Daily Card, or a normal run after it.',
                 'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
                 'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',

@@ -231,6 +231,8 @@ export interface BarBand {
     readonly shoulderRoom: number;
     /** From the viewport's top: how far down the edge lane left of L may run, to the stick. */
     readonly edgeRoom: number;
+    /** How wide that lane is, from the viewport's left edge to L. */
+    readonly edgeLane: number;
 }
 
 /** The custom properties `BarBand` is published as, on `:root`. */
@@ -240,6 +242,7 @@ export const BAR_BAND_VARS = {
     bottom: '--pmd-touch-bar-bottom',
     shoulderRoom: '--pmd-touch-shoulder-room',
     edgeRoom: '--pmd-touch-edge-room',
+    edgeLane: '--pmd-touch-edge-lane',
 } as const satisfies Record<keyof BarBand, string>;
 
 /**
@@ -267,6 +270,7 @@ export function barBand(deck: TouchDeckControls): BarBand | null {
         bottom: Math.max(0, ...bottom.map(r => height - r.top + gap)),
         shoulderRoom: Math.max(0, Math.min(height, ...present([deck.shoulderL, deck.shoulderR]).map(r => r.top)) - gap),
         edgeRoom: Math.max(0, Math.min(height, ...present([deck.stick]).map(r => r.top)) - gap),
+        edgeLane: Math.max(0, Math.min(width, ...present([deck.shoulderL]).map(r => r.left))),
     };
 }
 
@@ -275,7 +279,7 @@ export function publishBarBand(root: HTMLElement, band: BarBand | null): void {
     for (const edge of Object.keys(BAR_BAND_VARS) as (keyof BarBand)[]) {
         const name = BAR_BAND_VARS[edge];
         // An inset rounds up and a room down: either way clear of the deck.
-        const round = edge === 'shoulderRoom' || edge === 'edgeRoom' ? Math.floor : Math.ceil;
+        const round = edge === 'shoulderRoom' || edge === 'edgeRoom' || edge === 'edgeLane' ? Math.floor : Math.ceil;
         const value = band ? `${round(band[edge])}px` : '';
         if (root.style.getPropertyValue(name) === value) continue;
         if (value) root.style.setProperty(name, value);

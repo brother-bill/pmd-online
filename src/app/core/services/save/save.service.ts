@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
+import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -1363,6 +1364,22 @@ export class SaveService {
             return { patch: { settings }, result: null };
         });
         return true;
+    }
+
+    /** The dungeons starred on Set Out Exploring (`./favorite-dungeons.ts`). */
+    async getFavoriteDungeons(): Promise<ReadonlySet<string>> {
+        return favoriteDungeonsOf(await this.findProfile());
+    }
+
+    /**
+     * Star a dungeon, or take its star off. Writes nothing when it already
+     * is as asked. The caller marks the save dirty for sync.
+     */
+    async setFavoriteDungeon(dungeonId: string, favorite: boolean): Promise<void> {
+        await this.mutateProfile(current => {
+            const settings = withFavoriteDungeon(current, dungeonId, favorite);
+            return { patch: settings ? { settings } : {}, result: null };
+        });
     }
 
     /** How many Pokémon this player owns — the cap meter's numerator. */
