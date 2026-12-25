@@ -6,6 +6,8 @@ import type { GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { GuildHomesService } from '../../../services/guild-roll/guild-homes.service';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
+import { GuildFaceComponent } from './guild-face.component';
+import { GuildSectionComponent } from './guild-section.component';
 
 /**
  * The home of the week and the guildmates' open homes, on the caller's own
@@ -20,10 +22,10 @@ import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component'
     selector: 'app-guild-homes',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, GuildEmblemComponent],
+    imports: [LibGameButtonDirective, GuildEmblemComponent, GuildFaceComponent, GuildSectionComponent],
     template: `
         @if (homes.view(); as view) {
-        <h4 class="sub-title">{{ t('story.guild_roll.homes.heading') }}</h4>
+        <app-guild-section icon="home" [heading]="t('story.guild_roll.homes.heading')">
         <div class="home week">
             <app-guild-emblem class="week-emblem" [emblem]="emblem()" />
             @if (view.week; as week) {
@@ -50,11 +52,13 @@ import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component'
             }
         </div>
         <p class="note">{{ t('story.guild_roll.homes.note') }}</p>
+        </app-guild-section>
         @if (view.others.length > 0) {
-        <h4 class="sub-title">{{ t('story.guild_roll.homes.list') }}</h4>
+        <app-guild-section icon="home_work" [heading]="t('story.guild_roll.homes.list')">
         <ul class="homes">
             @for (home of view.others; track home.player.userId) {
             <li class="home">
+                <app-guild-face [player]="home.player" [emblem]="emblem()" />
                 <p class="home-text">
                     <span class="home-name">{{ home.player.alias }}</span>
                     @if (home.player.teamName) {
@@ -70,6 +74,7 @@ import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component'
             </li>
             }
         </ul>
+        </app-guild-section>
         }
         }
     `,
@@ -83,12 +88,6 @@ import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component'
 
             :host:empty {
                 display: none;
-            }
-
-            .sub-title {
-                margin: 6px 0 0;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1.3;
             }
 
             .homes {
@@ -143,8 +142,8 @@ import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component'
             .lib-game-btn.visit {
                 flex: none;
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                padding: 6px 10px;
-                min-height: 44px;
+                min-height: max(28px, calc(44 * var(--ui-real-px, 1px)));
+                padding: 4px 10px;
             }
         `,
     ],

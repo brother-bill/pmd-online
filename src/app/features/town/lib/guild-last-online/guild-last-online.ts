@@ -15,19 +15,19 @@ const DAY_MS = 24 * HOUR_MS;
  * down to the hour, and a game reports again only after a while, so a member
  * playing now can show one nearly two hours old.
  */
-const ONLINE_NOW_MS = 2 * GUILD_LAST_ONLINE.stepMinutes * MINUTE_MS;
+const RECENT_MS = 2 * GUILD_LAST_ONLINE.stepMinutes * MINUTE_MS;
 
 /** The server has kept these times since this day, so no absence is known to be longer. */
 const KEPT_SINCE = Date.parse('2026-12-01T00:00:00Z');
 
 /**
- * - `now`: the time is too fresh to tell from playing now.
+ * - `recent`: the time is too fresh to tell from playing now.
  * - `ago`: whole hours within a day, then calendar days.
  * - `over-kept`: no time, and the server has kept them for `keptDays`.
  * - `while`: no time, but the server has not kept them for that long yet.
  */
 export type LastOnline =
-    | { readonly kind: 'now' }
+    | { readonly kind: 'recent' }
     | { readonly kind: 'ago'; readonly value: number; readonly unit: 'hour' | 'day' }
     | { readonly kind: 'over-kept' }
     | { readonly kind: 'while' };
@@ -42,7 +42,7 @@ function lastOnlineOf(iso: string | undefined, now: number): LastOnline {
     if (iso === undefined) return { kind: now - KEPT_SINCE >= GUILD_LAST_ONLINE.keptDays * DAY_MS ? 'over-kept' : 'while' };
     const at = Date.parse(iso);
     const age = now - at;
-    if (age < ONLINE_NOW_MS) return { kind: 'now' };
+    if (age < RECENT_MS) return { kind: 'recent' };
     if (age < DAY_MS) return { kind: 'ago', value: Math.floor(age / HOUR_MS), unit: 'hour' };
     // Calendar days, so "yesterday" is the player's own yesterday; a day of 25 hours is still one.
     const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY_MS);

@@ -14,6 +14,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import type { InputDevice } from '../../../../../core/services/input/input-device.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
+import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
@@ -152,6 +153,7 @@ async function render(opts: Options = {}) {
             { provide: GuildHomesService, useValue: homes },
             { provide: RaidScheduleService, useValue: { current: signal(null), resolve: async () => null } },
             { provide: GuildNewsService, useValue: { seen } },
+            { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             { provide: TranslationService, useValue: transStub },
             { provide: GuildRollService, useValue: guilds },
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: signal({ id: opts.me ?? 13 }) } },
@@ -203,6 +205,24 @@ async function render(opts: Options = {}) {
     };
     const notice = () => el.querySelector('.notice')!.textContent!.trim();
     return { fixture, el, guilds, homes, seen, close, claims, confirm, walkFocus, openSignIn, friends, signedIn, settle, buttons, button, press, notice };
+}
+
+/** The button on a member's row that opens its actions; null when their row has none. */
+function menuButton(el: HTMLElement, alias: string): HTMLButtonElement | null {
+    const row = [...el.querySelectorAll('.member')].find(member => member.querySelector('.member-name')!.textContent!.trim() === alias)!;
+    return row.querySelector<HTMLButtonElement>('button');
+}
+
+/** The open menu's items, wherever its overlay put them. */
+const menuItems = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+
+/** Open a member's menu and read what it offers. */
+async function actions(el: HTMLElement, settle: () => Promise<void>, alias: string): Promise<string[]> {
+    const button = menuButton(el, alias)!;
+    expect(button.getAttribute('aria-label')).toBe(text('story.guild_roll.card.actions', { player: alias }));
+    button.click();
+    await settle();
+    return menuItems().map(item => item.textContent!.trim());
 }
 
 describe('GuildRollDialogComponent (doc 87 §6)', () => {
@@ -418,7 +438,7 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         await settle();
         expect(guilds.loadGuild).toHaveBeenCalledWith(7);
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe('Lamp Bearers [LAMP]');
-        expect(el.querySelector('.card-emblem svg')!.getAttribute('aria-label')).toBe(
+        expect(el.querySelector('.card-head svg')!.getAttribute('aria-label')).toBe(
             text('story.guild_roll.emblem.label', { shape: 'Shield', primary: 'Navy', symbol: 'Beacon', secondary: 'Gold' }),
         );
         expect(el.textContent).toContain(text('story.guild_roll.card.rescues'));
@@ -429,7 +449,7 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.textContent).not.toContain('from-the-future');
         expect([...el.querySelectorAll('.member-name')].map(node => node.textContent!.trim())).toEqual(['Ada', 'Bo', 'Cy']);
         // Not their guild: no member actions, no Leave.
-        expect(el.querySelector('.promote, .demote, .remove, .leave')).toBeNull();
+        expect(el.querySelector('.member-menu, .leave')).toBeNull();
 
         await press(text('story.guild_roll.card.apply'));
         expect(guilds.apply).toHaveBeenCalledWith(7);
@@ -541,15 +561,26 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         };
 
         it('lets the leader promote, demote and remove the others, never themselves', async () => {
-            const { el, press } = await render({ me: 11, mine: asLeader });
+            const { el, press, settle } = await render({ me: 11, mine: asLeader });
             await press(text('story.guild_roll.open-yours'));
-            const actions = (alias: string) => {
-                const row = [...el.querySelectorAll('.member')].find(member => member.querySelector('.member-name')!.textContent!.trim() === alias)!;
-                return [...row.querySelectorAll('button')].map(b => b.textContent!.trim());
-            };
-            expect(actions('Ada')).toEqual([]);
-            expect(actions('Bo')).toEqual([text('story.guild_roll.card.make-leader'), text('story.guild_roll.card.make-member'), text('story.guild_roll.card.remove')]);
-            expect(actions('Cy')).toEqual([text('story.guild_roll.card.make-officer'), text('story.guild_roll.card.remove')]);
+            expect(menuButton(el, 'Ada')).toBeNull();
+            expect(await actions(el, settle, 'Bo')).toEqual([text('story.guild_roll.card.make-leader'), text('story.guild_roll.card.make-member'), text('story.guild_roll.card.remove')]);
+            expect(await actions(el, settle, 'Cy')).toEqual([text('story.guild_roll.card.make-officer'), text('story.guild_roll.card.remove')]);
+        });
+
+        it('sends each action for the member whose menu it was, and closes the menu', async () => {
+            const { el, guilds, press, settle } = await render({ me: 11, mine: asLeader });
+            await press(text('story.guild_roll.open-yours'));
+            await actions(el, settle, 'Cy');
+            expect(menuButton(el, 'Cy')!.getAttribute('aria-expanded')).toBe('true');
+            menuItems()[1]!.click();
+            await settle();
+            expect(guilds.remove).toHaveBeenCalledWith(13);
+            expect(menuItems()).toEqual([]);
+            await actions(el, settle, 'Bo');
+            menuItems()[1]!.click();
+            await settle();
+            expect(guilds.demote).toHaveBeenCalledWith(12);
         });
 
         /** Each row's words about when its member was last online, on the card opened from the roll. */
@@ -564,7 +595,7 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             const [ada, bo, cy] = guildCard(LAMPS).members;
             const members = [{ ...ada!, lastOnlineAt: '2026-12-24T11:00:00.000Z' }, { ...bo!, lastOnlineAt: '2026-12-24T09:00:00.000Z' }, cy!];
             const mine = { ...asLeader, membership: { ...asLeader.membership!, guild: { ...guildCard(LAMPS), members } } };
-            expect(await seenIn(mine)).toEqual(['Online now', 'Last online 3 hours ago', 'Last online a while ago']);
+            expect(await seenIn(mine)).toEqual(['Online recently', 'Last online 3 hours ago', 'Last online a while ago']);
             vi.mocked(ServerClock.prototype.now).mockReturnValue(new Date('2027-03-04T12:30:00Z'));
             expect((await seenIn(mine))[2]).toBe('Last online over 90 days ago');
             vi.restoreAllMocks();
@@ -576,17 +607,18 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
 
         it('lets an officer remove members only', async () => {
             const asOfficer: MyGuildResponse = { ...asLeader, membership: { ...asLeader.membership!, role: 'officer' } };
-            const { el, press } = await render({ me: 12, mine: asOfficer });
+            const { el, press, settle } = await render({ me: 12, mine: asOfficer });
             await press(text('story.guild_roll.open-yours'));
-            expect(el.querySelectorAll('.promote, .demote')).toHaveLength(0);
-            expect(el.querySelectorAll('.remove')).toHaveLength(1);
+            expect(['Ada', 'Bo'].map(alias => menuButton(el, alias))).toEqual([null, null]);
+            expect(await actions(el, settle, 'Cy')).toEqual([text('story.guild_roll.card.remove')]);
         });
 
         it('hands leadership over only after asking', async () => {
             const { el, guilds, confirm, settle } = await render({ me: 11, mine: asLeader });
             el.querySelector<HTMLButtonElement>('.open-yours')!.click();
             await settle();
-            el.querySelector<HTMLButtonElement>('.promote')!.click();
+            await actions(el, settle, 'Bo');
+            menuItems()[0]!.click();
             await settle();
             expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ body: text('story.guild_roll.promote.leader-body', { player: 'Bo' }) }));
             expect(guilds.promote).toHaveBeenCalledWith(12);

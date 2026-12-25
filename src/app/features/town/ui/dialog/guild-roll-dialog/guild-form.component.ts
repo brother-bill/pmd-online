@@ -26,6 +26,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
+import { GuildBandComponent } from './guild-band.component';
 import {
     DEFAULT_GUILD_EMBLEM,
     EMBLEM_COLOR_KEYS,
@@ -89,13 +90,12 @@ interface PartPicker {
     selector: 'app-guild-form',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LIB_GAME_CHOICE, ChatKeyboardComponent, GuildEmblemComponent],
+    imports: [LibGameButtonDirective, LIB_GAME_CHOICE, ChatKeyboardComponent, GuildBandComponent, GuildEmblemComponent],
     template: `
         <form class="form" novalidate (submit)="onSubmit($event)">
-            <div class="preview">
-                <app-guild-emblem class="preview-emblem" [emblem]="emblem()" [label]="previewLabel()" />
+            <app-guild-band class="preview" [emblem]="emblem()" [label]="previewLabel()">
                 <p class="preview-name">{{ previewName() }}</p>
-            </div>
+            </app-guild-band>
             <!-- A pair under 3:1 stays allowed; the form says so in words
                  (the art order's Behavior (decided)), never a refusal. -->
             <p class="note low-pair" aria-live="polite">
@@ -194,6 +194,7 @@ interface PartPicker {
             </fieldset>
             }
 
+            <div class="doors">
             <label libGameChoice class="open-row">
                 <input type="checkbox" libGameCheckbox [checked]="openToNew()" (change)="toggleOpen($event)" />
                 <span>{{ t('story.guild_roll.found.open') }}</span>
@@ -206,6 +207,7 @@ interface PartPicker {
             </label>
             <p class="note" [id]="ids.joinHint">{{ t('story.guild_roll.edit.join-freely-hint') }}</p>
             }
+            </div>
             }
 
             <!-- api-time's refusal that is about neither field, right above the
@@ -236,14 +238,7 @@ interface PartPicker {
             }
 
             .preview {
-                display: flex;
-                align-items: center;
-                gap: 12px;
                 margin-bottom: 6px;
-            }
-
-            .preview-emblem {
-                font-size: calc(64px * var(--ui-font-scale, 1));
             }
 
             .preview-name {
@@ -322,18 +317,34 @@ interface PartPicker {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
-            .part {
+            /* A panel as the card's sections are, its legend on the strip across the top. */
+            .part,
+            .doors {
                 margin: 4px 0 0;
-                padding: 0;
-                border: 0;
+                padding: 0 8px 8px;
+                border: 1px solid var(--pmd-panel-frame);
+                border-radius: 8px;
+                background: rgba(6, 10, 22, 0.35);
                 min-width: 0;
+                overflow: hidden;
+            }
+
+            .part-name {
+                float: left;
+                box-sizing: border-box;
+                width: calc(100% + 16px);
+                margin: 0 -8px 6px;
+                padding: 6px 10px;
+                border-bottom: 1px solid var(--pmd-panel-frame);
+                background: var(--guild-strip, var(--pmd-panel-header-bg));
+                color: var(--pmd-panel-header-text);
             }
 
             .tiles {
                 display: grid;
+                clear: both;
                 grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
                 gap: 4px;
-                margin-top: 4px;
             }
 
             .tile {
@@ -346,8 +357,19 @@ interface PartPicker {
                 font-size: calc(26px * var(--ui-font-scale, 1));
             }
 
+            .doors {
+                padding: 4px 10px 10px;
+            }
+
+            /* Each hint under the words of its own box. */
+            .doors .note {
+                margin-bottom: 4px;
+                padding-inline-start: calc(34px * var(--ui-font-scale, 1));
+            }
+
+            /* Taller than its box, so the focus ring goes round it. */
             .open-row {
-                margin-top: 6px;
+                padding-block: 5px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }

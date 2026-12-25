@@ -1,5 +1,8 @@
 # When each guildmate was last online
 
+These pictures are from before the Guild Roll's new look (doc 87 §6.6,
+[its pictures](../guild-roll-restyle/README.md)).
+
 Doc 102 §4: the member list on the player's own Guild's card, with when each
 member was last online beside the team name. Every name is made up, and so are
 the server's answers.

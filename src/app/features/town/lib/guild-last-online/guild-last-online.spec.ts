@@ -20,11 +20,11 @@ function at(age: number, now = NOW): LastOnline | undefined {
 }
 
 describe('when a Guild member was last online', () => {
-    it('says now while the server\'s time cannot be told from playing now', () => {
-        expect(at(0)).toEqual({ kind: 'now' });
-        expect(at(2 * HOUR - 1)).toEqual({ kind: 'now' });
+    it('says recently while the server\'s time cannot be told from playing now', () => {
+        expect(at(0)).toEqual({ kind: 'recent' });
+        expect(at(2 * HOUR - 1)).toEqual({ kind: 'recent' });
         // A clock a little behind the server's.
-        expect(at(-HOUR)).toEqual({ kind: 'now' });
+        expect(at(-HOUR)).toEqual({ kind: 'recent' });
         expect(at(2 * HOUR)).toEqual({ kind: 'ago', value: 2, unit: 'hour' });
     });
 

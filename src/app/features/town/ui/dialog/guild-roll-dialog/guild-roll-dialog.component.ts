@@ -14,7 +14,7 @@ import {
 import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
-import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibIconComponent, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     GUILD_LIMITS,
@@ -39,13 +39,11 @@ import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
-import { PLAYER_BADGE_VIEWS, type PlayerBadgeView } from '../../../../../shared/lib/player-badges/player-badges';
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
 import { FriendsService } from '../../../../multiplayer/services/friends.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
-import { GUILD_LAST_ONLINE } from '../../../lib/guild-last-online/guild-last-online.contract';
-import { agoText, lastOnlineByMember, type LastOnline } from '../../../lib/guild-last-online/guild-last-online';
+import { lastOnlineByMember, type LastOnline } from '../../../lib/guild-last-online/guild-last-online';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import type { GuildRollCard } from '../../../services/guild-roll/guild-settings.route';
 import {
@@ -55,11 +53,8 @@ import {
     GUILD_ROLE_KEYS,
     LAMPKEEPERS_EMBLEM,
     LAMPKEEPERS_EMBLEM_LABEL_KEY,
-    canDemote,
     canEdit,
     canManage,
-    canPromote,
-    canRemove,
     foundBlock,
     guildFormRefusalField,
     guildSettingsChange,
@@ -68,10 +63,16 @@ import {
     type GuildOutcome,
 } from '../../../services/guild-roll/guild-roll.model';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
+import { guildGround } from '../../guild-emblem/guild-ground';
 import { emblemLabel, guildLabel } from '../../guild-emblem/guild-emblem-text';
+import { GuildBandComponent } from './guild-band.component';
+import { GuildFaceComponent } from './guild-face.component';
 import { GuildFormComponent } from './guild-form.component';
 import { GuildHomesComponent } from './guild-homes.component';
 import { GuildLampsComponent } from './guild-lamps.component';
+import { GuildRecordsComponent } from './guild-records.component';
+import { GuildRosterComponent, type GuildMemberAction } from './guild-roster.component';
+import { GuildSectionComponent } from './guild-section.component';
 import { rollTileStep } from './roll-tile-step';
 
 /** The beat that says the Lampkeepers' Guild's Charter is recovered: founding waits for it. */
@@ -141,7 +142,12 @@ type LoadState = 'loading' | 'ready' | 'error';
     selector: 'app-guild-roll-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective, GuildEmblemComponent, GuildFormComponent, GuildHomesComponent, GuildLampsComponent],
+    host: { '[style.--guild-strip]': 'strip()' },
+    imports: [
+        LibGameButtonDirective, LibIconComponent, PmdDialogFrameComponent, PmdCursorRailComponent, PmdPagerDirective,
+        GuildBandComponent, GuildEmblemComponent, GuildFaceComponent, GuildFormComponent, GuildHomesComponent, GuildLampsComponent,
+        GuildRecordsComponent, GuildRosterComponent, GuildSectionComponent,
+    ],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')" [quietFooter]="!paging()">
             <!-- The board hangs in the Lampkeepers' hall, so its heading carries
@@ -168,16 +174,15 @@ type LoadState = 'loading' | 'ready' | 'error';
 
                 @if (mine(); as standing) {
                 @if (standing.membership; as membership) {
-                <div class="yours">
-                    <app-guild-emblem class="row-emblem" [emblem]="membership.guild.emblem" />
+                <app-guild-band class="yours" compact [emblem]="membership.guild.emblem">
                     <p class="yours-text">{{ t('story.guild_roll.yours', { guild: label(membership.guild), role: t(roleKey(membership.role)) }) }}</p>
-                    <button type="button" libGameBtn variant="secondary" class="open-yours" (click)="openGuild(membership.guild.id)">
+                    <button type="button" libGameBtn class="open-yours" (click)="openGuild(membership.guild.id)">
                         {{ t('story.guild_roll.open-yours') }}
                     </button>
-                </div>
+                </app-guild-band>
                 }
                 @if (standing.invites.length > 0) {
-                <h4 class="sub-title">{{ t('story.guild_roll.invites.heading') }}</h4>
+                <app-guild-section icon="email" [heading]="t('story.guild_roll.invites.heading')">
                 <ul class="requests">
                     @for (invite of standing.invites; track invite.id) {
                     <li class="request invite">
@@ -200,9 +205,10 @@ type LoadState = 'loading' | 'ready' | 'error';
                     </li>
                     }
                 </ul>
+                </app-guild-section>
                 }
                 @if (standing.applications.length > 0) {
-                <h4 class="sub-title">{{ t('story.guild_roll.applied.heading') }}</h4>
+                <app-guild-section icon="schedule" [heading]="t('story.guild_roll.applied.heading')">
                 <ul class="requests">
                     @for (application of standing.applications; track application.id) {
                     <li class="request">
@@ -211,18 +217,19 @@ type LoadState = 'loading' | 'ready' | 'error';
                     </li>
                     }
                 </ul>
+                </app-guild-section>
                 }
                 }
 
+                @if (foundBlockKey(); as why) {
+                <p class="note found-blocked">{{ t(why) }}</p>
+                } @else if (canOfferFound()) {
                 <div class="found-row">
-                    @if (foundBlockKey(); as why) {
-                    <p class="note found-blocked">{{ t(why) }}</p>
-                    } @else if (canOfferFound()) {
                     <button type="button" libGameBtn class="found" (click)="go({ kind: 'found' })">{{ t('story.guild_roll.found.open-form') }}</button>
-                    }
                 </div>
+                }
 
-                <h4 class="sub-title" [id]="ids.rollList">{{ t('story.guild_roll.roll.list') }}</h4>
+                <app-guild-section icon="menu_book" [heading]="t('story.guild_roll.roll.list')" [headingId]="ids.rollList">
                 @switch (rollState()) {
                 @case ('loading') {
                 <p class="note">{{ t('story.guild_roll.roll.loading') }}</p>
@@ -242,11 +249,11 @@ type LoadState = 'loading' | 'ready' | 'error';
                     <li>
                         <button type="button" libGameBtn variant="card" class="roll-row" [attr.data-guild-id]="guild.id"
                             (click)="openTile(guild.id)" (keydown)="onTileKey($event, $index)">
-                            <app-guild-emblem class="tile-emblem" [emblem]="guild.emblem" />
+                            <app-guild-band class="tile-band" tile [emblem]="guild.emblem" />
                             <span class="roll-name">{{ label(guild) }}</span>
-                            <span class="roll-meta">{{ t('story.guild_roll.members', { count: guild.memberCount, max: limits.maxMembers }) }}</span>
+                            <span class="roll-meta"><lib-icon name="group" />{{ t('story.guild_roll.members', { count: guild.memberCount, max: limits.maxMembers }) }}</span>
                             @if (guild.openToNewPlayers) {
-                            <span class="roll-open">{{ t('story.guild_roll.open-to-new') }}</span>
+                            <span class="roll-open"><lib-icon name="spa" />{{ t('story.guild_roll.open-to-new') }}</span>
                             }
                         </button>
                     </li>
@@ -257,6 +264,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 }
                 }
                 }
+                </app-guild-section>
             </section>
             }
 
@@ -264,33 +272,34 @@ type LoadState = 'loading' | 'ready' | 'error';
             <section #subview class="view guild-view" [attr.aria-labelledby]="ids.heading">
                 <div class="actions start">
                     <button type="button" libGameBtn variant="secondary" class="small back" (click)="back()">{{ t('story.guild_roll.back') }}</button>
+                    @if (guildCard(); as guild) {
+                    @if (isOwnGuild(guild) && leads()) {
+                    @if (!renameWait()) {
+                    <button type="button" libGameBtn variant="secondary" class="small rename push" (click)="go({ kind: 'rename' })">{{ t('story.guild_roll.rename.open') }}</button>
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="small edit" [class.push]="renameWait()" (click)="go({ kind: 'edit' })">{{ t('story.guild_roll.edit.open') }}</button>
+                    }
+                    }
                 </div>
                 @if (guildCard(); as guild) {
-                <div class="card-head">
-                    <app-guild-emblem class="card-emblem" [emblem]="guild.emblem" [label]="emblemText(guild.emblem)" />
-                    <div class="card-names">
-                        <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ label(guild) }}</h3>
-                        <p class="card-line">{{ t('story.guild_roll.members', { count: guild.memberCount, max: limits.maxMembers }) }}</p>
-                        <p class="card-line">{{ t('story.guild_roll.card.founded', { date: monthYear(guild.foundedAt) }) }}</p>
+                <app-guild-band class="card-head" [emblem]="guild.emblem" [label]="emblemText(guild.emblem)">
+                    <h3 #viewHeading class="view-title" tabindex="-1" data-lib-focus-target [id]="ids.heading">{{ label(guild) }}</h3>
+                    <p class="card-line"><lib-icon name="group" />{{ t('story.guild_roll.members', { count: guild.memberCount, max: limits.maxMembers }) }}</p>
+                    <p class="card-line"><lib-icon name="calendar_month" />{{ t('story.guild_roll.card.founded', { date: monthYear(guild.foundedAt) }) }}</p>
+                    @if (guild.openToNewPlayers || (guild.joinWithoutAsking && !isOwnGuild(guild))) {
+                    <div class="card-marks">
                         @if (guild.openToNewPlayers) {
-                        <p class="card-line roll-open">{{ t('story.guild_roll.open-to-new') }}</p>
+                        <p class="card-mark roll-open"><lib-icon name="spa" />{{ t('story.guild_roll.open-to-new') }}</p>
                         }
                         @if (guild.joinWithoutAsking && !isOwnGuild(guild)) {
-                        <p class="card-line roll-open join-freely">{{ t('story.guild_roll.card.join-freely') }}</p>
+                        <p class="card-mark roll-open join-freely"><lib-icon name="login" />{{ t('story.guild_roll.card.join-freely') }}</p>
                         }
                     </div>
-                </div>
-
-                @if (isOwnGuild(guild) && leads()) {
-                @if (renameWait(); as date) {
-                <p class="note rename-wait">{{ t('story.guild_roll.rename.wait', { date }) }}</p>
-                }
-                <div class="actions start">
-                    @if (!renameWait()) {
-                    <button type="button" libGameBtn variant="secondary" class="small rename" (click)="go({ kind: 'rename' })">{{ t('story.guild_roll.rename.open') }}</button>
                     }
-                    <button type="button" libGameBtn variant="secondary" class="small edit" (click)="go({ kind: 'edit' })">{{ t('story.guild_roll.edit.open') }}</button>
-                </div>
+                </app-guild-band>
+
+                @if (isOwnGuild(guild) && leads() && renameWait(); as date) {
+                <p class="note rename-wait">{{ t('story.guild_roll.rename.wait', { date }) }}</p>
                 }
 
                 <app-guild-lamps [guild]="guild" [lamps]="isOwnGuild(guild) ? mine()?.membership?.lamps : undefined" />
@@ -299,61 +308,17 @@ type LoadState = 'loading' | 'ready' | 'error';
                 <app-guild-homes [emblem]="guild.emblem" />
                 }
 
-                <h4 class="sub-title">{{ t('story.guild_roll.card.facts') }}</h4>
-                <dl class="facts">
-                    <div class="fact"><dt>{{ t('story.guild_roll.card.rescues') }}</dt><dd>{{ guild.stats.confirmedRescues }}</dd></div>
-                    <div class="fact"><dt>{{ t('story.guild_roll.card.raids') }}</dt><dd>{{ guild.stats.raidClaims }}</dd></div>
-                    @for (row of badgeRows(guild); track row.key) {
-                    <div class="fact"><dt>{{ t(row.key) }}</dt><dd>{{ row.count }}</dd></div>
-                    }
-                </dl>
-                <p class="note rescues-note">{{ t('story.guild_roll.card.rescues-note') }}</p>
+                <app-guild-records [guild]="guild" />
 
-                <h4 class="sub-title">{{ t('story.guild_roll.card.roster') }}</h4>
-                <ul class="roster">
-                    @for (member of guild.members; track member.player.userId) {
-                    <li class="member">
-                        <p class="member-text">
-                            <span class="member-name">{{ member.player.alias }}</span>
-                            <span class="member-role">{{ t(roleKey(member.role)) }}</span>
-                            <span class="member-place">
-                                @if (member.player.teamName) {
-                                <span class="member-team">{{ t('story.guild_roll.card.team', { team: member.player.teamName }) }}</span>
-                                }
-                                @if (isOwnGuild(guild) && lastOnline().get(member.player.userId); as seen) {
-                                <span class="member-seen" [class.now]="seen.kind === 'now'">{{ seenText(seen) }}</span>
-                                }
-                            </span>
-                        </p>
-                        @if (isOwnGuild(guild)) {
-                        <div class="row-actions">
-                            @if (mayPromote(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small promote" (click)="promote(member)">
-                                {{ t(member.role === 'officer' ? 'story.guild_roll.card.make-leader' : 'story.guild_roll.card.make-officer') }}
-                            </button>
-                            }
-                            @if (mayDemote(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small demote" (click)="demote(member)">
-                                {{ t('story.guild_roll.card.make-member') }}
-                            </button>
-                            }
-                            @if (mayRemove(member)) {
-                            <button type="button" libGameBtn variant="secondary" class="small remove" (click)="remove(member)">
-                                {{ t('story.guild_roll.card.remove') }}
-                            </button>
-                            }
-                        </div>
-                        }
-                    </li>
-                    }
-                </ul>
+                <app-guild-roster [guild]="guild" [role]="isOwnGuild(guild) ? myRole() : null" [lastOnline]="isOwnGuild(guild) ? lastOnline() : noTimes" (acted)="onMember($event)" />
 
                 @if (isOwnGuild(guild) && manages()) {
-                <h4 class="sub-title">{{ t('story.guild_roll.applications.heading') }}</h4>
+                <app-guild-section icon="add_comment" [heading]="t('story.guild_roll.applications.heading')">
                 @if (applications().length > 0) {
                 <ul class="requests">
                     @for (application of applications(); track application.id) {
                     <li class="request application">
+                        <app-guild-face [player]="application.player" [emblem]="guild.emblem" />
                         <p class="request-text">{{ t('story.guild_roll.applications.from', { player: application.player.alias }) }}</p>
                         <div class="row-actions">
                             <button type="button" libGameBtn class="small" (click)="accept(application)">{{ t('story.guild_roll.applications.accept') }}</button>
@@ -369,6 +334,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 <div class="actions start">
                     <button type="button" libGameBtn variant="secondary" class="invite" (click)="go({ kind: 'invite' })">{{ t('story.guild_roll.invite.open') }}</button>
                 </div>
+                </app-guild-section>
                 }
 
                 <div class="actions">
@@ -431,6 +397,9 @@ type LoadState = 'loading' | 'ready' | 'error';
                 <ul class="requests">
                     @for (friend of friends; track friend.userId) {
                     <li class="request friend">
+                        @if (mine()?.membership; as membership) {
+                        <app-guild-face [player]="friend" [emblem]="membership.guild.emblem" />
+                        }
                         <p class="request-text">{{ friend.alias }}</p>
                         <div class="row-actions">
                             <button type="button" libGameBtn class="small" [attr.aria-busy]="busyOn('invite:' + friend.userId) || null" (click)="invite(friend.userId, friend.alias)">
@@ -478,8 +447,8 @@ type LoadState = 'loading' | 'ready' | 'error';
             .sign-in-line,
             .yours-text,
             .request-text,
-            .member-text,
-            .card-line {
+            .card-line,
+            .card-mark {
                 margin: 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.45;
@@ -498,15 +467,10 @@ type LoadState = 'loading' | 'ready' | 'error';
 
             .view-title {
                 margin: 0;
+                padding: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
-            }
-
-            .sub-title {
-                margin: 6px 0 0;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1.3;
             }
 
             .roll-title {
@@ -523,22 +487,17 @@ type LoadState = 'loading' | 'ready' | 'error';
                 font-size: calc(32px * var(--ui-font-scale, 1));
             }
 
-            .card-emblem {
-                font-size: calc(72px * var(--ui-font-scale, 1));
-            }
-
-            .yours,
-            .request,
-            .member,
-            .card-head {
+            .request {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 8px;
+                padding: 6px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, 0.06);
             }
 
-            .requests,
-            .roster {
+            .requests {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
@@ -548,49 +507,25 @@ type LoadState = 'loading' | 'ready' | 'error';
             }
 
             .request-text,
-            .member-text,
             .yours-text {
                 flex: 1 1 12em;
                 overflow-wrap: anywhere;
             }
 
-            .member-text {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 2px 10px;
-            }
-
-            .member-name {
-                font-weight: bold;
-            }
-
-            /* The team name, and at the row's right end when they were last
-               online: under the team name when the row has no room for both. */
-            .member-place {
-                display: flex;
-                flex: 1 1 auto;
-                flex-wrap: wrap;
-                justify-content: space-between;
-                gap: 2px 10px;
-            }
-
-            .member-seen:only-child {
-                margin-inline-start: auto;
-            }
-
-            /* No buttons on this row: its last words reach the row's end. */
-            .member > .row-actions:empty {
-                display: none;
-            }
-
-            .member-seen.now {
-                color: var(--pmd-ok);
-            }
-
-            .member-role,
-            .member-team,
-            .member-seen,
             .roll-meta,
+            .roll-open {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+
+            .roll-meta lib-icon,
+            .roll-open lib-icon,
+            .card-line lib-icon {
+                margin-inline-end: 0.35em;
+                font-size: 1.2em;
+                vertical-align: -0.2em;
+            }
+
             .roll-open {
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.35;
@@ -621,15 +556,18 @@ type LoadState = 'loading' | 'ready' | 'error';
                height: the name's old 10em was the blank half of every row. */
             .roll-row {
                 align-items: center;
-                gap: 2px;
+                gap: 3px;
                 min-width: 0;
                 min-height: 44px;
-                padding: 6px;
+                padding: 0 6px 6px;
+                overflow: hidden;
                 text-align: center;
             }
 
-            .tile-emblem {
-                font-size: calc(48px * var(--ui-font-scale, 1));
+            /* The tile's cloth, from edge to edge of it. */
+            .tile-band {
+                align-self: stretch;
+                margin: 0 -6px 2px;
             }
 
             /* Every line sits at one height across the grid: the name keeps
@@ -651,31 +589,18 @@ type LoadState = 'loading' | 'ready' | 'error';
                 overflow-wrap: anywhere;
             }
 
-            .card-names {
+            .card-marks {
                 display: flex;
-                flex-direction: column;
-                gap: 2px;
-                flex: 1 1 14em;
-            }
-
-            .facts {
-                display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+                flex-wrap: wrap;
                 gap: 6px;
-                margin: 0;
+                margin-top: 2px;
             }
 
-            .fact {
-                display: flex;
-                justify-content: space-between;
-                gap: 8px;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.4;
-            }
-
-            .fact dt,
-            .fact dd {
-                margin: 0;
+            /* On its own dark ground: the green keeps its contrast on every Guild's color. */
+            .card-mark {
+                padding: 2px 8px;
+                border-radius: 999px;
+                background: rgba(6, 10, 22, 0.72);
             }
 
             .row-actions,
@@ -694,10 +619,14 @@ type LoadState = 'loading' | 'ready' | 'error';
                 justify-content: flex-start;
             }
 
+            .push {
+                margin-inline-start: auto;
+            }
+
             .lib-game-btn.small {
                 font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
-                padding: 6px 10px;
-                min-height: 44px;
+                min-height: max(28px, calc(44 * var(--ui-real-px, 1px)));
+                padding: 4px 10px;
             }
         `,
     ],
@@ -771,9 +700,14 @@ export class GuildRollDialogComponent {
     private readonly rankTier = signal<number | null>(null);
 
     protected readonly mine = this.guilds.mine;
+    /** The sections' heading strips: the guild's own color on its pages, the hall's amber on the others. */
+    protected readonly strip = computed(() =>
+        guildGround(this.view().kind === 'roll' || this.view().kind === 'found' ? 'amber' : (this.guildCard()?.emblem.primary ?? 'amber')).strip);
+    /** Another guild's roster says nothing of when its members were online. */
+    protected readonly noTimes: ReadonlyMap<number, LastOnline> = new Map();
     /** When each member of the caller's own guild was last online, as of the read that said so. */
     protected readonly lastOnline = computed(() => lastOnlineByMember(this.mine()?.membership?.guild.members ?? [], this.clock.now().getTime()));
-    private readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
+    protected readonly myRole = computed<GuildRole | null>(() => this.mine()?.membership?.role ?? null);
     protected readonly manages = computed(() => canManage(this.myRole()));
     protected readonly leads = computed(() => canEdit(this.myRole()));
     /** The day the caller's guild may next be renamed, in words; null when it may be now. */
@@ -881,15 +815,6 @@ export class GuildRollDialogComponent {
         return this.busy() === key;
     }
 
-    protected badgeRows(guild: GuildCard): { key: string; count: number }[] {
-        // A badge this build does not know (added after it) is left out, as a player card leaves it out.
-        const views: Readonly<Record<string, PlayerBadgeView | undefined>> = PLAYER_BADGE_VIEWS;
-        return guild.stats.membersByBadge.flatMap(row => {
-            const view = views[row.badge];
-            return view ? [{ key: view.nameKey, count: row.count }] : [];
-        });
-    }
-
     protected monthYear(iso: string): string {
         return this.dateText(iso, { year: 'numeric', month: 'long' });
     }
@@ -902,19 +827,6 @@ export class GuildRollDialogComponent {
             return new Intl.DateTimeFormat(lang, format).format(date);
         } catch {
             return new Intl.DateTimeFormat('en', format).format(date);
-        }
-    }
-
-    protected seenText(seen: LastOnline): string {
-        switch (seen.kind) {
-            case 'now':
-                return this.t('story.guild_roll.card.online-now');
-            case 'ago':
-                return this.t('story.guild_roll.card.last-online', { when: agoText(seen.value, seen.unit, this.trans.getCurrentLang() || 'en') });
-            case 'over-kept':
-                return this.t('story.guild_roll.card.last-online-over', { days: GUILD_LAST_ONLINE.keptDays });
-            case 'while':
-                return this.t('story.guild_roll.card.last-online-while');
         }
     }
 
@@ -934,22 +846,6 @@ export class GuildRollDialogComponent {
     protected mayApply(guild: GuildRollCard): boolean {
         const mine = this.mine();
         return mine !== null && mine.membership === null && (guild.joinWithoutAsking === true || !this.hasApplied(guild));
-    }
-
-    private isSelf(member: GuildMember): boolean {
-        return member.player.userId === this.auth.user()?.id;
-    }
-
-    protected mayPromote(member: GuildMember): boolean {
-        return canPromote(this.myRole(), member.role, this.isSelf(member));
-    }
-
-    protected mayDemote(member: GuildMember): boolean {
-        return canDemote(this.myRole(), member.role, this.isSelf(member));
-    }
-
-    protected mayRemove(member: GuildMember): boolean {
-        return canRemove(this.myRole(), member.role, this.isSelf(member));
     }
 
     // ── navigation ──
@@ -1266,7 +1162,13 @@ export class GuildRollDialogComponent {
         }
     }
 
-    protected async remove(member: GuildMember): Promise<void> {
+    protected async onMember({ action, member }: { action: GuildMemberAction; member: GuildMember }): Promise<void> {
+        if (action === 'promote') return this.promote(member);
+        if (action === 'demote') return this.demote(member);
+        return this.remove(member);
+    }
+
+    private async remove(member: GuildMember): Promise<void> {
         const sure = await this.dialogs.confirm({
             title: this.t('story.guild_roll.card.remove'),
             body: this.t('story.guild_roll.remove.body', { player: member.player.alias }),
@@ -1281,7 +1183,7 @@ export class GuildRollDialogComponent {
         if (done) this.reloadGuild();
     }
 
-    protected async promote(member: GuildMember): Promise<void> {
+    private async promote(member: GuildMember): Promise<void> {
         const toLeader = member.role === 'officer';
         if (toLeader) {
             const sure = await this.dialogs.confirm({
@@ -1302,7 +1204,7 @@ export class GuildRollDialogComponent {
         if (done) this.reloadGuild();
     }
 
-    protected async demote(member: GuildMember): Promise<void> {
+    private async demote(member: GuildMember): Promise<void> {
         const done = await this.act(`member:${member.player.userId}`, () => this.guilds.demote(member.player.userId), 'story.guild_roll.demote.done', {
             player: member.player.alias,
         });

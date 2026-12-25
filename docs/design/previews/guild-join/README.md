@@ -1,5 +1,8 @@
 # Joining a Guild without asking
 
+These pictures are from before the Guild Roll's new look (doc 87 §6.6,
+[its pictures](../guild-roll-restyle/README.md)).
+
 Doc 87 §6.5: the leader's checkbox on the Edit page, and a Guild's card with
 its new line and its Join button, before the press, for a player who was
 already waiting, and after joining. Every name is made up, and so are the

@@ -80,11 +80,11 @@ function answer(me, method, pathname) {
 function readRows(list) {
     const edge = list.closest('app-pmd-dialog-frame').getBoundingClientRect();
     return [...list.querySelectorAll('.member')].map(row => {
-        const cut = [...row.querySelectorAll('.member-text span')].filter(span => {
+        const cut = [...row.querySelectorAll('.member-name, .member-role, .member-team, .member-seen')].filter(span => {
             const box = span.getBoundingClientRect();
             return span.scrollWidth > span.clientWidth + 1 && getComputedStyle(span).display !== 'inline' || box.right > edge.right || box.left < edge.left;
         });
-        return `${row.querySelector('.member-text').innerText.replace(/\s+/g, ' ')}${cut.length ? '  CUT OFF' : ''}`;
+        return `${row.innerText.replace(/\s+/g, ' ')}${cut.length ? '  CUT OFF' : ''}`;
     });
 }
 
@@ -120,7 +120,7 @@ async function shoot(browser, screen, view) {
     const roster = dialog.locator('.roster');
     await roster.waitFor({ timeout: 15_000 });
     await page.mouse.move(0, 0);
-    await roster.evaluate(list => list.previousElementSibling.scrollIntoView({ block: 'start' }));
+    await dialog.locator('app-guild-roster').evaluate(list => list.scrollIntoView({ block: 'start' }));
     await page.evaluate(() => document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
     await page.screenshot({ path: path.join(OUT, `${screen.tag}-${view.tag}.png`) });
     console.log(`${screen.tag} ${view.tag}\n  ${(await roster.evaluate(readRows)).join('\n  ')}`);

@@ -1084,6 +1084,7 @@ them stops there and says so.
   application that waits.
 - **The roll's tiles do not change.** The owner settled their lines on
   2026-12-22 (#7504), with "Open to new players" the only one a tile may lack.
+  Their look changed on 2026-12-25 (§6.6); the lines did not.
 
 New English lines, for the owner to change in the game's pull request. No
 line there today is reworded:
@@ -1104,6 +1105,28 @@ that does nothing.
 | 1. The contract: the field on the settings, and an optional one on a guild's summary | pmd-shared, and singularity's generated contract | #7802 |
 | 2. The server: the column, the table, joining at once, the refusals | api-time | Step 1, then the operator's migration |
 | 3. The game: the checkbox, the card's line and button | pmd-online | Step 2 deployed, #7812 |
+
+### 6.6 How the Guild Roll looks (Owner, 2026-12-25)
+
+"Make the guild roll look nicer. Aligned columns, use portraits or icons.
+More color and having more character is important." Pictures:
+`docs/design/previews/guild-roll-restyle/README.md`.
+
+- **The members** are one list in one set of columns, the same for a leader
+  and for a member: portrait, name, rank, team, last online, actions. Upright
+  on a phone a row is a small card with the same parts. The actions are one
+  button that opens the shared row menu.
+- **A face** is the party leader's species, or the pseudonym's when the save
+  has no leader: a player card carries no coat, so it is never a shiny. With
+  neither, or no portrait, it is the Guild's emblem.
+- **A Guild's color** is its emblem's first color, dyed into the panels' navy
+  so that words on it keep 4.5:1 (`guild-ground.ts`, held by its spec for all
+  twelve). It is the ground of the card's header, of the section strips and of
+  its tile on the roll. The swatch itself is only on the cloth hem.
+- **The card's header** hangs the banner of the Lampkeepers' hall, from the
+  hall's own painter. No picture was made for this.
+- A rank, "Online recently" and every record have an icon and their word, so
+  nothing rests on a color.
 
 ## §7 Art: what each part needs and what exists
 
@@ -1153,6 +1176,7 @@ before G-3 the hall would have no way in.
 - #7863 done: joining without asking (§6.5), the server: the column, the
   refusals and joining at once, merged 2026-12-25. It goes live with the
   next api-time deploy, which runs its migration.
+- none (built 2026-12-25, fleet job 11869) how the Guild Roll looks (§6.6).
 - none (built 2026-12-25, fleet job 11866) joining without asking (§6.5), the
   game: the leader's checkbox, the card's line and Join. It merges after
   #7812, once the server's half is deployed and the owner has seen the words.
