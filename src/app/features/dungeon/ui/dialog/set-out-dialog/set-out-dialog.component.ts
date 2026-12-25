@@ -62,11 +62,13 @@ import {
 } from '../../../../../shared/config/town/world-map.config';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
-import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
+import { seededEventPanel, seededGateEntries, seededPresetInfo, weeklyAttemptAsk } from './seeded-gate';
+import { SeededAttemptsService } from '../../../services/seeded-attempts.service';
 import { SeededReleaseStore } from '../../../services/seeded-release.store';
+import { askSeededChoice } from '../seeded-choice-dialog/seeded-choice-dialog.component';
 import type { SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../lib/seeded-entry';
-import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, seededPresetEntry } from '../../../lib/seeded-run';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID, seededPresetEntry } from '../../../lib/seeded-run';
 import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
@@ -1396,6 +1398,7 @@ export class SetOutDialogComponent {
     private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
     private readonly seededReleases = inject(SeededReleaseStore);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly openedWith = inject<SetOutDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly handbook = inject(HANDBOOK);
@@ -1478,6 +1481,8 @@ export class SetOutDialogComponent {
     private readonly nowMinute = computed(() => Math.floor(this.now().getTime() / 60_000));
     /** The seeded runs' record (doc 87 §4.4, SR-3): today's attempt and the week's best. */
     private readonly seededRecord = signal<PmdSeededRecord>({});
+    /** That read, settled either way. */
+    private seededRecordRead: Promise<void> = Promise.resolve();
     private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
     protected readonly party = signal<PmdRosterEntry[]>([]);
     private readonly raidClaimed = signal(false);
@@ -1570,6 +1575,7 @@ export class SetOutDialogComponent {
         weekKey: this.serverClock.gameWeek(),
         clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
         released: this.seededReleases.today(),
+        reward: this.seededAttempts.weeklyReward(),
         generatorVersion: this.seededGenerator,
     }));
 
@@ -2459,7 +2465,10 @@ export class SetOutDialogComponent {
         void this.loadStoryPlaces();
         void this.loadBagSummary();
         void this.loadJirachiWeek();
-        void this.loadSeededRecord();
+        this.seededRecordRead = this.loadSeededRecord();
+        // Where the week's one rewarded attempt stands (doc 87 §10.3), for
+        // the weekly's row and for what Enter asks.
+        if (this.specialsOpen()) void this.seededAttempts.readWeeklyReward();
         this.save
             .getFavoriteDungeons()
             .then(favorites => this.favorites.set(favorites))
@@ -2863,7 +2872,72 @@ export class SetOutDialogComponent {
         }
         if (!(await this.carriedMoneyCleared(info.title, info.result))) return;
         if (this.info()?.result !== info.result) return;
+        if (info.kind === 'weekly') {
+            const result = await this.weeklyAttemptCleared(info.result);
+            if (!result || this.info()?.result !== info.result) return;
+            this.dialogRef.close(result);
+            return;
+        }
         this.dialogRef.close(info.result);
+    }
+
+    /** The weekly's question is up, or waiting on its read: a second Enter does not ask it twice. */
+    private askingWeekly = false;
+
+    /**
+     * Which attempt Enter on the Weekly Trial starts (doc 87 §10.3): what
+     * the gate closes with, or null to stay. While the week's reward is
+     * unspent it asks, Rewarded attempt or Practice, every time, so nobody
+     * plays a great practice by forgetting to say. The rewarded one confirms
+     * first, its focus on the answer that spends nothing. `practice` is also
+     * the plain way in: an attempt in play, or a week whose reward is spent.
+     */
+    private async weeklyAttemptCleared(practice: DungeonDef): Promise<DungeonDef | null> {
+        if (this.askingWeekly) return null;
+        this.askingWeekly = true;
+        try {
+            await this.seededRecordRead;
+            let ask = weeklyAttemptAsk(this.seededInput());
+            if (ask === 'read') {
+                await this.seededAttempts.readWeeklyReward();
+                ask = weeklyAttemptAsk(this.seededInput());
+            }
+            // `read` again after a read: the answer was about another week
+            // than this clock's, which is no answer about this one either.
+            while (ask === 'unreachable' || ask === 'read') {
+                const answer = await askSeededChoice(this.dialogs, {
+                    title: this.t('set_out.seeded.reward.ask.unreachable_title'),
+                    body: this.t('set_out.seeded.reward.ask.unreachable_body'),
+                    choices: [
+                        { id: 'retry', label: this.t('set_out.seeded.reward.ask.retry') },
+                        { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
+                    ],
+                });
+                if (answer !== 'retry') return answer === 'practice' ? practice : null;
+                await this.seededAttempts.readWeeklyReward();
+                ask = weeklyAttemptAsk(this.seededInput());
+            }
+            if (ask === 'none') return practice;
+            const answer = await askSeededChoice(this.dialogs, {
+                title: this.t('set_out.seeded.reward.ask.title'),
+                body: this.t('set_out.seeded.reward.ask.body'),
+                choices: [
+                    { id: 'rewarded', label: this.t('set_out.seeded.reward.ask.rewarded') },
+                    { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
+                ],
+            });
+            if (answer !== 'rewarded') return answer === 'practice' ? practice : null;
+            const go = await this.dialogs.confirm({
+                title: this.t('set_out.seeded.reward.confirm.title'),
+                body: this.t('set_out.seeded.reward.confirm.body'),
+                confirmLabel: this.t('set_out.seeded.reward.confirm.go'),
+                cancelLabel: this.t('set_out.seeded.reward.confirm.back'),
+                defaultTo: 'cancel',
+            });
+            return go ? ({ id: SEEDED_WEEKLY_REWARDED_ID } as unknown as DungeonDef) : null;
+        } finally {
+            this.askingWeekly = false;
+        }
     }
 
     /**
@@ -3350,6 +3424,8 @@ export class SetOutDialogComponent {
     /**
      * The seeded runs' record (doc 87 §4.4): a failed read is reported and
      * leaves the rows saying "open", which the square checks again on Enter.
+     * Enter on the weekly waits for it (`seededRecordRead`): an attempt in
+     * play is never asked about.
      */
     private async loadSeededRecord(): Promise<void> {
         try {

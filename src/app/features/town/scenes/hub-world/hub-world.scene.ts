@@ -403,9 +403,16 @@ import { TownRecordsService } from '../../../../core/services/town-ledger/town-r
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
-import { seededGateId, seededModeOfGateId, seededRunRefusal, seededServerGeneratorLine } from '../../../dungeon/lib/seeded-run';
+import {
+    SEEDED_WEEKLY_REWARDED_ID,
+    seededGateId,
+    seededModeOfGateId,
+    seededRunRefusal,
+    seededServerGeneratorLine,
+} from '../../../dungeon/lib/seeded-run';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
+import type { SeededChoice } from '../../../dungeon/ui/dialog/seeded-choice-dialog/seeded-choice-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
@@ -5870,7 +5877,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const seeded = seededModeOfGateId(def?.id);
         if (seeded) {
-            await this.launchSeeded(seeded);
+            await this.launchSeeded(seeded, def?.id === SEEDED_WEEKLY_REWARDED_ID);
         } else if (def?.id === PIT_ID) {
             await this.launchPit();
         } else if (def?.id === RAID_ID) {
@@ -5900,8 +5907,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * said, and nothing is begun. A fresh attempt checks it on this device
      * before the server's open (#7345), so a build ahead of the day's pin
      * names the day its floors start, and is never told to reload.
+     *
+     * `rewarded` is the week's one rewarded Weekly Trial attempt, as the
+     * gate confirmed it (doc 87 §10.3). It starts only on the server's word
+     * that it opened it: a spent reward or no answer stops here and asks
+     * (`askInsteadOfRewarded`), so no run the player believes is rewarded is
+     * ever an unrecorded one.
      */
-    private async launchSeeded(mode: SeededRunMode): Promise<void> {
+    private async launchSeeded(mode: SeededRunMode, rewarded = false): Promise<void> {
         // Fetched on the first press, not with the square: the boot closure
         // has little headroom, and nothing here is needed until a seeded run
         // is chosen.
@@ -5962,7 +5975,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
-            const source = await this.seededAttempts.source(mode);
+            let source = await (rewarded ? this.seededAttempts.source(mode, { rewarded: clientKey }) : this.seededAttempts.source(mode));
+            while (source.kind === 'no-answer' || (source.kind === 'refused' && source.code === 'seeded.reward-spent')) {
+                const answer = await this.askInsteadOfRewarded(source.kind === 'refused');
+                if (answer === 'retry') source = await this.seededAttempts.source(mode, { rewarded: clientKey });
+                else if (answer === 'practice') {
+                    // After no answer the player chose to go on without the
+                    // server, so it is not waited on again; a server that
+                    // answered "spent" opens the practice as any other.
+                    source = source.kind === 'refused' ? await this.seededAttempts.source(mode) : this.seededAttempts.unrecordedSource(mode);
+                } else return;
+            }
             if (source.kind === 'refused') {
                 await this.saySeededLine(
                     source.code === 'seeded.daily-spent'
@@ -5983,9 +6006,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             run,
             GENERATOR_VERSION,
             resumed
-                ? { salt: resumed.salt, resume: seededResumeOf(resumed), elapsedMs: resumed.elapsedMs, ...(attemptKey ? { attemptKey } : {}) }
+                ? {
+                      salt: resumed.salt,
+                      resume: seededResumeOf(resumed),
+                      elapsedMs: resumed.elapsedMs,
+                      ...(attemptKey ? { attemptKey, rewarded: resumed.rewarded === true } : {}),
+                  }
                 : attemptKey
-                  ? { salt: null, attemptKey }
+                  ? { salt: null, attemptKey, rewarded: attempt.rewarded === true }
                   : undefined,
         );
         if (refusal) {
@@ -6012,8 +6040,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
                 return;
             }
+            // In the save now, so its open is never asked for again.
+            if (attempt.rewarded) this.seededAttempts.rewardedAttemptSaved();
         }
         void this.changeScene();
+    }
+
+    /**
+     * The rewarded attempt did not open (doc 87 §10.3): already spent on
+     * this account, or no answer from the server. Try again asks under the
+     * same key, so an open whose answer was lost is the one it gets back.
+     * Undefined: the player stays in the square, and nothing started.
+     */
+    private async askInsteadOfRewarded(spent: boolean): Promise<SeededChoice | undefined> {
+        const t = (key: string): string => this.storyText(key);
+        try {
+            const { askSeededChoice } = await import('../../../dungeon/ui/dialog/seeded-choice-dialog/seeded-choice-dialog.component');
+            return await askSeededChoice(this.dialogService, {
+                title: t(spent ? 'story.hub.seeded.reward.spent_title' : 'story.hub.seeded.reward.no_answer_title'),
+                body: t(spent ? 'story.hub.seeded.reward.spent_body' : 'story.hub.seeded.reward.no_answer_body'),
+                choices: spent
+                    ? [{ id: 'practice', label: t('story.hub.seeded.reward.practice') }]
+                    : [
+                          { id: 'retry', label: t('story.hub.seeded.reward.retry') },
+                          { id: 'practice', label: t('story.hub.seeded.reward.practice_offline') },
+                      ],
+            });
+        } catch (error) {
+            this.crashReports.reportRejection('hub/seeded-choice-chunk')(error);
+            await this.sayStory([t('story.hub.seeded.unavailable')]);
+            return undefined;
+        }
     }
 
     /** Say a seeded run's line (a refusal, the server's no) in the story box. */

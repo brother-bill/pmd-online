@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibCopyDirective, LibGameButtonDirective, LibIconComponent } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine, seededTeamLine } from '../../../lib/seeded-entry';
+import { seededRewardView } from '../../../lib/seeded-reward-lines';
 import { SeededBoardDialogComponent, type SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 
 /** What the result screen shows: the attempt just finished (or today's, opened again from the gate). */
@@ -45,12 +46,18 @@ interface ResultFact {
  * Share seed dialog's pattern. Both buttons are `libGameBtn`, so keyboard,
  * pad and touch press them the same way, and Close is also the frame's X
  * and Escape.
+ *
+ * The weekly says what the week's rewarded attempt paid (doc 87 §10.2,
+ * `seededRewardView`): the seal, the Poké, each Trial Chest item and a badge
+ * earned for the first time, or, on a practice attempt, what the rewarded
+ * one would have paid at that depth. Every line is words with an icon beside
+ * them, never a color.
  */
 @Component({
     selector: 'app-seeded-result-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibCopyDirective, LibGameButtonDirective, LibIconComponent, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
@@ -64,6 +71,16 @@ interface ResultFact {
                 </div>
                 }
             </dl>
+            @if (reward; as reward) {
+            <section class="reward" [attr.data-reward]="reward.kind" data-testid="seeded-result-reward" aria-labelledby="pmd-seeded-result-reward">
+                <h3 class="reward-title" id="pmd-seeded-result-reward">{{ reward.heading }}</h3>
+                <ul class="reward-lines">
+                    @for (line of reward.lines; track line.key) {
+                    <li [attr.data-reward-line]="line.key"><lib-icon class="reward-icon" [name]="line.icon" />{{ line.text }}</li>
+                    }
+                </ul>
+            </section>
+            }
             @if (note) {
             <p class="note" data-testid="seeded-result-note">{{ note }}</p>
             }
@@ -160,6 +177,40 @@ interface ResultFact {
                 font-weight: bold;
             }
 
+            .reward {
+                margin: 0 0 calc(10px * var(--ui-chrome, 1));
+                padding: 8px 10px;
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
+
+            .reward-title {
+                margin: 0 0 4px;
+                font-size: inherit;
+                line-height: 1.4;
+                color: var(--pmd-gold-bright, #ffd86b);
+            }
+
+            .reward-lines {
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .reward-lines li {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+            }
+
+            .reward-icon {
+                flex: none;
+                font-size: 1.1em;
+                align-self: center;
+            }
+
             .label {
                 display: block;
                 margin: 0 0 4px;
@@ -238,7 +289,10 @@ export class SeededResultDialogComponent {
     protected readonly note = this.noteLine();
 
     /** Where the attempt stands with the server (SR-5): recorded and its time, owed, refused, or never recorded. */
-    protected readonly recordingLine = seededRecordingLine((key, params) => this.t(key, params), this.data.result);
+    protected readonly recordingLine = seededRecordingLine((key, params) => this.t(key, params), this.data.mode, this.data.result);
+
+    /** The week's reward (doc 87 §10.2): what this attempt was paid, or would have been. Null for the daily. */
+    protected readonly reward = seededRewardView((key, params) => this.t(key, params), this.data.mode, this.data.result);
 
     /** The server's verdict on a recorded daily's team (doc 87 §5.3.1, SR-8): whether it can go on the public board, or why not. */
     protected readonly teamLine = seededTeamLine((key, params) => this.t(key, params), this.data.result);

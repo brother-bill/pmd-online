@@ -393,8 +393,9 @@
                 "preset": "Everyone plays this week's team, {{preset}}: {{team}}.",
                 "kit_preset": "Your bag stays in town. The team starts with the week's own bag.",
                 "pinned": "The floors, Pokémon and items are the same for everyone, every attempt.",
-                "unlimited": "Try as often as you like. Your best run of the week counts.",
+                "unlimited": "Practice as often as you like. Signed in, one attempt a week is rewarded, and you say which before it starts.",
                 "keeps_nothing": "Nothing comes home: no levels, recruits, money or items, and no rewards beyond your record.",
+                "keeps_nothing_weekly": "Nothing you find comes home: no levels, recruits, money or items. The rewarded attempt's seals are paid at the Trade Post instead.",
                 "solo": "Solo only: a party can talk about the seed, but nobody follows you in.",
                 "resume": "If the game closes, the attempt picks up on the floor you had reached. Resting gives the attempt up."
             }
@@ -708,6 +709,7 @@
             "band": "Seeded",
             "daily_blurb": "{{status}} · {{left}}",
             "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "weekly_blurb_reward": "{{reward}} · {{preset}} · {{status}} · {{left}}",
             "status": {
                 "open": "Today's attempt is open",
                 "in_progress": "Attempt in progress: B{{floor}}F",
@@ -730,9 +732,45 @@
                 "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
                 "what_daily": "{{floors}} floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
-                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run is kept.",
                 "share": "At the end, Copy result gives you a line to share.",
-                "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
+                "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded.",
+                "recorded_weekly": "Signed in and online, the server records your attempts. The friends board ranks each player's rewarded attempt of the week only: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
+            },
+            "reward": {
+                "status": {
+                    "unspent": "Rewarded attempt ready",
+                    "in_play": "Rewarded attempt in play",
+                    "spent": "Practice only: {{seal}}",
+                    "spent_open": "Practice only",
+                    "guest": "Sign in to earn this week's seals"
+                },
+                "panel": {
+                    "unspent": "This week's one rewarded attempt is still yours. Enter asks which this is: the rewarded attempt, or practice.",
+                    "in_play": "The attempt in play is this week's rewarded one. The seals it has banked are kept, however it ends.",
+                    "spent": "This week's rewarded attempt reached {{seal}} and paid {{poke}} Poké at the Trade Post. Every other attempt this week is practice.",
+                    "spent_none": "This week's rewarded attempt ended before its first seal. Every other attempt this week is practice.",
+                    "spent_open": "This week's rewarded attempt is already open, and is paid by the deepest floor the server recorded. Every other attempt this week is practice.",
+                    "guest": "Sign in to earn this week's seals. Until then every attempt is practice.",
+                    "asking": "Checking whether this week's rewarded attempt is still yours…",
+                    "unanswered": "The server didn't say whether this week's rewarded attempt is still yours. Enter offers to ask again.",
+                    "table": "The rewarded attempt's seals: I at B{{first}}F, II at B{{second}}F, III at B{{third}}F, IV at B{{fourth}}F, and V for taking the last floor's stairs. All five pay {{poke}} Poké and {{items}} Trial Chest items at the Trade Post, and badges for your player card."
+                },
+                "ask": {
+                    "title": "Rewarded attempt or practice?",
+                    "body": "You have one rewarded attempt a week, and it pays by the deepest floor it reaches. Practice is the same floors, as often as you like, and pays nothing.",
+                    "rewarded": "Rewarded attempt",
+                    "practice": "Practice",
+                    "retry": "Try again",
+                    "unreachable_title": "The server can't be reached",
+                    "unreachable_body": "So it can't say whether this week's rewarded attempt is still yours. Try again, or practice: practice pays nothing, and doesn't use the rewarded attempt up."
+                },
+                "confirm": {
+                    "title": "Start the rewarded attempt?",
+                    "body": "This is your one rewarded attempt this week. It counts however it ends.",
+                    "go": "Start it",
+                    "back": "Not yet"
+                }
             }
         },
         "pit_moves": {
@@ -2542,7 +2580,16 @@
             "seeded": {
                 "unavailable": "The seeded run can't start right now. Try again in a moment.",
                 "daily_spent_account": "Today's Daily Descent attempt is already spent on this account, maybe on another device. A new seed comes at 2 AM New York time.",
-                "server_generator": "This build plays a different version of today's run than the server does, so its floors would come out different. Reload for the update."
+                "server_generator": "This build plays a different version of today's run than the server does, so its floors would come out different. Reload for the update.",
+                "reward": {
+                    "spent_title": "Already used this week",
+                    "spent_body": "This week's rewarded attempt was already opened on this account, maybe on another device. You can still practice.",
+                    "no_answer_title": "The server didn't answer",
+                    "no_answer_body": "Your rewarded attempt hasn't started. If the server did open it, Try again brings that same attempt back. An offline practice isn't recorded and pays nothing.",
+                    "retry": "Try again",
+                    "practice": "Practice",
+                    "practice_offline": "Practice offline"
+                }
             }
         },
         "act1": {
@@ -21681,6 +21728,8 @@
             },
             "seeded": {
                 "reached-end": "The last floor's stairs lead out. The descent is done!",
+                "seal-banked": "Seal {{seal}} banked: {{poke}} Poké waiting at the Post.",
+                "seal-banked-chest": "Seal {{seal}} banked: {{poke}} Poké and a Trial Chest item waiting at the Post.",
                 "modifier": {
                     "trawl": "This week's omen is Trawl. As each floor begins, every item lying on it comes to the leader, who keeps only one.",
                     "hallucination": "This week's omen is Hallucination. Each floor's layout is revealed, but wild Pokémon look like others until a hit takes HP off them."
@@ -22202,6 +22251,7 @@
             "give-up": {
                 "title": "Give up this attempt?",
                 "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
+                "body_rewarded": "A seeded run can't be saved for later. Leaving ends this week's rewarded attempt here. The seals it has banked are kept.",
                 "yes": "Give up",
                 "no": "Keep going"
             },
@@ -22212,6 +22262,23 @@
                 "cleared_heading": "The descent is done! Your team reached the last floor.",
                 "fainted_heading": "Your team fainted. The attempt ends here.",
                 "gave_up_heading": "You gave the attempt up. It ends here."
+            },
+            "seal": {
+                "name": "Seal {{seal}}",
+                "none": "No seal"
+            },
+            "reward": {
+                "heading_paid": "This week's rewarded attempt",
+                "heading_practice": "A rewarded attempt would have paid",
+                "no_seal": "No seal: the first one is at B{{floor}}F.",
+                "poke": "{{poke}} Poké, in your vault wallet at the Trade Post",
+                "withheld": "No Poké or items were credited to your vault.",
+                "item": "{{item}} ×{{count}} from the Trial Chest, in your vault",
+                "badge": "New badge: {{badge}}",
+                "would_poke": "{{poke}} Poké at the Trade Post",
+                "would_items": "Items from the Trial Chest: {{count}}",
+                "would_badge": "Badge, the first time: {{badge}}",
+                "waiting": "The server pays by the deepest floor it recorded. Open Set Out Exploring while you're online to see what this attempt earned."
             },
             "result": {
                 "share_label": "Result to share",
@@ -22253,7 +22320,8 @@
                 "unrecorded": "Not recorded: only an attempt a signed-in player starts online goes on the friends board.",
                 "pending": "Not recorded yet: the server didn't answer. The result is sent again the next time you open the gate or the friends board.",
                 "refused": "The server didn't record this attempt, so it is on no board.",
-                "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board."
+                "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board.",
+                "recorded_practice": "Recorded: B{{floor}}F in {{time}} by the server's clock. A practice attempt is on no board."
             },
             "team": {
                 "held": "Your team passed the server's check, so this result can go on the public board.",
@@ -22270,10 +22338,12 @@
                 "open": "Friends board",
                 "modes_label": "Which run",
                 "about": "You and your friends, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                "about_weekly": "Your and your friends' rewarded attempts this week, deepest floor first, then the fastest time to it by the server's clock. Practice isn't listed.",
                 "loading": "Loading the board…",
                 "signed_out": "Sign in to record your attempts and see your friends' results.",
                 "unavailable": "The board can't be reached right now.",
                 "empty": "Nobody on your friends list has finished this run yet.",
+                "empty_weekly": "Nobody on your friends list has finished this week's rewarded attempt yet.",
                 "retry": "Try again",
                 "you": "{{name}} (you)",
                 "run_daily": "Daily Descent, seed of {{key}}",
@@ -22284,6 +22354,7 @@
                     "floor": "Floor",
                     "time": "Time",
                     "end": "How it ended",
+                    "seal": "Seal",
                     "review": "Review",
                     "report": "Report"
                 },
@@ -22294,12 +22365,12 @@
                 },
                 "public": {
                     "title": "Public board",
-                    "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "about": "Everyone's rewarded attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
                     "about_daily": "Today's finished attempts by teams the server checked: deepest floor first, then the fastest server time.",
                     "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
-                    "empty": "Nobody has finished this week's trial yet.",
+                    "empty": "Nobody has finished this week's rewarded attempt yet.",
                     "empty_daily": "Nobody is on today's public board yet.",
-                    "own": "Your best this week",
+                    "own": "Your rewarded attempt this week",
                     "own_daily": "Your result today",
                     "review": {
                         "pending": "Pending review",

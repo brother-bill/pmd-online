@@ -429,7 +429,7 @@ export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode
               t('dungeon_select.info.seeded_rule.one_attempt'),
           ];
     rules.push(
-        t('dungeon_select.info.seeded_rule.keeps_nothing'),
+        t(weekly ? 'dungeon_select.info.seeded_rule.keeps_nothing_weekly' : 'dungeon_select.info.seeded_rule.keeps_nothing'),
         t('dungeon_select.info.seeded_rule.solo'),
         t('dungeon_select.info.seeded_rule.resume'),
     );
