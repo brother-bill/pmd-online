@@ -2,13 +2,16 @@ import type { Page } from '@playwright/test';
 import { UI_SCALE_PREF_MAX } from '@pmd-app/shared/config/ui-scale.config';
 import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
+import { openHubMenu } from '../helpers/hub-menu';
 import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
 
 /**
  * The dungeon menu on a phone held upright (2026-12-25). It was drawn in the
  * 180px picture, where the actions page is taller than the picture: the title
  * and Moves were above the screen and Rest was under the log. Every page is a
- * sheet under the picture now, as the town menu is.
+ * sheet under the picture now, as the town menu is. At the largest text size
+ * no name on those pages, or on the town menu's Moves page, is cut short, and
+ * on a phone held sideways the menu is over the open log.
  *
  * It needs a browser: the answer is where a fixed box in the overlay
  * container lands against the canvas strip, the touch deck and the window's
@@ -161,4 +164,116 @@ test('upright, every page of the dungeon menu is a sheet under the picture with 
     await expect(out).toHaveText(/Close/);
     await out.tap();
     await expect(sheet).toHaveCount(0);
+});
+
+/** The open sheet's names that lose their end (an ellipsis, a line cut off), and how many it has. */
+const readNames = (page: Page, selector: string): Promise<{ names: number; cut: string[] }> =>
+    page.evaluate(sel => {
+        const names = [...document.querySelectorAll<HTMLElement>(sel)];
+        const cut = names.filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+        return { names: names.length, cut: cut.map(el => `${el.textContent!.trim()}: ${el.clientWidth}px of ${el.scrollWidth}`) };
+    }, `${BAND_SHEET.root} .ground-menu.sheet ${selector}`);
+
+/** On both phones: every name whole, at least `atLeast` of them, and every row of one height where `uniform`. */
+async function expectNamesWhole(page: Page, name: string, selector: string, atLeast: number, uniform = false): Promise<void> {
+    for (const size of PHONES) {
+        const at = `${name}, ${size.width}x${size.height}`;
+        await page.setViewportSize(size);
+        await expect.poll(async () => {
+            const { names, cut } = await readNames(page, selector);
+            return names < atLeast ? [`${names} names`] : cut;
+        }, { message: at }).toEqual([]);
+        if (!uniform) continue;
+        const heights = await page.locator(`${SHEET} .item-entry`).evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().height)));
+        expect(new Set(heights).size, `${at}: the windowed list measures one row (${heights})`).toBe(1);
+    }
+}
+
+test('at the largest text no name is cut short, and held sideways the dungeon menu is over the open log', async ({ page }) => {
+    await openApp(page);
+    test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
+    await playFromMenu(page);
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.recruitPartner('Charmander');
+        const moves = ['Dynamic Punch', 'High Jump Kick', 'Earthquake', 'Thunder Punch'];
+        for (const entry of (await api.getRoster()).filter((e: any) => e.partySlot >= 0)) {
+            await api.updateRosterEntry(entry.id, { moves, heldItem: 'power_band' });
+        }
+    });
+    const largest = (on: boolean) => page.evaluate(pref => (window as any).__pmdTestApi.uiScale(pref), on ? UI_SCALE_PREF_MAX : 1);
+    const sheet = page.locator(SHEET);
+    const out = sheet.locator('.sheet-dismiss');
+    const row = (name: RegExp) => sheet.locator('.lib-game-menu-item').filter({ hasText: name }).first();
+
+    // The town menu's Moves page.
+    await openHubMenu(page);
+    await largest(true);
+    await sheet.locator('button.menu-item', { hasText: /^\s*Team\s*$/ }).tap();
+    await sheet.getByTestId('hub-menu-moves').tap();
+    await expect(sheet.locator('app-move-box')).toBeVisible();
+    await expectNamesWhole(page, 'the town Moves page', 'app-move-row .name', 4);
+    await out.tap();
+    await out.tap();
+    await out.tap();
+    await largest(false);
+    await page.setViewportSize(PHONES[0]);
+
+    // The bag's held rows, then Reorder.
+    await enterDungeon(page, 'tiny-woods', { seed: 2211 });
+    await page.evaluate(() => {
+        for (const id of ['oran_berry', 'reviver_seed', 'blast_seed']) (window as any).__pmdTestApi.addToRunInventory(id, 1);
+    });
+    const start = page.locator('app-touch-controls button', { hasText: 'START' });
+    await page.waitForFunction(() => (window as any).__pmdTestApi.dungeonState().phase === 'player');
+    await start.tap();
+    await largest(true);
+    await row(/^\s*Items/).tap();
+    // The tap leaves the cursor on the row that comes up under it.
+    await page.keyboard.press('Home');
+    await expect(sheet.locator('app-bag-holder').first()).toContainText('Held by Charmander');
+    await expectNamesWhole(page, 'Items', ':is(app-bag-row .name, app-bag-holder .words)', 3, true);
+    await page.setViewportSize(PHONES[0]);
+    await out.tap();
+    await row(/^\s*Moves/).tap();
+    await row(/^\s*Reorder moves/).tap();
+    await expectNamesWhole(page, 'Reorder moves', '.reorder-pick .move-name', 4);
+    await out.tap();
+    await out.tap();
+    await out.tap();
+    await largest(false);
+
+    // Sideways, with the log open: nothing of the menu is under it.
+    await page.setViewportSize({ width: 844, height: 390 });
+    const log = page.locator('.chat-panel.compact-log');
+    const folded = page.locator('.log-rest');
+    await expect(log.or(folded).first()).toBeVisible();
+    if (await folded.isVisible()) await folded.tap();
+    await expect(log).toBeVisible();
+    await start.tap();
+    const menu = page.locator('app-dungeon-ground-menu .ground-menu');
+    await expect(menu.locator('.menu-title')).toContainText('Actions');
+    /** Whose the points are where the log and the menu cross. */
+    const crossing = () => page.evaluate(() => {
+        const of = (selector: string) => document.querySelector(selector)!;
+        const [logBox, menuBox] = ['.chat-panel.compact-log', 'app-dungeon-ground-menu .ground-menu'].map(s => of(s).getBoundingClientRect());
+        const [left, right] = [Math.max(logBox.left, menuBox.left), Math.min(logBox.right, menuBox.right)];
+        const [top, bottom] = [Math.max(logBox.top, menuBox.top), Math.min(logBox.bottom, menuBox.bottom)];
+        const owners: string[] = [];
+        for (let x = left + 4; x < right - 2; x += 8) {
+            for (let y = top + 4; y < bottom - 2; y += 8) {
+                const hit = document.elementFromPoint(x, y);
+                owners.push(hit?.closest('.ground-menu') ? 'menu' : hit?.closest('.chat-panel') ? 'log' : `${hit?.tagName}`);
+            }
+        }
+        return [...new Set(owners)];
+    });
+    await expect.poll(crossing, { message: 'where the open log and the menu cross' }).toEqual(['menu']);
+    await start.tap();
+    await expect(menu).toHaveCount(0);
+    // Closed, the log takes a tap again.
+    await expect.poll(() => log.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2));
+    })).toBe(true);
 });

@@ -967,9 +967,14 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             }
 
             /* A move row's PP and state word are 0.86 of its type, which has
-               to come out at the sheet's 14px floor. */
+               to come out at the sheet's 14px floor. At a large text size
+               the name, the rank and the columns take two lines, as in the
+               dungeon's sheet. */
             .ground-menu.sheet .move-entry {
                 font-size: calc(14px / 0.86 * var(--ui-font-scale, 1));
+                line-height: 0.8;
+                --move-row-block-size: auto;
+                --move-row-wrap: wrap;
             }
 
             /* A map that fills the screen above the deck (the square, the districts):

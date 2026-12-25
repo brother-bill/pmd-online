@@ -204,7 +204,8 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 flex-grow: 0;
             }
 
-            .mark.column ~ .marks:empty {
+            .mark.column ~ .marks:empty,
+            .marks:empty:has(+ app-bag-holder) {
                 display: none;
             }
 

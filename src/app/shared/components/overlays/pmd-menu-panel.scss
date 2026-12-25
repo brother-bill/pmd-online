@@ -170,9 +170,16 @@
     height: var(--sheet-item-box-h);
 }
 
-/* The move box at the sheet's 14px floor, its size's lines */
+/* The move box at the sheet's 14px floor, its size's lines. It shows every
+   line whole and scrolls what it has no room for at a large text size. */
 .ground-menu.sheet .menu-info.move-box {
     height: calc(var(--move-box-lines, 5) * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    --move-box-white-space: normal;
+    --move-box-stats-wrap: wrap;
+    --move-box-clamp: none;
+    --move-box-text-max: none;
 }
 
 /* A browse page's window takes what the band leaves after the title and the
@@ -193,6 +200,26 @@
        (ui-scale-probe's portrait phone). */
     --bag-sort-min-h: 44px;
     --bag-sort-min-w: 44px;
+    /* Two lines for a name and for who holds the item, at any text size. */
+    --bag-row-line: 0.72;
+    --bag-row-lines: 2;
+    --bag-row-line-height: var(--bag-row-line);
+    --bag-row-column-line-height: calc(var(--bag-row-line) * 1.1);
+    --bag-row-face: min(1.5em, 32px);
+    --bag-row-holder-shrink: 100;
+}
+
+/* The Japanese face fills its em. */
+.ground-menu.sheet:lang(ja) {
+    --bag-row-line: 1;
+}
+
+/* Every bag row has the height of two lines, whether its name takes them or
+   not: the windowed list measures one row and fits a page by it. That is
+   under a finger's 44px until the text is large. */
+.ground-menu.sheet.bag-sheet .menu-scroll .menu-item {
+    min-height: max(44px, calc(2 * var(--bag-row-line) * 16px * var(--ui-font-scale, 1) + 4px));
+    padding-block: 2px;
 }
 
 /* The rail's chevrons are the only way to page a windowed list by touch, so

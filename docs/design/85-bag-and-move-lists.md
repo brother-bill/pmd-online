@@ -343,6 +343,20 @@ The choices made while building it:
   two lines, and the description scrolls. The bag's pages keep the box of
   their own (§4). The screen's shape and pointer decide it, not the input used
   last, so a key press puts the deck away and leaves the menu where it is.
+- **At the largest text no name on these sheets is cut short** (2026-12-25).
+  A bag row is the height of two lines, held or not, so the item's name and
+  "Held by Charmander" wrap and the windowed list still measures one height
+  (44px at the default text). On Reorder moves the PP goes under the name. The
+  town menu's Moves page takes the dungeon's two-line move row and its
+  scrolling move box.
+- **Behavior (decided):** held sideways, the dungeon menu is over the open log
+  and under the touch buttons (`--pmd-z-hud-menu`), so a tap on the log beside
+  it closes the menu. A computer keeps its order.
+
+  | Before | After |
+  |---|---|
+  | ![The menu under the open log, 844x390](previews/dungeon-menu-phone/sideways-before-844x390.jpg) | ![The menu over the open log, 844x390](previews/dungeon-menu-phone/sideways-after-844x390.jpg) |
+
 - **Row height is uniform by arithmetic** (doc 29 §6.1): a windowed list
   measures one row and fits a page. A row with art is taller than 26 design
   px, so every row on the page grows together (Q2), and nothing wraps.
