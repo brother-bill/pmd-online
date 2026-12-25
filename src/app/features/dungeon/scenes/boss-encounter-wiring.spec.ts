@@ -7,6 +7,8 @@ import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/util/rng';
 import { of } from 'rxjs';
 import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
+import { clearMoney } from './expedition-settlement';
+import { firstClearRp } from '../../../shared/lib/rank/rank-engine';
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -214,7 +216,7 @@ describe('boss encounter scene wiring', () => {
                 endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => 3, belly: () => 100,
                 shopTheftValue: () => 0, runMoney: () => 0,
             },
-            progression: { recordClear: vi.fn() },
+            progression: { recordClear: vi.fn(async () => undefined) },
             townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
             storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
             grants: { grant: vi.fn(async (_grant: { id: string; itemId: string; qty: number; source: string }) => undefined) },
@@ -222,9 +224,9 @@ describe('boss encounter scene wiring', () => {
             activeMissions: [{ doc: { id: 'mission', status: 'accepted' }, mission: { id: 'mission', type: 'find-item' } }],
             foundMissionItems: new Set(['mission']), missionClientSprites: new Map(),
             saveService: {
-                earnMoney: vi.fn(), awardRp: vi.fn(),
+                claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })),
                 getMissions: vi.fn(async () => []), completeMission: vi.fn(async () => undefined),
-                settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+                settleRunBag: vi.fn(async (..._settled: unknown[]) => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
                 unstickAll: vi.fn(async () => 0),
             },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
@@ -248,8 +250,8 @@ describe('boss encounter scene wiring', () => {
             expect(scene.townRecords.recordFoodRestock).toHaveBeenCalledExactlyOnceWith(42);
             // …and moves Jirachi's Week (#5705), once.
             expect(scene.storyDirector.recordFullClear).toHaveBeenCalledTimes(1);
-            expect(scene.saveService.earnMoney).toHaveBeenCalledWith(expect.any(Number));
-            expect(scene.saveService.awardRp).toHaveBeenCalledTimes(revisit ? 0 : 1);
+            expect(scene.saveService.settleRunBag.mock.lastCall![2]).toMatchObject({ pay: { money: clearMoney(5), stolenValue: 0 } });
+            expect(scene.saveService.claimStoryReward.mock.calls).toEqual(revisit ? [] : [['first-clear.rp.tiny-woods', 0, firstClearRp(5)]]);
             expect(scene.saveService.completeMission).toHaveBeenCalledWith('mission', { found: true });
             expect(scene.run.endRun).toHaveBeenCalled();
             expect(scene.changeScene).toHaveBeenCalled();

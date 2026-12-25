@@ -25,6 +25,7 @@ import {
     relearnableMoves,
 } from '../../../../dungeon/lib/progression';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
 import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
 import {
     moveRowAriaLabel,
@@ -172,6 +173,10 @@ let nextDetailsId = 0;
  * tap or a pad's A on a row is also how a touch player would first see
  * that row: with the purchase on the pick, the only way to read a move was
  * to buy it.
+ *
+ * Beside Back, "Read more in the Wiki" opens that move in the wiki
+ * over the counter, which waits on the same page and row (doc 101 §8,
+ * ticket 13).
  */
 @Component({
     selector: 'app-move-relearner-dialog',
@@ -184,6 +189,7 @@ let nextDetailsId = 0;
         LibGameMenuRowDirective,
         MoveDetailsComponent,
         MoveRowComponent,
+        WikiMoveButtonComponent,
         ItemIconComponent,
     ],
     host: { '(keydown)': 'onListKey($event)' },
@@ -204,7 +210,7 @@ let nextDetailsId = 0;
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
                         (selected)="onSelected($event)"
-                        (back)="goBack()">
+                        (back)="onMenuBack()">
                         <!-- A move page's row is app-move-row (doc 85 §3);
                              the option's aria-label says it in words. Every
                              other page keeps its label. -->
@@ -268,9 +274,16 @@ let nextDetailsId = 0;
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
                 }
                 @if (step() !== 'member') {
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
-                    {{ t('story.relearner.back') }}
-                </button>
+                <span class="actions">
+                    <!-- Down here a long stock or a long effect never
+                         scrolls it away. -->
+                    @if (shownMove(); as shown) {
+                    <app-wiki-move-button [move]="shown" />
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
+                        {{ t('story.relearner.back') }}
+                    </button>
+                </span>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -346,7 +359,15 @@ let nextDetailsId = 0;
             }
 
             .purse {
+                min-width: 0;
                 opacity: 0.8;
+            }
+
+            .actions {
+                display: flex;
+                flex: none;
+                align-items: stretch;
+                gap: 6px;
             }
 
             /* A move row's price, after the name: a step smaller than the
@@ -906,6 +927,11 @@ export class MoveRelearnerDialogComponent {
                 this.showStep('confirm');
                 return;
         }
+    }
+
+    /** The menu's Escape, unless that Escape was the wiki's, closing over this dialog. */
+    protected onMenuBack(): void {
+        if (!this.dialogs.escapeWasForAnother(this.dialogRef)) this.goBack();
     }
 
     /** Left/Right leave the list for the dialog's walk; Up/Down stay the list's. */

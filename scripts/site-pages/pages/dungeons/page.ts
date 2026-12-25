@@ -316,8 +316,7 @@ export function pages(): SitePage[] {
         description: `All ${total} main-quest dungeons of PMD Online in order, with their floors, recommended level, rank and boss, from ${dungeons[0].name} onward.`,
         h1: 'Dungeons',
         parent: WIKI_CONTENTS_PATH,
-        hub: { label: 'Dungeons', order: 1 },
-        nav: { label: 'Dungeons', order: 1 },
+        hub: { label: 'Dungeons' },
         body: hubBody(dungeons),
         jsonLd: site => [
             itemListNode(

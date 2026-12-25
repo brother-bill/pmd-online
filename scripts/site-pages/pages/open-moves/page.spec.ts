@@ -196,7 +196,7 @@ test('the page: its path, parent, hub and texts', () => {
     assert.equal(page.path, OPEN_MOVES_PATH);
     assert.equal(page.path, '/wiki/open-moves/');
     assert.equal(page.parent, '/wiki/contents/');
-    assert.deepEqual(page.hub, { label: OPEN_MOVES_H1, order: 80 });
+    assert.deepEqual(page.hub, { label: OPEN_MOVES_H1 });
     assert.equal(text(doc.querySelector('h1')), OPEN_MOVES_H1);
     assert.ok(page.title.length >= LIMITS.title.min && page.title.length <= LIMITS.title.max, page.title);
     assert.ok(page.description.length >= LIMITS.description.min && page.description.length <= LIMITS.description.max, page.description);

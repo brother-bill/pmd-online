@@ -65,7 +65,7 @@ test('one page per section, in WIKI_SECTIONS order, at /wiki/<id>/ with the id u
         assert.equal(page.path, `/wiki/${section.id}/`);
         assert.equal(page.h1, section.title);
         assert.equal(page.parent, PARENT_PATH);
-        assert.deepEqual(page.hub, { label: section.title, order: i });
+        assert.deepEqual(page.hub, { label: section.title });
     });
     for (const section of WIKI_SECTIONS) assert.ok(spa['/wiki'].includes(section.id), `/wiki#${section.id} is the same section`);
 });

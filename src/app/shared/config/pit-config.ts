@@ -174,6 +174,34 @@ export function isPitRestFloor(
     return pitRestFloorsTo(runSeed, floor, rule, mini).at(-1) === floor;
 }
 
+/**
+ * Which stretch of `every` floors `floor` is in: 0 for 1 to 100, 1 for 101 to
+ * 200, without end. Each stretch but the first has one restock floor, so two
+ * floors of one stretch are one restock.
+ */
+export function pitRestockStretch(floor: number, every: number = BALANCE.pitRest.restockEveryFloors): number {
+    return Math.floor((floor - 1) / every);
+}
+
+/**
+ * Whether Pit floor `floor` is where a player refills from storage (doc 104
+ * §6): the first rest floor after every `every`th floor, however deep. With
+ * the shipped gaps that is 1 to 24 floors after the hundred. Pure in the seed
+ * and the floor, like `isPitRestFloor`, so everybody agrees with nothing sent.
+ */
+export function isPitRestockFloor(
+    runSeed: number,
+    floor: number,
+    every: number = BALANCE.pitRest.restockEveryFloors,
+    rule: PitRestRule = BALANCE.pitRest,
+    mini: PitMiniBossRule = BALANCE.pitMiniBoss,
+): boolean {
+    const stretch = pitRestockStretch(floor, every);
+    if (stretch < 1) return false;
+    const rests = pitRestFloorsTo(runSeed, floor, rule, mini);
+    return rests.at(-1) === floor && pitRestockStretch(rests.at(-2) ?? 0, every) < stretch;
+}
+
 /** Every rest floor of a run from the top down to `floor`, `floor` included. */
 function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule, mini: PitMiniBossRule): number[] {
     const rests: number[] = [];

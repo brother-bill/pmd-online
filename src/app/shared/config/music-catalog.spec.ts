@@ -18,6 +18,7 @@ import {
 } from './music-catalog';
 import type { MusicUse } from './music-catalog';
 import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
+import { MUSIC_LOOP_ROWS, MUSIC_SEAM_ROWS } from './music-loops.generated';
 import { catalogRows } from './music-catalog-rows';
 import * as REGISTRY from './music-registry';
 import { BOSS_OUTRO_BGM, DUNGEON_BGM, DUNGEON_SECTION_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
@@ -327,6 +328,7 @@ describe('enforced variety (owner 2026-11-28)', () => {
         const allowed = new Set([
             'src/app/shared/config/music-registry.ts',
             'src/app/shared/config/music-catalog.generated.ts',
+            'src/app/shared/config/music-loops.generated.ts',
             'src/app/features/restaurant/scenes/radio/radio-track.ts',
         ]);
         // A quoted string, not a doc comment's backticked example.
@@ -405,7 +407,7 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
         expect(musicTrackPath('original/sacred-shrine')).toBe('sound/original/sacred-shrine.mp3');
         expect(REGISTRY.loopSeam('original/night-town')).toEqual(BALANCE.musicLoop.nightTown);
         expect(REGISTRY.loopSeam('original/sacred-shrine')).toEqual(BALANCE.musicLoop.sacredShrine);
-        // A library track loops natively, as it always has.
+        // A library track loops inside its file instead (`loopPoint`).
         expect(REGISTRY.loopSeam(REGISTRY.HUB_BGM)).toBeNull();
         for (const id of Object.keys(ORIGINALS)) {
             const seam = REGISTRY.loopSeam(id)!;
@@ -418,6 +420,42 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
 
     it('are on the café radio\'s shelf', () => {
         for (const id of Object.keys(ORIGINALS)) expect(REGISTRY.RESTAURANT_RADIO_TRACKS, id).toContain(id);
+    });
+});
+
+/**
+ * Where a track loops (Discord feedback 2026-12-24). A new or replaced track
+ * with neither a point nor a seam falls back to looping its whole file, which
+ * is the gap players reported: `pnpm run measure:music-loops`.
+ */
+describe('music loop points', () => {
+    /** Looped whole on purpose: the title film is cut to its length. */
+    const WHOLE = ['rescue_team_dx/1-2-title-screen'];
+
+    it('every library track has one way round, and only one', () => {
+        for (const { id } of MUSIC_CATALOG) {
+            const ways = [REGISTRY.loopPoint(id), REGISTRY.loopSeam(id)].filter(way => way !== null);
+            expect(ways, id).toHaveLength(WHOLE.includes(id) ? 0 : 1);
+        }
+    });
+
+    it('names only tracks the game has', () => {
+        for (const id of [...Object.keys(MUSIC_LOOP_ROWS), ...Object.keys(MUSIC_SEAM_ROWS)]) {
+            expect(catalogTrack(id) !== undefined || id === REGISTRY.QUIZ_BGM, id).toBe(true);
+        }
+    });
+
+    it('joins after the file starts, and no loop is a stray repeated phrase', () => {
+        for (const [id, [startS, endS]] of Object.entries(MUSIC_LOOP_ROWS)) {
+            expect(startS, id).toBeGreaterThan(0);
+            // The shortest is Team Charm's unused intro, 6.96 s.
+            expect(endS - startS, id).toBeGreaterThan(5);
+        }
+        for (const [id, [leadMs, fadeInMs]] of Object.entries(MUSIC_SEAM_ROWS)) {
+            expect(leadMs, id).toBeGreaterThan(0);
+            expect(leadMs, id).toBeLessThan(10_000);
+            expect(fadeInMs, id).toBeLessThanOrEqual(leadMs);
+        }
     });
 });
 

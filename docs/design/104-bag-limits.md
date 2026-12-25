@@ -27,7 +27,7 @@ build:
 | Q1 | Is the limit for the whole bag, or for each slot? | **The whole bag.** One limit and one slot for each item: "Reviver Seed, 10 at most". | For each slot: an 11th Reviver Seed opens a second slot. A 56-slot bag could then still hold 560 of them. |
 | Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
-| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. In the simulator, 49 of 60 runs reached that one, against 9 of 60 for every 100 (§5). |
+| Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 floors. In the simulator, 49 of 60 runs reached that one, against 11 of 60 for every 100 (§5). |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
 | Q6 | What happens to a run parked with more than the new limits? | **It keeps what it has.** Nothing is taken away, and nothing can be added to a pile that is over. | Send the extra to storage when the run is resumed. |
 
@@ -152,29 +152,40 @@ found, on a run that uses nothing.
 ## §5 What it does to the Pit
 
 `pnpm sim:pit`'s simulator, 12 strong teams on 5 seeds each (60 runs a row),
-stopped at floor 300, with rest floors on. The bags and the restock were
-added in a one-off copy that is not committed; step 6 of §10 adds them to the
-tool.
+stopped at floor 300, with rest floors on and healed to full. Measured
+2026-12-25 with the tool itself, which reads the limits from §8's table and
+restocks on the real floor (§6). The owner decided on numbers from a one-off
+copy that restocked on the 12th floor after each hundred. They were close:
+every 100 was 94 ± 13 with 9 of 60 runs restocked, every 50 was 116 ± 17, and
+no other average moved by more than 2 floors. The copy's Oran count for the
+last two rows was not written down; 20, the limit, is used here.
 
 | Bag at the start | Average floor | Runs past floor 50 | Past 100 | Past 200 | Reach floor 300 |
 |---|---|---|---|---|---|
-| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir | 266 or more | 100% | 100% | 88% | 57% |
-| **The proposed limits, no restock** | **85 ± 7** | 83% | 28% | 0% | 0% |
-| **The proposed limits, restock every 100** | **94 ± 13** | 83% | 28% | 5% | 3% |
-| The proposed limits, restock every 50 | 116 ± 17 | 83% | 58% | 8% | 8% |
-| 10 Reviver Seeds, 10 Sitrus, 5 Max Elixirs, no restock | 68 ± 5 | 80% | 2% | 0% | 0% |
-| 5 Reviver Seeds, 10 Sitrus, 5 Max Elixirs, no restock | 58 ± 4 | 68% | 0% | 0% | 0% |
+| Today, 99 each of Oran, Sitrus, Reviver Seed and Max Elixir | 265 or more | 100% | 100% | 87% | 55% |
+| **The proposed limits, no restock** | **86 ± 7** | 83% | 28% | 0% | 0% |
+| **The proposed limits, restock every 100** | **96 ± 14** | 83% | 28% | 5% | 3% |
+| The proposed limits, restock every 50 | 121 ± 17 | 83% | 62% | 8% | 8% |
+| 10 Reviver Seeds, 20 Oran, 10 Sitrus, 5 Max Elixirs, no restock | 69 ± 5 | 78% | 2% | 0% | 0% |
+| 5 Reviver Seeds, 20 Oran, 10 Sitrus, 5 Max Elixirs, no restock | 60 ± 4 | 70% | 0% | 0% | 0% |
+
+The rows, split over four processes (run it once for each `N` from 1 to 4; the
+last to finish prints the table):
+
+```bash
+PIT_SIM_SHARD=N/4 PIT_SIM_SEEDS=5 PIT_SIM_BAGS='today,limits,limits@100,limits@50,reviver_seed=10+oran_berry=20+sitrus_berry=10+max_elixir=5,reviver_seed=5+oran_berry=20+sitrus_berry=10+max_elixir=5' pnpm sim:pit
+```
 
 - **The hoard is what makes very deep runs possible.** A bag of 99s takes the
   same teams about 180 floors further than the proposed limits do.
 - **Reviver Seeds decide it.** Going from 5 to 10 is worth about 10 floors.
-- **A restock at floor 100 only helps those who get there:** 9 of the 60 runs
+- **A restock at floor 100 only helps those who get there:** 11 of the 60 runs
   reached it. That was the case for every 50 (Q4). The owner chose 100: the
   Pit is supposed to be hard.
 - **Read the rows against each other, not as real depths.** The simulator
   fights well, but it uses no seeds, orbs or thrown items, never retreats,
-  and does not count Belly. It refills on the 12th floor after each 50 or
-  100, near where the real floor would be. A good player gets deeper.
+  and does not count Belly. A restock fills the bag back up to what it set out
+  with, from a storage that never runs out. A good player gets deeper.
 
 A smaller packed bag (5 Reviver Seeds, 5 Sitrus, 4 Max Elixirs, doc 97's)
 averages floor 51, so the limits still leave plenty to pack for.
