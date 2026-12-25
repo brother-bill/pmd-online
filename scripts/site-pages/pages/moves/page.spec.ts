@@ -191,7 +191,7 @@ test('a row’s name opens the move’s own page when it has one, and is plain t
         assert.equal(link?.getAttribute('href'), own?.path, move.name);
         if (own) linked++;
     }
-    assert.equal(linked, 757);
+    assert.equal(linked, 758);
 });
 
 test('each page explains the range words it uses and links every other type', () => {
@@ -241,7 +241,7 @@ test('the Moves page lists every move once, by name, each opening its own page, 
         'No Pokémon learns it here: it is a Max Move': 19,
         'No Pokémon learns it here: it is a Z-Move': 35,
         'No Pokémon learns it here: it is what a Pokémon does with no PP left': 1,
-        'No Pokémon learns it here': 31,
+        'No Pokémon learns it here': 30,
     });
     assert.equal(list.querySelectorAll('[id]').length, 0, 'the headings under the list keep their names to themselves');
 });

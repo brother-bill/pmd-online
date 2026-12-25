@@ -10068,7 +10068,8 @@
                 "member": "Whose moves are we talking about?",
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
-                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "egg": "{{base}}'s egg moves. They never come up on their own.",
+                "egg-hatched": "{{name}} hatched from an Egg, so each one costs {{cost}} Poké instead of {{full}}.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
                 "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
                 "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
@@ -10079,6 +10080,7 @@
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
+                "egg-row-hatched": "Egg move: {{cost}} Poké instead of {{full}} (hatched from an Egg)",
                 "egg-locked": "Egg moves: Silver rank teams only",
                 "tm-row": "TM moves: paid in crafted materials"
             },

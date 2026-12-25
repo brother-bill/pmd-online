@@ -1,6 +1,6 @@
 /**
  * `/wiki/move/<name>/` (doc 101 §4 and §8, ticket 8): a page for each move a
- * Pokémon learns here, 757 of them. The other 135 (Max Moves, Z-Moves, the
+ * Pokémon learns here, 758 of them. The other 134 (Max Moves, Z-Moves, the
  * withheld moves and a few nobody learns) stay a row on their type's page and
  * in the list on `/wiki/moves/`, which says why.
  *
@@ -181,7 +181,7 @@ function tutorClauses(move: MoveFacts, learners: readonly MoveLearner[]): string
     return [
         ...(on('relearn') ? [`gives it back to a Pokémon that has reached its level, for ${poke(BALANCE.relearnCost)}`] : []),
         ...(on('tm') ? [`teaches it with no TM to any Pokémon the TM works on, for ${materialBundle(tmTutorCost(move.name))}`] : []),
-        ...(on('egg') ? [`teaches it as an egg move, for ${poke(BALANCE.eggMoveCost)}, once your team reaches ${rank} rank`] : []),
+        ...(on('egg') ? [`teaches it as an egg move, for ${poke(BALANCE.eggMoveCost)} (${poke(BALANCE.eggMoveHatchedCost)} for a Pokémon you hatched from an Egg), once your team reaches ${rank} rank`] : []),
     ];
 }
 
@@ -197,7 +197,7 @@ ${formsOnly && html`<p>No Pokémon listed in ${site.link(WHERE_POKEMON_LIVE_PATH
 `}<ul>
 <li><strong>By level:</strong> ${count(byLevel.length)}.</li>
 <li><strong>TM:</strong> ${disc ? html`${site.link(`${categoryPath('tm')}#${disc.id}`, disc.name)} works on ${count(byTm.length)}` : 'none'}.</li>
-<li><strong>Egg move:</strong> ${count(byEgg.length)}.${byEgg.length > 0 && ' Only the first Pokémon of a line can hatch knowing it.'}</li>
+<li><strong>Egg move:</strong> ${count(byEgg.length)}.${byEgg.length > 0 && ' Only the first Pokémon of a line can hatch, and it does not hatch with every egg move on its list.'}</li>
 ${tutor.length > 0 && html`<li><strong>Electivire</strong>, on the Guild Grounds:
 <ul>
 ${tutor.map(clause => html`<li>${clause}.</li>

@@ -315,7 +315,7 @@ English only today, and this plan does not change that.
   results at the move pages)
 - none (ticket 8 is built: `scripts/site-pages/pages/move/` writes a page for
   each move that `moveLearners` finds a learner for among every form in the
-  data. That is 757 today, not 759; the other 135 stay a row that says why.
+  data. That is 758 today, not 759; the other 134 stay a row that says why.
   11 of the 757 are learned only by a form the wiki does not list, such as
   Kyurem-Black, and their pages say so. The names in the list and on the type
   pages open the pages, and the search finds a move's page as it found its

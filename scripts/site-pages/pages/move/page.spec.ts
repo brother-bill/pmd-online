@@ -35,8 +35,8 @@ const docOfMove = (name: string) => docOf(site.page(movePath({ name }))!);
 const wayOf = (doc: Document, label: string) =>
     text([...doc.querySelectorAll('#how-to-get-it ~ ul > li')].find(item => text(item.querySelector('strong')) === label));
 
-test('757 moves have a page: every one some form learns here, and none that is withheld or lent', () => {
-    assert.equal(list.length, 757);
+test('758 moves have a page: every one some form learns here, and none that is withheld or lent', () => {
+    assert.equal(list.length, 758);
     assert.equal(new Set(list.map(page => page.path)).size, list.length, 'no two names share an address');
     for (const { move, learners } of facts) {
         assert.ok(move.implemented && !move.lentAs, move.name);
@@ -47,7 +47,7 @@ test('757 moves have a page: every one some form learns here, and none that is w
         assert.match(page.path, /^\/wiki\/move\/[a-z0-9]+(-[a-z0-9]+)*\/$/);
     }
     const without = moveFacts().filter(move => !site.page(movePath(move)));
-    assert.equal(without.length, 135);
+    assert.equal(without.length, 134);
     for (const name of ['Max Flare', 'Inferno Overdrive', 'Struggle', 'Hidden Power Bug']) {
         assert.ok(without.includes(moveByName(name)!), name);
     }
@@ -143,8 +143,8 @@ test('a move with no TM says none, and an egg move says what Electivire asks and
     const sold = new Set(allTms().flatMap(item => (item.effect.kind === 'teach-move' ? [item.effect.move] : [])));
     assert.equal(sold.has('Belly Drum'), false);
     assert.equal(wayOf(doc, 'TM:'), 'TM: none.');
-    assert.match(wayOf(doc, 'Egg move:'), /^Egg move: \d+ Pokémon\. Only the first Pokémon of a line can hatch knowing it\.$/);
-    assert.ok(wayOf(doc, 'Electivire').includes('teaches it as an egg move, for 2,000 Poké, once your team reaches Silver rank.'));
+    assert.match(wayOf(doc, 'Egg move:'), /^Egg move: \d+ Pokémon\. Only the first Pokémon of a line can hatch, and it does not hatch with every egg move on its list\.$/);
+    assert.ok(wayOf(doc, 'Electivire').includes('teaches it as an egg move, for 4,000 Poké (2,000 Poké for a Pokémon you hatched from an Egg), once your team reaches Silver rank.'));
 });
 
 test('a move only another form learns names that form and says so', () => {
