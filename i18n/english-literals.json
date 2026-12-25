@@ -308,7 +308,7 @@
         },
         "src/app/features/dungeon/ui/dialog/pit-restock-dialog/pit-restock-dialog.component.ts": {
             "count": 1,
-            "reason": "TODO: classify"
+            "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
         "src/app/features/dungeon/ui/gummi-qty/gummi-qty.component.ts": {
             "count": 1,
