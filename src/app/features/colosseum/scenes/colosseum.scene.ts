@@ -56,6 +56,7 @@ import {
 import type { EntityAction } from '../../dungeon/lib/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../services/colosseum-placement.store';
 import { Colosseum3dViewService } from '../services/colosseum-3d-view.service';
+import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumSpeedService } from '../services/colosseum-speed.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { hudRoom } from './colosseum-hud-room';
@@ -87,6 +88,7 @@ import {
     type Stand,
 } from './colosseum-layout';
 import { ARENA_DARK, paintArena } from './colosseum-arena-paint';
+import { renownFans, renownPropTint } from './colosseum-renown-looks';
 import type { DegradeTier } from './colosseum-degrade';
 import { freezeSceneClock } from './colosseum-pause';
 
@@ -174,6 +176,7 @@ interface HostBody {
 
 export class ColosseumScene extends BaseScene {
     private readonly runService = inject(ColosseumRunService);
+    private readonly renown = inject(ColosseumRenownService);
     private readonly hud = inject(ColosseumHudStore);
     private readonly placement = inject(ColosseumPlacementStore);
     private readonly pokemonLoader = inject(PokemonLoaderService);
@@ -203,6 +206,8 @@ export class ColosseumScene extends BaseScene {
     private readonly crowdSheetsFailed = new Set<string>();
     /** The bout the stands are cast for (null: none staged yet, cast from the pit). */
     private crowdBout: { id: string | null; finale: boolean } = { id: null, finale: false };
+    /** The starter's fans the stands were last cast with, by `crowdSheetKey` (null: none). */
+    private crowdFans: string | null = null;
     /** Bumped by every cast, so a slower load never seats a stale one. */
     private crowdCastSeq = 0;
     /** The stands, one image per body (`ColosseumCrowd`). */
@@ -437,6 +442,7 @@ export class ColosseumScene extends BaseScene {
         this.crowdSheets.clear();
         this.crowdSheetsFailed.clear();
         this.crowdBout = { id: null, finale: false };
+        this.crowdFans = null;
         this.crowdCastSeq++;
         this.seatedLayout = null;
         this.crowd?.destroy();
@@ -528,11 +534,13 @@ export class ColosseumScene extends BaseScene {
         for (const o of this.propObjects) o.destroy();
         this.propObjects = [];
         this.gong = null;
+        const flags = this.renown.flags();
         let phase = 0;
         for (const p of props) {
             if (!this.textures.exists(p.key)) continue;
             const img = this.add.image(p.x, p.y, p.key).setOrigin(0.5, 1).setDepth(DEPTH.prop + p.y / 10_000);
-            if (p.tint) img.setTint(p.tint);
+            const tint = renownPropTint(p, flags);
+            if (tint !== undefined) img.setTint(tint);
             if (p.flipX) img.setFlipX(true);
             this.propObjects.push(img);
             if (p.role === 'gong') this.gong = img;
@@ -633,10 +641,12 @@ export class ColosseumScene extends BaseScene {
     /**
      * A bout is staged: its crowd (its shinies, its legends) takes the
      * stands. Called before `ensurePit`, so a new pit is seated for this
-     * bout from the start rather than for the pit and then again.
+     * bout from the start rather than for the pit and then again. Two runs
+     * can meet the same opponent, so a new starter's fans are asked too.
      */
     private castCrowdFor(matchup: ColosseumMatchup): void {
-        if (this.crowdBout.id === matchup.id) return;
+        const fans = this.starterFans();
+        if (this.crowdBout.id === matchup.id && this.crowdFans === (fans && crowdSheetKey(fans))) return;
         this.crowdBout = { id: matchup.id, finale: matchup.bout >= FINAL_ROW };
         const pit = this.layout?.pit;
         if (pit && pit.w === matchup.pit.w && pit.h === matchup.pit.h) this.stampCrowd();
@@ -651,13 +661,21 @@ export class ColosseumScene extends BaseScene {
         void this.castCrowd().catch(this.crashReports.reportRejection('colosseum.crowd'));
     }
 
+    /** The starter's fans to seat now (doc 64 §17.3): none with no live run, or with the look closed or off. */
+    private starterFans(): CrowdSheetNeed | null {
+        const r = this.runService.receipt();
+        return renownFans(this.renown.fans(), r && !r.paid ? r.run.army : []);
+    }
+
     private async castCrowd(): Promise<void> {
         const layout = this.layout;
         if (!layout) return;
         const seq = ++this.crowdCastSeq;
         const visit = this.visitId;
         const P = BALANCE.colosseumPresenter;
-        const plan = crowdCast(crowdSeats(layout, P.crowdSpacingPx), crowdSeed(this.crowdBout.id, layout.pit), { finale: this.crowdBout.finale });
+        const fans = this.starterFans();
+        this.crowdFans = fans && crowdSheetKey(fans);
+        const plan = crowdCast(crowdSeats(layout, P.crowdSpacingPx), crowdSeed(this.crowdBout.id, layout.pit), { finale: this.crowdBout.finale, fans });
         const missing = plan.sheets.some(n => !this.crowdSheets.has(crowdSheetKey(n)) && !this.crowdSheetsFailed.has(crowdSheetKey(n)));
         // A new pit seats at once with what is loaded (a guest still loading
         // wears a fallback coat) rather than leave the old pit's seats

@@ -2,6 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import {
     CROWD_ANIMATED_SHARE,
+    CROWD_FANS,
     CROWD_LEGENDS,
     CROWD_SPECIES,
     cheerHop,
@@ -177,6 +178,59 @@ describe('crowdCast: shinies and legends, seeded per bout', () => {
         expect(crowdCast([], 9).bodies).toEqual([]);
         const few: CrowdSeat[] = seats.slice(0, 3);
         expect(crowdCast(few, 9).bodies.length).toBeLessThanOrEqual(3);
+    });
+});
+
+describe('crowdCast: the starter\'s fans', () => {
+    const fans = { species: 'Riolu' };
+    for (const [name, layout, final] of [['opener', opener, false], ['Finale', finale, true]] as const) {
+        const seats = crowdSeats(layout, spacing);
+        const pairs = Array.from({ length: 60 }, (_, i) => {
+            const seed = crowdSeed(`bout-${i}`, layout.pit);
+            return { plain: crowdCast(seats, seed, { finale: final }), cast: crowdCast(seats, seed, { finale: final, fans }) };
+        });
+
+        it(`seats a block of them in the ${name}'s north front tier`, () => {
+            for (const { cast } of pairs) {
+                const block = cast.bodies.filter(b => b.species === 'Riolu').sort((a, b) => a.x - b.x);
+                expect(block).toHaveLength(CROWD_FANS);
+                for (const b of block) expect(b).toMatchObject({ stand: 'north', row: 0, shiny: false, legend: false });
+                for (let i = 1; i < block.length; i++) expect(block[i]!.x - block[i - 1]!.x).toBeLessThanOrEqual(20);
+            }
+        });
+
+        it(`leaves everybody else in the ${name} who they were, legends and their elbow room too`, () => {
+            for (const { plain, cast } of pairs) {
+                expect(cast.bodies).toHaveLength(plain.bodies.length);
+                cast.bodies.forEach((b, i) => {
+                    const was = plain.bodies[i]!;
+                    if (b.species === 'Riolu') expect(b).toEqual({ ...was, ...fans, shiny: false, legend: false });
+                    else expect(b).toEqual(was);
+                    if (was.legend) expect(b).toEqual(was);
+                });
+            }
+        });
+    }
+
+    it('is exactly the plain cast with no fans', () => {
+        const seats = crowdSeats(finale, spacing);
+        expect(crowdCast(seats, 1234, { fans: null })).toEqual(crowdCast(seats, 1234));
+        expect(crowdCast(seats, 1234).key).toBe(`1234:${seats.length}:${crowdCast(seats, 1234).bodies.length}`);
+    });
+
+    it('loads their sheet and changes the key with who they are and their coat (the 3D stands rebuild on it)', () => {
+        const seats = crowdSeats(opener, spacing);
+        const plans = [null, fans, { ...fans, shiny: true }, { species: 'Gible' }].map(f => crowdCast(seats, 7, { fans: f }));
+        expect(new Set(plans.map(p => p.key)).size).toBe(4);
+        expect(plans[1]!.sheets.map(crowdSheetKey)).toContain('Riolu');
+        expect(plans[2]!.sheets.map(crowdSheetKey)).toContain('Riolu:shiny');
+        expect(plans[2]!.bodies.filter(b => b.species === 'Riolu' && b.shiny)).toHaveLength(CROWD_FANS);
+    });
+
+    it('takes what seats there are in a tiny bowl', () => {
+        const front = crowdSeats(opener, spacing).filter(s => s.stand === 'north' && s.row === 0).slice(0, 3);
+        expect(crowdCast([], 9, { fans }).bodies).toEqual([]);
+        expect(crowdCast(front, 9, { fans }).bodies.filter(b => !b.legend).every(b => b.species === 'Riolu')).toBe(true);
     });
 });
 
