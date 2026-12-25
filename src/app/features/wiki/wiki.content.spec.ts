@@ -1039,8 +1039,8 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
     invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
-    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls (range 5).',
-    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls (range 5).',
+    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls and teammates (range 5).',
+    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls and teammates (range 5).',
 };
 
 describe('items compared with Explorers of Sky', () => {

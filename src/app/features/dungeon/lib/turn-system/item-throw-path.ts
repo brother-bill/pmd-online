@@ -86,8 +86,12 @@ export function itemThrowPath(
     // Ammunition picks its target within the item's own range, so a Long Toss
     // never turns it towards a foe across the floor.
     const aimRange = throwRangeOf(def);
-    const passesTeam = flight.gapProber === true || (flight.sparesTeam === true && !helpsTeammate(def));
     const arc = def.throwable?.arc ?? false;
+    // A lob (the Gravelerock family) goes over a teammate as it goes over a
+    // wall, as in Explorers of Sky, whose `HandleCurvedProjectileThrow` looks
+    // at the landing tile alone. Gap Prober is for straight throws, which a
+    // teammate in the way does stop.
+    const passesTeam = arc || flight.gapProber === true || (flight.sparesTeam === true && !helpsTeammate(def));
     // Peer directions arrive as strings; preserve the replay fallback.
     const facing = DIRECTION_OFFSETS[direction] ?? DIRECTION_OFFSETS.down;
     let aim = facing;
