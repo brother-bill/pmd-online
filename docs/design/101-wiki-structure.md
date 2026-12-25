@@ -110,7 +110,7 @@ the Pit and the Colosseum). None of them links to the wiki.
 | Who learns it, by level, TM or tutor | The game knows all three | Shown on no page |
 | Links from Pokémon | Level-up moves link to the row | TM and egg moves |
 | Links from TMs and the in-game move info | None | Both |
-| Discuss links (#7321) | `/wiki/open-moves/` already gives each of its rows a discussion key | The links. This job could not read #7321, only the note in the code that expects it |
+| Discuss links (#7321) | On each row of the type pages, `/wiki/open-moves/` and the abilities table, and on each move page (`core/discuss-link.ts`) | Nothing |
 
 ## §4 The new structure
 
@@ -216,11 +216,17 @@ on a phone:
 - **How to get it:** by level, by TM, from Electivire, or as an egg move. A
   long list is folded: one TM move works on 967 Pokémon.
 - **Links:** its type, its TM, each Pokémon, the damage calculator, its
-  Bulbapedia page, and Discuss (#7321) when that lands.
+  Bulbapedia page, and Discuss (#7321).
 
 ### The wiki's start
 
 ![The wiki's start page](101-wiki-structure/1-start.png)
+
+As built in the game's wiki (ticket 4), its list on a computer and on a phone:
+
+![The game's wiki, its list in groups and Moves first](101-wiki-structure/4-built-computer.png)
+
+![The same list on a phone](101-wiki-structure/4-built-phone.png)
 
 The sketches are also plain pages that open in a browser:
 [start](101-wiki-structure/1-start.html),
@@ -294,10 +300,10 @@ Each is one pull request. 1 and 2 need no answer from the owner.
 | 12 | **My team** in that list | It agrees with what a TM and Electivire really accept | Q4, 11 |
 | 13 | **Open the wiki from the game.** "Read more in the wiki" at Electivire's counter, on a TM in the bag and in the Team box; a Wiki row in the dungeon menu | Each opens on that move, and closing it goes back to where you were | Q5, 11 |
 
-The Discuss links are #7321's own work. If it lands first, ticket 8 carries
-its link over from `/wiki/open-moves/`. If it lands later, it adds the link
-to the move page. Either way the discussion key is the one that page already
-makes, `move:flamethrower`.
+The Discuss links are #7321's own work, and landed after ticket 8: #7321 adds
+the link to the move page too, with `discussLink`
+(`scripts/site-pages/core/discuss-link.ts`). The discussion key is the one
+`/wiki/open-moves/` makes, `move:flamethrower`.
 
 **Left out (decided):** Spanish and Japanese pages. The public wiki is
 English only today, and this plan does not change that.
@@ -329,8 +335,12 @@ English only today, and this plan does not change that.
   are drawn from it, and a section in no group, or in two, fails
   `wiki-groups.spec.ts`. The Items tile names all twelve kinds, and Furniture
   and Base camps sit under Home, because no other list links them)
-- none (ticket 4: the owner said yes to Q1; the game's wiki reads the same
-  table)
+- none (ticket 4 is built: `wikiSectionGroups` and `inWikiOrder` in
+  `wiki-groups.ts` give the game's wiki its list and the order of its page.
+  The list is of what is on that page, so the table's public pages, such as
+  Pokémon and Dungeons, are not in it. Every `/wiki#...` name is the same.
+  Moves draws first and its list arrives late, so the reader holds its place
+  itself where the browser has no scroll anchoring)
 - none (ticket 6 is built: `scripts/site-pages/pages/moves/move-list.ts` puts
   all 892 moves first on `/wiki/moves/`, each name opening its row on its type's
   page, with a line of links to the headings below. A withheld move says why
@@ -366,5 +376,6 @@ English only today, and this plan does not change that.
   menu does. The wiki opens over the screen it was opened from, which waits on
   the same row. It takes no turn, and in a party the turn clock runs on)
 - none (ticket 9: the owner said yes to Q3)
-- #7321 the Discuss links, which had not landed when ticket 8 was built, so
-  #7321 adds one to each move page (`body` in `pages/move/page.ts`)
+- #7321 done: the Discuss links on every move row of the type pages, every
+  ability row, every open-moves row and each move page (`body` in
+  `pages/move/page.ts`)

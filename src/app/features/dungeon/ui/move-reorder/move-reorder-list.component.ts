@@ -184,7 +184,9 @@ export interface MoveReorderStep {
             .move-name {
                 flex: 1 1 auto;
                 min-width: 0;
-                white-space: nowrap;
+                /* One line, or two where a narrow host asks (the dungeon
+                   menu's sheet at a large text size). */
+                white-space: var(--move-reorder-name-wrap, nowrap);
                 overflow: hidden;
                 text-overflow: ellipsis;
             }

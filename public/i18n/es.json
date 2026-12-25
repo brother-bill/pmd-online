@@ -360,7 +360,7 @@
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición.",
                 "picked": "Si elegiste movimientos del Pozo para un miembro del equipo, su copia entra con esos movimientos.",
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -7563,7 +7563,8 @@
                     "title": "¡{{species}} quiere unirse a vuestro equipo!",
                     "body": "A {{species}} le ha impresionado vuestra fuerza y pide unirse. ¿Le dais la bienvenida al gremio?",
                     "added": "¡{{species}} se ha añadido a la lista!"
-                }
+                },
+                "pit-shout": "¡NO PASARÁS!"
             },
             "request-leave": {
                 "title": "¿Salir de la mazmorra?",
@@ -9391,7 +9392,23 @@
                 "glance": "Ver toda la sala",
                 "showOrder": "Pedido de la mesa {{table}}",
                 "ordersShort": "Pedidos",
-                "headChef": "Jefe de cocina"
+                "headChef": "Jefe de cocina",
+                "slips": {
+                    "move": "Mover los pedidos",
+                    "moveHint": "Mover los pedidos: arrastra esto, o púlsalo y usa las flechas o la cruceta",
+                    "resize": "Cambiar el tamaño de los pedidos",
+                    "resizeHint": "Cambiar el tamaño de los pedidos: arrastra hacia arriba o a la derecha para agrandarlos, o púlsalo y usa las flechas o la cruceta",
+                    "fold": "Plegar los pedidos",
+                    "unfold": "Desplegar los pedidos",
+                    "moved": "Pedidos movidos.",
+                    "resized": "Tamaño de los pedidos cambiado.",
+                    "restored": "Los pedidos han vuelto a donde estaban.",
+                    "reset": {
+                        "label": "Restablecer los pedidos del café",
+                        "hint": "Devuelve los pedidos del café a su sitio con su tamaño habitual, desplegados. Se recuerda en este dispositivo.",
+                        "done": "Los pedidos han vuelto a su sitio."
+                    }
+                }
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
@@ -11912,7 +11929,47 @@
                 "copy": "Copiar resultado",
                 "copied": "Resultado copiado.",
                 "copyFailed": "No se pudo copiar. Selecciona la línea y cópiala tú.",
-                "bout": "Cartel diario {{day}} · {{bout}}"
+                "bout": "Cartel diario {{day}} · {{bout}}",
+                "standing": {
+                    "counted": "Este resultado está en la clasificación de tus amigos.",
+                    "other": "Tu primer resultado de hoy es el que ven tus amigos.",
+                    "otherDay": "Tu primer resultado de ese día es el que ven tus amigos.",
+                    "late": "Este resultado se envió demasiado tarde para contar en la clasificación de tus amigos.",
+                    "lateDay": "Tu Cartel diario del {{day}} se envió demasiado tarde para contar en la clasificación de tus amigos.",
+                    "waiting": "Este resultado está pendiente de enviarse a la clasificación de tus amigos.",
+                    "guest": "Este resultado no se envía a ninguna clasificación de amigos porque no has iniciado sesión.",
+                    "banned": "Esta cuenta tiene prohibido el juego en línea, así que tus resultados no aparecen en la clasificación de tus amigos.",
+                    "frozen": "Esta cuenta está en revisión, así que tus resultados no aparecen en la clasificación de tus amigos hasta que se resuelva."
+                },
+                "board": {
+                    "title": "Clasificación de amigos",
+                    "days": "Qué día",
+                    "today": "Hoy",
+                    "yesterday": "Ayer",
+                    "about": "Tú y tus amigos con el mismo cartel: primero quien ganó más combates, luego quien se llevó más Poké. El puesto no da ningún premio.",
+                    "loading": "Cargando la clasificación…",
+                    "guest": "La clasificación necesita una cuenta. Tu resultado se queda en esta partida guardada.",
+                    "unavailable": "Ahora no se puede consultar la clasificación.",
+                    "retry": "Reintentar",
+                    "friends": "Amigos",
+                    "noFriends": "Añade amigos para ver cómo les fue con el mismo cartel.",
+                    "nobodyToday": "Nadie ha jugado todavía el cartel de hoy.",
+                    "nobodyYesterday": "Nadie tiene un resultado en el cartel de ayer.",
+                    "noFriendPlayed": "Ninguno de tus amigos ha jugado todavía este cartel.",
+                    "unfinished": "Termina el cartel de hoy para ver cómo les fue.",
+                    "names": "Amigos que ya han jugado:",
+                    "own": "Tu resultado:",
+                    "you": "{{name}} (tú)",
+                    "other": "Jugaron otro cartel ({{code}})",
+                    "col": {
+                        "rank": "Puesto",
+                        "player": "Jugador",
+                        "won": "Combates ganados",
+                        "bouts": "Combates",
+                        "paid": "Poké",
+                        "end": "Cómo terminó"
+                    }
+                }
             },
             "end": {
                 "champion": "¡Campeón! Se pagan {{amount}} P.",
@@ -20824,7 +20881,8 @@
                         "3": "{{name}}: ¡Kekeke! Apuntad ese, ha sido precioso.",
                         "4": "{{name}}: ¡Las peleas limpias son para equipos sin nada que robar!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",

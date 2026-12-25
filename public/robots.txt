@@ -1,6 +1,9 @@
 # pmd-online.com: every page may be crawled. Cloudflare may add its own
 # content-signal lines above these; they do not change what is allowed here.
+# The one path closed to crawlers is no page: the wiki's Discuss links, where
+# a first visit creates the Discord post.
 User-agent: *
 Allow: /
+Disallow: /api/pmd/wiki/discuss/
 
 Sitemap: https://pmd-online.com/sitemap.xml
