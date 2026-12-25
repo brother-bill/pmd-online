@@ -918,9 +918,13 @@
             "count": 3,
             "reason": "internal 3: captureDegradation report message (Sentry), never rendered"
         },
+        "src/app/shell/phaser-game/webgl-resource-guard.ts": {
+            "count": 1,
+            "reason": "internal 1: captureDegradation report message (Sentry), never rendered"
+        },
         "src/app/shell/phaser-game/webgl-support.ts": {
-            "count": 10,
-            "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
+            "count": 11,
+            "reason": "internal 11: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
             "count": 16,

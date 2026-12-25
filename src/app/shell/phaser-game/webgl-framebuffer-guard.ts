@@ -30,6 +30,7 @@
  * No Phaser and no Angular here: the wrapper class's prototype is passed in.
  */
 import { describeError } from './webgl-support';
+import { contextLostOf, guardWrapperResources } from './webgl-wrapper-guard';
 
 /** What the guard heard: one framebuffer Phaser could not build. */
 export interface FramebufferFailure {
@@ -47,67 +48,10 @@ export function isFramebufferStatusError(error: unknown): boolean {
     return message.startsWith('Framebuffer status: ');
 }
 
-type WebGlContext = WebGLRenderingContext | WebGL2RenderingContext;
-
 /** The parts of a `WebGLFramebufferWrapper` the guard reads. */
 interface FramebufferWrapperLike {
-    renderer?: unknown;
     width?: number;
     height?: number;
-}
-
-type CreateResource = (this: FramebufferWrapperLike) => void;
-
-/** The guard on one prototype, and the renderers it speaks for. */
-interface PrototypeGuard {
-    readonly original: CreateResource;
-    readonly guarded: CreateResource;
-    readonly renderers: Map<object, (failure: FramebufferFailure) => void>;
-}
-
-/**
- * One guard per wrapper prototype, kept beside the prototype it patches
- * rather than in a flag: a second game (or a spec's own stand-in class)
- * gets its own entry, and a renderer the guard was not asked about passes
- * straight through.
- */
-const guards = new WeakMap<object, PrototypeGuard>();
-
-function contextLostOf(renderer: object): boolean {
-    try {
-        const gl = (renderer as { gl?: WebGlContext | null }).gl;
-        return gl ? gl.isContextLost() : true;
-    } catch {
-        // A context that cannot answer is as good as lost.
-        return true;
-    }
-}
-
-function guardFor(prototype: { createResource?: unknown }): PrototypeGuard | null {
-    const existing = guards.get(prototype);
-    if (existing) return existing;
-    const original = prototype.createResource;
-    if (typeof original !== 'function') return null;
-    const renderers = new Map<object, (failure: FramebufferFailure) => void>();
-    const guarded: CreateResource = function (this: FramebufferWrapperLike) {
-        try {
-            (original as CreateResource).call(this);
-        } catch (error) {
-            const renderer = this.renderer;
-            const onFailed = typeof renderer === 'object' && renderer !== null ? renderers.get(renderer) : undefined;
-            if (!onFailed || !isFramebufferStatusError(error)) throw error;
-            onFailed({
-                contextLost: contextLostOf(renderer as object),
-                error: describeError(error),
-                width: this.width ?? 0,
-                height: this.height ?? 0,
-            });
-        }
-    };
-    const guard: PrototypeGuard = { original: original as CreateResource, guarded, renderers };
-    prototype.createResource = guarded;
-    guards.set(prototype, guard);
-    return guard;
 }
 
 /**
@@ -116,27 +60,26 @@ function guardFor(prototype: { createResource?: unknown }): PrototypeGuard | nul
  * `onFailed` hears each one and the call returns as if it had worked, so
  * the wrapper is constructed and kept in the renderer's list (which is
  * what lets Phaser's restore build it properly later). Any other throw,
- * and any other renderer's, passes through. Returns the undo; the
- * prototype gets its own method back once no renderer is guarded.
- * A missing prototype or method (Canvas, a spec's Phaser stub) is left alone.
+ * and any other renderer's, passes through (`guardWrapperResources`, which
+ * also has the undo).
  */
 export function guardFramebuffers(
     wrapperPrototype: object | null | undefined,
     renderer: object | null | undefined,
     onFailed: (failure: FramebufferFailure) => void,
 ): () => void {
-    if (!wrapperPrototype || !renderer) return () => undefined;
-    const prototype = wrapperPrototype as { createResource?: unknown };
-    const guard = guardFor(prototype);
-    if (!guard) return () => undefined;
-    guard.renderers.set(renderer, onFailed);
-    return () => {
-        if (guard.renderers.get(renderer) !== onFailed) return;
-        guard.renderers.delete(renderer);
-        if (guard.renderers.size > 0) return;
-        if (prototype.createResource === guard.guarded) prototype.createResource = guard.original;
-        guards.delete(prototype);
-    };
+    return guardWrapperResources<FramebufferWrapperLike>(wrapperPrototype, renderer, {
+        failed: (wrapper, error) => {
+            if (!renderer || !isFramebufferStatusError(error)) return false;
+            onFailed({
+                contextLost: contextLostOf(renderer),
+                error: describeError(error),
+                width: wrapper.width ?? 0,
+                height: wrapper.height ?? 0,
+            });
+            return true;
+        },
+    });
 }
 
 /** Sentry keeps a tag value to 200 characters. */

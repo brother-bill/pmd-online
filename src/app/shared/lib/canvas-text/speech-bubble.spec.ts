@@ -711,6 +711,8 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
             height: number;
             resize(w: number, h: number): void;
             onResize: (...args: unknown[]) => unknown;
+            on: (...args: unknown[]) => unknown;
+            off: (...args: unknown[]) => unknown;
             render(scene: unknown, children: { draw(c: FakeCamera): void }[], camera: FakeCamera): void;
         }
         const renderer: FakeRenderer = {
@@ -723,6 +725,8 @@ describe('R22 — one texel per DEVICE pixel, on a device pixel, at every DPR', 
                 renderer.height = h;
             },
             onResize: vi.fn(),
+            on: vi.fn(),
+            off: vi.fn(),
             // Phaser 4's `Camera` render node, as `renderer.render` enters
             // it: scissor and background from the camera's own x/y/width/
             // height, the children through the camera's matrices, then the
