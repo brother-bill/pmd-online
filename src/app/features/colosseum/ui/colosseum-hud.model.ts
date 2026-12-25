@@ -371,7 +371,7 @@ export function tugShare(red: SideStrength, blue: SideStrength): number {
 /** What each look is called. The two that are worn go by their wardrobe names. */
 export const RENOWN_LOOK_KEYS: Readonly<Record<RenownLook, string>> = {
     flags: 'story.colosseum.renown.flags',
-    sash: wardrobeKey('arena-sash'),
+    medal: wardrobeKey('arena-medal'),
     fans: 'story.colosseum.renown.fans',
     laurel: wardrobeKey('champion-laurel'),
 };
@@ -380,7 +380,7 @@ export const RENOWN_LOOK_KEYS: Readonly<Record<RenownLook, string>> = {
 export interface RenownGainWords {
     /** "+3 Renown". */
     gain: string;
-    /** "New: Arena Sash", when the win opened a look. */
+    /** "New: Arena Medal", when the win opened a look. */
     opened: string | null;
 }
 

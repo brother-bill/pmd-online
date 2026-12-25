@@ -871,31 +871,29 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
 
 // ── Colosseum Renown (doc 64 §17) ──
 /**
- * The two worn looks Renown opens, drawn in code like the café's: the sash
+ * The two worn looks Renown opens, drawn in code like the café's: the medal
  * hangs like the bow tie, the laurel sits like the top hat. Each `earnedBy` is
- * the milestone `RENOWN_MILESTONES` names. They join `ACCESSORIES` only while
+ * the milestone `RENOWN_MILESTONES` names. They are in `ACCESSORIES` only while
  * `BALANCE.colosseum.renownOpen` is on: the wardrobe lists every piece there,
- * and until then nobody could earn these.
+ * and with it off nobody could earn these.
  */
 export const RENOWN_ACCESSORIES: readonly AccessoryDefinition[] = [
     {
-        // Violet edged in gold, slung from one shoulder to a fringe at the hip.
-        // Never red or blue, which say whose side is whose in the pit.
-        id: 'arena-sash', slot: 'neck', anchor: 'body', pivot: { x: 4.5, y: 0 },
-        unlock: 'earned', earnedBy: 'colosseum-sash',
+        // A gold medal on a violet ribbon. Never red or blue, which say whose
+        // side is whose in the pit.
+        id: 'arena-medal', slot: 'neck', anchor: 'body', pivot: { x: 3.5, y: 1 },
+        unlock: 'earned', earnedBy: 'colosseum-medal',
         placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
         directions: NECK_DIRECTIONS,
         frameRules: HIDE_PRONE,
         pixels: [
-            '000......',
-            '02E20....',
-            '02EE20...',
-            '.02EE20..',
-            '..02EE20.',
-            '...02EE20',
-            '....02E20',
-            '....0E0E0',
-            '....00.00',
+            '0E...E0',
+            '.0E.E0.',
+            '..0E0..',
+            '.02B20.',
+            '.0B3B0.',
+            '.02B20.',
+            '..000..',
         ],
     },
     {

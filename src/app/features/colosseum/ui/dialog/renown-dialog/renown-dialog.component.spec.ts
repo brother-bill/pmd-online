@@ -65,14 +65,14 @@ describe('RenownDialogComponent (doc 64 §17.4)', () => {
         expect(d.words('renown-points')).toBe('Renown 40.');
         expect(d.looks()).toEqual([
             ['Flag colors', 'Open'],
-            ['Arena Sash', 'Open'],
+            ['Arena Medal', 'Open'],
             ["Your starter's fans", 'Opens at 100 Renown'],
             ["Champion's Laurel", 'Opens at 250 Renown'],
         ]);
         expect(d.host.textContent).toContain('1 for bout 1, rising to 5 for bout 5, and 10 for the Final');
         // Only a worn piece the player has is sent to the Wardrobe.
         const wear = [...d.host.querySelectorAll('[data-testid="renown-wear"]')];
-        expect(wear.map(p => [p.closest('.look')!.getAttribute('data-testid'), p.textContent])).toEqual([['renown-look-sash', 'Put it on in the Wardrobe.']]);
+        expect(wear.map(p => [p.closest('.look')!.getAttribute('data-testid'), p.textContent])).toEqual([['renown-look-medal', 'Put it on in the Wardrobe.']]);
     });
 
     it('a flag color is a button named in words, the chosen one pressed', async () => {
@@ -133,8 +133,8 @@ describe('RenownDialogComponent (doc 64 §17.4)', () => {
     });
 
     it("the Wardrobe's lines name the points the two pieces open at", () => {
-        const { sash, laurel } = BALANCE.colosseum.renownSteps;
-        expect(enText('story.wardrobe.earn.colosseum-sash')).toBe(`Earn ${sash} Renown at Marowak's Colosseum`);
+        const { medal, laurel } = BALANCE.colosseum.renownSteps;
+        expect(enText('story.wardrobe.earn.colosseum-medal')).toBe(`Earn ${medal} Renown at Marowak's Colosseum`);
         expect(enText('story.wardrobe.earn.colosseum-laurel')).toBe(`Earn ${laurel} Renown at Marowak's Colosseum`);
     });
 });

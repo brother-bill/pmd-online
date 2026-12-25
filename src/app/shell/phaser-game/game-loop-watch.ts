@@ -33,7 +33,7 @@ export interface LoopWatchOptions {
     checkEveryMs: number;
 }
 
-const BROWSER_HOST: LoopWatchHost = {
+export const BROWSER_HOST: LoopWatchHost = {
     now: () => performance.now(),
     hidden: () => document.visibilityState === 'hidden',
     setInterval: (callback, ms) => setInterval(callback, ms),

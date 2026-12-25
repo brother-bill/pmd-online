@@ -1829,6 +1829,18 @@ export const COLOSSEUM_END_TABLE: WikiTable = {
     ],
 };
 
+/** The four looks Renown opens, in the order they open. */
+export const COLOSSEUM_RENOWN_TABLE: WikiTable = {
+    caption: 'What Renown opens. Each look is yours for good.',
+    headings: ['Renown', 'Look', 'What it is'],
+    rows: [
+        [String(COLOSSEUM.renownSteps.flags), 'Flag colors', 'Pick the color of the flags around your arena.'],
+        [String(COLOSSEUM.renownSteps.medal), 'Arena Medal', 'A necklace piece for your Pokémon. Put it on in the Wardrobe.'],
+        [String(COLOSSEUM.renownSteps.fans), 'Your starter’s fans', 'A block of your starter’s species in the front seats of your arena. Turn them on or off.'],
+        [String(COLOSSEUM.renownSteps.laurel), 'Champion’s Laurel', 'A hat for your Pokémon. Put it on in the Wardrobe.'],
+    ],
+};
+
 function kitRolls(rolls: Readonly<Partial<Record<KitRarity, readonly [number, number]>>>, sign = '+'): string {
     return (['common', 'uncommon', 'rare'] as const)
         .filter(rarity => rolls[rarity])
@@ -3659,6 +3671,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
             'src/app/features/colosseum/lib/colosseum-own.ts',
+            'src/app/features/colosseum/lib/colosseum-renown.ts',
         ],
         topics: [
             // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
@@ -3710,6 +3723,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            ...(COLOSSEUM.renownOpen ? [{ title: 'Renown', paragraphs: [
+                `Every bout you win earns Renown: ${COLOSSEUM.renownPerBout.slice(0, FINAL_BOUT).map((points, bout) => `${points} for bout ${bout + 1}`).join(', ')}, and ${COLOSSEUM.renownPerBout[FINAL_BOUT]} for the Final. The Daily Card earns it too.`,
+                'Renown only goes up. You never spend it, and losing a bout or cashing out takes none away.',
+                'It opens four looks, each by itself when you reach its number. They are only for show: Renown never makes your army stronger and never pays Poké.',
+                'The Renown button on the arena’s start panel shows what you have, and is where you choose your flags and your fans.',
+            ], table: COLOSSEUM_RENOWN_TABLE }] : []),
             { title: 'The Daily Card', paragraphs: [
                 'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
                 `You get one attempt a day. The rest is as in a normal run: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
