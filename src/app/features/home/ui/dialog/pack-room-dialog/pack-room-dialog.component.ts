@@ -527,11 +527,13 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             }
             /* A phone held sideways: a wider panel, its buttons on one line. */
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-                .panel { flex: none; gap: 4px; }
+                .panel { flex: 1 0 auto; gap: 4px; }
                 .top { grid-template-columns: 1.7fr 1fr 1fr 1.1fr; }
                 .top .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
-                .tab, .list { flex: none; overflow: visible; }
+                .list { flex: none; overflow: visible; }
+                /* The tiles take what is left of it. */
+                .tab { flex: 1 0 auto; }
             }
         `,
     ],

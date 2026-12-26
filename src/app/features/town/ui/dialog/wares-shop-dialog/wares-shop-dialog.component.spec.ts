@@ -221,17 +221,19 @@ describe('the Sudowoodo Wares preview', () => {
 
     it('has everything one press away in the row, and puts it away with a second', async () => {
         const { root, click, text } = await mount();
-        expect([...root.querySelectorAll('[data-entry]')].map(each => each.textContent!.trim())).toEqual(['Today\'s furniture', 'Showrooms', 'Emotes', 'Outfits', 'Seeds', 'Craft and sell']);
-        for (const [entry, name] of [['today', 'Today\'s furniture'], ['emotes', 'Emotes'], ['seeds', 'Seeds']]) {
+        expect([...root.querySelectorAll('[data-entry]')].map(each => each.textContent!.trim())).toEqual(['Today\'s furniture', 'Showrooms', 'Emotes', 'Outfits', 'Ground', 'Seeds, craft, sell']);
+        // Somewhere else, and not by its color alone.
+        expect([...root.querySelectorAll('[data-entry] app-room-icon')].map(icon => icon.closest('[data-entry]')!.getAttribute('data-entry'))).toEqual(['rooms']);
+        for (const [entry, name] of [['today', 'Today\'s furniture'], ['emotes', 'Emotes'], ['ground', 'Ground']]) {
             await click(`[data-entry="${entry}"]`);
             expect(text('wares-panel')).toBe(name);
             expect(root.querySelector(`[data-entry="${entry}"]`)!.getAttribute('aria-pressed')).toBe('true');
         }
-        await click('[data-entry="seeds"]');
+        await click('[data-entry="ground"]');
         expect(root.querySelector('.split')!.classList).toContain('shut');
     });
 
-    it.each([['emotes', ['emotes']], ['outfits', ['wardrobe']], ['more', ['workshop', 'ground', 'sell', 'buyback']]] as const)('tells the counter to show only its own shelves for %s', async (entry, beside) => {
+    it.each([['emotes', ['emotes']], ['outfits', ['wardrobe']], ['ground', ['ground']], ['more', ['plants', 'workshop', 'sell', 'buyback']]] as const)('tells the counter to show only its own shelves for %s', async (entry, beside) => {
         const { shop, click } = await mount();
         await click(`[data-entry="${entry}"]`);
         const { counterOutlet } = shop as unknown as { counterOutlet(): { get(token: unknown, none: null): unknown } };

@@ -124,6 +124,7 @@ export interface ItemShelfDetail {
             class="panel"
             thin
             [class.compact]="compact()"
+            [class.pictured]="under() && preview()"
             (keydown)="onPanelKeydown($event)">
             <!-- Named by reference: appPmdDialogScroll owns this host's role
                  and label (a region only while it overflows) and reads its
@@ -318,6 +319,61 @@ export interface ItemShelfDetail {
 
             .panel.compact .panel-hint-line.empty {
                 display: none;
+            }
+
+            /* In a panel, with a large picture: the picture on the left and
+               all there is to read and press on its right, so nothing of it
+               has to be scrolled to (owner 2026-12-26). */
+            :host(.stacked.under) .panel.pictured {
+                min-height: 0;
+                max-height: 60%;
+                padding: var(--ui-space-3);
+            }
+
+            .panel.pictured .panel-body {
+                display: grid;
+                grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+                grid-template-rows: auto auto auto 1fr;
+                align-items: start;
+                gap: var(--ui-space-1) var(--ui-space-4);
+            }
+
+            .panel.pictured .panel-body > * {
+                grid-column: 2;
+            }
+
+            .panel.pictured .panel-body > .panel-preview {
+                grid-column: 1;
+                grid-row: 1 / span 4;
+                align-self: stretch;
+            }
+
+            .panel.pictured .panel-foot {
+                display: flex;
+                grid-row: 4;
+                align-self: end;
+            }
+
+            /* A phone held sideways: the pane is a column beside the shelf,
+               and the picture has what the words and the button leave. */
+            :host(.under:not(.stacked)) .panel.pictured {
+                padding: var(--ui-space-2);
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body {
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: minmax(56px, 1fr) auto auto auto auto;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > * {
+                grid-column: 1;
+                grid-row: auto;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-preview {
+                grid-row: 1;
+                min-height: 0;
+                height: 100%;
             }
 
             /* The full width of a compact pane, under its name row. */

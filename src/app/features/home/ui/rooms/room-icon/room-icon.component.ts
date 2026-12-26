@@ -48,6 +48,8 @@ export const ROOM_ICONS = {
     none: [{ d: 'M2.5 4.5h3v15h-3zm16 0h3v15h-3z', fill: CREAM }, { d: 'M7 5h10M7 19h10', line: CREAM, wide: 1.3, dash: '2 2' }],
     out: [{ d: 'M3 3.5h3.5v17H3z', fill: CREAM }, { d: 'M9 12h8', line: GOLD, wide: 2.6 }, { d: 'M15.5 7 22 12l-6.5 5Z', fill: GOLD }],
     in: [{ d: 'M3 3.5h3.5v17H3z', fill: CREAM }, { d: 'M14 12h8', line: GOLD, wide: 2.6 }, { d: 'M15.5 7 9 12l6.5 5Z', fill: GOLD }],
+    /** Through a doorway, to somewhere else. */
+    visit: [{ d: 'M9 2.5h12.5v19H9z', fill: CREAM }, { d: 'M12 5.5h6.5v16H12z', fill: DUSK }, { d: 'M1.5 13.5h9', line: GOLD, wide: 2.8 }, { d: 'M9.5 8.5 16.5 13.5l-7 5Z', fill: GOLD }],
     paint: [{ d: 'M3 3h13v6H3z', fill: SKY }, { d: 'M16 5h4v6h-8v3', line: CREAM, wide: 1.8 }, { d: 'M10.2 14h3.6v7.5h-3.6z', fill: WOOD }],
     remove: [{ d: 'M3 3h18v18H3z', fill: DUSK, line: CORAL, wide: 2, dash: '3 2' }, { d: 'm8 8 8 8m0-8-8 8', line: CORAL, wide: 2.4 }],
     shop: [{ d: 'M4 10h16v11H4z', fill: CREAM }, { d: 'M3 3h18l1.5 6a2.9 2.9 0 0 1-5.2 1 3 3 0 0 1-5.3 0 3 3 0 0 1-5.3 0A2.9 2.9 0 0 1 1.5 9Z', fill: CORAL }, { d: 'M8.5 3h3.5v7.9A3 3 0 0 1 6.7 10Zm7 0H21l1.5 6a2.9 2.9 0 0 1-5.2 1Z', fill: '#fff' }, { d: 'M9.5 14h5v7h-5z', fill: WOOD }],

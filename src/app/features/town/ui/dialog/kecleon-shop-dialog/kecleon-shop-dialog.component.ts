@@ -129,6 +129,7 @@ import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf, isFlowerRow, type
 import { pictureModelId } from '../../../../../shared/components/item-icon/model-picture.service';
 import { WornPreviewComponent } from '../../worn-preview/worn-preview.component';
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
@@ -735,6 +736,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     <app-emote-preview
                         class="stage-preview"
                         mode="stage"
+                        [play]="playing() === row.key"
                         [emoteId]="row.key"
                         [speaker]="shownOn()" />
                     } @else if (flowerOf(row.key); as flower) {
@@ -745,7 +747,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     } @else if (pieceFor(row.key); as piece) {
                     <app-worn-preview
                         class="stage-preview"
-                        [layout]="phone() ? 'rows' : 'compass'"
+                        [layout]="phone() || beside ? 'rows' : 'compass'"
                         [piece]="piece"
                         [wearer]="shownOn()">
                         @if (previewFor(row.key); as preview) {
@@ -770,6 +772,16 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         (click)="act(row)">
                         {{ row.action }}
                     </button>
+                    @if (reduceMotion() && isEmote(row.key)) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        data-testid="emote-play"
+                        [attr.aria-label]="t(playing() === row.key ? 'story.shop.emote.stop_aria' : 'story.shop.emote.play_aria', { name: row.name })"
+                        (click)="playing.set(playing() === row.key ? null : row.key)">
+                        {{ t(playing() === row.key ? 'story.shop.emote.stop' : 'story.shop.emote.play') }}
+                    </button>
+                    }
                     }
                 </ng-container>
                 </app-pmd-item-shelf>
@@ -1225,6 +1237,9 @@ export class KecleonShopDialogComponent {
 
     /** Its shelves are in a panel of the walk-in shop. */
     protected readonly beside = !!this.data?.beside;
+    protected readonly reduceMotion = inject(UiSettingsService).reduceMotion;
+    /** The emote the player asked to see move, where nothing moves by itself. */
+    protected readonly playing = signal<string | null>(null);
     protected readonly TILE_MIN = ITEM_TILE_MIN_WIDTH;
     protected readonly TILE_BESIDE = 106;
     protected readonly tileHeight = this.beside ? ITEM_TILE_SHORT_HEIGHT : ITEM_TILE_HEIGHT;
