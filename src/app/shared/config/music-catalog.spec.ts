@@ -430,7 +430,7 @@ describe('the base camp\'s song (owner 2026-12-26)', () => {
     it('streams from its own key on every camp, starts over under its fade, and credits Olde World Melodies', () => {
         expect(musicTrackPath(REGISTRY.CAMP_BGM)).toBe('sound/custom/wayfarers-rest.mp3');
         for (const camp of CAMPS) expect(camp.descriptor.bgm, camp.id).toBe(REGISTRY.CAMP_BGM);
-        expect(REGISTRY.loopSeam(REGISTRY.CAMP_BGM)).toEqual({ leadMs: 1200, fadeInMs: 0 });
+        expect(REGISTRY.loopSeam(REGISTRY.CAMP_BGM)).toEqual({ leadMs: 4500, fadeInMs: 0 });
         expect(REGISTRY.loopPoint(REGISTRY.CAMP_BGM)).toBeNull();
         const credit = AUDIO.assets.find(asset => asset.path === musicTrackPath(REGISTRY.CAMP_BGM));
         expect(credit?.contributors).toEqual([{ role: 'composer', credit: 'Olde World Melodies' }]);

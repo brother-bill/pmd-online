@@ -3082,11 +3082,13 @@ export const BALANCE = {
          */
         sacredShrine: { leadMs: 2500, fadeInMs: 0 },
         /**
-         * Wayfarer's Rest (217.2 s) fades from 213 s and is under -40 dB from
-         * 216 s. Its opening rises from near silence over a second, so the
-         * next pass starts there and nothing dips or overlaps audibly.
+         * Wayfarer's Rest (217.2 s) fades out from 211 s, and its opening
+         * takes a second to rise. The next pass starts at 212.7 s, so its first
+         * notes arrive while the last ones still ring: the join never gets
+         * quieter than the opening's own soft bars. No two places inside the
+         * song share a pulse, so it cannot jump back mid-song.
          */
-        wayfarersRest: { leadMs: 1200, fadeInMs: 0 },
+        wayfarersRest: { leadMs: 4500, fadeInMs: 0 },
         /**
          * Realm of Sovereign Grimoire stops mid-phrase, 157.503 s after its
          * opening theme comes back. The file is cut so that the return runs
