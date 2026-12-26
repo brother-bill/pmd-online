@@ -62,7 +62,7 @@ section is unchanged.
   (doc 50 §10.4).
 
 **Channels (doc 84, 2026-12-04).** A player holding a party and a Zosma world
-picks where a line goes with a Team / Town toggle: Team keeps it in the
+picks where a line goes with the channel button in the log's head: Team keeps it in the
 party room, Town sends it to the world room and the party as before. Every
 line says its channel. Direct messages to friends are planned there, not
 built.
@@ -280,8 +280,7 @@ affordance is a bottom-right pill with an unread count. Once the session has
 a line, a closed hub or district rests as the transcript exactly as the
 dungeon does (below) — the owner's 2026-09-29 call: a party standing in the
 square should be able to read each other without opening chat. Opening it reveals a shallow bar spanning the screen:
-scrollable history above the native input and Quick Chat controls. Help and
-the solo Start Party action sit in a disclosure to keep the bar compact.
+scrollable history above the native input and Quick Chat controls.
 The bar uses `--ui-magnification` directly, with lengths in `em` and viewport
 caps in real pixels (screen-space sibling of the design-space overlay).
 The log shows **~5–6 lines** (`min(10em, 30dvh)`, panel capped at `55dvh`);
@@ -292,6 +291,19 @@ composite is `rgb(64,64,70)`: body copy 10.3:1, the 0.85-opacity notices
 8.0:1, the gold hint row 6.4:1. Touch landscape goes further (0.7 → 7.6 /
 6.0 / 4.8:1) because there it covers live gameplay. Redo that arithmetic
 before taking either one lower; the gold is the first thing to fail.
+
+**No help button** (owner, 2026-12-26: the head and the foot had too many
+buttons). The chat had a help behind an info icon from 2026-11-14 until then.
+What it held is where a player already looks:
+
+| The help's part | Where it is now |
+|---|---|
+| The key hint (`story.chat.hintToggle*`, `hintTouch*`) | The field: its tooltip and prompt at rest, its `aria-describedby` while composing. Play Together says how to open chat too |
+| What is kept, and what a tap on a line does (`story.chat.sessionNotice`) | Settings → Chat, under the Team Talk switch |
+| Who hears you, solo (`story.chat.soloHint`) | The field's `aria-describedby`, as before (a hidden line in the panel), with the short form in its tooltip |
+| Who hears you, in Zosma or a party | The channel menu (doc 84 §3.1), the field's prompt and tooltip, and the empty log's line |
+| Play Together | Its station in Pokémon Square and the Set Out window's footer |
+| Reset position and size | Settings → Chat, which already had it |
 
 **Dungeon.** The same bar is the combat log and stays visible during play.
 Opening chat adds the composer to it; Escape removes the composer while
@@ -347,7 +359,13 @@ party is standing around watching together and talking over it is the point.
 dungeon scene, which already tracked it privately for the round auto-pass.
 
 **Touch.** Portrait docks the bar below the canvas, over the control deck.
-Landscape docks it across the top, clear of the bottom corner controls.
+Landscape docks it across the top, clear of the bottom corner controls. On a
+phone's floor there is no height for that: L and R stood on Quick Chat and the
+keyboard button. So the open composer tells the deck its box
+(`TouchDeckYieldService.cover`), and what it reaches is hidden until it closes:
+L and R, the face buttons too on a screen shorter still, and the whole deck
+under the on-screen keyboard. The stick stays wherever it is clear, since a push
+of it puts the composer away and walks on.
 Where a scene fills the screen above the deck (the café and the town's three
 maps on a phone held upright, `PORTRAIT_FILL_SCENES`), the deck keeps only a
 band for the chat's 44px icon, so the chat rests as that icon there and opens
@@ -506,9 +524,9 @@ when playing alone."* So:
   heard."** (`story.chat.solo`, with `story.chat.soloHint` adding how anyone
   else gets in, `story.chat.teamtalk.placeholderSolo` on the field and
   `story.chat.emptySolo` on the empty log). The keys it replaces —
-  `needsParty`, `noParty`, `noPartyHint` — are gone. Start Party stays
-  directly under the field: the rule that changed is what solo *can* do, not
-  where the way out lives.
+  `needsParty`, `noParty`, `noPartyHint` — are gone. The way out, Play
+  Together, was in the chat's help until 2026-12-26 (§4) and is in the
+  square and the Set Out window.
 - Everything else still holds solo: the per-profile Team Talk switch, the
   `chatRateLimitMs` throttle, the `chatMaxChars` cap and the filter pass.
 
@@ -537,7 +555,7 @@ escalation with no upside.
 **No report flow** in a party, stated in the opt-in dialog: there is nobody
 to report to, the room is people you invited, and leaving it is always one
 dialog away. In Zosma a typed line has a Report beside it (doc 50 §10.4), and
-the chat's help line says what a report records.
+Settings → Chat says what a report records.
 
 **Team names** are the only free text that reaches the server today, and
 they are left as they are (owner decision, no filtering yet).
@@ -1043,7 +1061,7 @@ S-sized api-time ticket with the wordlist published from `libs/pmd-shared/pmd-co
   yet) T1-api, the server-side team-name check on `PUT /pmd/save`: drafted
   here and not filed (§1, T1-api).
 - none (owned by doc 84) Direct messages to friends, planned beside the
-  Team / Town channel toggle (§1, Channels).
+  Team and Town channels (§1, Channels).
 - none (bookkeeping, no build work found) The Definition of done's
   unticked rows (pad set, touch button and native input; Charter gating;
   the §9 checklist; the §10 specs). The Charter gate shipped (T1, "As

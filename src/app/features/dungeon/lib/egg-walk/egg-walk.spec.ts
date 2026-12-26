@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import type { CarriedEgg, EggWalk as CarriedEggWalk } from '../../../../core/services/town-ledger/carried-egg';
-import { EggWalk, type EggWalkHost } from './egg-walk';
+import type { CarriedEgg, EggBag, EggWalk as CarriedEggWalk } from '../../../../core/services/town-ledger/carried-egg';
+import { EggWalk, eggWalkBag, type EggWalkHost } from './egg-walk';
 
 /** A carried Egg over one in-memory record, as `EggService` answers for it. */
 function fakeEgg(start: CarriedEggWalk | null) {
@@ -25,18 +25,18 @@ function fakeEgg(start: CarriedEggWalk | null) {
     };
 }
 
-function host(carrying = true): EggWalkHost & {
+function host(carrying: EggBag | null = 'run'): EggWalkHost & {
     moved: Mock<() => void>;
     failed: Mock<(error: unknown) => void>;
-    carry: (on: boolean) => void;
+    carry: (bag: EggBag | null) => void;
 } {
-    let on = carrying;
+    let bag = carrying;
     return {
-        carrying: () => on,
+        carrying: () => bag,
         moved: vi.fn(),
         failed: vi.fn(),
         carry: value => {
-            on = value;
+            bag = value;
         },
     };
 }
@@ -57,7 +57,7 @@ describe('EggWalk (doc 91 §2.2)', () => {
 
     it('counts nothing while the bag does not hold the Egg, and never asks for it', async () => {
         const egg = fakeEgg(EGG);
-        const run = host(false);
+        const run = host(null);
         const walk = new EggWalk(egg.carried, run);
         walk.step();
         walk.step();
@@ -65,7 +65,7 @@ describe('EggWalk (doc 91 §2.2)', () => {
         expect(egg.carried.walking).not.toHaveBeenCalled();
         expect(egg.carried.addSteps).not.toHaveBeenCalled();
         // Picked back up: steps count again.
-        run.carry(true);
+        run.carry('run');
         walk.step();
         await walk.flush();
         expect(egg.steps()).toBe(1);
@@ -78,7 +78,7 @@ describe('EggWalk (doc 91 §2.2)', () => {
         walk.step();
         walk.step();
         await walk.flush();
-        expect(egg.carried.walking).toHaveBeenCalledTimes(1);
+        expect(egg.carried.walking).toHaveBeenCalledExactlyOnceWith('run');
         expect(egg.steps()).toBe(3);
     });
 
@@ -186,5 +186,23 @@ describe('EggWalk (doc 91 §2.2)', () => {
         expect(written).toBe(4);
         expect(egg.steps()).toBe(4);
         expect(walk.unwritten).toBe(0);
+    });
+});
+
+describe('eggWalkBag (doc 91 §2.2, doc 87 §10.2 and §10.6)', () => {
+    const run = { seeded: null, rewarded: false, eggInRunBag: false };
+
+    it('walks the run bag\'s Egg in a run that took the bag along, and none without one', () => {
+        expect(eggWalkBag({ ...run, eggInRunBag: true })).toBe('run');
+        expect(eggWalkBag(run)).toBeNull();
+    });
+
+    it('walks the town bag\'s Egg in the daily and in the week\'s rewarded attempt', () => {
+        expect(eggWalkBag({ ...run, seeded: 'daily' })).toBe('town');
+        expect(eggWalkBag({ ...run, seeded: 'weekly', rewarded: true })).toBe('town');
+    });
+
+    it('walks nothing in a practice weekly', () => {
+        expect(eggWalkBag({ ...run, seeded: 'weekly' })).toBeNull();
     });
 });

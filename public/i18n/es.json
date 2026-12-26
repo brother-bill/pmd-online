@@ -362,7 +362,8 @@
                 "rest": "Cada {{min}} a {{max}} pisos hay un piso de descanso sin Pokémon salvajes, donde Electivire enseña un movimiento por {{cost}} Poké. Movimientos que puedes comprar en una expedición: {{moves}}. Los Pokémon salvajes que habría tenido esperan en el piso siguiente.",
                 "restock": "Pasado el piso {{floors}} hay un reabastecimiento cada {{floors}} pisos: en uno de los pisos de descanso, Kangaskhan te deja rellenar cada objeto hasta una pila desde tu almacén y guardar otros, una sola vez.",
                 "resume": "Si guardas y sales, tu expedición del Pozo conserva la bolsa que llevaba. Lo que haya en tu bolsa del pueblo se queda en el pueblo al continuar.",
-                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo."
+                "mini_boss": "Cada {{interval}} pisos, un minijefe vigila las escaleras en un piso propio. Cada jugador recibe {{poke}} Poké y un objeto por vencerlo.",
+                "registered": "El legendario variocolor de cada {{interval}} pisos se puede registrar en el gremio. Los demás, no."
             },
             "first_clear": {
                 "rule": "Primera superación: equipo limitado a Nv {{level}}",
@@ -390,8 +391,9 @@
                 "preset": "Todos juegan con el equipo de esta semana, {{preset}}: {{team}}.",
                 "kit_preset": "Tu bolsa se queda en el pueblo. El equipo empieza con la bolsa propia de la semana.",
                 "pinned": "Los pisos, los Pokémon y los objetos son los mismos para todos en cada intento.",
-                "unlimited": "Inténtalo cuantas veces quieras. Cuenta tu mejor intento de la semana.",
+                "unlimited": "Practica cuantas veces quieras. Con sesión iniciada, un intento a la semana tiene premio, y dices cuál antes de que empiece.",
                 "keeps_nothing": "No te llevas nada: ni niveles, ni reclutas, ni dinero, ni objetos, y no hay más premio que tu marca.",
+                "keeps_nothing_weekly": "No te llevas nada de lo que encuentres: ni niveles, ni reclutas, ni dinero, ni objetos. Los sellos del intento con premio se pagan en la Oficina de trueque.",
                 "solo": "Solo en solitario: un grupo puede hablar de la semilla, pero nadie te sigue dentro.",
                 "resume": "Si el juego se cierra, el intento sigue en el piso al que habías llegado. Descansar abandona el intento."
             }
@@ -946,7 +948,8 @@
                 "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta",
                 "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
                 "colosseum-medal": "Consigue 40 de Renombre en el Coliseo de Marowak",
-                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak"
+                "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak",
+                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1036,7 +1039,8 @@
                 "drag_pad": "Pulsa {{confirm}} en la imagen y usa la cruceta."
             },
             "arena-medal": "Medalla de la Arena",
-            "champion-laurel": "Laurel de Campeón"
+            "champion-laurel": "Laurel de Campeón",
+            "trial-laurel": "Laurel de la Prueba"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -1274,7 +1278,16 @@
             "seeded": {
                 "unavailable": "La partida con semilla no puede empezar ahora. Inténtalo de nuevo en un momento.",
                 "daily_spent_account": "El intento de hoy del Descenso diario ya se usó en esta cuenta, quizá en otro dispositivo. La nueva semilla llega a las 2 a. m., hora de Nueva York.",
-                "server_generator": "Esta versión juega otra edición de la partida de hoy que la del servidor, así que sus pisos saldrían distintos. Recarga para actualizar."
+                "server_generator": "Esta versión juega otra edición de la partida de hoy que la del servidor, así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "reward": {
+                    "spent_title": "Ya usado esta semana",
+                    "spent_body": "El intento con premio de esta semana ya se abrió en esta cuenta, quizá en otro dispositivo. Aún puedes practicar.",
+                    "no_answer_title": "El servidor no respondió",
+                    "no_answer_body": "Tu intento con premio no ha empezado. Si el servidor llegó a abrirlo, Reintentar recupera ese mismo intento. Una práctica sin conexión no se registra ni paga nada.",
+                    "retry": "Reintentar",
+                    "practice": "Práctica",
+                    "practice_offline": "Practicar sin conexión"
+                }
             }
         },
         "act1": {
@@ -2174,7 +2187,8 @@
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu",
                 "stairs": "El Gremio de los Fareros",
-                "swapshop": "Tienda de trueques"
+                "swapshop": "Tienda de trueques",
+                "team_open": "{{label}} · {{count}} por registrar"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -3346,7 +3360,8 @@
             "hint": {
                 "team": "El líder y hasta {{count}} Pokémon más entran juntos en las mazmorras.",
                 "register": "Los Pokémon registrados llevan el sello del gremio. Solo ellos pueden combatir contra otros jugadores.",
-                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden."
+                "favorites": "Tus Pokémon con estrella. Los favoritos van primero en la caja, sea cual sea el orden.",
+                "to-register": "Pokémon que se unieron a ti y aún se pueden registrar. Los registrados llevan el sello del gremio."
             },
             "guest": "Inicia sesión para que el gremio registre tus Pokémon. Todo lo demás funciona exactamente igual que ahora.",
             "empty": "Ningún Pokémon coincide con esta página.",
@@ -3646,7 +3661,81 @@
                 "off": "Desactivada",
                 "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             },
-            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos."
+            "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
+            "no-account": {
+                "title": "Registrar Pokémon",
+                "body": "Este Pokémon es tuyo: puedes quedártelo y jugar con él. Para registrar uno en el gremio hace falta una cuenta gratuita. Los Pokémon que se unan antes de que inicies sesión no se podrán registrar después."
+            },
+            "run": {
+                "no-number": "Sin conexión con el gremio. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "host-signed-out": "Tu anfitrión no ha iniciado sesión. Podrás registrar más tarde los Pokémon de esta expedición, pero no un variocolor.",
+                "pit-no-number": "Sin conexión con el gremio. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar.",
+                "pit-host-signed-out": "Tu anfitrión no ha iniciado sesión. Los variocolor que ganes en la Sima en esta expedición no se podrán registrar."
+            },
+            "list": {
+                "tab": "Por registrar",
+                "title": "Registrar Pokémon",
+                "intro": "Elige a quién registrar en el gremio. Los demás se quedan contigo y podrás registrarlos más tarde en el mostrador de Chansey.",
+                "label": "Pokémon que puedes registrar",
+                "picked": "Registrar {{picked}} de {{open}}.",
+                "places": {
+                    "none": "Hoy no quedan plazas. Mañana habrá más.",
+                    "one": "Hoy queda 1 plaza.",
+                    "other": "Hoy quedan {{count}} plazas."
+                },
+                "column": {
+                    "pokemon": "Pokémon",
+                    "level": "Nivel",
+                    "joined": "Se unió en",
+                    "until": "Hasta el"
+                },
+                "row": {
+                    "until": "Se puede registrar hasta el {{date}}",
+                    "missing": "Este Pokémon no está en esta partida.",
+                    "missing_short": "No está aquí",
+                    "picked": "Elegido. El gremio lo registrará en cuanto pueda.",
+                    "picked_short": "Elegido",
+                    "boss": "jefe",
+                    "held": "No había sitio en tu lista para este Pokémon. Libera a algunos Pokémon y reclámalo; después podrás registrarlo.",
+                    "held_short": "Por reclamar"
+                },
+                "action": {
+                    "register": "Registrar",
+                    "later": "Más tarde",
+                    "done": "Listo",
+                    "retry": "Reintentar"
+                },
+                "choose": "Elige primero un Pokémon.",
+                "full": "Ya has elegido todos los que puedes registrar hoy.",
+                "sending": "Preguntando al gremio…",
+                "loading": "Abriendo el Registro del Gremio…",
+                "unheard": "Ahora no se puede contactar con el gremio. No se pierde ningún Pokémon: la lista volverá cuando recuperes la conexión.",
+                "empty": "Ahora no hay nadie por registrar. Aquí aparecen los Pokémon que se unen a ti en una expedición y el variocolor de cada 100 pisos de la Sima.",
+                "unsent_one": "Falta 1 Pokémon: aparecerá aquí cuando el gremio sepa de él.",
+                "unsent_other": "Faltan {{count}} Pokémon: aparecerán aquí cuando el gremio sepa de ellos.",
+                "done_one": "{{name}} está registrado.",
+                "done_other": "{{count}} Pokémon registrados.",
+                "outcome": {
+                    "waiting": "El gremio aún no ha respondido. Tu elección está guardada y el gremio la registrará en cuanto pueda.",
+                    "no-places": "Hoy no quedan plazas. Podrás registrar al resto mañana.",
+                    "roster-full": "El Registro del Gremio está lleno ({{cap}}). Libera a un Pokémon registrado e inténtalo de nuevo.",
+                    "expired": "Uno de ellos ya no se puede registrar. Se queda contigo.",
+                    "account-banned": "Esta cuenta tiene prohibido el juego en línea, así que no puede registrar Pokémon.",
+                    "account-frozen": "Esta cuenta está en revisión, así que no puede registrar Pokémon hasta que se resuelva.",
+                    "failed": "Algo ha salido mal. Inténtalo de nuevo."
+                },
+                "no-boss-places": "Hoy no se pueden registrar más jefes, salvo los variocolor. Mañana habrá más plazas."
+            },
+            "ask": {
+                "yes": "Se podrá registrar tras la expedición.",
+                "yes_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza.",
+                "yes_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas.",
+                "tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas.",
+                "no": "Este Pokémon no se puede registrar.",
+                "boss_one": "Se podrá registrar tras la expedición. Hoy queda 1 plaza de jefe.",
+                "boss_other": "Se podrá registrar tras la expedición. Hoy quedan {{count}} plazas de jefe.",
+                "boss_tomorrow": "Se podrá registrar a partir de mañana. Hoy no quedan plazas de jefe."
+            }
         },
         "yard": {
             "dialog": {
@@ -5794,8 +5883,7 @@
             },
             "open": "Abrir el chat",
             "openUnread": "Abrir el chat, {{unread}} sin leer",
-            "title": "Chat del equipo",
-            "help": "Ayuda del chat",
+            "title": "Chat",
             "dungeonTitle": "Registro de mazmorra y chat",
             "close": "Cerrar el chat",
             "collapse": "Contraer el chat",
@@ -5844,21 +5932,25 @@
             "emptyWorldTalk": "Aún no hay mensajes. Todos los que están aquí ven lo que dices.",
             "emptyWorldPartyTalk": "Aún no hay mensajes. Todos los que están aquí y tu grupo ven lo que dices.",
             "openWorldTalk": "Abrir el chat: todos los que están aquí ven lo que dices",
-            "startParty": "Jugar juntos…",
             "channel": {
                 "team": "Equipo",
                 "town": "Pueblo",
-                "nowTeam": "Equipo: solo tu grupo oye lo que dices.",
-                "nowTown": "Pueblo: todos los que están aquí y tu grupo oyen lo que dices.",
+                "nowTeam": "Solo tu grupo oye lo que dices.",
+                "nowTown": "Todos los que están aquí y tu grupo oyen lo que dices.",
                 "speech": "Chat de {{channel}}, {{line}}",
                 "friends": "Amigos",
                 "label": "Quién oye lo que dices",
-                "pick": "Hablar con: {{channel}}",
-                "nowTownAlone": "Pueblo: todos los que están aquí oyen lo que dices.",
-                "nowFriends": "Amigos: solo {{name}} oye lo que dices.",
-                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas."
+                "pick": "Canal: {{channel}}",
+                "nowTownAlone": "Todos los que están aquí oyen lo que dices.",
+                "nowFriends": "Solo {{name}} oye lo que dices.",
+                "nowFriendsPick": "Solo oye lo que dices la persona que elijas.",
+                "guild": "Gremio",
+                "nowGuild": "Te oyen los compañeros de Gremio que están en Zosma y tienen este canal activado.",
+                "nameTeam": "Chat del equipo",
+                "nameTown": "Chat del pueblo",
+                "nameGuild": "Chat del Gremio"
             },
-            "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices.",
+            "emptyTeamChannel": "Aún no hay mensajes. En el chat del equipo, solo tu grupo ve lo que dices.",
             "ui": {
                 "label": "Chat y registro de la mazmorra",
                 "show": "Mostrar",
@@ -5878,8 +5970,7 @@
                 "resizeHint": "Cambiar el tamaño del chat: arrastra hacia arriba o a la derecha para agrandarlo, o púlsalo y usa las flechas o la cruceta",
                 "moved": "Chat movido.",
                 "resized": "Tamaño del chat cambiado.",
-                "restored": "El chat ha vuelto a donde estaba.",
-                "reset": "Restablecer posición y tamaño"
+                "restored": "El chat ha vuelto a donde estaba."
             },
             "actions": {
                 "title": "Acciones para {{name}}",
@@ -5928,6 +6019,14 @@
                 "notSent": "Esa línea no se envió. Puedes enviarla de nuevo.",
                 "toYou": "{{name}} a ti",
                 "youTo": "Tú a {{name}}"
+            },
+            "guild": {
+                "label": "Canal del Gremio",
+                "hint": "Habla con tu Gremio desde cualquier lugar de Zosma. Mientras esté activado, los compañeros que también lo tengan activado ven dónde estás, con palabras como «En la plaza» o «Explorando», y nadie más. Desactivado, no envías ni recibes nada y no ves a nadie. Nada de lo que digas aquí se guarda.",
+                "placeholder": "Escribe a tu Gremio…",
+                "empty": "Aún no hay mensajes. En el chat del Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
+                "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
+                "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
             }
         },
         "party": {
@@ -7671,6 +7770,7 @@
                     "pond": "Estanque de Whiscash",
                     "courier": "Mensajero"
                 },
+                "pondFishing": "Estanque de Whiscash · {{n}} pescando",
                 "sign": {
                     "title": "↓ El Embarcadero",
                     "body": "Pesca · Trueque · Manantial",
@@ -8790,7 +8890,7 @@
             },
             "boardDepth": {
                 "reach": "Un encargo diario puede llevarte a cualquier piso de su mazmorra, desde el {{first}} hasta el último antes del jefe. Más o menos el {{percent}}% te lleva a la mitad más profunda.",
-                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más hayas abierto, más profundos serán los encargos que puedes completar. Los más profundos llegan al {{deepest}}. El rango de tu equipo no cambia el tablón: todos los jugadores ven los mismos encargos.",
+                "unlock": "Las mazmorras son cada vez más largas a lo largo de la misión principal, así que cuantas más haya alcanzado tu equipo, más profundos serán los encargos de su tablón. Los más profundos llegan al {{deepest}}.",
                 "pay": "Los encargos más profundos pagan más: cada piso por debajo del primero añade un {{percent}}% de la paga base del encargo, en Pokés y en puntos de rango. Antes del cambio al azar, un encargo de {{stars}} estrellas paga {{nearMoney}} Pokés y {{nearRp}} puntos en el {{near}}, y {{farMoney}} Pokés y {{farRp}} puntos en el {{far}}."
             },
             "floorGeneration": {
@@ -10063,7 +10163,34 @@
                 "special": "Especial, se paga más",
                 "upgrades": "Mejoras prestadas",
                 "start": "Empezar",
-                "back": "Volver"
+                "back": "Volver",
+                "board": {
+                    "title": "Tabla de amigos",
+                    "about": "Tú y tus amigos, de mayor a menor caja.",
+                    "weeks": "Qué semana",
+                    "thisWeek": "Esta semana",
+                    "lastWeek": "Semana pasada",
+                    "loading": "Cargando la tabla…",
+                    "empty": "Nadie de tu lista de amigos ha terminado todavía el turno de esta semana.",
+                    "emptyLast": "Nadie de tu lista de amigos terminó el turno de la semana pasada.",
+                    "signedOut": "Inicia sesión para poner tu mejor marca en la tabla y ver los resultados de tus amigos.",
+                    "unavailable": "Ahora no se puede consultar la tabla.",
+                    "retry": "Reintentar",
+                    "close": "Cerrar",
+                    "you": "{{name}} (tú)",
+                    "col": {
+                        "rank": "Puesto",
+                        "player": "Jugador",
+                        "takings": "Caja",
+                        "served": "Servidos"
+                    },
+                    "standing": {
+                        "sent": "Tu mejor marca está en la tabla de amigos.",
+                        "waiting": "Tu mejor marca aún no está en la tabla de amigos. Se enviará cuando se pueda contactar con el servidor.",
+                        "guest": "Tu mejor marca se guarda en este dispositivo. Inicia sesión para ponerla en la tabla de amigos.",
+                        "closed": "Esa semana ya terminó, así que esta marca no se envía a la tabla de amigos."
+                    }
+                }
             },
             "recipes": {
                 "title": "Recetas",
@@ -10931,7 +11058,8 @@
             "boost-hint": "= mejorado con objetos/vitaminas",
             "return": "Volver al pueblo",
             "unknown-dungeon": "la mazmorra",
-            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)"
+            "boss-reward": "💰 Recompensa del jefe: {{amount}} Poké (primera superación)",
+            "register-next": "Elegir a quién registrar"
         },
         "reward": {
             "thanks": {
@@ -12215,7 +12343,8 @@
                 "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
                 "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
-                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
+                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino",
+                "claim-rescue-guildmate": "De tu gremio. {{claim}}"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -12304,7 +12433,8 @@
                 "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
                 "on-the-way-one": "1 rescatador ya en camino",
                 "on-the-way-many": "{{count}} rescatadores ya en camino",
-                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto"
+                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "guildmate": "De tu gremio"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -17846,9 +17976,27 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la Prueba",
+                    "about": "Llegó a S25 en un intento con premio de la Prueba semanal."
+                },
+                "trial-expert": {
+                    "name": "Experto de la Prueba",
+                    "about": "Llegó a S50 en un intento con premio de la Prueba semanal."
+                },
+                "trial-master": {
+                    "name": "Maestro de la Prueba",
+                    "about": "Superó los 99 pisos en un intento con premio de la Prueba semanal."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la Prueba",
+                    "about": "Llegó a S25 en el intento con premio de la Prueba semanal en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
+            "guildmate": "De tu Gremio",
+            "guild-mark": "Mostrar mi Gremio a los demás jugadores",
             "visit-home": {
                 "label": "Visitar su casa",
                 "name": "Visitar la casa de {{name}}"
@@ -17993,6 +18141,43 @@
             "week-home": "Casa de la semana: {{player}}",
             "week-home-own": "Casa de la semana: la tuya"
         },
+        "guild_book": {
+            "title": "El libro del Gremio",
+            "this-week": "Esta semana",
+            "week": "Semana del {{date}}",
+            "founded": "{{names}} fundó el Gremio.",
+            "joined": {
+                "one": "{{names}} se unió al Gremio.",
+                "many": "{{names}} se unieron al Gremio."
+            },
+            "rescues": {
+                "one": "{{names}} respondió a una llamada de auxilio.",
+                "many": "{{names}} respondió a {{count}} llamadas de auxilio."
+            },
+            "raid": {
+                "one": "{{names}} superó la incursión: {{boss}}.",
+                "many": "{{names}} superaron la incursión: {{boss}}."
+            },
+            "lamps": {
+                "2": "Se encendieron los dos faroles.",
+                "3": "Se encendieron los tres faroles.",
+                "4": "Se encendieron los cuatro faroles.",
+                "5": "Se encendieron los cinco faroles."
+            },
+            "number": {
+                "2": "dos",
+                "3": "tres",
+                "4": "cuatro",
+                "5": "cinco",
+                "6": "seis",
+                "7": "siete",
+                "8": "ocho",
+                "9": "nueve"
+            },
+            "blank": "Esta página está en blanco.",
+            "reading": "Pasando la página…",
+            "unreadable": "Ahora mismo no se puede leer esta página."
+        },
         "guild_roll": {
             "title": "Registro de Gremios",
             "intro": "Aquí, en la sala del Gremio de los Fareros, se registran todos los Gremios de jugadores. Lee el registro, pide entrar en un Gremio o funda el tuyo.",
@@ -18086,6 +18271,19 @@
                 "raids": "Recompensas de incursión",
                 "roster": "Miembros",
                 "team": "Equipo {{team}}",
+                "online-recently": "En línea hace poco",
+                "last-online": "Última vez en línea: {{when}}",
+                "last-online-over": "Última vez en línea: hace más de {{days}} días",
+                "actions": "Acciones para {{player}}",
+                "last-online-while": "Última vez en línea: hace tiempo",
+                "around": {
+                    "square": "En la plaza",
+                    "town": "En el pueblo",
+                    "out": "Explorando",
+                    "around": "Por aquí ahora"
+                },
+                "played-this-week": "Ha jugado esta semana",
+                "channel-off": "Para ver quién anda por aquí y hablar con tu Gremio, activa el canal del Gremio en Ajustes ▸ Chat.",
                 "make-leader": "Hacer líder",
                 "make-officer": "Hacer oficial",
                 "make-member": "Hacer miembro",
@@ -18094,7 +18292,9 @@
                 "apply": "Pedir entrar",
                 "applied": "Pediste entrar. El líder o un oficial del Gremio responderá.",
                 "applied-now": "Pediste entrar en {{guild}}.",
-                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan."
+                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan.",
+                "join-freely": "Puedes entrar sin pedirlo",
+                "join": "Unirme"
             },
             "applications": {
                 "heading": "Piden entrar",
@@ -18208,6 +18408,12 @@
                 "declined-for-good": "Pidieron que no se les vuelva a preguntar.",
                 "rejoin-wait": "Dejaste un Gremio hace menos de un día. Vuelve a intentarlo más tarde.",
                 "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "night-out-of-range": "La noche de Gremio solo se puede fijar para los próximos días. Elige otra.",
+                "night-change-wait": "La noche de Gremio puede cambiar una vez al día.",
+                "night-changed": "La noche de Gremio ha cambiado. Esta es la nueva.",
+                "reward-gone": "No hay ninguna recompensa de esa noche por recoger.",
+                "night-not-on": "Esa noche de Gremio no está en curso ahora mismo.",
+                "joined-too-late": "Acabas de unirte, así que tu primera recompensa puede llegar en la próxima noche de Gremio.",
                 "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
                 "role-unchanged": "Ya tiene ese rol.",
                 "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
@@ -18227,6 +18433,33 @@
                 "note": "Las casas abiertas a todos se turnan, una por semana. Tu puerta se abre en el poste del camino, junto a tu casa.",
                 "list": "Casas abiertas del Gremio",
                 "changed": "Ha cambiado desde tu última visita"
+            },
+            "rename": {
+                "open": "Cambiar nombre",
+                "heading": "Cambiar el nombre del Gremio",
+                "intro": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "done": "El Gremio ahora se llama {{guild}}.",
+                "wait": "Podrás volver a cambiar el nombre del Gremio el {{date}}."
+            },
+            "edit": {
+                "open": "Editar",
+                "heading": "Editar el Gremio",
+                "intro": "Cambia la sigla y el emblema de tu Gremio, y si está abierto a jugadores nuevos.",
+                "done": "Tus cambios se guardaron.",
+                "join-freely": "Cualquiera puede entrar sin pedirlo",
+                "join-freely-hint": "Los jugadores entran de inmediato mientras haya sitio. Quienes tu Gremio rechazó o expulsó todavía tienen que pedirlo."
+            },
+            "save": "Guardar",
+            "saving": "Guardando…",
+            "unchanged": "No cambiaste nada.",
+            "news": {
+                "invite": "{{guild}} te invitó a unirte. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "invites": "{{count}} Gremios te invitaron a unirte. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "request": "{{player}} quiere unirse a tu Gremio. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "requests": "{{count}} jugadores quieren unirse a tu Gremio. Responde en el Registro de Gremios, en la sala del Gremio de los Fareros.",
+                "accepted": "{{guild}} dijo que sí. ¡Ya eres miembro!",
+                "declined": "Tu solicitud para entrar en {{guild}} no fue aceptada.",
+                "dismiss": "OK"
             },
             "lamps": {
                 "heading": "Los faroles de la semana",
@@ -18255,6 +18488,49 @@
                 "none-alone": "Para una fila de faroles hacen falta al menos dos. Invita a un amigo y la vuestra se colgará el lunes siguiente.",
                 "none-yet": "Los faroles de tu Gremio se cuelgan el lunes.",
                 "pennants": "Banderines"
+            },
+            "night": {
+                "heading": "Noche de Gremio",
+                "line": "Noche de Gremio: {{day}} a las {{time}}",
+                "when": "El {{day}} a las {{time}}",
+                "activity": {
+                    "raid": "La incursión",
+                    "cafe": "El Café de Spinda",
+                    "fishing": "Pescar",
+                    "colosseum": "El Coliseo",
+                    "home-visit": "Visitar una casa"
+                },
+                "come": "Iré",
+                "not-come": "Al final no puedo ir",
+                "coming": "Vendrán: {{names}}",
+                "today": "Hoy hay noche de Gremio: {{activity}}, a las {{time}}.",
+                "started": "La noche de Gremio ha empezado en la plaza.",
+                "dismiss": "OK",
+                "pick": "Elegir la noche de Gremio",
+                "stop": "Quitar la noche de Gremio",
+                "wait": "La noche de Gremio puede cambiar una vez al día. Podrás cambiarla de nuevo {{when}}.",
+                "wait-today": "hoy a las {{time}}",
+                "wait-tomorrow": "mañana a las {{time}}",
+                "stop-body": "La noche de Gremio puede cambiar una vez al día, así que podrás elegir otra mañana.",
+                "stopped": "Ya no hay noche de Gremio.",
+                "form": {
+                    "hint": "Se repite cada semana y cada uno la ve en su hora local. Puede cambiar una vez al día.",
+                    "day": "Día",
+                    "time": "Hora",
+                    "activity": "Qué hacer"
+                },
+                "reward": {
+                    "offer": "Haz una de estas cosas con un compañero de Gremio en la noche de Gremio y cada uno recibirá {{amount}} Poké. Una vez por semana.",
+                    "raid": "La incursión: llegad juntos hasta el jefe, ganéis o perdáis.",
+                    "cafe": "El Café de Spinda: trabajad juntos un turno entero.",
+                    "fishing": "Pescar: conseguid {{count}} capturas cada uno.",
+                    "colosseum": "El Coliseo: terminad una campaña cada uno, ganéis o perdáis.",
+                    "home-visit": "Visitar una casa: pasad {{count}} minutos en la misma casa.",
+                    "meet": "Encontraos antes en Zosma, para que sepamos que habéis venido juntos.",
+                    "waiting": "¡Ya has cumplido! Recibirás tus {{amount}} Poké cuando un compañero de Gremio con quien te hayas encontrado esta noche también lo haya hecho.",
+                    "earned": "Ya tienes los {{amount}} Poké de esta semana.",
+                    "thanks": "¡Gracias por venir a la noche de Gremio! Has recibido {{amount}} Poké."
+                }
             }
         },
         "playerStories": {
@@ -20858,7 +21134,9 @@
                 "boss-declined": "{{name}} te vio marchar...",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!",
                 "raid-already-yours": "{{name}} hace una reverencia al equipo. Ya tienes el de esta semana.",
-                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen."
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
+                "trial-registers": "Podrás registrar a {{name}} en el gremio después de esta expedición.",
+                "trial-unregistered": "{{name}} no se puede registrar. El del piso {{floor}}, sí."
             },
             "party": {
                 "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero, o que el equipo llegue al siguiente piso, te reanimará.",
@@ -21037,6 +21315,8 @@
             },
             "seeded": {
                 "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!",
+                "seal-banked": "Sello {{seal}} asegurado: {{poke}} Pokés te esperan en la Oficina de trueque.",
+                "seal-banked-chest": "Sello {{seal}} asegurado: {{poke}} Pokés y un objeto del Cofre de la Prueba te esperan en la Oficina de trueque.",
                 "modifier": {
                     "trawl": "El presagio de esta semana es Arrastre. Al empezar cada piso, todos los objetos del suelo van al líder, que solo se queda con uno.",
                     "hallucination": "El presagio de esta semana es Alucinación. El mapa de cada piso se revela, pero los Pokémon salvajes parecen otros hasta que un golpe les quita PS."
@@ -21666,6 +21946,7 @@
             "give-up": {
                 "title": "¿Abandonar este intento?",
                 "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
+                "body_rewarded": "Una partida con semilla no se puede guardar para luego. Si sales, el intento con premio de esta semana termina aquí. Conservas los sellos conseguidos.",
                 "yes": "Abandonar",
                 "no": "Seguir"
             },
@@ -21676,6 +21957,23 @@
                 "cleared_heading": "¡Descenso completado! Tu equipo llegó al último piso.",
                 "fainted_heading": "Tu equipo se debilitó. El intento termina aquí.",
                 "gave_up_heading": "Abandonaste el intento. Termina aquí."
+            },
+            "seal": {
+                "name": "Sello {{seal}}",
+                "none": "Sin sello"
+            },
+            "reward": {
+                "heading_paid": "El intento con premio de esta semana",
+                "heading_practice": "Un intento con premio habría pagado",
+                "no_seal": "Sin sello: el primero está en S{{floor}}.",
+                "poke": "{{poke}} Pokés, en el monedero de tu cámara en la Oficina de trueque",
+                "withheld": "No se ingresaron Pokés ni objetos en tu cámara.",
+                "item": "{{item}} ×{{count}} del Cofre de la Prueba, en tu cámara",
+                "badge": "Insignia nueva: {{badge}}",
+                "would_poke": "{{poke}} Pokés en la Oficina de trueque",
+                "would_items": "Objetos del Cofre de la Prueba: {{count}}",
+                "would_badge": "Insignia, la primera vez: {{badge}}",
+                "waiting": "El servidor paga según el piso más hondo que registró. Abre la salida a explorar con conexión para ver qué ganó este intento."
             },
             "result": {
                 "share_label": "Resultado para compartir",
@@ -21717,7 +22015,8 @@
                 "unrecorded": "Sin registrar: solo el intento que empieza en línea un jugador con sesión iniciada aparece en la tabla de amigos.",
                 "pending": "Aún sin registrar: el servidor no respondió. El resultado se envía de nuevo la próxima vez que abras la salida o la tabla de amigos.",
                 "refused": "El servidor no registró este intento, así que no aparece en ninguna tabla.",
-                "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos."
+                "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos.",
+                "recorded_practice": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Un intento de práctica no aparece en ninguna tabla."
             },
             "team": {
                 "held": "Tu equipo pasó la comprobación del servidor, así que este resultado puede aparecer en la tabla pública.",
@@ -21734,10 +22033,12 @@
                 "open": "Tabla de amigos",
                 "modes_label": "Qué partida",
                 "about": "Tú y tus amigos: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                "about_weekly": "Tu intento con premio de esta semana y los de tus amigos: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. La práctica no aparece.",
                 "loading": "Cargando la tabla…",
                 "signed_out": "Inicia sesión para registrar tus intentos y ver los resultados de tus amigos.",
                 "unavailable": "Ahora no se puede consultar la tabla.",
                 "empty": "Nadie de tu lista de amigos ha terminado esta partida todavía.",
+                "empty_weekly": "Nadie de tu lista de amigos ha terminado todavía el intento con premio de esta semana.",
                 "retry": "Reintentar",
                 "you": "{{name}} (tú)",
                 "run_daily": "Descenso diario, semilla del {{key}}",
@@ -21748,6 +22049,7 @@
                     "floor": "Piso",
                     "time": "Tiempo",
                     "end": "Cómo terminó",
+                    "seal": "Sello",
                     "review": "Revisión",
                     "report": "Denunciar"
                 },
@@ -21758,12 +22060,12 @@
                 },
                 "public": {
                     "title": "Tabla pública",
-                    "about": "El mejor intento de cada jugador en la prueba de esta semana: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                    "about": "El intento con premio de cada jugador en la prueba de esta semana: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
                     "about_daily": "Intentos de hoy terminados, con equipos comprobados por el servidor: primero el piso más hondo, luego el mejor tiempo.",
                     "hold": "Los {{count}} primeros resultados dicen «Revisión pendiente» hasta que un moderador los haya comprobado.",
-                    "empty": "Nadie ha terminado todavía la prueba de esta semana.",
+                    "empty": "Nadie ha terminado todavía el intento con premio de esta semana.",
                     "empty_daily": "Todavía no hay nadie en la tabla pública de hoy.",
-                    "own": "Tu mejor intento esta semana",
+                    "own": "Tu intento con premio de esta semana",
                     "own_daily": "Tu resultado de hoy",
                     "review": {
                         "pending": "Revisión pendiente",
@@ -22189,7 +22491,8 @@
             "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo.",
             "accountBanned": "Esta cuenta tiene prohibido el juego en línea, así que no se puede enviar a {{name}} a Minecraft. No se movió nada.",
             "accountFrozen": "Esta cuenta está en revisión, así que no se puede enviar a {{name}} a Minecraft hasta que se resuelva. No se movió nada.",
-            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana."
+            "dailyLimit": "Puedes enviar a Minecraft {{count}} Pokémon al día como máximo. {{name}} se queda contigo y podrás enviarlo mañana.",
+            "dailyLegendaryLimit": "Hoy no pueden viajar más Pokémon legendarios a Minecraft. {{name}} se queda contigo y podrás enviarlo mañana."
         }
     },
     "capacity": {
@@ -22607,6 +22910,7 @@
             "band": "Con semilla",
             "daily_blurb": "{{status}} · {{left}}",
             "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "weekly_blurb_reward": "{{reward}} · {{preset}} · {{status}} · {{left}}",
             "status": {
                 "open": "El intento de hoy está disponible",
                 "in_progress": "Intento en curso: S{{floor}}",
@@ -22629,9 +22933,45 @@
                 "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
                 "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
                 "what_daily": "{{floors}} pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
-                "what_weekly": "{{floors}} pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
+                "what_weekly": "{{floors}} pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: se guarda tu mejor intento.",
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
-                "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
+                "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra.",
+                "recorded_weekly": "Con sesión iniciada y en línea, el servidor registra tus intentos. La tabla de amigos solo clasifica el intento con premio de la semana de cada jugador: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
+            },
+            "reward": {
+                "status": {
+                    "unspent": "Intento con premio disponible",
+                    "in_play": "Intento con premio en curso",
+                    "spent": "Solo práctica: {{seal}}",
+                    "spent_open": "Solo práctica",
+                    "guest": "Inicia sesión para ganar los sellos de esta semana"
+                },
+                "panel": {
+                    "unspent": "El único intento con premio de esta semana sigue siendo tuyo. Entrar te pregunta cuál es este: el intento con premio o práctica.",
+                    "in_play": "El intento en curso es el que tiene premio esta semana. Conservas los sellos conseguidos, termine como termine.",
+                    "spent": "El intento con premio de esta semana llegó a {{seal}} y pagó {{poke}} Pokés en la Oficina de trueque. Los demás intentos de esta semana son de práctica.",
+                    "spent_none": "El intento con premio de esta semana terminó antes del primer sello. Los demás intentos de esta semana son de práctica.",
+                    "spent_open": "El intento con premio de esta semana ya está abierto, y se paga según el piso más hondo que registró el servidor. Los demás intentos de esta semana son de práctica.",
+                    "guest": "Inicia sesión para ganar los sellos de esta semana. Hasta entonces, todos los intentos son de práctica.",
+                    "asking": "Comprobando si aún tienes el intento con premio de esta semana…",
+                    "unanswered": "El servidor no dijo si aún tienes el intento con premio de esta semana. Entrar te ofrece volver a preguntar.",
+                    "table": "Los sellos del intento con premio: I en S{{first}}, II en S{{second}}, III en S{{third}}, IV en S{{fourth}}, y V por tomar las escaleras del último piso. Los cinco pagan {{poke}} Pokés y {{items}} objetos del Cofre de la Prueba en la Oficina de trueque, e insignias para tu tarjeta de jugador."
+                },
+                "ask": {
+                    "title": "¿Intento con premio o práctica?",
+                    "body": "Tienes un intento con premio a la semana, y paga según el piso más hondo al que llegue. La práctica son los mismos pisos, las veces que quieras, y no paga nada.",
+                    "rewarded": "Intento con premio",
+                    "practice": "Práctica",
+                    "retry": "Reintentar",
+                    "unreachable_title": "No se puede contactar con el servidor",
+                    "unreachable_body": "Así que no puede decir si aún tienes el intento con premio de esta semana. Reinténtalo, o practica: la práctica no paga nada y no gasta el intento con premio."
+                },
+                "confirm": {
+                    "title": "¿Empezar el intento con premio?",
+                    "body": "Este es tu único intento con premio de esta semana. Cuenta, termine como termine.",
+                    "go": "Empezar",
+                    "back": "Todavía no"
+                }
             }
         },
         "pit_moves": {

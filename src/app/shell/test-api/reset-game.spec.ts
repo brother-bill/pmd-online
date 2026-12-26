@@ -51,6 +51,7 @@ function setup() {
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         taughtRecipesNotice: { noticeIfTaught: vi.fn(async () => false) },
+        guildNight: { enteredSquare: vi.fn(async () => undefined) },
         scene: { key: Scenes.HubWorld, isActive: () => true },
         mapPreview: { active: () => false },
         lightingVisit: new DistrictLightingVisit(),
@@ -68,6 +69,7 @@ function setup() {
         run: { isActive: () => false },
         homeDeeds: { healGrantedPlot: vi.fn(async () => {}), recoverInterruptedPurchase: vi.fn(async () => {}) },
         resolveFrozenRun: vi.fn(async () => {}),
+        registerList: { prepare: vi.fn(async () => false) },
         grants: { drain: vi.fn(async () => {}) },
         maybePlayStoryCutscenes: vi.fn(async () => null), maybeAskTeamName: vi.fn(async () => {}),
         // The Lantern Festival push answers that it pushed nothing (`festival-push.ts`).

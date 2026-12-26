@@ -275,19 +275,19 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        // Move, the fold arrow, Resize, and a sideways phone's way into chat.
-        expect(buttons).toHaveLength(4);
+        // The channel, Move, the fold arrow, Resize, and a sideways phone's way into chat.
+        expect(buttons).toHaveLength(5);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
         expect(css).not.toMatch(/--lib-game-btn-bg/);
         const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
-            /\.(log-fold|log-handle|chat-move|chat-resize|channel-group)\b/.test(selector),
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
         );
         expect(headRules.length).toBeGreaterThan(0);
         for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
 
-        // Solid in every state: the white icon (and the channel switch's words) 4.5:1,
+        // Solid in every state: the white icon (and the channel button's words) 4.5:1,
         // the gold ring 3:1 (1.4.11), whatever the floor under it.
         for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
             const fill = fillOf(HUD_BTN, name);
@@ -655,6 +655,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['a foe (--dhud-log-foe)', 'dhud-log-foe'],
         ['a hurt or danger line (--dhud-log-danger)', 'dhud-log-danger'],
         ['a status line (--pmd-warn)', 'pmd-warn'],
+        ['the Guild channel (--pmd-guild)', 'pmd-guild'],
     ];
     it.each(LOG_COLOURS)('%s holds 4.5:1 on the log scrim and the panel, both ends', (_name, token) => {
         expect(contrast(solid(token), LOG)).toBeGreaterThanOrEqual(4.5);

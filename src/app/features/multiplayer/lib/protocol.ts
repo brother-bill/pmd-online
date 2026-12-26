@@ -101,9 +101,10 @@ export interface RunStartPayload {
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /**
-     * A whereabouts answer only: the party stands in the boss arena, and
-     * `floor` is the arena's number. The number alone does not say so (a
-     * resumed Pit run stands on an ordinary floor of the same number), and a
+     * The party stands in the boss arena, and `floor` is the arena's number: a
+     * whereabouts answer, or the resume of a Pit run parked on a trial it is
+     * still owed. The number alone does not say so (a Pit run whose trial has
+     * paid resumes on an ordinary floor of the same number), and a
      * rejoiner who built an ordinary floor there took the whole party out of
      * the fight by its stairs (player report 2026-12-24). `floorTaken` is then
      * the floor BEHIND the arena's, the one a park in it comes back on. Never
@@ -123,12 +124,26 @@ export interface RunStartPayload {
     contentsSalt?: number;
     /**
      * The salt the run's shiny COATS roll on, when it is not `contentsSalt`:
-     * a parked run's resume keeps the coats it was parked with (owner
-     * 2026-12-19, epic #85, `DungeonRunService.coatSalt`) while its items
-     * roll again. Absent means the coats roll on `contentsSalt`; a positive
-     * int32 otherwise.
+     * the server's number for the run (`numberKey`), or the coats a parked
+     * run's resume kept (owner 2026-12-19, epic #85,
+     * `DungeonRunService.coatSalt`) while its items roll again. Absent means
+     * the coats roll on `contentsSalt`; a positive int32 otherwise. A member
+     * on a build that predates `numberKey` rolls the same coats from it.
      */
     coatSalt?: number;
+    /**
+     * The key of the run's number (doc 28 §3.1.4), which every member names
+     * when it opens its own run. Absent means the run has none: its starter
+     * is signed out, got no answer in time, or is on a build that predates
+     * the field.
+     */
+    numberKey?: string;
+    /**
+     * The run has no number because its starter has no account, which each
+     * member's game says at the start. Absent for a run with a number, one
+     * that got none for another reason, and a starter from before the field.
+     */
+    noAccount?: true;
     /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
