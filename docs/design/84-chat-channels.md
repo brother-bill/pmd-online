@@ -126,6 +126,8 @@ line its room and say nothing new.
   more: a party and a world, or a world with Friends (§4.3) or the Guild
   channel on. With one (solo, a party alone, the world alone) there is
   nothing to choose and no button.
+- The button is the channel's name and nothing else. The fold arrow next to
+  it is the head's one chevron: two side by side read as the same control.
 - A press opens a short menu over it (under it on a phone held upright, whose
   game is above the panel): a row per channel there is right now, its name
   over the one line that says who hears it, the one in use checked and under
