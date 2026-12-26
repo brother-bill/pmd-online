@@ -32,6 +32,14 @@ describe('the old furniture, once it is converted', () => {
         expect(furniture.filter(id => old.isRefundedFurniture(id)).sort()).toEqual([...back].sort());
     });
 
+    it('pays a diary back at its full shop price, as nothing takes its place', async () => {
+        const { items, swaps } = await load(false);
+        for (const id of ['diary_green', 'diary_purple']) {
+            expect(items[id].buyPrice).toBeGreaterThan(0);
+            expect(swaps.FURNITURE_REFUNDS).toContainEqual([id, 'money', items[id].buyPrice]);
+        }
+    });
+
     it('leaves the pond wall when nothing takes its place, and stays in its table for whoever is owed one', async () => {
         const { fishing } = await load(true);
         expect(fishing.fishingPrizesOffered().map(({ id }) => id)).not.toContain('aquarium');

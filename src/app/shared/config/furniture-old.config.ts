@@ -39,7 +39,7 @@ const REPLACED = `
 /** The pieces nothing takes the place of: they are paid back. */
 const PAID_BACK = `
     anvil aquarium beach_lifebuoy beach_shell_lamp bed_canopy bidoof_plaque block_blank block_guild block_vault brook_water_heater card_table
-    chart_inkstand chess_table chimecho_bell_stand doll_bulbasaur doll_charmander doll_eevee doll_jigglypuff doll_mudkip doll_psyduck doll_squirtle
+    chart_inkstand chess_table chimecho_bell_stand diary_green diary_purple doll_bulbasaur doll_charmander doll_eevee doll_jigglypuff doll_mudkip doll_psyduck doll_squirtle
     doll_togepi extra_fireplace_tools festival_daruma festival_drum festival_koi_flag festival_wind_chime flowers_gracidea_1 flowers_gracidea_2
     flowers_gracidea_wild garden_bird_bath guild_banner_wigglytuff gummi_table hot_spring kangaskhan_rock kecleon_wares_crate kotatsu loom music_harp
     music_stand music_violin pelipper_post_box pokeball_bin pokeball_clock pokeball_cushion pokeball_lamp pokeball_shelf pokeball_stool pool_table
