@@ -153,9 +153,12 @@ in random ones, with today's rest floors (2026-12-26). Three kinds of player:
 - **Hoarder:** the same 12 teams with 20 Sitrus Berries, 15 Reviver Seeds and 12
   Max Elixirs.
 
-The recommended row again: `PIT_ORDER_ARMS=guarded PIT_ORDER_PARTIES=packed
-PIT_ORDER_COUNT=24 pnpm sim:pit-order`. The top of `src/testing/pit-sim/pit-order.run.ts`
-lists the other settings.
+These tables were measured before any of it was built, on orders dealt from
+numbers in place of days. The simulator now plays the shipped rule and strengths,
+so the recommended row is `PIT_ORDER_ARMS=daily
+PIT_ORDER_DAYS=2027-01-01..2027-01-24 pnpm sim:pit-order`, and evolution stages
+are gone from it. The top of `src/testing/pit-sim/pit-order.run.ts` lists the
+other settings. The coming year, day by day, is in §4.2.
 
 ### §4.1 The ways of §3.1, on average
 
@@ -205,9 +208,36 @@ on, 120 runs each:
 - **The guard that closes it:** the orders are known in advance, so a script can
   play them months ahead. A day more than 5 floors under today's with the packed
   bag is dealt another order, and the shared rule keeps the list of those days
-  (PD-6). Two of the 64 orders played were that bad, so about a dozen days a
-  year. This closes it for the packed bag. A hoarder's day is so much luck that it
+  (PD-6). This closes it for the packed bag. A hoarder's day is so much luck that it
   takes many hundreds of runs to judge, so its limit stays at about 12.
+
+**The coming year, played ahead** (PD-6, 2026-12-26): every day from 2026-12-27 to
+2027-12-31, on the shipped rule and strengths, with the packed bag.
+
+- **No day is more than 5 floors under today's order, so the list is empty.** Two of
+  the 64 orders above were that bad, which had suggested about a dozen a year.
+- **The average day is within a floor of today's,** 0.2 floors less over 24 runs a day.
+  Days differ more than the table above says: 2.2 floors, not 1.2.
+- **The closest days,** on runs they had not been picked on:
+
+| Day | As dealt | Shuffled again | Runs of each | Guardian of floor 50 |
+|---|---|---|---|---|
+| 2027-04-02 | -4.8 ± 0.5 | -2.2 ± 0.7 | 1,320 and 720 | Articuno |
+| 2027-08-15 | -4.3 ± 0.6 | -2.0 ± 0.8 | 720 | Tornadus |
+| 2027-12-16 | -4.2 ± 1.1 | +0.5 ± 1.3 | 240 | Moltres |
+| 2027-02-27 | -4.0 ± 0.6 | 0.0 ± 0.7 | 720 | Ogerpon |
+| 2027-05-30 | -4.0 ± 0.6 | -2.8 ± 0.6 | 720 | Tapu Bulu |
+| 2027-11-18 | -4.0 ± 1.0 | +1.8 ± 1.2 | 240 | Latias |
+
+- **2027-04-02 is the one to know about:** it is under the limit, but by less than the
+  dice can tell.
+- **How it was found:** `PIT_ORDER_SCAN=1 PIT_ORDER_DAYS=2026-12-27..2027-12-31 pnpm
+  sim:pit-order`. Every day gets 24 runs, the bad ones more, and what is left 240 fresh
+  ones. That is still a floor either way: 2027-08-15 came out at -5.4 there. So days
+  near the limit were played again, and so were the 36 that looked worst in the first
+  round and were dropped later. None of those is as bad as the six above.
+- **Play it again** before 2028, and after a change to moves, combat, the strength
+  table or the guardians' list.
 
 ### §4.3 Walls at a guardian
 
@@ -391,6 +421,15 @@ S touches one part of the game and its tests, M several.
     run does.
   - The day and the rule also go into a prize's run record and the run the server
     is asked to open (§5.4), as PD-1 made room for.
+- **PD-6 is built.** The simulator lays its days with the shared rule and takes the
+  strengths from `pit-strength.ts`, and `pit-order.spec.ts` beside it holds both to
+  what a run of the game has. The coming year has no day for the list (§4.2). A
+  team levels as in the main quest's order on 32 days over 2027
+  (`pit-exp.spec.ts`): at most 8 levels under its foes from floor 30 on, 4 over
+  them, and within 2 of where the main quest's order puts it. Without the floor's
+  share of the EXP it does not hold. Once the order of the day has been
+  released, a day added to the list raises `PIT_ORDER_VERSION` too: two games with
+  different lists would lay different floors that day.
 - **With the switch off, nothing differs,** and a test holds every floor of
   today's order to what it is now.
 - **No floor plan changes,** so the floor generator keeps its version, and shared
