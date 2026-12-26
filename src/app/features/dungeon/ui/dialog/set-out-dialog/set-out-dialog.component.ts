@@ -91,7 +91,7 @@ import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
-import { StoryDirectorService } from '../../../../story/services/story-director.service';
+import { StoryDirectorService, type StoryClockNudge } from '../../../../story/services/story-director.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
@@ -104,6 +104,9 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { SceneService } from '../../../../../core/services/scene/scene.service';
+import { Scenes } from '../../../../../shared/enums/scenes';
+import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
 import { isUnderLevel, teamTopLevel } from '../dungeon-select-dialog/dungeon-entry-info';
 import {
     SPECIALS_OPEN_AFTER,
@@ -284,7 +287,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
  * ```
  * [K] header: signpost, title, List | Map, the frame's X; under it, one
  *     banner line: the Lantern Festival while it is due, or else the nudge
- *     of a beat a real-time clock holds (`clockHeldNudge`)
+ *     of a beat that waits for real time (`clockNudge`)
  * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller; [M]
  *     requests taken/8 heads its Requests section)
  * [Q] footer: one line of setting out, Invite, Play Together, a Join per
@@ -1400,6 +1403,7 @@ export class SetOutDialogComponent {
     /** False in the community build: the raid panel notes there is no server. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
+    private readonly scenes = inject(SceneService);
     private readonly seededReleases = inject(SeededReleaseStore);
     private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly townRecords = inject(TownRecordsService);
@@ -1481,7 +1485,7 @@ export class SetOutDialogComponent {
     private readonly skyTowerDone = signal(false);
     /**
      * The clock's `now()`, re-read every second while the gate is open: the
-     * event panel's countdowns read it (and nothing else does).
+     * event panel's countdowns read it, and the banner's "is it open yet".
      */
     private readonly now = signal(this.serverClock.now());
     /** `now` to the minute: the seeded rows' "time left" moves once a minute, not every second. */
@@ -1505,13 +1509,19 @@ export class SetOutDialogComponent {
     protected readonly bagSummary = signal('');
     protected readonly acceptingStoryQuests = signal(false);
     protected readonly storyNotice = signal('');
-    /** The nudge of a beat its real-time clock holds (the gate's banner), or null. */
-    protected readonly clockNudge = signal<{ key: string; params: Record<string, string> } | null>(null);
+    /** A beat that waits for real time (the gate's banner), with the story's params, or null. */
+    private readonly clockNudge = signal<{ nudge: StoryClockNudge; params: Record<string, string> } | null>(null);
+    /** Its clock has let it in, maybe while the gate stood open. */
+    private readonly clockNudgeOpen = computed(() => {
+        const at = this.clockNudge()?.nudge.opensAt;
+        return !at || this.now().getTime() >= at.getTime();
+    });
     /**
      * The banner's one line (#5705): the Lantern Festival while it is due,
-     * otherwise the clock-held nudge. Day 4's own nudge is clock-held, so it
-     * shows only before the festival is due and the two never meet; another
-     * held beat's nudge gives way to the festival, which can be played now.
+     * otherwise the nudge of a beat that waits for real time: when its clock
+     * opens, in the player's own time, then that it has. A scene that plays
+     * on entering the square tells a player already standing there to step
+     * out and back. Any such nudge gives way to the festival.
      * Nothing shows until the week has been read, so the live region gets
      * its line once rather than a nudge and then the festival over it.
      */
@@ -1520,8 +1530,15 @@ export class SetOutDialogComponent {
         if (this.festivalDue()) {
             return { key: 'set_out.festival_due', params: { day: JIRACHI_FESTIVAL_DAY, total: JIRACHI_WEEK_LENGTH }, festival: true };
         }
-        const nudge = this.clockNudge();
-        return nudge ? { ...nudge, festival: false } : null;
+        const waiting = this.clockNudge();
+        if (!waiting) return null;
+        const { nudge, params } = waiting;
+        if (nudge.opensAt && !this.clockNudgeOpen()) {
+            return { key: nudge.heldKey, params: { ...params, time: formatLocalDateTime(nudge.opensAt) }, festival: false };
+        }
+        if (!nudge.openKey) return null;
+        const standingThere = nudge.inSquare && this.scenes.currentScene()?.scene?.key === Scenes.HubWorld;
+        return { key: standingThere ? 'story.campaign.nudge.square-reenter' : nudge.openKey, params, festival: false };
     });
     /** The detail overflows below what is shown (the "More below" cue). */
     protected readonly detailMore = signal(false);
@@ -3419,18 +3436,19 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * The banner over the gate while a real-time clock holds a story beat
-     * (doc 70 §15.3: the Long Walk waits for the next dusk). The director
-     * says which nudge; the params are the story's own (`{{partner}}`,
-     * `{{player}}`, `{{nib}}`), so the line reads as it would in a scene.
+     * The banner over the gate for a story beat that waits for real time
+     * (doc 70 §15.3: the Long Walk and the next dusk). The director says
+     * which lines, and when its clock opens; the params are the story's own
+     * (`{{partner}}`, `{{player}}`, `{{nib}}`), so the line reads as it
+     * would in a scene.
      */
     private async loadClockNudge(): Promise<void> {
         try {
-            const key = await this.director.clockHeldNudge();
-            if (!key) return;
+            const nudge = await this.director.clockNudge();
+            if (!nudge) return;
             const [cast, extra] = await Promise.all([this.story.cast(), this.story.storyParams()]);
             this.clockNudge.set({
-                key,
+                nudge,
                 params: {
                     player: cast?.current.hero.name ?? '',
                     partner: cast?.current.partner.name ?? '',

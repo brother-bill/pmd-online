@@ -524,8 +524,8 @@ describe('player wiki derived tables', () => {
         expect(sentence).toContain(String(ABILITY_COUNTS.declined));
     });
 
-    it('says Static, Poison Point and Flame Body answer a physical hit only (owner 2026-12-21, #7240)', () => {
-        for (const name of ['Static', 'Poison Point', 'Flame Body']) {
+    it('says Static, Poison Point, Flame Body, Rough Skin and Iron Barbs answer a physical hit only (owner 2026-12-21, #7240)', () => {
+        for (const name of ['Static', 'Poison Point', 'Flame Body', 'Rough Skin', 'Iron Barbs']) {
             const row = ABILITY_TABLE.rows.find(r => r[0] === name);
             expect(row, name).toBeDefined();
             expect(row![2], name).toMatch(/\bphysical hit\b/);

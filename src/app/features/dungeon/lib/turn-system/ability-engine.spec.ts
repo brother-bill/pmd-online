@@ -429,7 +429,7 @@ describe('ability-engine: the batch that was described and inert (doc 16)', () =
      * them off, at any range, and draws nothing from the stream; a physical
      * ranged move and the regular attack (Tackle, Physical, `regular`) do.
      */
-    describe('Static, Poison Point and Flame Body answer a physical hit only (#7240)', () => {
+    describe('Static, Poison Point, Flame Body, Rough Skin and Iron Barbs answer a physical hit only (#7240)', () => {
         const ROWS = [
             ['Static', 'paralysis'],
             ['Poison Point', 'poison'],
@@ -496,6 +496,34 @@ describe('ability-engine: the batch that was described and inert (doc 16)', () =
                         specialMove(), 6, special.hooks);
                     expect(special.statuses, `holder isPlayer=${holderIsPlayer}`).toEqual([]);
                     expect(special.draws(), `holder isPlayer=${holderIsPlayer}`).toBe(0);
+                }
+            });
+        }
+
+        // Rough Skin and Iron Barbs take the same rule: they roll nothing, so
+        // what a special move must not do is cost HP or write a line.
+        for (const ability of ['Rough Skin', 'Iron Barbs']) {
+            it(`${ability}: a physical hit, contact or ranged, and the regular attack cost the attacker half the damage`, () => {
+                const tackle = { name: 'Tackle', category: 'Physical' } as PMDMove;
+                const rockThrow = { name: 'Rock Throw', category: 'Physical' } as PMDMove;
+                for (const [move, facts] of [[tackle, undefined], [rockThrow, undefined], [tackle, { regular: true }]] as const) {
+                    const h = counted();
+                    resolveDefenderOnHit(ent('atk', 'Blaze'), ent('def', ability), move, 10, h.hooks, facts);
+                    expect(h.recoils, move.name).toEqual([{ id: 'atk', amount: 5 }]);
+                    expect(h.messages[0], move.name).toContain(ability);
+                    expect(h.draws(), move.name).toBe(0);
+                }
+            });
+
+            it(`${ability}: a special hit costs nothing and writes no line, whichever side holds it`, () => {
+                for (const holderIsPlayer of [false, true]) {
+                    const h = counted();
+                    resolveDefenderOnHit(
+                        side('atk', 'Blaze', !holderIsPlayer), side('def', ability, holderIsPlayer),
+                        specialMove(), 10, h.hooks);
+                    expect(h.recoils, `holder isPlayer=${holderIsPlayer}`).toEqual([]);
+                    expect(h.messages, `holder isPlayer=${holderIsPlayer}`).toEqual([]);
+                    expect(h.draws(), `holder isPlayer=${holderIsPlayer}`).toBe(0);
                 }
             });
         }

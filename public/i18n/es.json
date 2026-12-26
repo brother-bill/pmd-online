@@ -611,7 +611,10 @@
                 "yard": "Munchlax ha pintado con tiza un tablero de juego en el Recinto del Gremio. Dos veces. La lluvia se llevó el primero.",
                 "post-intro": "Hay correo para tu equipo. Está arriba, en la Oficina de Correos Pelipper del Recinto del Gremio, donde le están suspirando.",
                 "festival": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche.",
-                "long-walk": "{{partner}} quiere pasear al atardecer.",
+                "festival-wait": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche. El festival abre después de esta hora: {{time}} (en tu hora local).",
+                "long-walk": "{{partner}} quiere pasear al atardecer. Vuelve a la plaza después de esta hora: {{time}} (en tu hora local).",
+                "long-walk-open": "{{partner}} quiere pasear ahora. Ve a la plaza.",
+                "square-reenter": "Hay una escena de la historia lista en la plaza. Sal de la plaza y vuelve a entrar para empezarla.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
                 "soul-dew": "El Rocío Bondad sigue envuelto en tu bolsa. En el café, alguien ha servido una segunda taza y finge no estar esperando.",
                 "worst-oath": "Ampharos ha pulido dos veces hoy el farol del gremio. Han visto al Equipo Granuja delante del mostrador, sin decidirse a entrar.",
@@ -2105,10 +2108,10 @@
                         "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
                         "town": "Siguiente: una escena te espera en el pueblo.",
                         "festival": "Siguiente: el Festival de los Farolillos. Ve al estanque del Embarcadero.",
-                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
-                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
-                        "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
-                        "dusk": "Siguiente: la historia sigue al atardecer.",
+                        "festival-tomorrow": "Siguiente: el Festival de los Farolillos, en el estanque del Embarcadero, después de esta hora: {{time}} (en tu hora local).",
+                        "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega después de esta hora: {{time}} (en tu hora local), o antes si completas una mazmorra hasta el final.",
+                        "tomorrow": "Siguiente: la historia sigue después de esta hora: {{time}} (en tu hora local).",
+                        "dusk": "Siguiente: la historia sigue al atardecer. Vuelve a la Plaza Pokémon después de esta hora: {{time}} (en tu hora local).",
                         "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra.",
                         "post-office": "Siguiente: una escena te espera en la Oficina de Correos Pelipper, en el Recinto del Gremio."
                     },
@@ -8651,6 +8654,8 @@
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
                 "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
                 "shellTrap": "Hasta su próximo turno, un golpe físico de un rival adyacente activa su Trampa Coraza contra todos los rivales a su alrededor.",
+                "vitalThrow": "Un rival adyacente que lo golpee con un ataque físico sale lanzado contra otro rival.",
+                "enraged": "Cada vez que recibe daño, su Ataque sube un nivel.",
                 "throatChop": "No puede usar movimientos de sonido.",
                 "wideOpen": "Hasta su próximo turno, todos los movimientos contra él aciertan y causan x{{scalar}} de daño.",
                 "grounded": "Retenido en el suelo: los movimientos de tipo Tierra lo alcanzan.",
@@ -16954,7 +16959,8 @@
             },
             "nudge": {
                 "festival": "Vuelven a colgar farolillos de papel en el Embarcadero. Ogerpon ha preguntado tres veces si a los invitados les dan uno.",
-                "walk": "El Barranco, mañana."
+                "walk": "El Barranco, mañana. Vuelve a la plaza después de esta hora: {{time}} (en tu hora local).",
+                "walk-open": "Hoy, el Barranco. Ve a la plaza: {{partner}} ya quiere echar a andar."
             },
             "ogerpon": {
                 "first": {
@@ -20514,6 +20520,9 @@
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
                 "flung": "¡{{name}} lanzó a {{target}} contra {{other}}!",
+                "stole-item": "¡{{name}} le quitó {{item}} a {{target}}!",
+                "knocked-item": "¡A {{name}} se le cayó {{item}} al suelo por el golpe!",
+                "ate-item": "¡{{name}} le quitó {{item}} a {{target}} y se lo comió!",
                 "attack-maxed": "¡{{stat}} de {{name}} subió al máximo!",
                 "belly-drum": "¡{{name}} tamborileó hasta dejar su barriga en 1!",
                 "blown-away": "¡{{name}} salió volando!",
@@ -20923,6 +20932,15 @@
                     "expired": "La Trampa Coraza de {{name}} no llegó a activarse.",
                     "sprung": "¡La Trampa Coraza de {{name}} se activó!"
                 },
+                "vitalThrow": {
+                    "applied": "¡{{name}} está listo para lanzar a su atacante!",
+                    "expired": "El Tiro Vital de {{name}} se desvaneció.",
+                    "thrown": "¡{{source}} lanzó lejos a {{name}}!"
+                },
+                "enraged": {
+                    "applied": "¡{{name}} hierve de furia!",
+                    "expired": "La furia de {{name}} se calmó."
+                },
                 "throatChop": {
                     "applied": "¡{{name}} no puede usar movimientos de sonido!",
                     "expired": "{{name}} vuelve a tener la garganta libre."
@@ -21058,7 +21076,7 @@
                 "joined": "Te uniste a la expedición en el piso B{{floor}}.",
                 "bazaar-lede": "Lámparas, puestos y cinco tenderos que llevan aquí un buen rato…",
                 "quiet-room": "Una sala tranquila, sin nadie más dentro…",
-                "shiny-nearby": "✨ Algo brilla en este piso…",
+                "shiny-nearby": "Oyes el tintineo de un Pokémon variocolor en algún lugar de este piso.",
                 "shiny-sighted": "✨ ¡Apareció un {{name}} variocolor!",
                 "shop-here": "¡Hay una tienda Kecleon en este piso!",
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
@@ -21765,6 +21783,8 @@
                 "slip": "Caminaguas",
                 "charged": "Cargado",
                 "shellTrap": "Trampa Coraza",
+                "vitalThrow": "Tiro Vital",
+                "enraged": "Enfurecido",
                 "throatChop": "Golpe Mordaza",
                 "wideOpen": "Desprotegido",
                 "grounded": "Derribado",

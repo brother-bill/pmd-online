@@ -35,6 +35,17 @@ export interface MoveHitCount {
      * 83 §4.4). Absent for a flat move.
      */
     readonly rising?: true;
+    /**
+     * Each strike's damage factor, first strike first, for a move whose
+     * strikes grow by a table of their own (Rollout and Ice Ball). Absent
+     * for a flat move and for a `rising` one.
+     */
+    readonly factors?: readonly number[];
+    /**
+     * The use ends at the first strike that deals nothing (Rollout, Ice
+     * Ball). Every other multi-hit move strikes on after a miss (doc 16).
+     */
+    readonly untilMiss?: true;
 }
 
 /**
@@ -128,6 +139,15 @@ export type StageRider =
     | { readonly kind: 'knockout-boost'; readonly selfBoosts: StageSteps };
 
 /**
+ * What a move does with the item its target holds (`move-rules/held-item.ts`):
+ *
+ * - `steal`: a hit moves it into the user's empty hands (Thief, Covet).
+ * - `knock`: a hit knocks it onto the floor (Knock Off).
+ * - `eat`: a hit takes a helpful food and the user eats it (Bug Bite, Pluck).
+ */
+export type MoveHeldItemEffect = 'steal' | 'knock' | 'eat';
+
+/**
  * An Explorers of Sky explosion (`TryExplosion`): every body within
  * `radius` tiles of the user AND the user itself take the blast. A team
  * member loses half its current HP (at least 1), anyone else `foeDamage`,
@@ -200,6 +220,10 @@ export interface MoveMechanicsOverride {
     readonly selfStatus?: StatusType | null;
     readonly guard?: MoveGuard | null;
     readonly breaksScreens?: boolean;
+    readonly breaksGuard?: boolean;
+    /** The holds a landed hit takes off its own user (`resolveFreesUser`), `null` for none. */
+    readonly freesUser?: readonly StatusType[] | null;
+    readonly heldItem?: MoveHeldItemEffect | null;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
     /** The state a landed hit lays on a target that already moved this turn (`resolveMovedTargetStatus`), `null` for none. */

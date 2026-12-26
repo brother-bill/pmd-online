@@ -1329,11 +1329,12 @@ export const DungeonTurnStore = signalStore(
          * Never a client's box, which a teammate could pick up and keep. The
          * Egg can fall (owner, doc 91 §2.4).
          */
-        dropRandomItem(): string | null {
+        dropRandomItem(canDrop: (itemKey: string) => boolean = () => true): string | null {
             const droppable = store
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
-                .filter(e => !e.slot.sticky && !isHeldForClient(e.slot.itemKey, store.inventory(), store.clientBoxes()));
+                .filter(e => !e.slot.sticky && !isHeldForClient(e.slot.itemKey, store.inventory(), store.clientBoxes()))
+                .filter(e => canDrop(e.slot.itemKey));
             if (droppable.length === 0) return null;
             const { slot: dropped, index: idx } = droppable[randInt(droppable.length)];
             patchState(store, s => {

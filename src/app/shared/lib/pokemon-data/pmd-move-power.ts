@@ -14,6 +14,7 @@ export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
     | 'raised-user' | 'hits-taken' | 'user-type' | 'pp'
+    | 'statused-user' | 'sleeping-target' | 'sleepers-only' | 'paralyzed-target'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -412,6 +413,20 @@ export function resolveMovePower(
             scalar = lowered ? config.loweredUserScalar : 1;
             break;
         }
+        case 'statused-user':
+            scalar = context.attackerFacadeStatus ? config.facadeScalar : 1;
+            break;
+        case 'sleeping-target':
+            scalar = context.defenderAsleep ? config.wakeUpSlapScalar : 1;
+            break;
+        case 'paralyzed-target':
+            scalar = context.defenderParalyzed ? config.smellingSaltsScalar : 1;
+            break;
+        case 'sleepers-only':
+            // Dream Eater at its own power. The resolver turns it away from
+            // a target that is awake (`needsSleepingTarget`), and the calc,
+            // which never hears of a dungeon sleep, dealt 0 without a rule.
+            break;
         case 'pp':
             scalar = tier(required(context.movePpFraction, move.name, 'movePpFraction'), config.ppScalars);
             break;
