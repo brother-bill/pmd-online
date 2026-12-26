@@ -5,6 +5,8 @@ import {
     carry,
     familyOf,
     freshId,
+    inPlaceOf,
+    isFlat,
     normalTurn,
     pieceLabel,
     putAway,
@@ -13,7 +15,7 @@ import {
     type DecorState,
 } from './pack-room-decor';
 import type { PackPieces } from './pack-room-pieces';
-import { isLedge, cellOf, type PackHit, type PackSet } from './pack-room-set';
+import { isLedge, type PackHit, type PackSet } from './pack-room-set';
 
 /** Lower than this a piece with nothing under it is on the floor, or on a step of it. */
 const STEPPED = 0.35;
@@ -22,8 +24,8 @@ const SETTLES = 0.45;
 /** One press of a nudge, a turn and a raise, meters and degrees: ordinary, and fine. */
 const STEP = { move: 0.1, turn: 15, raise: 0.05, handle: { turn: 5 } } as const;
 const FINE = { move: 0.01, turn: 1, raise: 0.01 } as const;
-/** How much of a piece may be inside others: arms, leaves and cloth touch. */
-const INSIDE = 0.15;
+/** How much of a piece's foot may be on ground the house or a garden bed takes. */
+const ON_TAKEN = 0.15;
 /** Of nine points across a piece's underside, this many rest on something, give or take a cushion. */
 const HELD_UP = 4;
 const SPREAD = 0.7;
@@ -36,7 +38,7 @@ const CATCH = 0.12;
 const CEILING = 3.4;
 /** Brought back this close to where the room had it, meters, a piece slid by its handles goes back exactly there. */
 const HOME = 0.04;
-/** And this close, it may be as far inside its neighbors as it was there. */
+/** And this close, it may stand on as little as it did there. */
 const NEAR_HOME = 0.2;
 /** How far one press of raise or lower looks past what is in the way, meters. */
 const HOP = 1.2;
@@ -66,9 +68,6 @@ interface Lift {
     readonly cells: readonly THREE.Vector3[];
     /** Points all over the piece itself, likewise: how far it goes. */
     readonly points: readonly THREE.Vector3[];
-    readonly filled: ReadonlySet<number>;
-    /** How much of it was inside others where the pack stood it: never asked to do better. */
-    readonly crowded: number;
 }
 
 /** Where on a piece it is held, from the middle of its underside: that point stays under the pointer. */
@@ -242,7 +241,8 @@ export class PackRoomEditor {
             // Let go of in the air, it comes down onto whatever is under it.
             this.falling = false;
             const under = this.host.set().under(lifted.x, lifted.y + CATCH, lifted.z);
-            this.move({ ...lifted, y: under?.point.y ?? 0 }, this.hostOf(under));
+            const { y, on } = this.footing(lifted, under);
+            this.move({ ...lifted, y }, on);
         }
         const good = this.good.find(({ id }) => id === this.lift!.id);
         if (!this.fits && good) this.move(good, good.on);
@@ -287,7 +287,8 @@ export class PackRoomEditor {
         const under = set.under(x, y + (by.y ? CATCH : 0.3), z);
         const top = under?.point.y ?? 0;
         if (!by.y || y - top < CATCH) {
-            this.move({ x, y: top, z, turn }, this.hostOf(under));
+            const { y: foot, on } = this.footing({ x, z, turn }, under);
+            this.move({ x, y: foot, z, turn }, on);
             return;
         }
         this.falling = true;
@@ -490,7 +491,8 @@ export class PackRoomEditor {
         if (ways.mount !== 'stand' || y) this.move(to, piece.on);
         else {
             const under = this.host.set().under(to.x, piece.y + 0.3, to.z);
-            this.move({ ...to, y: under?.point.y ?? 0 }, this.hostOf(under));
+            const { y: top, on } = this.footing(to, under);
+            this.move({ ...to, y: top }, on);
         }
         this.stepped(piece);
     }
@@ -546,7 +548,9 @@ export class PackRoomEditor {
             const at = level(held, 0, set);
             if (at) this.move({ ...piece, ...at, y: 0 }, null);
         } else if (hit.normal.y > 0.7) {
-            this.move({ ...piece, x: hit.point.x, y: hit.point.y, z: hit.point.z }, this.hostOf(hit));
+            const to = { ...piece, x: hit.point.x, z: hit.point.z };
+            const { y, on } = this.footing(to, hit);
+            this.move({ ...to, y }, on);
         } else {
             this.beside(piece, hit, ways.faces);
         }
@@ -595,7 +599,8 @@ export class PackRoomEditor {
         const x = hit.point.x + out.x * reach;
         const z = hit.point.z + out.z * reach;
         const under = this.host.set().under(x, Math.max(0.3, hit.point.y), z);
-        this.move({ x, z, y: under?.point.y ?? 0, turn }, this.hostOf(under));
+        const { y, on } = this.footing({ x, z, turn }, under);
+        this.move({ x, z, y, turn }, on);
     }
 
     /** A wall turns a piece's back to itself once; turned by hand after that, it stays so. */
@@ -609,7 +614,7 @@ export class PackRoomEditor {
     /** What a piece put down there stands on. A carpet is the floor: moving it leaves the chairs. */
     private hostOf(hit: PackHit | null): string | null {
         const host = hit && this.pieces.find(({ id }) => id === hit.id);
-        return host && !/carpet|_mat(_|$)|rug/i.test(host.name) ? host.id : null;
+        return host && !isFlat(host.name) ? host.id : null;
     }
 
     private held(): DecorPiece | null {
@@ -641,8 +646,7 @@ export class PackRoomEditor {
         const back = new THREE.Matrix4().makeRotationY(-THREE.MathUtils.degToRad(piece.turn)).multiply(new THREE.Matrix4().makeTranslation(-piece.x, -piece.y, -piece.z));
         const cells = [...own, ...rest].map(cell => cell.applyMatrix4(back));
         const group = set.lift(family);
-        this.lift = { id: piece.id, family, group, from: piece, before: this.pieces, cells, points: set.pointsOf(piece.id).map(point => point.applyMatrix4(back)), filled: set.filledByOthers(), crowded: 0 };
-        this.lift = { ...this.lift, crowded: this.crowding(piece) };
+        this.lift = { id: piece.id, family, group, from: piece, before: this.pieces, cells, points: set.pointsOf(piece.id).map(point => point.applyMatrix4(back)) };
         this.grabbed = null;
         this.falling = false;
         this.over.clear();
@@ -673,10 +677,30 @@ export class PackRoomEditor {
         // What hangs, or is on the floor, needs nothing under it.
         const stands = !this.falling && (on !== null || (pose.y > STEPPED && this.host.pieces().ways(this.held()!).mount === 'stand'));
         const home = this.homeAt(pose, NEAR_HOME);
-        const crowded = Math.max(lift.crowded, home ? this.crowding(home) : 0);
-        this.fits = this.loose || !this.onTaken(pose) && this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
+        this.fits = this.loose || !this.onTaken(pose) && !this.inAnothersPlace(pose) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
         if (this.fits && !this.falling) this.good = this.pieces;
         this.tell();
+    }
+
+    /** Two pieces in one place, unless the room itself had them so. */
+    private inAnothersPlace(pose: DecorPose): boolean {
+        const { family } = this.lift!;
+        return !this.homeAt(pose, HOME) && inPlaceOf({ ...this.held()!, ...pose }, this.pieces.filter(({ id }) => !family.has(id)));
+    }
+
+    /**
+     * What a piece stands on there: what is under it, or, where that is too
+     * small to hold it up, the next thing down. So it stands over a cup on
+     * the table, and in a bush, not on it.
+     */
+    private footing({ x, z, turn }: Omit<DecorPose, 'y'>, under: PackHit | null): { readonly y: number; readonly on: string | null } {
+        let at = under;
+        for (let i = 0; at && at.point.y > STEPPED && i < 12; i++) {
+            const pose = { x, y: at.point.y, z, turn };
+            if (this.isHeldUp(pose) || this.homeAt(pose, NEAR_HOME)?.y === pose.y) break;
+            at = this.host.set().under(x, at.point.y - 0.02, z);
+        }
+        return { y: at?.point.y ?? 0, on: this.hostOf(at) };
     }
 
     /** Where the room had the piece in hand (the pack's own place, or the one last saved), if this pose is within reach of it. */
@@ -723,24 +747,6 @@ export class PackRoomEditor {
         return high;
     }
 
-    /** How much of what is in hand would be inside other pieces, a little drawn in so that touching is not. */
-    private crowding(pose: DecorPose): number {
-        const { lift } = this;
-        if (!lift?.cells.length) return 0;
-        const at = new THREE.Vector3();
-        const matrix = poseMatrix(pose);
-        let [asked, inside] = [0, 0];
-        for (const cell of lift.cells) {
-            if (cell.y < 0.1) continue;
-            const far = Math.hypot(cell.x, cell.z);
-            const drawn = far > 0.08 ? (far - 0.08) / far : 0;
-            at.set(cell.x * drawn, cell.y, cell.z * drawn).applyMatrix4(matrix);
-            asked++;
-            if (lift.filled.has(cellOf(at.x, at.y, at.z))) inside++;
-        }
-        return asked ? inside / asked : 0;
-    }
-
     /** Whether its foot is on ground something else has; its branches may hang over that. */
     private onTaken(pose: DecorPose): boolean {
         const at = new THREE.Vector3();
@@ -751,7 +757,7 @@ export class PackRoomEditor {
             asked++;
             if (this.host.set().isTaken(at.x, at.z)) taken++;
         }
-        return taken > asked * INSIDE;
+        return taken > asked * ON_TAKEN;
     }
 
     /** Build the room round what was moved. */

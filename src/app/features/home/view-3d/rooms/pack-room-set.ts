@@ -789,13 +789,6 @@ export class PackSet implements Home3dDressing {
         return [...ids].flatMap(id => [...(this.filled.get(id) ?? [])].map(cellMiddle));
     }
 
-    /** What every piece not in hand fills, for `isFilled`. The room itself is left out: a picture lies flat on its wall. */
-    filledByOthers(): ReadonlySet<number> {
-        const all = new Set<number>();
-        for (const [id, cells] of this.filled) if (id && !this.lifted.has(id)) for (const cell of cells) all.add(cell);
-        return all;
-    }
-
     /** Ring an arranged piece whole. */
     shapeOf(id: string): THREE.Object3D | null {
         const solid = this.solids.find(each => each.id === id && !each.moves) ?? this.solids.find(each => each.id === id);

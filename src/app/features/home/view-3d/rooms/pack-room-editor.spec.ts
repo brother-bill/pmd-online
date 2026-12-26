@@ -166,15 +166,17 @@ describe('decorating a room', () => {
     });
 
     it('drops a dragged piece at the last place it fitted', () => {
-        const { editor, ray, settle, id, state } = start();
+        const { editor, ray, settle, id, state, set } = start();
         const at = (name: string): DecorPiece => editor.arranged.find(piece => piece.name === name)!;
         const from = ray(0, 0.5, 2.5);
+        // Ground the house takes.
+        vi.spyOn(set(), 'isTaken').mockImplementation((_x, z) => z < 1.8);
         editor.choose(id('R1_Box_1'));
         editor.grab(from);
         editor.place(ray(0.5, 0.5, 2.5));
         const good = at('R1_Box_1');
         expect(state().fits).toBe(true);
-        editor.place(ray(0.3, 0.5, 0.45));
+        editor.place(ray(0.8, 0.5, 1.4));
         expect(state().fits).toBe(false);
         editor.drop();
         settle();
@@ -275,17 +277,36 @@ describe('decorating a room', () => {
         expect(at('R1_Cup_1').x).toBeCloseTo(before + 0.1);
     });
 
-    it('will not balance a box on a cup, nor push one piece into another', () => {
-        const { editor, ray, at, id, state, pack } = start();
+    it('lets pieces overlap, and refuses only another one\'s very place', () => {
+        const { editor, ray, id, state, settle } = start();
+        const at = (name: string): DecorPiece => editor.arranged.find(piece => piece.name === name)!;
         editor.take(id('R1_Box_1'));
-        const cup = at('R1_Cup_1');
-        editor.place(ray(cup.x, 0.85, cup.z));
-        expect(state().fits).toBe(false);
+        // Half in the table's side.
         editor.place(ray(0.3, 0, 0.45));
+        expect(state().fits).toBe(true);
+        expect(at('R1_Box_1').y).toBeLessThan(0.1);
+        // Over the cup: a box does not balance on it, but stands on the table with it.
+        const cup = at('R1_Cup_1');
+        editor.place(ray(cup.x - 0.05, 0.85, cup.z + 0.02));
+        expect(state().fits).toBe(true);
+        expect(at('R1_Box_1')).toMatchObject({ on: id('R1_Table_1') });
+        expect(at('R1_Box_1').y).toBeCloseTo(0.7);
+        expect(editor.putDown()).toBe(true);
+        settle();
+
+        // A second box goes beside the first, or into it, but not where it is.
+        const first = at('R1_Box_1');
+        editor.add(1, 'R1_Box_1', { x: 1.2, z: 1 });
+        const second = (): DecorPiece => editor.arranged.find(({ id: its }) => its === 'R1_Box_1+1')!;
+        editor.putDown();
+        editor.hold();
+        const to = (x: number, z: number): void => editor.slide({ x: x - start0.x, y: first.y - start0.y, z: z - start0.z, turn: 0 });
+        const start0 = second();
+        to(first.x, first.z);
+        expect(second().y).toBeCloseTo(first.y);
         expect(state().fits).toBe(false);
-        expect(editor.putDown()).toBe(false);
-        editor.cancel();
-        expect(at('R1_Box_1')).toEqual(pack.first.find(({ name }) => name === 'R1_Box_1'));
+        to(first.x + 0.15, first.z);
+        expect(state().fits).toBe(true);
     });
 
     it('hangs a picture on the other wall, turned to look into the room', () => {

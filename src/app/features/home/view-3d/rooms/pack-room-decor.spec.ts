@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carry, familyOf, freshId, isShell, nextIn, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
+import { carry, familyOf, freshId, inPlaceOf, isShell, nextIn, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
 
 const piece = (id: string, x: number, y: number, z: number, on: string | null = null): DecorPiece => ({ id, file: 1, name: `R1_${id}`, x, y, z, turn: 0, on });
 /** A cup on a tray on a table, and a chair by itself. */
@@ -84,5 +84,25 @@ describe('furniture coming into a room that is already walked in', () => {
 
     it('leaves only a piece whose file never came behind, once nothing more is to come', () => {
         expect(ids(nextIn(ROOM, new Set(['chair']), pack('chair', 'tray', 'cup'), true))).toEqual(['tray', 'cup']);
+    });
+});
+
+describe('two pieces in one place', () => {
+    const piece = (id: string, name: string, x: number, y = 0): DecorPiece => ({ id, file: 1, name, x, y, z: 0, turn: 0, on: null });
+
+    it('is only the very same place; anything else overlaps', () => {
+        const sign = piece('a', 'R1_Sign_1', 1);
+        expect(inPlaceOf(sign, [sign])).toBe(false);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1)])).toBe(true);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1.05)])).toBe(false);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1, 0.5)])).toBe(false);
+        // Two of one model keep further off, however they are turned.
+        expect(inPlaceOf(sign, [{ ...piece('b', 'R1_Sign_1', 1.05), turn: 90 }])).toBe(true);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Sign_1', 1.1)])).toBe(false);
+    });
+
+    it('leaves the middle of a carpet to what stands on it', () => {
+        expect(inPlaceOf(piece('a', 'R1_Table_1', 1), [piece('b', 'R1_Carpet_1', 1)])).toBe(false);
+        expect(inPlaceOf(piece('a', 'R1_Carpet_2', 1), [piece('b', 'R1_Carpet_1', 1)])).toBe(true);
     });
 });
