@@ -23623,7 +23623,7 @@
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
             "fine": "Fine steps",
-            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",
@@ -23671,13 +23671,16 @@
             "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
             "title": "Sudowoodo Wares",
             "next": "Next piece",
-            "keys": "Click the floor to walk, or a piece to pick it up and turn it. Hold Shift to run. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
+            "keys": "Click the floor to walk, or a piece to pick it up and turn it. Hold Shift to run. Arrows or WASD walk, your interact key talks or uses what is in front, N or Enter goes to the next piece, comma and period turn it, Z and X turn the view, - and + zoom.",
             "details": "The chosen piece",
-            "shelves": "What to browse",
             "shelf": {
-                "today": "Today's shop",
+                "today": "Today's furniture",
                 "rooms": "Showrooms",
-                "tracked": "Tracked"
+                "tracked": "Tracked",
+                "emotes": "Emotes",
+                "outfits": "Outfits",
+                "seeds": "Seeds",
+                "more": "Craft and sell"
             },
             "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",
@@ -23697,7 +23700,6 @@
                 "crafted": "This item needs to be crafted. Sudowoodo does not sell it."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
-            "talk": "Emotes, outfits and seeds",
             "buy": "Buy",
             "looks": "Walls and floors",
             "looksInfo": "Tried on the room you are in, until you leave this floor.",
@@ -23720,11 +23722,21 @@
             "prize": "Prize",
             "crafted": "Must be crafted",
             "back": "Back to the shop",
-            "putBack": "Put it back",
             "desk": {
-                "keeper": "Sudowoodo: today's shop",
+                "keeper": "Sudowoodo: today's furniture",
                 "helper": "Bonsly: showrooms"
-            }
+            },
+            "row": "The shop",
+            "exit": "Exit",
+            "shut": "Close the list",
+            "retry": "Try again",
+            "broken": "{{name}} did not load.",
+            "counterComing": "Loading…",
+            "counterFailed": "This did not load.",
+            "goIn": "Go in",
+            "ready": "The shop is ready.",
+            "plainInfo": "You can buy from this list meanwhile.",
+            "buyNamed": "Buy {{name}} for {{price}}"
         },
         "panel": {
             "label": "The side panel",
@@ -23879,7 +23891,7 @@
                 "rise": "Get up",
                 "seated": "Get up",
                 "face": "Look the other way",
-                "talk": "Talk to Sudowoodo"
+                "talk": "Talk"
             },
             "noUse": "Nothing to use here"
         },
@@ -24016,7 +24028,7 @@
             "unread": "Your home could not be read from the save. Leave and come in again.",
             "decorate": "Decorate",
             "finish": "Done decorating",
-            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter uses what is in front, Q and E turn the view, plus and minus zoom. F opens the editor."
+            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor."
         },
         "sets": {
             "title": "Furniture sets",
@@ -24040,7 +24052,7 @@
         },
         "visit": {
             "title": "{{team}}'s home",
-            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom."
         },
         "titlePlace": "Decorating: {{name}}. Choose another place",
         "discard": {
@@ -24059,7 +24071,8 @@
                 "yard": "You also got {{amount}} Play Yard tickets.",
                 "fishing": "You also got {{amount}} pond tickets."
             }
-        }
+        },
+        "tapTo": "Tap: {{act}}"
     },
     "site_home": {
         "title": "PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game",

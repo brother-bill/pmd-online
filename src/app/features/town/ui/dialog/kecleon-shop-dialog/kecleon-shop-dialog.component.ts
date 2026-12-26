@@ -131,6 +131,7 @@ import { WornPreviewComponent } from '../../worn-preview/worn-preview.component'
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
+import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
@@ -502,6 +503,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '[class.beside]': 'beside' },
     imports: [LibToolTipDirective,
         OnlineUnavailableComponent,
         LibGameButtonDirective,
@@ -524,7 +526,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" size="full" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -557,6 +559,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 #strip="pmdTabStrip"
                 class="tabs"
                 [class.shelves]="kind === 'wares'"
+                [class.single]="beside && tabs().length < 2"
                 pmdDialogHeader
                 [overflow]="kind === 'wares' && phone() ? 'scroll' : 'wrap'"
                 [tabs]="tabs()"
@@ -617,6 +620,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      (owner playtest 2026-11-13). Pressing a cell moves focus
                      onto its button; Escape or B comes back (back). -->
                 <app-pmd-item-shelf
+                    [under]="beside"
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
                     [preview]="selectedHasStage()"
@@ -634,6 +638,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="rows()"
                     [appPmdItemTileFit]="rows().length"
+                    [appPmdItemTileMinWidth]="beside ? TILE_BESIDE : TILE_MIN"
+                    [appPmdItemTileHeight]="tileHeight"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailPreview]="false"
                     [hoverDetailDisabled]="terrainPickerOpen()"
@@ -812,6 +818,27 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
+            }
+
+            /* In a panel (ShopDialogData.beside): no window, only what is in it. */
+            :host(.beside) {
+                display: flex;
+                flex: 1 1 auto;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            :host(.beside) .money {
+                flex: 1 1 auto;
+            }
+
+            :host(.beside) .tabs {
+                flex: 1 0 100%;
+            }
+
+            :host(.beside) .title,
+            :host(.beside) .tabs.single {
+                display: none;
             }
 
             /* Grid mode is size="full" — a counter is a workspace, and the
@@ -1196,6 +1223,12 @@ export class KecleonShopDialogComponent {
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
     protected readonly title = this.t(TITLE_KEYS[this.kind]);
 
+    /** Its shelves are in a panel of the walk-in shop. */
+    protected readonly beside = !!this.data?.beside;
+    protected readonly TILE_MIN = ITEM_TILE_MIN_WIDTH;
+    protected readonly TILE_BESIDE = 106;
+    protected readonly tileHeight = this.beside ? ITEM_TILE_SHORT_HEIGHT : ITEM_TILE_HEIGHT;
+
     /**
      * The furniture is the art packs', sold in the shop the player walks
      * round: this counter keeps what is no furniture, and the old pieces are
@@ -1215,7 +1248,7 @@ export class KecleonShopDialogComponent {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].map(({ key }) => ({
+            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
                   key,
                   label: this.t(TAB_LABEL_KEYS[key]),
               }))
@@ -1237,13 +1270,24 @@ export class KecleonShopDialogComponent {
                   { key: 'emotes', label: this.t(TAB_LABEL_KEYS.emotes) },
                   { key: 'sell', label: this.t(TAB_LABEL_KEYS.sell) },
                   { key: 'buyback', label: this.t(TAB_LABEL_KEYS.buyback) },
-              ]
+              ].filter((entry): entry is { key: ShopTab; label: string } => this.closedShows(entry.key as ShopTab))
             : this.openTabs,
     );
 
+    /** Whether a shelf is one of those this counter was opened for; all of them are, but in a panel. */
+    private shows(key: ShopTab): boolean {
+        const { beside } = this.data ?? {};
+        return !beside || (beside as readonly ShopTab[]).includes(key);
+    }
+
+    /** At a closed stall: "closed" stands for the shelves that need its stock, where one of those was asked for. */
+    private closedShows(key: ShopTab): boolean {
+        return key === 'closed' ? !this.beside || this.openTabs.some(({ key: open }) => open !== 'emotes' && open !== 'sell' && open !== 'buyback') : this.shows(key);
+    }
+
     /** Just the keys, for the loop that rebuilds the pane (see the template). */
     protected readonly tabKeys = computed<readonly ShopTab[]>(() => this.tabs().map(entry => entry.key));
-    protected readonly tab = signal<ShopTab>((this.openTabs.find(({ key }) => key === this.data?.tab) ?? this.openTabs[0]).key);
+    protected readonly tab = signal<ShopTab>(this.openTabs[0].key);
     /** Try again is asking api-time; a second press joins it. */
     protected readonly retrying = signal(false);
     /** Sudowoodo's face for the closed stall; null until (or unless) the CDN answers. */

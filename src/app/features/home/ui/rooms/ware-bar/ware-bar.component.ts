@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { piecePicture } from '../../../view-3d/rooms/pack-yard';
+import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { RoomIconComponent } from '../room-icon/room-icon.component';
 
 /** What the bar has to say of the chosen thing. */
@@ -28,7 +29,7 @@ export interface ChosenWare {
     selector: 'app-ware-bar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, RoomIconComponent],
+    imports: [HudIconComponent, LibGameButtonDirective, RoomIconComponent],
     template: `
         <section class="bar" [class.card]="card()" [attr.aria-label]="t('packRooms.wares.details')" data-testid="wares-card">
             <span class="picture">
@@ -44,6 +45,12 @@ export interface ChosenWare {
                     <span class="line">{{ hint() }}</span>
                 }
             </div>
+            <div class="corner">
+                <ng-content select="[wareActs]" />
+                @if (card()) {
+                    <button type="button" libGameBtn variant="ghost" class="close" data-testid="wares-close" [attr.aria-label]="t('packRooms.menu.close')" (click)="left.emit()"><app-hud-icon name="close" /></button>
+                }
+            </div>
             <div class="facts money">
                 <span class="line" role="status" data-testid="wares-state" [class.sale]="ware()?.onSale && !failed()" [class.failed]="failed()">{{ notice() || (ware()?.state ?? '') }}</span>
                 <span class="line" data-testid="wares-money">{{ purse() }}</span>
@@ -52,9 +59,6 @@ export interface ChosenWare {
                 <button type="button" libGameBtn class="buy" data-testid="wares-buy" [attr.aria-disabled]="!canBuy() || null" (click)="canBuy() && bought.emit()"><app-room-icon name="buy" />{{ t('packRooms.wares.buy') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="piece-track" [attr.aria-pressed]="tracking()" [attr.aria-disabled]="!piece() || null" (click)="track()"><app-room-icon name="track" />{{ t('packRooms.wares.track') }}</button>
                 <button type="button" libGameBtn variant="secondary" data-testid="wares-alike" [attr.aria-disabled]="!piece() || null" (click)="piece() && alike.emit()">{{ t('packRooms.wares.alike') }}</button>
-                @if (card()) {
-                    <button type="button" libGameBtn variant="secondary" data-testid="wares-put-back" (click)="left.emit()">{{ t('packRooms.wares.putBack') }}</button>
-                }
             </div>
         </section>
     `,
@@ -74,6 +78,9 @@ export interface ChosenWare {
             .sale { color: var(--pmd-ok); }
             .failed { color: var(--pmd-warn); }
             .does { flex: none; display: flex; gap: 5px; --room-icon-size: 15px; --lib-game-btn-padding: 5px 10px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-gap: 5px; --lib-game-btn-display: inline-flex; }
+            .corner { flex: none; align-self: flex-start; display: flex; gap: 3px; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 3px; --lib-game-btn-min-height: var(--ui-target-min); }
+            .corner:empty { display: none; }
+            .close { min-width: var(--ui-target-min); }
             .does button { font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .buy { min-width: 84px; justify-content: center; }
             /* Over the picture while the buyer walks round: narrow, and dark enough to be read on any room. */

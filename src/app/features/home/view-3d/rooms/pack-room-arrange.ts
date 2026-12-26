@@ -96,6 +96,8 @@ export interface ArrangeRoom {
     readonly after: { readonly pieces: readonly ArrangedPiece[]; readonly room: FloorRect };
     /** Its windows and doorways: nothing goes over them. */
     readonly openings: readonly Box[];
+    /** A room seen from above has no ceiling: what would hang from it there hangs from nothing, and is left out. */
+    readonly open?: boolean;
 }
 
 /** Where a piece goes across a room of another size: it keeps to the wall it was at, or its share of the way. */
@@ -106,7 +108,7 @@ function across(at: number, half: number, [from, to]: readonly [number, number],
 }
 
 /** Furnish one room after another; and how much of that one found a place, 0 to 1. */
-export function arrangeRoom({ id, room, own, after, openings }: ArrangeRoom): { readonly pieces: DecorPiece[]; readonly share: number } {
+export function arrangeRoom({ id, room, own, after, openings, open = false }: ArrangeRoom): { readonly pieces: DecorPiece[]; readonly share: number } {
     const name = (() => {
         const count = new Map<string, number>();
         return (piece: string): string => {
@@ -144,9 +146,10 @@ export function arrangeRoom({ id, room, own, after, openings }: ArrangeRoom): { 
         // Along its own wall, and as near to it as it was, or all round where it stands free.
         const back = root.faces % 180 === 0;
         const along = root.mount === 'wall' || (root.mount === 'stand' && root.standoff - (back ? d : w) / 2 < 0.15);
-        const x = along && !back ? room.minX + root.standoff : across(root.x, w / 2, [after.room.minX, after.room.maxX], [room.minX, room.maxX]);
-        const z = along && back ? room.minZ + root.standoff : across(root.z, d / 2, [after.room.minZ, after.room.maxZ], [room.minZ, room.maxZ]);
-        if (root.mount === 'free' && root.y + root.size[1] < CEILING) continue;
+        const off = root.standoff - (root.mount === 'wall' ? gapOf(root, rest, back) : 0);
+        const x = along && !back ? room.minX + off : across(root.x, w / 2, [after.room.minX, after.room.maxX], [room.minX, room.maxX]);
+        const z = along && back ? room.minZ + off : across(root.z, d / 2, [after.room.minZ, after.room.maxZ], [room.minZ, room.maxZ]);
+        if (root.mount === 'free' && (open || root.y + root.size[1] < CEILING)) continue;
         const flat = root.mount === 'stand' && root.size[1] < FLAT;
         const was = boxOf(root);
         if (w > room.maxX - room.minX + 0.05 || d > room.maxZ - room.minZ + 0.05) continue;
@@ -175,6 +178,13 @@ export function arrangeRoom({ id, room, own, after, openings }: ArrangeRoom): { 
         placed++;
     }
     return { pieces: out, share: offered.length ? placed / offered.length : 0 };
+}
+
+/** The air between a wall and what hangs on it: there was a board or a hook of that room's own between them. */
+function gapOf(root: ArrangedPiece, rest: readonly ArrangedPiece[], back: boolean): number {
+    const wall = (back ? root.z : root.x) - root.standoff;
+    const nearest = Math.min(...[root, ...rest].map(({ x, z, size: [w, , d] }) => (back ? z - d / 2 : x - w / 2)));
+    return Math.max(0, nearest - wall - TOP.gap);
 }
 
 /** The top of a piece that things stand on. */

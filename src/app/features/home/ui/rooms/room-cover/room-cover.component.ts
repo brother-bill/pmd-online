@@ -21,7 +21,9 @@ const SAY_AFTER = 700;
     host: { '[class.up]': 'up()', '[style.transition-duration.ms]': 'fadeMs', '[attr.data-covering]': "up() ? null : ''" },
     template: `
         @if (!up() && late()) {
-            <lib-spinner [diameter]="24" aria-hidden="true" />
+            @if (waiting()) {
+                <lib-spinner [diameter]="24" aria-hidden="true" />
+            }
             <p>{{ text() }}</p>
         }
         <p class="sr-only" role="status">{{ up() ? '' : text() }}</p>
@@ -38,6 +40,9 @@ export class RoomCoverComponent {
     readonly open = input.required<boolean>();
     /** What is being waited for, in words. */
     readonly text = input('');
+
+    /** Something is on its way still: it is not once it failed. */
+    readonly waiting = input(true);
 
     private readonly dropped = signal(false);
     protected readonly late = signal(false);

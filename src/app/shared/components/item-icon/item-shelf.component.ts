@@ -110,6 +110,7 @@ export interface ItemShelfDetail {
     host: {
         class: 'pmd-item-shelf',
         '[class.stacked]': 'stacked()',
+        '[class.under]': 'under()',
     },
     template: `
         <div class="shelf">
@@ -262,6 +263,11 @@ export interface ItemShelfDetail {
                 flex: 0 0 auto;
                 min-height: 128px;
                 max-height: 50%;
+            }
+
+            /* In a panel the shelf is what is short of room. */
+            :host(.stacked.under) .panel {
+                max-height: 40%;
             }
 
             /* Short: name and buttons on one row, the description under
@@ -470,6 +476,8 @@ export class PmdItemShelfComponent {
      * Trade Post, the bag) keeps exactly the markup it had.
      */
     readonly preview = input(false);
+    /** The shelf is in a narrow panel: the pane goes under it, as on a tall screen. */
+    readonly under = input(false);
     /** Escape or B inside the pane: put focus back on the cursor's cell. */
     readonly back = output<void>();
 
@@ -479,10 +487,10 @@ export class PmdItemShelfComponent {
         return facts ? describeExclusiveEffectOnly(facts) : null;
     });
 
+    /** A phone held sideways, or a panel: the pane's compact row. */
+    protected readonly compact = computed(() => this.media.shortScreen() || this.under());
     /** Tall and narrow: the pane goes under the shelf. */
-    protected readonly stacked = this.media.portraitDetail;
-    /** A phone held sideways: the pane's compact row. */
-    protected readonly compact = this.media.shortScreen;
+    protected readonly stacked = computed(() => this.media.portraitDetail() || (this.under() && !this.media.shortScreen()));
 
     /** The pane's name, for its scroll region to read by reference. */
     protected readonly panelLabelId = `item-shelf-panel-${mintId()}`;

@@ -48,6 +48,13 @@ describe('the split between a picture and its panel', () => {
         localStorage.clear();
     });
 
+    it('starts at the share it is given', async () => {
+        const { fixture, root } = await mount();
+        fixture.componentRef.setInput('beside', 0.46);
+        await fixture.whenStable();
+        expect(root.querySelector<HTMLElement>('.split')!.style.getPropertyValue('--panel-beside')).toBe('0.46');
+    });
+
     it('goes by presses alone through wider, all of the list, all of the picture, and back', async () => {
         const { root, line, share, press } = await mount();
         await press();

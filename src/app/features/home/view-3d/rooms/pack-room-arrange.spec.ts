@@ -68,6 +68,17 @@ describe('furnishing a room after another', () => {
         expect(find(both, cup.name)!.y).toBeCloseTo(0.8);
     });
 
+    it('hangs what hung on a board of the other room on the wall itself', () => {
+        const note = piece('R2_Note_1', 1, -2.2, { y: 1.8, mount: 'wall', size: [0.6, 0.6, 0.1], standoff: 0.3 });
+        expect(find(arrange([note], { own: [] }), note.name)!.z).toBeCloseTo(-2.42);
+    });
+
+    it('leaves out what hangs from a ceiling where there is none', () => {
+        const lamp = piece('R2_Lamp_1', 0, 0, { y: 2.4, mount: 'free', size: [0.4, 0.8, 0.4] });
+        expect(arrange([lamp], { own: [] }).share).toBe(1);
+        expect(arrange([lamp], { own: [], open: true }).pieces).toEqual([]);
+    });
+
     it('comes to an end even where two pieces say they hold each other up', () => {
         const ring = [piece('R2_Box_1', 0, 0, { on: 'R2_Box_2' }), piece('R2_Box_2', 0, 0, { on: 'R2_Box_1' })];
         expect(arrange(ring).pieces.length).toBeGreaterThan(0);

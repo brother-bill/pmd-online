@@ -106,6 +106,7 @@ import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction }
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
+import { RoomCurtain } from '../services/room-curtain.service';
 import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
 import type { RoomTap } from '../services/plot-scene-source';
@@ -582,6 +583,7 @@ export class PlotScene extends DistrictScene {
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
+    private readonly curtain = inject(RoomCurtain);
     private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
@@ -4816,11 +4818,17 @@ export class PlotScene extends DistrictScene {
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
+            // Black before anything is fetched: the shop is a room the player walks into (owner 2026-12-26).
+            if (this.livesInPacks()) await this.curtain.drop();
             const shop = this.livesInPacks() ? await this.waresShop() : null;
-            this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+            if (!shop) await this.curtain.lift();
+            const ref = shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } });
+            this.busyUntilClosed(ref);
+            if (shop) void firstValueFrom(ref.closed, { defaultValue: undefined }).then(() => this.curtain.lift());
         } catch (error) {
             // The shop's own files did not come: the walker is let go, to try again.
             this.dialogBusy = false;
+            void this.curtain.lift();
             throw error;
         }
     }

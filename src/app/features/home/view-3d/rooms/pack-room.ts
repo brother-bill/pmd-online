@@ -248,6 +248,8 @@ export interface PackRoomStage extends SharedRoomStage {
     setStock(stock: RoomStock | null): void;
     /** What the finished sets do to the rooms of the home on show. */
     setEffects(effects: readonly RoomEffect[]): void;
+    /** Whether everyone who is here can be seen yet: their pictures come after the room. */
+    peopled(): boolean;
     /** Keep the camera on the Pokémon, close, or on the whole room. */
     setFollow(on: boolean): void;
     turn(direction: -1 | 1): void;
