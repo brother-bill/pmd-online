@@ -13,6 +13,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
@@ -3814,6 +3815,35 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
 
     const arrow = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold, .log-rest')!;
+
+    it('tells the touch deck where the open composer is, on its side on a floor, until it closes', async () => {
+        const BOX = { left: 12, top: 12, right: 832, bottom: 194 };
+        const drawn = vi
+            .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockImplementation(() => new DOMRect(BOX.left, BOX.top, BOX.right - BOX.left, BOX.bottom - BOX.top));
+        try {
+            const { ui, turn } = await sidewaysOnAFloor();
+            const deck = TestBed.inject(TouchDeckYieldService);
+            const compose = (open: boolean) => {
+                ui.chat.panelOpen.set(open);
+                ui.detect();
+            };
+            expect(deck.covers(), 'the resting log keeps clear of the deck by itself').toEqual([]);
+            compose(true);
+            expect(deck.covers()).toEqual([BOX]);
+            turn(UPRIGHT);
+            expect(deck.covers(), 'upright it stands under the shoulder row').toEqual([]);
+            turn(SIDEWAYS);
+            expect(deck.covers()).toEqual([BOX]);
+            compose(false);
+            expect(deck.covers()).toEqual([]);
+            compose(true);
+            ui.fixture.destroy();
+            expect(deck.covers(), 'nothing is left behind').toEqual([]);
+        } finally {
+            drawn.mockRestore();
+        }
+    });
 
     it('puts the log away to one icon on its side, and opens it with nothing round it (owner 2026-12-22)', async () => {
         const { ui } = await sidewaysOnAFloor();
