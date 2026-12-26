@@ -2980,7 +2980,7 @@ export class ChatWidgetComponent {
             if (this.chat.panelOpen() || !this.enterOpensComposer() || domOwnsKey(event)) return;
             event.preventDefault();
             event.stopPropagation();
-            this.openPanel();
+            this.openPanelByKey();
             return;
         }
         if ((CHAT_TOGGLE_KEYS as readonly string[]).includes(event.key.toLowerCase())) {
@@ -2989,8 +2989,29 @@ export class ChatWidgetComponent {
             // A toggle, not an opener: the key that got you in gets you out.
             // `editable` bailed out above, so this never eats a typed letter.
             if (this.chat.panelOpen()) this.closePanel();
-            else this.openPanel();
+            else this.openPanelByKey();
         }
+    }
+
+    /**
+     * Opened by a key that types nothing itself, with a line right behind it:
+     * the field takes focus in this same task, or with the next render where
+     * it is not drawn yet. `focusTalkInput`'s timer alone comes after every
+     * key and frame already queued, which on a slow computer was over a
+     * second of typing: none of it was in the line, and over the pond every
+     * "e" in it was a strike (2026-12-26).
+     */
+    private openPanelByKey(): void {
+        this.openPanel();
+        const focus = (): boolean => {
+            const field = this.talkInput()?.nativeElement;
+            if (!field || !this.chat.panelOpen() || this.keyboardOpen() || this.quickOpen() || this.covered()) return false;
+            // Read-only at rest, until the next render says otherwise.
+            field.readOnly = false;
+            field.focus();
+            return true;
+        };
+        if (!focus()) afterNextRender(() => void focus(), { injector: this.injector });
     }
 
     protected openPanel(withKeyboard = false): void {
