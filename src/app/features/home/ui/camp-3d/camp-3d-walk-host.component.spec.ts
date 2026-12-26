@@ -1,11 +1,13 @@
 import { signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService, type PlotFacts } from '../../services/camp-3d-walk.service';
+import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS, PAD_STICK, type InputAction } from '../../../../shared/config/input-bindings.config';
@@ -39,6 +41,7 @@ async function render() {
         plotFacts: vi.fn((): PlotFacts | null => FACTS),
         setHudFocus: vi.fn(),
     };
+    const editor = { pressDecorate: vi.fn(() => true) };
     // Touch unless a spec says otherwise: there the dock carries no "[F6] On-screen buttons".
     const device = signal<'keyboard' | 'gamepad' | 'touch'>('touch');
     const prefetch = { prefetch: vi.fn(async () => undefined) };
@@ -48,14 +51,15 @@ async function render() {
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: Camp3dWalkService, useValue: walk },
+            { provide: HomeEditorStore, useValue: editor },
             { provide: InputDeviceService, useValue: { boundPrompt, device } },
             {
                 provide: InputBindingsService,
                 useValue: {
                     keysFor: (action: InputAction) => (action === INPUT_ACTIONS.CAMP_HUD_FOCUS ? ['F6'] : ['j']),
-                    buttonsFor: (action: InputAction) => (action === INPUT_ACTIONS.CAMP_HUD_FOCUS ? [PAD_STICK.RIGHT_UP] : []),
+                    buttonsFor: (action: InputAction) => (action === INPUT_ACTIONS.CAMP_HUD_FOCUS ? [PAD_STICK.RIGHT_UP] : action === INPUT_ACTIONS.HOME_EDITOR ? [LibGamepadButton.Y] : []),
                     actionFor: (event: KeyboardEvent, among: readonly InputAction[]) =>
-                        (event.key === 'F6' && among.includes(INPUT_ACTIONS.CAMP_HUD_FOCUS) ? INPUT_ACTIONS.CAMP_HUD_FOCUS : null),
+                        among.find(action => action === ({ F6: INPUT_ACTIONS.CAMP_HUD_FOCUS, f: INPUT_ACTIONS.HOME_EDITOR } as Record<string, InputAction>)[event.key]) ?? null,
                     bindings: signal({}),
                 },
             },
@@ -68,7 +72,7 @@ async function render() {
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, device };
+    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch, device, editor };
 }
 
 /** A camp with a house and a bench in its yard: the two slots worth fetching ahead. */
@@ -283,6 +287,24 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
         expect(press('ArrowRight').defaultPrevented).toBe(false);
     });
 
+    it('Decorate\'s key leaves the mode first, then opens Decorate, which the mode\'s hold on the walk would refuse', async () => {
+        const { fixture, el, walk, editor } = await render();
+        plantRow(el);
+        const before = outside();
+        // Outside the mode the key is the editor's own.
+        expect(press('f').defaultPrevented).toBe(false);
+        expect(editor.pressDecorate).not.toHaveBeenCalled();
+        press('F6');
+        editor.pressDecorate.mockImplementation(() => {
+            expect(fixture.componentInstance.focusHeld()).toBe(false);
+            expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+            return true;
+        });
+        expect(press('f').defaultPrevented).toBe(true);
+        expect(editor.pressDecorate).toHaveBeenCalledOnce();
+        expect(document.activeElement).toBe(before);
+    });
+
     it('B is the claim\'s cancel: it hands focus back too', async () => {
         const { fixture, el } = await render();
         plantRow(el);
@@ -342,13 +364,14 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
             return frames.length;
         });
         let y = 0;
+        let down = -1;
         const stick = () => ({
-            axes: [0, 0, 0, y], buttons: [], connected: true, id: 'pad', index: 0, mapping: 'standard', timestamp: 0,
+            axes: [0, 0, 0, y], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === down, touched: false, value: i === down ? 1 : 0 })), connected: true, id: 'pad', index: 0, mapping: 'standard', timestamp: 0,
         }) as unknown as Gamepad;
         const had = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
         Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [stick()] });
         try {
-            const { fixture, el } = await render();
+            const { fixture, el, editor } = await render();
             const row = plantRow(el);
             const tick = () => frames.splice(0).forEach(frame => frame(0));
             tick();
@@ -366,6 +389,17 @@ describe('Camp3dWalkHostComponent — the row\'s focus mode (ticket 5258)', () =
             y = -1;
             tick();
             expect(fixture.componentInstance.focusHeld()).toBe(false);
+            // The pad's Decorate from inside the mode: out, and Decorate, once.
+            y = 0;
+            tick();
+            y = -1;
+            tick();
+            y = 0;
+            down = LibGamepadButton.Y;
+            tick();
+            tick();
+            expect(fixture.componentInstance.focusHeld()).toBe(false);
+            expect(editor.pressDecorate).toHaveBeenCalledOnce();
         } finally {
             if (had) Object.defineProperty(navigator, 'getGamepads', had);
             else delete (navigator as { getGamepads?: unknown }).getGamepads;

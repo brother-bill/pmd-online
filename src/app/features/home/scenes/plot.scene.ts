@@ -248,6 +248,7 @@ import {
     digTargetCell,
     flowerVerbs,
     gardenRefusalKey,
+    yardRefusalKey,
 } from '../lib/garden-verbs';
 import type { FlowerVerb } from '../lib/garden-verbs';
 import { gardenStatusLine, gardenStatusPlant, gardenWaterPrompt, renderGardenPhrase, renderGardenStatus } from '../lib/garden-status';
@@ -2909,7 +2910,7 @@ export class PlotScene extends DistrictScene {
             const result = await work();
             if (!this.scene.isActive()) return false;
             if (!result.ok) {
-                await this.sayLines([gardenRefusalKey(result.reason)]);
+                await this.sayLines([(this.interiorOpen ? gardenRefusalKey : yardRefusalKey)(result.reason)]);
                 return false;
             }
             this.gardenDay = result.dayKey;

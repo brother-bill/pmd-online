@@ -104,7 +104,7 @@ import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
-import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { campPromptFoot } from '../../lib/camp-hud-focus';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
@@ -416,6 +416,8 @@ export class Camp3dViewComponent implements OnInit {
     readonly lostContext = output<void>();
     /** The camp is built and drawing: its host may offer the one-time 2D hint. */
     readonly ready = output<void>();
+    /** The row's Decorate is about to be pressed: whoever holds the row's focus mode lets go first. */
+    readonly decorating = output<void>();
 
     private readonly walk = inject(Camp3dWalkService);
     private readonly editor = inject(HomeEditorStore);
@@ -786,6 +788,7 @@ export class Camp3dViewComponent implements OnInit {
     /** A camera button: one step of the gesture it stands for; the phone row's Decorate its own. */
     protected pressTool(command: string): void {
         if (command === PANEL_DECORATE) {
+            this.decorating.emit();
             this.editor.pressDecorate();
             return;
         }
@@ -1163,10 +1166,9 @@ export class Camp3dViewComponent implements OnInit {
             // Whole px: a camera easing to rest moves the point by fractions
             // of one for many frames, and each would be a change-detection pass.
             const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
-            const chipX = Math.round(at.x);
-            const chipY = Math.round(promptChipFootY(at.y, head?.y ?? null));
+            const { x, y } = campPromptFoot(at, head, canvas);
             const chip = this.promptChip();
-            if (chip?.text !== prompt.text || chip.x !== chipX || chip.y !== chipY) this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
+            if (chip?.text !== prompt.text || chip.x !== x || chip.y !== y) this.promptChip.set({ text: prompt.text, x, y });
         }
         const chips: ChatChip[] = [];
         for (const line of frame.chat) {

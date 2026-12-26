@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLOWER_VERB_KEYS, GARDEN_REFUSALS, digTargetCell, flowerVerbs, gardenRefusalKey } from './garden-verbs';
+import { FLOWER_VERB_KEYS, GARDEN_REFUSALS, digTargetCell, flowerVerbs, gardenRefusalKey, yardRefusalKey } from './garden-verbs';
 
 /** The flower bed's v2 verbs (doc 31 §2.4): which a flower offers, and what a refusal says. */
 describe('flowerVerbs', () => {
@@ -28,6 +28,14 @@ describe('flowerVerbs', () => {
 
     it('names every verb with a full story literal', () => {
         for (const key of Object.values(FLOWER_VERB_KEYS)) expect(key).toMatch(/^story\.home\.(interact|garden)\.verb\.[a-z]+$/);
+    });
+});
+
+describe('yardRefusalKey', () => {
+    it('speaks of the yard where the house would speak of a room, and is the garden\'s line otherwise', () => {
+        expect(yardRefusalKey('out-of-bounds')).toBe('packRooms.yard.beds.trouble.out-of-bounds');
+        expect(yardRefusalKey('occupied')).toBe(gardenRefusalKey('occupied'));
+        expect(yardRefusalKey('no-shovel')).toBe(gardenRefusalKey('no-shovel'));
     });
 });
 
