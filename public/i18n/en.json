@@ -23622,7 +23622,7 @@
             "holding": "In hand: {{name}}",
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
-            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "keys": "Drag a piece from the list into the view to put it there, or click it to take it in hand. Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",
@@ -23896,6 +23896,10 @@
         "clearSearch": "Clear the search",
         "controls": {
             "keys": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Drag it from the list"
+                },
                 "walk": {
                     "does": "Walk, or move a piece",
                     "press": "Arrows, WASD"
@@ -23938,6 +23942,10 @@
                 }
             },
             "touch": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Hold it in the list, then drag"
+                },
                 "choose": {
                     "does": "Choose a piece",
                     "press": "Tap it, then drag"

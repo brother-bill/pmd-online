@@ -12,6 +12,7 @@ import { piecePicture } from '../../../view-3d/rooms/pack-yard';
 import { waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { LeftOffService } from '../../../services/left-off.service';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
+import type { PieceLift } from '../piece-drag';
 import { roomLabel } from '../room-view/room-view.component';
 
 /** As many pieces as a page holds. */
@@ -35,8 +36,9 @@ const PAGE = 60;
                     [attr.data-piece]="piece.name"
                     [attr.aria-label]="tip(piece)"
                     [attr.aria-pressed]="chosen() === undefined ? null : chosen() === piece.name"
+                    (pointerdown)="lifted.emit({ piece, event: $event })"
                     (click)="picked.emit(piece)">
-                    <img alt="" loading="lazy" decoding="async" width="64" height="64" [src]="pictureOf(piece)" />
+                    <img alt="" draggable="false" loading="lazy" decoding="async" width="64" height="64" [src]="pictureOf(piece)" />
                     <span class="line">{{ kind(piece) }}</span>
                     @if (note()?.(piece); as extra) {
                         <span class="line extra">{{ extra }}</span>
@@ -57,6 +59,8 @@ const PAGE = 60;
             /* A phone held sideways: the panel round it scrolls, list and all. */
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { flex: none; } .grid { flex: none; overflow: visible; } }
             .piece { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1))); line-height: 1.25; }
+            /* Held to be dragged, a finger must not call up the browser's own menu for the picture. */
+            .piece { -webkit-touch-callout: none; user-select: none; }
             .piece img { width: 32px; height: 32px; object-fit: contain; }
             .line { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }
             .later img { opacity: 0.55; }
@@ -75,6 +79,8 @@ export class PieceGridComponent {
     /** The ones whose picture is dimmed: their note says why. */
     readonly later = input<((piece: CatalogPiece) => boolean) | null>(null);
     readonly picked = output<CatalogPiece>();
+    /** One was pressed, and may be dragged out of the list from here (`PieceDrag`). */
+    readonly lifted = output<PieceLift>();
 
     protected readonly tracked = inject(WaresTrackedService);
     protected readonly pictureOf = piecePicture;

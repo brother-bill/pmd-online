@@ -207,6 +207,8 @@ class LivePackRoomStage implements PackRoomStage {
 
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
     private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; /** Where on the ground the house or the shop is held. */ carries: THREE.Vector3 | null; moved: boolean; last: { x: number; y: number } } | null = null;
+    /** What is in hand was dragged in from the list, and goes out again unless it is put down. */
+    private carrying = false;
     private readonly gizmo = new PackRoomGizmo();
     private kit: Promise<HomeKit> | null = null;
     /** The rooms each room was furnished after lately, so the next idea is another; and whether one is being fetched. */
@@ -1052,9 +1054,21 @@ class LivePackRoomStage implements PackRoomStage {
     }
 
     async addPiece(file: number, name: string): Promise<boolean | 'indoors'> {
+        this.mover?.choose(null);
+        const loaded = await this.loadPiece(file, name);
+        if (loaded === true) this.bringBefore(file, name);
+        return loaded;
+    }
+
+    /** In hand, before whoever walks. */
+    private bringBefore(file: number, name: string): void {
+        this.pointer = null;
+        this.editor.add(file, name, { x: this.leader.x + this.face.x, z: this.leader.z + this.face.z });
+    }
+
+    async loadPiece(file: number, name: string): Promise<boolean | 'indoors'> {
         const { pack, set } = this;
         if (!pack || !set) return false;
-        this.mover?.choose(null);
         if (!pack.has(file, name)) {
             try {
                 pack.addFile(file, await this.files.ofPiece(file, name), name);
@@ -1063,10 +1077,35 @@ class LivePackRoomStage implements PackRoomStage {
             }
         }
         if (this.disposed || this.pack !== pack || !pack.has(file, name)) return false;
-        if (pack.parts[0].yard && pack.ways({ file, name }).mount !== 'stand') return 'indoors';
+        return !pack.parts[0].yard || pack.ways({ file, name }).mount === 'stand' || 'indoors';
+    }
+
+    carry(piece: { readonly file: number; readonly name: string } | null, clientX = 0, clientY = 0): void {
+        const { editor } = this;
+        if (!piece) {
+            if (this.carrying && editor.holding) editor.cancel();
+            this.carrying = false;
+            return;
+        }
+        if (!this.set || !this.furnishing) return;
+        if (!this.carrying || !editor.holding) {
+            this.mover?.choose(null);
+            this.bringBefore(piece.file, piece.name);
+            this.carrying = true;
+            if (this.aim(clientX, clientY)) editor.place(this.ray);
+        }
+        this.pointer = { x: clientX, y: clientY };
+    }
+
+    land(clientX: number, clientY: number): boolean {
+        const { editor } = this;
+        if (!this.carrying || !editor.holding) return false;
+        if (this.aim(clientX, clientY)) editor.place(this.ray);
         this.pointer = null;
-        this.editor.add(file, name, { x: this.leader.x + this.face.x, z: this.leader.z + this.face.z });
-        return true;
+        const lies = editor.putDown();
+        if (!lies) editor.cancel();
+        this.carrying = false;
+        return lies;
     }
 
     turn(direction: -1 | 1): void {
