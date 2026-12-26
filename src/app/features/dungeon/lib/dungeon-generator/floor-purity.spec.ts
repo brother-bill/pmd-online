@@ -31,11 +31,15 @@ const CASES = [
     { dungeonId: 'tiny-woods', floor: 3, seed: 123456789 },
     { dungeonId: 'surrounded-sea', floor: 1, seed: -42 },
     { dungeonId: 'sky-tower', floor: 5, seed: 0x5eed1234 },
-    // Added with v21: a DL 21 floor with a Monster House (36 tiles at 46-51,
-    // 22-27) and a DL 9 floor, the two bands v21 moved and none of the three
+    // Added with v21: a DL 21 floor that had a Monster House until v22 (36
+    // tiles at 46-51, 22-27) and a DL 9 floor, the two bands v21 moved and none of the three
     // above covered.
     { dungeonId: 'sky-tower', floor: 3, seed: 26 },
     { dungeonId: 'lightning-field', floor: 2, seed: 20261219 },
+    // Added with v22, which took the house from the Sky Tower floor above: a
+    // house under the 5% rule, and one on Explorers of Sky's 40% floor.
+    { dungeonId: 'sky-tower', floor: 3, seed: 32 },
+    { dungeonId: 'spacial-rift', floor: 23, seed: 10 },
 ] as const;
 
 /**
@@ -44,7 +48,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 21;
+const PINNED_GENERATOR_VERSION = 22;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -143,8 +147,8 @@ const PINNED: Record<string, number> = {
     // roll fell between the new and the old chance moved. Sky Tower B5F
     // (DL 21) was one: it no longer builds its house, and every field moved.
     // Tiny Woods (no houses at DL 3, nothing buried in such rock) did not.
-    'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 535034196,
+    'tiny-woods@3#123456789': 1635106017,
+    'surrounded-sea@1#-42': 2777848458,
     'sky-tower@5#1592594996': 3529741435,
     // v21 (player report 2026-12-19: six traps in one small room). A Monster
     // House lays at most `houseTrapMax` traps (2 from DL 15, 1 at DL 12-14,
@@ -155,8 +159,17 @@ const PINNED: Record<string, number> = {
     // four traps on v20 (47,25 48,27 50,25 51,22) and lays two (its hash was
     // 2053463254 on v20). Lightning Field B2F (DL 9) laid no trap on v20 and
     // lays one, a Chestnut Trap at 21,5.
-    'sky-tower@3#26': 1474619709,
+    // v22 (owner 2026-12-22): a Kecleon Shop on 10% of floors, 20 before, and
+    // Explorers of Sky's own Monster House chances, 5% elsewhere. Tiny Woods
+    // lost its shop, Surrounded Sea B1F (0% now) skips the house draw, which
+    // is not spent at 0, and Sky Tower B3F seed 26 lost its house, so each
+    // moved from that step on. The other two stand on the same side of both
+    // rolls. Two floors with a house were added: seed 32 laid 4 traps with no
+    // cap and lays 2, and Spacial Rift's last floor laid 6 and lays 2.
+    'sky-tower@3#26': 3903541544,
     'lightning-field@2#20261219': 2140115401,
+    'sky-tower@3#32': 2156516301,
+    'spacial-rift@23#10': 1506394576,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

@@ -22,7 +22,9 @@ import {
     FLOOR_GENERATION_SECTION_ID,
     FLOOR_GENERATION_TEXT,
     dungeonNameText,
+    dungeonFloorCell,
     floorGenerationBandFor,
+    hasOwnMonsterHouseChances,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import {
     dungeonFloorLoot,
@@ -147,7 +149,8 @@ ${dungeon.spawns.map(
 /**
  * How the dungeon's floors are built: the settings of the band its dungeon
  * level falls in, the rows the wiki's "How floors are generated" table has,
- * which the section links to.
+ * which the section links to, with the dungeon's own Monster House chances
+ * floor by floor (`dungeonFloorCell`).
  */
 export function floorGenerationSection(dungeon: DungeonFacts, site: SiteContext): Html {
     const dl = dungeonLevel(dungeon.def.index);
@@ -156,11 +159,11 @@ export function floorGenerationSection(dungeon: DungeonFacts, site: SiteContext)
     const copy = FLOOR_GENERATION_TEXT;
     return html`<section aria-labelledby="floor-generation">
 <h2 id="floor-generation">${englishWords(copy.dungeonHeading)}</h2>
-<p>${englishWords(copy.dungeonIntro(name, dl, band))}</p>
+<p>${englishWords(copy.dungeonIntro(name, dl, band))}${hasOwnMonsterHouseChances(dungeon.def) ? ` ${englishWords(copy.dungeonHouses)}` : ''}</p>
 <table>
 <caption>${englishWords(copy.dungeonCaption(name, dl))}</caption>
 <tbody>
-${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th><td>${renderLines(row.cell(band))}</td></tr>
+${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th><td>${renderLines(dungeonFloorCell(row, dungeon.def, band))}</td></tr>
 `)}</tbody>
 </table>
 <p>${site.link(sectionPath(FLOOR_GENERATION_SECTION_ID), englishWords(copy.pageLink))}</p>

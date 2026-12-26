@@ -293,7 +293,8 @@ filed (§10.9).
   while its row said 2026-12-23, so every live client refused the days
   still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-22
   (operator, 2026-12-20), the game day after the owner's deploy on the
-  evening of 2026-12-21, New York time. A released day is
+  evening of 2026-12-21, New York time. 22 plays from 2026-12-23, the game
+  day after it landed; a later deploy moves that row. A released day is
   never re-pinned. A tab still on 20 keeps its layout seeds through 21's
   first day, since the oldest live version is the day before's pin (§9.2.2).
 - **The build holds the deploy rule** (#7345). `pnpm run build`, the

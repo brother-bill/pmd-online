@@ -17,7 +17,7 @@ import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/
  * that is too: a week is played on its Monday's generator, so the week of
  * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
  */
-// Generator 21 plays from 2026-12-22, a Tuesday (20 has no row, #7345), so
+// Generator 22 plays from 2026-12-23, a Wednesday, so
 // its first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
 const DAY = '2026-12-28';
 /** A day pinned to the generator before this build's. */
@@ -38,6 +38,7 @@ function layoutOf(run: DungeonRunService, floor: number): string {
         hiddenStairs: !run.stairsLeadToBoss(floor) && floorHasHiddenStairs(seed),
         dungeonLevel: run.dl(),
         floorProfileId: run.floorProfileId(),
+        floorNumber: floor,
         dungeon: run.dungeon(),
     });
     const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];

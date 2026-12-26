@@ -768,7 +768,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
 
     it('builds an evolution stall on a real floor of each sample dungeon (the sim passes the dungeon)', () => {
         // Seeds whose stall would be an evolution one, built until one of
-        // them has a stall at all (a floor builds one a fifth of the time).
+        // them has a stall at all (a floor builds one a tenth of the time).
         for (const { id, band } of SAMPLE) {
             const dl = dlOf(id);
             let found: ReturnType<typeof simulateFloor> | undefined;
