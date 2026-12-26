@@ -585,6 +585,17 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             }
         });
 
+        it('tells the party at once what it lands at the lake, in one record, and rests at 0 before (doc 108 §5)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const last = () => h.party.sent.filter(s => s.name === 'presence').at(-1)?.payload;
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(last()).toMatchObject({ fl: 0, fc: '', fcs: 0 });
+            h.session.updateLocalStatus({ location: 'south', fs: 2, fl: 5, fc: 'Feebas', fcs: 1 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceMinGapMs);
+            expect(last()).toMatchObject({ location: 'south', fs: 2, fl: 5, fc: 'Feebas', fcs: 1 });
+        });
+
         it('wears a stable three-hex-digit party tag in a party, and none outside one', async () => {
             expect(partyTag('ABCDEF')).toMatch(/^[0-9a-f]{3}$/);
             expect(partyTag('ABCDEF')).toBe(partyTag('ABCDEF'));

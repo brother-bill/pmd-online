@@ -668,8 +668,20 @@ export interface PeerPresence {
      * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
      * — party ghosts show the pose; nothing a peer asserts here writes any
      * local state (MP-1). Absent on older peers reads as not fishing.
+     * Never give it more values: an older build refuses the whole record.
      */
     fs?: number;
+    /**
+     * The angler's phase at the pond's lake (doc 108 §5): 0 or absent = not
+     * at the lake, then 1 to 6 (`lake-phase.ts`: at rest, line out, bite,
+     * reeling, landed, missed). Sent beside `fs`. With `fc` and `fcs` it is
+     * a claim, drawn and never trusted: no reward reads any of the three.
+     */
+    fl?: number;
+    /** The species held up after a catch, only while `fl` is 5; '' for an item, or nothing. */
+    fc?: string;
+    /** 1 while the Pokémon in `fc` is shiny. */
+    fcs?: number;
     /**
      * The sender's world peer id (doc 50 §7.2), '' or absent outside a world.
      * Party presence only: it is how `townPeersIn` knows a stranger in the
@@ -820,6 +832,12 @@ interface PresencePayload {
     ml: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
+    /** The phase at the lake, 0 = not there (see PeerPresence.fl). */
+    fl: number;
+    /** The species held up after a catch ('' = none) — see PeerPresence.fc. */
+    fc: string;
+    /** 1 = the held Pokémon is shiny (see PeerPresence.fcs). */
+    fcs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
     wid: string;
     /** The world we are seated in ('' = none) — see PeerPresence.wld. Never sent to the world. */
@@ -1234,6 +1252,9 @@ export class PartySessionService {
         mn: 0,
         ml: 0,
         fs: 0,
+        fl: 0,
+        fc: '',
+        fcs: 0,
         wid: '',
         wld: '',
         cs: '',
@@ -3894,6 +3915,9 @@ export class PartySessionService {
                 | 'rc'
                 | 'vf'
                 | 'fs'
+                | 'fl'
+                | 'fc'
+                | 'fcs'
                 | 'cs'
                 | 'md'
                 | 'mn'
