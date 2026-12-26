@@ -153,7 +153,7 @@
         "test:no-eval": "node --test scripts/no-eval.test.mjs",
         "test:rxdb-patch": "node --test scripts/rxdb-dexie-patch.test.mjs",
         "test:seo-head": "node --test scripts/seo-head.test.mjs",
-        "test:site-pages": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test 'scripts/site-pages/**/*.spec.ts'",
+        "test:site-pages": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test --test-concurrency=2 'scripts/site-pages/**/*.spec.ts'",
         "test:og-image": "node --test scripts/og-image/*.test.mjs",
         "test:wiki-media": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test scripts/wiki-media/*.test.mjs",
         "test:asset-refs": "node --experimental-strip-types --test scripts/assets/asset-refs.spec.ts",
