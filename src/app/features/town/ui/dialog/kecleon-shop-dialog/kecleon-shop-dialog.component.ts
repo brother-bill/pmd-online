@@ -846,7 +846,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             /* The shelf and the picture share a panel: one more row of wares. */
             :host(.beside) .stage-preview {
-                --stage-height: 100px;
+                --stage-height: 96px;
                 --worn-height: 96px;
             }
 
