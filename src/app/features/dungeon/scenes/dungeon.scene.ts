@@ -7541,6 +7541,7 @@ export class DungeonScene extends BaseScene {
                 const body = rosterId === this.leaderEntry?.id
                     ? this.playerAdapter
                     : this.entityGrid?.getAllAllies().find(ally => ally.id === rosterId);
+                const dropped = body?.heldItem;
                 if (body) {
                     body.heldItem = null;
                     body.heldItemSticky = false;
@@ -7549,10 +7550,12 @@ export class DungeonScene extends BaseScene {
                     // RxDB docs are frozen — clone, never mutate in place
                     this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
                 }
-                // A Pit copy's slot is parked with the copy (`snapshotPitParty`);
-                // the roster's real member never held it.
-                if (!this.run.isPit()) {
-                    await this.saveService.updateRosterEntry(rosterId, { heldItem: null, heldItemSticky: false })
+                // The roster's slot too, the Pit's included: its bodies are
+                // copies, but `ITEM_GIVEN` wrote the find to the real member.
+                // Only that item: a resumed copy can hold something else
+                // than the member was given in town since.
+                if (dropped) {
+                    await this.saveService.emptyHeldSlot(rosterId, dropped)
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
             }
