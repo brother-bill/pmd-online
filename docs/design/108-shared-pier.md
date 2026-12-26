@@ -247,6 +247,21 @@ one run, 2026-12-26). This is the slowest case there is. **No real phone was mea
 - Off-screen anglers do not animate.
 - `FISHING_3D` holds these counts, beside the lake's other levers.
 
+**Measured again on the built pier** (2026-12-26): one real player on a local
+relay, the others as light connections to it, software rendering (960×480
+drawn, four shared processors), three runs of three seconds a row. Only the
+rows compare; no real phone was measured.
+
+| Drawn | Frames a second | Middle / slow frame | Draw calls | Page memory |
+|---|---:|---:|---:|---:|
+| You alone | 16.5 | 83 / 100 ms | 32 | 424 MB |
+| You and 3 others | 14.1 | 83 / 100 ms | 38 | 436 MB |
+| You and 12 others | 13.5 | 83 / 100 ms | 46 | 474 MB |
+| You alone again | 14.7 | 83 / 100 ms | 32 | 467 MB |
+
+Four anglers cost at most a frame or two a second here, and part of that is
+the machine: alone again was slower than alone.
+
 ## §9 Words (English, proposals)
 
 | Where | Words |
@@ -291,7 +306,17 @@ none of the three keys and shows nobody else's lake.
   them, a stranger is simply not on the pier (§5).
 
 The browser journey is the third test in `e2e/tests/fishing-3d.spec.ts`, with
-staged strangers and no relay. The rules are unit specs in `features/fishing/`.
+staged strangers and no relay. Two real players on a real relay are one step of
+`e2e/tests/zosma-party.spec.ts`, skipped while the pinned library lacks the
+keys. The rules are unit specs in `features/fishing/`.
+
+**Tried on a local relay** (2026-12-26) with three players on this game and one
+on a build from before the pier: the count, the list, a rare catch and its
+cheer, chat, Mute & hide, leaving and coming back, and a lost connection of
+about 20 seconds during which another player caught a rare and one left. All
+were right on every screen. The older game fishes alone and sees the others on
+the Landing. On a relay without the keys everybody fishes alone, chat still
+arrives, and nobody is disconnected.
 
 Step 5 also gives the arms' shade to the water, and moves the lily pads and the
 mooring post out from under them. Turning on compression for the asset host's
