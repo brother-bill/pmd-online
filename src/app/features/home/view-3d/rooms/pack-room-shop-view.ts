@@ -1,6 +1,7 @@
 import { floorOf, type HomePlan, type HomeRoom } from './home-plan';
 import type { FloorPoint } from './pack-room';
 import type { FloorRect } from './pack-room-arrange';
+import type { LivedRoom } from './pack-room-residents';
 
 /** Who stands where in the shop, and how it is looked at. Free of three.js. */
 
@@ -28,4 +29,26 @@ export function shopLook(home: HomePlan, room: HomeRoom, buyer: FloorPoint): Flo
     const toward = (a: number, b: number, to: number): number => (a + b) / 2 + (to - (a + b) / 2) * 0.3;
     const front = Math.max(...home.rooms.map(each => floorOf(home, each).maxZ));
     return { x: toward(minX, maxX, buyer.x), z: Math.min(toward(minZ, maxZ, buyer.z), front - SHOP_VIEW.front) };
+}
+
+/** Where nobody of the shop's stops: the way in, along the counter's front, and at Sudowoodo's own place. */
+export function keptClear(floor: FloorRect): readonly FloorPoint[] {
+    const { counter, keeper, buyer } = shopSpots(floor);
+    return [buyer, keeper, ...[-0.8, 0, 0.8].map(by => ({ x: counter.x + by, z: counter.z + 1.1 }))];
+}
+
+/** As near as that to one of those, m. */
+const CLEAR = 0.9;
+
+/** The shop as Bonsly goes about it: things are only looked at, never opened or sat on, for they are for sale. */
+export function shopToWalk(room: LivedRoom, floor: FloorRect): LivedRoom {
+    const clear = keptClear(floor);
+    return {
+        floor: room.floor, width: room.width, depth: room.depth, raised: room.raised, seated: room.seated,
+        doorways: () => [...room.doorways(), ...clear],
+        things: () => {
+            const ways = [...room.doorways(), ...clear];
+            return room.things().filter(({ from }) => ways.every(way => Math.hypot(way.x - from.x, way.z - from.z) > CLEAR)).map(({ id, at, from }) => ({ id, at, from, seat: null }));
+        },
+    };
 }

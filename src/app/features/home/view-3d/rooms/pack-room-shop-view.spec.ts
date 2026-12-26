@@ -1,11 +1,14 @@
 import { wareRoomsForDayKey } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_WALL_THICK, floorOf, roomById, stretches } from './home-plan';
 import { holeOf } from './home-shell';
-import { SHOP_VIEW, shopLook, shopSpots } from './pack-room-shop-view';
+import { PackRoomFloor } from './pack-room';
+import { RoomResidents, type HomeThing, type LivedRoom } from './pack-room-residents';
+import { SHOP_VIEW, keptClear, shopLook, shopSpots, shopToWalk } from './pack-room-shop-view';
 import { ROLLED_ROOMS, shopFloor } from './pack-room-wares';
 
 /** One round of the day's rooms: every room is on show once. */
@@ -99,5 +102,58 @@ describe('the shop as it is walked into', () => {
         expect(Math.hypot(buyer.x - helper.x, buyer.z - helper.z)).toBeGreaterThan(2 * BODY.half);
         expect(keeper.z).toBeLessThan(counter.z);
         expect(Math.min(buyer.z, helper.z)).toBeGreaterThan(counter.z + 1);
+    });
+});
+
+describe('Bonsly about the shop', () => {
+    const { floor, spots } = arrival(DAYS[0]);
+    /** The hall alone, with the counter in it and a cupboard by its right wall. */
+    function shop(calm = false) {
+        const counter = (x: number, z: number): boolean => Math.abs(x - spots.counter.x) < 1 && Math.abs(z - spots.counter.z) < 0.4;
+        const ajar = vi.fn();
+        const shelf = { x: floor.maxX - 0.6, z: (floor.minZ + floor.maxZ) / 2 };
+        const things: HomeThing[] = [
+            { id: 'cupboard', at: { x: floor.maxX, z: shelf.z }, from: shelf, seat: null, ajar },
+            { id: 'stool', at: spots.counter, from: { x: spots.counter.x, z: spots.counter.z + 0.8 }, seat: 'sit' },
+        ];
+        const room: LivedRoom = {
+            floor: new PackRoomFloor(floor.minX, floor.minZ, floor.maxX - floor.minX, floor.maxZ - floor.minZ, counter),
+            width: 5, depth: 5, raised: new Map(), seated: new Map(), things: () => things, doorways: () => [],
+        };
+        let seed = 7;
+        const residents = new RoomResidents({
+            tuning: BALANCE.waresHelper, calm, stays: i => i === 0, idOf: String, spotOn: () => null,
+            random: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+        });
+        residents.place([spots.keeper, spots.helper], shopToWalk(room, floor));
+        return { residents, room, shelf, ajar };
+    }
+
+    it('walks round, looks at a cupboard and opens nothing, and stops neither in the way in nor at the counter', () => {
+        const { residents, room, shelf, ajar } = shop();
+        const [sudowoodo, bonsly] = residents.bodies;
+        let [moved, looked] = [0, 0];
+        for (let t = 0; t < 1200; t += 1 / 30) {
+            residents.step(1 / 30, [{ ...spots.buyer, seat: null }]);
+            expect(room.floor.isOpen(bonsly.x, bonsly.z)).toBe(true);
+            if (bonsly.moving) moved++;
+            else for (const { x, z } of keptClear(floor)) expect(Math.hypot(bonsly.x - x, bonsly.z - z)).toBeGreaterThan(0.85);
+            if (!bonsly.moving && !bonsly.idle && Math.hypot(bonsly.x - shelf.x, bonsly.z - shelf.z) < 0.3) looked++;
+        }
+        expect(moved).toBeGreaterThan(300);
+        expect(looked).toBeGreaterThan(0);
+        expect(ajar).not.toHaveBeenCalled();
+        expect(sudowoodo).toMatchObject({ ...spots.keeper, moving: false, dir: 'down' });
+    });
+
+    it('stays put with reduced motion, and only looks about', () => {
+        const { residents } = shop(true);
+        const seen = new Set<string>();
+        for (let t = 0; t < 200; t += 1 / 30) {
+            residents.step(1 / 30, []);
+            seen.add(residents.bodies[1].dir);
+        }
+        expect(residents.bodies[1]).toMatchObject(spots.helper);
+        expect(seen.size).toBeGreaterThan(1);
     });
 });

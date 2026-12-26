@@ -8066,6 +8066,21 @@ export const BALANCE = {
         /** A piece is chosen among this many of the nearest. */
         nearestOf: 3,
     },
+    /** Bonsly about Sudowoodo's shop (owner 2026-12-26), in the same terms: short walks, and a look at something now and then. */
+    waresHelper: {
+        firstSeconds: [4, 7],
+        idleSeconds: [3, 9],
+        sitSeconds: [0, 0],
+        sleepSeconds: [0, 0],
+        openSeconds: [2, 4],
+        weights: { turn: 3, stroll: 4, sit: 0, sleep: 0, open: 2 },
+        seatedAtFirst: 0,
+        walkMetersPerSecond: 1.2,
+        walkersMost: 1,
+        strollMeters: [1.2, 3],
+        apartMeters: 1.1,
+        nearestOf: 4,
+    },
     /** Sudowoodo's shop not standing after this long is a list to buy from meanwhile (owner 2026-12-26: "longer than 10 seconds"). */
     waresRoomPatienceMs: 10_000,
     homeTentSize: { w: 8, h: 6 },

@@ -134,6 +134,17 @@ describe('who lives in the home', () => {
         expect(ajar).not.toHaveBeenCalled();
     });
 
+    it('stops and looks at whoever talks to it for as long as that takes, then walks on', () => {
+        const { residents, run, until } = home({ weights: { stroll: 1 } });
+        until(() => residents.bodies[0].moving);
+        const { x, z } = residents.bodies[0];
+        residents.heed(0, { x: x + 2, z });
+        run(120, [{ x: x + 0.2, z, seat: null }]);
+        expect(residents.bodies[0]).toMatchObject({ x, z, moving: false, dir: 'right' });
+        residents.letGo(0);
+        until(() => residents.bodies[0].moving);
+    });
+
     it('is found in a seat or a bed by whoever comes in', () => {
         const { residents, run } = home({ first: 1 });
         residents.settleIn([]);

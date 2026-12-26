@@ -23354,8 +23354,13 @@
             "crafted": "Hay que fabricarlo",
             "back": "Volver a la tienda",
             "desk": {
-                "keeper": "Sudowoodo: muebles de hoy",
-                "helper": "Bonsly: exposición"
+                "keeper": "Sudowoodo: muebles de hoy"
+            },
+            "bonsly": {
+                "talk": "Papá dice que hablo demasiado",
+                "busy": "Me gusta parecer ocupado cuando tenemos clientes",
+                "quiet": "Papá dice que, si me quedo callado el tiempo suficiente, ¡evolucionaré!",
+                "home": "¡Vivimos aquí!"
             },
             "row": "La tienda",
             "exit": "Salir",

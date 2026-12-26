@@ -59,6 +59,8 @@ export interface ResidentsHost {
     readonly idOf: (index: number) => string;
     /** Where on a seat there is room; null when it is full. */
     readonly spotOn: (thing: HomeThing) => SeatSpot | null;
+    /** Keeps their place and their way of looking: Sudowoodo behind the counter. */
+    readonly stays?: (index: number) => boolean;
     /** They stand in a finished bedroom, and sleep. */
     readonly dozes?: (at: FloorPoint) => boolean;
     readonly random?: () => number;
@@ -93,6 +95,8 @@ interface Life {
     /** Where they stood before they sat down. */
     stood: FloorPoint | null;
     open: boolean;
+    /** Someone talks to them: they stand and look at them until it is over. */
+    heeds: boolean;
 }
 
 const DAYTIME: readonly Plan[] = ['turn', 'stroll', 'sit', 'sleep', 'open'];
@@ -107,6 +111,8 @@ const SHUTS = 0.6;
 const DOORWAY = 0.9;
 const NARROW = 0.7;
 const TRIES = 24;
+/** Seconds they stand on after a talk. */
+const AFTER_TALK = 1;
 
 const far = (a: FloorPoint, b: FloorPoint): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -125,7 +131,7 @@ export class RoomResidents {
         this.rest();
         this.room = room;
         this.lives = spots.map(({ x, z }) => ({
-            x, z, dir: 'down', moving: false, lying: false, seat: null, idle: true, left: this.within(this.host.tuning.firstSeconds), way: [], goal: null, thing: null, held: 0, stood: null, open: false,
+            x, z, dir: 'down', moving: false, lying: false, seat: null, idle: true, left: this.within(this.host.tuning.firstSeconds), way: [], goal: null, thing: null, held: 0, stood: null, open: false, heeds: false,
         }));
     }
 
@@ -164,11 +170,29 @@ export class RoomResidents {
         return gave;
     }
 
+    /** They stop and look at whoever talks to them, until `letGo`. */
+    heed(index: number, at: FloorPoint): void {
+        const life = this.lives[index];
+        if (!life) return;
+        this.stand(index, life);
+        life.heeds = true;
+        this.face(life, at.x - life.x, at.z - life.z);
+    }
+
+    /** The talk is over: soon they are about their day again. */
+    letGo(index: number): void {
+        const life = this.lives[index];
+        if (!life?.heeds) return;
+        life.heeds = false;
+        life.left = AFTER_TALK;
+    }
+
     step(dt: number, others: readonly OtherBody[]): void {
         if (!this.room) return;
         // Looking for a way costs the most: one of them a frame.
         let planned = false;
         for (const [i, life] of this.lives.entries()) {
+            if (life.heeds || this.host.stays?.(i)) continue;
             // Someone else has come to the same piece: it is theirs, but for a sofa with room for both.
             if (life.thing && others.some(other => other.seat === life.thing!.id && (life.seat === null || far(other, life) < ON))) this.stand(i, life);
             if (life.moving) {
