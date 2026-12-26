@@ -130,8 +130,11 @@ describe('PartyVoteService broadcast mesh', () => {
         } };
     }
     function legacyPresence(bus: ReturnType<typeof partyBus>, peer: number): void {
-        const raw = { ...sessions[peer].localPresence() };
-        delete raw.partyVoteVersion;
+        announce(bus, peer, { partyVoteVersion: undefined });
+    }
+    /** `peer` announces itself as another build does; an undefined field is one it does not send. */
+    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number }): void {
+        const raw = JSON.parse(JSON.stringify({ ...sessions[peer].localPresence(), ...build })) as unknown;
         for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
             room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
         }
@@ -144,6 +147,34 @@ describe('PartyVoteService broadcast mesh', () => {
         await expect(run(1, new Promise(() => {}))).rejects.toBeInstanceOf(PartyVoteUnsupportedError);
         legacyPresence(bus, 2);
         await expect(run(0, new Promise(() => {}))).rejects.toBeInstanceOf(PartyVoteUnsupportedError);
+    });
+    it('a party with one older peer in it takes no shortcuts, and still votes', async () => {
+        const { bus, leave } = await mesh(3);
+        const takes = () => sessions.slice(0, 2).map(session => session.supportsShortcuts());
+        expect(takes(), 'this build only reads the messages so far').toEqual([false, false]);
+        for (const peer of [0, 1, 2]) announce(bus, peer, { scv: 1 });
+        expect(takes()).toEqual([true, true]);
+        for (const scv of [undefined, 0]) {
+            announce(bus, 2, { scv });
+            expect(takes(), String(scv)).toEqual([false, false]);
+        }
+        expect(sessions[0].supportsPartyVotes()).toBe(true);
+        announce(bus, 2, { scv: 2 });
+        expect(takes(), 'a later version').toEqual([true, true]);
+        announce(bus, 2, { scv: undefined });
+        await leave(2);
+        for (const peer of [0, 1]) announce(bus, peer, { scv: 1 });
+        expect(takes()).toEqual([true, true]);
+        await leave(1);
+        await leave(0);
+        expect(sessions[0].supportsShortcuts(), 'alone').toBe(true);
+    });
+    it('a peer whose presence has not come yet takes no shortcuts', async () => {
+        const { bus } = await mesh(2);
+        announce(bus, 1, { scv: 1 });
+        expect(sessions[0].supportsShortcuts()).toBe(true);
+        bus.rooms[0].connected.add('peer-new');
+        expect(sessions[0].supportsShortcuts()).toBe(false);
     });
     it('cancels an active choice on capability loss, then allows a real vote after that peer departs', async () => {
         const { bus, run, leave } = await mesh(3);
@@ -336,6 +367,93 @@ describe('PartyVoteService broadcast mesh', () => {
         choose('fight');
         expect((await promise).option).toBe('fight');
         expect(interval).not.toHaveBeenCalled();
+    });
+
+    describe('everybody or no (doc 105 §7)', () => {
+        async function asking(count: number) {
+            const party = await mesh(count);
+            let voters = sessions.map(session => session.selfId);
+            const ask = (i: number, choose: Promise<string | null>) => {
+                const result = party.services[i].run({
+                    voteId: 'tunnel-1', options: ['yes', 'no'], tieBreak: 'no', unanimous: 'yes',
+                    voters: () => voters, hostId: () => voters[0], choose,
+                });
+                void result.catch(() => undefined);
+                return result;
+            };
+            return { ...party, ask, leave: async (i: number) => {
+                voters = voters.filter(id => id !== sessions[i].selfId);
+                await party.leave(i);
+            } };
+        }
+        const yes = () => Promise.resolve('yes');
+        const silent = () => new Promise<string | null>(() => {});
+
+        it('all yes is a yes, on every client at once', async () => {
+            const { ask } = await asking(3);
+            const results = await Promise.all([ask(0, yes()), ask(1, yes()), ask(2, yes())]);
+            for (const result of results) expect(result).toMatchObject({ option: 'yes', reason: 'all-in', tally: { yes: 3, no: 0 } });
+        });
+
+        it.each([['the host', 0], ['a guest', 1]] as const)('one no from %s settles it without waiting for the third', async (_who, at) => {
+            const { ask } = await asking(3);
+            const promises = [0, 1, 2].map(i => ask(i, i === at ? Promise.resolve('no') : i === 2 ? silent() : yes()));
+            await vi.advanceTimersByTimeAsync(0);
+            const results = await Promise.all(promises);
+            for (const result of results) expect(result).toMatchObject({ option: 'no', reason: 'refused' });
+        });
+
+        it('silence is a no, after the twenty seconds', async () => {
+            const { ask } = await asking(3);
+            const promises = [ask(0, yes()), ask(1, yes()), ask(2, silent())];
+            let settled = 0;
+            for (const promise of promises) void promise.then(() => settled++);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs - 1);
+            expect(settled).toBe(0);
+            await vi.advanceTimersByTimeAsync(1);
+            for (const result of await Promise.all(promises)) {
+                expect(result).toMatchObject({ option: 'no', reason: 'timeout', tally: { yes: 2, no: 0 } });
+            }
+        });
+
+        it('a voter who leaves without an answer is not waited for', async () => {
+            const { ask, leave } = await asking(3);
+            const promises = [ask(0, yes()), ask(1, yes())];
+            void ask(2, silent());
+            await vi.advanceTimersByTimeAsync(0);
+            await leave(2);
+            for (const result of await Promise.all(promises)) expect(result).toMatchObject({ option: 'yes', reason: 'left' });
+        });
+
+        it.each([['yes', 'all-in'], ['no', 'refused']])('a guest that misses the host\'s one %s gets it again', async (option, reason) => {
+            const { ask, bus } = await asking(3);
+            let lost = 0;
+            bus.net.drop = (name, payload, _from, to) => name === 'pVote' && to === 'peer-2' &&
+                (payload as { kind: string }).kind === 'result' && lost++ === 0;
+            const promises = [ask(0, yes()), ask(1, Promise.resolve(option)), ask(2, yes())];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteVerdictResendMs);
+            expect(lost).toBeGreaterThan(0);
+            for (const result of await Promise.all(promises)) expect(result).toMatchObject({ option, reason });
+        });
+
+        it('a host that never opens the question has not said yes: the guests settle on no', async () => {
+            const { ask } = await asking(3);
+            const promises = [ask(1, yes()), ask(2, yes())];
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs);
+            for (const result of await Promise.all(promises)) expect(result).toMatchObject({ option: 'no', reason: 'timeout' });
+        });
+
+        it('takes no yes that its own count denies', async () => {
+            const { ask } = await asking(2);
+            const guest = ask(1, yes());
+            for (const [tally, reason] of [[{ yes: 1, no: 1 }, 'all-in'], [{ yes: 1, no: 0 }, 'timeout']] as const) {
+                sessions[1].onVoteMessage?.({ kind: 'result', source: 'host', result: { voteId: 'tunnel-1', option: 'yes', tally, reason } }, 'peer-0');
+            }
+            const host = ask(0, Promise.resolve('no'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(await guest).toMatchObject({ option: 'no', reason: 'refused' });
+            expect(await host).toEqual(await guest);
+        });
     });
 
     // Discord #bugs 2026-12-06/07: "even when all players pick an option, for

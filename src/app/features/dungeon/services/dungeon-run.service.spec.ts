@@ -75,9 +75,9 @@ describe('DungeonRunService', () => {
         }
     });
 
-    it("pays the run's dungeon's EXP share, the main quest's in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
+    it("pays the run's dungeon's EXP share, the base share in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
         expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
-        for (const index of [1, 5, 7, 12]) {
+        for (const index of [1, 5, 9, 12, 40, 55, 104]) {
             const def = getDungeonByIndex(index)!;
             service.startRun(def);
             expect(service.expLadderScale(), def.id).toBe(dungeonExpLadderScale(def));

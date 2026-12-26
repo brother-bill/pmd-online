@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -275,5 +275,40 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         expect(service.drivesInput(inSheet)).toBe(false);
         padDown(PAD.CONFIRM);
         expect(clicked).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('DialogService.ignoreHeldCancel — one B, one step back', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        TestBed.resetTestingModule();
+    });
+
+    it('a B held past the step it took goes no further until it is let go', async () => {
+        vi.useFakeTimers();
+        // The real pad service: its repeat of a held button is the subject.
+        TestBed.configureTestingModule({
+            providers: [{ provide: LibSoundFxService, useValue: { play: () => undefined } }],
+        });
+        const service = TestBed.inject(DialogService);
+        const pad = TestBed.inject(LibGamepadService);
+        const element = document.createElement('div');
+        const leaveView = vi.fn();
+        service.claimInput({ element, cancel: leaveView });
+        const release = service.claimInput({
+            element,
+            cancel: () => {
+                release();
+                service.ignoreHeldCancel();
+            },
+        });
+
+        pad.setVirtualButton(LibGamepadButton.B, true);
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(leaveView).not.toHaveBeenCalled();
+        pad.setVirtualButton(LibGamepadButton.B, false);
+        pad.setVirtualButton(LibGamepadButton.B, true);
+        expect(leaveView).toHaveBeenCalledOnce();
+        pad.setVirtualButton(LibGamepadButton.B, false);
     });
 });

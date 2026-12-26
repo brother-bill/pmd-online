@@ -193,18 +193,6 @@ describe('a linked chain spends one turn and every move in it', () => {
         expect(h.ppOf('Ember')).toBe(emberBefore);
     });
 
-    it('stops at a slot with no PP left instead of casting it anyway', async () => {
-        const h = harness(['Ember', 'Thunder Shock'], [true]);
-        h.pp.drainPP('player', 'Thunder Shock');
-        await h.cast({ type: 'attack', moveName: 'Ember' });
-
-        // The chain still REACHES the empty slot — that is the turn the
-        // player spent — but the engine refuses the cast and says so.
-        expect(h.ppOf('Thunder Shock')).toBe(0);
-        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1]));
-        expect(said.some(line => line.includes('Thunder Shock has no PP left'))).toBe(true);
-    });
-
     it('announces the chain once, by name, before it fires', async () => {
         const h = harness(['Ember', 'Thunder Shock'], [true]);
         await h.cast({ type: 'attack', moveName: 'Ember' });
@@ -214,6 +202,146 @@ describe('a linked chain spends one turn and every move in it', () => {
             .filter(line => line.includes('linked'));
         expect(announced).toHaveLength(1);
         expect(announced[0]).toContain('Ember → Thunder Shock');
+    });
+});
+
+/**
+ * A linked move with no PP does not go off, and nothing says it did: no
+ * swing, no place in the chain's line, no share of its tax or its belly. The
+ * link itself stays, so the chain is whole again once the PP is back.
+ */
+describe('a link with no PP is left out of the cast', () => {
+    const CHAIN = ['Ember', 'Thunder Shock', 'Growl'];
+    const lines = (h: Harness) => h.store.addMessage.mock.calls.map(call => logText(call[0], call[1]));
+    const counted = (h: Harness) => (h.engine as never as { linkedChainCast: number }).linkedChainCast;
+    /** Leave `left` PP on `move`. */
+    const setPp = (h: Harness, move: string, left: number) => {
+        while (h.ppOf(move) > left) h.pp.deductPP('player', move);
+    };
+    /** Cast with the resolver stubbed out, and hand back each strike's accuracy scale. */
+    async function scalesOf(h: Harness, action: EntityAction): Promise<(number | undefined)[]> {
+        const seen: (number | undefined)[] = [];
+        const spy = vi.spyOn(CombatResolver, 'strikes').mockImplementation(function* (_attacker, strike) {
+            seen.push(strike.accuracyScale);
+            yield () => [];
+        });
+        await h.cast(action);
+        spy.mockRestore();
+        return seen;
+    }
+
+    afterEach(() => resetGameplayRng());
+
+    it('skips a dry middle link: no swing, no line, and the moves after it still fire', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.pp.drainPP('player', 'Thunder Shock');
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(h.adapter.cast).toEqual(['Ember', 'Growl']);
+        expect(h.adapter.rearmed).toEqual(['Growl']);
+        expect(scales).toEqual(Array(2).fill(BALANCE.linkedMoveAccuracyScale));
+        expect(lines(h).some(line => line.includes('Ember → Growl'))).toBe(true);
+        expect(lines(h).join(' ')).not.toContain('Thunder Shock');
+        expect(counted(h)).toBe(2);
+        expect(h.ppOf('Thunder Shock')).toBe(0);
+    });
+
+    it('is an ordinary untaxed cast when no other link has PP', async () => {
+        const h = harness(['Ember', 'Thunder Shock'], [true]);
+        h.pp.drainPP('player', 'Thunder Shock');
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(h.adapter.cast).toEqual(['Ember']);
+        expect(scales).toEqual([undefined]);
+        expect(lines(h)).toEqual([]);
+        expect(counted(h)).toBe(0);
+    });
+
+    it('keeps the link, so the chain is whole again once the PP is back', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.pp.drainPP('player', 'Thunder Shock');
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(h.engine.getMoveLinks()).toEqual([true, true]);
+
+        h.pp.restorePP('player', 'Thunder Shock', 1);
+        h.adapter.cast.length = 0;
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(h.adapter.cast).toEqual(CHAIN);
+        expect(h.ppOf('Thunder Shock')).toBe(0);
+    });
+
+    it('refuses a dry first move and fires nothing behind it', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.pp.drainPP('player', 'Ember');
+        const before = h.ppOf('Thunder Shock');
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(scales).toEqual([]);
+        expect(h.adapter.rearmed).toEqual([]);
+        expect(h.ppOf('Thunder Shock')).toBe(before);
+        expect(lines(h)).toEqual([expect.stringContaining('Ember has no PP left')]);
+    });
+
+    it('casts every move whose last point this cast spends', async () => {
+        const h = harness(CHAIN, [true, true]);
+        for (const move of CHAIN) setPp(h, move, 1);
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(scales).toHaveLength(3);
+        expect(h.adapter.cast).toEqual(CHAIN);
+        expect(CHAIN.map(h.ppOf)).toEqual([0, 0, 0]);
+    });
+
+    it('PP Saver saves the point of a link that has one, and revives no dry link', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.adapter.stats.iqSkills = ['PP Saver'];
+        setPp(h, 'Ember', 1);
+        setPp(h, 'Growl', 1);
+        h.pp.drainPP('player', 'Thunder Shock');
+        setGameplayRng(() => 0);
+        await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(h.adapter.cast).toEqual(['Ember', 'Growl']);
+        expect(CHAIN.map(h.ppOf)).toEqual([1, 0, 1]);
+    });
+
+    it('Struggles once, not once a link, when every move is dry', async () => {
+        const h = harness(CHAIN, [true, true]);
+        for (const move of CHAIN) h.pp.drainPP('player', move);
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+
+        expect(h.store.addMessage.mock.calls.map(call => call[0])).toEqual(['dungeon.log.move.struggle']);
+        expect(h.adapter.rearmed).toEqual([]);
+    });
+
+    it('an Encored first move that spends its last point still fires its chain, with no Struggle', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.adapter.statuses.push({ type: 'encore', turnsLeft: 3, data: { moveName: 'Ember' } } as never);
+        setPp(h, 'Ember', 1);
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Ember' });
+
+        expect(scales).toHaveLength(3);
+        expect(h.store.addMessage.mock.calls.map(call => call[0])).not.toContain('dungeon.log.move.struggle');
+    });
+
+    it('an Encore that holds a dry move is one Struggle', async () => {
+        const h = harness(CHAIN, [true, true]);
+        h.adapter.statuses.push({ type: 'encore', turnsLeft: 3, data: { moveName: 'Ember' } } as never);
+        h.pp.drainPP('player', 'Ember');
+        const before = h.ppOf('Growl');
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+
+        expect(h.store.addMessage.mock.calls.map(call => call[0])).toEqual(['dungeon.log.move.struggle']);
+        expect(h.ppOf('Growl')).toBe(before);
+    });
+
+    it('a charged release goes off on 0 PP: its charge turn paid', async () => {
+        const h = harness(['Solar Beam', 'Thunder Shock'], [true]);
+        h.pp.drainPP('player', 'Solar Beam');
+        const scales = await scalesOf(h, { type: 'attack', moveName: 'Solar Beam', chargedRelease: true });
+
+        expect(scales).toEqual([undefined]);
+        expect(h.adapter.cast).toEqual(['Solar Beam']);
     });
 });
 
@@ -254,10 +382,10 @@ describe('the chain is counted for its belly', () => {
     });
 
     it('counts only the casts that went off', async () => {
-        const h = harness(['Ember', 'Thunder Shock'], [true]);
+        const h = harness(['Ember', 'Thunder Shock', 'Growl'], [true, true]);
         h.pp.drainPP('player', 'Thunder Shock');
         await h.cast({ type: 'attack', moveName: 'Ember' });
-        expect(counted(h)).toBe(1);
+        expect(counted(h)).toBe(2);
     });
 
     it('counts nothing for an unlinked cast', async () => {

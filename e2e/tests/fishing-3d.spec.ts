@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 
 /**
- * Whiscash Pond's lake (doc 44, F3D-7) — the ONE browser test the lake has.
+ * Whiscash Pond's lake (doc 44, F3D-7), and the chat over it (owner
+ * 2026-12-26), in the second test at the foot of this file.
  *
  * Everything the lake decides is a unit spec already: the reel machine, the
  * camera across the three input worlds, the clock, the capability gate, the
@@ -34,6 +36,8 @@ import { test, expect } from '../helpers/fixtures';
  * that never drew is one too.
  */
 const MIN_DISTINCT_COLOURS = 64;
+
+test.describe.configure({ mode: 'serial' });
 
 test('the pond opens the lake in full view, at rest, and a Cast is announced', async ({ game }) => {
     await game.skipWithoutAssets();
@@ -98,4 +102,78 @@ test('the pond opens the lake in full view, at rest, and a Cast is announced', a
     await pond.getByRole('button', { name: 'Log', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Log' })).toBeVisible();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.fishingState().active)).toBe(true);
+});
+
+const phase = (page: Page) => page.evaluate(() => (window as any).__pmdTestApi.fishingState().phase as string);
+
+/** What the open composer covers of the pond's own controls: nothing, at any size. */
+const covered = (page: Page) =>
+    page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(`app-pond-overlay ${selector}`)?.getBoundingClientRect();
+        const panel = box('.chat-panel:not(.resting)');
+        if (!panel) return ['no composer in the pond'];
+        const inside = panel.left >= 0 && panel.top >= 0 && panel.right <= innerWidth && panel.bottom <= innerHeight;
+        const under = ['.bar', '.stage-corner', '.lake-action', '.reel', '.log-line'].filter(selector => {
+            const control = box(selector);
+            return control && control.left < panel.right && control.right > panel.left && control.top < panel.bottom && control.bottom > panel.top;
+        });
+        return inside ? under : [...under, 'off the screen'];
+    });
+
+/**
+ * The chat while fishing: what only a browser can say. The keys go through
+ * the page's real listeners (the lake hears its strike on the window's
+ * capture phase), focus is the browser's, and the composer's place is real
+ * layout. Which state draws which form is the unit specs'
+ * (`chat-widget.component.spec.ts`, "over a full view").
+ */
+test('the chat works over the lake: typing never casts or reels, and a bite waits for it', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('pond'));
+    const pond = page.getByRole('dialog', { name: 'Whiscash Pond' });
+    const action = pond.locator('.lake-action');
+    await expect(action).toBeFocused({ timeout: 30_000 });
+    const field = pond.locator('.chat-panel:not(.resting) .talk-input');
+
+    // Every strike key is in the line, and none of them casts.
+    await page.keyboard.press('t');
+    await expect(field).toBeFocused();
+    await page.keyboard.type('see me here');
+    expect(await phase(page)).toBe('idle');
+    await page.keyboard.press('Enter');
+    await expect(pond.locator('.chat-log')).toContainText('see me here');
+    await page.keyboard.press('Escape');
+    await expect(action).toBeFocused();
+    await expect(pond).toBeVisible();
+
+    // The line goes out, and the bite comes and stays under what is typed.
+    await page.keyboard.press('e');
+    await page.keyboard.press('t');
+    await expect(field).toBeFocused();
+    await expect.poll(() => phase(page), { timeout: 30_000 }).toBe('bite');
+    await page.keyboard.type('e e');
+    expect(await phase(page)).toBe('bite');
+    await expect(action).toHaveText(/catch it/i);
+
+    // A phone's window either way up: the composer stands beside the lake.
+    for (const size of [{ width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await expect(field, `${size.width}x${size.height}`).toHaveValue('e e');
+        await expect.poll(() => covered(page), `${size.width}x${size.height}`).toEqual([]);
+    }
+
+    // A press on the lake's button strikes with the composer still up, and
+    // the reel has its own room; the composer goes when the press is over.
+    await action.hover();
+    await page.mouse.down();
+    await expect(pond.locator('.reel')).toBeVisible();
+    expect(await covered(page)).toEqual([]);
+    await page.mouse.up();
+    await expect(field).toHaveCount(0);
+    await expect(action).toBeFocused();
+    // Put away on a phone, it is one icon, with the draft kept for the next line.
+    await expect(pond.locator('.chat-icon')).toBeVisible();
+    await pond.locator('.chat-icon').click();
+    await expect(field).toHaveValue('e e');
 });

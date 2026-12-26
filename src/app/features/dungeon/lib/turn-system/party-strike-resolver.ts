@@ -27,6 +27,11 @@ export interface PartyStrikeIntent {
     /** Absent = the regular attack. */
     moveName?: string;
     direction: string;
+    /**
+     * The moves of the linked chain its owner paid for: the only later links
+     * cast. Absent (an older game, a move that heads no chain) = every link.
+     */
+    paidMoves?: readonly string[];
 }
 
 /** Which action this is: the floor it happened on, and its sender's `seq`. */
@@ -325,7 +330,7 @@ function resolveOnStream(
                 ...(release ? { chargedRelease: true } : {}),
                 ...(confused ? { confused: true } : {}),
             };
-            castChain(mirror, action, context, swing);
+            castChain(mirror, action, intent.paidMoves, context, swing);
             extraSwing(mirror, action, context, swing);
         }
         // Moxie and its kin (#6486, part 9): a KO this action made is the
@@ -416,17 +421,23 @@ function knockouts(strikes: readonly ResolvedStrike[]): string[] {
  * The cast, or the linked chain it heads (doc 30 §1.6), exactly as the
  * leader's `executeLinkedChain` fires it: one swing per move, every move
  * taxed, stopping only when the attacker goes down.
+ *
+ * Which later links had PP is the owner's word (`paid`), never the sheet's
+ * `pp`, which is what was left after paying. It only takes links out of the
+ * chain the sheet spells: it adds none and reorders nothing.
  */
 function castChain(
     mirror: RemotePeerEntity,
     action: EntityAction,
+    paid: readonly string[] | undefined,
     context: TurnEngineContext,
     swing: (action: EntityAction) => void,
 ): void {
-    const chain =
+    const linked =
         action.moveName && !action.chargedRelease && BALANCE.linkedMovesEnabled
             ? chainForMove(mirror.moves, mirror.moveLinks, action.moveName)
             : [];
+    const chain = paid ? linked.filter((move, step) => step === 0 || paid.includes(move)) : linked;
     if (chain.length <= 1) {
         swing(action);
         return;

@@ -92,6 +92,51 @@ describe('resolvePartyStrike: one strikes[] entry per swing', () => {
         expect(outcome.log.map(line => line.key)).toContain('dungeon.log.move.linked-chain');
     });
 
+    describe('casts exactly the links their owner paid for (paidMoves)', () => {
+        const LINKED: CombatSheet = { ...SHEET, moveLinks: [true, true, false] };
+        const swung = (paidMoves?: string[], sheet = LINKED) => {
+            const world = partyStrikeWorld(sheet);
+            world.enemies[0].stats = makeEnemy('enemy-0', 'Snorlax', { x: 3, y: 2 }, 60).stats;
+            const moves: (string | undefined)[] = [];
+            const outcome = resolvePartyStrike(
+                world.ctx,
+                world.mirror,
+                { moveName: 'Thunder Shock', direction: 'right', ...(paidMoves ? { paidMoves } : {}) },
+                { floorSeed: FLOOR_SEED, seq: 3 },
+                { onSwing: move => void (moves.includes(move) || moves.push(move)) },
+            );
+            const line = outcome.log.find(entry => entry.key === 'dungeon.log.move.linked-chain');
+            return { moves, outcome, chain: line?.params?.['chain'] };
+        };
+
+        it('leaves a dry link out of the swings and the chain line', () => {
+            const cast = swung(['Thunder Shock', 'Double Kick']);
+            expect(cast.moves).toEqual(['Thunder Shock', 'Double Kick']);
+            expect(cast.chain).toBe('Thunder Shock → Double Kick');
+        });
+
+        it('is one ordinary cast when only the first move was paid for', () => {
+            const cast = swung(['Thunder Shock']);
+            expect(cast.chain).toBeUndefined();
+            // To the byte what the move does with no link at all: no tax either.
+            expect(cast.outcome).toEqual(swung(undefined, { ...LINKED, moveLinks: [false, false, false] }).outcome);
+        });
+
+        it('casts a paid move whose PP on the sheet is now 0', () => {
+            const spent = { ...LINKED, pp: LINKED.moves!.map(() => ({ current: 0, max: 20 })) };
+            const whole = ['Thunder Shock', 'Quick Attack', 'Double Kick'];
+            expect(swung(whole, spent).moves).toEqual(whole);
+        });
+
+        it('casts every link for an older game, which sends no list', () => {
+            expect(swung().moves).toEqual(['Thunder Shock', 'Quick Attack', 'Double Kick']);
+        });
+
+        it('adds no move the links do not reach', () => {
+            expect(swung(['Take Down', 'Quick Attack', 'Thunder Shock']).moves).toEqual(['Thunder Shock', 'Quick Attack']);
+        });
+    });
+
     it('casts the move alone when its slot does not link', () => {
         const outcome = resolve({ moveName: 'Thunder Shock', direction: 'right' }, 3, {
             ...SHEET,

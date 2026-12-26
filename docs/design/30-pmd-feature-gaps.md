@@ -420,6 +420,24 @@ PP, Struggle, determinism golden, **move linking** (2026-09-21, #222 —
 `progression/move-links.ts`, `linked-moves.spec.ts`). Missing: OHKO
 (intentional).
 
+**A linked move with no PP does not go off** (2026-12-26). When the cast
+starts, every later link at 0 PP is left out (`chainWithPp`): no swing, no
+place in the chain's log line, and no share of the accuracy tax or the
+Belly, which go by the moves really cast. One move left is an ordinary cast.
+The link flags stay, so the chain is whole again once the PP is back. What
+follows from it:
+
+- The list is read before the cast pays, so a move whose last point this very
+  cast spends is cast. A link emptied by the casts before it is skipped.
+- A dry first move fires nothing behind it. The leader's is refused by name
+  or is one Struggle; a partner's is one regular attack.
+- Struggle is settled by the first move. An Encored move that spends its last
+  point there does not turn the rest of its chain into Struggles.
+- A weather or Parental Bond repeat is of the first move and asks for no PP,
+  as before.
+- On a shared floor the attacker's `strike` names the moves it paid for
+  (`paidMoves`, doc 55 §4.4), and the floor host casts exactly those.
+
 ### 1.7 Presentation
 
 | Surface | Status | Evidence |

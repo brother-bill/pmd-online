@@ -269,7 +269,7 @@ describe('game button text contrast', () => {
         // or composing on touch (its own host), and every panel's drag
         // handle, so the next draggable panel inherits it with no class.
         const selectors = /^(\.pmd-hud-btn,[^{]*)\{/m.exec(withoutComments(STYLES))?.[1].split(',').map(s => s.trim());
-        expect(selectors).toEqual(['.pmd-hud-btn', '.lib-game-drag-handle', 'app-hud-dock', 'app-chat-widget']);
+        expect(selectors).toEqual(['.pmd-hud-btn', '.lib-game-drag-handle', 'app-hud-dock', 'app-hud-dock-lane', 'app-chat-widget']);
 
         // The head's controls: ngx-ui's buttons (two of them its drag handle),
         // no fill of the widget's own, so the shared one is what is drawn.
