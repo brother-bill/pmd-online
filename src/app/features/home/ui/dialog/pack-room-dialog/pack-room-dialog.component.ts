@@ -487,7 +487,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .bed { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--ui-target-min) * 2 + 16px); display: flex; justify-content: center; pointer-events: none; }
             .bed button { pointer-events: auto; }
             /* What is chosen, over the picture: at the side its piece is not, clear of the row under it and of what is said there. */
-            .chosen { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 8px + var(--ui-space-3)); width: min(46%, 160px); --piece-card-wrap: wrap; --piece-card-does: 1 1 100%; }
+            .chosen { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 8px + var(--ui-space-3)); width: min(46%, 172px); --piece-card-wrap: wrap; --piece-card-does: 1 1 100%; }
             .chosen.left { right: auto; left: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 34px + var(--ui-space-3)); }
             .chosen, .hold app-piece-card { border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); }
             .changed { color: var(--pmd-gold); }
