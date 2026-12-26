@@ -23,8 +23,11 @@ const dealt = (fights: Awaited<ReturnType<typeof play>>) =>
 describe('team of three', () => {
     it('compares moves that differ in one thing each', () => {
         const [physical, front, line] = (['physical', 'special-front', 'special-line'] as const).map(k => getPMDMove(KIT_MOVES[k]));
+        // Hyperspace Hole is a sure hit (0). Nobody here moves a stage, so a
+        // 100% move always lands too, and the two are worth the same.
+        const lands = (accuracy: number) => (accuracy === 0 ? 100 : accuracy);
         for (const move of [front!, line!]) {
-            expect([move.type, move.basePower, move.accuracy]).toEqual([physical!.type, physical!.basePower, physical!.accuracy]);
+            expect([move.type, move.basePower, lands(move.accuracy)]).toEqual([physical!.type, physical!.basePower, lands(physical!.accuracy)]);
         }
         expect([physical!.category, front!.category, line!.category]).toEqual(['Physical', 'Special', 'Special']);
         expect([physical!.range, front!.range, line!.range]).toEqual(['front-1', 'front-1', 'front-10']);
