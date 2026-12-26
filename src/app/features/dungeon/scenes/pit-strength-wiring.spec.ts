@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePitOrder } from '../../../../testing/pit-order-switch';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
@@ -84,8 +83,8 @@ function expected(species: string, strength: FoeStrength | undefined): EntitySta
     return { ...stats, maxHp, hp: maxHp };
 }
 
-describe('with the order of the day on', () => {
-    usePitOrder(true);
+describe('on a run in the order of a day', () => {
+    beforeEach(() => run.startPitRun(7, { pitDay: '2027-01-04', pitRule: 1 }));
 
     it('a guardian has its measured number', async () => {
         for (const floor of [100, 150]) {
@@ -118,7 +117,7 @@ describe('with the order of the day on', () => {
     });
 });
 
-describe('with it off, as shipped', () => {
+describe("on a run in the main quest's order", () => {
     it('a guardian and a copy are as their species and level make them', async () => {
         for (const floor of [50, 100]) {
             const boss = await guardianOn(floor);

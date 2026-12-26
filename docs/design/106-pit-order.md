@@ -368,11 +368,29 @@ S touches one part of the game and its tests, M several.
 - **PD-3 is built, with the switch off.** The strength of a floor is
   `BALANCE.pitOrder.floorStrength` and the guardians' list is
   `pit-guardian-strength.config.ts`; `pit-strength.ts` reads both, and the
-  simulator reads the same two. While a run cannot say its rule yet (PD-4), the
-  switch alone decides; after it, a run on rule 0 has to stay unscaled with the
-  switch on. The Pit's own EXP rules (`BALANCE.pitExp`) do not change: the
+  simulator reads the same two. The run's own order says whether its foes are
+  scaled, never the switch: a run on rule 0 stays unscaled with it on, and one on
+  rule 1 stays scaled with it off. The Pit's own EXP rules (`BALANCE.pitExp`) do not change: the
   floor's worth is one more factor on an award. Shedinja keeps its one HP,
   where the runs of §4 gave it more on a floor that tones it down.
+- **PD-4 is built.** `pit-order.ts` reads a run's day and rule wherever they
+  arrive, and `DungeonRunService.pitOrder` keeps them; a run on rule 0 says
+  neither, so its save and its messages read as before. A new run asks for the
+  day only while the switch is on (`HubWorldScene.newPitOrder`). Decided on the
+  way:
+  - A member's presence carries one number for the rules and the strength tables
+    together (`PIT_ORDER_VERSION`). Only the same number lays the same floors, so
+    it goes up with either.
+  - A resumed run keeps its order whoever is in the party. A member whose number
+    differs is neither told of the run nor offered it on joining, and stays in
+    town.
+  - A run on a rule newer than the game is not entered. A parked one stays
+    parked, bag and all, and says to reload.
+  - A run saved only on its way into floor 1 has no team in its row yet, so no
+    day either. No floor of it was ever shown, and it takes its order as a new
+    run does.
+  - The day and the rule also go into a prize's run record and the run the server
+    is asked to open (§5.4), as PD-1 made room for.
 - **With the switch off, nothing differs,** and a test holds every floor of
   today's order to what it is now.
 - **No floor plan changes,** so the floor generator keeps its version, and shared

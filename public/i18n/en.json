@@ -2595,6 +2595,9 @@
                     "practice": "Practice",
                     "practice_offline": "Practice offline"
                 }
+            },
+            "pit": {
+                "newer": "This run was saved in a newer version of the game, and this one doesn't know its floors. Reload for the update. Your team and bag are safe."
             }
         },
         "act1": {

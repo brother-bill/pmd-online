@@ -36,6 +36,7 @@ import type {
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { treasureBoxFoe } from '../../../shared/config/treasure-box.config';
@@ -2552,8 +2553,10 @@ function runShortcuts(raw: unknown): RunShortcuts | null {
  * number it is (`numberKey`, a uuid when present) or the word that there is
  * none for want of an account (`noAccount`), and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
- * staircase, `floorTaken`, which decides what still lies on the first, and
- * `shortcuts` (doc 105 §7), which decides where the party is offered one.
+ * staircase, `floorTaken`, which decides what still lies on the first,
+ * `shortcuts` (doc 105 §7), which decides where the party is offered one, and
+ * `pitDay` with `pitRule` (doc 106 §5.3), which decide the Pit's dungeons. A
+ * rule newer than this build is passed on: the follow says it cannot go.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2576,6 +2579,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
     const shortcuts = optional(raw['shortcuts'], runShortcuts);
+    const pitOrder = pitRunOrderOf(raw);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2587,7 +2591,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2602,6 +2606,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;
     if (shortcuts !== undefined) payload.shortcuts = shortcuts;
+    Object.assign(payload, pitOrder);
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
@@ -3186,6 +3191,8 @@ const PRESENCE_OPTIONAL: {
     // Shortcuts (`PeerPresence.scv`). A range, so that raising it later costs
     // this build nothing.
     scv: v => int(v, 0, 255),
+    // The Pit's orders (`PeerPresence.pov`), a range for the same reason.
+    pov: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
     mn: v => int(v, 0, 0xffff),

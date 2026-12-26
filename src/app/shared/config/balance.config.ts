@@ -1578,16 +1578,18 @@ export const BALANCE = {
     /**
      * The Pit's dungeons in another order every day (doc 106).
      *
-     * - `enabled`: the launch switch, off until the operator turns it on. Off,
-     *   every Pit floor holds the Pokémon it always did, as strong as they
-     *   always were.
+     * - `enabled`: the launch switch, off until the operator turns it on. It
+     *   says which order a NEW run is on (`HubWorldScene.newPitOrder`): off,
+     *   the main quest's, whose floors hold the Pokémon they always did, as
+     *   strong as they always were. A run under way keeps its own.
      * - `floorStrength`: what an average wild Pokémon of a floor has in base
      *   stats (`wild`) and is worth in base EXP (`exp`), straight lines
      *   between the rows (`pitFloorStrength`). It follows the main quest's
      *   order with its bumps smoothed out, so a dungeon's Pokémon are brought
      *   to it wherever the dungeon stands (`pitWildStrength`). A trial's
      *   guardian has a measured number of its own
-     *   (`pit-guardian-strength.config.ts`).
+     *   (`pit-guardian-strength.config.ts`). A change to either table raises
+     *   `PIT_ORDER_VERSION` (`protocol.ts`), or a mixed party's floors differ.
      *
      * `pitExp` still sets what a kill pays. `exp` only says how much of a
      * kill's worth is the floor's: without it, strong dungeons that come early

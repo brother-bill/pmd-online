@@ -404,7 +404,8 @@ import type { GhostNameplate } from '../district/ghost-nameplate';
 import { ghostGuildWords, townPeerLabelMark } from '../../../multiplayer/lib/town-peers';
 import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
-import type { SeededRunMode } from '@singularity/pmd-contracts';
+import { PIT_ORDER_DAILY, type PitRunOrder, type SeededRunMode } from '@singularity/pmd-contracts';
+import { parkedPitOrder, pitOrderKnown, pitRunOrderOf } from '../../../../shared/lib/pit-order/pit-order';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
@@ -5605,8 +5606,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** Resume a parked pit run: the level-5 copies pick up where they rested. */
     private async launchFrozenPit(state: PmdRunState): Promise<void> {
+        const parkedOrder = parkedPitOrder(state);
+        if (parkedOrder && !pitOrderKnown(parkedOrder)) {
+            // Parked by a newer build on a rule this one does not have: it
+            // waits, bag and all, for a build that lays its floors.
+            await this.sayStory([this.storyText('story.hub.pit.newer')]);
+            return;
+        }
         if (!(await this.pitPartyReady())) return;
-        this.run.startPitRun(state.runSeed);
+        this.run.startPitRun(state.runSeed, parkedOrder ?? this.newPitOrder());
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
@@ -5621,6 +5629,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 floor: state.floorNumber,
                 ...this.floorExtras(),
                 ...floorTakenExtra(this.run, state.floorNumber),
+                ...this.run.pitOrder(),
                 // The trial it is still owed: everybody builds its arena
                 ...(this.run.arrivesInArena() ? { arena: true as const } : {}),
             });
@@ -6188,6 +6197,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return 'sos';
         }
 
+        // The Pit in an order this build has no rule for (doc 106 §5.3).
+        const pitOrder = pitRunOrderOf(payload) ?? {};
+        if (payload.dungeonId === PIT_ID && !pitOrderKnown(pitOrder)) {
+            console.warn('[Party] unknown Pit order in runStart payload', payload.pitRule);
+            return 'unknown-dungeon';
+        }
+
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
         // player choose: send its loot and Poké home and follow, or stay
@@ -6233,7 +6249,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (ownRun?.parked.walletAtCollapse && !(await this.sosWallet.handBack(ownRun.parked))) return 'stayed';
         this.closeGateUi();
         if (payload.dungeonId === PIT_ID) {
-            this.run.startPitRun(payload.runSeed);
+            this.run.startPitRun(payload.runSeed, pitOrder);
             // A resumed pit re-anchors depth scaling to the parked floor
             if (payload.floor && payload.floor > 1) this.run.pitAdvanceTo(payload.floor);
         } else if (payload.dungeonId === RAID_ID) {
@@ -6344,6 +6360,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return this.gatheringLine.during(this.pitGate.whenReady());
     }
 
+    /**
+     * The order a Pit run that begins now takes its dungeons in (doc 106
+     * §5.3): the game day's, while it is on and the whole party's games lay
+     * it alike, else the main quest's.
+     */
+    private newPitOrder(): PitRunOrder {
+        if (!BALANCE.pitOrder.enabled || !this.session.supportsPitOrder()) return {};
+        return { pitDay: this.storyClock.gameDay(), pitRule: PIT_ORDER_DAILY };
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
         // A parked pit run would be clobbered by a fresh run's first
@@ -6355,13 +6381,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         if (!(await this.pitPartyReady())) return;
-        this.run.startPitRun();
+        this.run.startPitRun(undefined, this.newPitOrder());
         await this.packForRun();
         await Promise.all([this.settleFloorBoosts(), this.takeRunNumber(PIT_ID)]);
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 ...this.floorExtras(),
+                ...this.run.pitOrder(),
             });
         }
         void this.changeScene();

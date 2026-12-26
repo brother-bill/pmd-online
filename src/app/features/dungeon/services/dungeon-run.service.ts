@@ -5,7 +5,7 @@ import type { TurnMessage } from '../../../shared/types/turn-message';
 import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
-import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
+import { PIT_ORDER_FIXED, type Mission, type PitRunOrder, type SeededKitItem, type SeededRun } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
@@ -69,7 +69,7 @@ import {
     pitFloorInBand,
     pitFoeScale,
     pitRestockStretch,
-    pitSegmentDef,
+    pitFloorDef,
     pitSegmentSlot,
     PIT_ID,
     type PitRestRule,
@@ -408,6 +408,8 @@ export class DungeonRunService implements RunInPlay {
     private _floorTaken: { floor: number; taken: FloorTaken } | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
+    /** The order this Pit run's dungeons come in, kept to its end (`pitOrder`). */
+    private _pitOrder: PitRunOrder = {};
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
     private readonly _seeded = signal<SeededRun | null>(null);
     /** The seeded run's floor, for its skin and its ramp (`seededAdvanceTo`); 0 outside one. */
@@ -891,6 +893,8 @@ export class DungeonRunService implements RunInPlay {
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
+        // …and lays the Pit's floors in the order the run began on (doc 106 §5.3).
+        Object.assign(payload, this.pitOrder());
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         // A run set out on solo agreed no plan: its jobs, in its own order.
         else if (this._runMissions) payload.missions = [...this._runMissions];
@@ -912,9 +916,15 @@ export class DungeonRunService implements RunInPlay {
         return payload;
     }
 
-    /** Enter the Pit (endless mode): floor 1 wears the first registry dungeon. */
-    startPitRun(runSeed?: number): void {
-        this._dungeon.set(pitSegmentDef(1));
+    /**
+     * Enter the Pit (endless mode): floor 1 wears the first dungeon of `order`,
+     * which the run keeps to its end (doc 106 §5.3). Which one a run is on is
+     * the town's to say (`HubWorldScene`): a new run's, a parked one's own, or
+     * the party's. Without one it is the main quest's.
+     */
+    startPitRun(runSeed?: number, order: PitRunOrder = {}): void {
+        this._pitOrder = order;
+        this._dungeon.set(pitFloorDef(1, order));
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(1);
@@ -939,8 +949,17 @@ export class DungeonRunService implements RunInPlay {
     pitAdvanceTo(floor: number): void {
         if (!this.isPit()) return;
         this._pitFloor.set(Math.max(1, floor));
-        this._dungeon.set(pitSegmentDef(floor));
+        this._dungeon.set(pitFloorDef(floor, this._pitOrder));
         this._onBossFloor.set(false);
+    }
+
+    /**
+     * The order this Pit run's dungeons come in, as its parked team, its party
+     * and its prizes name it: nothing on the main quest's order, or outside
+     * the Pit.
+     */
+    pitOrder(): PitRunOrder {
+        return this.isPit() ? this._pitOrder : {};
     }
 
     /**
@@ -1351,6 +1370,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this._pitOrder = {};
         this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
@@ -1886,11 +1906,13 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Does the floor, and not the dungeon it wears, say how strong this run's
-     * foes are (doc 106 §2)? Only in the Pit, and only in the order of the
-     * day: the main quest's order is played with its Pokémon as they are.
+     * foes are (doc 106 §2)? Only in the Pit, and only on a run in the order
+     * of the day: the main quest's order is played with its Pokémon as they
+     * are. The run's own order says which, and never the switch: that is for
+     * new runs, and a run under way when it turns keeps its foes.
      */
     private floorSetsStrength(): boolean {
-        return this.isPit() && BALANCE.pitOrder.enabled;
+        return (this.pitOrder().pitRule ?? PIT_ORDER_FIXED) !== PIT_ORDER_FIXED;
     }
 
     /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */

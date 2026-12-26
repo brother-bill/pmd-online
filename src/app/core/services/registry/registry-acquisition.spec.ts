@@ -321,8 +321,8 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             const server = fakeServer();
             const { registry } = setup();
             const numberKey = crypto.randomUUID();
-            await registry.requestRunGrant({ dungeonId: DUNGEON, numberKey, requestKey: 'k' });
-            expect(server.calls[0].body).toMatchObject({ dungeonId: DUNGEON, numberKey });
+            await registry.requestRunGrant({ dungeonId: DUNGEON, numberKey, pitDay: '2027-01-04', pitRule: 1, requestKey: 'k' });
+            expect(server.calls[0].body).toMatchObject({ dungeonId: DUNGEON, numberKey, pitDay: '2027-01-04', pitRule: 1 });
         });
     });
 
