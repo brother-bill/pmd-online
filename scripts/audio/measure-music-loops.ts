@@ -78,11 +78,12 @@ const REVIEWED: Readonly<Record<string, number>> = {
 };
 
 /**
- * Left to loop as they are. The two originals have their own seam
+ * Left to loop as they are. The night's song was cut to loop, the two originals have their own seam
  * (`BALANCE.musicLoop`), and the title film's loop is cut to the title theme's
  * length (`TITLE_SCREEN_LOOP_FRAMES`).
  */
 const LEFT_ALONE: Readonly<Record<string, string>> = {
+    'custom/realm-of-sovereign-grimoire': 'cut to loop, at its own points (`BALANCE.musicLoop.sovereignGrimoire`)',
     'original/night-town': 'its own seam already (`BALANCE.musicLoop.nightTown`)',
     'original/sacred-shrine': 'its own seam already (`BALANCE.musicLoop.sacredShrine`)',
     'rescue_team_dx/1-2-title-screen': 'the title film is cut to this file\'s length',
@@ -254,7 +255,7 @@ async function onWorkers<T>(jobs: readonly Job[]): Promise<T[]> {
 async function library(base: string): Promise<string[]> {
     const manifest = (await (await fetch(`${base}/sound/manifest.json`)).json()) as Record<string, { music?: { file: string }[] }>;
     const ids = Object.entries(manifest).flatMap(([game, { music }]) => (music ?? []).map(({ file }) => `${game}/${file.replace(/\.mp3$/, '')}`));
-    ids.push('original/night-town', 'original/sacred-shrine', 'feature/personality-quiz/quiz-music.mp3');
+    ids.push('custom/realm-of-sovereign-grimoire', 'original/night-town', 'original/sacred-shrine', 'feature/personality-quiz/quiz-music.mp3');
     return ids;
 }
 

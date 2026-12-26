@@ -3091,6 +3091,14 @@ export const BALANCE = {
          * at -38 dB, so the opening's attack is kept and nothing dips.
          */
         sacredShrine: { leadMs: 2500, fadeInMs: 0 },
+        /**
+         * Realm of Sovereign Grimoire stops mid-phrase, 157.503 s after its
+         * opening theme comes back. The file is cut so that the return runs
+         * into the opening in the near-silence before a downbeat, and then
+         * goes on for five seconds: from 29.5 s and from 187 s it holds the
+         * same samples. These two points (`loopPoint`) sit inside that copy.
+         */
+        sovereignGrimoire: { startS: 31.283, endS: 188.786 },
         /** The next pass is warmed (a second element buffering the file) this long before its seam. */
         warmMs: 10_000,
         /**

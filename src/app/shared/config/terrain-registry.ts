@@ -8,7 +8,7 @@ import {
     CLIFF_BGM,
     FOREST_BGM,
     GARDEN_BGM,
-    NIGHT_TOWN_BGM,
+    NIGHT_BGM,
     SNOW_BGM,
     SPRING_BGM,
 } from './music-registry';
@@ -130,11 +130,11 @@ function camp(
         // scale — the painting IS the map, so the grid is metadata.
         zoom: 3,
         bgm,
-        // After dark every camp plays the owner's Night Town (2026-11-29):
+        // After dark every camp plays the night's song (owner 2026-12-26):
         // the ground's own friend-area theme by day, one night bed for the
         // player's home whatever it stands on. Read against the camp's
         // lighting (`litPlotDescriptor`), like the square's.
-        nightBgm: NIGHT_TOWN_BGM,
+        nightBgm: NIGHT_BGM,
         presence: 'plot',
         spawnDefault,
         spawns: { hub: 'spawn' },
