@@ -1,5 +1,6 @@
 import type { Object3D } from 'three';
 
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import type { CampMovable, CellsAway } from '../../lib/camp-spots';
 
 /** A stretch of the ground, meters from the yard's middle. */
@@ -35,6 +36,23 @@ export interface YardPlot {
     readonly around?: () => YardScenery | null;
     /** The house and Sudowoodo's shop, to be moved; absent where they stay put. */
     readonly moves?: YardMoves;
+    /** Its garden beds, to be moved; absent where nobody may. */
+    readonly beds?: YardBeds;
+}
+
+/** What changed of the beds: where the one in hand is, how they look, or the ground they take up. */
+export type BedNews = 'moved' | 'looks' | 'ground';
+
+/** The garden beds, as the view of the yard moves them: whole cells of the yard's own grid, by the garden's own rules. */
+export interface YardBeds {
+    /** The one in hand, by its top left cell. `fast`: chosen, but it may not be moved. */
+    held(): { readonly id: string; readonly x: number; readonly y: number; readonly fits: boolean; readonly fast: boolean } | null;
+    /** The yard as it is to be drawn, the one in hand where it is held. */
+    drawn(): RoomLayout | null;
+    moveBy(cols: number, rows: number): void;
+    setDown(): Promise<boolean>;
+    putBack(): void;
+    watch(view: ((news: BedNews) => void) | null): void;
 }
 
 /** Where the two stand, as cells from where the camp puts them. */
@@ -61,7 +79,15 @@ export interface YardScenery {
     /** What of it can be moved, each one's parts in a group of its own; and how long a cell is in there. */
     readonly movable?: Readonly<Record<CampMovable, Object3D>>;
     readonly cell?: number;
+    /** Each garden bed's parts in a group of its own, by its id; and the lot drawn anew. */
+    readonly beds?: YardBedScenery;
     dispose(): void;
+}
+
+export interface YardBedScenery {
+    parts(): ReadonlyMap<string, Object3D>;
+    /** Resolves once their models are there; false when it was asked again meanwhile. */
+    redraw(yard: RoomLayout): Promise<boolean>;
 }
 
 /** What the yard's panel shows of the one being moved. */

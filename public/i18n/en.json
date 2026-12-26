@@ -23976,8 +23976,31 @@
         "yard": {
             "name": "Your yard",
             "tab": "House and garden",
-            "garden": "Move garden beds",
-            "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
+            "beds": {
+                "title": "Garden",
+                "info": "Click a flower or berry bed to pick it up, or choose one here to plant. A plant keeps growing when you move its bed. Every change here is saved right away.",
+                "list": "What you can plant or put in the yard",
+                "none": "You have no seeds or garden pieces. Kecleon Shop sells seeds.",
+                "seeds": "Seed bag ×{{count}}",
+                "owned": "×{{count}} in storage",
+                "away": "Not in the yard",
+                "plant": "Plant it here",
+                "down": "Set it down",
+                "turn": "Turn",
+                "putAway": "Put away",
+                "cancel": "Cancel",
+                "fits": "It can stand here.",
+                "trouble": {
+                    "out-of-bounds": "This is past the edge of your yard.",
+                    "slots-full": "Your yard is full. Put something away first.",
+                    "not-your-ground": "Nothing can stand here."
+                },
+                "giveUp": {
+                    "title": "Put away {{name}}?",
+                    "body": "It goes back to storage as a new seed. What it has grown, and any color you bred, is lost.",
+                    "keep": "Keep it"
+                }
+            },
             "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
             "whole": "The whole yard",
             "track": "Track this yard",

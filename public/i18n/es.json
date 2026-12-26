@@ -23605,8 +23605,31 @@
         "yard": {
             "name": "Tu patio",
             "tab": "Casa y jardín",
-            "garden": "Mover los arriates",
-            "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
+            "beds": {
+                "title": "Jardín",
+                "info": "Haz clic en un macizo de flores o de bayas para levantarlo, o elige aquí uno para plantar. La planta sigue creciendo cuando mueves su macizo. Cada cambio se guarda al momento.",
+                "list": "Lo que puedes plantar o poner en el patio",
+                "none": "No tienes semillas ni piezas de jardín. La Tienda Kecleon vende semillas.",
+                "seeds": "Bolsa de semillas ×{{count}}",
+                "owned": "×{{count}} en el almacén",
+                "away": "Fuera del patio",
+                "plant": "Plantar aquí",
+                "down": "Dejar aquí",
+                "turn": "Girar",
+                "putAway": "Guardar",
+                "cancel": "Cancelar",
+                "fits": "Aquí cabe.",
+                "trouble": {
+                    "out-of-bounds": "Esto queda fuera de tu patio.",
+                    "slots-full": "Tu patio está lleno. Guarda algo primero.",
+                    "not-your-ground": "Aquí no se puede poner nada."
+                },
+                "giveUp": {
+                    "title": "¿Guardar {{name}}?",
+                    "body": "Vuelve al almacén como una semilla nueva. Se pierde lo que ha crecido y el color que hayas conseguido al cruzarla.",
+                    "keep": "Dejarla"
+                }
+            },
             "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
             "whole": "Todo el patio",
             "track": "Seguir este patio",

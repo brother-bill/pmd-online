@@ -49,6 +49,7 @@ import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import { NATURE_FILE, YARD_ID, natureOf, yardSet } from '../../../view-3d/rooms/pack-yard';
+import type { BedRow, YardBedsService } from '../../../services/yard-beds.service';
 import type { CampMovable } from '../../../lib/camp-spots';
 import { NOT_MOVING, type MoveState, type YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
 import { YardMovesComponent, type MoveAct } from '../../rooms/yard-moves/yard-moves.component';
@@ -71,6 +72,7 @@ import { HOME_LOOKS_LOADER, NATURE_CATALOG_LOADER, PACK_ROOM_CATALOG_LOADER, Roo
 import { LightButtonsComponent } from '../../rooms/light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../../rooms/view-buttons/view-buttons.component';
 import { WareAislesComponent } from '../../rooms/ware-aisles/ware-aisles.component';
+import { YardBedsComponent, type BedAct } from '../../rooms/yard-beds/yard-beds.component';
 import { LeaveDecoratingDialogComponent, type LeaveDecorating, type LeaveDecoratingData } from '../leave-decorating-dialog/leave-decorating-dialog.component';
 
 /** Each room's arrangement, kept in this browser. */
@@ -121,6 +123,8 @@ export interface HomeStay {
     readonly night?: { ask(): Promise<boolean>; pass(): Promise<() => Promise<void>> };
     /** The ground outside, which is furnished in here too; none where the camp has no yard to show. */
     readonly yard?: YardPlot;
+    /** Its garden beds, with what the panel shows of them. */
+    readonly beds?: YardBedsService;
     /** Which of the two it opens on. */
     readonly start?: 'home' | 'yard';
 }
@@ -190,7 +194,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
         PanelSectionComponent, PanelSplitComponent, RoomControlsComponent,
         PieceCardComponent,
         RoomCoverComponent,
-        YardMovesComponent,
+        YardBedsComponent, YardMovesComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         PmdTabStripComponent,
@@ -223,19 +227,22 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                     <div splitStage class="middle">
                         <app-room-view
                             [name]="label(selected())"
-                            [keysLabel]="t(moving().which ? 'packRooms.yard.move.down' : decor().chosen ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
+                            [keysLabel]="t(carrying() ? 'packRooms.yard.move.down' : decor().chosen ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
                             [framed]="decorating() ? (compact() ? null : 'under') : stay ? 'over' : null"
                             [card]="card()?.nativeElement ?? null"
-                            [keysText]="t(moving().which ? 'packRooms.yard.move.keys' : decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
+                            [keysText]="t(carrying() ? 'packRooms.yard.move.keys' : decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
                             [kept]="kept"
                             [bare]="compact() && decorating()"
                             [quiet]="compact() && decorating() && learned()"
                             (decor)="onDecor($event)"
                             (moving)="onMoving($event)"
                             (movable)="takeUp($event)"
+                            (bed)="pressBed($event)"
                             (rested)="canSleep.set($event)"
                             (pressed)="onPress($event)">
-                            @if (decor().chosen && !compact()) {
+                            @if (beds?.inHand() && !compact()) {
+                                <div roomViewFloat class="float" data-testid="bed-float"><ng-container [ngTemplateOutlet]="bedTools" /></div>
+                            } @else if (decor().chosen && !compact()) {
                                 <div roomViewFloat class="float" [class.held]="decor().following" data-testid="pack-room-float">
                                     <p class="chip named" [class.blocked]="!decor().fits">
                                         <strong>{{ chosenName() }}</strong>
@@ -309,6 +316,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 </div>
                             </div>
                         }
+                        @if (beds?.inHand() && compact()) {
+                            <div class="hold" data-testid="bed-hold"><ng-container [ngTemplateOutlet]="bedTools" /></div>
+                        }
                         @if (decor().trying) {
                             <div class="idea" role="group" [attr.aria-label]="t('packRooms.idea.label')" data-testid="room-idea">
                                 <span role="status">{{ t('packRooms.idea.label') }}</span>
@@ -369,10 +379,11 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                 <app-yard-moves [state]="moving()" (picked)="takeUp($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onMoveAct($event)" />
                                             </app-panel-section>
                                         }
-                                        <p class="note">{{ t('packRooms.yard.gardenInfo') }}</p>
-                                        <div class="stay">
-                                            <button type="button" libGameBtn variant="secondary" data-stay="garden" (click)="doAct({ key: 'garden' })"><app-room-icon name="kind" />{{ t('packRooms.yard.garden') }}</button>
-                                        </div>
+                                        @if (beds) {
+                                            <app-panel-section icon="kind" [label]="t('packRooms.yard.beds.title')">
+                                                <app-yard-beds [beds]="beds" (taken)="takeBed($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onBedAct($event)" />
+                                            </app-panel-section>
+                                        }
                                     </div>
                                 }
                                 @case ('plan') {
@@ -444,6 +455,29 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             }
         </app-pmd-dialog-frame>
 
+        <ng-template #bedTools>
+            @if (beds?.inHand(); as bed) {
+                <p class="chip named" [class.blocked]="!!bed.trouble">
+                    <strong>{{ bed.name }}</strong>
+                    @if (bed.fast ?? bed.trouble; as why) {
+                        <span>{{ why }}</span>
+                    }
+                </p>
+                <div class="acts beds" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: bed.name })">
+                    @for (each of bedActs(); track each.act) {
+                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-bed-act]="each.act" [attr.aria-label]="t(each.label)" [libTooltip]="t(each.label)" libTooltipPosition="above" [attr.aria-disabled]="(each.act === 'down' && !!bed.trouble) || beds?.busy() || null" (click)="onBedAct(each.act)">
+                            @switch (each.act) {
+                                @case ('down') { <app-room-icon name="done" /> }
+                                @case ('turn') { <app-hud-icon name="turn-right" /> }
+                                @case ('putAway') { <app-hud-icon name="bag" /> }
+                                @case ('cancel') { <app-room-icon name="revert" /> }
+                            }
+                        </button>
+                    }
+                </div>
+            }
+        </ng-template>
+
         <!-- A phone's one row over the picture: the way back, which place this is, and what is done with changes. -->
         <ng-template #bar>
             @if (stay) {
@@ -511,6 +545,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             /* Four buttons and the arrows; the rest scroll. */
             .few { width: calc(4 * (var(--ui-icon-md) + 10px) + 3 * 3px + 2 * 14px + 12px); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-scroll-strip-arrow-gap: 2px; }
+            .beds { display: flex; gap: 3px; }
             .named { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
             .named.blocked { outline: 2px solid #ff3b30; }
             .held .acts { pointer-events: none; }
@@ -744,6 +779,7 @@ export class PackRoomDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
             if (this.stay) this.homes.decorating.set(false);
+            this.beds?.close();
         });
         if (!this.allowed) return;
         afterNextRender(() => void this.arrive());
@@ -921,6 +957,7 @@ export class PackRoomDialogComponent {
 
     /** Show a room as it was last saved. */
     private async enter(set: PackRoomSet): Promise<void> {
+        this.beds?.putBack();
         const start = planOf(set);
         const plan = start && readPlan(this.stay ? this.homes.home().rooms[set.id]?.plan : KEPT.read(`${set.id}:plan`), start);
         const next = plan ? setIn(set, plan) : set;
@@ -974,13 +1011,17 @@ export class PackRoomDialogComponent {
         else this.perform(act);
     }
 
-    protected readonly canUndo = computed(() => this.decor().canUndo || this.steps().length > 0);
+    protected readonly canUndo = computed(() => this.decor().canUndo || this.steps().length > 0 || (this.outside() && !!this.beds?.canUndo()));
 
     /** Whatever was changed last goes back, a wall or a piece. */
     protected undo(): void {
         const step = this.steps().at(-1);
         const stage = this.view()?.stage;
         if (!stage) return;
+        if (this.outside() && this.beds?.canUndo() && (!this.decor().canUndo || JSON.stringify(stage.pieces()) === this.bedStep)) {
+            void this.beds?.undo();
+            return;
+        }
         // The furniture has been moved since the wall was: that first.
         if (this.decor().canUndo && (!step || JSON.stringify(stage.pieces()) !== step.after)) {
             this.perform('undo');
@@ -1025,10 +1066,12 @@ export class PackRoomDialogComponent {
     /** Escape lets go of the chosen wall first, wherever the focus is, and shuts the dialog only after that. */
     protected escape(event: Event): void {
         const moving = this.moving().which;
-        if (!moving && !this.spot().wall) return;
+        const bed = this.beds?.inHand() ?? null;
+        if (!moving && !bed && !this.spot().wall) return;
         event.preventDefault();
         event.stopPropagation();
         if (moving) this.onMoveAct('cancel');
+        else if (bed) void this.onBedAct('cancel');
         else this.chooseSpot({ ...this.spot(), wall: null });
     }
 
@@ -1097,6 +1140,7 @@ export class PackRoomDialogComponent {
     protected async add(piece: CatalogPiece): Promise<void> {
         this.trouble.set(null);
         if (this.living() && this.leftOf(wareId(piece)) < 1) return;
+        this.beds?.putBack();
         const most = mostPieces(this.selected().id);
         if ((this.view()?.stage?.pieces().length ?? 0) >= most) {
             this.trouble.set(this.t('packRooms.decor.full', { most }));
@@ -1120,6 +1164,7 @@ export class PackRoomDialogComponent {
     protected async takeUp(which: CampMovable | null): Promise<void> {
         if (!this.outside()) return;
         if (which && (!(await this.settled()) || this.destroyed)) return;
+        this.beds?.putBack();
         this.view()?.stage?.takeUp(which);
         if (!which) return;
         this.tab.set('garden');
@@ -1133,6 +1178,75 @@ export class PackRoomDialogComponent {
         else stage?.setDown();
         // Its buttons went with it: the keys go back to the view, not to nothing.
         if (!this.moving().which) this.view()?.focusKeys();
+    }
+
+    // ─── the garden beds ───
+
+    /** The player's own yard has them; nothing else on show here does. */
+    protected readonly beds: YardBedsService | null = this.stay?.beds ?? null;
+    /** Something of the yard is in hand: the house, the shop or a bed. */
+    protected readonly carrying = computed(() => this.moving().which !== null || !!this.beds?.inHand());
+    protected readonly bedActs = computed<readonly { readonly act: BedAct; readonly label: string }[]>(() => {
+        const held = this.beds?.inHand();
+        if (!held) return [];
+        const acts: readonly (BedAct | false)[] = [!held.fast && 'down', held.turns && 'turn', !held.fresh && 'putAway', 'cancel'];
+        return acts.filter(act => act !== false).map(act => ({ act, label: `packRooms.yard.beds.${act === 'down' && held.fresh ? 'plant' : act}` }));
+    });
+    /** The furniture as it stood when a bed was last kept: untouched since, Undo is the bed's. */
+    private bedStep = '';
+
+    /** A bed pressed in the picture is taken up; the ground beside the one in hand puts that down. */
+    protected async pressBed(id: string | null): Promise<void> {
+        if (this.beds?.inHand()?.fast) this.beds?.putBack();
+        else if (this.beds?.inHand() && !(await this.keepBed())) return;
+        if (id === null || !(await this.settled()) || this.destroyed) return;
+        this.beds?.takeUp(id);
+        this.view()?.focusKeys();
+    }
+
+    /** One of the list, brought out next to whoever walks there. What is unsaved is settled first, as a bed is kept at once. */
+    protected async takeBed(row: BedRow): Promise<void> {
+        const { stage } = this.view() ?? {};
+        const yard = this.stay?.yard;
+        if (!stage || !yard || !(await this.settled()) || this.destroyed) return;
+        const at = stage.pose();
+        const taken = this.beds?.take(row, at && { x: Math.floor(at.x + yard.w / 2), y: Math.floor(at.z + yard.d / 2) });
+        if (taken && !this.beds?.inHand()?.fast) this.view()?.focusKeys();
+    }
+
+    protected async onBedAct(act: BedAct): Promise<void> {
+        const held = this.beds?.inHand();
+        if (!held) return;
+        if (act === 'turn') {
+            this.beds?.turn();
+            return;
+        }
+        if (act === 'cancel') this.beds?.putBack();
+        else if (act === 'down') await this.keepBed();
+        else if (!held.grown || (await this.givesUpPlant(held.name))) {
+            if (await this.beds?.putAway()) this.markBedStep();
+        }
+        if (!this.destroyed && !this.beds?.inHand()) this.view()?.focusKeys();
+    }
+
+    private async keepBed(): Promise<boolean> {
+        const kept = (await this.beds?.setDown()) ?? false;
+        if (kept) this.markBedStep();
+        return kept;
+    }
+
+    private markBedStep(): void {
+        this.bedStep = JSON.stringify(this.view()?.stage?.pieces() ?? []);
+    }
+
+    private givesUpPlant(name: string): Promise<boolean> {
+        return this.dialogs.confirm({
+            title: this.t('packRooms.yard.beds.giveUp.title', { name }),
+            body: this.t('packRooms.yard.beds.giveUp.body'),
+            confirmLabel: this.t('packRooms.yard.beds.putAway'),
+            cancelLabel: this.t('packRooms.yard.beds.giveUp.keep'),
+            defaultTo: 'cancel',
+        });
     }
 
     protected readonly trackKey = computed(() => (this.outside() ? 'packRooms.yard.track' : 'packRooms.wares.trackRoom'));

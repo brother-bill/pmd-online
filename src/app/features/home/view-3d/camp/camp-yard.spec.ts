@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DecorPiece } from '../rooms/pack-room-decor';
 import { NATURE_FILE } from '../rooms/pack-yard';
 import type { CampStage } from '../rooms/yard-camp-stage';
+import { BED_IDS } from './camp-3d-garden';
 import { CampYard, campAround } from './camp-yard';
 
 /** A box a meter wide, `height` high and half a meter deep, as a file with one mesh. */
@@ -39,7 +40,7 @@ function camp() {
         // 32 pixels a unit, the yard's ground a little up.
         field: { worldPerPx: 1 / 32, heightAt: () => 0.25 },
         lamps: { yard: [], handOut: vi.fn() },
-        props: { editorYard: () => ({ layout: { w: 7, h: 7 }, origin: { x: 100, y: 60 } }) },
+        props: { editorYard: () => ({ layout: { w: 7, h: 7, placed: [] }, origin: { x: 100, y: 60 } }) },
     } as unknown as CampStage;
     const request = vi.fn(async (url: string) => (url.includes('missing') ? new Response('', { status: 404 }) : new Response(model(url.includes('mat') ? 0.05 : url.includes('Stool') ? 0.45 : 1, url.includes('lantern') ? 'Emission' : 'wood'))));
     return { scene, stage, request: request as unknown as typeof fetch };
@@ -155,5 +156,33 @@ describe('the camp round the yard while it is furnished', () => {
         expect([movable!.house, movable!.shop].map(each => each.children.length)).toEqual([1, 1]);
         expect(group.children).toHaveLength(3);
         dispose();
+    });
+
+    it('has each garden bed in a group of its own, its share of the soil with it, and copies them again when one was turned', async () => {
+        const { scene, stage } = camp();
+        const placed = [{ instanceId: 'rose', furnitureId: 'flowers_rose_1', x: 1, y: 1, rot: 0, layer: 'floor' }, { instanceId: 'tulip', furnitureId: 'flowers_town_3', x: 4, y: 1, rot: 0, layer: 'floor' }];
+        const showYard = vi.fn(async () => undefined);
+        Object.assign(stage, { showYard, props: { editorYard: () => ({ layout: { w: 7, h: 7, placed }, origin: { x: 100, y: 60 } }) } });
+        const props = new THREE.Group();
+        props.name = 'camp-3d-props';
+        const soil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial(), 2);
+        soil.userData[BED_IDS] = ['rose', 'tulip'];
+        soil.setMatrixAt(1, new THREE.Matrix4().makeTranslation(3, 0, 0));
+        props.add(soil);
+        scene.add(props);
+        const { group, beds, dispose } = campAround(stage)!;
+        group.updateMatrixWorld(true);
+        const parts = beds!.parts();
+        expect([...parts.keys()].sort()).toEqual(['rose', 'tulip']);
+        const middle = (id: string): number => new THREE.Box3().setFromObject(parts.get(id)!, true).getCenter(new THREE.Vector3()).x;
+        // A unit of the camp is two meters.
+        expect(middle('tulip') - middle('rose')).toBeCloseTo(6);
+        const yard = { id: 'yard', w: 7, h: 7, placed: [] };
+        const before = parts.get('rose');
+        expect(await beds!.redraw(yard)).toBe(true);
+        expect(showYard).toHaveBeenCalledWith(yard);
+        expect(beds!.parts().get('rose')).not.toBe(before);
+        dispose();
+        expect(await beds!.redraw(yard)).toBe(false);
     });
 });

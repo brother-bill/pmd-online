@@ -9,7 +9,7 @@ import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
 /** What a button here asks for. */
 export type MoveAct = 'down' | 'home' | 'cancel';
 
-const WAYS: readonly { readonly way: NudgeWay; readonly glyph: string }[] = [
+export const MOVE_WAYS: readonly { readonly way: NudgeWay; readonly glyph: string }[] = [
     { way: 'left', glyph: '←' },
     { way: 'up', glyph: '↑' },
     { way: 'down', glyph: '↓' },
@@ -61,7 +61,7 @@ export class YardMovesComponent {
     readonly acted = output<MoveAct>();
 
     protected readonly both = CAMP_MOVABLES;
-    protected readonly ways = WAYS;
+    protected readonly ways = MOVE_WAYS;
     private readonly translations = inject(TranslationService);
     protected readonly status = computed(() => {
         const { which, trouble } = this.state();

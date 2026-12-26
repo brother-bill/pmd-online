@@ -402,6 +402,12 @@ export class HomeEditorStore {
         return validatePlacement(this.contextFor(room), this.heldCandidate(def));
     });
 
+    /** The piece in hand as it would be put down where it is held now. */
+    readonly heldItem = computed<PlacedItem | null>(() => {
+        const def = this.heldDef();
+        return def && this.room() ? this.heldCandidate(def) : null;
+    });
+
     /**
      * Would the piece in hand go on a host's top here (#4859)? A `perch` row
      * aimed inside a host with a free slot; false for anything else, and

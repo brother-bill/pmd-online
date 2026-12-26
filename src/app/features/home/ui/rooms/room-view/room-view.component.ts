@@ -233,6 +233,8 @@ export class RoomViewComponent {
     readonly pressed = output<RoomPress>();
     readonly moving = output<MoveState>();
     readonly movable = output<CampMovable>();
+    /** A garden bed was pressed, or the ground beside the one in hand (null). */
+    readonly bed = output<string | null>();
     /** The Pokémon lies or sits where a night can be slept, or got up again. */
     readonly rested = output<boolean>();
     /** All its furniture is in the room on show, not only its walls. */
@@ -429,6 +431,7 @@ export class RoomViewComponent {
             onDecor: state => this.decor.emit(state),
             onMove: state => this.moving.emit(state),
             onMovable: which => this.movable.emit(which),
+            onBed: id => this.bed.emit(id),
             onAnchor: anchor => this.floatOver(anchor),
             onSpot: (spot, at, menu) => {
                 const rect = host.getBoundingClientRect();
