@@ -7330,6 +7330,10 @@
                 "face": "Cara de {{species}}",
                 "use": "Tuyo para siempre una vez comprado: va a un hueco libre de tu rueda de gestos. Abre la rueda con {{key}} y elígelo para usarlo, en el pueblo, en Zosma o en una mazmorra.",
                 "who": "tu {{species}}",
+                "play": "Reproducir",
+                "play_aria": "Reproducir {{name}}",
+                "stop": "Parar",
+                "stop_aria": "Parar {{name}}",
                 "whoAny": "tu Pokémon"
             },
             "kind": {
@@ -23306,8 +23310,8 @@
                 "tracked": "Marcadas",
                 "emotes": "Gestos",
                 "outfits": "Atuendos",
-                "seeds": "Semillas",
-                "more": "Taller y venta"
+                "ground": "Tierra",
+                "more": "Semillas, taller y venta"
             },
             "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",

@@ -58,7 +58,7 @@ import { WaresPlainListComponent, type PlainWare } from './wares-plain-list.comp
 /** This dialog's own words. */
 type Text =
     | 'title' | 'back' | 'desk.keeper' | 'desk.helper' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'row' | 'exit' | 'shut' | 'retry' | 'broken' | 'counterComing' | 'counterFailed' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
-    | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked' | 'shelf.emotes' | 'shelf.outfits' | 'shelf.seeds' | 'shelf.more';
+    | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked' | 'shelf.emotes' | 'shelf.outfits' | 'shelf.ground' | 'shelf.more';
 const SHELF_TEXTS: Readonly<Record<Shelf, Text>> = { today: 'shelf.today', rooms: 'shelf.rooms', tracked: 'shelf.tracked' };
 const DESK_TEXTS: Readonly<Record<Keeper, Text>> = { keeper: 'desk.keeper', helper: 'desk.helper' };
 
@@ -76,8 +76,8 @@ export const WARES_COUNTER_LOADER = new InjectionToken<() => Promise<Type<unknow
 const COUNTERS = {
     emotes: { label: 'shelf.emotes', shelves: ['emotes'] },
     outfits: { label: 'shelf.outfits', shelves: ['wardrobe'] },
-    seeds: { label: 'shelf.seeds', shelves: ['plants'] },
-    more: { label: 'shelf.more', shelves: ['workshop', 'ground', 'sell', 'buyback'] },
+    ground: { label: 'shelf.ground', shelves: ['ground'] },
+    more: { label: 'shelf.more', shelves: ['plants', 'workshop', 'sell', 'buyback'] },
 } as const satisfies Readonly<Record<string, { readonly label: Text; readonly shelves: readonly BesideShelf[] }>>;
 type Counter = keyof typeof COUNTERS;
 
@@ -177,7 +177,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                 <button type="button" libGameBtn libRovingToolbarItem class="act" data-testid="wares-back" (click)="backToShop()"><app-hud-icon name="chevron-left" />{{ t('back') }}</button>
                             }
                             @for (entry of entries; track entry.key) {
-                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" (click)="press(entry.key)">{{ t(entry.label) }}</button>
+                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
                             }
                             <span class="lib-game-scroll-strip__grow"></span>
                             <app-view-buttons prefix="pack-room" (click)="view()?.handBack($event)" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
@@ -221,7 +221,18 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                 }
                             } @else {
                             @if (shelf() !== 'today') {
+                            <div class="both">
                                 <app-pmd-tab-strip [tabs]="tabs()" [selected]="shelf()" [ariaLabel]="t('shelf.rooms')" (selectedChange)="open($event)" />
+                                @if (shelf() === 'rooms') {
+                                    <div class="line">
+                                        <app-room-icon name="view" /><span class="about" data-testid="wares-about">{{ t('roomsOnly') }}</span>
+                                        <lib-info-tip [label]="text('packRooms.about', { name: t('shelf.rooms') })"><p>{{ t('roomsInfo') }}</p></lib-info-tip>
+                                        @if (!like() && roomHere(); as here) {
+                                            <button type="button" libGameBtn variant="secondary" class="btn end" data-testid="wares-track-room" [attr.aria-pressed]="tracked.hasDesign(here.id)" (click)="trackRoom(here)"><app-room-icon name="track" />{{ t('trackRoom') }}</button>
+                                        }
+                                    </div>
+                                }
+                            </div>
                             }
                             @switch (shelf()) {
                                 @case ('today') {
@@ -246,13 +257,6 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                     </app-ware-aisles>
                                 }
                                 @case ('rooms') {
-                                    <div class="line">
-                                        <app-room-icon name="view" /><span data-testid="wares-about">{{ t('roomsOnly') }}</span>
-                                        <lib-info-tip [label]="text('packRooms.about', { name: t('shelf.rooms') })"><p>{{ t('roomsInfo') }}</p></lib-info-tip>
-                                        @if (!like() && roomHere(); as here) {
-                                            <button type="button" libGameBtn variant="secondary" class="btn end" data-testid="wares-track-room" [attr.aria-pressed]="tracked.hasDesign(here.id)" (click)="trackRoom(here)"><app-room-icon name="track" />{{ t('trackRoom') }}</button>
-                                        }
-                                    </div>
                                     @if (like()) {
                                         <button type="button" libGameBtn variant="secondary" class="btn" data-testid="wares-alike-back" (click)="like.set(null)">
                                             <app-hud-icon name="chevron-left" /> {{ t('alikeBack') }}
@@ -313,11 +317,16 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             .row { position: absolute; z-index: 5; inset: 0 0 auto; height: var(--row); box-sizing: border-box; display: flex; align-items: stretch; gap: 4px; padding: 4px; background: linear-gradient(rgb(8 14 34 / 0.94), rgb(8 14 34 / 0.72)); --hud-icon-size: var(--ui-icon-sm); --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 3px 6px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 4px; --lib-game-scroll-strip-arrow-width: 14px; }
             .strip { flex: 1 1 0; min-width: 0; }
             .act { flex: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
+            /* Other rooms, which load on their own: not one more list of the shop (owner 2026-12-26). */
+            .away { margin-inline: 4px; --lib-game-btn-bg: #5b2a86; --lib-game-btn-bg-hover: #7238a6; --lib-game-btn-bg-active: #7f45b5; --lib-game-btn-border-color: #d9b8ff; }
             .middle { flex: 1 1 auto; position: relative; isolation: isolate; display: flex; min-width: 0; min-height: 0; --room-view-top: var(--row); }
             app-room-switcher { top: calc(var(--row) + var(--ui-space-2)); }
             .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding: calc(var(--row) + var(--ui-space-2)) var(--ui-space-3) var(--ui-space-2); background: linear-gradient(rgb(20 31 66), rgb(10 16 36)); }
             @media (max-aspect-ratio: 1/1) { .panel { padding: 0 var(--ui-space-3) var(--ui-space-2); } }
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: none; } .panel.counter { flex: 1 1 0; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: 1 1 0; gap: var(--ui-space-1); padding-block: calc(var(--row) + 1px) 0; } }
+            /* The showrooms' tabs, and under them what they are: side by side on a phone held sideways, for a whole row of tiles more. */
+            .both { flex: none; display: flex; flex-direction: column; gap: var(--ui-space-2); }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .both { flex-direction: row; align-items: center; } .both > * { flex: 1 1 0; min-width: 0; } .both .about { display: none; } }
             .name { flex: 0 1 auto; margin: 0; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(var(--ui-text-floor, 0px), calc(14px * var(--ui-font-scale, 1))); font-weight: normal; line-height: 1.3; color: var(--pmd-gold); }
             .shutter { flex: none; min-width: var(--ui-target-min); --hud-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 3px; --lib-game-btn-min-height: var(--ui-target-min); }
             .search { display: flex; flex: 0 1 200px; min-width: 0; margin-inline-start: auto; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }

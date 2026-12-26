@@ -379,13 +379,15 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     </div>
                                 }
                                 @case ('plan') {
-                                    <app-home-plan
-                                        [plan]="plan()!"
-                                        [looks]="ownLooks()"
-                                        [spot]="spot()"
-                                        [most]="most()"
-                                        (changed)="changePlan($event)"
-                                        (chosen)="chooseSpot($event)" />
+                                    @if (plan(); as floors) {
+                                        <app-home-plan
+                                            [plan]="floors"
+                                            [looks]="ownLooks()"
+                                            [spot]="spot()"
+                                            [most]="most()"
+                                            (changed)="changePlan($event)"
+                                            (chosen)="chooseSpot($event)" />
+                                    }
                                 }
                                 @case ('pieces') {
                                     <section class="tab" [attr.aria-label]="t('packRooms.decor.pieces')">
@@ -561,10 +563,12 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             /* A phone held sideways: a wider panel, its buttons on one line. */
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
                 .panel { flex: none; gap: 4px; }
+                /* The furniture has pages: as many tiles as there is room for, and nothing to scroll. */
+                .panel:has(> .tab) { flex: 1 1 0; }
                 .top { grid-template-columns: 1.7fr 1fr 1fr 1.1fr; }
                 .top .wide { grid-column: auto; }
                 .top button { padding-inline: 5px; }
-                .tab, .list { flex: none; overflow: visible; }
+                .list { flex: none; overflow: visible; }
             }
         `,
     ],

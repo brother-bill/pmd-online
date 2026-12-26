@@ -9202,6 +9202,10 @@
             },
             "emote": {
                 "who": "your {{species}}",
+                "play": "Play",
+                "play_aria": "Play {{name}}",
+                "stop": "Stop",
+                "stop_aria": "Stop {{name}}",
                 "whoAny": "your Pokémon",
                 "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. The face is this Pokémon’s alone: another one needs its own.",
                 "face": "{{species}}’s face",
@@ -23677,8 +23681,8 @@
                 "tracked": "Tracked",
                 "emotes": "Emotes",
                 "outfits": "Outfits",
-                "seeds": "Seeds",
-                "more": "Craft and sell"
+                "ground": "Ground",
+                "more": "Seeds, craft, sell"
             },
             "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",

@@ -8,7 +8,8 @@ import type { EmoteStrip } from '../emote-preview/emote-preview-art.service';
  * box every frame is painted in (`EmoteStrip.bounds`), so the highest point
  * of a hop and the widest of a flinch are inside it at any size. `room` is
  * the least the view shows, in sprite pixels, so a small body is not blown
- * up past its neighbors. Reduced motion holds the frame `still` names.
+ * up past its neighbors. Reduced motion holds the frame `still` names, until
+ * the player asks for it to `play`.
  */
 @Component({
     selector: 'app-emote-strip',
@@ -74,6 +75,9 @@ export class EmoteStripComponent {
     /** The frame shown while nothing loops; the middle one unless told. */
     readonly still = input<number | null>(null);
 
+    /** Asked for by the player: it plays under reduced motion too. */
+    readonly play = input(false);
+
     private readonly film = viewChild.required<ElementRef<SVGImageElement>>('film');
 
     protected readonly view = computed(() => {
@@ -96,15 +100,17 @@ export class EmoteStripComponent {
     protected readonly stillIndex = computed(() => this.still() ?? Math.floor(this.strip().durations.length / 2));
 
     constructor() {
-        // One keyframe a frame, so SpriteCollab's uneven durations hold.
+        // One keyframe a frame, so SpriteCollab's uneven durations hold. The
+        // step is each keyframe's: on the whole run it held the first frame
+        // to the end of every loop, and no emote ever moved.
         effect(onCleanup => {
             const el = this.film().nativeElement;
             const { durations } = this.strip();
-            if (this.ui.reduceMotion() || durations.length < 2 || typeof el.animate !== 'function') return;
+            if ((this.ui.reduceMotion() && !this.play()) || durations.length < 2 || typeof el.animate !== 'function') return;
             const total = durations.reduce((sum, ticks) => sum + ticks, 0);
             let ticks = 0;
             const frames: Keyframe[] = durations.map((length, i) => {
-                const frame = { transform: this.at(i), offset: ticks / total };
+                const frame = { transform: this.at(i), offset: ticks / total, easing: 'steps(1, end)' };
                 ticks += length;
                 return frame;
             });
@@ -112,7 +118,6 @@ export class EmoteStripComponent {
             const run = el.animate(frames, {
                 duration: (total / 60) * 1000,
                 iterations: Infinity,
-                easing: 'steps(1, end)',
             });
             onCleanup(() => run.cancel());
         });

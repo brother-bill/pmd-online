@@ -54,7 +54,7 @@ type Aisle = WaresDepartment | 'here' | 'looks';
             :host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .search { display: flex; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .none { margin: 0; }
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { flex: none; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { gap: var(--ui-space-1); } }
             .aisles { flex: none; --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-btn-padding: 3px 7px; --lib-game-btn-min-height: var(--ui-target-min); }
             .aisles button { flex: none; font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); line-height: 1.2; }
         `,

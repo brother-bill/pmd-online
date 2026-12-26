@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DragPage } from '../../../../shared/lib/input/drag-page';
 import type { CatalogPiece } from '../../view-3d/rooms/pack-room-decor';
 import { PIECE_HOLD_MS, PieceDrag } from './piece-drag';
 
@@ -37,6 +38,24 @@ describe('dragging a piece out of the list', () => {
         button.dispatchEvent(event);
         return event.defaultPrevented;
     };
+
+    it('a held drag turns no page, and a quick swipe over the same piece does', () => {
+        const pageBy = vi.fn();
+        const off = new DragPage({ pageBy, minPx: 40 }).attach(button);
+        send('pointerdown', 200);
+        vi.advanceTimersByTime(PIECE_HOLD_MS);
+        send('pointermove', 60);
+        send('pointerup', 60);
+        expect(host.drop).toHaveBeenCalledOnce();
+        expect(pageBy).not.toHaveBeenCalled();
+
+        send('pointerdown', 200);
+        send('pointermove', 60);
+        send('pointerup', 60);
+        expect(pageBy).toHaveBeenCalledExactlyOnceWith(1);
+        expect(host.drop).toHaveBeenCalledOnce();
+        off();
+    });
 
     it('leaves a finger that moves at once to the list, which pages or scrolls', () => {
         send('pointerdown', 0);
