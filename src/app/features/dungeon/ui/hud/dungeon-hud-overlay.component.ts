@@ -176,6 +176,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         '(document:focusin)': 'onFocusIn($event)',
         '(document:focusout)': 'onFocusOut($event)',
         '(document:pointerdown)': 'onPointerDown($event)',
+        '(window:blur)': 'leaveFocusMode(true)',
         '[class.side-compact]': 'sideCompact()',
         '[class.phone]': 'layout.phone()',
         '[class.top-narrow]': 'layout.topNarrow()',
@@ -1776,8 +1777,8 @@ export class DungeonHudOverlayComponent {
      * the focused control removed under it. Once the dispatch is over, a
      * page that still has the window's focus with nothing focused hands the
      * game its keys back. The window losing focus (another app, the
-     * browser's own toolbar) is not that: the control is still focused
-     * when the player comes back.
+     * browser's own toolbar) ends the mode by itself: a player who comes
+     * back walks (owner 2026-12-26, soft locked by the camp's own mode).
      */
     protected onFocusOut(event: FocusEvent): void {
         if (!this.store.hudFocusActive() || event.relatedTarget !== null) return;
