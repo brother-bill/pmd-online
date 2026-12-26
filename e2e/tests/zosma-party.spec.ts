@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
-import { WorldPlayerCardResponseSchema } from '@singularity/pmd-contracts';
+import { WORLD_PRESENCE_KEYS, WorldPlayerCardResponseSchema } from '@singularity/pmd-contracts';
 import {
     DUNGEON_ASSETS,
     assetsReachable,
@@ -1004,6 +1004,37 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         await shoot(d, 'south-landing-remote-bubble');
         await say(d, 'hey :)');
         await expectBubble(c, dId, 'hey :)', 'the Landing');
+    });
+
+    test('at Whiscash Pond: strangers share the pier, and a line typed there floats over its angler', async () => {
+        // The world carries an angler only with the lake's keys in its contract (doc 108 §5).
+        test.skip(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('fl'), 'the pinned pmd-contracts has no lake keys yet');
+        // Not awaited: the handler resolves when the pond closes.
+        for (const { page } of [c, d]) {
+            await page.evaluate(() => void (window as any).__pmdTestApi.openDistrictStation('pond'));
+        }
+        for (const { page } of [c, d]) await page.waitForFunction(() => !!(window as any).__pmdTestApi.lakeside);
+        const pondOf = ({ page }: Player) => page.getByRole('dialog', { name: 'Whiscash Pond' });
+        const count = (player: Player) => pondOf(player).getByRole('button', { name: /^Fishing now: / });
+        await expect(count(c)).toHaveText('Fishing now: 1');
+        await expect(count(d)).toHaveText('Fishing now: 1');
+
+        // C casts and types at once: every key is in the line, those that strike too.
+        await pondOf(c).locator('.lake-action').click();
+        await c.page.waitForFunction(() => (window as any).__pmdTestApi.chatReady() === true);
+        await c.page.keyboard.press('t');
+        await c.page.keyboard.type('the bites are here');
+        await c.page.keyboard.press('Enter');
+        await expect(pondOf(d).locator('app-lakeside-labels .said')).toHaveText('the bites are here');
+
+        // D's list says who it is, and C is off the pier on leaving it.
+        await count(d).click();
+        const rows = d.page.getByRole('dialog', { name: 'Fishing now' }).getByRole('listitem');
+        await expect(rows).toHaveCount(1);
+        await expect(rows).toContainText(c.alias);
+        await pondOf(c).getByRole('button', { name: 'Leave', exact: true }).click();
+        await expect(rows).toHaveCount(0);
+        await expect(count(d)).toHaveText('Fishing now: 0');
     });
 
     test('on the Guild Grounds (north): both ways, over each ghost', async () => {

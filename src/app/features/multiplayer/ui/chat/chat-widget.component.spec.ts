@@ -2036,7 +2036,10 @@ describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
 
         hide(ui);
         expect(ui.chat.panelOpen()).toBe(false);
+        // Past the grace a field that had focus leaves behind (`inputCaptured`).
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 200);
         expect(ui.chat.inputCaptured()).toBe(false);
+        clock.mockRestore();
         expect(ui.input()).toBeNull();
 
         hide(ui, 'show');
@@ -3750,6 +3753,29 @@ describe('ChatWidgetComponent — over a full view', () => {
         expect(heard).not.toHaveBeenCalled();
         expect(ui.chat.panelOpen()).toBe(false);
         expect(document.activeElement).toBe(ui.cast);
+    });
+
+    it('has the field ready to type in before the key that opens it is over', async () => {
+        const ui = await over();
+        // No timer runs here: on a slow computer the next letters are queued ahead of one.
+        timers();
+        ui.cast.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true, cancelable: true }));
+        const input = ui.lanes.querySelector<HTMLInputElement>('.talk-input')!;
+        expect(document.activeElement).toBe(input);
+        expect(input.readOnly).toBe(false);
+        ui.detect();
+        expect(input.readOnly).toBe(false);
+        expect(document.activeElement).toBe(input);
+    });
+
+    it('takes focus with the render that draws the field, where the view is short of room', async () => {
+        const ui = await over(true);
+        timers();
+        ui.key('t');
+        TestBed.tick();
+        const input = ui.lanes.querySelector<HTMLInputElement>('.talk-input');
+        expect(input).not.toBeNull();
+        expect(document.activeElement).toBe(input);
     });
 
     it('sends what is typed and lets none of it reach the page', async () => {

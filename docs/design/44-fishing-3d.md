@@ -214,7 +214,9 @@ is inside the pond's focus trap and modal dialog rather than under it.
 - **Keys:** T, Y and / open and close it. Enter stays the lake's. On a pad
   SELECT opens it with the on-screen keyboard and RB opens Quick Chat;
   while it is open the pad and the arrow keys are the chat's alone, so
-  nothing typed casts or reels.
+  nothing typed casts or reels. The key that opens the composer puts focus
+  in its field in the same task, so on a slow computer the letters right
+  behind it are in the line too, and none of them is a strike (2026-12-26).
 - **A bite waits** (it has no timer): the button still says "Catch it!", and
   closing the chat puts focus back on it. A press on it with the composer
   open strikes at once, and the composer goes once that press is over.
