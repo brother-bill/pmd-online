@@ -210,7 +210,7 @@ describe('boss encounter scene wiring', () => {
         const scene = Object.assign(harness(), {
             progress: { isCleared: () => revisit },
             run: {
-                dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5,
+                dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor,
                 sparring: () => false, dojoBout: () => null,
                 isRaid: () => false, isPit: () => false, endRun: vi.fn(),
             },

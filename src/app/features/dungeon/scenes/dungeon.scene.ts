@@ -8169,7 +8169,9 @@ export class DungeonScene extends BaseScene {
                 // material, like the boss drop.
                 const runSeed = this.run.runSeed();
                 const known = await this.crafting.load();
-                const haul = haulFor(def.themeTags, this.dungeonTurnStore.floorNumber(), runSeed, def.id, known);
+                // Floors walked, not the floor's number: a shortcut's are not (doc 105 §8)
+                const floors = this.run.floorsWalked(this.dungeonTurnStore.floorNumber());
+                const haul = haulFor(def.themeTags, floors, runSeed, def.id, known);
                 results.haul = haul.materials;
                 if (haul.scroll) {
                     const learned = await this.crafting.learn([haul.scroll]);
@@ -14860,6 +14862,8 @@ export class DungeonScene extends BaseScene {
             // The floors' shiny coats and the ones knocked out here (owner
             // 2026-12-19), so the resume stands the same shinies up.
             ...run.coatRecord?.(resumesOn),
+            // The floors its shortcuts skipped (doc 105 §8), so a resume goes on counting them
+            ...run.shortcutRecord?.(),
             // Resume rebuilds this floor from the seed: without the looted
             // ledger every park and resume respawned the items already taken,
             // and without the trap uses a spent Summon Trap was armed again.

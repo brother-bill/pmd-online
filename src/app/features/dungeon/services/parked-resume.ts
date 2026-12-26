@@ -1,6 +1,6 @@
 import type { CafeMealRun } from '../../../shared/lib/cafe-meal/cafe-meal';
 import type { PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
-import type { PmdPitPartyMember, PmdRunPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
+import type { PmdPitPartyMember, PmdRunPartyMember, PmdRunShortcuts, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 
 /** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
 export interface RunResume {
@@ -62,6 +62,8 @@ export interface RunResume {
     coatsTaken?: number[];
     /** The boss floor whose boss already joined, or whose Pit trial already paid: neither happens again. Absent = none. */
     bossTakenFloor?: number;
+    /** What the run's shortcuts skipped, and where the last one came out (doc 105 §8). Absent = it took none. */
+    shortcuts?: PmdRunShortcuts;
     /** Beaten shinies whose question to join was still open at the park, on whatever floor: they ask again. Absent = none. */
     recruitAsks?: PmdRecruitAsk[];
 }
@@ -102,6 +104,7 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         ...(state.numberKey !== undefined ? { numberKey: state.numberKey } : {}),
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
         ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
+        ...(state.shortcuts !== undefined ? { shortcuts: state.shortcuts } : {}),
         ...(state.recruitAsks?.length ? { recruitAsks: state.recruitAsks } : {}),
     };
 }

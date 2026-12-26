@@ -266,6 +266,14 @@ describe('ownRunResume', () => {
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('bossTakenFloor');
     });
 
+    it('keeps the floors our own copy of the run skipped, whatever the party\'s floor (doc 105 §8)', () => {
+        const shortcuts = { skipped: 10, landing: 25 };
+        const row = parked({ floorNumber: 25, shortcuts });
+        expect(ownRunResume(row, 25).shortcuts).toEqual(shortcuts);
+        expect(ownRunResume(row, 27).shortcuts).toEqual(shortcuts);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('shortcuts');
+    });
+
     it('never invents a pit party for a story run', () => {
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('pitParty');
     });

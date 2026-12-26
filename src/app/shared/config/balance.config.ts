@@ -1576,6 +1576,19 @@ export const BALANCE = {
         poke: 500,
     },
     /**
+     * Shortcuts on long rescues (doc 105): at the stairs of a few floors, a
+     * team of a high enough rank may skip 10 to 20 floors.
+     *
+     * - `enabled`: the launch switch, off until every step of doc 105 §10 is
+     *   in. Off, no run may have one (`runMayHaveShortcuts`).
+     *
+     * The rule's own numbers are `RESCUE_SHORTCUTS` in pmd-contracts: the
+     * server allows for the same ones.
+     */
+    rescueShortcuts: {
+        enabled: false as boolean,
+    },
+    /**
      * What every boss of the Pit shouts as the party arrives, a mini boss and
      * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
      * `pitMiniBoss.enabled` is on.

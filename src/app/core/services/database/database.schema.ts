@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 25,
+    version: 26,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1228,6 +1228,17 @@ export const pmdRunStateSchema = {
             type: 'integer',
             minimum: 1,
             maximum: 100000,
+        },
+        /** The floors this run's shortcuts skipped so far, and the floor the
+         *  last one came out on (v26, doc 105). Absent = it took none. */
+        shortcuts: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                skipped: { type: 'integer', minimum: 1, maximum: 100000 },
+                landing: { type: 'integer', minimum: 3, maximum: 100000 },
+            },
+            required: ['skipped', 'landing'],
         },
         /** Beaten shinies whose question to join has no answer yet (v24): a
          *  resume asks again. Absent = none is open. The bounds are

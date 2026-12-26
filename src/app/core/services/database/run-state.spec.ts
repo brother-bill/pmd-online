@@ -264,6 +264,18 @@ describe('run-state quicksave (doc 05 §4)', () => {
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', numberKey: 'number-1' })).rejects.toThrow();
     });
 
+    it('the floors its shortcuts skipped survive a reload, and a run without any has no field (v26, doc 105)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const park = { runSeed: 3, floorNumber: 25, belly: 60, inventory: [], status: 'active' as const, rescueJobId: null };
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods', shortcuts: { skipped: 10, landing: 25 } });
+        await db.saveRunState({ ...park, dungeonId: 'mt-blaze' });
+        db = await h.reload();
+        expect((await db.getRunState('tiny-woods'))?.shortcuts).toEqual({ skipped: 10, landing: 25 });
+        expect(await db.getRunState('mt-blaze')).not.toHaveProperty('shortcuts');
+        await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', shortcuts: { skipped: 0, landing: 25 } })).rejects.toThrow();
+    });
+
     it('a beaten shiny\'s question goes down with its mark, survives a reload, and comes off once answered (v24)', async () => {
         const h = harness();
         let db = await h.boot();
