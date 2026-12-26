@@ -27,7 +27,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitOrderBullets, pitShinyLevelWords,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -2021,6 +2021,21 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(rest).toContain('skip a mini boss’s floor');
         const inTopic = (pitTopic().bullets ?? []).filter(line => lines.includes(line));
         expect(inTopic).toEqual(rule.enabled ? lines : []);
+    });
+
+    it('tells of the order of the day and a shiny’s level in it only while it is switched on (doc 106 §7)', () => {
+        const { enabled } = BALANCE.pitOrder;
+        expect(pitOrderBullets(false)).toEqual([]);
+        const [order, ...more] = pitOrderBullets(true);
+        expect(more).toEqual([]);
+        expect(order).toMatch(/^Every day the Pit has a new order of dungeons, the same for everybody\. .* keeps the order of the day it began on\./);
+        expect(pitTopic().bullets?.includes(order)).toBe(enabled);
+
+        expect(pitShinyLevelWords(false)).toBe('at the level of the dungeon that floor copies');
+        expect(pitShinyLevelWords(true)).toBe('at a low level that goes up as you go deeper');
+        const wiki = JSON.stringify(WIKI_SECTIONS);
+        expect(wiki.split(pitShinyLevelWords(enabled))).toHaveLength(3);
+        expect(wiki).not.toContain(pitShinyLevelWords(!enabled));
     });
 
     it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {

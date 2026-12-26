@@ -1608,6 +1608,22 @@ export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pi
     ];
 }
 
+/** The Pit's order of the day (doc 106 §7), or none while its dungeons come in the main quest's order. */
+export function pitOrderBullets(enabled: boolean = BALANCE.pitOrder.enabled): readonly string[] {
+    return enabled
+        ? ['Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.']
+        : [];
+}
+
+/**
+ * The level a shiny of the Pit joins at (`pitShinyJoinLevel`), in words. It
+ * reads the main quest's order on every run, so in the order of the day it is
+ * no longer the level of the dungeon the player sees.
+ */
+export function pitShinyLevelWords(enabled: boolean = BALANCE.pitOrder.enabled): string {
+    return enabled ? 'at a low level that goes up as you go deeper' : 'at the level of the dungeon that floor copies';
+}
+
 /** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
 export const PIT_PICKER_BULLETS: readonly string[] = [
     `Before you enter, Choose Pit moves on the Pit’s panel lets you pick up to ${MAX_MOVES} moves for each team member, for free, from what its species can know by level ${PIT_ENTRY_LEVEL}. A species that knows ${MAX_MOVES} moves or fewer by then has nothing to choose. With no pick, a Pokémon keeps its own moves if it could know them all by then, and otherwise goes in with the moves of that level.`,
@@ -2447,7 +2463,7 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, at the level of the dungeon that floor copies.'],
+            `Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, ${pitShinyLevelWords()}.`],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
@@ -2625,6 +2641,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...pitOrderBullets(),
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
@@ -3161,7 +3178,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
-                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, at the level of the dungeon that floor copies, or the level you met it at if that is lower.`,
+                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, ${pitShinyLevelWords()}, or the level you met it at if that is lower.`,
                 `No Pokémon asks to join in the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
             ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
