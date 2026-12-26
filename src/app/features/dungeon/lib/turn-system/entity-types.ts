@@ -1303,6 +1303,12 @@ export interface TurnEngineContext {
      */
     fetchMissedThrow?(itemKey: string, thrower: DungeonEntity, at: GridPosition): boolean;
     /**
+     * Where an item `dropper` let go of inside the wall at `from` comes
+     * down: the nearest free floor tile the leader can walk to
+     * (`wall-drop.ts`). Null when nothing on the floor can hold it.
+     */
+    wallDropTile?(from: GridPosition, dropper: DungeonEntity): GridPosition | null;
+    /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"
      * (Plus/Minus's pairing, Damp's presence check) means the whole party,

@@ -1108,6 +1108,7 @@ describe('kecleon shop — stepping from the carpet onto a thrown ware', () => {
             addMessage: (key: string) => void h.store.messages.push(key),
             recordShopCheckoutBoundary: () => undefined,
             isWalkable: () => true,
+            dataManager: { getTileAt: () => ({ type: 2 }) },
             onShopCheckoutPrompt: async () => {
                 asked++;
                 return choice;
@@ -1302,6 +1303,7 @@ describe('kecleon shop — a held ware put down with Place', () => {
                 void h.store.messages.push(typeof line === 'string' ? line : line.key),
             recordShopCheckoutBoundary: () => undefined,
             isWalkable: () => true,
+            dataManager: { getTileAt: () => ({ type: 2 }) },
             onShopCheckoutPrompt: async () => {
                 asked++;
                 return choice;

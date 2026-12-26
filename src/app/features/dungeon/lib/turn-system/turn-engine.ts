@@ -28,7 +28,7 @@ import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import { DmaType } from '../dungeon-renderer/dungeon-tile-selector';
 import { tileRefusesFloorItem, type DungeonStateManager, type LyingItem } from '../dungeon-state';
-import { stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
+import { groundRegion, stairsGroundRegion, type GroundRegion } from '../dungeon-generator/floor-reachability';
 import {
     checkoutSheet,
     commitShopTheft,
@@ -58,6 +58,7 @@ import { clampStepDurationMs, defaultStepDurationMs, type LeaderStep } from '../
 import { visibleTiles, type VisibleArea } from '../visibility';
 import { canTarget } from '../visibility/target-sight';
 import { wildMayPickUp, wildTakesFloorItem } from './wild-pickup';
+import { wallDropTile } from './wall-drop';
 import {
     areHostile,
     isCalmShopkeeper,
@@ -362,6 +363,9 @@ export interface DebugDefeatOptions {
 
 /** A bound on `debugDefeatAllEnemies`' rounds: a fight that keeps standing someone up must still end. */
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
+
+/** Tiles across a standard dungeon floor, the widest there is. */
+const FLOOR_WIDTH = 56;
 
 export const STRUGGLE_POWER = 1;
 /** Pause after a status-skipped turn so the skip reads as a real turn. */
@@ -1567,7 +1571,8 @@ export class TurnEngine implements TurnEngineContext {
         const stolenPrice = taken?.shopPrice;
         const own = taken?.own ? { own: true as const } : {};
         this.dungeonState.pickUpItem(pos.x, pos.y);
-        this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        const down = (this.isWallAt(pos) && this.wallDropTile(pos)) || pos;
+        this.dungeonState.setItemAt(down.x, down.y, slot.itemKey, slot.count);
         if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
@@ -1580,8 +1585,8 @@ export class TurnEngine implements TurnEngineContext {
             ...own,
         });
         EventBus.emit(AppEvents.ITEM_DROPPED, {
-            x: pos.x,
-            y: pos.y,
+            x: down.x,
+            y: down.y,
             itemKey: slot.itemKey,
             count: slot.count,
             fromBag: true,
@@ -1889,9 +1894,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * `scatterItem`'s tile rule: `from` itself (whoever stands there), else
      * the first walkable tile around it, never one that refuses a floor
-     * item (the stairs, one already holding an item).
+     * item (the stairs, one already holding an item). Inside a wall it is
+     * the wall's own rule instead (`wallDropTile`).
      */
     private freeFloorItemTile(from: GridPosition): GridPosition | null {
+        if (this.isWallAt(from)) return this.wallDropTile(from);
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1902,6 +1909,45 @@ export class TurnEngine implements TurnEngineContext {
             return { x: pos.x, y: pos.y };
         }
         return null;
+    }
+
+    private isWallAt(pos: GridPosition): boolean {
+        return this.dataManager.getTileAt(pos.x, pos.y)?.type === DmaType.WALL;
+    }
+
+    /**
+     * Where an item let go of at `from`, inside a wall, comes down
+     * (`wall-drop.ts`): the nearest floor tile with room for it that the
+     * leader can walk to. That is ground the stairs can be reached from, the
+     * set a warp lands in, which is the same on every client; a floor with
+     * no stairs floods from the leader. Never under a mission client or a
+     * Bazaar keeper, who cannot be stepped onto.
+     *
+     * One client picks the tile (the one that reports the drop, or the floor
+     * host) and the ordered drop carries it, so nobody picks another. The
+     * host refuses a teammate's drop beyond a throw's range of them
+     * (`FloorHost.dropReach`), so a guest looks within that first; `dropper`
+     * is who that is measured from. No draws.
+     */
+    wallDropTile(from: GridPosition, dropper: DungeonEntity = this.playerAdapter): GridPosition | null {
+        const isGround = (x: number, y: number) => this.dataManager.getTileAt(x, y)?.type === DmaType.FLOOR;
+        const flooded = this.warpLandingRegion(FLOOR_WIDTH) ?? groundRegion(FLOOR_WIDTH, isGround, [this.playerAdapter.position]);
+        // A leader who is in the rock too floods nothing: any open floor will do.
+        const region = flooded.size > 0 ? flooded : null;
+        const reachFrom = dropper.isRemotePeer || this.isPuppet() ? dropper.position : null;
+        return wallDropTile(from, {
+            reachable: pos => {
+                const state = this.dungeonState.getTileStateAt(pos.x, pos.y);
+                if (state?.hasMissionClient || state?.hasBazaarStall) return false;
+                return region ? region.has(pos.x, pos.y) : isGround(pos.x, pos.y);
+            },
+            holds: pos => {
+                const state = this.dungeonState.getTileStateAt(pos.x, pos.y);
+                return !!this.dataManager.getTileAt(pos.x, pos.y) && !tileRefusesFloorItem(state) && !state?.hasBuriedItem;
+            },
+            taken: pos => !!this.getEntityAt(pos),
+            inReach: pos => !reachFrom || chebyshev(reachFrom, pos) <= BALANCE.throwRange,
+        });
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -2970,9 +3016,13 @@ export class TurnEngine implements TurnEngineContext {
      *
      * On Kecleon's carpet a ware still on his ledger is put BACK instead
      * (`placeHeldWares`), as Sell does with one.
+     *
+     * A leader inside a wall puts it on the nearest floor tile that can be
+     * walked to (`wallDropTile`), and the line says it fell, not "at your feet".
      */
     private placeBagItem(itemKey: string): boolean {
-        const at = this.playerAdapter.position;
+        const feet = this.playerAdapter.position;
+        const at = (this.isWallAt(feet) && this.wallDropTile(feet)) || feet;
         const refusal = placeRefusal({
             itemKey,
             inventory: this.store.inventory(),
@@ -2991,7 +3041,9 @@ export class TurnEngine implements TurnEngineContext {
         this.dungeonState.setItemAt(at.x, at.y, slot.itemKey, slot.count);
         const item = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage(
-            slot.count > 1
+            at !== feet
+                ? logLine('dungeon.log.item.throw-landed', { item })
+                : slot.count > 1
                 ? logLine('dungeon.log.item.placed-many', { item, count: slot.count })
                 : logLine('dungeon.log.item.placed', { item }),
         );
@@ -3300,7 +3352,8 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Knock Off (EoS): the item flies on past its holder and lands there, or
-     * on the nearest free tile. A teammate player's item is let go on its
+     * on the nearest free tile (one the leader can walk to, when the holder
+     * is inside a wall). A teammate player's item is let go on its
      * own game, when the hit reaches it (`CombatResolver.applyReplicatedHit`).
      */
     private knockOffItem(user: DungeonEntity, holder: DungeonEntity): boolean {
@@ -3320,7 +3373,8 @@ export class TurnEngine implements TurnEngineContext {
             y: holder.position.y + Math.sign(holder.position.y - user.position.y),
         };
         const from = this.isWalkable(past) ? past : holder.position;
-        const at = this.freeFloorItemTile(from);
+        // Knocked out of somebody in a wall, it comes down where it can be reached.
+        const at = this.isWallAt(holder.position) ? this.wallDropTile(from) : this.freeFloorItemTile(from);
         if (!at) return false;
         const ours = !isEnemy(holder);
         const made = !ours && !this.carriesGoods.has(holder);
@@ -5946,7 +6000,7 @@ export class TurnEngine implements TurnEngineContext {
 
     private findRandomWalkableTile(forEntity?: DungeonEntity): GridPosition | null {
         // Standard PMD dungeon dimensions
-        const width = 56;
+        const width = FLOOR_WIDTH;
         const height = 32;
         const maxAttempts = 200;
         const landing = this.warpLandingRegion(width);
@@ -12288,6 +12342,7 @@ export class TurnEngine implements TurnEngineContext {
             moveHeldItem: (effect, user, target) => this.moveHeldItem(effect, user, target),
             setFieldByAbility: (holder, field, ability) => this.setFieldByAbility(holder, field, ability),
             fetchMissedThrow: (itemKey, thrower, at) => this.fetchMissedThrow(itemKey, thrower, at),
+            wallDropTile: (from, dropper) => this.wallDropTile(from, dropper),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
