@@ -164,6 +164,7 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             scene: { isActive: () => true },
             session,
             floorSync,
+            partyVote: {},
             dungeonTurnStore: {
                 floorNumber: () => client.floor,
                 addMessage: vi.fn((key: string) => void log.push(key)),

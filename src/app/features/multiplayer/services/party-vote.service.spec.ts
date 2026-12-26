@@ -133,7 +133,7 @@ describe('PartyVoteService broadcast mesh', () => {
         announce(bus, peer, { partyVoteVersion: undefined });
     }
     /** `peer` announces itself as another build does; an undefined field is one it does not send. */
-    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number }): void {
+    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number }): void {
         const raw = JSON.parse(JSON.stringify({ ...sessions[peer].localPresence(), ...build })) as unknown;
         for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
             room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
@@ -151,9 +151,7 @@ describe('PartyVoteService broadcast mesh', () => {
     it('a party with one older peer in it takes no shortcuts, and still votes', async () => {
         const { bus, leave } = await mesh(3);
         const takes = () => sessions.slice(0, 2).map(session => session.supportsShortcuts());
-        expect(takes(), 'this build only reads the messages so far').toEqual([false, false]);
-        for (const peer of [0, 1, 2]) announce(bus, peer, { scv: 1 });
-        expect(takes()).toEqual([true, true]);
+        expect(takes(), 'this build takes them, the switch off or on').toEqual([true, true]);
         for (const scv of [undefined, 0]) {
             announce(bus, 2, { scv });
             expect(takes(), String(scv)).toEqual([false, false]);
@@ -175,6 +173,39 @@ describe('PartyVoteService broadcast mesh', () => {
         expect(sessions[0].supportsShortcuts()).toBe(true);
         bus.rooms[0].connected.add('peer-new');
         expect(sessions[0].supportsShortcuts()).toBe(false);
+    });
+    it('a party lays the Pit in the order of a day only while every game in it lays the same floors (doc 106 §5.3)', async () => {
+        const { bus } = await mesh(3);
+        const alike = () => [sessions[0].supportsPitOrder(), sessions[0].peerLaysPitOrder('peer-2')];
+        expect(alike(), 'this build says so, the switch off or on').toEqual([true, true]);
+        for (const pov of [undefined, 0, 2]) {
+            announce(bus, 2, { pov });
+            expect(alike(), String(pov)).toEqual([false, false]);
+        }
+        expect(sessions[0].peerLaysPitOrder('peer-1')).toBe(true);
+        announce(bus, 2, { pov: 1 });
+        expect(alike()).toEqual([true, true]);
+        bus.rooms[0].connected.add('peer-new');
+        expect(sessions[0].supportsPitOrder(), 'one whose presence has not come').toBe(false);
+        expect(sessions[0].peerLaysPitOrder('peer-new')).toBe(false);
+    });
+    it('a run in the order of a day is told to the members who lay it alike, every other run to all', async () => {
+        const { bus } = await mesh(3);
+        const heard: string[] = [];
+        bus.net.drop = (name, _payload, _from, to) => {
+            if (name === 'runStart') heard.push(to);
+            return false;
+        };
+        const tell = (extras?: { pitDay: string; pitRule: number }) => {
+            heard.length = 0;
+            sessions[0].broadcastRunStart('the-pit', 7, extras);
+            return [...heard];
+        };
+        const day = { pitDay: '2027-01-04', pitRule: 1 };
+        expect(tell(day)).toEqual(['peer-1', 'peer-2']);
+        announce(bus, 2, { pov: undefined });
+        expect(tell(day)).toEqual(['peer-1']);
+        expect(tell()).toEqual(['peer-1', 'peer-2']);
     });
     it('cancels an active choice on capability loss, then allows a real vote after that peer departs', async () => {
         const { bus, run, leave } = await mesh(3);
@@ -441,6 +472,22 @@ describe('PartyVoteService broadcast mesh', () => {
             const promises = [ask(1, yes()), ask(2, yes())];
             await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs);
             for (const result of await Promise.all(promises)) expect(result).toMatchObject({ option: 'no', reason: 'timeout' });
+        });
+
+        it('a peer who has not opened it hears the first choice, and goes on hearing it until it does', async () => {
+            const { ask, services } = await asking(2);
+            const heard: unknown[] = [];
+            services[1].onQuestion = (...question) => void heard.push(question);
+            const asker = ask(0, yes());
+            await vi.advanceTimersByTimeAsync(0);
+            expect(heard, 'not the empty ballot before it').toEqual([['tunnel-1', 'yes', 'peer-0']]);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
+            expect(heard).toHaveLength(2);
+            const answer = ask(1, yes());
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs * 4);
+            expect(await asker).toMatchObject({ option: 'yes' });
+            expect(await answer).toMatchObject({ option: 'yes' });
+            expect(heard).toHaveLength(2);
         });
 
         it('takes no yes that its own count denies', async () => {

@@ -42,6 +42,9 @@ import {
     type FishingCatchView,
     FishingService,
 } from '../services/fishing.service';
+import type { AnglerPhase } from '../lib/pier/lake-phase';
+import { LakeSpeechService } from '../services/lake-speech.service';
+import { PierService } from '../services/pier.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
@@ -63,6 +66,7 @@ import {
 } from '../../home/view-3d/camp/camp-3d-input';
 import { home3dTriggersFree } from '../../home/view-3d/home/home-3d-input';
 import {
+    CAMP_3D_CAMERA_ACTIONS,
     FISHING_ACTIONS,
     GLOBAL_ACTIONS,
     INPUT_ACTIONS,
@@ -72,6 +76,7 @@ import { pondRegistry } from '../../home/config/season-models.config';
 import { campSeasonFor } from '../../../shared/config/pack-seasons.config';
 import { FISHING_3D } from '../config/fishing-3d.config';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
 import { keyName, padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -93,6 +98,8 @@ import {
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt, type LakePaletteStop } from './lake-time';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
+import { lakeOpenDistance } from './lake-layout';
+import { LakesideLabelsComponent } from './lakeside-labels.component';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -100,6 +107,9 @@ import { LakesideScene } from './lakeside-scene';
  * bound to: the reel's strike, the pond's leave and the report shortcut.
  */
 const LAKE_RESERVED_KEYS: readonly InputAction[] = [...FISHING_ACTIONS, ...GLOBAL_ACTIONS];
+
+/** The actions the lake answers on the pad, whatever they are bound to: such a button is not the emote wheel's. */
+const LAKE_PAD_ACTIONS: readonly InputAction[] = [...FISHING_ACTIONS, ...CAMP_3D_CAMERA_ACTIONS];
 
 /** The canvas's described-by line follows the device in the player's hands. */
 const CONTROLS_KEYS: Record<InputDevice, string> = {
@@ -265,6 +275,15 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   composing it claims the pad and the arrow keys, so nothing typed casts or
  *   reels. The line stays out meanwhile: a bite waits, and closing the chat
  *   puts focus back on the action button.
+ * - **The emote wheel** (doc 108 §4) opens over the lake while
+ *   `emotesAllowed`. It claims the pad and holds focus while it is up, so no
+ *   press made in it reaches the reel or the camera, and closing it puts focus
+ *   back on the action button too. Where the chat rests as its icon, the
+ *   wheel's own Emotes button docks beside it. A pad button the player has
+ *   given the lake (`LAKE_PAD_ACTIONS`) is never the wheel's as well.
+ * - **The other anglers' names, bubbles and emotes** (doc 108 §4) are
+ *   `LakesideLabelsComponent`, placed on each drawn frame from the heads the
+ *   scene reports; what is said is `LakeSpeechService`'s.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
@@ -273,7 +292,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   the old Easy reel option (`BALANCE.fishReel.calm`), one button held.
  */
 @Component({
-    imports: [HudDockLaneComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
+    imports: [HudDockLaneComponent, LakesideLabelsComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
+    providers: [LakeSpeechService],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -288,6 +308,10 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 role="img"
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
+            @if (sharedPier && !interrupted()) {
+                <!-- Over the canvas and under everything pressed. -->
+                <app-lakeside-labels />
+            }
             @if (reel()) {
                 <!-- Hold anywhere on the lake to reel (touch and mouse): the
                      whole scene is the reel's button while a fish is on, so
@@ -333,6 +357,14 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 </div>
                 <!-- The one time-critical moment, said at once (§3.4). -->
                 <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
+                @if (sharedPier) {
+                    <!-- An emote on the pier, in words. A chat line is the chat's to say. -->
+                    <div class="sr-only" role="status" data-said="emote">
+                        @for (line of speech.said(); track line.id) {
+                            <p>{{ line.text }}</p>
+                        }
+                    </div>
+                }
                 @if (reel(); as reel) {
                     <!-- The reel (owner ask 2026-10-21, FriendSlop's band): the
                          water column with the catch band and the fish, the catch
@@ -456,7 +488,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 <!-- The town's own chat (owner 2026-12-26), after Cast in the
                      Tab order, so Shift+Tab from Cast still reaches Keep and
                      Let it go: its resting panel on a computer, its icon on a
-                     touch screen, whose composer is the lane beside the stage. -->
+                     touch screen, whose composer is the lane beside the stage.
+                     The Emotes button stands beside that icon. -->
                 <app-hud-dock-lane class="chat-lane" [class.chat-lane--panel]="!chatCompact()" side="view" />
             </div>
             @if (interrupted()) {
@@ -624,6 +657,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             .chat-lane {
                 flex: 0 1 auto;
                 max-width: 100%;
+            }
+            /* The chat's icon and the Emotes button, side by side. The gap
+               clears the unread count on the icon's corner. */
+            .chat-lane:not(.chat-lane--panel) {
+                flex-flow: row wrap;
+                gap: 0.75em;
             }
             /* No wider than the result card, for its reason; the headroom is
                the panel's name and buttons, which ride its top edge. */
@@ -870,6 +909,10 @@ export class LakesideViewComponent {
     private readonly haptics = inject(LibGamepadHapticsService);
     protected readonly fishing = inject(FishingService);
     private readonly afterglow = inject(FestivalAfterglowService);
+    private readonly pier = inject(PierService);
+    protected readonly speech = inject(LakeSpeechService);
+    protected readonly sharedPier = BALANCE.sharedPier;
+    private readonly labels = viewChild(LakesideLabelsComponent);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
@@ -958,6 +1001,11 @@ export class LakesideViewComponent {
     private readonly phoneLayout = inject(PhoneLayoutService);
     /** A phone, or any touch screen: the reel, the result and Cast leave no room for a resting panel. */
     protected readonly chatCompact = computed(() => this.touchDevice() || this.phoneLayout.phone());
+    /**
+     * May the emote wheel open over the lake (doc 108 §4)? With no side
+     * panel up, and never on the reel, whose button is a hold.
+     */
+    private readonly emotesAllowed = computed(() => BALANCE.sharedPier && !this.covered() && this.phase() !== 'reel');
     /** The composer stands beside the scene. */
     protected readonly chatBeside = computed(() => this.dock.items().some(item => item.side() === 'beside'));
 
@@ -1069,6 +1117,15 @@ export class LakesideViewComponent {
             untracked(() => this.scene?.setSkyLanterns(on));
         });
         this.readAfterglow();
+        // The pier's arms come up with the first other angler. They move no camera.
+        effect(() => {
+            const up = this.pier.armsUp();
+            untracked(() => this.scene?.setPierArms(up));
+        });
+        effect(() => {
+            const anglers = this.pier.anglers();
+            untracked(() => this.scene?.setAnglers(anglers));
+        });
 
         // The chat's place over the lake, while there is a lake to fish in
         // and no side panel over it.
@@ -1078,6 +1135,8 @@ export class LakesideViewComponent {
                 this.dock.openView({
                     compact: this.chatCompact,
                     focusBack: () => this.actionButton().nativeElement.focus(),
+                    emotes: this.emotesAllowed,
+                    takesPadButton: button => LAKE_PAD_ACTIONS.some(action => this.bindings.buttonsFor(action).includes(button)),
                 }),
             );
         });
@@ -1113,6 +1172,7 @@ export class LakesideViewComponent {
             const canvas = this.canvas().nativeElement;
             unbindInput = this.bindInput(canvas);
             uninstallProbe = this.installProbe();
+            this.openCamera(canvas);
             try {
                 // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
                 const previewed = isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined;
@@ -1138,6 +1198,7 @@ export class LakesideViewComponent {
                     },
                     limits: this.graphics.limits(),
                     onTacklePose: pose => this.tacklePose.set(pose),
+                    onDrawn: () => this.labels()?.place(visit => this.scene?.eachHead(visit)),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                     // The near scenery's models (doc 44 §13), wired as the camp's view wires them.
                     models: {
@@ -1154,7 +1215,10 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.fishing.lakeOpened();
             this.scene.setSkyLanterns(this.skyLanterns());
+            this.scene.setPierArms(this.pier.armsUp());
+            this.scene.setAnglers(this.pier.anglers());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -1164,7 +1228,8 @@ export class LakesideViewComponent {
             this.scene.start();
             // No cast here (owner playtest 2026-09-27): the lake opens at
             // rest, with Cast focused, and the player throws the line.
-            void this.showLeader();
+            // The others' pictures load after the leader's, and after the lake's.
+            void this.showLeader().then(() => this.scene?.loadAnglers());
         });
         // Focus moves on to Cast once the lake is here — unless the player has
         // already gone somewhere more specific than the surface around it.
@@ -1176,8 +1241,10 @@ export class LakesideViewComponent {
         });
 
         this.bindReel();
+        this.speech.playOn(id => this.scene?.emoteDriver(id) ?? null);
 
         destroyRef.onDestroy(() => {
+            this.fishing.lakeClosed();
             // A cast never outlives the view drawing it.
             if (this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
@@ -1191,6 +1258,16 @@ export class LakesideViewComponent {
             this.scene = null;
             this.phaser.wake();
         });
+    }
+
+    /**
+     * Stand the camera where this visit opens, before the first frame:
+     * further out when others are fishing already (`lakeOpenDistance`), and
+     * Recenter's place until the lake closes.
+     */
+    private openCamera(canvas: HTMLCanvasElement): void {
+        this.camera.fitTo(lakeOpenDistance(this.pier.armsUp(), canvas.getBoundingClientRect()));
+        this.camera.settleOn(this.camera.pivot);
     }
 
     /** Auto stepped down: say so, the first time on this device, as the one screen notice. */
@@ -1270,8 +1347,11 @@ export class LakesideViewComponent {
     protected actionPointer(event: PointerEvent): void {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         this.act();
+        if (this.phase() !== 'reel') return;
         // The strike that hooked the fish keeps going as the reel's hold.
-        if (this.phase() === 'reel') this.holdPointerDown(event);
+        this.holdPointerDown(event);
+        // A finger moves focus only as it lifts, and the Emotes button is gone by then.
+        this.actionButton().nativeElement.focus();
     }
 
     /** A finger or the mouse on the reel (the button, the panel or the lake behind). */
@@ -1635,6 +1715,8 @@ export class LakesideViewComponent {
             toClient: async (x: number, y: number, z: number) => (await import('./lakeside-probe')).lakeToClient(this.scene, x, y, z),
             pieces: async (slot: string) => (await import('./lakeside-probe')).lakePieces(this.scene, slot),
             ground: async (x: number, z: number) => (await import('./lakeside-probe')).lakeGround(x, z),
+            /** Stand `n` made-up anglers on the pier (0 clears it), each in `phase` or, without one, a mix. */
+            stageAnglers: async (n: number, phase?: AnglerPhase) => (await import('./lakeside-probe')).stageAnglers(this.scene, n, phase),
             pose: async (pose: { az: number; dist: number; polar?: number } | null) => (await import('./lakeside-probe')).poseLake(this.scene, pose),
         };
         api['lakeside'] = probe;
@@ -1643,25 +1725,21 @@ export class LakesideViewComponent {
         };
     }
 
-    /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
+    /** The leader on the jetty, as everybody else sees them; the partner stays home (doc 44 §1.2). */
     private async showLeader(): Promise<void> {
         try {
             // The pond is town: the Town look, the leader unless one is set.
             const leader = (await this.save.getTownLook()).look;
             if (!leader) return;
-            const { form, spots } = spriteVariantFor(leader);
-            await this.scene?.showLeader({
-                dexId: String(leader.dexNo),
-                shiny: leader.shiny,
-                ...(form ? { form } : {}),
-                ...(spots === undefined ? {} : { spots }),
-            });
+            this.speech.setSelf(leader);
+            await this.scene?.showLeader({ dexId: String(leader.dexNo), ...spriteVariantFor(leader, 'held-stone') });
         } catch (error) {
             console.error('[Lakeside] leader could not be read', error);
         }
     }
 
     private interrupt(): void {
+        this.fishing.lakeClosed();
         if (this.fishing.active()) void this.fishing.leave();
         this.autoRun.stop();
         this.scene?.dispose();

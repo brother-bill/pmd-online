@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     computed,
     effect,
     inject,
@@ -9,10 +10,10 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { EmoteService } from '../../services/emote.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -20,6 +21,8 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
+import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
+import { HudDockService, type HudDockView } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { WORLD_SCENES } from '../../../../shared/config/scene-registry';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
@@ -33,6 +36,9 @@ const PAD = {
     CLOSE: 'emoteWheelClose',
     ARRANGE: 'emoteWheelArrange',
 } as const;
+
+/** Held, it opens the ring; free on every map. */
+const HOLD_BUTTON = LibGamepadButton.LB;
 
 /** One spoke, ready to render. */
 interface Spoke {
@@ -97,17 +103,50 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
  * `ChatService.emoteWheelOpen`, so every scene's existing
  * `isUiCaptured` closure stands the walker down without learning anything
  * new.
+ *
+ * **Over Whiscash Pond** (doc 108 §4). The pond's full view counts as an
+ * open dialog, so nothing opens over it unless the view says so
+ * (`HudDockView.emotes`). This wheel is mounted beside that view, not in
+ * it, so while it is up there it stands on a rung above it, is a modal
+ * dialog of its own with its own focus trap, and claims the pad and the
+ * arrow keys from it. It closes without sending when the view stops
+ * allowing it (a fish is on the reel), when anything opens over the view, and
+ * when focus goes back to the view; closing hands focus to `focusBack`.
+ *
+ * The touch deck is under that view, so where the chat rests there as its
+ * icon an Emotes button stands beside it (`buttonShown`). It LATCHES the
+ * wheel open: no hold to let go of, so a play closes it, whatever plays.
+ * LB opens nothing there while the view has given it to something of its own
+ * (`HudDockView.takesPadButton`).
  */
 @Component({
     selector: 'app-emote-wheel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [CdkTrapFocus, HudDockItemDirective, LibGameButtonDirective],
     template: `
+        @if (buttonShown()) {
+            <ng-template appHudDockItem [dockOrder]="1" dockSide="view">
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="emotes-open"
+                    aria-haspopup="dialog"
+                    [attr.aria-expanded]="open()"
+                    (click)="openFromButton()">{{ t('story.emote.wheel.open') }}</button>
+            </ng-template>
+        }
         @if (open()) {
             <div
                 class="wheel-backdrop"
-                [class.tappable]="touch()"
-                (pointerdown)="onBackdrop($event)">
+                [class.tappable]="tapMode()"
+                [class.over-view]="overView()"
+                [attr.role]="overView() ? 'dialog' : null"
+                [attr.aria-modal]="overView() ? 'true' : null"
+                [attr.aria-label]="overView() ? t('story.emote.wheel.label') : null"
+                [cdkTrapFocus]="!!overView()"
+                (focusout)="onFocusOut($event)"
+                (pointerdown)="onBackdrop($event)"
+                (touchstart)="onTouchStart($event)">
                 <div
                     #wheelBox
                     class="wheel"
@@ -216,8 +255,20 @@ export function isEmoteKey(e: Pick<KeyboardEvent, 'key' | 'code'>): boolean {
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);
             }
-            /* Only touch takes backdrop input — it is the tap-outside target
-               there. On desktop the wheel is a hold, so swallowing clicks
+            /* The pond's full view covers every rung a map's wheel stands on. */
+            .wheel-backdrop.over-view {
+                z-index: var(--pmd-z-view-wheel);
+            }
+            /* In the dock beside the chat's icon: the lib's button, at the
+               44 real px a finger needs (2.5.8), as the icon is. */
+            .emotes-open {
+                flex: none;
+                min-width: 44px;
+                min-height: 44px;
+                pointer-events: auto;
+            }
+            /* Only a tapped wheel takes backdrop input — it is the tap-outside
+               target there. On desktop the wheel is a hold, so swallowing clicks
                would just eat gameplay input. */
             .wheel-backdrop.tappable {
                 pointer-events: auto;
@@ -417,10 +468,26 @@ export class EmoteWheelComponent {
     private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly dock = inject(HudDockService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
     protected readonly open = signal(false);
     /** Roving focus position — the `aria-activedescendant` target. */
     protected readonly cursor = signal(0);
+    /** The full view the open wheel stands over, or null over a map. */
+    protected readonly overView = signal<HudDockView | null>(null);
+    /** Gives the pad and the arrow keys back to that view. */
+    private releaseClaim: (() => void) | null = null;
+    /**
+     * The full view that lets the wheel open over it now, or null: it says
+     * emotes are allowed, nothing else is open over it, and the chat there is
+     * not being written in.
+     */
+    private readonly emoteView = computed(() => {
+        const view = this.dock.view();
+        if (!view?.emotes?.()) return null;
+        return this.dialogService.fullViewCovered() || this.emotes.composing() ? null : view;
+    });
     /** One play per hold, so a held key cannot machine-gun the party. */
     private played = false;
 
@@ -437,6 +504,19 @@ export class EmoteWheelComponent {
     protected readonly slotNumber = computed(() => String(this.cursor() + 1));
 
     protected readonly touch = this.inputDevice.isTouch;
+    /** Opened by its button, not by a hold: nothing is let go of, so a play closes it. */
+    private readonly latched = signal(false);
+    /** Tap to play, tap outside to cancel: on touch, and for whatever pressed the button. */
+    protected readonly tapMode = computed(() => this.touch() || this.latched());
+    /**
+     * The Emotes button, over a full view that allows the wheel now and rests
+     * the chat as its icon. With the chat's panel up instead there is a
+     * keyboard or a pad to hold.
+     */
+    protected readonly buttonShown = computed(() => {
+        const view = this.dock.view();
+        return !!view?.compact() && !!view.emotes?.() && this.emotes.enabled() && !this.emotes.composing();
+    });
     private readonly wheelBox = viewChild<ElementRef<HTMLElement>>('wheelBox');
     private readonly pickerBox = viewChild<ElementRef<HTMLElement>>('pickerBox');
 
@@ -505,6 +585,7 @@ export class EmoteWheelComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(e => {
                 if (e.action === PAD.HOLD) {
+                    if (this.dock.view()?.takesPadButton?.(HOLD_BUTTON)) return;
                     if (e.type === 'down') this.tryOpen();
                     // Touch LATCHES: the on-screen pill is a tap, not a hold,
                     // so closing on release would shut the wheel before a
@@ -512,6 +593,9 @@ export class EmoteWheelComponent {
                     else if (!this.touch()) this.releaseHold();
                     return;
                 }
+                // Latched, A closes as it comes UP: the view under the wheel
+                // polls the pad, and an A still down would be its press.
+                if (e.type === 'up' && e.action === PAD.PLAY && this.latched() && this.played) this.close();
                 if (e.type !== 'down' || !this.open()) return;
                 if (this.picking()) {
                     if (e.action === PAD.NEXT) this.movePick(1);
@@ -559,6 +643,11 @@ export class EmoteWheelComponent {
             if (target) untracked(() => target.focus());
         });
 
+        // Over a full view the wheel stays only while that view allows it.
+        effect(() => {
+            if (this.disallowed()) untracked(() => this.close());
+        });
+
         // Keep controller/keyboard selection visible in a scrollable collection.
         effect(() => {
             const picker = this.pickerBox()?.nativeElement;
@@ -578,7 +667,9 @@ export class EmoteWheelComponent {
     private registerPad(): void {
         // LB holds the ring open. LT/RT are the move wheel's and RB is the
         // chat widget's; SELECT toggles chat. LB is the free shoulder.
-        this.gamepad.registerAction(PAD.HOLD, { gamepad: { buttons: [LibGamepadButton.LB] } });
+        // No repeat: a hold is one press, and a repeat of it would open the
+        // ring again under a player who had just canceled it.
+        this.gamepad.registerAction(PAD.HOLD, { gamepad: { buttons: [HOLD_BUTTON] }, repeat: false });
         this.gamepad.registerAction(PAD.NEXT, {
             gamepad: { buttons: [LibGamepadButton.DPAD_RIGHT, LibGamepadButton.DPAD_DOWN] },
         });
@@ -615,8 +706,11 @@ export class EmoteWheelComponent {
         else if (key === 'ArrowLeft' || key === 'ArrowUp') this.move(-1);
         else if (key === 'Home') this.cursor.set(0);
         else if (key === 'End') this.cursor.set(count - 1);
-        else if (key === 'Enter' || key === ' ' || key === 'Spacebar') this.playFocused();
-        else if (key === 'Escape') this.close();
+        else if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+            // A repeat is the press that opened the wheel from its button.
+            if (!event.repeat) this.playFocused();
+            if (this.latched() && this.played) this.close();
+        } else if (key === 'Escape') this.close();
         // 'E' arranges the focused slot. Safe to take while the ring is
         // open: the wheel owns input, so the hub's own interact key is
         // already standing down.
@@ -648,7 +742,7 @@ export class EmoteWheelComponent {
         }
         this.play(spoke.index);
         // A tap has no release to close on, so it closes here.
-        if (this.touch()) this.close();
+        if (this.tapMode()) this.close();
     }
 
     /**
@@ -659,7 +753,7 @@ export class EmoteWheelComponent {
     protected onArrange(event: PointerEvent): void {
         event.preventDefault();
         event.stopPropagation();
-        if (this.touch()) {
+        if (this.tapMode()) {
             this.arranging.update(v => !v);
             this.playSound('menuSelect');
             return;
@@ -668,28 +762,62 @@ export class EmoteWheelComponent {
     }
 
     protected onBackdrop(event: PointerEvent): void {
-        if (!this.touch()) return;
+        if (!this.tapMode()) return;
         event.preventDefault();
         event.stopPropagation();
         this.playSound('menuCancel');
         this.close();
     }
 
+    /**
+     * The wheel goes as the finger goes down, so the click that ends the tap
+     * would land on whatever it uncovers: Let it go, at the pond. Canceling
+     * the touch cancels that click (the move wheel's rule). Not in the
+     * arrange list, which a finger scrolls, and which uncovers only the wheel.
+     */
+    protected onTouchStart(event: Event): void {
+        if (!this.pickerBox()?.nativeElement.contains(event.target as Node)) event.preventDefault();
+    }
+
+    /**
+     * The Emotes button. A step later, when the press's own dispatch is over:
+     * the pad's A clicks the button and is the wheel's play too, so only then
+     * can the A that is still down be told from the next one.
+     */
+    protected openFromButton(): void {
+        queueMicrotask(() => {
+            if (this.destroyRef.destroyed) return;
+            this.gamepad.armConfirmGrace([PAD.PLAY], { graceMs: 0 });
+            this.tryOpen(true);
+        });
+    }
+
     // ─── open / play / close ───
 
     /**
      * Open only where an emote makes sense and nothing else owns input: not
-     * over a dialog (CDK traps focus there), not while the move wheel or
-     * ground menu is up, and not on a pre-game scene — a ring over the
-     * title card is noise, not an affordance.
+     * over a dialog (CDK traps focus there) unless it is a full view that
+     * allows it (`emoteView`), not while the move wheel or ground menu is
+     * up, and not on a pre-game scene — a ring over the title card is noise,
+     * not an affordance.
      */
-    private tryOpen(): void {
+    private tryOpen(latched = false): void {
         if (this.open() || !this.emotes.enabled()) return;
-        if (this.dialogService.hasOpenDialogs()) return;
+        const view = this.emoteView();
+        if (!view && this.dialogService.hasOpenDialogs()) return;
         if (this.turnStore.moveWheelOpen() || this.turnStore.groundMenuOpen() || this.turnStore.hudFocusActive()) return;
         const scene = this.sceneService.getCurrentScene()?.scene?.key;
         if (!scene || !WORLD_SCENES.includes(scene)) return;
         this.played = false;
+        this.latched.set(latched);
+        this.overView.set(view);
+        if (view) {
+            this.releaseClaim = this.dialogService.claimInput({
+                element: this.host,
+                cancel: () => this.close(),
+                selfDriven: true,
+            });
+        }
         this.open.set(true);
         this.emotes.wheelOpen.set(true);
         // The leader or the town look may have changed since the scene began.
@@ -703,13 +831,33 @@ export class EmoteWheelComponent {
      * player to time a release (2.5.1).
      */
     private releaseHold(): void {
-        if (!this.open()) return;
+        if (!this.open() || this.latched()) return;
         // Arranging is not a hold gesture — letting go of V while the picker
         // is up must not fire whatever the ring happened to be pointing at,
         // and must not close the panel out from under the player either.
         if (this.picking()) return;
         if (!this.played) this.playFocused();
         this.close();
+    }
+
+    /**
+     * Is the wheel over a full view that no longer allows it? Asked on every
+     * play as well as by the effect, which has not run yet when the reel
+     * starts and the key comes up in the same moment.
+     */
+    private disallowed(): boolean {
+        const view = this.overView();
+        return !!view && this.emoteView() !== view;
+    }
+
+    /**
+     * Over a full view, focus leaving the wheel means the player went back
+     * to the view (a click on Cast past the ring): the wheel goes, sends
+     * nothing, and leaves focus where it was put.
+     */
+    protected onFocusOut(event: FocusEvent): void {
+        const to = event.relatedTarget;
+        if (this.overView() && to instanceof Node && !this.host.contains(to)) this.close(false);
     }
 
     private playFocused(): void {
@@ -719,7 +867,7 @@ export class EmoteWheelComponent {
     private play(index: number): void {
         // One per hold: a held key must not machine-gun the party, and the
         // chat throttle would silently eat the repeats anyway.
-        if (this.played) return;
+        if (this.played || this.disallowed()) return;
         const spoke = this.spokes()[index];
         if (!spoke?.def) {
             this.playSound('menuCancel');
@@ -778,13 +926,33 @@ export class EmoteWheelComponent {
         this.playSound('menuConfirm');
     }
 
-    private close(): void {
+    private close(returnFocus = true): void {
+        const view = this.overView();
+        this.overView.set(null);
+        this.releaseClaim?.();
+        this.releaseClaim = null;
         this.picking.set(false);
         this.arranging.set(false);
+        this.latched.set(false);
         // No early return on !open(): capture is cleared unconditionally, so
         // a stray release can never leave the walker standing down forever.
         this.open.set(false);
         this.emotes.wheelOpen.set(false);
+        if (view) this.handBack(view, returnFocus);
+    }
+
+    /**
+     * The full view gets its input back. A B or a d-pad press made in the
+     * wheel and still held is not the view's: B would leave it, and the d-pad
+     * would walk its buttons. Focus goes to the view unless something else
+     * has taken it, or the view has gone.
+     */
+    private handBack(view: HudDockView, returnFocus: boolean): void {
+        this.dialogService.ignoreHeldCancel();
+        this.dialogService.ignoreHeldDirections();
+        if (!returnFocus || this.dock.view() !== view) return;
+        const active = this.document.activeElement;
+        if (!active || active === this.document.body || this.host.contains(active)) view.focusBack();
     }
 
     // ─── helpers ───

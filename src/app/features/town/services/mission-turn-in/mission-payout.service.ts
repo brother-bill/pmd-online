@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
+import { RESCUE_SHORTCUTS, rescueShortcutChance, type Mission, type PmdMissionClaim } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -216,7 +216,8 @@ export class MissionPayoutService {
      * The rank-up ceremony, one story box per tier crossed. Resolves when
      * the last one closes. A tier that teaches a recipe says so on a last
      * line (doc 53 §15), and one that opens a quest names it, the first
-     * time only.
+     * time only. So does one that finds shortcuts on rescues, or more of
+     * them (doc 105 §10).
      */
     async showRankUps(crossed: readonly RankUp[]): Promise<void> {
         const learned = await this.learnRankRecipes(crossed);
@@ -240,6 +241,7 @@ export class MissionPayoutService {
                     .filter(id => learned.has(id))
                     .map(id => this.t('story.board.rank-up.recipe', { name: craftOutputName(id, (key, params) => this.t(key, params)) })),
                 ...questsOpenedBy(tier).map(quest => this.t('story.board.rank-up.quest', { title: this.t(quest.titleKey) })),
+                ...shortcutLines(tier).map(({ key, params }) => this.t(key, params)),
             ];
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
                 StoryTextDialogComponent,
@@ -290,6 +292,21 @@ function taughtBy(tier: RankUp): string[] {
 function questsOpenedBy(tier: RankUp): StoryQuestDef[] {
     const quest = tier.repeat || !tier.opensQuest ? undefined : getStoryQuest(tier.opensQuest);
     return quest ? [quest] : [];
+}
+
+/**
+ * What a tier says of the shortcuts on rescues (doc 105 §10), as a list: that
+ * it is the first to find them, or that it finds more. The chances are the
+ * rule's own (`rescueShortcutChance`). None when the tier is climbed back
+ * into, or while the shortcuts are off.
+ */
+function shortcutLines(tier: RankUp): { key: string; params?: Record<string, number> }[] {
+    if (!BALANCE.rescueShortcuts.enabled || tier.repeat) return [];
+    const before = rescueShortcutChance(tier.tier - 1);
+    if (rescueShortcutChance(tier.tier) <= before) return [];
+    return before > 0
+        ? [{ key: 'story.board.rank-up.shortcuts-more' }]
+        : [{ key: 'story.board.rank-up.shortcuts', params: { floor: RESCUE_SHORTCUTS.floorsPerRoll } }];
 }
 
 /**

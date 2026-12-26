@@ -46,6 +46,51 @@ interface Ring {
     scale: number;
 }
 
+/** An authored display value, stored as given (doc 44 §5.3). */
+const shade = (r: number, g: number, b: number): THREE.Color => new THREE.Color().setRGB(r, g, b);
+
+/** What every angler's tackle is made of, yours and the others' (`LakesidePierTackle`). */
+export const TACKLE_COLOURS = {
+    rod: shade(0.36, 0.24, 0.14),
+    line: shade(0.92, 0.92, 0.88),
+    bobberTop: shade(0.86, 0.16, 0.14),
+    bobberBottom: shade(0.96, 0.96, 0.94),
+    ring: shade(0.92, 0.96, 1),
+} as const;
+
+/** A rod one unit long: its base at the hand, +y to the tip. */
+export function rodGeometry(): THREE.BufferGeometry {
+    return new THREE.CylinderGeometry(0.018, 0.03, 1, 5).translate(0, 0.5, 0);
+}
+
+/** A splash ring, one unit in radius. */
+export function splashRingGeometry(): THREE.BufferGeometry {
+    return new THREE.RingGeometry(0.82, 1, 32);
+}
+
+/** The bite's "!", drawn once into a small canvas and sampled crisp; null where there is no 2D canvas. */
+export function biteMarkTexture(): THREE.CanvasTexture | null {
+    const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return null;
+    canvas.width = canvas.height = 32;
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#1a1a2e';
+    ctx.strokeText('!', 16, 17);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('!', 16, 17);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    return texture;
+}
+
+/** How wide the bite's "!" is drawn, world units. */
+export const BITE_MARK_SIZE = 0.42;
+
 export class LakesideTackle {
     readonly group = new THREE.Group();
     private readonly rod: THREE.Mesh;
@@ -56,7 +101,7 @@ export class LakesideTackle {
     private readonly wake: THREE.Line;
     private readonly emote: THREE.Sprite;
     private readonly rings: Ring[] = [];
-    private readonly ringGeometry = new THREE.RingGeometry(0.82, 1, 32);
+    private readonly ringGeometry = splashRingGeometry();
     private readonly ringMaterial: THREE.MeshBasicMaterial;
     private readonly disposables: { dispose(): void }[] = [];
 
@@ -84,16 +129,15 @@ export class LakesideTackle {
     constructor(options: { reducedMotion: boolean }) {
         this.reducedMotion = options.reducedMotion;
 
-        const rodGeometry = new THREE.CylinderGeometry(0.018, 0.03, 1, 5);
-        rodGeometry.translate(0, 0.5, 0); // base at the hand, +y to the tip
-        const rodMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.36, 0.24, 0.14) });
-        this.rod = new THREE.Mesh(rodGeometry, rodMaterial);
-        this.own(rodGeometry, rodMaterial);
+        const rod = rodGeometry();
+        const rodMaterial = new THREE.MeshLambertMaterial({ color: TACKLE_COLOURS.rod });
+        this.rod = new THREE.Mesh(rod, rodMaterial);
+        this.own(rod, rodMaterial);
 
         const lineGeometry = new THREE.BufferGeometry();
         this.linePositions = new Float32Array(LINE_POINTS * 3);
         lineGeometry.setAttribute('position', new THREE.BufferAttribute(this.linePositions, 3));
-        const lineMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.92, 0.92, 0.88) });
+        const lineMaterial = new THREE.LineBasicMaterial({ color: TACKLE_COLOURS.line });
         this.line = new THREE.Line(lineGeometry, lineMaterial);
         this.line.frustumCulled = false;
         this.own(lineGeometry, lineMaterial);
@@ -102,8 +146,8 @@ export class LakesideTackle {
         // fishing scene draws.
         this.bobber = new THREE.Group();
         const half = new THREE.SphereGeometry(0.12, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-        const red = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.86, 0.16, 0.14) });
-        const white = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.96, 0.96, 0.94) });
+        const red = new THREE.MeshLambertMaterial({ color: TACKLE_COLOURS.bobberTop });
+        const white = new THREE.MeshLambertMaterial({ color: TACKLE_COLOURS.bobberBottom });
         const top = new THREE.Mesh(half, red);
         const bottom = new THREE.Mesh(half, white);
         bottom.rotation.x = Math.PI;
@@ -136,7 +180,7 @@ export class LakesideTackle {
         this.own(wakeGeometry, wakeMaterial);
 
         this.ringMaterial = new THREE.MeshBasicMaterial({
-            color: new THREE.Color().setRGB(0.92, 0.96, 1),
+            color: TACKLE_COLOURS.ring,
             transparent: true,
             opacity: 0,
             depthWrite: false,
@@ -144,8 +188,8 @@ export class LakesideTackle {
         });
         this.own(this.ringGeometry, this.ringMaterial);
 
-        this.emote = new THREE.Sprite(this.emoteMaterial());
-        this.emote.scale.set(0.42, 0.42, 1);
+        this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ map: biteMarkTexture(), depthTest: false, transparent: true }));
+        this.emote.scale.set(BITE_MARK_SIZE, BITE_MARK_SIZE, 1);
         this.emote.visible = false;
 
         this.group.add(this.rod, this.line, this.bobber, this.fish, this.wake, this.emote);
@@ -240,6 +284,11 @@ export class LakesideTackle {
 
         this.drawRings(nowMs, time, waveAmp);
         if (this.catchArt.kind !== 'none') this.placeCatch(nowMs);
+    }
+
+    /** The top of the "!" over the leader, world height, or null while it is down. */
+    get markTop(): number | null {
+        return this.emote.visible ? this.emote.position.y + BITE_MARK_SIZE / 2 : null;
     }
 
     dispose(): void {
@@ -397,28 +446,5 @@ export class LakesideTackle {
         if (this.catchArt.kind !== 'none') this.catchArt.object.removeFromParent();
         this.catchArt = { kind: 'none' };
         this.leapFrom = null;
-    }
-
-    /** The bite's "!" — drawn once into a small canvas, sampled crisp. */
-    private emoteMaterial(): THREE.SpriteMaterial {
-        const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-        const material = new THREE.SpriteMaterial({ depthTest: false, transparent: true });
-        const ctx = canvas?.getContext('2d');
-        if (canvas && ctx) {
-            canvas.width = canvas.height = 32;
-            ctx.font = 'bold 28px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.lineWidth = 5;
-            ctx.strokeStyle = '#1a1a2e';
-            ctx.strokeText('!', 16, 17);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText('!', 16, 17);
-            const texture = new THREE.CanvasTexture(canvas);
-            texture.magFilter = THREE.NearestFilter;
-            texture.minFilter = THREE.NearestFilter;
-            material.map = texture;
-        }
-        return material;
     }
 }

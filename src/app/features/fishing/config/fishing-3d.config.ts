@@ -402,13 +402,15 @@ export const FISHING_3D = {
          * ground under it); `yaw` turns its +Z front (0 faces the shore and
          * the camera, PI the lake). The fisher's things are on the jetty's
          * left (-x): every camera stop swings right (+x), so nothing there
-         * stands between a lens and the leader.
+         * stands between a lens and the leader. `withArms` is where a piece
+         * stands while the shared pier's arms are up (`pier`): out from under
+         * them and their shade, on the same side.
          */
         props: [
             // The jetty itself: its posts' feet at -1.15, so the deck's top is
             // the leader's 0.45 (`leaderAnchor`), its far end under the leader.
             { slot: 'lake_jetty', x: 0, z: 0.25, y: -1.15, yaw: 0 },
-            { slot: 'lake_mooring_post', x: -1.05, z: -1.9, y: -0.35, yaw: 0 },
+            { slot: 'lake_mooring_post', x: -1.05, z: -1.9, y: -0.35, yaw: 0, withArms: { x: -1.05, z: -0.75 } },
             // On the deck, beside the leader: the tackle, the bait, the lantern.
             { slot: 'lake_tackle_box', x: -0.5, z: -2.05, y: 0.45, yaw: 0.3 },
             { slot: 'lake_bait_bucket', x: -0.55, z: -1.35, y: 0.45, yaw: 0 },
@@ -420,10 +422,10 @@ export const FISHING_3D = {
             { slot: 'lake_signboard', x: 1.9, z: 6.4, yaw: 0.35 },
             { slot: 'lake_driftwood', x: -6.2, z: 2.9, yaw: 0.45 },
             // On the water, left of the jetty and well off the bobber's line.
-            { slot: 'lake_lily_pads', x: -4.2, z: -4.6, y: 0.02, yaw: 0 },
-            { slot: 'lake_lily_pads', x: -6.4, z: -2.4, y: 0.02, yaw: 1.9 },
-            { slot: 'lake_lily_pads', x: -3.4, z: -8.2, y: 0.02, yaw: 3.6 },
-        ] as readonly { readonly slot: string; readonly x: number; readonly z: number; readonly y?: number; readonly yaw: number }[],
+            { slot: 'lake_lily_pads', x: -4.2, z: -4.6, y: 0.02, yaw: 0, withArms: { x: -3.2, z: -0.5 } },
+            { slot: 'lake_lily_pads', x: -6.4, z: -2.4, y: 0.02, yaw: 1.9, withArms: { x: -9.6, z: -3 } },
+            { slot: 'lake_lily_pads', x: -3.4, z: -8.2, y: 0.02, yaw: 3.6, withArms: { x: -10.6, z: -5.2 } },
+        ] as readonly { readonly slot: string; readonly x: number; readonly z: number; readonly y?: number; readonly yaw: number; readonly withArms?: { readonly x: number; readonly z: number } }[],
         /** No piece's footprint comes within this of the leader's feet. */
         leaderClearance: 0.6,
         /** A sight line keeps this far off every piece, past the piece's own radius. */
@@ -455,6 +457,8 @@ export const FISHING_3D = {
      * up to `strength`, easing out over the margin. `deck` is the deck's
      * footprint (x and z of its middle, its width and length), the
      * procedural jetty's and the model's alike (`lake_jetty`, 7.5 long).
+     * The shared pier's arms are the same deck turned sideways, and shade
+     * as it does while they are up (`lakeArmsRect`).
      */
     contact: {
         alpha: 0.55,
@@ -548,6 +552,92 @@ export const FISHING_3D = {
          * lake is as designed.
          */
         fogPerDrawDistance: 3,
+    },
+    /**
+     * The shared pier (doc 108): the other players who are fishing, round
+     * you. Who stands where is `lib/pier/pier-places.ts`, what they hold up
+     * `lib/pier/pier-anglers.ts`; both read their numbers here.
+     */
+    pier: {
+        /** Places on the two arms together, and along the shore: with you, a full world of 50. */
+        armPlaces: 12,
+        shorePlaces: 37,
+        /**
+         * How many of the others each preset draws, nearest place first.
+         * Loading them is the price, not drawing them (doc 108 §8): two
+         * animations are ~2 MB of memory each, so a full room is ~100 MB.
+         */
+        drawn: {
+            software: 12,
+            low: 12,
+            medium: 24,
+            high: 49,
+            ultra: 49,
+        } satisfies Record<GraphicsPreset, number>,
+        /**
+         * A Custom row has no preset to look up. Under this render scale it
+         * draws Low's, the line `customLightWaterBelowRenderScale` draws for
+         * the water; from it, High's with textures of at least
+         * `customAllFromTextureSize`, and Medium's with smaller ones. So a
+         * preset's own numbers, read as a Custom row, give that preset's count.
+         */
+        customLowBelowRenderScale: 1,
+        customAllFromTextureSize: 1024,
+        /**
+         * The arms: x of the first place on each side of you, and the step
+         * to the next, world units. Six fit on one jetty model turned
+         * sideways (7.5 long, from the deck's edge at 0.8), a step apart that
+         * a held catch at its widest (1.25 tiles) does not reach across.
+         */
+        arm: { first: 1.6, spacing: 1.25 },
+        /**
+         * Where the lake opens, and where Recenter returns, when others are
+         * there as it opens: far enough out for the arms (doc 108 §7).
+         * `upright` is a view taller than it is wide. Alone it is
+         * `camera.startDistance`. Arms that come up later move nothing.
+         */
+        openDistance: { wide: 12, upright: 15 },
+        /** The shore: the same two numbers, clear of the jetty's foot, and how far back from the waterline they stand. */
+        shore: { first: 3, spacing: 1.5, inland: 0.6 },
+        /**
+         * How far out each of the others casts, nearest and farthest, spread
+         * over the places: from an arm, world units off their feet (yours
+         * lies past them all, at `reel.bobberRest`); from the shore, off the
+         * waterline there. Behind an arm the water is a strip, and a bobber
+         * keeps `clearOfDeck` off the deck.
+         */
+        castOut: { arm: [4.4, 6], shore: [1.6, 2.4], clearOfDeck: 0.5 } as {
+            readonly arm: readonly [number, number];
+            readonly shore: readonly [number, number];
+            readonly clearOfDeck: number;
+        },
+        /** Pictures fetched at once for the others, their catches included, nearest place first (doc 108 §8). */
+        loadsAtOnce: 4,
+        /** The widest a held catch is drawn, world units (a tile is one): a place is this wide, so it never covers the next angler. */
+        catchMaxWidth: 1.25,
+        /**
+         * Over an angler's head: a catch's feet, and the bite's "!" this much
+         * higher. The head is the frame's top less the `headroomTexels` a
+         * sheet usually leaves empty, and never over `overheadMax`, so a
+         * giant's catch is held in front of it, in the picture.
+         */
+        headroomTexels: 5,
+        overheadMax: 2.2,
+        markOverHead: 0.3,
+        /** The longest a catch is held up; the angler's next phase puts it away sooner. */
+        catchHoldMs: 6_000,
+        /** One angler's catches are shown at most this often. */
+        catchGapMs: 5_000,
+        /** "Landed a rare" is said at most this often, whoever landed it. */
+        rareLineGapMs: 10_000,
+        /**
+         * The names and bubbles over the anglers (`pier-label-layout.ts`), CSS
+         * px of the pond's own pane: `gap` between a label and a head or
+         * another label, `edge` from the lake's edges, and `tailInset` from a
+         * bubble's end to where its tail may still stand. A label pushed up
+         * by more than `rise` of the lake's height is left out.
+         */
+        labels: { nearestNamed: 3, gap: 2, edge: 4, tailInset: 8, rise: 0.35 },
     },
 } as const;
 

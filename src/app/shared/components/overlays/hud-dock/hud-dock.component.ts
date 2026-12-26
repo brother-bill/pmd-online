@@ -457,8 +457,8 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     max-width: none;
                 }
 
-                /* Team / Town / Friends share the footer's row there. */
-                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-group) {
+                /* The channel button shares the footer's row there. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-btn) {
                     width: 68vw;
                 }
 

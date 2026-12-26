@@ -335,6 +335,18 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
         expect(run.seededElapsedMs(50_000)).toBe(0);
     });
 
+    it('knows the week\'s rewarded attempt while it lasts, and never one the server did not open (doc 87 §10)', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k', rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(true);
+        run.endRun();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k' })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
+    });
+
     it('a fresh attempt starts its clock at zero', () => {
         expect(run.startSeededRun(daily())).toBeNull();
         run.startSeededClock(1_000);

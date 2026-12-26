@@ -11,6 +11,10 @@ import { dungeonLevel } from '../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { firstClearRp } from '../../../shared/lib/rank/rank-engine';
 import { clearMoney } from './expedition-settlement';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A finished run pays its Poké, clear money and rank points once, and none of

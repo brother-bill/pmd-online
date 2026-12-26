@@ -346,12 +346,19 @@ describe('a shelf of item tiles re-counts its page when its box changes, both wa
     });
 
     it('stops listening when the shelf is gone', () => {
+        // The shelf's own listeners, not every frame a resize asks for: spec
+        // files share a window, and another file's component may still listen.
+        const added = vi.spyOn(window, 'addEventListener');
+        const removed = vi.spyOn(window, 'removeEventListener');
+        const resizers = (calls: readonly (readonly unknown[])[]) => calls.filter(([type]) => type === 'resize').map(([, listener]) => listener);
         const fixture = mount(ShelfHostComponent);
         layOut(fixture, 374, 115);
+        const mine = resizers(added.mock.calls);
+        expect(mine.length).toBeGreaterThan(0);
         fixture.destroy();
-        // Angular's own scheduler asks for frames too; count only the resize's.
-        const before = frames.length;
-        window.dispatchEvent(new Event('resize'));
-        expect(frames.length).toBe(before);
+        const gone = resizers(removed.mock.calls);
+        for (const listener of mine) expect(gone).toContain(listener);
+        added.mockRestore();
+        removed.mockRestore();
     });
 });

@@ -81,6 +81,7 @@ function standIn(parked: PmdRunState[]) {
         setPartyStory: vi.fn(),
         setContentsSalt: vi.fn(),
         setCoatSalt: vi.fn(),
+        followShortcuts: vi.fn(),
         setFloorBoosts: vi.fn(),
         setRunInstanceId: vi.fn(),
         setPartyVotesEnabled: vi.fn(),

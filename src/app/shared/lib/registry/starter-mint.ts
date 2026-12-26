@@ -30,7 +30,7 @@ import { QUIZ_NATURES, isPartnerCandidate, isStarterForNature, registerDexNo } f
 import { pmdGenerations } from '../pokemon-data';
 
 /** `species`, then each Pokémon it evolved from, nearest first. */
-function evolutionLine(species: string): string[] {
+export function evolutionLine(species: string): string[] {
     const dex = pmdGenerations.get(9);
     const line: string[] = [];
     for (let name: string | undefined = species; name && !line.includes(name); name = dex.species.get(name)?.prevo) {

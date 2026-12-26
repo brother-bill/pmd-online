@@ -175,6 +175,55 @@ describe('LakesideDressing', () => {
         dressing.dispose();
     });
 
+    it('stands the pier\'s arms and moves the pieces in their way, and puts them back, asking for no model twice', async () => {
+        const { source, asks } = deferredSource();
+        const stand = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+        const dressing = new LakesideDressing(
+            [
+                piece('lake_jetty', 0, { thinned: false }),
+                piece('lake_lily_pads', -4, { placeholder: null, thinned: false, arms: 'down' }),
+                piece('crate', 7, { placeholder: null, thinned: false }),
+                piece('lake_jetty', 5, { thinned: false, arms: 'up' }),
+                piece('lake_jetty', -5, { thinned: false, arms: 'up' }),
+                piece('lake_lily_pads', -9, { placeholder: null, thinned: false, arms: 'up' }),
+            ],
+            source,
+            { stand },
+        );
+        const xs = (mesh: THREE.InstancedMesh) =>
+            Array.from({ length: mesh.count }, (_, i) => {
+                const m = new THREE.Matrix4();
+                mesh.getMatrixAt(i, m);
+                return new THREE.Vector3().setFromMatrixPosition(m).x;
+            });
+        dressing.applyShare(all);
+        const [jetty] = meshes(dressing, 'lake-placeholder:stand');
+        const alone = { placed: 3, shown: 3, models: 0, modelPieces: 0 };
+        expect(xs(jetty)).toEqual([0]);
+        expect(dressing.counts()).toEqual(alone);
+        const version = dressing.version;
+        dressing.setArms(true);
+        // The placeholder until the model is in, then the model, with room for all three.
+        expect(xs(jetty)).toEqual([0, 5, -5]);
+        expect(dressing.version).toBeGreaterThan(version);
+        for (const ask of asks) ask.resolve(model(`models/${ask.id}.desktop.glb`));
+        await dressing.settled();
+        expect(xs(meshes(dressing, 'lake-model:lake_jetty')[0])).toEqual([0, 5, -5]);
+        expect(xs(meshes(dressing, 'lake-model:lake_lily_pads')[0])).toEqual([-9]);
+        // A new setting keeps them.
+        dressing.applyShare(() => 0);
+        expect(dressing.counts()).toEqual({ placed: 5, shown: 5, models: 3, modelPieces: 5 });
+        dressing.setArms(false);
+        expect(xs(meshes(dressing, 'lake-model:lake_jetty')[0])).toEqual([0]);
+        expect(xs(meshes(dressing, 'lake-model:lake_lily_pads')[0])).toEqual([-4]);
+        expect(xs(meshes(dressing, 'lake-model:crate')[0])).toEqual([7]);
+        expect(dressing.counts()).toEqual({ ...alone, models: 3, modelPieces: 3 });
+        expect(asks.map(ask => ask.id)).toEqual(['lake_jetty', 'lake_lily_pads', 'crate']);
+        dressing.dispose();
+        dressing.setArms(true);
+        expect(dressing.group.children.every(slot => slot.children.length === 0)).toBe(true);
+    });
+
     it('frees its instances and placeholders on dispose, and leaves the library\'s models to the library', async () => {
         const { source, asks } = deferredSource();
         const standGeo = new THREE.BoxGeometry();
