@@ -40,6 +40,10 @@ const CASES = [
     // house under the 5% rule, and one on Explorers of Sky's 40% floor.
     { dungeonId: 'sky-tower', floor: 3, seed: 32 },
     { dungeonId: 'spacial-rift', floor: 23, seed: 10 },
+    // And, for v22's loot: a late (DL 61) and a deep (DL 79) floor, whose loot
+    // bands and signature items none of the floors above draws from.
+    { dungeonId: 'solar-cave', floor: 5, seed: 20261223 },
+    { dungeonId: 'howling-forest', floor: 10, seed: 20261223 },
 ] as const;
 
 /**
@@ -147,7 +151,7 @@ const PINNED: Record<string, number> = {
     // roll fell between the new and the old chance moved. Sky Tower B5F
     // (DL 21) was one: it no longer builds its house, and every field moved.
     // Tiny Woods (no houses at DL 3, nothing buried in such rock) did not.
-    'tiny-woods@3#123456789': 1635106017,
+    'tiny-woods@3#123456789': 490588333,
     'surrounded-sea@1#-42': 2777848458,
     'sky-tower@5#1592594996': 3529741435,
     // v21 (player report 2026-12-19: six traps in one small room). A Monster
@@ -166,10 +170,19 @@ const PINNED: Record<string, number> = {
     // moved from that step on. The other two stand on the same side of both
     // rolls. Two floors with a house were added: seed 32 laid 4 traps with no
     // cap and lays 2, and Spacial Rift's last floor laid 6 and lays 2.
-    'sky-tower@3#26': 3903541544,
+    // v22's loot half (owner 2026-12-23): the Heal Seed's weight 5 → 3, band
+    // multipliers for late and deep, and signature items for 30 late
+    // dungeons. Compared field by field with the shop and house half alone,
+    // only `items` moved, one or two picks a floor: Tiny Woods' Heal Seed is
+    // a Warp Seed, Sky Tower B3F seed 26's Sitrus Berry an Oran Berry.
+    // Surrounded Sea, Sky Tower B5F and Lightning Field's draws stayed inside
+    // their runs. Solar Cave and Howling Forest were added for it.
+    'sky-tower@3#26': 4234824124,
     'lightning-field@2#20261219': 2140115401,
-    'sky-tower@3#32': 2156516301,
-    'spacial-rift@23#10': 1506394576,
+    'sky-tower@3#32': 2751270228,
+    'spacial-rift@23#10': 1906987541,
+    'solar-cave@5#20261223': 3094954605,
+    'howling-forest@10#20261223': 60554140,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
