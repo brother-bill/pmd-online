@@ -19917,6 +19917,18 @@
                     "day": "Day",
                     "time": "Time",
                     "activity": "What to do"
+                },
+                "reward": {
+                    "offer": "Do one of these with a guildmate on guild night, and you each get {{amount}} Poké. Once a week.",
+                    "raid": "The raid: reach the boss together, win or lose.",
+                    "cafe": "Spinda's Café: work a whole shift together.",
+                    "fishing": "Fishing: land {{count}} catches each.",
+                    "colosseum": "The Colosseum: finish a run each, win or lose.",
+                    "home-visit": "A home visit: spend {{count}} minutes in the same home.",
+                    "meet": "Meet up in Zosma first, so we know you came together.",
+                    "waiting": "You're done! You get your {{amount}} Poké once a guildmate you met tonight has done it too.",
+                    "earned": "You have this week's {{amount}} Poké.",
+                    "thanks": "Thanks for coming to guild night! You got {{amount}} Poké."
                 }
             }
         },

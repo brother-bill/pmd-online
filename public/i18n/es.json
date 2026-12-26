@@ -18516,6 +18516,18 @@
                     "day": "Día",
                     "time": "Hora",
                     "activity": "Qué hacer"
+                },
+                "reward": {
+                    "offer": "Haz una de estas cosas con un compañero de Gremio en la noche de Gremio y cada uno recibirá {{amount}} Poké. Una vez por semana.",
+                    "raid": "La incursión: llegad juntos hasta el jefe, ganéis o perdáis.",
+                    "cafe": "El Café de Spinda: trabajad juntos un turno entero.",
+                    "fishing": "Pescar: conseguid {{count}} capturas cada uno.",
+                    "colosseum": "El Coliseo: terminad una campaña cada uno, ganéis o perdáis.",
+                    "home-visit": "Visitar una casa: pasad {{count}} minutos en la misma casa.",
+                    "meet": "Encontraos antes en Zosma, para que sepamos que habéis venido juntos.",
+                    "waiting": "¡Ya has cumplido! Recibirás tus {{amount}} Poké cuando un compañero de Gremio con quien te hayas encontrado esta noche también lo haya hecho.",
+                    "earned": "Ya tienes los {{amount}} Poké de esta semana.",
+                    "thanks": "¡Gracias por venir a la noche de Gremio! Has recibido {{amount}} Poké."
                 }
             }
         },

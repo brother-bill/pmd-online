@@ -38,6 +38,7 @@ import {
     type RestockMoves,
 } from './pit-restock';
 import { giftMoneyFlag } from '../grant/gift-rules';
+import { guildNightRewardFlag } from '../grant/guild-night-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
@@ -5645,9 +5646,18 @@ export class SaveService {
      * on an earlier pass; null means the save or account changed and nothing
      * was written, so the caller keeps its ledger entry for a later load.
      */
-    async creditGiftMoney(giftId: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+    creditGiftMoney(giftId: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+        return this.creditUnderReceipt(giftMoneyFlag(giftId), amount, isActive);
+    }
+
+    /** Credit a collected guild night reward (doc 107 §7), once per save: the rule and the answers of `creditGiftMoney`. */
+    creditGuildNightReward(rewardId: number, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+        return this.creditUnderReceipt(guildNightRewardFlag(rewardId), amount, isActive);
+    }
+
+    /** Carried Poké and the story flag that says it was paid, in one profile commit. */
+    private async creditUnderReceipt(flag: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
         const owner = this.captureReturnOwnership(isActive);
-        const flag = giftMoneyFlag(giftId);
         return this.db.withSaveMutation(owner.generation, owner.active, async owned =>
             this.mutateProfile(current => {
                 if (!owned()) return { patch: {}, result: null };

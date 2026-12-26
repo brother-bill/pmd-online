@@ -7,10 +7,11 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { GuildNightCollectService } from './guild-night-collect.service';
 import { GuildNightService } from './guild-night.service';
 import { GuildRollService } from './guild-roll.service';
 
-/** Guild night's two lines over the game, each once a night (doc 102 §4 idea 7). */
+/** Guild night's lines over the game: two about the night, each once (doc 102 §4 idea 7), and the reward's thank-you (doc 107 §8). */
 
 const ME = 11;
 const HOUR = 3_600_000;
@@ -25,6 +26,8 @@ function setup(next: GuildNight | null | undefined, now = new Date(LOCAL_EIGHT.g
     const board = (value: GuildNight | null | undefined) => (value === undefined ? undefined : { next: value, changeAvailableAt: null });
     /** What the server would answer now. */
     const server = { mine: guild(board(next)), ok: true };
+    /** What the next entry into the square collects. */
+    const reward = { poke: 0 };
     const session = () => {
         const mine = signal<MyGuildResponse | null>(null);
         const guilds = {
@@ -39,7 +42,17 @@ function setup(next: GuildNight | null | undefined, now = new Date(LOCAL_EIGHT.g
         TestBed.configureTestingModule({
             providers: [
                 { provide: GuildRollService, useValue: guilds },
-                { provide: PmdAuthService, useValue: { user: signal({ id: ME }), isSignedIn: signedIn } },
+                {
+                    provide: GuildNightCollectService,
+                    useValue: {
+                        collect: async () => {
+                            const { poke } = reward;
+                            reward.poke = 0;
+                            return poke;
+                        },
+                    },
+                },
+                { provide: PmdAuthService, useValue: { user, isSignedIn: signedIn } },
                 { provide: GAME_CLOCK, useValue: { now: () => new Date() } },
                 { provide: TranslationService, useValue: { instant: enInstant } },
             ],
@@ -50,14 +63,16 @@ function setup(next: GuildNight | null | undefined, now = new Date(LOCAL_EIGHT.g
         return { nights, guilds, notices: TestBed.inject(ScreenNoticeService) };
     };
     const signedIn = signal(true);
+    const user = signal({ id: ME });
     let current = session();
     const shown = () => current.notices.current()?.text ?? null;
     return {
-        signedIn,
+        signedIn, user, reward,
         get guilds() { return current.guilds; },
         get nights() { return current.nights; },
         get notices() { return current.notices; },
         shown,
+        serveReward: (state: 'open' | 'waiting' | 'earned') => (server.mine = { ...server.mine, nightReward: { poke: 10_000, state, ready: null } }),
         serve: (value: GuildNight | null) => (server.mine = guild(board(value))),
         fail: () => (server.ok = false),
         /** A new page load on the same device. */
@@ -197,5 +212,85 @@ describe('GuildNightService', () => {
         hidden.mockRestore();
         await h.pass(BALANCE.guildNight.checkMs);
         expect(h.shown()).toBe(STARTED);
+    });
+
+    describe("the thank-you for a reward (doc 107 §8)", () => {
+        const THANKS = enInstant('story.guild_roll.night.reward.thanks', { amount: '10,000' });
+
+        it('is said in the square once, to a player in no Guild too', async () => {
+            const h = setup(undefined);
+            h.reward.poke = 10_000;
+            expect(await h.enter()).toBe(THANKS);
+            expect(await h.enter()).toBeNull();
+        });
+
+        it("waits its turn behind the night's own line, and behind anybody else's", async () => {
+            const h = setup(night());
+            h.reward.poke = 10_000;
+            expect(plain(await h.enter())).toBe(today('8:00 PM'));
+            h.notices.show({ text: 'An Egg can hatch', dismissLabel: 'OK', durationMs: 0 });
+            await h.pass(BALANCE.guildNight.checkMs * 2);
+            expect(h.shown()).toBe('An Egg can hatch');
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs);
+            expect(h.shown()).toBe(THANKS);
+        });
+
+        it('is not cut short by the start of the night, which is said after it', async () => {
+            const h = setup(night([ME]), new Date(LOCAL_EIGHT.getTime() + HOUR));
+            h.notices.show({ text: 'An Egg can hatch', dismissLabel: 'OK', durationMs: 0 });
+            h.reward.poke = 10_000;
+            await h.nights.enteredSquare(() => true);
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs);
+            expect(h.shown()).toBe(THANKS);
+            await h.nights.enteredSquare(() => true);
+            expect(h.shown()).toBe(THANKS);
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs);
+            expect(h.shown()).toBe(STARTED);
+        });
+
+        it('waits for the next visit when the player has left, and thanks for a later reward on its own', async () => {
+            const h = setup(undefined);
+            h.reward.poke = 4_000;
+            h.notices.show({ text: 'An Egg can hatch', dismissLabel: 'OK', durationMs: 0 });
+            let there = true;
+            await h.nights.enteredSquare(() => there);
+            there = false;
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs * 2);
+            expect(h.shown()).toBeNull();
+            h.reward.poke = 6_000;
+            // Said at once for the first, so the second is still to come.
+            expect(await h.enter()).toBe(enInstant('story.guild_roll.night.reward.thanks', { amount: '4,000' }));
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs);
+            expect(h.shown()).toBe(enInstant('story.guild_roll.night.reward.thanks', { amount: '6,000' }));
+        });
+
+        it('is never said to another account', async () => {
+            const h = setup(undefined);
+            h.reward.poke = 10_000;
+            h.notices.show({ text: 'An Egg can hatch', dismissLabel: 'OK', durationMs: 0 });
+            await h.nights.enteredSquare(() => true);
+            h.user.set({ id: 12 });
+            h.notices.dismiss();
+            await h.pass(BALANCE.guildNight.checkMs * 2);
+            expect(h.shown()).toBeNull();
+            expect(await h.enter()).toBeNull();
+        });
+
+        it('comes the next time in the square for somebody who was waiting for a guildmate', async () => {
+            const h = setup(null);
+            h.serveReward('waiting');
+            await h.enter();
+            await h.enter();
+            expect(h.guilds.loadMine).toHaveBeenCalledTimes(2);
+            h.serveReward('earned');
+            await h.enter();
+            await h.enter();
+            expect(h.guilds.loadMine).toHaveBeenCalledTimes(3);
+        });
     });
 });
