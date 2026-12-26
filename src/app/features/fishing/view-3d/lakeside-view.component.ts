@@ -590,6 +590,9 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                    reel reads both to sit under the strip. */
                 --lake-tool-font: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
                 --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                /* The foot of the strip: its 6px inset, one button (the tap
+                   floor or 1.6em of its font) and its 0.3em padding twice. */
+                --lake-strip-foot: calc(6px + max(var(--view3d-tool-min), 1.6 * var(--lake-tool-font)) + 0.6 * var(--lake-tool-font));
             }
             .stage.touch {
                 --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333));
@@ -720,6 +723,13 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 gap: 2px;
                 pointer-events: none;
             }
+            /* Upright, the camera strip reaches over the left column, so the
+               news starts under it, however few lines the log has. */
+            @media (orientation: portrait) {
+                .log:not(:last-child) {
+                    min-height: calc(var(--lake-strip-foot) - 6px);
+                }
+            }
             .log-line {
                 margin: 0;
                 padding: 2px 6px;
@@ -794,10 +804,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             .reel {
                 position: absolute;
                 right: 8px;
-                /* Under the camera strip: its 6px inset, one button (the tap
-                   floor or 1.6em of its font), its 0.3em padding twice, then
-                   a 6px gap. */
-                top: calc(12px + max(var(--view3d-tool-min), 1.6 * var(--lake-tool-font)) + 0.6 * var(--lake-tool-font));
+                /* Under the camera strip, with a 6px gap. */
+                top: calc(var(--lake-strip-foot) + 6px);
                 bottom: calc(16px + max(24px, 52px * var(--ui-dialog-zoom-inv, 1)));
                 width: 132px;
                 box-sizing: border-box;
