@@ -631,6 +631,7 @@ export class DungeonRunService implements RunInPlay {
      */
     private seedForNewRun(runSeed?: number | RunSeeds, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
+        this._takenUpFrom = null;
         this._followingParty = false;
         this._arrivesInArena = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
@@ -1429,8 +1430,9 @@ export class DungeonRunService implements RunInPlay {
      * into a frozen copy of the fight by the party's whereabouts). A member
      * who walked out of a run (cleared it, rested, gave up) is never
      * followed back into that same run; a new run of the party's is a new
-     * seed. In memory on purpose: a RELOAD is the one way back into your
-     * own run (doc 52 §3.3), and it starts with this empty.
+     * seed. In memory on purpose: a RELOAD (doc 52 §3.3), which starts with
+     * this empty, and Resume on their own board (`ParkedRunParty`) are the
+     * two ways back into it, both the player's own act.
      */
     private readonly leftRuns = new Set<string>();
 
@@ -1884,13 +1886,26 @@ export class DungeonRunService implements RunInPlay {
      */
     private _floorTally: { runId: string; firstFloor: number; skippedBefore: number; floors: Set<number> } | null = null;
 
+    /**
+     * Where this member's own parked row stood, when they took the run up
+     * again and went with a teammate already in it (`ParkedRunParty`): their
+     * share is counted from there, as a resume's is, though they walk in like
+     * a cold join.
+     */
+    private _takenUpFrom: { floor: number; skipped: number } | null = null;
+
+    takeUpFrom(parked: { floorNumber: number; shortcuts?: { skipped: number } }): void {
+        this._takenUpFrom = { floor: parked.floorNumber, skipped: parked.shortcuts?.skipped ?? 0 };
+    }
+
     /** The scene entered a floor of this run (`DungeonScene.beginFloorEntry`). */
     notePresentOnFloor(floor: number): void {
         const runId = this._runInstanceId;
         if (!runId) return;
         if (this._floorTally?.runId !== runId) {
-            const firstFloor = this._joiningInProgress ? 1 : Math.min(floor, this.peekResumeFloor());
-            const skippedBefore = firstFloor === 1 ? 0 : this.floorsSkipped();
+            const back = this._takenUpFrom;
+            const firstFloor = back ? Math.min(floor, back.floor) : this._joiningInProgress ? 1 : Math.min(floor, this.peekResumeFloor());
+            const skippedBefore = back ? back.skipped : firstFloor === 1 ? 0 : this.floorsSkipped();
             this._floorTally = { runId, firstFloor, skippedBefore, floors: new Set() };
         }
         this._floorTally.floors.add(floor);

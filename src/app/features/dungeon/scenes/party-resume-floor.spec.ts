@@ -103,6 +103,8 @@ function member(parked: PmdRunState[] = []) {
         raidSchedule: { resolve: async () => ({
             weekKey: '2026-W52', raid: { boss: 'Rayquaza', dexNo: 384, sourceDungeonId: DEF.id }, source: 'local',
         }) },
+        gatheringLine: { during: (work: Promise<unknown>) => work },
+        rejoin: { partyInRun: async () => null },
         settleFloorBoosts: async () => undefined,
         pitPartyReady: async () => true,
         startPartyRun: (id: string, resume?: Parameters<typeof startPartyRun>[2]) => startPartyRun(deps, id, resume),

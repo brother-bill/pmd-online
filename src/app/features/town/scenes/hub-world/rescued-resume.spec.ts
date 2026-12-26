@@ -47,6 +47,7 @@ describe('resuming a run another team rescued', () => {
             settleFloorBoosts,
             signalCarriedRescues: vi.fn(),
             storyDirector: { bossBeatAt: async () => null },
+            resumeWithParty: async () => false,
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         await (rescued === undefined

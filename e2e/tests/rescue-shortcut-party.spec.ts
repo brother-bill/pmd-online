@@ -14,13 +14,15 @@ import EN from '../../public/i18n/en.json';
  * puts a shortcut at the stairs of four floors. In order, on one run:
  *
  *   1. B11F: A takes the shortcut and B says no. Both walk down to B12F.
- *   2. B21F: B says nothing for the question's 20 seconds. Both walk to B22F.
- *   3. B40F: B says yes. Both come out on B51F, on the same map, and B reloads
+ *   2. Both Save & leave on B12F, and each resumes from their own board, on the
+ *      page they left on: one run again, or 3's question would reach nobody.
+ *   3. B21F: B says nothing for the question's 20 seconds. Both walk to B22F.
+ *   4. B40F: B says yes. Both come out on B51F, on the same map, and B reloads
  *      there and is back on it.
- *   4. Both Save & leave on B51F. B comes back on a new page, A resumes and B
+ *   5. Both Save & leave on B51F. B comes back on a new page, A resumes and B
  *      goes with it: the same floor, map and count of skipped floors.
- *   5. B69F: B is down, so it is not asked, and wakes on B81F with 1 HP.
- *   6. On B86F A reaches the fallen team, goes home and is paid in full.
+ *   6. B69F: B is down, so it is not asked, and wakes on B81F with 1 HP.
+ *   7. On B86F A reaches the fallen team, goes home and is paid in full.
  *
  * What only two browsers show is the seam: the question over the real link,
  * the floor host's word to leave, and two clients that build the landing floor
@@ -215,6 +217,32 @@ test('a no sends the party down the stairs together', async () => {
     await refusedOn(11, 28, page => question(page).getByRole('button', { name: PARTY.no }).click());
 });
 
+/** Both put the run away from its menu: each keeps their own parked copy, on this page. */
+async function saveAndLeave(players: readonly Player[]): Promise<void> {
+    for (const { page } of players) {
+        await page.keyboard.press('Escape');
+        await page.getByRole('option', { name: /rest \(save & leave\)/i }).click();
+        await page.getByRole('button', { name: /^save & leave$/i }).click();
+    }
+}
+
+/** The board opens on arrival in the square, with the parked run on it. */
+const resume = (page: Page) =>
+    page.locator('app-expedition-board-dialog').getByRole('button', { name: /^resume /i }).click();
+
+test('Save & leave, and each resumes from their own board: one run again', async () => {
+    test.skip(!a || !b, 'game asset CDN unreachable here');
+    const party = [a!, b!];
+    await saveAndLeave(party);
+    // A first: the rank of whoever sets out again decides the run's shortcuts.
+    for (const { page } of party) {
+        await resume(page);
+        await waitForFloor(page);
+    }
+    await togetherOn(party, 12, null);
+});
+
+// On the run they each resumed: the question B leaves open is the vote reaching the other player.
 test('so does no answer', async () => {
     test.skip(!a || !b, 'game asset CDN unreachable here');
     await refusedOn(21, 33, async () => undefined);
@@ -241,11 +269,7 @@ test('a yes lands the party on one floor, and a member who reloads there is back
 test('Save & leave after the landing: the party comes back to the same floor', async ({ turnRelay }) => {
     test.skip(!a || !b, 'game asset CDN unreachable here');
     const party = [a!, b!];
-    for (const { page } of party) {
-        await page.keyboard.press('Escape');
-        await page.getByRole('option', { name: /rest \(save & leave\)/i }).click();
-        await page.getByRole('button', { name: /^save & leave$/i }).click();
-    }
+    await saveAndLeave(party);
     // B comes back later, on a page of its own: nobody is pulled back into a run they left on the same one.
     await b!.page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
     await reload(b!.page, turnRelay);
@@ -255,8 +279,8 @@ test('Save & leave after the landing: the party comes back to the same floor', a
             return peers.length === 1 && peers[0].location === 'hub';
         });
     }
-    // The board opens on arrival with the parked run. A resumes, and B goes with A.
-    await a!.page.locator('app-expedition-board-dialog').getByRole('button', { name: /^resume /i }).click();
+    // A resumes, and B goes with A.
+    await resume(a!.page);
     for (const { page } of party) await waitForFloor(page);
     await togetherOn(party, LANDED.landing, LANDED);
 });
