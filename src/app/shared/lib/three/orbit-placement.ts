@@ -17,6 +17,17 @@ export function orbitPosition<T extends THREE.Vector3>(pose: Readonly<OrbitPose>
     return out;
 }
 
+/**
+ * How near the lens starts to draw, seen from `dist` off: a tenth of the way,
+ * where nothing is looked at. Depth is told apart ever coarser with distance,
+ * the finer the further out it starts: from 5 cm the layers of a framed
+ * picture, some half a millimeter apart, are one and flicker (owner
+ * 2026-12-26).
+ */
+export function nearFor(dist: number, least: number): number {
+    return Math.max(least, dist / 10);
+}
+
 /** Put a camera on the orbit, aimed straight at the pivot. */
 export function placeOrbitCamera(camera: THREE.Camera, pivot: THREE.Vector3, pose: Readonly<OrbitPose>): void {
     orbitPosition(pose, pivot, camera.position);
