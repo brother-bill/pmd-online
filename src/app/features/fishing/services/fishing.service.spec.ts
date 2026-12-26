@@ -11,6 +11,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import { FishingService } from './fishing.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -61,6 +62,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
     const grant = vi.fn(async () => 'bag' as const);
+    const did = vi.fn();
     let fishingRecord: PmdFishingRecord;
     let crashReports: ReturnType<typeof fakeCrashReports>;
 
@@ -75,6 +77,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         markBeat.mockClear();
         earnMoney.mockClear();
         grant.mockClear();
+        did.mockClear();
         TestBed.configureTestingModule({
             providers: [
                 { provide: CrashReportService, useValue: crashReports },
@@ -138,6 +141,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: RegistryService, useValue: { release: registryRelease } },
+                { provide: GUILD_NIGHT_REPORT, useValue: { did } },
             ],
         });
         service = TestBed.inject(FishingService);
@@ -242,6 +246,36 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     });
 
     // ─── Keep or let it go (Discord 2026-12-08) ───
+
+    describe('what guild night hears (doc 107 §2)', () => {
+        const land = (caught: FishingCatch | null) => {
+            seams.pendingCatch = caught;
+            return seams.resolveLanding();
+        };
+
+        it('one catch for a Pokémon, let go or not', async () => {
+            await land(pokemonCatch());
+            expect(did.mock.calls).toEqual([['fishing']]);
+            await service.releaseCatch();
+            await land(pokemonCatch());
+            expect(did.mock.calls).toEqual([['fishing'], ['fishing']]);
+        });
+
+        it.each(FISHING_JUNK.map(junk => [junk.id, junk] as const))('one catch for an item: %s', async (_, junk) => {
+            await land({ kind: 'junk', junk, berryItemId: null });
+            expect(did.mock.calls).toEqual([['fishing']]);
+        });
+
+        it('nothing for a Pokémon the full storage sent back, a landing the save refused, or an empty line', async () => {
+            rosterEntries = Array.from({ length: BALANCE.rosterStorageCap }, () => ({ partySlot: -1 }));
+            await land(pokemonCatch());
+            grant.mockRejectedValueOnce(new Error('closed'));
+            await land({ kind: 'junk', junk: FISHING_JUNK.find(j => j.kind === 'berry')!, berryItemId: 'oran_berry' });
+            expect(crashReports.reported.map(({ where }) => where)).toEqual(['fishing/landing']);
+            await land(null);
+            expect(did).not.toHaveBeenCalled();
+        });
+    });
 
     describe('keep or let it go', () => {
         const land = async () => {

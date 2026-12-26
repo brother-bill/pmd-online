@@ -37,6 +37,7 @@ import {
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { itemNameText } from '../../../shared/lib/items/item-name';
 import { ProgressService } from '../../../core/services/progress/progress.service';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -154,6 +155,7 @@ export class FishingService {
     private readonly serverClock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
     private readonly registry = inject(RegistryService);
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
 
     private castId = 0;
     private machine3d: FishingMachine3d | null = null;
@@ -496,6 +498,7 @@ export class FishingService {
             try {
                 if (caught.kind === 'junk') {
                     const landedIn = await this.resolveJunk(caught);
+                    this.guildNight.did('fishing');
                     // Where it went goes on the card only now, after the write,
                     // and only if the card is still this catch's.
                     if (landedIn && this._lastCatch() === view) {
@@ -644,6 +647,8 @@ export class FishingService {
             );
             return null;
         }
+        // Here and not in `CatchLandingService`, which a dungeon's cast shares (doc 107 §2).
+        this.guildNight.did('fishing');
 
         this.pushMessage(
             this.t('story.fishing.msg.landed', {
