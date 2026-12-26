@@ -113,7 +113,7 @@ describe('two games and a claim', () => {
         const { net, peer, other, seen } = pair();
         peer.claimItem(AT, 'oran_berry', 3, undefined, { kept: true });
         net.flush();
-        expect(seen[1]).toEqual({ back: [[AT, 'oran_berry', 3, true]], lost: [], gone: [] });
+        expect(seen[1]).toEqual({ back: [[AT, 'oran_berry', 3, true, undefined]], lost: [], gone: [] });
         expect(seen[0].gone).toEqual([]);
         expect(seen[2].gone).toEqual([]);
 
@@ -148,7 +148,7 @@ describe('two games and a claim', () => {
         expect(peer.isHosting()).toBe(true);
         other.claimItem(AT, 'oran_berry', 1, undefined, { kept: true });
         net.flush();
-        expect(seen[2].back).toEqual([[AT, 'oran_berry', 1, true]]);
+        expect(seen[2].back).toEqual([[AT, 'oran_berry', 1, true, undefined]]);
         expect(seen[1].gone).toEqual([]);
     });
 });

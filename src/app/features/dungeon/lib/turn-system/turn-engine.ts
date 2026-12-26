@@ -22,7 +22,7 @@ import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
-import { replicatedHitsFromResults } from './replicated-hits';
+import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
@@ -9164,12 +9164,17 @@ export class TurnEngine implements TurnEngineContext {
      * already returns) so it draws nothing from the seeded stream, and local:
      * a puppet's own allies are its own to equip. The one draw is a bag
      * item's (`applyFullHandsPickup`), never without one.
+     *
+     * The find is held like any other item: its stat bonus counts, and
+     * `ITEM_GIVEN` saves it, before `FLOOR_ITEMS_CONSUMED` asks a party for
+     * the tile. A refusal can come back inside that call, and the hand it
+     * empties (`losePickupFind`) must be the later write.
      */
     private applyFloorEntryPickup(): void {
         if (this.floorEntryPickupDisabled) return;
         // One event for the whole floor entry, so two allies with Pickup
         // make one pickup sound rather than two on the same frame.
-        const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
+        const taken: { x: number; y: number; itemKey: string; count: number; holderId?: string }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || !abilityPicksUpOnFloorEntry(ally)) continue;
             if (ally.heldItem) {
@@ -9177,14 +9182,14 @@ export class TurnEngine implements TurnEngineContext {
                 if (found) taken.push(found);
                 continue;
             }
-            const nearest = this.dungeonState
-                .getItemLocations()
-                .filter(item => !this.floorItemRefusal?.(item))
-                .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+            const nearest = this.nearestPickupItem(ally);
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
             ally.heldItem = nearest.itemKey;
-            taken.push(nearest);
+            ally.heldItemSticky = false;
+            this.applyHeldStatBonuses(ally, nearest.itemKey, 1);
+            EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: nearest.itemKey, returnedItemKey: null });
+            taken.push({ ...nearest, holderId: ally.id });
             this.addMessage('dungeon.log.ability.pickup', {
                 name: who(ally),
                 item: indefiniteItem(nearest.itemKey),
@@ -9213,24 +9218,51 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The item Pickup takes for `ally`: the nearest one lying on the floor,
+     * less what a walk-over has its own rules for (Poké piles, Kecleon's
+     * wares, a request's item) and what the party's rules refuse us.
+     */
+    private nearestPickupItem(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | undefined {
+        return this.dungeonState
+            .getItemLocations()
+            .filter(item => {
+                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined
+                    && lying?.missionId === undefined && !lying?.request
+                    && !this.floorItemRefusal?.(item);
+            })
+            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+    }
+
+    /**
+     * The party refused the tile an ally's Pickup took `itemKey` from: it
+     * leaves that ally's hand, with its stat bonus, and the scene saves the
+     * empty slot (`ITEM_TAKEN`). False when the hand no longer holds it (the
+     * leader took it into the bag before the answer came).
+     */
+    losePickupFind(holderId: string, itemKey: string): boolean {
+        const holder = this.partyMember(holderId);
+        if (!holder || holder.heldItem !== itemKey) return false;
+        this.applyHeldStatBonuses(holder, itemKey, -1);
+        holder.heldItem = null;
+        holder.heldItemSticky = false;
+        EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: holderId, itemKey });
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
+    /**
      * Pickup with full hands (doc 88 §8 EX-6d, `pickupUp`): Aipom's Revenge
      * Ruff and Zigzagoon's Merry Scarf let a holder that already carries
      * something pick up the nearest item too, on a chance, into the Treasure
      * Bag. Empty hands always find something, so this is the only case left
-     * for "more often". It leaves what a walk-over has its own rules for:
-     * Poké piles, Kecleon's wares and a request's item. Draws once, and only
-     * for a holder of the item with something to take and room for it.
+     * for "more often". It takes and leaves what empty hands do
+     * (`nearestPickupItem`). Draws once, and only for a holder of the item
+     * with something to take and room for it.
      */
     private applyFullHandsPickup(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | null {
         if (exclusiveItemOfKind(ally.stats, 'pickupUp') === undefined) return null;
-        const nearest = this.dungeonState
-            .getItemLocations()
-            .filter(item => {
-                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
-                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined
-                    && !this.floorItemRefusal?.(item);
-            })
-            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+        const nearest = this.nearestPickupItem(ally);
         if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
         if (!chance(BALANCE.exclusiveItems.pickupFullHandsChance)) return null;
         this.dungeonState.pickUpItem(nearest.x, nearest.y);
@@ -9434,11 +9466,22 @@ export class TurnEngine implements TurnEngineContext {
             );
             tell(target, landed);
         }
-        // Commander (#6486, part 21): a Dondozo near a holder on its side,
-        // once a floor, when either of the two is among the arrivals.
+        this.applyCommander(arrivals, owned, tell);
+    }
+
+    /**
+     * Commander (#6486, part 21): a Dondozo near a holder on its side, once a
+     * floor, when either of the two is among the arrivals. The holder is
+     * looked for among the teammates' mirrors too (`teammateArrived`).
+     */
+    private applyCommander(
+        arrivals: readonly DungeonEntity[],
+        owned: (body: DungeonEntity) => boolean,
+        tell: (body: DungeonEntity, landed: Record<string, number>) => void,
+    ): void {
         const arrived = new Set(arrivals.map(body => body.id));
-        const bodies = this.everyoneOnFloor();
-        for (const partner of bodies) {
+        const bodies = this.getFloorBodies();
+        for (const partner of this.everyoneOnFloor()) {
             if (!owned(partner) || partner.stats.commanded) continue;
             const command = abilityCommandedPartner(partner, bodies);
             if (!command || !(arrived.has(partner.id) || arrived.has(command.holder.id))) continue;
@@ -9524,8 +9567,11 @@ export class TurnEngine implements TurnEngineContext {
      * stops it. No draws.
      */
     private applyHospitality(): void {
-        const bodies = this.getFloorBodies();
-        const guests = [this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())];
+        this.hostGuests([this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())]);
+    }
+
+    /** Hospitality for each of `guests`, all bodies this client owns, from a holder among `bodies`. */
+    private hostGuests(guests: readonly DungeonEntity[], bodies: readonly DungeonEntity[] = this.getFloorBodies()): void {
         let healed = false;
         for (const guest of guests) {
             if (guest.stats.hp <= 0 || guest.stats.hp >= guest.stats.maxHp || isHealBlocked(guest)) continue;
@@ -9545,6 +9591,33 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (healed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** The teammate players whose arrival on this floor was answered (`teammateArrived`). */
+    private readonly teammatesMet = new Set<string>();
+    /** Our leader had its one Hospitality of this floor. */
+    private leaderHosted = false;
+
+    /**
+     * MP: a teammate player's mirror stands on this floor. Mirrors are built
+     * from presence, after `run` has gone through the floor-entry abilities,
+     * so what a teammate's Pokémon does to ours as it arrives happens here,
+     * the first time each is seen: its Hospitality heals our leader, once a
+     * floor, and its Commander orders our Dondozo. Only our own leader
+     * changes, and only this screen says so, as with Healer: every other
+     * body is its owner's, who sees the same arrival. The reach is the
+     * abilities' own, from where the two stand. No draws.
+     */
+    teammateArrived(mirror: DungeonEntity): void {
+        if (this.teammatesMet.has(mirror.id) || isEnemy(mirror)) return;
+        this.teammatesMet.add(mirror.id);
+        const leader = this.playerAdapter;
+        if (!this.leaderHosted) {
+            const before = leader.stats.hp;
+            this.hostGuests([leader], [leader, mirror]);
+            this.leaderHosted = leader.stats.hp > before;
+        }
+        this.applyCommander([mirror], body => body === leader && leader.stats.hp > 0, () => undefined);
     }
 
     /**
@@ -10522,11 +10595,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * MP friendly fire (doc 10 §2): our own swing landed on a remote
-     * teammate's mirror. Locally that mirror is cosmetic — presence
-     * re-clamps its HP a tick later — so the hit only becomes real if the
-     * OWNING client applies it. Report it and let them, exactly like a
-     * thrown supportive item (PEER_ITEM_HIT).
+     * MP (doc 10 §2): our own move landed on another player's mirror.
+     * Locally that mirror is cosmetic — presence re-clamps it a tick later —
+     * so what it did only becomes real if the OWNING client applies it.
+     * Report the whole hit, serialized as a strike's hits are, and let them,
+     * exactly like a thrown supportive item (PEER_ITEM_HIT). On a co-op
+     * floor the strike itself carries it (`submitHostStrike`), and the
+     * report ends in `FloorSyncService.reportAttackHitPeer`.
      *
      * Enemy-side attackers are skipped: an enemy hitting a peer is already
      * host-resolved and replicated through `enemyActed.hits`, and reporting
@@ -10540,18 +10615,11 @@ export class TurnEngine implements TurnEngineContext {
         if (attacker.isRemotePeer || isEnemy(attacker)) return;
         for (const result of results) {
             if (!result.hit || !result.targetId) continue;
-            const status = result.statusApplied ?? [];
-            if (result.damage <= 0 && status.length === 0) continue;
             const target = this.getEntitiesById(result.targetId);
             if (!target?.isRemotePeer) continue;
-            EventBus.emit(AppEvents.PEER_ATTACK_HIT, {
-                peerEntityId: target.id,
-                damage: result.damage,
-                moveName,
-                status,
-                crit: result.isCritical,
-                eff: result.typeEffectiveness,
-            });
+            const [hit] = this.buildReplicatedHits([result]);
+            if (!hit || !hitDoesAnything(hit)) continue;
+            EventBus.emit(AppEvents.PEER_ATTACK_HIT, { peerEntityId: target.id, moveName, hit });
         }
     }
 

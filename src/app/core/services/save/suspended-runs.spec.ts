@@ -311,6 +311,15 @@ describe('a suspended run on the wire', () => {
         for (const bad of [0, -1, 107.5, '107']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
     });
 
+    it('a hand only the parked row knows stays marked in both copies (`parked-hands.ts`)', () => {
+        const copy = { rosterId: 'released', species: 'Charmander', dexNo: 4, level: 9, xp: 1, moves: ['Ember'], heldItem: 'zinc_band' };
+        const row = (handLive: unknown) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, handLive }] }) as PmdRunState;
+        const record: SuspendedRunRecord = { ...suspendedRunState(row(true))!, slot: 1, storedAt: '2026-12-26T13:40:01.000Z' };
+        expect(parkedRunOf(record)?.pitParty).toEqual([{ ...copy, handLive: true }]);
+        expect(carriedRunOf(row(true))?.pitParty).toEqual([{ ...copy, handLive: true }]);
+        for (const bad of [false, 1, 'true']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
+    });
+
     describe('the story guest standing at the park (bug #7010)', () => {
         const guest = {
             id: 'story-guest-tyranitar',

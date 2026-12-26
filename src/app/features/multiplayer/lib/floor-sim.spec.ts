@@ -2024,6 +2024,23 @@ describe('sparring: same-round hits resolve in speed order (doc 25 §6)', () => 
         expect(kinds.indexOf('peerAttackApplied')).toBeLessThan(kinds.indexOf('roundAdvanced'));
     });
 
+    it('a buffered hit keeps everything it did, its heal and its stages included', () => {
+        const host = new FloorHost(2);
+        let state = seedSpar();
+        const effects = { damage: 0, heal: 25, cured: ['poison'], boosts: { atk: 1 }, status: ['luckyChant'] };
+        host.validate(state, HOST, { kind: 'attackHitPeer', targetPeerId: PEER, moveName: 'Life Dew', speed: 55, ...effects });
+        const events: FloorEvent[] = [];
+        for (const seat of [HOST, PEER]) {
+            for (const event of host.validate(state, seat, { kind: 'wait' })) {
+                events.push(event);
+                state = applyEvent(state, event);
+            }
+        }
+        expect(events.filter(e => e.body.kind === 'peerAttackApplied').map(e => e.body)).toEqual([
+            { kind: 'peerAttackApplied', targetPeerId: PEER, byPeerId: HOST, moveName: 'Life Dew', ...effects },
+        ]);
+    });
+
     it('equal speed falls back to peer id, never to packet order', () => {
         const hostA = new FloorHost(2);
         const hostB = new FloorHost(2);

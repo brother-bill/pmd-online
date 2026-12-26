@@ -303,7 +303,7 @@ describe('statsAfterRebuild: the stairs reset, a switch keeps (player report 202
     });
 
     it('captureBoard keeps the held slot as it was on the board (2026-12-04 audit)', () => {
-        // A Pickup find is never written to the roster, and the carried stats
+        // An equip is written to the roster unawaited, and the carried stats
         // hold the live item's bonus: the rebuilt body must hold the same item
         expect(captureBoard({
             position: { x: 1, y: 2 }, direction: 'down', heldItem: 'power_band', heldItemSticky: true,

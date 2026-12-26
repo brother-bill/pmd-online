@@ -82,6 +82,7 @@ import type {
     GridPos,
     MoveWaitNote,
     PartyLeave,
+    PeerHit,
     PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
@@ -96,6 +97,7 @@ import {
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
     isExitWord,
+    peerHitOf,
     SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
@@ -1021,7 +1023,7 @@ export class FloorSyncService {
      */
     private readonly pendingClaims = new Map<
         string,
-        { at: GridPos; itemKey: string; count: number; missionId?: string; kept: boolean }
+        { at: GridPos; itemKey: string; count: number; missionId?: string; kept: boolean; holderId?: string }
     >();
     /**
      * The name each dropper showed when their item landed: they may have left
@@ -1137,30 +1139,30 @@ export class FloorSyncService {
     onItemIntent?: (from: string, seq: number, intent: Extract<FloorIntent, { kind: 'useItem' }>) => ItemResolution | StrikeRefusal;
     onItemUsed?: (item: Extract<FloorEventBody, { kind: 'itemUsed' }>, hosting: boolean) => void | Promise<void>;
 
-    /** Scene callback: another peer's optimistic claim beat ours — roll back. */
-    onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
+    /**
+     * Scene callback: another peer's optimistic claim beat ours — roll back.
+     * `holderId`: the ally whose hand it went into (`claimItem`'s `holderId`).
+     */
+    onClaimRejected?: (at: GridPos, itemKey: string, count: number, holderId?: string) => void;
     /**
      * The host found us too far from an item we picked up, and nobody has it
      * (doc 100 §4.8): undo the pickup and leave the item on the floor.
-     * `kept`: it went into our bag or a hand (`claimItem`'s `kept`).
+     * `kept`: it went into our bag or a hand (`claimItem`'s `kept`), and
+     * `holderId` says whose hand.
      */
-    onClaimOutOfReach?: (at: GridPos, itemKey: string, count: number, kept: boolean) => void;
+    onClaimOutOfReach?: (at: GridPos, itemKey: string, count: number, kept: boolean, holderId?: string) => void;
     /** Scene callback: a tile's item is spent (somebody else claimed it) —
      *  take it off OUR floor so it can never be offered a second time. */
     onPeerClaimedItem?: (at: GridPos, itemKey: string) => void;
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
     onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void | Promise<void>;
-    /** A teammate's attack hit a teammate (confusion / room-wide move). Only
-     *  the target's own client turns the reported numbers into real HP. */
+    /** A player's move landed on another player (`attackHitPeer`). Only the
+     *  target's own client makes the reported hit real. */
     onPeerAttackApplied?: (
         targetPeerId: string,
         byPeerId: string,
-        hit: {
-            damage: number;
-            status?: string[];
-            crit?: boolean;
-            eff?: number;
+        hit: PeerHit & {
             /** Attacker's move VFX — a spar's hits ARE the show (doc 25 §6). */
             vfx?: PeerVfxHit[];
         },
@@ -2464,30 +2466,26 @@ export class FloorSyncService {
         return true;
     }
 
-    /** My attack struck another player — a teammate (confusion / room-wide
-     *  move) or a sparring opponent. Either way I resolved it against my
-     *  cosmetic mirror of them and only their client can make it real. */
+    /** My move landed on another player: a sparring opponent, or the seat
+     *  beside me. I resolved it against my cosmetic mirror of them and only
+     *  their client can make it real, so the whole hit goes to them. */
     reportAttackHitPeer(
         targetPeerId: string,
-        hit: {
-            damage: number;
-            status?: string[];
-            crit?: boolean;
-            eff?: number;
+        hit: PeerHit & {
             vfx?: PeerVfxHit[];
             /** Attacker's SPEED stat — the sparring hit order (doc 25 §6). */
             speed?: number;
         },
         moveName?: string,
     ): void {
+        // Raised inside one of our strikes on a host-combat floor: that
+        // strike's `strikeResolved` hits carry it to its owner, once.
+        if (this.strikeReports && this.hostResolvesCombat()) return;
         this.submitIntent({
             kind: 'attackHitPeer',
             targetPeerId,
-            damage: hit.damage,
+            ...peerHitOf(hit),
             moveName,
-            status: hit.status,
-            crit: hit.crit,
-            eff: hit.eff,
             vfx: hit.vfx,
             speed: hit.speed,
         });
@@ -2775,10 +2773,12 @@ export class FloorSyncService {
         itemKey: string,
         count = 1,
         missionId?: string,
-        { consumed = false, kept = false }: {
+        { consumed = false, kept = false, holderId }: {
             consumed?: boolean;
             /** It went into our bag or one of our team's hands, so a win counts as received. */
             kept?: boolean;
+            /** The ally holding it (its Pickup), so a refusal empties that hand and not the bag. */
+            holderId?: string;
         } = {},
     ): void {
         // A tile we ALREADY know is claimed never reaches the host: we have
@@ -2787,7 +2787,7 @@ export class FloorSyncService {
         // arrival — this is the fast path, not the guarantee.)
         if (this.state && isItemClaimed(this.state, at)) {
             mplog('intent-out', 'claimItem refused locally — tile already claimed', at);
-            this.onClaimRejected?.(at, itemKey, count);
+            this.onClaimRejected?.(at, itemKey, count, holderId);
             return;
         }
         this.pendingClaims.set(tileKey(at), {
@@ -2796,6 +2796,7 @@ export class FloorSyncService {
             count,
             missionId,
             kept,
+            holderId,
         });
         this.submitIntent({
             kind: 'claimItem',
@@ -2874,7 +2875,7 @@ export class FloorSyncService {
             if (item?.by === undefined) continue;
             this.pendingClaims.delete(key);
             if (item.by !== this.session.selfId) {
-                this.onClaimRejected?.({ ...pending.at }, pending.itemKey, pending.count);
+                this.onClaimRejected?.({ ...pending.at }, pending.itemKey, pending.count, pending.holderId);
             } else if (pending.kept) {
                 this.noteGoodsTaken(item);
             }
@@ -3980,7 +3981,7 @@ export class FloorSyncService {
             if (mine && pending?.kept && onTile !== undefined && current) this.noteGoodsTaken(onTile);
             if (!mine) {
                 if (pending !== undefined) {
-                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
+                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count, pending.holderId);
                 }
                 if (current) this.onItemSnatched?.({ ...event.body.at }, event.body.peerId);
             }
@@ -4028,7 +4029,9 @@ export class FloorSyncService {
                 if (pending !== undefined) {
                     mplog('resync', 'claim out of reach — putting the pickup back at', event.body.at);
                     this.pendingClaims.delete(key);
-                    this.onClaimOutOfReach?.(event.body.at, pending.itemKey, pending.count, pending.kept);
+                    this.onClaimOutOfReach?.(
+                        event.body.at, pending.itemKey, pending.count, pending.kept, pending.holderId,
+                    );
                 }
             }
         } else if (event.body.kind === 'itemClaimRejected') {
@@ -4043,7 +4046,7 @@ export class FloorSyncService {
                 if (pending !== undefined) {
                     mplog('resync', 'claim rejected — rolling back pickup at', event.body.at);
                     this.pendingClaims.delete(key);
-                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count);
+                    this.onClaimRejected?.(event.body.at, pending.itemKey, pending.count, pending.holderId);
                 }
             }
             // Everyone, loser included, learns the tile is spent
@@ -4161,13 +4164,7 @@ export class FloorSyncService {
             this.waitForEffect(this.onPeerAttackApplied?.(
                 body.targetPeerId,
                 body.byPeerId,
-                {
-                    damage: body.damage,
-                    status: body.status,
-                    crit: body.crit,
-                    eff: body.eff,
-                    vfx: body.vfx,
-                },
+                { ...peerHitOf(body), vfx: body.vfx },
                 body.moveName,
             ));
         }

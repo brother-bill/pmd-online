@@ -139,7 +139,7 @@ copies):
 | P4 | KO report | `:4544-4559` → `reportEnemyDefeated(byPlayer)` → `defeatEnemy` | the kill, and whether the team earned it |
 | P5 | Thrown item hits | `item-use-handler.ts:1250` → the P2 path. The flight replay (`renderPeerThrow`, `:6801`) is visual | damage |
 | P6 | Orbs / used items affecting enemies | `item-use-handler.ts:153-218`, sent as a plain `wait` (`dungeon.scene.ts:1233-1235`) | local only; doc 10 §2.2's known gap |
-| P7 | Friendly fire | `attackHitPeer` / `itemHitPeer` → the target's owner applies (`:3343-3377`) | the teammate's HP |
+| P7 | A move on a teammate | `strikeResolved` hits, the floor host's own strike included (2026-12-26); `itemHitPeer` for a thrown item → the target's owner applies | the teammate's HP, statuses, stages |
 | P8 | Escort damage | `reportEscortDamage` → `damageEscort` | escort HP |
 | P9 | Trap on an enemy | `trapSprung` with `targetEnemyId` | statuses, stages |
 | P10 | Self-destruct | `combat-resolver.ts:573-587` | its own KO |
@@ -281,6 +281,22 @@ owner-authority rule (bucket 2) is unchanged for a player's **own body**. The
 host resolves what the action does to that body (recoil, drain, self-boosts,
 Rest), and the owner applies it from the event, exactly as `attackHitPeer`
 works today. PP, belly and bag stay the owner's, spent at decision time.
+
+**A move on another player's Pokémon** (2026-12-26). Every hit of a strike on
+a teammate rides `strikeResolved`, whoever cast it: a heal, a cure, a stat
+change, a shield, friendly fire. The owner of the body applies it once
+(`TurnEngine.applyPeerAttackOnSelf`), and every screen prints the strike's own
+log. The host's own strike used to leave those hits off and send
+`attackHitPeer`, which carried damage and statuses only, so its Life Dew
+healed nobody but itself. `attackHitPeer` stays for a spar (doc 25), whose
+hits no host resolves, and carries the same effects (`PeerHit`).
+`coop-ally-effects.spec.ts` casts every move that can reach another player,
+from the host and from a guest.
+
+An ability that acts on a teammate (Healer, Hospitality, Commander) is read
+by the owner of the body it changes, from its own copy of the holder.
+Teammates' copies are built after a floor begins, so the ones that act on
+arrival run as each copy first appears (`TurnEngine.teammateArrived`).
 
 ### §4.2 The wire (ticket 3)
 

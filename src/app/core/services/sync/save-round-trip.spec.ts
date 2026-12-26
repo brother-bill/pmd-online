@@ -80,6 +80,61 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         });
     });
 
+    describe('a Pit run\'s hands in a save (`parked-hands.ts`)', () => {
+        /** Parked holding nothing, the band in the bag. */
+        const pitRun = (rosterId: string, updatedAt = '2026-12-26T00:00:00.000Z') => ({
+            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 8, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
+            updatedAt, inventory: [{ itemKey: 'zinc_band', count: 1 }],
+            pitParty: [{ rosterId, species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'], heldItem: null, handLive: true }],
+        });
+        const heldBy = async (id: string) => (await save.getRoster()).find(entry => entry.id === id)?.heldItem ?? null;
+        const send = async () => PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+
+        it('sent up mid-floor, comes back with the roster that goes with the parked bag', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await db.store['pmdRunState'].insert(pitRun(id));
+            // Given to hold since the park
+            await save.updateRosterEntry(id, { heldItem: 'zinc_band' });
+
+            const wire = await send();
+            // As it stands here: a server with roster rows has this one from the rows
+            expect(wire.roster.find(entry => entry.id === id)?.heldItem).toBe('zinc_band');
+            expect(await heldBy(id)).toBe('zinc_band');
+
+            await save.importBlob(wire);
+            expect(await heldBy(id)).toBeNull();
+            // The roster's word from here on
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+            await save.settleParkedHands();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+
+        it('a run kept over a restored roster does not write that roster\'s hands', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+            const wire = await send();
+            await db.store['pmdRunState'].insert(pitRun(id));
+
+            await save.importBlob(wire, { keepSuspendedRuns: true });
+            await save.settleParkedHands();
+            expect(await db.store['pmdRunState'].findOne('the-pit').exec()).not.toBeNull();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+
+        it('nor does a cloud run written beside this device\'s roster', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+
+            await sync['adoptCloudRuns']([pitRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set());
+            await save.settleParkedHands();
+            expect(await db.store['pmdRunState'].findOne('the-pit').exec()).not.toBeNull();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+    });
+
     it('round-trips positive collapse credits and monetary flags while keeping zero recovery rows and skip receipts local', async () => {
         await seedStoriedProfile();
         await save.setStoryFlag('collapse.penalty.frozen-a', true);

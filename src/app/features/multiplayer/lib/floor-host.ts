@@ -9,6 +9,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    PeerHit,
     PeerItemFlight,
     PeerSelfEffect,
     PeerVfxHit,
@@ -17,6 +18,7 @@ import type {
     SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
+import { peerHitOf } from './protocol';
 import type { FloorSimState } from './floor-state';
 import type { HostStrikeDrop } from './host-strike-drop';
 import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
@@ -56,14 +58,10 @@ import {
 } from './dojo-match';
 
 /** A player-vs-player hit waiting for the round's speed-ordered flush. */
-interface BufferedPeerHit {
+interface BufferedPeerHit extends PeerHit {
     from: string;
     targetPeerId: string;
-    damage: number;
     moveName?: string;
-    status?: string[];
-    crit?: boolean;
-    eff?: number;
     vfx?: PeerVfxHit[];
     speed?: number;
 }
@@ -434,11 +432,8 @@ export class FloorHost {
                 kind: 'peerAttackApplied',
                 targetPeerId: hit.targetPeerId,
                 byPeerId: hit.from,
-                damage: hit.damage,
+                ...peerHitOf(hit),
                 moveName: hit.moveName,
-                status: hit.status,
-                crit: hit.crit,
-                eff: hit.eff,
                 vfx: hit.vfx,
             }),
         );
@@ -1139,11 +1134,8 @@ export class FloorHost {
                     this.pendingPeerHits.push({
                         from,
                         targetPeerId: intent.targetPeerId,
-                        damage: intent.damage,
+                        ...peerHitOf(intent),
                         moveName: intent.moveName,
-                        status: intent.status,
-                        crit: intent.crit,
-                        eff: intent.eff,
                         vfx: intent.vfx,
                         speed: intent.speed,
                     });
@@ -1154,11 +1146,8 @@ export class FloorHost {
                         kind: 'peerAttackApplied',
                         targetPeerId: intent.targetPeerId,
                         byPeerId: from,
-                        damage: intent.damage,
+                        ...peerHitOf(intent),
                         moveName: intent.moveName,
-                        status: intent.status,
-                        crit: intent.crit,
-                        eff: intent.eff,
                         vfx: intent.vfx,
                     }),
                 ];
