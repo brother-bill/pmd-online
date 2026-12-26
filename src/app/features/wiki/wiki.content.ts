@@ -3265,7 +3265,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code or rescue meet the same Pokémon on the same floors, but not the same shinies.',
                 'A run you rest and resume is still the same run, and keeps its shinies. The floor you come back to has the shinies it had when you left, and no new ones. A shiny you already knocked out on it does not come back.',
-                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
+                'You will know one when you see it. As soon as a wild shiny is on your floor, from the start or later, a chime plays and the log says you hear one, but not who or where it is. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
