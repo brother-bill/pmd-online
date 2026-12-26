@@ -214,6 +214,44 @@ export function lakeArms(): LakePlacement[] {
     return [1, -1].map(side => ({ ...jetty, x: x + (side * (w + d)) / 2, z: z - (d - w) / 2, yaw: (-side * Math.PI) / 2, arms: 'up' }));
 }
 
+/**
+ * The arms' posts that stand over their decks: the jetty model's three
+ * pairs, measured off its file (3.4 either side of the middle and at it,
+ * 0.75 across, 1.2 over the water).
+ */
+export function lakeArmPosts(): LakeFootprint[] {
+    return lakeArms().flatMap(arm =>
+        [-3.4, -0.1, 3.4].flatMap(along => [-0.75, 0.75].map(across => ({ x: arm.x + along, z: arm.z + across, r: 0.15, y0: arm.y, y1: 1.2 }))),
+    );
+}
+
+/** Room kept round a body on screen, world units: what is about to cross it counts as crossing already. */
+const SIGHT_ROOM = 0.1;
+
+/**
+ * Does `thing` stand between the lens and a body at `feet`, seen from
+ * above: nearer the lens, and across some of the body's `halfWidth`?
+ */
+export function standsBefore(
+    lens: { readonly x: number; readonly z: number },
+    feet: { readonly x: number; readonly z: number },
+    halfWidth: number,
+    thing: { readonly x: number; readonly z: number; readonly r: number },
+): boolean {
+    const dx = feet.x - lens.x;
+    const dz = feet.z - lens.z;
+    const distance = Math.hypot(dx, dz);
+    if (!distance) return false;
+    const tx = thing.x - lens.x;
+    const tz = thing.z - lens.z;
+    const along = (tx * dx + tz * dz) / distance;
+    if (along <= 0.1 || along >= distance) return false;
+    // Where it falls at the body's own distance, as the lens spreads it.
+    const spread = distance / along;
+    const across = Math.abs(tx * dz - tz * dx) / distance;
+    return across * spread < halfWidth + thing.r * spread + SIGHT_ROOM;
+}
+
 /** The two arms' decks and the jetty's end between them, as one rectangle: min x, min z, max x, max z. */
 export function lakeArmsRect(): readonly [number, number, number, number] {
     const { x, z, w, d } = F.contact.deckShade.deck;

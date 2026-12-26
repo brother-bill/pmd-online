@@ -42,6 +42,7 @@ import {
     type FishingCatchView,
     FishingService,
 } from '../services/fishing.service';
+import type { AnglerPhase } from '../lib/pier/lake-phase';
 import { PierService } from '../services/pier.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -1087,6 +1088,10 @@ export class LakesideViewComponent {
             const up = this.pier.armsUp();
             untracked(() => this.scene?.setPierArms(up));
         });
+        effect(() => {
+            const anglers = this.pier.anglers();
+            untracked(() => this.scene?.setAnglers(anglers));
+        });
 
         // The chat's place over the lake, while there is a lake to fish in
         // and no side panel over it.
@@ -1177,6 +1182,7 @@ export class LakesideViewComponent {
             this.fishing.lakeOpened();
             this.scene.setSkyLanterns(this.skyLanterns());
             this.scene.setPierArms(this.pier.armsUp());
+            this.scene.setAnglers(this.pier.anglers());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -1186,7 +1192,8 @@ export class LakesideViewComponent {
             this.scene.start();
             // No cast here (owner playtest 2026-09-27): the lake opens at
             // rest, with Cast focused, and the player throws the line.
-            void this.showLeader();
+            // The others' pictures load after the leader's, and after the lake's.
+            void this.showLeader().then(() => this.scene?.loadAnglers());
         });
         // Focus moves on to Cast once the lake is here — unless the player has
         // already gone somewhere more specific than the surface around it.
@@ -1668,6 +1675,8 @@ export class LakesideViewComponent {
             toClient: async (x: number, y: number, z: number) => (await import('./lakeside-probe')).lakeToClient(this.scene, x, y, z),
             pieces: async (slot: string) => (await import('./lakeside-probe')).lakePieces(this.scene, slot),
             ground: async (x: number, z: number) => (await import('./lakeside-probe')).lakeGround(x, z),
+            /** Stand `n` made-up anglers on the pier (0 clears it), each in `phase` or, without one, a mix. */
+            stageAnglers: async (n: number, phase?: AnglerPhase) => (await import('./lakeside-probe')).stageAnglers(this.scene, n, phase),
             pose: async (pose: { az: number; dist: number; polar?: number } | null) => (await import('./lakeside-probe')).poseLake(this.scene, pose),
         };
         api['lakeside'] = probe;
