@@ -221,6 +221,11 @@ test('the road sign is lit by the camp: it darkens at night like the ground roun
     expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y - 88), sign)).toBe(true);
     const canvas = await campDrawing(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().counts.signLit)).toBe(true);
+    // The arrival comes up out of black over the drawn camp: the day is measured once that has cleared.
+    await page.waitForFunction(() => {
+        const shade = document.querySelector<HTMLElement>('app-camp-3d-view .screen-shade');
+        return !shade || Number(getComputedStyle(shade).opacity) === 0;
+    }, undefined, { timeout: 30_000 });
     // And every yard piece standing as its placeholder takes the light too (owner 2026-11-10, the wood stack).
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().counts.unlitPieces)).toBe(0);
 
@@ -231,12 +236,18 @@ test('the road sign is lit by the camp: it darkens at night like the ground roun
         const at = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().signOnCanvas as { x: number; y: number } | null);
         expect(at, `the sign on screen by ${time}`).not.toBeNull();
         await page.screenshot({ path: testInfo.outputPath(`sign-cliff-${time}.png`) });
-        return meanLuminance(page, { x: box.x + at!.x, y: box.y + at!.y });
+        return {
+            sign: await meanLuminance(page, { x: box.x + at!.x, y: box.y + at!.y }),
+            // Bare grass beside it, the same height up the screen.
+            ground: await meanLuminance(page, { x: box.x + at!.x - 110, y: box.y + at!.y }),
+        };
     };
     const day = await look('day');
     const night = await look('night');
     testInfo.annotations.push({ type: 'sign-luminance', description: JSON.stringify({ day, night }) });
-    expect(night, `the sign by night (${night.toFixed(1)}) against by day (${day.toFixed(1)})`).toBeLessThan(day * 0.6);
+    const [signShare, groundShare] = [night.sign / day.sign, night.ground / day.ground];
+    expect(groundShare, 'the ground by night, as a share of its day').toBeLessThan(0.95);
+    expect(signShare, `the sign keeps ${signShare.toFixed(2)} of its day, the ground ${groundShare.toFixed(2)}`).toBeLessThanOrEqual(groundShare);
     await page.evaluate(() => (window as any).__pmdTestApi.camp3d.setTimeOfDay(null));
 });
 
