@@ -4773,8 +4773,8 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setRestedBellyBonus(this.run.restedBellyBonus(), this.fillRestedBelly);
         // …and so is the max belly the run's apples raised (owner 2026-12-06)
         this.turnEngine.setMaxBellyRaise(this.dungeonTurnStore.maxBellyRaise());
-        // What a kill pays belongs to the run's dungeon: the opening pays
-        // EoS's pace and the main quest less (`dungeonExpLadderScale`)
+        // What a kill pays belongs to the run: a share of EoS's award in the
+        // opening, the tutorial and the Pit, the main games' formula elsewhere
         this.turnEngine.setExperienceLadderScale(this.run.expLadderScale());
         // …and the Pit pays an entrant below its foes' level more
         // (`BALANCE.pitExp`, owner 2026-12-19)

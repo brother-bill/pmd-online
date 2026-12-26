@@ -393,8 +393,8 @@ import {
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { townPeerLabelMark } from '../district/town-peers';
-import type { GhostLabelView } from '../district/town-peers';
+import { townPeerLabelMark } from '../../../multiplayer/lib/town-peers';
+import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';

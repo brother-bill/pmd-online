@@ -1819,19 +1819,18 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * The share of EoS's EXP award a kill on this run pays
-     * (`dungeonExpLadderScale`: `BALANCE.openingExpPace`, then
-     * `BALANCE.mainQuestExpPace`). It belongs to the
-     * dungeon it names, rescues and jobs there included, as the opening ease
-     * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
-     * a raid, a seeded run and a story descent the base share,
-     * `BALANCE.eosExpLadderScale`.
+     * The share of EoS's EXP award a kill on this run pays, or undefined for
+     * the main games' formula (`BALANCE.expFormula`). An opening dungeon has
+     * a share (`dungeonExpLadderScale`), rescues and jobs there included, as
+     * the opening ease does; the Pit has its own (`BALANCE.pitExp.scale`) and
+     * so has the tutorial (`BALANCE.eosExpLadderScale`). A raid, a seeded run
+     * and a story descent pay the formula whichever dungeon they borrow.
      */
-    expLadderScale(): number {
+    expLadderScale(): number | undefined {
         if (this.isPit()) return BALANCE.pitExp.scale;
-        if (this.isTutorial() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
+        if (this.isTutorial()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
-        if (!def || this._descent()) return BALANCE.eosExpLadderScale;
+        if (!def || this.isRaid() || this.isSeeded() || this._descent()) return undefined;
         return dungeonExpLadderScale(def);
     }
 

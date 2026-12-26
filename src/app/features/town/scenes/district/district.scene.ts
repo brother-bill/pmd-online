@@ -190,8 +190,8 @@ import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant
 import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
-import { townGhostLabel, visibleTownPeers } from './town-peers';
-import type { GhostLabelView } from './town-peers';
+import { townGhostLabel, visibleTownPeers } from '../../../multiplayer/lib/town-peers';
+import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
