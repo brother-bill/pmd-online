@@ -234,7 +234,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         Object.assign(h.scene, {
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
@@ -271,7 +271,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             rescue: TestBed.inject(RescueService),
             rescueConfirm: TestBed.inject(RescueConfirmService),
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn(), unstickAll: async () => 0 },

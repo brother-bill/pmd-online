@@ -3,9 +3,10 @@
 _Provenance: **approved by the owner on 2026-12-25, all five recommendations
 (§12); the rule, the party messages of §7, what a run remembers (`shortcut-run`) and
 the question to a player alone (`shortcut-stairs`) and to a party
-(`shortcut-party`) are built, all behind a switch that is off.** Written by an automated job (fleet job 11947). The
+(`shortcut-party`), and the words around them (`shortcut-words`) are built, all
+behind a switch that is off.** Written by an automated job (fleet job 11947). The
 owner's rules are in §1, and the owner's answers are in §12. The details
-around them are this job's, and the words in §10 are still proposals. The code was read at pmd-online `15ecfd1a7`. The odds come
+around them are this job's, and the words in §10 are this job's too. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
 
 ## §1 The rules this design starts from
@@ -289,11 +290,12 @@ What the server checks is in the maintainers' notes, not here.
 
 ## §10 The words, and the steps
 
-### Words (English only, all proposals)
+### Words
 
-`{{floor}}` is the landing floor.
+`{{floor}}` is the landing floor. The game has all of these in English, Spanish
+and Japanese; the wiki is English only.
 
-| Where | Proposal |
+| Where | English |
 |---|---|
 | Title at the stairs | A shortcut! |
 | Question | A tunnel opens beside the stairs. It comes out on B{{floor}}F and skips {{count}} floors. You will miss everything on them. |
@@ -307,8 +309,8 @@ What the server checks is in the maintainers' notes, not here.
 | Log, after a no | Not everybody wants the shortcut. Your team takes the stairs. |
 | Log, on landing | You come out on B{{floor}}F. You skipped {{count}} floors. |
 | Results screen | Floors skipped by shortcut: {{count}} |
-| Rank-up to Diamond | You can now find shortcuts on rescues deeper than B20F. |
-| Rank-up above Diamond | You will find shortcuts on long rescues more often. |
+| Rank-up to Diamond, the first time only | You can now find shortcuts on rescues deeper than B20F. |
+| Rank-up above Diamond, the first time only | You will find shortcuts on long rescues more often. |
 | Wiki | On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way. |
 
 **"Stay here" has the focus** when the question opens, as Cancel does at the
@@ -412,5 +414,6 @@ Yes to every recommendation (2026-12-25).
 - #8014 done: the party messages of `shortcut-party` (§7).
 - #8015 done: the rest of `shortcut-party`: the question and the landing
   (`shortcut-party.ts`), and the rank and the floors skipped on the run's start.
-- #8016: `shortcut-words`.
+- #8016 done: `shortcut-words`, the results line, the rank-up lines, the wiki,
+  Spanish and Japanese.
 - #8017: `shortcut-on`, the playtest and the switch.

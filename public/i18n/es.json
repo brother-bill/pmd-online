@@ -7684,6 +7684,21 @@
                 "body": "Una escalera que no aparecía en ningún mapa lleva a otro sitio. ¿Bajar?",
                 "confirm": "Bajar"
             },
+            "shortcut": {
+                "title": "¡Un atajo!",
+                "body": "Un túnel se abre junto a las escaleras. Sale en el piso S{{floor}} y se salta {{count}} pisos. Te perderás todo lo que hay en ellos.",
+                "target": "El equipo que buscas está en el piso S{{target}}.",
+                "take": "Atajo al piso S{{floor}}",
+                "stairs": "Ir por las escaleras",
+                "stay": "Quedarse aquí",
+                "party": {
+                    "title": "¿Tomar el atajo?",
+                    "body": "{{name}} ha encontrado un túnel al piso S{{floor}}. Se salta {{count}} pisos, y te perderás todo lo que hay en ellos. Solo iréis si todos decís que sí.",
+                    "note": "{{seconds}} segundos para responder. No responder cuenta como un no.",
+                    "yes": "Sí",
+                    "no": "No, ir por las escaleras"
+                }
+            },
             "sealedStairs": {
                 "title": "¡Una escalera sellada!",
                 "body": "Un candado del tamaño de tu cabeza, y en tu bolsa llevas una {{item}} que encaja. ¿Usar la {{item}}?",
@@ -11074,6 +11089,7 @@
             "sos-waiting": "🆘 Tu equipo espera el rescate; los objetos se quedan con él hasta entonces.",
             "mission-done": "📜 {{mission}}: la recompensa se entrega en el pueblo",
             "rescues": "💖 ¡Rescataste a {{count}} equipo(s) caído(s)!",
+            "floors-skipped": "Pisos saltados por atajos: {{count}}",
             "team": "El equipo",
             "stat": {
                 "atk": "ATQ",
@@ -12453,7 +12469,9 @@
                 "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
                 "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios.",
                 "recipe": "📜 Nueva receta: {{name}}",
-                "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}"
+                "quest": "📌 Nuevo trabajo en el tablón de anuncios: {{title}}",
+                "shortcuts": "Ahora podéis encontrar atajos en los rescates a más profundidad que el piso S{{floor}}.",
+                "shortcuts-more": "Encontraréis atajos más a menudo en los rescates largos."
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
@@ -21150,7 +21168,8 @@
                 "sealed-somewhere": "Una escalera de este piso está sellada a cal y canto…",
                 "mission-stayed": "Te quedaste en este piso para terminar el trabajo.",
                 "shut": "Las escaleras están cerradas hasta que venzas a {{name}}.",
-                "stayed": "Te quedaste en este piso."
+                "stayed": "Te quedaste en este piso.",
+                "shortcut-landed": "Saliste en el piso S{{floor}}. Te saltaste {{count}} pisos."
             },
             "recruit": {
                 "offer": "¡Anda! ¡{{name}} quiere unirse a tu equipo!",
@@ -21186,6 +21205,8 @@
                 "stairs-vote": "¡Un compañero encontró las escaleras! ¡Reuníos! Salida en {{seconds}} s.",
                 "stairs-vote-mission": "Tu misión en este piso aún no ha terminado. ¡Termínala antes de que el equipo siga adelante!",
                 "waiting-at-stairs": "Esperas a tu grupo en las escaleras, a salvo de todo peligro. ({{seconds}} s)",
+                "shortcut-asked": "Preguntaste a tu equipo por el atajo. ({{seconds}} s)",
+                "shortcut-refused": "No todos quieren tomar el atajo. Tu equipo va por las escaleras.",
                 "turn-timed-out": "{{name}} tardó demasiado. Se saltó su turno.",
                 "turn-timed-out-self": "Tardaste demasiado. Se saltó tu turno.",
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso. 1 PS, ¡ten cuidado!",

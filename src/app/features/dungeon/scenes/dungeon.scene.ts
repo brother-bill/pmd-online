@@ -8294,6 +8294,8 @@ export class DungeonScene extends BaseScene {
         // dialog queue (expedition board, story cutscenes)
         const results = initialExpeditionResults(def, this.run.isPit(), this.nameText);
         if (raidKick) results.headingKey = RAID_KICK_HEADING_KEY;
+        // However the run ended: read before the run is over and forgets them (doc 105 §8)
+        if (BALANCE.rescueShortcuts.enabled) results.floorsSkipped = this.run.floorsSkipped();
         // Left on a finished request's Leave: a live exit, so the bag and
         // the run's Poké come home as from an Escape Orb, under its own words.
         if (this.leftAfterRequest && endReason === 'escape') {
