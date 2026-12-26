@@ -317,6 +317,7 @@ import { throwSfxFor } from '../../../shared/config/throw-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { ShinySightings } from '../lib/shiny-sighting';
+import { recordShiniesHeard, shinyHeardName } from '../lib/shiny-heard-record';
 import { playShinySparkle } from '../lib/shiny-sparkle';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -2556,9 +2557,10 @@ export class DungeonScene extends BaseScene {
         // frame and a dark one pays one render-texture pass per step.
         this.onFrame('update', () => this.syncDarknessLayer());
 
-        // A wild shiny's first sight on this floor (owner 2026-12-06): the
-        // sparkle, the sound and the log line. One `some` over the enemies a
-        // frame on a floor with no unseen shiny, which is nearly every floor.
+        // A wild shiny on this floor is heard at once (owner 2026-12-25), and
+        // its first sight (owner 2026-12-06) is the sparkle, the sound and
+        // the log line. One pass over the enemies a frame on a floor with no
+        // unseen shiny, which is nearly every floor.
         this.onFrame('update', () => this.watchShinySightings());
 
         // A detour room's (or a boss painting's) framing follows the zoom and
@@ -4924,11 +4926,9 @@ export class DungeonScene extends BaseScene {
             ));
             if (!spawned) return;
             this.enemies = spawned;
-            if (this.enemies.some(e => e.isShiny)) {
-                this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
-                // Fetched now, so the first sight's sound lands on the sparkle
-                this.battleSfx.preload(SHINY_SIGHTING_SFX.key);
-            }
+            // Fetched now, so the sound lands with its line at the first
+            // prompt (`watchShinySightings`)
+            if (this.enemies.some(e => e.isShiny)) this.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             this.turnEngine.setSpawnerContext(
                 this,
                 tiles,
@@ -4938,7 +4938,7 @@ export class DungeonScene extends BaseScene {
             );
         }
         this.turnEngine.setEnemies(this.enemies);
-        // A new floor: nothing on it has been seen. A rebuild of the SAME
+        // A new floor: nothing on it has been seen or heard. A rebuild of the SAME
         // floor (a leader switch, a faint cascade) keeps what was, so a shiny
         // the party already met does not announce itself twice.
         if (!continuesFloor) this.shinySightings.reset();
@@ -5487,7 +5487,8 @@ export class DungeonScene extends BaseScene {
                     this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
                 if (targetPeerId === this.session.selfId) {
                     return this.turnEngine?.applyPeerThrownItem(itemKey).then(applied => {
-                        if (applied) {
+                        // Our own Bug Bite's meal names itself (`HostStrikeOutcome.fed`).
+                        if (applied && byPeerId !== targetPeerId) {
                             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-item-hit', {
                                 name: by,
                                 item: itemName,
@@ -8686,8 +8687,11 @@ export class DungeonScene extends BaseScene {
         };
     }
 
-    /** Which shiny foes have had their first-sight cue on this floor (`shiny-sighting.ts`). */
+    /** Which shiny foes have been heard, and seen, on this floor (`shiny-sighting.ts`). */
     private readonly shinySightings = new ShinySightings();
+
+    /** When the shiny sound last started (`this.time.now`), for `chimeShiny`. */
+    private shinyChimedAt = -Infinity;
 
     /**
      * Each frame: a shiny foe (a wild one or a boss) the leader can see for
@@ -8701,15 +8705,49 @@ export class DungeonScene extends BaseScene {
      * over (`bossIntroDone`), so a shiny guardian is announced as the fight
      * opens, not under its own cutscene or the plain intro's story box. A mini
      * boss of the Pit has no intro.
+     *
+     * A wild shiny the leader cannot see yet is heard instead, the first
+     * frame it is on the floor (owner 2026-12-25, `hearShinies`).
      */
     private watchShinySightings(): void {
-        if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
-        if (!this.shinySightings.anyUnseen(this.enemies)) return;
+        if (!this.player || !this.turnEngine) return;
+        const onBoard = this.boardEnemies();
+        if (!this.shinySightings.anyUnseen(onBoard)) return;
         if (!this.turnEngine.playerAcceptsActions()) return;
         const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone || isPitMiniBossId(foe.id));
         for (const shiny of this.shinySightings.sight(revealed)) {
             this.announceShinySighting(shiny);
         }
+        this.hearShinies(onBoard);
+    }
+
+    /**
+     * The wild shinies that just came to be on this floor, out of the
+     * leader's sight: the sound and one line, however many came at once.
+     * Neither says who or where. One already in view had its first sight
+     * this same frame, so it is only recorded. In a party each client hears
+     * the shiny flag its floor already has from the host; nothing is sent. A
+     * reload of the floor stays quiet about the ones the page before it cued
+     * (`shiny-heard-record.ts`).
+     */
+    private hearShinies(onBoard: readonly EnemyEntity[]): void {
+        const onFloor = this.shinySightings.hear(onBoard);
+        if (onFloor.length === 0) return;
+        const fresh = recordShiniesHeard(
+            { runSeed: this.run.runSeed(), coatSalt: this.run.coatSalt(), floor: this.dungeonTurnStore.floorNumber() },
+            onFloor.map(shinyHeardName),
+        );
+        if (!onFloor.some(foe => fresh.includes(shinyHeardName(foe)) && !this.shinySightings.hasSeen(foe.id))) return;
+        this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-nearby');
+        this.chimeShiny();
+    }
+
+    /** The shiny sound, unless it is still ringing: a shiny heard and then seen in one moment chimes once. */
+    private chimeShiny(): void {
+        const now = this.time.now;
+        if (now - this.shinyChimedAt < SHINY_SIGHTING_SFX.lengthMs) return;
+        this.shinyChimedAt = now;
+        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
     }
 
     /**
@@ -8720,12 +8758,21 @@ export class DungeonScene extends BaseScene {
      */
     private announceShinySighting(shiny: EnemyEntity): void {
         this.dungeonTurnStore.addMessage('dungeon.log.floor.shiny-sighted', { name: who(shiny) });
-        void this.battleSfx.play(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        this.chimeShiny();
         void playShinySparkle(
             this,
             () => (shiny.stats.hp > 0 ? shiny.cinematicTarget() : null),
             prefersReducedMotion(),
         );
+    }
+
+    /**
+     * The living enemies on the board, off the engine: solo, `this.enemies`
+     * is the list the floor began with once one of them has been knocked out
+     * (the engine makes a new one), so a later spawn is missing from it.
+     */
+    private boardEnemies(): EnemyEntity[] {
+        return (this.turnEngine?.getAllEnemies() ?? []) as EnemyEntity[];
     }
 
     /** The enemies the leader can see: Z-targeting's rule, and what stops a click walk. */
@@ -8741,8 +8788,8 @@ export class DungeonScene extends BaseScene {
             roomIndexAt: (pos: GridPosition) => this.roomIndexAt(pos),
             area: this.turnEngine?.visibleArea(playerPos) ?? null,
         };
-        return this.enemies
-            .filter(e => e.stats.hp > 0 && !e.isAlly)
+        return this.boardEnemies()
+            .filter(e => !e.isAlly)
             .filter(e => canTarget(playerPos, e.position, deps));
     }
 
@@ -12475,6 +12522,11 @@ export class DungeonScene extends BaseScene {
                     body: enemyId => engine.findEnemyBody(enemyId),
                     rollPile: () => this.dungeonState.rollMoneyPile(gameplayRng),
                     lay: (itemKey, at, count) => engine.layHostedItem(itemKey, at, count),
+                },
+                // What it took off a wild, knocked loose, or let fall.
+                heldItems: {
+                    moved: () => engine.takeHostedItems(),
+                    fallen: enemyId => engine.dropCarriedForPeer(enemyId),
                 },
             },
             fromPeerId,

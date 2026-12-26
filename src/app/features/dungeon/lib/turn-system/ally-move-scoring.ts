@@ -63,6 +63,7 @@ import {
     expectedHitCount,
     getMoveMechanics,
     getPMDMove,
+    leavesOneHp,
     moveDamageRule,
     pmdGenerations,
     PMD_VARIABLE_DAMAGE,
@@ -85,7 +86,7 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { lacksTypeCost } from './live-types';
+import { castFails, targetSparedBy } from './move-conditions';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
 import {
@@ -149,9 +150,13 @@ export function isSelfKoMove(moveName: string): boolean {
     return getMoveMechanics(moveName).selfKo !== null;
 }
 
-/** The mean strike count of a multi-hit move (`rollHitCount`'s odds). */
-export function expectedStrikes(moveName: string | undefined): number {
-    return moveName ? expectedHitCount(getMoveMechanics(moveName).hits) : 1;
+/**
+ * The mean strike count of a multi-hit move (`rollHitCount`'s odds), in
+ * strikes of its own damage. `hitChance` is one strike's odds, which a
+ * Rollout's count depends on (`expectedHitCount`).
+ */
+export function expectedStrikes(moveName: string | undefined, hitChance = 1): number {
+    return moveName ? expectedHitCount(getMoveMechanics(moveName).hits, hitChance) : 1;
 }
 
 /** Five even points across Psywave's uniform 128-383 (in 256ths): its mean, at a fifth of the calcs. */
@@ -200,6 +205,8 @@ export function estimateStrike(
         if (abilityAbsorbs(target, effectType)) return immune;
         if (floatsOverGround(target, effectType) && !conditions.includes('gravity')) return immune;
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(name)?.flags)) return immune;
+        // Dream Eater on a foe that is awake.
+        if (targetSparedBy(name, target)) return immune;
     }
 
     // A one-hit KO's level and boss rule (doc 83 §4.5), read as the resolver reads it.
@@ -255,7 +262,6 @@ export function estimateStrike(
         total += (sum / rolls.length) * weight;
     }
     const perStrike = weights > 0 ? total / weights : 0;
-    const landed = perStrike * expectedStrikes(moveName);
     const hitChance = strikeHitChance(
         ownAccuracy,
         attacker,
@@ -264,6 +270,9 @@ export function estimateStrike(
         typeless ? undefined : move.id,
         abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []),
     );
+    let landed = perStrike * expectedStrikes(moveName, hitChance);
+    // False Swipe stops at 1 HP: it is worth what it can take, never a knockout.
+    if (!typeless && leavesOneHp(name)) landed = Math.min(landed, Math.max(0, target.stats.hp - 1));
     return { landed, hitChance, expected: landed * hitChance, effectiveness };
 }
 
@@ -373,8 +382,9 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // on a solo floor its cast is the trap, which the status scorer weighs.
     if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
-    // Double Shock with no Electric left to spend fails (doc 98).
-    if (lacksTypeCost(entity, moveName)) return false;
+    // A move whose own condition is not met fails (`castFails`): Double Shock
+    // with no Electric left, Last Resort before the others are used.
+    if (castFails(entity, moveName, context)) return false;
     return true;
 }
 

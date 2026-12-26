@@ -24,6 +24,7 @@ import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
+import { isEnemy } from './entity-queries';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
@@ -618,6 +619,20 @@ export class ItemUseHandler {
         if (!(await this.execute(def.effect, def, entity, entity, context))) return false;
         entity.heldItem = null;
         return true;
+    }
+
+    /**
+     * Bug Bite and Pluck (Explorers of Sky's `TryEatItem`): `eater` eats the
+     * food it took, at once and inside the strike's own stream, so nothing
+     * here waits. `isHelpfulFood` has judged the item. A wild Pokémon has no
+     * Belly, IQ or roster entry, so what feeds those is only eaten.
+     */
+    eatTaken(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext): void {
+        const { effect } = def;
+        if (effect.kind === 'damage' || effect.kind === 'teach-move') return;
+        const teamOnly = effect.kind === 'heal-belly' || effect.kind === 'iq-gain' || effect.kind === 'permanent-stat';
+        if (teamOnly && isEnemy(eater)) return;
+        this.executeSync(effect, def, eater, eater, context);
     }
 
     /**

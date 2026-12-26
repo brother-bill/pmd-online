@@ -153,10 +153,25 @@ function countOdds(hits: MoveHitCount): [count: number, p: number][] {
     });
 }
 
-/** One whole use: every strike rolls for itself, and a miss ends nothing. */
+/** A use that is over at its first miss (Rollout, Ice Ball: `untilMiss`). */
+function untilMissOdds(moveName: string, hits: MoveHitCount): Odds {
+    const total: Odds = new Map();
+    let rolling: Odds = new Map([[0, 1]]);
+    for (let strike = 0; strike < hits.max; strike++) {
+        const next: Odds = new Map();
+        const one = strikeOdds(moveName, strikeDamageFactor(hits, strike));
+        for (const [a, p] of rolling) for (const [b, q] of one) add(b === 0 ? total : next, a + b, p * q);
+        rolling = next;
+    }
+    for (const [damage, p] of rolling) add(total, damage, p);
+    return total;
+}
+
+/** One whole use: every strike rolls for itself, and a miss ends nothing but an `untilMiss` use. */
 function useOdds(moveName: string): Odds {
     const { hits } = getMoveMechanics(moveName);
     if (!hits) return strikeOdds(moveName, 1);
+    if (hits.untilMiss) return untilMissOdds(moveName, hits);
     const total: Odds = new Map();
     let soFar: Odds = new Map([[0, 1]]);
     const counts = new Map(countOdds(hits));
@@ -204,8 +219,6 @@ async function plainHits(): Promise<number[]> {
         if (move.category === 'Status' || move.basePower <= 0 || move.range !== 'front-1') continue;
         if (mechanics.hits || mechanics.confusesUser || mechanics.damageRule) continue;
         if (mechanics.charge || mechanics.recharge || mechanics.selfKo) continue;
-        // One strike in the dex, five rising ones in Explorers of Sky: never a plain hit (#7915).
-        if (name === 'Rollout' || name === 'Ice Ball') continue;
         bands[bandOf(move.pp)]!.push(mean(strikeOdds(name, 1)));
     }
     return bands.map(band => {
@@ -227,7 +240,7 @@ describe('every multi-hit move on one scale (owner 2026-12-25)', () => {
         expect(family).toEqual(expect.arrayContaining([
             'Bonemerang', 'Double Hit', 'Double Iron Bash', 'Double Kick', 'Dragon Darts', 'Dual Chop', 'Dual Wingbeat',
             'Gear Grind', 'Surging Strikes', 'Tachyon Cutter', 'Triple Dive', 'Twin Beam', 'Twineedle',
-            'Outrage', 'Fury Swipes', 'Triple Kick', 'Population Bomb', ...Object.keys(LIKE_MAINLINE),
+            'Outrage', 'Rollout', 'Ice Ball', 'Fury Swipes', 'Triple Kick', 'Population Bomb', ...Object.keys(LIKE_MAINLINE),
         ]));
     });
 

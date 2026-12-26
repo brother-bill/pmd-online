@@ -208,6 +208,8 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         lastDamageTaken: undefined,
         // Rage Fist's hits are the floor's: a new floor, none taken.
         hitsTaken: undefined,
+        // Last Resort's record is the floor's too: every move is unused again.
+        movesUsed: undefined,
         // Emergency Exit's once-a-floor mark: a new floor, a new first hit.
         pinchWarped: undefined,
         // Ball Fetch's once-a-floor mark, the same.

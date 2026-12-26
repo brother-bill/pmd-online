@@ -61,10 +61,10 @@ describe('canon PMD move ranges', () => {
 
     describe('every Explorers of Sky move plays its Explorers row (Bulbapedia, read 2026-12-05)', () => {
         it('has a canon row, so the classifier never answers for one', () => {
-            // Vital Throw's Explorers range is the user (a throwing stance
-            // the engine does not model): the one EoS move left to the classifier.
             const missing = Object.keys(PMD_MOVE_DATA).filter(id => !(id in CANON_MOVE_RANGES));
-            expect(missing).toEqual(['vitalthrow']);
+            expect(missing).toEqual([]);
+            // Vital Throw's is the user: a stance, not a strike (doc 83 §3.15).
+            expect(CANON_MOVE_RANGES['vitalthrow'].range).toBe('self');
         });
 
         it.each([

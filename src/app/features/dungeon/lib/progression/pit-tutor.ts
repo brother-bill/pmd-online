@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getMoveMechanics, getPMDMove } from '../../../../shared/lib/pokemon-data';
+import { getMoveMechanics, getPMDMove, totalStrikeFactor } from '../../../../shared/lib/pokemon-data';
 import { entityName } from '../turn-system/log-ref';
 import { MAX_MOVES } from '../../../../shared/types/pokemon';
 import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
@@ -74,8 +74,8 @@ export interface TutorLedger {
 
 /**
  * The most one use of an attack can add up to by its listed power: every
- * strike of a move that hits more than once, and a rising move's second and
- * third at their 2× and 3×. Infinity for an attack with no power of its own
+ * strike of a move that hits more than once, a rising move's second and
+ * third at their 2× and 3×, and a Rollout's at its own factors. Infinity for an attack with no power of its own
  * (a one-hit KO, a fixed or measured damage), which no limit can weigh.
  */
 export function tutorMovePower(name: string): number {
@@ -84,7 +84,7 @@ export function tutorMovePower(name: string): number {
     if (!(move.basePower > 0)) return Infinity;
     const hits = getMoveMechanics(name).hits;
     if (!hits) return move.basePower;
-    return move.basePower * (hits.rising ? (hits.max * (hits.max + 1)) / 2 : hits.max);
+    return move.basePower * totalStrikeFactor(hits, hits.max);
 }
 
 /** Whether the keeper sells this move at all: a status move, or an attack within `BALANCE.pitRest.maxMovePower`. */

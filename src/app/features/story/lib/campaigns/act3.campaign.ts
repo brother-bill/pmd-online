@@ -370,8 +370,9 @@ export const ACT3_CAMPAIGN = defineCampaign({
             id: B.longWalk,
             requires: beat(B.offer),
             clock: LONG_WALK_CLOCK,
-            // Said on the Dungeon Gate while the dusk holds it (`clockHeldNudge`).
-            nudgeKey: 'story.campaign.nudge.long-walk',
+            // Said on the Dungeon Gate (`clockNudge`): when the dusk comes, then that it has.
+            heldNudgeKey: 'story.campaign.nudge.long-walk',
+            nudgeKey: 'story.campaign.nudge.long-walk-open',
             home: { kind: 'hub' },
             patience: 0,
             priority: 94,

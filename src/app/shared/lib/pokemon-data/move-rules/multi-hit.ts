@@ -20,6 +20,21 @@ const TWO_TO_FIVE: MoveHitCount = Object.freeze({ min: 2, max: 5 });
 const TWICE: MoveHitCount = Object.freeze({ min: 2, max: 2 });
 
 /**
+ * Rollout and Ice Ball (`DoMoveDamageMultihitUntilMiss`): up to five strikes
+ * in one use, over at the first that deals nothing, each stronger than the
+ * last. The factors are the first five of the ROM's
+ * `ROLLOUT_DAMAGE_MULT_TABLE`, 8-bit fixed point (0x100, 0x119, 0x133,
+ * 0x14C, 0x166: about ×1 to ×1.4), read 2026-12-25 from pret/pmd-sky's
+ * `asm/overlay_29_rodata_02352A6C.s`.
+ */
+const ROLLING: MoveHitCount = Object.freeze({
+    min: 5,
+    max: 5,
+    untilMiss: true,
+    factors: Object.freeze([0x100, 0x119, 0x133, 0x14c, 0x166].map(factor => factor / 0x100)),
+});
+
+/**
  * Explorers of Sky's strike count for every move it has that strikes more
  * than once, read off each move's Bulbapedia page ("In the Mystery Dungeon
  * series", the Explorers rows) on 2026-12-05. Each says "2 to 5 times",
@@ -59,6 +74,9 @@ const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     outrage: TWO_TO_FIVE,
     petaldance: TWO_TO_FIVE,
     thrash: Object.freeze({ min: 3, max: 3 }),
+    // One strike in the dex, doubling over five turns; one use here (EoS).
+    rollout: ROLLING,
+    iceball: ROLLING,
 });
 
 /** Explorers of Sky's rampages: once the use is over, the user is confused (doc 83 §3.1). */
@@ -180,11 +198,19 @@ export function rollHitCount(hits: MoveHitCount | null): number {
 
 /**
  * The factor on one strike's damage, by its place in the use (0 for the
- * first): `n` for the nth strike of a rising move, 1 otherwise. Draws
- * nothing.
+ * first): the move's own table (`factors`), `n` for the nth strike of a
+ * rising move, 1 otherwise. Draws nothing.
  */
 export function strikeDamageFactor(hits: MoveHitCount | null, strikeIndex: number): number {
+    if (hits?.factors) return hits.factors[strikeIndex] ?? 1;
     return hits?.rising ? strikeIndex + 1 : 1;
+}
+
+/** Every strike's factor together, for a use whose `count` strikes all land. */
+export function totalStrikeFactor(hits: MoveHitCount, count: number): number {
+    let total = 0;
+    for (let strike = 0; strike < count; strike++) total += strikeDamageFactor(hits, strike);
+    return total;
 }
 
 /**
@@ -192,11 +218,20 @@ export function strikeDamageFactor(hits: MoveHitCount | null, strikeIndex: numbe
  * damage: the mean of `rollHitCount`'s odds, or for a rising fixed count the
  * sum of its strikes' factors (Triple Kick's 1 + 2 + 3 = 6). Every rising
  * move has a fixed count.
+ *
+ * `hitChance` is one strike's odds, and matters only to a use that ends at a
+ * miss: its nth strike happens when the ones before it all landed. The
+ * caller multiplies by the odds of a strike itself, for every move alike.
  */
-export function expectedHitCount(hits: MoveHitCount | null): number {
+export function expectedHitCount(hits: MoveHitCount | null, hitChance = 1): number {
     if (!hits) return 1;
     const { min, max } = hits;
-    if (min === max) return hits.rising ? (max * (max + 1)) / 2 : max;
+    if (hits.untilMiss) {
+        let mean = 0;
+        for (let strike = 0; strike < max; strike++) mean += strikeDamageFactor(hits, strike) * hitChance ** strike;
+        return mean;
+    }
+    if (min === max) return totalStrikeFactor(hits, max);
     if (min === 2 && max === 5) {
         let mean = 0;
         let below = 0;
@@ -211,12 +246,12 @@ export function expectedHitCount(hits: MoveHitCount | null): number {
 
 /**
  * The fewest strikes one use makes, in strikes of the move's own damage: a
- * fixed count's strikes (their factors summed for a rising move), a range's
- * lowest. What a use is sure to add up to when every strike hits.
+ * fixed count's strikes (their factors summed for a rising move and for
+ * Rollout), a range's lowest. What a use is sure to add up to when every strike hits.
  */
 export function fewestHitCount(hits: MoveHitCount | null): number {
     if (!hits) return 1;
-    return hits.rising ? (hits.min * (hits.min + 1)) / 2 : hits.min;
+    return totalStrikeFactor(hits, hits.min);
 }
 
 export const multiHitRule: MoveCategoryRule = {

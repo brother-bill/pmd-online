@@ -214,6 +214,6 @@ A floor of 0.75 instead of 0.5 would also raise eight moves: Arm Thrust, Barrage
 
 ## Open items
 
-- #7915 Rollout and Ice Ball: lower the strike power from 30 to 20 in PR #3623, if the owner takes the rule.
+- #7915 done: Rollout and Ice Ball strike at 20 power (PR #3623).
 - none (no ticket yet, proposed in this job's report): fix the thirteen moves that count their strikes twice.
 - none (no ticket yet, proposed in this job's report): the owner's answer on the rule, then Scale Shot, Triple Axel and a spec that holds the whole family to it.

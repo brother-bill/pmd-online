@@ -3218,6 +3218,31 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(items).toContainEqual({ id: `i2:${drops[1].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: BALANCE.itemStackCap, spawned: true });
     });
 
+    it("orders what a teammate's Thief took as one drop it catches, and its Bug Bite's meal as its own to eat", () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const events = host.resolvedStrike(state, PEER, 1, outcome({
+            moveName: 'Thief',
+            defeats: [],
+            drops: [
+                { at: { x: 6, y: 5 }, itemKey: 'oran_berry', count: 1, catcher: PEER },
+                { at: { x: 7, y: 5 }, itemKey: 'sitrus_berry', count: 1, catcher: 'nobody-here', goods: true },
+            ],
+            fed: ['pecha_berry'],
+        }));
+        roundTrips(events);
+        const [caught, goods] = events.flatMap(event => (event.body.kind === 'itemDropped' ? [event.body] : []));
+        expect(caught).toMatchObject({ byPeerId: HOST, itemKey: 'oran_berry', count: 1, catcherPeerId: PEER, spawned: true });
+        // A catcher who is not on the floor catches nothing, and what came
+        // out of a player's hands is not the floor's own.
+        expect(goods).not.toHaveProperty('catcherPeerId');
+        expect(goods).not.toHaveProperty('spawned');
+        expect(events.filter(event => event.body.kind === 'peerItemApplied').map(event => event.body)).toEqual([
+            { kind: 'peerItemApplied', targetPeerId: PEER, byPeerId: PEER, itemKey: 'pecha_berry' },
+        ]);
+        expect(events[0].body.kind).toBe('strikeResolved');
+    });
+
     it('orders no item for a strike with no drops', () => {
         const events = new FloorHost(2).resolvedStrike(seedCombat(seedState()), PEER, 1, outcome());
         expect(events.some(event => event.body.kind === 'itemDropped')).toBe(false);

@@ -105,7 +105,11 @@ function todaysValues(name: string) {
     return {
         accuracy: adapted.accuracy,
         range: adapted.range,
-        hits: id === 'thrash'
+        // Rollout and Ice Ball strike until a miss, five times at most, by
+        // the ROM's own factors (doc 83 §3.1).
+        hits: id === 'rollout' || id === 'iceball'
+            ? { min: 5, max: 5, untilMiss: true, factors: [256, 281, 307, 332, 358].map(factor => factor / 256) }
+            : id === 'thrash'
             ? { min: 3, max: 3 }
             : rampage
             ? { min: 2, max: 5 }

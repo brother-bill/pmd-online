@@ -515,6 +515,29 @@ Behavior (decided):
 - **No multi-turn lock.** EoS has none: the next turn is the user's to
   choose, confused.
 
+**As built (Rollout and Ice Ball, 2026-12-25).** The dex gives each one
+strike whose power doubles over five turns, so MR-1 missed them, and here
+they were one plain 30-power hit. Explorers' handler
+(`DoMoveDamageMultihitUntilMiss`) strikes up to five times in one use and
+stops at the first strike that deals nothing. Its factors are the first five
+of `ROLLOUT_DAMAGE_MULT_TABLE`: about ×1, ×1.1, ×1.2, ×1.3 and ×1.4. Both are
+`EOS_HITS` rows now, with two fields of their own: `factors` (each strike's)
+and `untilMiss`. Every other multi-hit move still strikes on after a miss.
+The partner scorer prices the odds of getting that far
+(`expectedHitCount(hits, hitChance)`).
+
+- **20 power a strike** (`pmdPower`, owner 2026-12-25), not the dex's 30.
+  Measured through the real resolver, a Lv 30 Sandshrew on a Lv 30 Meowth
+  (68 HP), a use averages 47 HP, where it was 14 as one hit, Rock Slide does
+  34 and Slash 38. At 30 it was 68. That is 1.29 times a plain hit of the
+  same PP, inside the family's 1.3 above. `multi-hit-family.spec.ts` counts
+  it as it is played: a miss ends the use.
+- **Against the main series:** there a Rollout is five turns, 30 power
+  doubling to 480, over at a miss. In the same setup its five hits deal about
+  16, 31, 60, 119 and 238. Misses counted, that is 14 on the first turn
+  against 47 here, and about 300 over the 4.1 turns a lock lasts on average
+  against 193 for as many uses here.
+
 ### 3.2 Fixed and level damage (path)
 
 - **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,
@@ -826,10 +849,15 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Not taken:** EoS doubles a two-turn move's damage at the end of the
   calc. That doubling is priced against EoS's own low powers, and this game
   reads the mainline's base power, which already pays for the charge turn
-  (Solar Beam 120, Fly 90), so nothing doubles here. Skull Bash's Defense on
-  the charge turn (EoS, the charge only) and Meteor Beam's and Electro
-  Shot's Sp. Atk (mainline) are not built yet: the stage has to cross the
-  wire with the charge.
+  (Solar Beam 120, Fly 90), so nothing doubles here. Meteor Beam's and
+  Electro Shot's Sp. Atk (mainline) are not built yet: the stage has to
+  cross the wire with the charge.
+- **Skull Bash's Defense (2026-12-25):** one more step of Defense against
+  every hit on its user while it charges, and only then, as Explorers'
+  `CalcDamage` adds it. It is read off the charge itself
+  (`chargeDefenseSteps`, `chargingStages`), never written to a stage, so it
+  ends with the charge and needs nothing new on the wire: the combat sheet
+  already carries `charging`.
 - **File:** `move-rules/deferred.ts`.
 
 ### 3.9 Trapping (rider)
@@ -856,7 +884,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     binder squeezes it and walking off frees the victim, as before.
   - Wrap (`DoMoveWrap`) always wraps, for `WRAP_TURN_RANGE`, **2 to 4**.
     EoS's Wrap deals no damage of its own and holds the user too; this game
-    keeps the dex's power and holds only the target.
+    keeps the dex's power and holds only the target (owner, 2026-12-25: keep
+    it so).
   - Mean Look and Spider Web (`DoMoveShadowHold`) and Block (`DoMoveBlock`)
     always lay a Shadow Hold, `'hold'` (no author), for the range
     `TryInflictShadowHoldStatus` reads, **2 to 4**.
@@ -890,6 +919,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   ticket this branch kept its own one-turn grace beside it; one rule now
   has one guard.)
   `trapping-moves.spec.ts` pins all of it through the real resolver.
+- **Rapid Spin, as built (#7910, 2026-12-25).** `freesUser` in the same
+  file: a hit that dealt damage, a knockout included, takes Leech Seed, a
+  hold or squeeze and Ingrain off its user (EoS's `DoMoveRapidSpin`).
 
 ### 3.10 Stat moves (path for status moves, rider for damaging ones)
 
@@ -1345,6 +1377,14 @@ resolver dispatches on the field, never on a name
   Reflect, Psychic Fangs and Raging Bull, nothing on a miss, through a
   Protect or against Wonder Guard, and a Ghost that loses its screens.
 
+**As built (the guard breakers, #7910, 2026-12-25).** Feint and Shadow Force
+go straight through a guard and take it off (`breaksGuard`, EoS's
+`DoMoveFeint` and `DoMoveShadowForce`, which call `EndProtectStatus` after
+the damage). `guardOn` lets them by, so a shield punishes neither. The guard
+comes off a target the hit leaves standing, and rides the hit's `cured`, as a
+broken screen does. No draw. **Behavior (decided):** they pass the team
+guards too, which EoS does not have, as the main series lets them.
+
 ### 3.15 Counters (path)
 
 - **Members:** Counter, Mirror Coat, Metal Burst and Shell Trap (reactive
@@ -1464,6 +1504,37 @@ field (`answersWithStrike`), never on the move's name (budget 42 holds).
   strike where traps do not spring, its end at the next turn and on the
   clock) and through a real `TurnEngine` (a foe's Tackle sprung into the
   leader's answer, Ember not, a party floor laying none).
+
+**As built (Pursuit, Vital Throw and Rage, 2026-12-25).** Three more
+Explorers states, read from the ROM (pret/pmd-sky). Pursuit and Rage did
+nothing at all here (both are used on the user, and nothing was laid), and
+Vital Throw was a plain 70-power hit.
+
+- **Pursuit** is Counter: `DoMoveCounter` is the one handler of Counter,
+  Payback and Pursuit.
+- **Vital Throw** (`vitalThrow`) stands for 15 to 19 turns
+  (`VITAL_THROW_TURN_RANGE`). A physical hit from a foe next to the holder,
+  the regular attack included, that the holder survives is answered by
+  throwing that foe, by Fling's own rule (`TryHurl` is both moves'): into the
+  nearest other foe, `BALANCE.flingDamage` to each. With nobody to throw it
+  at, the attacker lands on a random free tile of the room, unhurt. The state
+  is not spent. It answers before Counter, and a thrown attacker is not
+  countered as well, nor does it finish a multi-hit move.
+- **Behavior (decided):** what a Fling refuses is not thrown (a boss, a calm
+  shopkeeper, a decoy, Suction Cups, Guard Dog, Ingrain), and the hit then
+  goes to the next state, a Counter if one is up. On a party floor a
+  player's own Pokémon is not thrown either: its tile is its owner's, and
+  the wire has no throw to tell that owner. A foe is thrown on every floor.
+  In the Colosseum the two are hurt and nobody moves, as with a Fling there.
+- **Rage** (`enraged`) stands for 4 to 9 turns. Any damage its holder survives
+  raises its Attack one step: a hit from any distance, a reflection, recoil,
+  a poison, the weather, a trap (`CombatResolver.enrage`). It is not an
+  answer to an attacker, so it is a `counterEffect` kind of its own.
+- **How much stronger:** Pursuit most of all. In the partner sim's
+  `buff-kit` fight the team clears 200 of 200 against a Lv 10 Spearow without
+  Pursuit and 99 of 200 against one that has it, because the sim's leader
+  keeps hitting into it.
+- **Tests.** `sky-conditions.spec.ts` drives all three.
 
 ### 3.16 Self-KO and HP cost (rider after the use)
 
@@ -1595,8 +1666,8 @@ mechanically.
   179 EoS moves it did not name fell to the classifier (Psychic and Thunder
   as lines, Leer and Tail Whip room-wide). Each was read off its Bulbapedia
   Explorers row on 2026-12-05: 177 are the default (`EOS_FRONT_DEFAULT`),
-  Dream Eater cuts corners, and Vital Throw (a stance the engine does not
-  model) stays the classifier's.
+  Dream Eater cuts corners, and Vital Throw is used on the user (its row
+  since 2026-12-25, §3.15).
 - **Behavior (decided, owner 2026-12-24):** 40 moves EoS never had do not
   take the rules' range. `CHOSEN_MOVE_RANGES`
   (`pokemon-data/pmd-chosen-ranges.ts`) holds each one with its reason, and
@@ -1623,6 +1694,114 @@ mechanically.
   them in front, against the table's own precedence. That is a gameplay
   change of its own (Surf would stop being a room move) and is left for its
   own ticket.
+
+### 3.18 Conditions on the user or the target (rider)
+
+Built 2026-12-25. Eight moves whose condition was never checked, so
+each was a plain hit whatever its description said. The damage half of each
+is a `damageRule`, the rest is `move-rules/conditional.ts`, and the turn
+system asks both through `turn-system/move-conditions.ts`. The facts are the
+ROM's own handlers (pret/pmd-sky, pmdsky-debug's names).
+
+| Move | Rule (EoS) | Source |
+|---|---|---|
+| Dream Eater | full power on a sleeping target, half of it healed; no effect on one that is awake | `DoMoveDreamEater` |
+| Facade | ×2 while the user is burned, poisoned, badly poisoned or paralyzed | `DoMoveFacade` |
+| Wake-Up Slap | ×2 on a sleeping target, then wakes it | `DoMoveWakeUpSlap` |
+| Smelling Salts | ×2 on a paralyzed target, then cures it | `DoMoveSmellingSalt` |
+| False Swipe | leaves the target at 1 HP | `ApplyDamage`'s flag |
+| Last Resort | the main series': fails until each other move has been used on this floor; its own 140 power | owner 2026-12-25 |
+| Snore | used by a sleeper, by itself, on the foe that strikes it; fails awake | `DoMoveSnore` |
+| Skull Bash | one Defense step on the charge turn | §3.8 |
+
+- **Asleep** is any of the three sleeps, and Comatose, which this game treats
+  as a sleeper wherever something is done to one.
+- **Facade and a burn:** the burn still cuts the hit (×204/256), as in EoS, so
+  a burned Facade is about ×1.6 the plain one.
+- **Behavior (decided): Facade counts paralysis**, because EoS doubles for
+  its whole burn class. The move's description names only the burn and the
+  two poisons, and it stays as it is until the owner rewords it.
+- **Last Resort follows the main series** (owner 2026-12-25). Explorers'
+  (`DoMoveLastResort`) asks for another move at 0 PP and grows with each, so
+  most kits would never use it.
+  - **The record** is `EntityStats.movesUsed`, the names of the moves the body
+    has cast, written by `noteMoveUsed` as each cast starts. A miss, a
+    failure and a charge turn count. The regular attack, a move another one
+    called and Last Resort itself do not. One learned on the floor has to be
+    used too, and a user that knows no other move always fails.
+  - **It lasts the floor**, §2's reading of "during the battle", as Rage
+    Fist's hits do. The stairs clear it (`statsAfterRebuild`), and so does a
+    new spar game. A leader switch keeps it. A Colosseum bout starts empty. A
+    parked run that is taken up again starts its floor's record again.
+  - **On a party floor** the owner keeps it, and the strike's combat sheet
+    tells the host what was used before that strike (`CombatSheet.movesUsed`).
+- **Behavior (decided): a refusal comes before the accuracy roll**, like a
+  one-hit KO's, so it draws nothing. Explorers asks after the roll.
+- **The cure rides the hit** (`ReplicatedHit.cured`), so a teammate's own
+  game wakes it too. A nap ended by a Wake-Up Slap pays no heal.
+- **Snore strikes out of turn**, on Shell Trap's path
+  (`TurnEngine.answerTraps`): once the strike that hurt the sleeper has
+  resolved, if it is still asleep and the foe is beside it, for one PP.
+  **Behavior (decided):** where nothing can strike out of turn (a party
+  floor, the Colosseum: `trapsSpring`), Snore stays the plain strike on its
+  user's own turn, as Shell Trap does there (§3.15).
+- **The AIs ask the same questions.** No enemy or partner chooses a move that
+  would fail (`castFails`) or do nothing to its target (`wastedOn`), and
+  False Swipe is never scored as a knockout.
+- **Growth is unchanged.** Explorers raises Sp. Atk alone; the owner chose +1
+  Attack and Sp. Atk, doubled in sun, on 2026-12-10, and the description
+  says that.
+- **Tests.** `sky-conditions.spec.ts`, one group a move, through the real
+  resolver, and a real `TurnEngine` for Snore.
+
+### 3.19 Items moved by a move (rider)
+
+Built 2026-12-25 (#7910, owner 2026-12-24: each move does what Explorers of
+Sky does; owner 2026-12-25: Knock Off keeps the main games' hit as well). The
+facts are pret's decompilation of the move handlers, under
+pmdsky-debug's names.
+
+- **What each does** is the profile's `heldItem` (`move-rules/held-item.ts`):
+
+  | Move | EoS handler | Here |
+  |---|---|---|
+  | Thief, Covet | `DoMoveDamageStealItem` | damage, then the target's item moves into the user's empty hands |
+  | Knock Off | `DoMoveKnockOff` | damage, then the item lands past the target; with nothing held, only the hit |
+  | Bug Bite, Pluck | `DoMoveDamageEatItem` | damage, then the user eats the helpful food the target carries |
+
+- **One door.** `TurnEngine.moveHeldItem` moves every one of them, on the
+  rules in `held-item-take.ts` that Magician and Pickpocket use. Sticky Hold
+  and a Sticky Trap keep the item. Shield Dust keeps it from a theft. Nothing
+  is taken from the user's own side. The item is in exactly one place before
+  and after, and a refusal leaves it where it was.
+- **The leader carries the bag** (EoS's `TryEatItem` reads it), so Bug Bite
+  and Pluck eat one food out of it when the leader's own hand holds none.
+  `isHelpfulFood` says which: the foods that do their eater good. Reviver
+  Seeds, Joy Seeds and Golden Seeds are never eaten.
+- **A wild that took something drops it where it leaves the board**, whatever
+  took it off (`removeEntity`). On a boss floor, which ends as its last foe
+  falls, what a foe took from the team or knocked out of its hands comes back
+  to the bag instead.
+- **On a party floor** the host resolves the strike, and no item moves on two
+  games at once:
+  - What a teammate player's strike takes off a wild is laid on the host's
+    board and ordered behind the strike (`HostStrikeOutcome.drops`, Pay Day's
+    path). A theft names its catcher, as a thrown item does, so it goes into
+    that player's bag, or lies at its feet when the bag is full. A food it
+    eats is applied by its own game (`fed`).
+  - A foe's Knock Off on a teammate player is let go by that player's own
+    game, as the hit reaches it, through the drop the leader's bag uses.
+  - A foe's Thief, Covet, Bug Bite and Pluck deal their damage to a teammate
+    player and take nothing.
+- **Knock Off is not EoS's.** `DoMoveKnockOff` deals no damage and fails on
+  empty hands. The owner kept the hit, so it works like Thief: the item comes
+  loose from a target the hit hurt and left standing. A wild the hit knocks
+  out drops its item where it falls.
+- **Strength is not EoS's either.** There it is Fling (both run
+  `DoMoveHurl`). The owner kept the main games' hit (2026-12-25), so only
+  Fling throws.
+- **Tests.** `eos-item-and-hold-moves.spec.ts` drives all ten moves through
+  the real resolver and turn engine, the party hand-offs included.
 
 ## 4. The balance system for moves EoS never had
 
@@ -1910,6 +2089,10 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
+- #7910: thirteen of its 24 moves are built (§3.1, §3.8, §3.15, §3.18), and
+  Growth was checked and kept (§3.18). The owner settled Rollout, Ice Ball
+  and Last Resort on 2026-12-25.
+
 Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
@@ -1938,3 +2121,7 @@ check found.
   High Jump Kick hurts the user by half the damage the strike would have
   dealt, at least 1, as EoS's `DoMoveJumpKick` and `DoMoveHiJumpKick` do;
   Axe Kick and Supercell Slam take the same half (§4.8).
+- #7910 done **Moves that ignored items, holds and positions** (§3.9, §3.14,
+  §3.19): Knock Off, Thief, Covet, Bug Bite, Pluck, Rapid Spin, Feint and
+  Shadow Force. Wrap and Strength keep the main games' hit by the owner's
+  call.

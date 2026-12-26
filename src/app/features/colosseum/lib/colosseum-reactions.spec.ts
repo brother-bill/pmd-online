@@ -24,8 +24,9 @@ const SNORUNT = f('Snorunt', 20, ['Powder Snow']);
 /**
  * Earthquake is a PHYSICAL move that reaches everyone in the pit but its user:
  * with one Snorunt on red, the same three targets Powder Snow reaches. Static
- * answers a physical hit only (owner 2026-12-21, #7240), so its test strikes
- * with this rather than the special Powder Snow, which can no longer set it off.
+ * and Rough Skin answer a physical hit only (owner 2026-12-21, #7240), so their
+ * tests strike with this rather than the special Powder Snow, which can no
+ * longer set them off.
  */
 const QUAKE = { type: 'attack' as const, moveName: 'Earthquake', direction: 'right' as const };
 const QUAKER = f('Snorunt', 20, ['Earthquake']);
@@ -74,7 +75,7 @@ describe('the sim\'s attacker reactions, per hit', () => {
     it('records Rough Skin\'s knock-out at its hit, and the targets after it are never hit', () => {
         const { strike, at, reactions, attacker, events } = snowTurn(times(3, f('Carvanha', 20, ['Bite'])), 3, sim => {
             sim.entities.find(e => e.id === 'r0')!.stats.hp = 1;
-        });
+        }, { red: QUAKER, order: QUAKE });
         expect(strike).toBeDefined();
         const landed = strike!.hits.filter(h => !h.miss);
         // The first hit that landed took the attacker to 0; no hit follows it.
@@ -86,8 +87,17 @@ describe('the sim\'s attacker reactions, per hit', () => {
         expect(events.some(e => e.k === 'faint' && e.id === 'r0')).toBe(true);
     });
 
+    it('records nothing from Rough Skin for a special move: Powder Snow on three Carvanha costs its user no HP', () => {
+        const { strike, at, reactions } = snowTurn(times(3, f('Carvanha', 20, ['Bite'])), 3, sim => {
+            sim.entities.find(e => e.id === 'r0')!.stats.hp = 1;
+        });
+        expect(strike!.hits.length).toBe(3);
+        expect(strike!.hits.some(h => !h.miss)).toBe(true);
+        expect(reactions.get(at)).toBeUndefined();
+    });
+
     it('reads only: the log is the same with the side record as the bout\'s without it', () => {
-        const m = matchup(times(2, SNORUNT), [...times(2, f('Pikachu', 20, ['Thunder Shock'])), f('Carvanha', 20, ['Bite'])]);
+        const m = matchup(times(2, QUAKER), [...times(2, f('Pikachu', 20, ['Thunder Shock'])), f('Carvanha', 20, ['Bite'])]);
         const recorded = new ColosseumSim(m, { seed: 5, record: true });
         const quiet = new ColosseumSim(m, { seed: 5 });
         const log: ColosseumEvent[] = [];

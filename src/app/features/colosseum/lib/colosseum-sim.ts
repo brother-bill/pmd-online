@@ -354,6 +354,8 @@ export class ColosseumSim {
     private log: ColosseumEvent[] = [];
     /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
     private reactionLog = new Map<number, Map<number, ColosseumReaction>>();
+    /** Damage the recorded strike dealt to a body none of its hits names (`noteBondShare`), logged as ticks after it. */
+    private shares: { id: string; dmg: number }[] = [];
     /** The recorded strike being resolved, its attacker watched hit by hit. */
     private watch: ReactionWatch | null = null;
     private outcome: ColosseumResult | null = null;
@@ -690,6 +692,11 @@ export class ColosseumSim {
                 if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
                 results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
                 if (fighter.choice && !fighter.locked && !action.chargedRelease) fighter.locked = moveName;
+            } else if (!entity.moves.includes(moveName)) {
+                // The picker's basic attack: no move of the fighter's own is
+                // worth a turn here (its one attack is a False Swipe and the
+                // foe is on 1 HP), so it swings, as a wild Pokémon would.
+                results = CombatResolver.resolve(entity, { ...action, moveName: undefined }, this.context);
             } else {
                 return;
             }
@@ -720,6 +727,8 @@ export class ColosseumSim {
             }
             if (reactions.size > 0) this.reactionLog.set(this.log.length, reactions);
             this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
+            for (const { id, dmg } of this.shares) this.log.push({ k: 'tick', id, dmg });
+            this.shares = [];
             if (held) for (const { id } of held.values()) this.log.push({ k: 'kit', id, effect: 'sash' });
         }
         this.sweepFaints(entity.id);
@@ -744,6 +753,7 @@ export class ColosseumSim {
             if (damage > 0 || healed > 0) {
                 entity.stats.hp = Math.min(entity.stats.maxHp, entity.stats.hp - damage + healed);
                 if (this.record) this.log.push({ k: 'tick', id: entity.id, dmg: damage, ...(healed ? { healed } : {}) });
+                if (damage > 0) CombatResolver.enrageUnreported(entity, this.context);
             }
         }
         this.sweepFaints();
@@ -1131,6 +1141,12 @@ export class ColosseumSim {
             // Silent, except that a recorded strike hears which ability a
             // reaction came from (`ColosseumReaction.ability`).
             addMessage: (key, params) => this.heard(key, params),
+            // A Vital Throw's second foe, a Destiny Bond's share: HP the
+            // strike took off a body it never hit. The attacker's own is its
+            // reaction's to show.
+            noteBondShare: (body, dmg) => {
+                if (this.watch && body.id !== this.watch.attacker.id) this.shares.push({ id: body.id, dmg });
+            },
             removeEntity: () => undefined,
             canEntityUseMove: (id, moveName) => this.canUseMove(id, moveName),
             getEntitiesById: id => this.byId.get(id)?.entity,
@@ -1159,6 +1175,8 @@ export class ColosseumSim {
             // to (owner, 2026-10-26). The ability stays a dungeon rule.
             applyStatusToEntity: (target, status: StatusType, source, data, options) =>
                 this.applyStatus(this.status, target, status, source, data, options),
+            // A broken screen or guard, a Rapid Spin's freed holds.
+            cureStatusOnEntity: (target, status) => this.status.cure(target, status),
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;

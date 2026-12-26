@@ -35,7 +35,7 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     // EoS's reactive states: each is cast on the user and answers the hits
     // it takes while it lasts (`CombatResolver.reflectDamage`). These rows
     // are the counter rule's (`COUNTER_EFFECTS` in `move-rules/counter.ts`,
-    // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
+    // where EoS's Payback and Pursuit lay Counter too); `move-rules-parity.spec.ts`
     // holds them equal. Spelled out rather than built from the dex, which is
     // not loaded yet when this module is. Their dex category stays
     // Physical/Special, but none of them deals damage itself. Shell Trap's
@@ -47,6 +47,10 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
     'Shell Trap': 'shellTrap',
+    Pursuit: 'counter',
+    'Vital Throw': 'vitalThrow',
+    // Not an answer to its attacker: whatever hurts the user raises its Attack.
+    Rage: 'enraged',
 };
 
 /**
@@ -215,6 +219,9 @@ export const UPROAR_MOVE = 'Uproar';
  */
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
+
+/** Vital Throw, whose state throws by Fling's rule (`CombatResolver.hurlAttacker`): the name its two hits carry. */
+export const VITAL_THROW_MOVE = 'Vital Throw';
 
 /**
  * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in

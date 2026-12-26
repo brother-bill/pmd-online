@@ -1,4 +1,5 @@
-import type { HostStrikeDrop, HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
+import type { HostStrikeOutcome } from '../../multiplayer/lib/floor-host';
+import type { HostStrikeDrop } from '../../multiplayer/lib/host-strike-drop';
 import { sid } from '../../multiplayer/lib/mp-debug';
 import type {
     CombatSheet,
@@ -65,6 +66,16 @@ export interface HostedStrikeWorld {
      * party half). Absent, nothing drops (a spar, a spec about the rest).
      */
     payDay?: HostedPayDay;
+    /** What a teammate's strike does to the items wild Pokémon hold. Absent, nothing moves. */
+    heldItems?: HostedHeldItems;
+}
+
+/** The host's floor, lent to the items a teammate's strike takes, knocks loose or lets fall. */
+export interface HostedHeldItems {
+    /** What the strike itself moved (`TurnEngine.takeHostedItems`). */
+    moved(): { drops: HostStrikeDrop[]; fed: string[] };
+    /** What a wild it felled was still holding (`TurnEngine.dropCarriedForPeer`). */
+    fallen(enemyId: string): (HostStrikeDrop & { line: LogLine }) | null;
 }
 
 /**
@@ -152,6 +163,15 @@ export function resolveHostedStrike(
     const drops = world.payDay
         ? payDayDrops(world.payDay, resolution.defeats, felledBy.moves, resolution.log)
         : [];
+    const held = world.heldItems?.moved();
+    drops.push(...(held?.drops ?? []));
+    for (const enemyId of world.heldItems ? new Set(resolution.defeats) : []) {
+        const fell = world.heldItems?.fallen(enemyId);
+        if (!fell) continue;
+        const { line, ...drop } = fell;
+        drops.push(drop);
+        resolution.log.push(line);
+    }
     return {
         moveName: intent.moveName ?? REGULAR_ATTACK_MOVE,
         // Struggle goes as the regular attack, but is a move for EXP.
@@ -169,6 +189,7 @@ export function resolveHostedStrike(
         ...(resolution.swapWith !== undefined ? { swapWith: resolution.swapWith } : {}),
         ...(foeHurtBy.moves.length > 0 ? { foeHurtBy: [...foeHurtBy.moves] } : {}),
         ...(drops.length > 0 ? { drops } : {}),
+        ...(held?.fed.length ? { fed: held.fed } : {}),
     };
 }
 

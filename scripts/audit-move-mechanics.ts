@@ -82,6 +82,7 @@ import { getMoveMechanics, type MechanicField, type MoveMechanics } from '../src
 import { DEFAULT_PMD_STAT_STAGES, type PMDMoveTarget } from '../src/app/shared/lib/pokemon-data/pmd-types';
 import { PMD_NEUTRAL } from '../src/app/shared/lib/pokemon-data/pmd-type-effectiveness';
 import { reflectedShare } from '../src/app/shared/lib/pokemon-data/move-rules/counter';
+import { totalStrikeFactor } from '../src/app/shared/lib/pokemon-data/move-rules/multi-hit';
 import { mapDexStatus } from '../src/app/shared/lib/pokemon-data/move-rules/dex-status';
 import type { MoveMechanicCategory } from '../src/app/shared/lib/pokemon-data/move-rules/move-rule';
 import {
@@ -501,6 +502,9 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     trap: 'trap',
     guard: 'guard',
     breaksScreens: 'screen break',
+    breaksGuard: 'guard break',
+    freesUser: 'frees user',
+    heldItem: 'held item',
     swapsBehind: 'teammate swap',
     allyHeal: 'teammate heal',
     movedTargetStatus: 'moved-target status',
@@ -571,8 +575,7 @@ export function referenceOneShotShare(name: string, mechanics: MoveMechanics): n
     const defenders: readonly [string, TypeName][] = [['Arceus', 'Normal'], ['Arceus-Water', 'Water'], ['Arceus-Steel', 'Steel'], ['Arceus-Fire', 'Fire']];
     // Every strike of the longest use; a rising move's nth strike counts n
     // times (Triple Kick's three are worth 1 + 2 + 3).
-    const max = mechanics.hits?.max ?? 1;
-    const strikes = mechanics.hits?.rising ? (max * (max + 1)) / 2 : max;
+    const strikes = mechanics.hits ? totalStrikeFactor(mechanics.hits, mechanics.hits.max) : 1;
     let best: number | null = null;
     for (const level of REFERENCE_LEVELS) {
         for (const [defender, defenderType] of defenders) {

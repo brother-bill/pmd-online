@@ -335,6 +335,12 @@ describe('partner move scoring in the partner fight sim', () => {
      * fed to the calc, to the calc's own 80 power (doc 83): it was
      * { dealt: 5245, partnerTurns: 1295, rounds: 6.475, cleared: 195 }, and
      * every other row measured exactly as it stands.
+     *
+     * Since 2026-12-25 `buff-kit`'s Spearow has no Pursuit, which had been a
+     * dud and is a Counter now. Its row keeps the bar of 2026-12-05: on
+     * today's combat the old picker does { dealt: 6097, partnerTurns: 1039,
+     * rounds: 5.195, cleared: 199 } there and the shipped one 5.39 rounds and
+     * 200 cleared, so the Swords Dance costs a fifth of a round.
      */
     const BEFORE: Record<string, { dealt: number; partnerTurns: number; rounds: number; cleared: number }> = {
         'immune-target': { dealt: 8, partnerTurns: 1985, rounds: 9.925, cleared: 158 },
