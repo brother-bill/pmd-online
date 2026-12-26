@@ -21,7 +21,7 @@ import {
     type MapBounds,
     type MapCursorThing,
 } from './minimap-cursor';
-import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
+import type { MinimapStair, MinimapTrap, StandingTeammate } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapHidesFor, minimapRevealsFor } from '../../../../shared/config/item-registry';
@@ -106,7 +106,13 @@ export const MARKER_COLOURS = {
      */
     shinyFoe: '#ffe680',
     ally: '#ffdd33',
-    /** A teammate lying down: the ally colour, as a hollow diamond. */
+    /**
+     * Another player on their feet: the ally colour, as a SOLID diamond
+     * half as wide again as a tile, so a friend is found at a glance and is
+     * not taken for one of the Pokémon you brought (the dot).
+     */
+    teammate: '#ffdd33',
+    /** A teammate lying down: the same diamond, HOLLOW. */
     downed: '#ffdd33',
     player: '#ffffff',
     /**
@@ -297,6 +303,32 @@ function shinyStar(ctx: MinimapContext, tx: number, ty: number): void {
     ctx.fill();
 }
 
+/**
+ * A teammate's diamond, from its center to a point, in pixels: solid when they
+ * stand, hollow when they are down. The hole is the whole difference between
+ * the two (1.4.1), and at the 0.42 of a tile the fallen one used to have it
+ * was a single pixel, which read as one more dot.
+ */
+export const TEAMMATE_ARM = PIXELS_PER_TILE * 0.75;
+
+/** Trace a teammate's diamond on a tile; the caller fills it or strokes it. */
+function teammateDiamond(ctx: MinimapContext, tx: number, ty: number): void {
+    const cx = tx * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+    const cy = ty * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - TEAMMATE_ARM);
+    ctx.lineTo(cx + TEAMMATE_ARM, cy);
+    ctx.lineTo(cx, cy + TEAMMATE_ARM);
+    ctx.lineTo(cx - TEAMMATE_ARM, cy);
+    ctx.closePath();
+}
+
+/** Teammates for the markers: on their feet, and lying down. */
+interface MapTeammates {
+    readonly standing: readonly StandingTeammate[];
+    readonly downed: readonly StandingTeammate[];
+}
+
 /** The walls and the secondary terrain, painted once and composited under every marker frame. */
 interface WallLayer {
     readonly canvas: OffscreenCanvas | HTMLCanvasElement;
@@ -319,8 +351,9 @@ interface WallLayer {
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
  * orange cross = a trap (one you have found, or any with Goggle Specs on),
  * red dot = enemy, gold four-point
- * star = a shiny enemy, yellow dot = ally,
- * hollow yellow diamond = a teammate lying down (doc 10 §5),
+ * star = a shiny enemy, yellow dot = one of the Pokémon you brought,
+ * solid yellow diamond = another player, hollow = that player lying down
+ * (doc 10 §5),
  * hollow blue downward triangle = an item buried in a wall (X-Ray Specs
  * only), blinking white dot = you.
  * Rooms reveal whole (turn-engine marks the full room + wall ring on entry).
@@ -598,7 +631,7 @@ export class DungeonMinimapComponent implements OnDestroy {
     /**
      * The walk-to cursor, while the player has opted in to it on the
      * focused map (null otherwise, doc 86 §2.3). It starts on the leader and
-     * rests only on explored tiles (`stepMapCursor`).
+     * rests only on explored tiles and on teammates (`stepMapCursor`).
      */
     readonly cursor = signal<GridPosition | null>(null);
 
@@ -651,7 +684,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const buried = this.store.minimapBuried();
             const traps = this.store.minimapTraps();
             const hiddenTraps = this.store.minimapHiddenTraps();
-            const downed = this.store.downedTeammates();
+            const mates = { standing: this.store.standingTeammates(), downed: this.store.downedTeammates() };
             const blink = this.blinkOn();
             const sight = this.sight();
             const blinded = this.blinded();
@@ -663,7 +696,7 @@ export class DungeonMinimapComponent implements OnDestroy {
 
             this.render(
                 canvas, entities, explored, terrainData, stairs, items, buried, { found: traps, unfound: hiddenTraps },
-                downed, blink, sight, blinded, cursor, kind,
+                mates, blink, sight, blinded, cursor, kind,
             );
         });
         // Blinded, the map is gone, and so is its cursor.
@@ -727,7 +760,11 @@ export class DungeonMinimapComponent implements OnDestroy {
         event.preventDefault();
         event.stopPropagation();
         const explored = this.explored();
-        this.cursor.set(stepMapCursor(from, step.dx, step.dy, (x, y) => explored.has(x, y), this.bounds()));
+        // A teammate's marker can stand on ground nobody here has walked, and
+        // a mouse can click it there: the arrows stop on it too.
+        const mates = [...this.store.standingTeammates(), ...this.store.downedTeammates()];
+        const known = (x: number, y: number) => explored.has(x, y) || mates.some(mate => mate.x === x && mate.y === y);
+        this.cursor.set(stepMapCursor(from, step.dx, step.dy, known, this.bounds()));
     }
 
     /**
@@ -758,7 +795,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         const explored = this.explored();
         const shows = markerShows(explored, this.sight(), leader);
         const body = this.store.entities().find(e => !e.isPlayer && e.position.x === x && e.position.y === y);
-        if (body?.isAlly) return 'ally';
+        if (body?.isAlly || this.store.standingTeammates().some(mate => mate.x === x && mate.y === y)) return 'ally';
         if (body && shows('foes', x, y)) return body.isShiny ? 'shinyFoe' : 'foe';
         if (this.store.downedTeammates().some(d => d.x === x && d.y === y)) return 'downed';
         const onTile = (trap: { x: number; y: number }) => trap.x === x && trap.y === y;
@@ -794,7 +831,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         items: { x: number; y: number }[],
         buried: { x: number; y: number }[],
         traps: MapTraps,
-        downed: readonly DownedTeammate[],
+        mates: MapTeammates,
         blink: boolean,
         sight: MapSight,
         blinded: boolean,
@@ -830,7 +867,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         if (layer) ctx.drawImage(layer.canvas, 0, 0);
 
         this.paintMarkers(
-            ctx, entities, explored, stairs, items, buried, traps, downed, blink, sight,
+            ctx, entities, explored, stairs, items, buried, traps, mates, blink, sight,
             tilesWide, tilesHigh,
         );
         if (cursor) paintCursor(ctx, cursor);
@@ -929,7 +966,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         items: { x: number; y: number }[],
         buried: { x: number; y: number }[],
         traps: MapTraps,
-        downed: readonly DownedTeammate[],
+        mates: MapTeammates,
         blink: boolean,
         sight: MapSight,
         tilesWide: number,
@@ -1032,31 +1069,26 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (shows('traps', trap.x, trap.y, false)) cross(trap);
         }
 
-        // A teammate lying down (doc 10 §5): a HOLLOW diamond in the ally
-        // colour — the dot they were, opened up. Third distinct shape on the
-        // map, so "somebody is down here" survives greyscale, and the same
-        // yellow because they are still your teammate and not a hazard.
+        // The other players (doc 10 §5): a diamond in the ally colour,
+        // HOLLOW when they are lying down and solid when they are up, so
+        // which is which survives greyscale.
         //
         // Deliberately NOT routed through `shows()` or `explored`, which
-        // makes this the one marker that can appear on ground you have never
-        // walked. That is the whole point of the notice the owner asked for:
-        // where your friend fell is PARTY knowledge (the rail already shows
-        // their floor, the host ordered the faint for everyone), not a floor
-        // discovery you have to earn — and a marker you cannot see is no use
-        // for walking to a body.
+        // makes these the only markers that can appear on ground you have
+        // never walked. Where your friend is, or fell, is PARTY knowledge,
+        // not a floor discovery you have to earn, and a marker you cannot
+        // see is no use for walking to them. The ground, the items and the
+        // foes round them stay as unknown as they were.
         ctx.strokeStyle = MARKER_COLOURS.downed;
         ctx.lineWidth = 1.5;
-        const armDown = PIXELS_PER_TILE * 0.42;
-        for (const body of downed) {
-            const cx = body.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
-            const cy = body.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - armDown);
-            ctx.lineTo(cx + armDown, cy);
-            ctx.lineTo(cx, cy + armDown);
-            ctx.lineTo(cx - armDown, cy);
-            ctx.closePath();
+        for (const mate of mates.downed) {
+            teammateDiamond(ctx, mate.x, mate.y);
             ctx.stroke();
+        }
+        for (const mate of mates.standing) {
+            ctx.fillStyle = MARKER_COLOURS.teammate;
+            teammateDiamond(ctx, mate.x, mate.y);
+            ctx.fill();
         }
 
         // Entities: red = enemy (explored only), gold star = a shiny enemy

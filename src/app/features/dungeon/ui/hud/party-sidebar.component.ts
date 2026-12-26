@@ -556,6 +556,7 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                             down: isDown(peer.peerId) || (!sparring() && peer.hp <= 0),
                             statuses: peerStatuses(peer),
                             mark: teamMarkFor(peer.peerId),
+                            place: smallPlace(peer),
                             round: roundChipFor(peer.peerId),
                         },
                     }" />
@@ -693,8 +694,8 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
         </ng-template>
 
         <!--
-            A small card's two lines (party-fit.ts): the name, whether they
-            have moved this round, the conditions as the badge icons their
+            A small card's two lines (party-fit.ts): the name, where they are
+            when that is not here, whether they have moved this round, the conditions as the badge icons their
             sprite wears (each named for a screen reader), the HP and its
             bar. The rest of a full card (level, rank, seal, ping, mute) is
             on the member's own page, the Connection screen and the chat.
@@ -705,7 +706,12 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                 <span class="team-mark" aria-hidden="true">{{ mark.shape }}</span>
                 <span class="sr-only">{{ mark.label }}. </span>
                 }
-                <span class="peer-label" [id]="'dhud-card-' + member.id">{{ member.name }}</span>
+                <span class="small-who">
+                    <span class="peer-label" [id]="'dhud-card-' + member.id">{{ member.name }}</span>
+                    @if (member.place; as place) {
+                    <span class="small-place">{{ place }}</span>
+                    }
+                </span>
                 @if (member.round; as round) {
                 <span class="round-chip" [class.done]="round.done">{{ round.done ? '✓' : '…' }}</span>
                 }
@@ -1180,6 +1186,32 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
 
             .small-line .peer-label {
                 flex: 1 1 auto;
+            }
+
+            /* The name, and where they are when that is not here. One line
+               high whatever it holds, so the place never makes a card taller:
+               where it does not fit beside the whole name it wraps under it,
+               out of sight, and is left to a screen reader and the member's
+               own page. */
+            .small-who {
+                display: flex;
+                flex: 1 1 0;
+                flex-wrap: wrap;
+                align-content: flex-start;
+                align-items: center;
+                column-gap: 6px;
+                min-width: 0;
+                height: 1.05em;
+                overflow: hidden;
+            }
+
+            .small-place {
+                flex: none;
+                max-width: 60%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                color: var(--dhud-text-dim);
             }
 
             .small-line .round-chip,
@@ -1708,7 +1740,24 @@ export class PartySidebarComponent implements OnDestroy {
      */
     protected peerElsewhere(peer: PeerPresence): boolean {
         const inDungeon = peer.location === undefined || peer.location === 'dungeon';
-        return !inDungeon || peer.floor !== this.store.floorNumber();
+        return !inDungeon || peer.floor !== this.store.floorNumber() || this.inOtherDungeon(peer);
+    }
+
+    /** Two parties of one session can be on the same floor number of two dungeons. */
+    private inOtherDungeon(peer: PeerPresence): boolean {
+        const here = this.session.localPresence().dungeonId;
+        return !!peer.dungeonId && !!here && peer.dungeonId !== here;
+    }
+
+    /**
+     * Where they are, for a small card's one line: the full card's words, less
+     * the dungeon's name when it is ours ("B2F"). Null when they are here, and
+     * in a match, whose cards say who is out instead.
+     */
+    protected smallPlace(peer: PeerPresence): string | null {
+        if (this.sparring() || !this.peerElsewhere(peer)) return null;
+        if (this.inOtherDungeon(peer)) return this.locationLabel(peer);
+        return this.locationLabel({ ...peer, dungeonId: undefined });
     }
 
     /** A peer's statuses, from presence's comma-joined `st`. */

@@ -12,7 +12,7 @@ import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapRevealsFor } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
-import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
+import type { DownedTeammate, MinimapStair, MinimapTrap, StandingTeammate } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import {
     DungeonMinimapComponent,
@@ -20,6 +20,7 @@ import {
     MARKER_COLOURS,
     SECONDARY_BANDS,
     SECONDARY_FILLS,
+    TEAMMATE_ARM,
     WALL_FILL,
 } from './dungeon-minimap.component';
 import { readFileSync } from 'node:fs';
@@ -137,7 +138,7 @@ function legacyRender(
     }
     ctx.strokeStyle = '#ffdd33';
     ctx.lineWidth = 1.5;
-    const armDown = PX * 0.42;
+    const armDown = PX * 0.75;
     for (const body of s.downed) {
         const cx = body.x * PX + PX / 2;
         const cy = body.y * PX + PX / 2;
@@ -180,6 +181,7 @@ interface MinimapState {
     items: { x: number; y: number }[];
     traps: MinimapTrap[];
     downed: DownedTeammate[];
+    standing: StandingTeammate[];
 }
 
 const FLOOR_W = 40;
@@ -223,6 +225,9 @@ function representativeState(): MinimapState {
         items: [{ x: 4, y: 9 }, { x: 30, y: 15 }],
         traps: [{ x: 9, y: 11, trapType: 'poison' }, { x: 36, y: 3, trapType: 'mud' }],
         downed: [{ peerId: 'p2', name: 'Pip', x: 25, y: 8 }],
+        // Standing teammates have a describe of their own; none here keeps
+        // the legacy oracle call for call.
+        standing: [],
     };
 }
 
@@ -262,6 +267,7 @@ function mount(state: MinimapState = representativeState(), instant: Instant = k
         items: signal(state.items),
         traps: signal(state.traps),
         downed: signal(state.downed),
+        standing: signal(state.standing),
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -282,6 +288,7 @@ function mount(state: MinimapState = representativeState(), instant: Instant = k
                     // Unfound traps likewise (goggle-specs-minimap.spec.ts).
                     minimapHiddenTraps: signal([]),
                     downedTeammates: store.downed,
+                    standingTeammates: store.standing,
                 },
             },
             { provide: TranslationService, useValue: { instant } },
@@ -349,6 +356,7 @@ function snapshot(h: Harness): MinimapState {
         items: h.store.items(),
         traps: h.store.traps(),
         downed: h.store.downed(),
+        standing: h.store.standing(),
     };
 }
 
@@ -1152,5 +1160,127 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
         for (let i = 0; i < 10; i++) key('ArrowLeft');
         // Past the room's floor to its west wall ring (x 2).
         expect(live()).toBe('3 west, 6 south: a wall');
+    });
+});
+
+describe('DungeonMinimapComponent: teammates', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** What the last frame painted, one entry a mark: its style, how it was painted and its first point. */
+    function marks(h: Harness): { how: 'fill' | 'stroke'; colour: string; at: number[]; shape: string }[] {
+        const out: { how: 'fill' | 'stroke'; colour: string; at: number[]; shape: string }[] = [];
+        let fill = '';
+        let stroke = '';
+        let path: Call[] = [];
+        for (const call of lastFrame(h.main)) {
+            const [name, ...args] = call;
+            if (name === 'fillStyle') fill = args[0] as string;
+            else if (name === 'strokeStyle') stroke = args[0] as string;
+            else if (name === 'beginPath') path = [];
+            else if (name === 'arc' || name === 'moveTo' || name === 'lineTo') path.push(call);
+            else if (name === 'fill' || name === 'stroke') {
+                out.push({
+                    how: name,
+                    colour: name === 'fill' ? fill : stroke,
+                    at: path[0].slice(1, 3) as number[],
+                    shape: path.map(step => step[0]).join(' '),
+                });
+            }
+        }
+        return out;
+    }
+    const DIAMOND = 'moveTo lineTo lineTo lineTo';
+    /** The top point of the diamond on a tile. */
+    const topOf = (x: number, y: number) => [x * PX + PX / 2, y * PX + PX / 2 - TEAMMATE_ARM];
+    const withMates = (change: Partial<MinimapState>) => mount({ ...representativeState(), downed: [], ...change });
+
+    it('draws a standing one as a solid diamond and a fallen one as a hollow one', () => {
+        const h = withMates({
+            standing: [{ peerId: 'p1', x: 12, y: 8 }],
+            downed: [{ peerId: 'p2', name: 'Pip', x: 9, y: 8 }],
+        });
+        const diamonds = marks(h).filter(mark => mark.shape === DIAMOND);
+        expect(diamonds).toEqual([
+            { how: 'stroke', colour: MARKER_COLOURS.downed, at: topOf(9, 8), shape: DIAMOND },
+            { how: 'fill', colour: MARKER_COLOURS.teammate, at: topOf(12, 8), shape: DIAMOND },
+        ]);
+        // A 1.5px line round it leaves a hole of over two pixels, so solid and
+        // hollow tell apart with the colour stripped out.
+        expect(TEAMMATE_ARM * Math.SQRT2 - 1.5).toBeGreaterThan(2);
+    });
+
+    it('draws both above an item and the stairs, and you above both', () => {
+        const h = withMates({
+            entities: [{ position: { x: 4, y: 9 }, isPlayer: true, isAlly: false }],
+            items: [{ x: 4, y: 9 }],
+            traps: [],
+            stairs: [{ x: 4, y: 9, hidden: false }],
+            standing: [{ peerId: 'p1', x: 4, y: 9 }],
+            downed: [{ peerId: 'p2', name: 'Pip', x: 4, y: 9 }],
+        });
+        expect(marks(h).map(mark => mark.colour)).toEqual([
+            MARKER_COLOURS.item,
+            MARKER_COLOURS.downed,
+            MARKER_COLOURS.teammate,
+            MARKER_COLOURS.player,
+        ]);
+        const frame = lastFrame(h.main).map(call => call[0]);
+        expect(frame.indexOf('strokeRect')).toBeLessThan(frame.lastIndexOf('stroke'));
+    });
+
+    it('shows one on ground you have not walked, and nothing else that is there', () => {
+        const h = withMates({
+            standing: [{ peerId: 'p1', x: 33, y: 18 }],
+            items: [{ x: 32, y: 18 }],
+            traps: [{ x: 33, y: 17, trapType: 'mud' }],
+            stairs: [{ x: 33, y: 19, hidden: false }],
+        });
+        const there = marks(h).filter(mark => mark.at[0] > 30 * PX);
+        expect(there).toEqual([{ how: 'fill', colour: MARKER_COLOURS.teammate, at: topOf(33, 18), shape: DIAMOND }]);
+        expect(lastFrame(h.main).some(call => call[0] === 'strokeRect')).toBe(false);
+        // The foe at 34,18 (representativeState) is beside them and stays hidden.
+        expect(marks(h).filter(mark => mark.colour === MARKER_COLOURS.foe)).toHaveLength(1);
+    });
+
+    it('follows them, and is gone when they leave the floor or the leader is blinded', () => {
+        const h = withMates({ standing: [{ peerId: 'p1', x: 12, y: 8 }] });
+        const at = () => marks(h).filter(mark => mark.shape === DIAMOND).map(mark => mark.at);
+        h.store.standing.set([{ peerId: 'p1', x: 13, y: 8 }]);
+        h.flush();
+        expect(at()).toEqual([topOf(13, 8)]);
+        h.store.standing.set([]);
+        h.flush();
+        expect(at()).toEqual([]);
+        h.store.standing.set([{ peerId: 'p1', x: 13, y: 8 }]);
+        h.store.entities.set([{ position: { x: 5, y: 4 }, isPlayer: true, isAlly: true, statuses: [{ type: 'blinker' }] }]);
+        h.flush();
+        expect(at()).toEqual([]);
+    });
+
+    it('the cursor stops on one past the explored map, names it, and Enter walks there', () => {
+        // Your row, past the corridor you have walked (it ends at x 19).
+        const h = withMates({ standing: [{ peerId: 'p1', x: 25, y: 4 }] });
+        const button = (h.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.map-button')!;
+        const walked: unknown[] = [];
+        h.fixture.componentInstance.walk.subscribe(tile => walked.push(tile));
+        button.click(); // Enter, Space or A: opts in, on the leader at 5,4
+        const right = () => {
+            button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+            h.flush();
+        };
+        for (let x = 5; x < 15; x++) right();
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 15, y: 4 });
+        right();
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 25, y: 4 });
+        // The stub returns keys, so ask the words' own rule for the thing.
+        const thing = (h.fixture.componentInstance as unknown as {
+            thingAt(tile: { x: number; y: number }, leader: { x: number; y: number }): string;
+        }).thingAt({ x: 25, y: 4 }, { x: 5, y: 4 });
+        expect(thing).toBe('ally');
+        button.click();
+        expect(walked).toEqual([{ x: 25, y: 4 }]);
     });
 });

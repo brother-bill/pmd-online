@@ -334,6 +334,11 @@ step at a time (`party-fit.ts`, measured by the overlay's `fitParty`):
   go up in between, so a condition that comes and goes flips nothing.
 - A small card leaves out the level, rank, seal, ping and mute. They are on
   the member's own page, in Connection and on their chat lines.
+- A small card names where a teammate is when that is not here, on the name's
+  line: "B2F" on another floor of this dungeon, else the full card's words.
+  The line is one line high whatever it holds, so the card is never taller.
+  The whole name comes first: a place with no room beside it is not drawn
+  (`.small-who`), and is still read by a screen reader.
 - The log under the column makes room for what the party asked for at its
   first step, never for what it fell back to.
 - On a phone the column ends over the bar where the bar really stands, and
@@ -370,6 +375,17 @@ The existing canvas component in the top-right grid cell. Three sizes,
 cycled by `M` / pad View (Back): **small** (default), **large**, **hidden**.
 Persisted (§3.1). The toolbar's map button is gone (2026-11-03 pass); M is
 the way.
+
+**The other players** (owner 2026-12-26) are yellow diamonds, solid on their
+feet and hollow when down, wherever on the floor they are; the Pokémon you
+brought keep the yellow dot. The fill is the difference between the two, so
+the diamond is one and a half tiles wide (`TEAMMATE_ARM`): at the fallen one's
+old size its hole was a single pixel. They are drawn above items and stairs
+and below you. Only the party is marked: never an opponent in a match, nor
+somebody on the same floor number of another dungeon. A marker on ground you
+have not walked shows nothing else there. The map's cursor stops on it as a
+mouse can click it, and says "a teammate".
+Pictures: `docs/design/previews/teammate-markers/`.
 
 ### [D] Requests tracker, right under the minimap (round 2)
 

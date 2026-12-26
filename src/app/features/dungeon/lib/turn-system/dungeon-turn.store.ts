@@ -177,6 +177,29 @@ export interface DownedTeammate {
     y: number;
 }
 
+/**
+ * A teammate on their feet on this floor, for the minimap's marker. The
+ * engine's snapshot leaves other players out (`snapshotEntities`), so the
+ * scene publishes them beside `DownedTeammate`, in the same tick: a teammate
+ * is on exactly one of the two lists.
+ */
+export interface StandingTeammate {
+    peerId: string;
+    x: number;
+    y: number;
+}
+
+/** The same teammates on the same tiles: nothing for a reader to redraw. */
+function sameTeammates(
+    a: readonly (StandingTeammate & { name?: string })[],
+    b: readonly (StandingTeammate & { name?: string })[],
+): boolean {
+    return (
+        a.length === b.length &&
+        a.every((mate, i) => mate.peerId === b[i].peerId && mate.x === b[i].x && mate.y === b[i].y && mate.name === b[i].name)
+    );
+}
+
 export interface DungeonTurnState {
     turnNumber: number;
     phase: TurnPhase;
@@ -405,6 +428,8 @@ export interface DungeonTurnState {
     floorBanner: { key: string; params?: Record<string, string | number>; seq: number } | null;
     /** Teammates lying down on this floor (doc 10 §5) — MP only. */
     downedTeammates: DownedTeammate[];
+    /** Teammates on their feet on this floor, for the minimap. MP only. */
+    standingTeammates: StandingTeammate[];
     /**
      * The dungeon this run is in, as the registry names it — the heading of
      * the hub's "Last Expedition" page. Null for a run with no dungeon def.
@@ -477,6 +502,7 @@ const initialState: DungeonTurnState = {
     floorArrivalItems: null,
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
+    standingTeammates: [] as StandingTeammate[],
     runDungeonName: null,
     exclusiveTeam: NO_EXCLUSIVE_TEAM,
 };
@@ -727,6 +753,7 @@ export const DungeonTurnStore = signalStore(
                 leaderSwitchLocked: false,
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
+                standingTeammates: [] as StandingTeammate[],
                 exclusiveTeam: NO_EXCLUSIVE_TEAM,
             });
             // The wallet the party brings in, read once the run is live.
@@ -1449,6 +1476,7 @@ export const DungeonTurnStore = signalStore(
                 // republishes this from shared state every tick anyway —
                 // clearing it here is what makes the empty moment honest.
                 downedTeammates: [] as DownedTeammate[],
+                standingTeammates: [] as StandingTeammate[],
             });
         },
         /**
@@ -1471,18 +1499,13 @@ export const DungeonTurnStore = signalStore(
          * them a canvas) for no news.
          */
         setDownedTeammates(downed: DownedTeammate[]) {
-            const current = store.downedTeammates();
-            const same =
-                current.length === downed.length &&
-                current.every(
-                    (c, i) =>
-                        c.peerId === downed[i].peerId &&
-                        c.x === downed[i].x &&
-                        c.y === downed[i].y &&
-                        c.name === downed[i].name,
-                );
-            if (same) return;
+            if (sameTeammates(store.downedTeammates(), downed)) return;
             patchState(store, { downedTeammates: downed });
+        },
+        /** Publish the teammates still on their feet, identity-stable as `setDownedTeammates` is. */
+        setStandingTeammates(standing: StandingTeammate[]) {
+            if (sameTeammates(store.standingTeammates(), standing)) return;
+            patchState(store, { standingTeammates: standing });
         },
         setWeather(type: WeatherType, turns: number) {
             patchState(store, { weather: { type, remainingTurns: turns } });

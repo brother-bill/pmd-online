@@ -64,6 +64,7 @@ export type {
     MinimapTrap,
     MapWalkRequest,
     DownedTeammate,
+    StandingTeammate,
 } from './dungeon-turn.store';
 export { bellyWarningLevel } from './belly-warning';
 // The engine's CLASS is not re-exported, only its type: the dungeon HUD

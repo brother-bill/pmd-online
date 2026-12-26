@@ -75,6 +75,7 @@ class FakeSession {
     readonly selfId = SELF;
     readonly isActive = signal(true);
     readonly peers = signal<PeerPresence[]>([peer(BO, 'Bo')]);
+    readonly localPresence = signal({ dungeonId: 'tiny-woods' });
     connectionFor(): PeerConnectionView {
         return { state: 'connected', rttMs: 48 };
     }
@@ -998,6 +999,28 @@ describe('a party too big for full cards (party-fit.ts)', () => {
         expect(mika.querySelector('.down-chip')!.textContent).toBe(enText('dungeon.hud.team.down'));
         expect(mika.querySelector('.small-hp')).toBeNull();
         expect(spoken(mika)).toBe(enText('dungeon.hud.team.down_aria').replace('{{name}}', 'Mika'));
+    });
+
+    it('says where a teammate is on their small card only when that is not here', () => {
+        const placeOf = (change: Partial<PeerPresence>) => {
+            const { root } = party(SMALL, 'team', { location: 'dungeon', floor: 3, dungeonId: 'tiny-woods', ...change });
+            const [mika, jo] = [...root.querySelectorAll<HTMLElement>('.card')];
+            expect(jo.querySelector('.small-place')).toBeNull();
+            return mika.querySelector('.small-place')?.textContent ?? null;
+        };
+        expect(placeOf({})).toBeNull();
+        // Another floor of ours is its number: the dungeon's name would be cut
+        expect(placeOf({ floor: 2 })).toBe('B2F');
+        // The same floor number of another dungeon is not here
+        expect(placeOf({ dungeonId: 'thunderwave-cave' })).toBe('Thunderwave Cave B3F');
+        expect(placeOf({ location: 'hub', floor: 0, dungeonId: '' })).toBe('Square');
+    });
+
+    it('keeps a small card one line and a bar with the place on it: it shares the name’s line', () => {
+        const { root } = party(SMALL, 'team', { location: 'hub', floor: 0 });
+        const line = root.querySelector('.card .small-line')!;
+        expect(line.querySelector('.small-who > .small-place')).not.toBeNull();
+        expect(line.parentElement!.children).toHaveLength(2);
     });
 
     it('an ally’s card is small the same way', () => {
