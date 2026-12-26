@@ -66,6 +66,7 @@ import {
 } from '../../home/view-3d/camp/camp-3d-input';
 import { home3dTriggersFree } from '../../home/view-3d/home/home-3d-input';
 import {
+    CAMP_3D_CAMERA_ACTIONS,
     FISHING_ACTIONS,
     GLOBAL_ACTIONS,
     INPUT_ACTIONS,
@@ -106,6 +107,9 @@ import { LakesideScene } from './lakeside-scene';
  * bound to: the reel's strike, the pond's leave and the report shortcut.
  */
 const LAKE_RESERVED_KEYS: readonly InputAction[] = [...FISHING_ACTIONS, ...GLOBAL_ACTIONS];
+
+/** The actions the lake answers on the pad, whatever they are bound to: such a button is not the emote wheel's. */
+const LAKE_PAD_ACTIONS: readonly InputAction[] = [...FISHING_ACTIONS, ...CAMP_3D_CAMERA_ACTIONS];
 
 /** The canvas's described-by line follows the device in the player's hands. */
 const CONTROLS_KEYS: Record<InputDevice, string> = {
@@ -274,7 +278,9 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  * - **The emote wheel** (doc 108 §4) opens over the lake while
  *   `emotesAllowed`. It claims the pad and holds focus while it is up, so no
  *   press made in it reaches the reel or the camera, and closing it puts focus
- *   back on the action button too.
+ *   back on the action button too. Where the chat rests as its icon, the
+ *   wheel's own Emotes button docks beside it. A pad button the player has
+ *   given the lake (`LAKE_PAD_ACTIONS`) is never the wheel's as well.
  * - **The other anglers' names, bubbles and emotes** (doc 108 §4) are
  *   `LakesideLabelsComponent`, placed on each drawn frame from the heads the
  *   scene reports; what is said is `LakeSpeechService`'s.
@@ -482,7 +488,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 <!-- The town's own chat (owner 2026-12-26), after Cast in the
                      Tab order, so Shift+Tab from Cast still reaches Keep and
                      Let it go: its resting panel on a computer, its icon on a
-                     touch screen, whose composer is the lane beside the stage. -->
+                     touch screen, whose composer is the lane beside the stage.
+                     The Emotes button stands beside that icon. -->
                 <app-hud-dock-lane class="chat-lane" [class.chat-lane--panel]="!chatCompact()" side="view" />
             </div>
             @if (interrupted()) {
@@ -650,6 +657,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             .chat-lane {
                 flex: 0 1 auto;
                 max-width: 100%;
+            }
+            /* The chat's icon and the Emotes button, side by side. The gap
+               clears the unread count on the icon's corner. */
+            .chat-lane:not(.chat-lane--panel) {
+                flex-flow: row wrap;
+                gap: 0.75em;
             }
             /* No wider than the result card, for its reason; the headroom is
                the panel's name and buttons, which ride its top edge. */
@@ -1123,6 +1136,7 @@ export class LakesideViewComponent {
                     compact: this.chatCompact,
                     focusBack: () => this.actionButton().nativeElement.focus(),
                     emotes: this.emotesAllowed,
+                    takesPadButton: button => LAKE_PAD_ACTIONS.some(action => this.bindings.buttonsFor(action).includes(button)),
                 }),
             );
         });
@@ -1333,8 +1347,11 @@ export class LakesideViewComponent {
     protected actionPointer(event: PointerEvent): void {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         this.act();
+        if (this.phase() !== 'reel') return;
         // The strike that hooked the fish keeps going as the reel's hold.
-        if (this.phase() === 'reel') this.holdPointerDown(event);
+        this.holdPointerDown(event);
+        // A finger moves focus only as it lifts, and the Emotes button is gone by then.
+        this.actionButton().nativeElement.focus();
     }
 
     /** A finger or the mouse on the reel (the button, the panel or the lake behind). */

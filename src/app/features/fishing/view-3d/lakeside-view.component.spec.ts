@@ -956,7 +956,7 @@ describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)'
      * over the real dialog layer: the pond's full view holds the modal flag
      * and the pad (`FullViewComponent`), and the wheel is outside it.
      */
-    function open(opts: { sharedPier?: boolean } = {}) {
+    function open(opts: { sharedPier?: boolean; touch?: boolean } = {}) {
         balance.sharedPier = opts.sharedPier ?? true;
         const playSlot = vi.fn((_index: number) => true);
         const slots = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id => ({ id, nameKey: id, glyph: id }));
@@ -970,7 +970,7 @@ describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)'
                 canPlay: () => true, syncSpeaker: async () => undefined, setSlot: async () => undefined, playSlot,
             },
         });
-        const { fixture, el } = render();
+        const { fixture, el } = render({ touch: opts.touch });
         const lake = fixture.componentInstance;
         const inner = lake as unknown as { interrupted: { set(v: boolean): void }; frame(dt: number): unknown };
         inner.interrupted.set(false);
@@ -990,6 +990,8 @@ describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)'
         const detect = () => {
             fixture.detectChanges();
             wheel.detectChanges();
+            // The wheel's button is drawn in the lake's lane.
+            fixture.detectChanges();
         };
         detect();
         action(el).focus();
@@ -1018,8 +1020,85 @@ describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)'
             expect(lake.camera.goal).toEqual(goal);
             expect(leave).not.toHaveBeenCalled();
         };
-        return { fixture, el, dialogs, detect, key, pad, playSlot, untouched, up: () => root.querySelector('.wheel') !== null };
+        const emotesButton = () => [...el.querySelectorAll<HTMLButtonElement>('.chat-lane button')].find(b => b.textContent!.includes('story.emote.wheel.open')) ?? null;
+        return { fixture, el, lake, root, dialogs, detect, key, pad, playSlot, untouched, emotesButton, up: () => root.querySelector('.wheel') !== null };
     }
+
+    it('has the Emotes button on a touch screen, gone while reeling and with the shared pier off', async () => {
+        const t = open({ touch: true });
+        for (const phase of ['idle', 'wait', 'bite'] as const) {
+            fishing.phase.set(phase);
+            t.detect();
+            expect(t.emotesButton(), phase).not.toBeNull();
+        }
+        // A finger moves no focus until it lifts, so the button may still have it as it goes.
+        t.emotesButton()!.focus();
+        fishing.press.mockImplementation(() => fishing.phase.set('reel'));
+        action(t.el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+        t.detect();
+        expect(t.emotesButton()).toBeNull();
+        expect(document.activeElement).toBe(action(t.el));
+        fishing.phase.set('landed');
+        t.detect();
+        t.emotesButton()!.click();
+        await Promise.resolve();
+        t.detect();
+        expect(t.up()).toBe(true);
+        TestBed.resetTestingModule();
+        expect(open({ touch: true, sharedPier: false }).emotesButton()).toBeNull();
+        TestBed.resetTestingModule();
+        // With the chat's panel up there is a V or an LB to hold.
+        expect(open().emotesButton()).toBeNull();
+    });
+
+    it('takes one press of A to open from the button, one to play, and neither reaches the lake', async () => {
+        const t = open({ touch: true });
+        // Past the pond's own guard against a press from before it opened.
+        const opened = Date.now();
+        vi.spyOn(Date, 'now').mockImplementation(() => opened + BALANCE.confirmGraceMs);
+        fishing.phase.set('bite');
+        t.detect();
+        t.emotesButton()!.focus();
+        t.pad(LibGamepadButton.A, true);
+        await Promise.resolve();
+        t.detect();
+        expect(t.up()).toBe(true);
+        t.pad(LibGamepadButton.A, false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+        t.pad(LibGamepadButton.A, true);
+        expect(t.playSlot).toHaveBeenCalledOnce();
+        t.pad(LibGamepadButton.A, false);
+        expect(t.up()).toBe(false);
+        expect(document.activeElement).toBe(action(t.el));
+        t.untouched();
+        t.pad(LibGamepadButton.A, true);
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['the strike', INPUT_ACTIONS.FISHING_STRIKE],
+        ['a camera turn', INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT],
+    ])('gives a press to %s alone when the player has bound it to LB, or to V', (_, bound) => {
+        const t = open();
+        const bindings = TestBed.inject(InputBindingsService);
+        onTestFinished(() => bindings.reset());
+        bindings.setBinding(bound, { keys: ['v'], buttons: [LibGamepadButton.LB] });
+        fishing.phase.set('bite');
+        t.detect();
+        const before = t.lake.camera.goal.az;
+        const turned = () => t.lake.camera.goal.az !== before;
+        const strike = bound === INPUT_ACTIONS.FISHING_STRIKE;
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.LB, false);
+        expect(fishing.press).toHaveBeenCalledTimes(strike ? 1 : 0);
+        expect(turned()).toBe(!strike);
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(false);
+        t.key('keyup', 'v');
+        expect(fishing.press).toHaveBeenCalledTimes(strike ? 2 : 0);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
 
     it.each<FishingUiPhase>(['idle', 'wait', 'bite', 'landed', 'missed'])('opens while the lake is at "%s", on V and on LB', phase => {
         const t = open();
