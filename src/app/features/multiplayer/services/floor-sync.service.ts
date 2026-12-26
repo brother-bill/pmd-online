@@ -81,6 +81,7 @@ import type {
     FloorIntent,
     GridPos,
     MoveWaitNote,
+    PartyExit,
     PartyLeave,
     PeerHit,
     PeerItemFlight,
@@ -2552,8 +2553,8 @@ export class FloorSyncService {
     private restockOpen = false;
     /** Which part of this floor number we stand in (`PartyExit.from`): 0 the floor, else a detour room. */
     private place = 0;
-    /** The stairs our own finished vote was for, while it waits on the host's word. */
-    private leaveAsked: number | null = null;
+    /** The way out our own finished vote was for, while it waits on the host's word. */
+    private leaveAsked: Omit<PartyExit, 'from'> | null = null;
     /** FLOOR HOST: a new host lets nobody go before this, so the flags can be restated to it. */
     private leaveNotBefore = 0;
     private leaveGraceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2615,9 +2616,12 @@ export class FloorSyncService {
         this.sendExitWord({ kind: 'stairsWait', waiting, floor: this.state.floor, ...this.decisionSaid(), note });
     }
 
-    /** Our copy of the stairs vote is over: ask the host whether the party may leave. */
-    askToLeave(secret: number): void {
-        this.leaveAsked = secret;
+    /**
+     * Our copy of the stairs vote is over: ask the host whether the party may
+     * leave. `landing`: by a shortcut, to that floor (`PartyExit.landing`).
+     */
+    askToLeave(secret: number, landing?: number): void {
+        this.leaveAsked = landing === undefined ? { secret } : { secret, landing };
         this.restateExit();
     }
 
@@ -2631,7 +2635,7 @@ export class FloorSyncService {
             this.sendExitWord({ ...about, ...this.decisionSaid() });
         }
         if (this.leaveAsked !== null && !this.leaveFromHere(state)) {
-            this.sendExitWord({ ...about, leave: { secret: this.leaveAsked, from: this.place } });
+            this.sendExitWord({ ...about, leave: { ...this.leaveAsked, from: this.place } });
         }
     }
 
