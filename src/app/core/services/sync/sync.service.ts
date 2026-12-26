@@ -2051,9 +2051,7 @@ export class SyncService {
             const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted);
             if (adopt.length === 0) return;
             // This device's roster was never in those runs: what its Pokémon hold stays (`parked-hands.ts`)
-            const here = new Set((await this.save.getRoster()).map(entry => entry.id));
-            const rows = adopt.map(row => (row.pitParty ? { ...row, pitParty: withSettledHands(row.pitParty, here) } : row));
-            if ((await this.db.adoptRunStates(rows)) > 0) this.markDirty();
+            if ((await this.db.adoptRunStates(adopt.map(withSettledHands))) > 0) this.markDirty();
         } catch (error) {
             this.crashReports.reportRejection('sync/adopt-cloud-runs')(error);
         }

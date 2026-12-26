@@ -320,6 +320,32 @@ describe('a suspended run on the wire', () => {
         for (const bad of [false, 1, 'true']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
     });
 
+    it('so does what a copy with no roster member holds, or held as it fainted', () => {
+        const copy = { rosterId: 'released', species: 'Charmander', dexNo: 4, level: 9, xp: 1, moves: ['Ember'], heldItem: 'zinc_band' };
+        const row = (own: object) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, ...own }] }) as PmdRunState;
+        const own = { handLive: true, handOwn: true, fallenHands: ['iron_thorn'] };
+        const record: SuspendedRunRecord = { ...suspendedRunState(row(own))!, slot: 1, storedAt: '2026-12-26T13:40:01.000Z' };
+        expect(parkedRunOf(record)?.pitParty).toEqual([{ ...copy, ...own }]);
+        expect(carriedRunOf(row(own))?.pitParty).toEqual([{ ...copy, ...own }]);
+        for (const bad of [{ handOwn: 1 }, { fallenHands: 'iron_thorn' }, { fallenHands: [] }, { fallenHands: [''] }]) {
+            expect(carriedRunOf(row(bad))?.pitParty, JSON.stringify(bad)).toEqual([copy]);
+        }
+    });
+
+    it('an ordinary run\'s hands ride both copies with its vitals, the mark never without its item', () => {
+        const vitals = { rosterId: 'a', hp: 10, maxHp: 20, pp: [3] };
+        const row = (hand: object) => ({ ...SKY_TOWER, party: [{ ...vitals, ...hand }] }) as PmdRunState;
+        for (const heldItem of ['zinc_band', null]) {
+            const hand = { heldItem, handLive: true };
+            const record: SuspendedRunRecord = { ...suspendedRunState(row(hand))!, slot: 1, storedAt: '2026-12-26T13:40:01.000Z' };
+            expect(parkedRunOf(record)?.party).toEqual([{ ...vitals, ...hand }]);
+            expect(carriedRunOf(row(hand))?.party).toEqual([{ ...vitals, ...hand }]);
+        }
+        for (const bad of [{}, { heldItem: 'zinc_band' }, { handLive: true }, { heldItem: 7, handLive: true }]) {
+            expect(carriedRunOf(row(bad))?.party, JSON.stringify(bad)).toEqual([vitals]);
+        }
+    });
+
     describe('the story guest standing at the park (bug #7010)', () => {
         const guest = {
             id: 'story-guest-tyranitar',
