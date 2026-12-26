@@ -184,11 +184,17 @@ export class SunMap {
     private readonly paints: Paint[] = [];
     private readonly offset = new THREE.Vector3();
     private readonly lens = new THREE.Camera();
+    /**
+     * Stands in the picture's place in a room without windows. Not null: three.js
+     * then binds a color texture to a shadow sampler, which the GPU refuses to
+     * draw with, and all of the room but the Pokémon was black.
+     */
+    private readonly unseen = compared(new THREE.DepthTexture(1, 1, THREE.UnsignedIntType));
 
     constructor(private readonly room: THREE.Box3) {
         const each = <T>(value: () => T): T[] => Array.from({ length: MOST_SUNS }, value);
         this.uniforms = {
-            uSunFirst: { value: null }, uSunGlass: { value: null },
+            uSunFirst: { value: this.unseen }, uSunGlass: { value: null },
             uSunTo: { value: each(() => new THREE.Matrix4()) },
             uSunToward: { value: each(() => new THREE.Vector3()) },
             uSunSpan: { value: each(() => new THREE.Vector3(1, 1, 1)) },
@@ -295,6 +301,7 @@ export class SunMap {
     dispose(): void {
         for (const { glass, open, stop } of this.paints) for (const material of [glass, open, stop]) material.dispose();
         for (const shape of this.openings) shape.dispose();
+        this.unseen.dispose();
         this.forget();
     }
 
@@ -312,14 +319,20 @@ export class SunMap {
         this.forget();
         const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false } as const;
         const glass = new THREE.WebGLRenderTarget(wide, high, { ...near, depthBuffer: false });
-        const depth = new THREE.DepthTexture(wide, high, THREE.UnsignedIntType);
-        depth.minFilter = depth.magFilter = THREE.LinearFilter;
-        depth.compareFunction = THREE.LessEqualCompare;
+        const depth = compared(new THREE.DepthTexture(wide, high, THREE.UnsignedIntType));
         const first = new THREE.WebGLRenderTarget(wide, high, { ...near, depthTexture: depth });
         this.uniforms.uSunGlass.value = glass.texture;
         this.uniforms.uSunFirst.value = depth;
         return this.drawn = { glass, first };
     }
+}
+
+/** Asked for how far it is, and answers whether that is nearer. */
+function compared(depth: THREE.DepthTexture): THREE.DepthTexture {
+    depth.minFilter = depth.magFilter = THREE.LinearFilter;
+    depth.compareFunction = THREE.LessEqualCompare;
+    depth.needsUpdate = true;
+    return depth;
 }
 
 /** It stands where it is put, seen or not by a lens that is none. */

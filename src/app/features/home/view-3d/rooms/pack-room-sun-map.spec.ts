@@ -45,6 +45,17 @@ describe('the room as the sun sees it', () => {
         map.dispose();
     });
 
+    it('has a picture to compare with before one is drawn, as a room without windows never draws one', () => {
+        const map = new SunMap(ROOM);
+        map.aim([]);
+        const first = map.uniforms.uSunFirst.value as THREE.DepthTexture;
+        // Nothing here, or a picture of colors, and the graphics card refuses to draw the room at all.
+        expect(first.isDepthTexture).toBe(true);
+        expect(first.compareFunction).not.toBeNull();
+        expect(first.version).toBeGreaterThan(0);
+        map.dispose();
+    });
+
     it('turns with the hour where the set stands, and is drawn anew', () => {
         const map = new SunMap(ROOM);
         map.aim([pane('x', 0), pane('z', 0)]);

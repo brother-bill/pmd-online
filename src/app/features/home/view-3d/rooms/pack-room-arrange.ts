@@ -54,6 +54,10 @@ const FLAT = 0.09;
 const TOUCH = 0.08;
 /** Held up by neither floor nor wall, a piece hangs from a ceiling, at least this high, or from what is not here. */
 const CEILING = 2.1;
+/** Standing higher than this on no piece, it stood on the other room itself, a window sill or a platform, which is not here. */
+const PERCHED = 0.08;
+/** What small things off a sill go on: no taller than this, and they themselves no larger, meters. */
+const TOP = { most: 1.3, small: 0.6, gap: 0.03 } as const;
 /** How far a piece is moved to find a place, and by what step. */
 const SEEK = { most: 1.2, step: 0.2 } as const;
 
@@ -117,8 +121,25 @@ export function arrangeRoom({ id, room, own, after, openings }: ArrangeRoom): { 
     const stood: { readonly was: Box; readonly box: Box }[] = [];
     const offered = ensembles(after.pieces).filter(({ root }) => !isFitted(root));
     const area = ({ root: { size } }: Ensemble): number => size[0] * size[2];
+    const tops: Top[] = [];
     let placed = 0;
-    for (const { root, rest } of offered.sort((a, b) => area(b) - area(a))) {
+    const perched = ({ root }: Ensemble): boolean => root.mount === 'stand' && root.y > PERCHED;
+    // What stood on the room itself comes last: by then there is something to put it on.
+    for (const { root: from, rest: its } of offered.sort((a, b) => Number(perched(a)) - Number(perched(b)) || area(b) - area(a))) {
+        const lower = perched({ root: from, rest: its });
+        if (lower && !its.length) {
+            const top = tops.find(each => (each.spot = freeSpot(each, from)) !== null);
+            if (top) {
+                const [x, z] = top.spot!;
+                const put = { ...from, x, z, y: top.y };
+                top.taken.push(boxOf(put));
+                out.push({ ...moved(put, [], 0, 0, name)[0], on: top.id });
+                placed++;
+                continue;
+            }
+        }
+        const down = (piece: ArrangedPiece): ArrangedPiece => (lower ? { ...piece, y: piece.y - from.y } : piece);
+        const [root, rest] = [down(from), its.map(down)];
         const [w, , d] = root.size;
         // Along its own wall, and as near to it as it was, or all round where it stands free.
         const back = root.faces % 180 === 0;
@@ -143,10 +164,47 @@ export function arrangeRoom({ id, room, own, after, openings }: ArrangeRoom): { 
         if (!found) continue;
         const [dx, dz] = [x - root.x + found[0], z - root.z + found[1]];
         if (!flat) stood.push({ was, box: boxOf({ ...root, x: root.x + dx, z: root.z + dz }) });
-        out.push(...moved(root, rest, dx, dz, name));
+        const put = moved(root, rest, dx, dz, name);
+        out.push(...put);
+        const y = root.y + root.size[1];
+        // Only where something stands on it already is its top known to be flat, and not a chair's back.
+        const on = rest.filter(piece => piece.on === root.id && Math.abs(piece.y - y) < TOP.gap);
+        if (on.length && y <= TOP.most) {
+            tops.push({ id: put[0].id, y, box: boxOf({ ...root, x: root.x + dx, z: root.z + dz }), taken: rest.map(piece => boxOf({ ...piece, x: piece.x + dx, z: piece.z + dz })), spot: null });
+        }
         placed++;
     }
     return { pieces: out, share: offered.length ? placed / offered.length : 0 };
+}
+
+/** The top of a piece that things stand on. */
+interface Top {
+    readonly id: string;
+    readonly y: number;
+    readonly box: Box;
+    readonly taken: Box[];
+    spot: readonly [x: number, z: number] | null;
+}
+
+/** Where on a top a small thing stands clear of what is there, nearest its middle, or nowhere. */
+function freeSpot({ box: { min, max }, taken, y }: Top, piece: ArrangedPiece): readonly [x: number, z: number] | null {
+    const [w, h, d] = piece.size;
+    if (Math.max(w, h, d) > TOP.small) return null;
+    const steps = (from: number, to: number): number[] => {
+        const span = to - from;
+        if (span < 0) return [];
+        const count = Math.max(1, Math.ceil(span / 0.1));
+        return Array.from({ length: count + 1 }, (_, i) => from + (span * i) / count).sort((a, b) => Math.abs(a - (from + to) / 2) - Math.abs(b - (from + to) / 2));
+    };
+    const zs = steps(min.z + d / 2 + TOP.gap, max.z - d / 2 - TOP.gap);
+    for (const x of steps(min.x + w / 2 + TOP.gap, max.x - w / 2 - TOP.gap)) {
+        for (const z of zs) {
+            const at = boxOf({ ...piece, x, y, z });
+            const clear = taken.every(other => at.max.y <= other.min.y || other.max.y <= at.min.y || at.min.x >= other.max.x + TOP.gap || other.min.x >= at.max.x + TOP.gap || at.min.z >= other.max.z + TOP.gap || other.min.z >= at.max.z + TOP.gap);
+            if (clear) return [x, z];
+        }
+    }
+    return null;
 }
 
 function moved(root: ArrangedPiece, rest: readonly ArrangedPiece[], dx: number, dz: number, name: (piece: string) => string): DecorPiece[] {

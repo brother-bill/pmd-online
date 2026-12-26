@@ -47,6 +47,27 @@ describe('furnishing a room after another', () => {
         expect(out.pieces.map(({ name }) => name)).toEqual([CURTAIN.name]);
     });
 
+    it('leaves nothing in the air that stood on the other room itself, a sill or a platform', () => {
+        const sill = { y: 1.16, standoff: 0.2, size: [0.2, 0.2, 0.2] as const };
+        const abacus = piece('R2_Abacus_1', 1, -2.3, sill);
+        const alone = find(arrange([abacus], { own: [] }), abacus.name)!;
+        expect(alone).toMatchObject({ y: 0, on: null });
+        // On a table things stand on already, clear of them.
+        const out = arrange([TABLE, JAR, abacus, piece('R2_Plant_1', 2, -2.2, { ...sill, size: [0.5, 0.9, 0.5] })], { own: [] });
+        const put = find(out, abacus.name)!;
+        expect(put).toMatchObject({ y: 0.8, on: find(out, TABLE.name)!.id });
+        const jar = find(out, JAR.name)!;
+        expect(Math.max(Math.abs(put.x - jar.x), Math.abs(put.z - jar.z))).toBeGreaterThanOrEqual(0.15);
+        // Too large for a table top: the floor.
+        expect(find(out, 'R2_Plant_1')).toMatchObject({ y: 0, on: null });
+        // And what stands on it comes down with it.
+        const cabinet = piece('R2_Cabinet_1', 0, 0, { y: 0.15 });
+        const cup = piece('R2_Cup_1', 0, 0, { y: 0.95, on: cabinet.id, size: [0.1, 0.1, 0.1] });
+        const both = arrange([cabinet, cup], { own: [] });
+        expect(find(both, cabinet.name)!.y).toBe(0);
+        expect(find(both, cup.name)!.y).toBeCloseTo(0.8);
+    });
+
     it('comes to an end even where two pieces say they hold each other up', () => {
         const ring = [piece('R2_Box_1', 0, 0, { on: 'R2_Box_2' }), piece('R2_Box_2', 0, 0, { on: 'R2_Box_1' })];
         expect(arrange(ring).pieces.length).toBeGreaterThan(0);
