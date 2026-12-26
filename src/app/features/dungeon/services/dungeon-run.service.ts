@@ -1496,6 +1496,19 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * The run was started in town and its dungeon never came up
+     * (`HubWorldScene.dropUnenteredRun`): forget it. Nothing was saved for it
+     * and nothing in the save changes, so a parked run keeps its row and its
+     * bag. Unlike `endRun`, a party's run is not marked as LEFT: this player
+     * never got in, and may still follow the party there.
+     */
+    dropUnentered(): void {
+        const leftBefore = new Set(this.leftRuns);
+        this.endRun();
+        for (const left of [...this.leftRuns]) if (!leftBefore.has(left)) this.leftRuns.delete(left);
+    }
+
+    /**
      * Arm a quicksave resume before changing to the dungeon scene. The run
      * keeps the Well rested bonus it was parked with, and takes no new one.
      */

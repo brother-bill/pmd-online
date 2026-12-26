@@ -60,7 +60,7 @@ describe('a run launched from the square marks its departure (R73)', () => {
             hub.sys.isTransitioning = () => true;
         });
         await changeScene(hub);
-        expect(hub.transitionToLazy).toHaveBeenCalledWith('DungeonScene');
+        expect(hub.transitionToLazy).toHaveBeenCalledWith('DungeonScene', undefined, expect.any(Function));
         expect(hub.departing).toBe(true);
         expect(hub.player.inputLocked).toBe(true);
     });

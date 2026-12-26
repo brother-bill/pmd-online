@@ -1019,6 +1019,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
+        // Before anything here asks whether a run is on
+        this.dropUnenteredRun();
         this.townsfolkLooks.clear();
         this.townsfolkExpected = [];
         this.river = undefined;
@@ -6663,8 +6665,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * no walk-up, road, gate step or click walk starts while the dungeon
      * loads behind the curtain (R73: the story run and the gate's run never
      * did, and the square went on reading its keepers under the pointer).
-     * A handoff that never happened (another took the curtain, or Phaser
-     * refused it) gives the square back.
+     * A handoff that never happened (another took the curtain, the dungeon's
+     * code did not arrive, or Phaser refused it) gives the square back, and
+     * once the card is gone the run started for it is dropped
+     * (`dropUnenteredRun`). Until then the card's Try again goes into the
+     * same run, through here.
      *
      * It is also where the world map's "You are here" follows the run
      * (doc 41 §9 W4), and the dungeon the gate opens on next time: a
@@ -6682,13 +6687,40 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const locked = !!player && !player.inputLocked;
         if (locked) player.inputLocked = true;
         try {
-            await this.transitionToLazy(Scenes.Dungeon);
+            await this.transitionToLazy(Scenes.Dungeon, undefined, () => this.changeScene());
         } finally {
             if (visit === this.hubVisitId && !this.handingOff && this.scene.isActive()) {
                 this.departing = false;
                 if (locked && this.player === player) player.inputLocked = false;
+                void this.dropRunOnceCardGone(visit);
             }
         }
+    }
+
+    /** The handoff failed with the player still here: the run goes with the card that offers Try again. */
+    private async dropRunOnceCardGone(visit: number): Promise<void> {
+        await this.sceneLoading?.whenClear(Scenes.Dungeon);
+        // Try again (or another start) is on its way in, or the square was
+        // left: that handoff, or the next entry, settles the run.
+        if (visit !== this.hubVisitId || this.departing || this.handingOff || !this.scene.isActive()) return;
+        this.dropUnenteredRun();
+    }
+
+    /**
+     * A run marked as being played while the player stands in the square with
+     * no dungeon coming (player report 2026-12-26). Every start here marks
+     * the run first and fetches the dungeon second, and every way out of a
+     * dungeon ends its run before the square is entered, so such a run is one
+     * whose dungeon never came up. Left standing, it kept the expedition
+     * board shut and its Resume / review dead until a reload. Only the mark
+     * goes: a parked run keeps its row and its bag, and is offered again.
+     */
+    private dropUnenteredRun(): void {
+        if (!this.run.isActive()) return;
+        this.crashReports.captureDegradation('hub/dungeon-not-entered', 'A run was started and its dungeon never came up', {
+            'run.id': this.run.dungeon()?.id ?? '',
+        });
+        this.run.dropUnentered();
     }
 
     protected override onShutdown(): void {
