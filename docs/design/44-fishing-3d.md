@@ -1060,6 +1060,21 @@ the far bank stays fogged low-poly (D2's (a) half).
   stands between them and the lens (`keepLeaderInSight`).
   `__pmdTestApi.lakeside.stageAnglers(n)` stands made-up ones for a frame
   bench or a capture.
+- **Names, bubbles and emotes** (doc 108 §4) are HTML over the canvas,
+  `LakesideLabelsComponent`, placed on every drawn frame from the heads the
+  scene reports (`eachHead`). `namedAnglers` says who is named: your party,
+  the three nearest places, and whoever holds a catch up or just spoke.
+  `layoutPierLabels` keeps each label inside the lake's edges and clear of
+  everything that wears `data-screen-notice-avoid`, and of the chat. Bubbles
+  are placed first, so a name moves up out of a bubble's way, and a label with
+  no clear place is left out. What is said is `LakeSpeechService`'s, off the
+  town's `CHAT_BUBBLE`, performed by the town's `EmoteStage`; any phase of an
+  angler's line ends their emote, as walking off does in town.
+- **What a screen reader hears.** A chat line is said by the chat's own live
+  region, which the pond's dialog takes in (`FullViewComponent.owns`). An
+  emote is said once, by the lake. The Landing's chat layer under it is quiet
+  while the lake is up (`chatShownElsewhere`). The labels are hidden, since
+  the "Fishing now" list names everyone.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees

@@ -630,6 +630,14 @@ export const FISHING_3D = {
         catchGapMs: 5_000,
         /** "Landed a rare" is said at most this often, whoever landed it. */
         rareLineGapMs: 10_000,
+        /**
+         * The names and bubbles over the anglers (`pier-label-layout.ts`), CSS
+         * px of the pond's own pane: `gap` between a label and a head or
+         * another label, `edge` from the lake's edges, and `tailInset` from a
+         * bubble's end to where its tail may still stand. A label pushed up
+         * by more than `rise` of the lake's height is left out.
+         */
+        labels: { nearestNamed: 3, gap: 2, edge: 4, tailInset: 8, rise: 0.35 },
     },
 } as const;
 

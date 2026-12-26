@@ -191,7 +191,8 @@ export class FishingService {
     /** Test seam (`__pmdTestApi.fishingAutoReel`, specs): the reference controller reels. */
     private autoReel = false;
     /** The lake's view is up (`lakeOpened`): between casts we still stand at the lake. */
-    private lakeOpen = false;
+    private readonly _lakeUp = signal(false);
+    readonly lakeUp = this._lakeUp.asReadonly();
 
     private readonly _phase = signal<FishingUiPhase>('idle');
     private readonly _snapshot3d = signal<FishingSnapshot3d | null>(null);
@@ -226,14 +227,14 @@ export class FishingService {
 
     /** The lake's view has built its scene: we are on the pier, at rest. */
     lakeOpened(): void {
-        this.lakeOpen = true;
+        this._lakeUp.set(true);
         this.sendPose({}, 'rest');
     }
 
     /** The lake's view is gone or lost its scene: we are off the pier, whatever the line was doing. */
     lakeClosed(): void {
-        if (!this.lakeOpen) return;
-        this.lakeOpen = false;
+        if (!this._lakeUp()) return;
+        this._lakeUp.set(false);
         this.sendPose({}, 'rest');
     }
 
@@ -248,9 +249,9 @@ export class FishingService {
         const pokemon = held?.kind === 'pokemon' ? held : null;
         const lake = BALANCE.sharedPier
             ? {
-                  fl: this.lakeOpen ? lakePhaseKey(phase) : 0,
-                  fc: this.lakeOpen && pokemon ? pokemon.entry.species : '',
-                  fcs: this.lakeOpen && pokemon?.shiny ? 1 : 0,
+                  fl: this._lakeUp() ? lakePhaseKey(phase) : 0,
+                  fc: this._lakeUp() && pokemon ? pokemon.entry.species : '',
+                  fcs: this._lakeUp() && pokemon?.shiny ? 1 : 0,
               }
             : {};
         const patch = { ...fs, ...lake };

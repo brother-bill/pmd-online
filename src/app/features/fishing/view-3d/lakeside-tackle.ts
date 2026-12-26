@@ -286,6 +286,11 @@ export class LakesideTackle {
         if (this.catchArt.kind !== 'none') this.placeCatch(nowMs);
     }
 
+    /** The top of the "!" over the leader, world height, or null while it is down. */
+    get markTop(): number | null {
+        return this.emote.visible ? this.emote.position.y + BITE_MARK_SIZE / 2 : null;
+    }
+
     dispose(): void {
         this.clearCatch();
         for (const ring of this.rings) ring.mesh.removeFromParent();

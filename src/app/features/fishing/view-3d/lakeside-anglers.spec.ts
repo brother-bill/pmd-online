@@ -44,7 +44,7 @@ function cdn() {
             Object.entries(VARIANTS).map(([path, name]) => [
                 path,
                 // A very wide Pokémon: three tiles.
-                { metadata: { id: path, name, path }, animations: Object.fromEntries(['Idle', 'Throw', 'Hop'].map(n => [n, animation(n, id === dex('Milotic') ? 72 : 32)])) },
+                { metadata: { id: path, name, path }, animations: Object.fromEntries(['Idle', 'Throw', 'Hop', 'Dance', 'Nod'].map(n => [n, animation(n, id === dex('Milotic') ? 72 : 32)])) },
             ]),
         ),
     });
@@ -512,5 +512,91 @@ describe('LakesideAnglers — cost and disposal', () => {
         late.net.answerAll();
         await settle();
         expect(late.anglers.counts()).toEqual({ listed: 0, drawn: 0, held: 0, loading: 0 });
+    });
+});
+
+describe('LakesideAnglers — emotes and heads (doc 108 §4)', () => {
+    async function dancing(hold: number | 'until-moved', role = 'Dance') {
+        const p = pier();
+        p.anglers.set([angler(0, 'line-out')], 0);
+        await p.stand(0);
+        const driver = p.anglers.emoteDriver('0')!;
+        await driver.preloadAnimations!([role]);
+        driver.playEmote!(role, 'down', hold);
+        p.draw(1000);
+        return { ...p, driver };
+    }
+
+    it('has a body to play on only for an angler who is drawn', async () => {
+        const p = pier();
+        p.anglers.set([angler(0)], 0);
+        expect(p.anglers.emoteDriver('0')).toBeNull();
+        await p.stand(0);
+        expect(p.anglers.emoteDriver('0')).not.toBeNull();
+        expect(p.anglers.emoteDriver('1')).toBeNull();
+        p.anglers.set([], 1);
+        p.draw(1);
+        expect(p.anglers.emoteDriver('0')).toBeNull();
+    });
+
+    it('plays a gesture once, until it is ended', async () => {
+        const p = await dancing(1200, 'Nod');
+        expect(p.body(0)!.role).toBe('Nod');
+        // Two frames of half a second, then held on the last.
+        p.draw(3100);
+        expect(p.body(0)!.frameIndex).toBe(1);
+        p.driver.endEmote!('down');
+        p.draw(3200);
+        expect(p.body(0)!.role).toBe('Idle');
+    });
+
+    it('repeats one that goes on, until their line does something', async () => {
+        const p = await dancing('until-moved');
+        p.draw(2100);
+        expect([p.body(0)!.role, p.body(0)!.frameIndex]).toEqual(['Dance', 0]);
+        p.draw(2600);
+        expect(p.body(0)!.frameIndex).toBe(1);
+        p.anglers.set([angler(0, 'bite')], 3000);
+        p.draw(3000);
+        expect(p.body(0)!.role).toBe('Idle');
+    });
+
+    it('starts again when the same emote is sent again', async () => {
+        const p = await dancing(1200, 'Nod');
+        p.draw(3100);
+        expect(p.body(0)!.frameIndex).toBe(1);
+        p.driver.playEmote!('Nod', 'down', 1200);
+        p.draw(3200);
+        expect([p.body(0)!.role, p.body(0)!.frameIndex]).toEqual(['Nod', 0]);
+    });
+
+    it('frees an emote’s sheet with its angler', async () => {
+        const p = await dancing(1200);
+        expect(p.inside.pool.size).toBe(2);
+        p.anglers.set([], 2000);
+        p.draw(2000);
+        expect(p.inside.pool.size).toBe(0);
+    });
+
+    it('gives the top of each head in the picture, over the "!" and over a held catch', async () => {
+        const p = pier();
+        p.anglers.set([angler(0, 'line-out'), angler(1, 'line-out')], 0);
+        await p.stand(0);
+        const tops = () => {
+            const out = new Map<string, number>();
+            p.anglers.eachHead(p.camera, (id, top) => out.set(id, top.y));
+            return out;
+        };
+        const standing = tops();
+        expect([...standing.keys()].sort()).toEqual(['0', '1']);
+        expect(standing.get('0')).toBeGreaterThan(pierFeet(PIER_PLACES[0]).y);
+        p.anglers.set([angler(0, 'bite'), angler(1, 'landed', { held: caught('Magikarp') })], 1000);
+        await p.stand(1000);
+        p.draw(5000);
+        expect(tops().get('0')).toBeGreaterThan(standing.get('0')!);
+        expect(tops().get('1')).toBeGreaterThan(tops().get('0')!);
+        p.camera.lookAt(0, 0.5, 60);
+        p.draw(5100);
+        expect(tops().size).toBe(0);
     });
 });

@@ -43,6 +43,7 @@ import {
     FishingService,
 } from '../services/fishing.service';
 import type { AnglerPhase } from '../lib/pier/lake-phase';
+import { LakeSpeechService } from '../services/lake-speech.service';
 import { PierService } from '../services/pier.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -97,6 +98,7 @@ import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt, type LakePaletteStop } from './lake-time';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import { lakeOpenDistance } from './lake-layout';
+import { LakesideLabelsComponent } from './lakeside-labels.component';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -273,6 +275,9 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   `emotesAllowed`. It claims the pad and holds focus while it is up, so no
  *   press made in it reaches the reel or the camera, and closing it puts focus
  *   back on the action button too.
+ * - **The other anglers' names, bubbles and emotes** (doc 108 §4) are
+ *   `LakesideLabelsComponent`, placed on each drawn frame from the heads the
+ *   scene reports; what is said is `LakeSpeechService`'s.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
@@ -281,7 +286,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   the old Easy reel option (`BALANCE.fishReel.calm`), one button held.
  */
 @Component({
-    imports: [HudDockLaneComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
+    imports: [HudDockLaneComponent, LakesideLabelsComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
+    providers: [LakeSpeechService],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -296,6 +302,10 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 role="img"
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
+            @if (sharedPier && !interrupted()) {
+                <!-- Over the canvas and under everything pressed. -->
+                <app-lakeside-labels />
+            }
             @if (reel()) {
                 <!-- Hold anywhere on the lake to reel (touch and mouse): the
                      whole scene is the reel's button while a fish is on, so
@@ -341,6 +351,14 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 </div>
                 <!-- The one time-critical moment, said at once (§3.4). -->
                 <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
+                @if (sharedPier) {
+                    <!-- An emote on the pier, in words. A chat line is the chat's to say. -->
+                    <div class="sr-only" role="status" data-said="emote">
+                        @for (line of speech.said(); track line.id) {
+                            <p>{{ line.text }}</p>
+                        }
+                    </div>
+                }
                 @if (reel(); as reel) {
                     <!-- The reel (owner ask 2026-10-21, FriendSlop's band): the
                          water column with the catch band and the fish, the catch
@@ -879,6 +897,9 @@ export class LakesideViewComponent {
     protected readonly fishing = inject(FishingService);
     private readonly afterglow = inject(FestivalAfterglowService);
     private readonly pier = inject(PierService);
+    protected readonly speech = inject(LakeSpeechService);
+    protected readonly sharedPier = BALANCE.sharedPier;
+    private readonly labels = viewChild(LakesideLabelsComponent);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
@@ -1163,6 +1184,7 @@ export class LakesideViewComponent {
                     },
                     limits: this.graphics.limits(),
                     onTacklePose: pose => this.tacklePose.set(pose),
+                    onDrawn: () => this.labels()?.place(visit => this.scene?.eachHead(visit)),
                     resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
                     // The near scenery's models (doc 44 §13), wired as the camp's view wires them.
                     models: {
@@ -1205,6 +1227,7 @@ export class LakesideViewComponent {
         });
 
         this.bindReel();
+        this.speech.playOn(id => this.scene?.emoteDriver(id) ?? null);
 
         destroyRef.onDestroy(() => {
             this.fishing.lakeClosed();
@@ -1685,19 +1708,14 @@ export class LakesideViewComponent {
         };
     }
 
-    /** The leader on the jetty; the partner stays home (doc 44 §1.2). */
+    /** The leader on the jetty, as everybody else sees them; the partner stays home (doc 44 §1.2). */
     private async showLeader(): Promise<void> {
         try {
             // The pond is town: the Town look, the leader unless one is set.
             const leader = (await this.save.getTownLook()).look;
             if (!leader) return;
-            const { form, spots } = spriteVariantFor(leader);
-            await this.scene?.showLeader({
-                dexId: String(leader.dexNo),
-                shiny: leader.shiny,
-                ...(form ? { form } : {}),
-                ...(spots === undefined ? {} : { spots }),
-            });
+            this.speech.setSelf(leader);
+            await this.scene?.showLeader({ dexId: String(leader.dexNo), ...spriteVariantFor(leader, 'held-stone') });
         } catch (error) {
             console.error('[Lakeside] leader could not be read', error);
         }

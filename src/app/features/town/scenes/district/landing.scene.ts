@@ -653,6 +653,11 @@ export class LandingScene extends DistrictScene {
         return this.visiblePeersIn('south').filter(isLakeOpen).length;
     }
 
+    /** On the shared pier the lake shows and says them (`LakeSpeechService`), for as long as it has a scene to draw. */
+    protected override chatShownElsewhere(): boolean {
+        return BALANCE.sharedPier && this.fishing.lakeUp();
+    }
+
     protected override async openStation(key: string): Promise<void> {
         switch (key as SouthStationKey) {
             case 'spring':

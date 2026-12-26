@@ -38,6 +38,7 @@ import type { PmdFishingRecord } from '../../../../shared/types/records/fishing'
 import { PmdDialogFrameComponent } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar/pmd-scroll-shell.component';
+import { CHAT_SAID_ID } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
 import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../view-3d/lakeside-view.component';
@@ -106,7 +107,7 @@ export type PondPanel = 'log' | 'rods' | 'pier';
         PierListComponent,
     ],
     template: `
-        <app-full-view class="pond" labelledBy="pond-title" (dismiss)="onDismiss()">
+        <app-full-view class="pond" labelledBy="pond-title" [owns]="chatSaidId" (dismiss)="onDismiss()">
             <div class="bar pmd-hud-panel" data-screen-notice-avoid>
                 <div class="bar-info">
                     <h2 id="pond-title" class="title">{{ t('story.fishing.ui.title') }}</h2>
@@ -547,6 +548,8 @@ export class PondOverlayComponent {
     };
 
     protected readonly sharedPier = BALANCE.sharedPier;
+    /** The chat is over the lake, so its lines are heard here too. */
+    protected readonly chatSaidId = CHAT_SAID_ID;
     protected readonly pier = inject(PierService);
 
     /** Asked once, when the pond opens (doc 44 §8.4). */

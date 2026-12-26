@@ -44,7 +44,7 @@ import { FakeGuildMessages, guildmate } from '../../../../../testing/fake-guild-
 import { enText } from '../../../../../testing/en-pack';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { HudDockLaneComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock-lane.component';
-import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { CHAT_SAID_ID, HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { tooltipText } from '../../../../../testing/tooltip-text';
 
 /** The panel's buttons, each by its one class that names it (the head's: chat-move, log-fold, chat-resize). */
@@ -1714,7 +1714,7 @@ describe('ChatWidgetComponent — the dungeon log before chat unlocks', () => {
         const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
         expect(log.getAttribute('aria-live')).toBe('off');
         expect(log.getAttribute('aria-label')).toBe('dungeon.hud.log.panel_title');
-        expect(ui.root.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+        expect(ui.root.querySelector('[role="status"][aria-live="polite"]')?.id).toBe(CHAT_SAID_ID);
     });
 
     it('says the floor is quiet, not who would hear a chat line, while empty', async () => {
