@@ -37,8 +37,8 @@ describe('the owner\'s listening pass, as the Music page reads it', () => {
     it('keeps every row, number, tag, vibe and favorite the owner wrote (nothing to retype)', () => {
         const raw = (VIBES as { tracks: { n: number; id: string; title: string; tags?: string[]; vibe?: string; favorite?: boolean }[] }).tracks;
         expect(MUSIC_PASS).toHaveLength(raw.length);
-        // The library's 298 tracks and the owner's two originals (2026-11-29).
-        expect(raw.length).toBe(300);
+        // The library's 298 tracks and the owner's two originals (2026-11-29), and the night's song (2026-12-26).
+        expect(raw.length).toBe(301);
         raw.forEach((source, i) => {
             const parsed = MUSIC_PASS[i];
             expect(parsed.n, source.id).toBe(source.n);
@@ -48,7 +48,7 @@ describe('the owner\'s listening pass, as the Music page reads it', () => {
             expect(parsed.vibe, source.id).toBe(source.vibe ?? '');
             expect(parsed.favorite, source.id).toBe(source.favorite === true);
         });
-        expect(MUSIC_PASS.filter(r => r.tags.length > 0 || r.vibe).length).toBe(266);
+        expect(MUSIC_PASS.filter(r => r.tags.length > 0 || r.vibe).length).toBe(267);
         expect(MUSIC_PASS.filter(r => r.favorite).length).toBe(21);
     });
 
@@ -96,7 +96,7 @@ describe('an edit records only what differs from the pass', () => {
 describe('export and import, in the owner\'s listening-page shape', () => {
     it('exports every track as { n, id, title, tags, vibe, favorite }', () => {
         const rows = exportMusicNotes(MUSIC_PASS.map(r => noteOf(r, undefined)));
-        expect(rows).toHaveLength(300);
+        expect(rows).toHaveLength(301);
         expect(Object.keys(rows[0])).toEqual(['n', 'id', 'title', 'tags', 'vibe', 'favorite']);
         expect(rows[0]).toEqual({ n: 1, id: MUSIC_PASS[0].id, title: MUSIC_PASS[0].title, tags: MUSIC_PASS[0].tags, vibe: '', favorite: false });
     });
@@ -122,8 +122,8 @@ describe('export and import, in the owner\'s listening-page shape', () => {
 
     it('reads the pass file itself and this page\'s own export, and refuses anything else', () => {
         const exported = exportMusicNotes(MUSIC_PASS.map(r => noteOf(r, undefined)));
-        expect(parseMusicNotesImport(exported, MUSIC_PASS).patches.size).toBe(300);
-        expect(parseMusicNotesImport(VIBES, MUSIC_PASS).patches.size).toBe(300);
+        expect(parseMusicNotesImport(exported, MUSIC_PASS).patches.size).toBe(301);
+        expect(parseMusicNotesImport(VIBES, MUSIC_PASS).patches.size).toBe(301);
         expect(() => parseMusicNotesImport({ nope: true }, MUSIC_PASS)).toThrow(/list of tracks/);
     });
 });

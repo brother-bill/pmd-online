@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { encodeTownGuildMark } from '../../../multiplayer/lib/guild-mark.contract';
 import { PartySessionService, type PeerPresence } from '../../../multiplayer/services/party-session.service';
-import type { GhostGuild } from '../../scenes/district/town-peers';
+import type { GhostGuild } from '../../../multiplayer/lib/town-peers';
 import type { GuildOutcome } from './guild-roll.model';
 import { GuildRollService } from './guild-roll.service';
 

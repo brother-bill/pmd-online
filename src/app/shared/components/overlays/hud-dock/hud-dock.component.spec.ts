@@ -7,12 +7,15 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockFloorReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
+import { HudDockLaneComponent } from './hud-dock-lane.component';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
     HUD_DOCK_START_BLOCK_SIZE_VAR,
     HUD_DOCK_START_INLINE_SIZE_VAR,
     HudDockService,
+    type HudDockSide,
+    type HudDockView,
     hudBarBlockSize,
     hudBarInlineStart,
     hudBlockEnd,
@@ -35,9 +38,11 @@ const read = (relative: string) => readFileSync(join(appRoot, relative), 'utf8')
 /** Two components, each declaring a dock item where its logic lives. */
 @Component({
     standalone: true,
-    imports: [HudDockComponent, HudDockItemDirective],
+    imports: [HudDockComponent, HudDockLaneComponent, HudDockItemDirective],
     template: `
         <app-hud-dock />
+        <app-hud-dock-lane class="over" side="view" />
+        <app-hud-dock-lane class="next" side="beside" />
         @if (house()) {
         <ng-template appHudDockItem [dockOrder]="20"><span class="item house">house</span></ng-template>
         }
@@ -59,7 +64,7 @@ class DockHost {
     readonly speaker = signal(false);
     readonly chatText = signal('chat');
     readonly order = signal(10);
-    readonly chatSide = signal<'end' | 'start'>('end');
+    readonly chatSide = signal<HudDockSide>('end');
 }
 
 function setup() {
@@ -103,6 +108,37 @@ describe('HudDockComponent — one dock, every corner item in it', () => {
         ui.detect();
         expect(ui.order()).toEqual(['walk', 'house']);
         expect(ui.service.items()).toHaveLength(2);
+    });
+
+    it('hands an item to a full view\'s lanes and takes it back, one place at a time', () => {
+        const ui = setup();
+        const root = ui.dock.parentElement!;
+        const where = () => ['app-hud-dock', '.over', '.next'].filter(lane => root.querySelector(`${lane} .item.chat`));
+        expect(where()).toEqual(['app-hud-dock']);
+        for (const [side, lane] of [['view', '.over'], ['beside', '.next'], ['end', 'app-hud-dock']] as const) {
+            ui.host.chatSide.set(side);
+            ui.detect();
+            expect(where(), side).toEqual([lane]);
+        }
+        // Alone in a lane, it leaves the covered dock with nothing to announce.
+        ui.host.house.set(false);
+        ui.host.walk.set(false);
+        ui.host.chatSide.set('view');
+        ui.detect();
+        expect(ui.dock.getAttribute('role')).toBeNull();
+    });
+
+    it('has one open view, and an old one\'s release leaves a newer one up', () => {
+        const { service } = setup();
+        const view = (): HudDockView => ({ compact: signal(false), focusBack: () => undefined });
+        const [first, second] = [view(), view()];
+        expect(service.view()).toBeNull();
+        const closeFirst = service.openView(first);
+        const closeSecond = service.openView(second);
+        closeFirst();
+        expect(service.view()).toBe(second);
+        closeSecond();
+        expect(service.view()).toBeNull();
     });
 
     it('keeps an item bound to the component that declared it', () => {
@@ -604,8 +640,8 @@ describe('HudDockComponent — every docked button is solid over the game (owner
 
 describe('HudDockComponent — every docked button has the neighbors’ box (owner 2026-12-10)', () => {
     const globalStyles = read('src/styles.scss').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    /** The dock's own geometry rule: `app-hud-dock { … }` on its own, apart from the shared fills. */
-    const geometryRule = /(?<!,\s*)^app-hud-dock \{([^}]*)\}/m.exec(globalStyles)?.[1] ?? '';
+    /** The dock's own geometry rule, its and its full-view lane's, apart from the shared fills. */
+    const geometryRule = /(?<!,\s*)^app-hud-dock,\s*app-hud-dock-lane \{([^}]*)\}/m.exec(globalStyles)?.[1] ?? '';
     const token = (name: string) => new RegExp(`--lib-game-btn-${name}:\\s*([^;]+);`).exec(geometryRule)?.[1].trim();
 
     /** A rule's body in a component's styles, by its exact selector. */

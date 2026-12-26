@@ -503,20 +503,17 @@ export function dungeonEnemyLevel(def: Pick<DungeonDef, 'id' | 'index' | 'floors
 }
 
 /**
- * The share of EoS's EXP award a kill in THIS dungeon pays
- * (`BALANCE.openingExpPace`, owner 2026-12-09): the opening's scale through
- * `fullThroughIndex`, sliding linearly to the main quest's
- * `BALANCE.eosExpLadderScale` at `mainQuestFromIndex`, which holds from
- * there on. A run hands it to the engine (`DungeonRunService.expLadderScale`);
- * rescues and jobs in a dungeon pay its share, as they meet its levels.
+ * The share of EoS's EXP award a kill in THIS dungeon pays, or undefined
+ * where it pays the main games' formula (`BALANCE.expFormula`, owner
+ * 2026-12-26): the opening's `BALANCE.openingExpPace.scale` through its
+ * `fullThroughIndex` (owner 2026-12-09), the formula in every dungeon after.
+ *
+ * A run hands it to the engine (`DungeonRunService.expLadderScale`); rescues
+ * and jobs in a dungeon pay as it does, as they meet its levels.
  */
-export function dungeonExpLadderScale(def: Pick<DungeonDef, 'index'>): number {
-    const { scale, fullThroughIndex, mainQuestFromIndex } = BALANCE.openingExpPace;
-    const main = BALANCE.eosExpLadderScale;
-    if (def.index <= fullThroughIndex) return scale;
-    if (def.index >= mainQuestFromIndex) return main;
-    const along = (def.index - fullThroughIndex) / (mainQuestFromIndex - fullThroughIndex);
-    return scale + (main - scale) * along;
+export function dungeonExpLadderScale(def: Pick<DungeonDef, 'index'>): number | undefined {
+    const { scale, fullThroughIndex } = BALANCE.openingExpPace;
+    return def.index <= fullThroughIndex ? scale : undefined;
 }
 
 export function bossLevel(dl: number): number {

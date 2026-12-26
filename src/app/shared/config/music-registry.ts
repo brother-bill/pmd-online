@@ -43,12 +43,22 @@ export function musicTrackPath(track: string): string {
 const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
     'original/night-town': 'sound/original/night-town.mp3',
     'original/sacred-shrine': 'sound/original/sacred-shrine.mp3',
+    // Not one of the two originals: kamikazeC300's song (`NIGHT_BGM`). Here for the same reason, a key the manifest does not list.
+    'custom/realm-of-sovereign-grimoire': 'sound/custom/realm-of-sovereign-grimoire.mp3',
 };
 
 /**
- * Night Town (original): a calm music-box night theme. The town's night bed:
- * the square and the base camp play it in the lighting clock's `night` phase
- * (`DistrictDescriptor.nightBgm`, `placeTrackAt`) instead of their own track.
+ * "Realm of Sovereign Grimoire" by kamikazeC300, the night's music since
+ * 2026-12-26 (owner): the square, the base camp and Evensong play it in the
+ * lighting clock's `night` phase (`DistrictDescriptor.nightBgm`,
+ * `placeTrackAt`) instead of their own track. The file is cut to loop
+ * (`BALANCE.musicLoop.sovereignGrimoire`).
+ */
+export const NIGHT_BGM = 'custom/realm-of-sovereign-grimoire';
+
+/**
+ * Night Town (original): a calm music-box night theme. The night's music from
+ * 2026-11-29 to 2026-12-26 (`NIGHT_BGM` now); a saved café run may still play it.
  */
 export const NIGHT_TOWN_BGM = 'original/night-town';
 
@@ -99,6 +109,7 @@ export interface LoopPoint {
  * The points are measured from the files: `docs/audit/music-loops.md`.
  */
 export function loopPoint(track: string): LoopPoint | null {
+    if (track === NIGHT_BGM) return BALANCE.musicLoop.sovereignGrimoire;
     const row = MUSIC_LOOP_ROWS[track];
     return row ? { startS: row[0], endS: row[1] } : null;
 }
@@ -258,13 +269,14 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
  * one (DX's Makuhita Dojo), which would give away a prize for free.
  *
  * In a café order: the calm towns and first dungeons, then the climbs, then
- * the big legendary and boss themes, the owner's two originals, and the
+ * the big legendary and boss themes, a quiet pair, and the
  * endings with the main theme to close the dial.
  *
  * The originals joined on 2026-11-29 (owner: "i liked night-A and sacred-B
- * if we wanted to keep those"). Night Town is the town's night bed as well;
+ * if we wanted to keep those"); Night Town gave its place to the new night
+ * song on 2026-12-26. That song is the town's night music as well;
  * the town-bed rule above is about the game rips' day themes, which the
- * player hears on every visit, while Night Town only plays after dark.
+ * player hears on every visit, while the night song only plays after dark.
  */
 export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     // Calm: a welcome, and the first dungeons.
@@ -298,9 +310,9 @@ export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-19-boss-battle',
     'blue_rescue_team/1-50-defy-the-legends-versus-legendary',
     'explorers_of_sky/1-68-dialga-s-fight-to-the-finish',
-    // The owner's originals (2026-11-29): a quiet pair after the big themes.
+    // A quiet pair after the big themes: the owner's original and the night's song.
     SACRED_SHRINE_BGM,
-    NIGHT_TOWN_BGM,
+    NIGHT_BGM,
     // The endings, and the main theme.
     'explorers_of_sky/1-70-don-t-ever-forget',
     'blue_rescue_team/1-54-time-of-reunion',
@@ -339,6 +351,8 @@ export const RESTAURANT_RETIRED_RADIO_TRACKS: readonly string[] = [
     'rescue_team_dx/1-74-friend-area-deep-sea-current',
     'rescue_team_dx/1-78-friend-area-stratos-lookout',
     'rescue_team_dx/1-79-friend-area-enclosed-island',
+    // Off the shelf on 2026-12-26, when the night's music changed.
+    NIGHT_TOWN_BGM,
 ];
 
 /**

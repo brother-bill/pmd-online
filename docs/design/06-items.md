@@ -1365,7 +1365,8 @@ upload (`PENDING_UPLOAD`); until then a throw stays silent.
 - none (owner's call, 2026-12-19): foes using what they hold (eating a
   healing item when hurt, throwing a held throwable) and IQ skills for wild
   Pokémon were left out of option 1.
-- none (accepted limit, shared with an ally's Pickup and the Pokémon trap):
+- none (accepted limit, shared with the Pokémon trap; an ally's Pickup names
+  its holder on the claim since 2026-12-25, so a refusal empties that hand):
   in a party the floor host claims a wild's tile through the ordinary
   claim. If the ledger refuses it (a teammate's claim on the same tile still
   in flight, which needs that teammate to have stood there and left within

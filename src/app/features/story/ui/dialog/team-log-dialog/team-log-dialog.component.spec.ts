@@ -13,6 +13,7 @@ import { bloomKey, emptyGardenRecord } from '../../../../../shared/lib/garden/ga
 import { FLOWER_SPECIES_DEFS } from '../../../../../shared/config/flower-genetics';
 import type { PmdGardenRecord } from '../../../../../shared/types/records/garden';
 import { enText } from '../../../../../../testing/en-pack';
+import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
 import { StoryDirectorService } from '../../../services/story-director.service';
 import type { WaitingStoryRun } from '../../../config/story-runs.config';
 import type { StoryJournalRow } from '../../../lib/story-journal';
@@ -186,6 +187,23 @@ describe('TeamLogDialogComponent', () => {
         expect(rows[1].querySelector('.feature-keeper')?.textContent)
             .toMatch(new RegExp(enText('story.square.log.story.progress').replace(/\{\{\w+\}\}/g, '\\d+')));
         expect(rows[0].querySelector('.feature-keeper')).toBeNull();
+    });
+
+    it('a scene its clock holds says when it opens, in the player’s own time', async () => {
+        const opensAt = new Date('2026-12-26T00:00:00Z');
+        const held: StoryJournalRow = { ...JOURNAL[1], next: { key: 'story.square.log.story.next.dusk', opensAt } };
+        const before = JOURNAL[1];
+        JOURNAL[1] = held;
+        try {
+            const { fixture, el } = await render([]);
+            (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+            fixture.detectChanges();
+            const next = el.querySelector('[data-team-log-next]')?.textContent ?? '';
+            expect(next).toContain(formatLocalDateTime(opensAt));
+            expect(next).not.toContain('{{');
+        } finally {
+            JOURNAL[1] = before;
+        }
     });
 
     it('the Story tab says where the next scene waits, and what opens a locked act (dec7)', async () => {

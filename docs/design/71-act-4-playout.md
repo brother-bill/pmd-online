@@ -2812,7 +2812,7 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
   `LampLightLayer` (`EVENSONG_LAMPS`).
 - **The song.** `DistrictDescriptor.duskBgm`, read by `placeTrackAt`:
   "Goodnight" in the lighting clock's dusk phase (19:00 to 21:00 New York
-  time), "At the End of the Day" by day, Night Town after dark.
+  time), "At the End of the Day" by day, the night's song after dark.
 - **The way in.** The last button on the Set Out gate's region strip
   (Free Exploration), after every region: "Evensong", shut with a lock
   until `epilogue.evensong`, then holding only "Visit Evensong" (pad Y).
@@ -2862,7 +2862,7 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
   night one: a standing map crossfades into and out of it, and a story
   score or an ambient bed is never interrupted by it. A map with neither
   track does not poll the hour.
-- **The night is the town's.** After dusk Evensong plays Night Town, as
+- **The night is the town's.** After dusk Evensong plays the night's song, as
   the square and the camps do; the evening theme is the scene's opening
   track, kept for the day.
 - **Collision, widened.** The mask's lane was 24px, but the emitter's 8px

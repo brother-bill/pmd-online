@@ -168,6 +168,7 @@ const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageR
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
     'half-speed', 'faster-user', 'moves-first', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user',
     'raised-user', 'hits-taken', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
+    'statused-user', 'sleeping-target', 'sleepers-only', 'paralyzed-target',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -315,6 +316,10 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         // The calculator has no held item: Acrobatics shows the empty hand.
         attackerHoldsItem: false,
         attackerIq: 0,
+        // Facade reads the burn the inputs asked for. Wake-Up Slap and
+        // Smelling Salts show a target with neither condition, and Dream Eater
+        // a sleeper.
+        attackerFacadeStatus: inputs.burned,
         movePpFraction: rule === 'pp' ? 1 : undefined,
         hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.level,

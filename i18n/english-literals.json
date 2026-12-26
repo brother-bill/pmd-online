@@ -263,11 +263,11 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 148,
+            "count": 150,
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 29,
+            "count": 30,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -659,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1593,
+            "count": 1596,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -787,7 +787,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 333,
+            "count": 337,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -811,7 +811,7 @@
             "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
-            "count": 1514,
+            "count": 2340,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {
@@ -839,7 +839,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 234,
+            "count": 235,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {

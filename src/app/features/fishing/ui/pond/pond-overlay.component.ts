@@ -135,7 +135,7 @@ export type PondPanel = 'log' | 'rods';
                     <!-- The one dynamic import site, so three.js stays in the
                          lake chunk and is fetched only when the pond opens. -->
                     @defer (on immediate) {
-                        <app-lakeside-view (leave)="close()" />
+                        <app-lakeside-view [covered]="panel() !== null" (leave)="close()" />
                     } @loading (minimum 200ms) {
                         <p class="lake-status" role="status">{{ t('story.fishing.ui.lake.loading') }}</p>
                     } @error {

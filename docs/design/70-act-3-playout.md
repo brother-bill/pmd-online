@@ -1360,9 +1360,8 @@ pass:
   exists, but nothing injects `{{nib}}` into later scripts or chatter yet.
 - **Mid-run mini-boss injection** (item 10): not built, so Corsola (§8.1) is
   the planned beat `act3.corsola-bound`. A3-0c's notice runs until Palkia.
-- **Long Walk banner** (§15.3): built 2026-11-18. "{{partner}} wants to walk
-  at sunset." is the beat's `nudgeKey`; the director only nudges a playable
-  beat, so the Set Out gate reads `StoryDirectorService.clockHeldNudge()`
+- **Long Walk banner** (§15.3): built 2026-11-18. The director only nudges a
+  playable beat, so the Set Out gate reads `StoryDirectorService.clockNudge()`
   instead and shows it as a banner under its title line (see Part 2 below).
 - **The party post back to Chime**: `party-post-keeper.ts` returns the post
   at `epilogue.post` (doc 71). Chime's two Act 1 chatter rows are gated
@@ -1379,16 +1378,26 @@ Settled:
   `buildDungeonStoryScript`) and to the square's chatter
   (`nib-name.ts`: the nickname, or "Nib" before A3-4a). Nib's later lines
   use the `▯ <nickname>` nameplate.
-- **Long Walk banner** (built 2026-11-18): `StoryDirectorService.clockHeldNudge()`
-  returns the nudge of a built beat whose gate passes but whose clock holds
-  it. The Set Out gate (`SetOutDialogComponent.loadClockNudge`) reads it
-  once when it opens and shows it as a banner under the header's title line
-  ("{{partner}} wants to walk at sunset."), offline too. The line takes the
+- **Long Walk banner** (built 2026-11-18; the time since 2026-12-25, after a
+  player waited for it at the wrong hour): `StoryDirectorService.clockNudge()`
+  answers for a built, unplayed beat whose gate passes and whose clock holds
+  it or has just let it in. The Set Out gate
+  (`SetOutDialogComponent.loadClockNudge`) shows one line under the header's
+  title line, offline too:
+  - held: `heldNudgeKey`, "{{partner}} wants to walk at sunset. Come back to
+    the square after {{time}} (your time)." `{{time}}` is `clockOpensAt`
+    (`story-clock-opens.ts`): the instant the clock's own rule turns true,
+    worked out from the stored day and New York's zone rules, written with its
+    date in the player's zone (`formatLocalDateTime`);
+  - open: `nudgeKey`, "{{partner}} wants to walk now. Go to the
+    square." The scene starts on ENTERING the square, so a player who
+    is standing in it is told to step out and back in instead.
+
+  Act 2's festival and Act 4's walk use the same two keys. The line takes the
   story's params (`{{player}}`, `{{partner}}`, `{{nib}}`). It sits in a
   `role="status"` region that is always rendered and starts empty, so a
-  screen reader announces it once, politely. It is not re-read while the
-  gate stays open, so dusk arriving then does not clear it until the gate
-  is opened again.
+  screen reader announces it once, politely. The beat is read once, when the
+  gate opens; dusk arriving while it stays open turns the line over.
 - **The party post back to Chime**: Chime's two chatter rows use a new
   `away: { from, until }` condition (`act3.empty-post` to `epilogue.post`),
   so they come back at Act 4's beat without an edit.
@@ -1606,9 +1615,10 @@ Kept (doc 68 §3.7, wait 2; owner, 2026-12-19, #5072): **The
 Long Walk plays at the next dusk** on the game's day/night cycle, server
 clock with the local fallback (the same `ServerClock` and `source: 'local'`
 as Jirachi's Week). At most a few hours. The Dungeon Gate's banner meanwhile
-says "{{partner}} wants to walk at sunset." Movements 5 and the free-play
+says when, in the player's own time (Part 2 above). Movements 5 and the free-play
 dungeons stay open, so nobody waits with nothing to do. The Team Log's
-Story page says "Next: the story picks up at dusk." while the wait holds.
+Story page says "Next: the story picks up at dusk." and the same time while
+the wait holds.
 
 ---
 

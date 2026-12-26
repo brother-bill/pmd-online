@@ -26,6 +26,7 @@ import type { StoryKeyItemsView } from '../../../services/story-director.service
 import type { HeldKeyItem } from '../../../../../shared/config/story-key-items.config';
 import type { StoryJournalLine, StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
+import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
@@ -819,6 +820,7 @@ export class TeamLogDialogComponent {
         const params: Record<string, string | number> = { ...line.params };
         if (line.dungeonId) params['dungeon'] = dungeonNameById(key => this.t(key), line.dungeonId) ?? line.dungeonId;
         if (line.campaignNameKey) params['name'] = this.t(line.campaignNameKey);
+        if (line.opensAt) params['time'] = formatLocalDateTime(line.opensAt);
         const value = this.trans.instant(line.key, params);
         return typeof value === 'string' ? plainStoryText(value) : line.key;
     }

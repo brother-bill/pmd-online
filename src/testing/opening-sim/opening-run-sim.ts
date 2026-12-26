@@ -39,8 +39,9 @@
  *   the rest changes no fight here; every find's belly and the Golden and
  *   Joy Seeds are counted (`SimRun.loot`, `rollRunLoot` for the loot
  *   alone).
- * - XP is the engine's payout: EoS's award at the dungeon's share
- *   (`dungeonExpLadderScale`), the whole of it to every standing member,
+ * - XP is the engine's payout: EoS's award at an opening dungeon's share
+ *   (`dungeonExpLadderScale`), the main games' formula in any other, the
+ *   whole of it to every standing member,
  *   leaders and partners alike. A level-up rebuilds
  *   the stats at the new level and relearns the level's default moveset.
  *
@@ -758,8 +759,8 @@ export class OpeningRunSim {
         }
     }
 
-    /** The share of a foe's EoS award `member` is paid. */
-    protected expShare(_defeated: DungeonEntity, _member: DungeonEntity): number {
+    /** The share of a foe's EoS award `member` is paid; undefined for the main games' formula. */
+    protected expShare(_defeated: DungeonEntity, _member: DungeonEntity): number | undefined {
         return dungeonExpLadderScale(this.def);
     }
 

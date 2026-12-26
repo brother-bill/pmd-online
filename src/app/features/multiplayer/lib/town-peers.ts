@@ -1,8 +1,8 @@
 import type { GuildEmblem } from '@singularity/pmd-contracts';
-import type { PresenceLocation } from '../../../../shared/config/scene-registry';
-import { partyTagMark } from '../../../multiplayer/config/party-tag.config';
-import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
-import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
+import type { PresenceLocation } from '../../../shared/config/scene-registry';
+import { partyTagMark } from '../config/party-tag.config';
+import { PMD_INFO } from '../../../shared/config/ui-colours.config';
+import type { PeerPresence } from '../services/party-session.service';
 
 /**
  * Who a town room draws, and what their label says (doc 50 §7.1, §7a.3,

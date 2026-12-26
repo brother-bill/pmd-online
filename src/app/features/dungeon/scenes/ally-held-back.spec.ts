@@ -220,6 +220,29 @@ describe('a partner with no free tile beside the leader', () => {
     });
 });
 
+describe('what an ally holds', () => {
+    // Its carried stats hold the item's bonus, and no roster row names the item.
+    it('crosses the stairs with a partner, a floor it waited out included, and with an escort client', async () => {
+        const h = run({ missions: [escort] });
+        h.arrive(OPEN, 1);
+        await h.party(true);
+        await h.escorts();
+        for (const id of [BULU.id, ESCORT]) h.body(id)!.heldItem = 'zinc_band';
+
+        h.stairs(RINGED, 2);
+        await h.party(false);
+        await h.escorts();
+        expect(h.body(BULU.id)).toBeUndefined();
+
+        h.stairs(OPEN, 3);
+        await h.party(false);
+        await h.escorts();
+        expect(h.body(BULU.id)?.heldItem).toBe('zinc_band');
+        expect(h.body(ESCORT)?.heldItem).toBe('zinc_band');
+        expect(h.body(PIKA.id)?.heldItem).toBeNull();
+    });
+});
+
 describe('a partner whose sprite does not load', () => {
     it('comes back once it loads, off a later floor as off the first', async () => {
         const h = run();

@@ -46,6 +46,7 @@ import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
+import { mainSeriesExp } from '../../shared/lib/xp-engine/xp-engine';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -2045,12 +2046,15 @@ export const BOSS_TABLE: WikiTable = {
 
 // ─── Your team ───
 
+/** How many times a level 70 leader's experience a level 25 teammate gets for a level 70 foe, to a half (`BALANCE.expFormula`). */
+const LOW_LEVEL_SHARE = Math.round(2 * mainSeriesExp(1, 70, 25) / mainSeriesExp(1, 70, 70)) / 2;
+
 /** What one knockout gives (`xp-engine.ts`, `move-learn.ts`). */
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
-        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
+        { label: 'A knockout', detail: `The foe is worth more the stronger its species and the higher its level. It pays ${percent(BALANCE.regularOnlyExpScale)} of that when only regular attacks ever hurt it.` },
+        { label: 'The whole team', detail: 'Every member is paid in full, the partner too, each for its own level.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -3097,13 +3101,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `From dungeon ${BALANCE.openingExpPace.fullThroughIndex + 1} on, a knockout is worth more to a Pokémon below the foe’s level and less to one above it, as in the main games. A foe at level 70 pays a level 25 teammate about ${LOW_LEVEL_SHARE} times what it pays a level 70 leader, so a new recruit catches up quickly beside a strong team.`,
+                'A team that wins about three fights a floor reaches each dungeon close to its recommended level. If yours is below it, fighting more on each floor closes the gap.',
                 `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons pay that full pace, and it eases down to ${percent(BALANCE.eosExpLadderScale)} of it by dungeon ${BALANCE.openingExpPace.mainQuestFromIndex}, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
+            difference: `Explorers of Sky pays the same for a foe whatever level you are, and gives each species a level curve of its own. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons here pay as it does: a knockout moves a Pokémon as far through its level as there. After them the main games’ formula takes over, on Explorers of Sky’s base experience for each species. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
-                `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
+                `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams. A Pokémon you hatched from an Egg pays ${commas(BALANCE.eggMoveHatchedCost)} Poké for each egg move.`,
+                'The egg moves he teaches are Explorers of Sky’s and the main series’ together, for the whole line: an Eevee and everything it evolves into can learn Double Kick.',
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
                 ...TM_TUTOR_PARAGRAPHS,
                 ...PIT_TUTOR_PARAGRAPHS,
@@ -3195,9 +3202,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Eggs hatch in town, never in a dungeon. When yours is ready you get a notice back in town, and the Egg’s row at Kangaskhan Storage gets a Hatch button. With a full roster it waits until you make room.',
             ], difference: 'Explorers of Sky hatches an Egg at Chansey’s Day Care after six to nine days, counted by dungeons left. Here the day and the steps are the owner’s rule.' },
             { title: 'What hatches', paragraphs: [
-                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from its own list. A Pokémon that already knows four moves gets one egg move in its last slot.`,
+                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from the list its Egg can hatch with. A Pokémon that already knows four moves gets one egg move in its last slot.`,
                 'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
-            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
+            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move. Electivire also teaches main-series egg moves that no Egg hatches with.' },
             { title: 'Egg items', paragraphs: [
                 `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with, and works from the bag. ${EGG_ITEMS_IN_GAME}`,
             ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
@@ -3265,7 +3272,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code or rescue meet the same Pokémon on the same floors, but not the same shinies.',
                 'A run you rest and resume is still the same run, and keeps its shinies. The floor you come back to has the shinies it had when you left, and no new ones. A shiny you already knocked out on it does not come back.',
-                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
+                'You will know one when you see it. As soon as a wild shiny is on your floor, from the start or later, a chime plays and the log says you hear one, but not who or where it is. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',

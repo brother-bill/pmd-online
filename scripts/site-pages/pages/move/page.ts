@@ -1,6 +1,6 @@
 /**
  * `/wiki/move/<name>/` (doc 101 §4 and §8, ticket 8): a page for each move a
- * Pokémon learns here, 757 of them. The other 135 (Max Moves, Z-Moves, the
+ * Pokémon learns here, 758 of them. The other 134 (Max Moves, Z-Moves, the
  * withheld moves and a few nobody learns) stay a row on their type's page and
  * in the list on `/wiki/moves/`, which says why.
  *
@@ -12,12 +12,13 @@
  * names those forms and says so.
  *
  * A page has the move's own line, its facts in the words of its row on the
- * type page (`features/wiki/lib/move-facts.ts`), what its range covers, and
- * every way to get it: by level, by TM, from Electivire or as an egg move. A
- * long list is folded: one TM works on nearly every Pokémon. The last line
- * has Discuss, to the move's Discord post, the same one its row on the type
- * page opens; it stands there, past the start of the page the search keeps
- * (`EXCERPT_CHARS`), so a search for "discuss" does not list every move.
+ * type page (`features/wiki/lib/move-facts.ts`), what its range covers, how
+ * it differs from Mystery Dungeon (`mystery-dungeon.ts`), and every way to get
+ * it: by level, by TM, from Electivire or as an egg move. A long list is
+ * folded: one TM works on nearly every Pokémon. The last line has Discuss, to
+ * the move's Discord post, the same one its row on the type page opens; it
+ * stands there, past the start of the page the search keeps (`EXCERPT_CHARS`),
+ * so a search for "discuss" does not list every move.
  */
 import { calculableMoves } from '../../../../src/app/features/wiki/damage-calculator/damage-calculator.ts';
 import { CALCULATOR_SECTION_ID } from '../../../../src/app/features/wiki/damage-calculator/calculator-link.ts';
@@ -47,6 +48,7 @@ import { WHERE_POKEMON_LIVE_PATH } from '../dungeons/page.ts';
 import { categoryPath } from '../items/page.ts';
 import { movePath, PARENT_PATH, rangeLabel, typePath } from '../moves/page.ts';
 import { EVOLVING_NOTE, learnLevelText } from '../pokemon/page.ts';
+import { mysteryDungeonText } from './mystery-dungeon.ts';
 
 /** The most Pokémon a list shows unfolded. */
 export const SHOWN_LEARNERS = 30;
@@ -181,7 +183,7 @@ function tutorClauses(move: MoveFacts, learners: readonly MoveLearner[]): string
     return [
         ...(on('relearn') ? [`gives it back to a Pokémon that has reached its level, for ${poke(BALANCE.relearnCost)}`] : []),
         ...(on('tm') ? [`teaches it with no TM to any Pokémon the TM works on, for ${materialBundle(tmTutorCost(move.name))}`] : []),
-        ...(on('egg') ? [`teaches it as an egg move, for ${poke(BALANCE.eggMoveCost)}, once your team reaches ${rank} rank`] : []),
+        ...(on('egg') ? [`teaches it as an egg move, for ${poke(BALANCE.eggMoveCost)} (${poke(BALANCE.eggMoveHatchedCost)} for a Pokémon you hatched from an Egg), once your team reaches ${rank} rank`] : []),
     ];
 }
 
@@ -197,7 +199,7 @@ ${formsOnly && html`<p>No Pokémon listed in ${site.link(WHERE_POKEMON_LIVE_PATH
 `}<ul>
 <li><strong>By level:</strong> ${count(byLevel.length)}.</li>
 <li><strong>TM:</strong> ${disc ? html`${site.link(`${categoryPath('tm')}#${disc.id}`, disc.name)} works on ${count(byTm.length)}` : 'none'}.</li>
-<li><strong>Egg move:</strong> ${count(byEgg.length)}.${byEgg.length > 0 && ' Only the first Pokémon of a line can hatch knowing it.'}</li>
+<li><strong>Egg move:</strong> ${count(byEgg.length)}.${byEgg.length > 0 && ' Only the first Pokémon of a line can hatch, and it does not hatch with every egg move on its list.'}</li>
 ${tutor.length > 0 && html`<li><strong>Electivire</strong>, on the Guild Grounds:
 <ul>
 ${tutor.map(clause => html`<li>${clause}.</li>
@@ -233,6 +235,10 @@ function body(page: LearnedMovePage, site: SiteContext): Html {
 ${calculator && html`<li>${site.link(`/wiki#${CALCULATOR_SECTION_ID}?m=${move.id}`, 'Try it in the damage calculator')}</li>
 `}<li><a href="${bulbapediaUrl(move.name)}" rel="noopener">${move.name} on Bulbapedia</a></li>
 </ul>
+<section aria-labelledby="mystery-dungeon">
+<h2 id="mystery-dungeon">Compared with Mystery Dungeon</h2>
+<p>${mysteryDungeonText(move)}</p>
+</section>
 ${howToGetIt(page, site)}<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')} · ${discussLink('move', move.id, move.name)}</p>
 `;
 }

@@ -16,7 +16,7 @@ import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import { formatAccessoryLook, parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { GhostLabelView } from './town-peers';
+import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';

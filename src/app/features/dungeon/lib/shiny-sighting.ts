@@ -1,3 +1,4 @@
+import { isKecleonShopEnemy } from '../../../shared/config/shops/kecleon-shop.config';
 import { bossFormeId, bossFormeOf } from './boss/boss-phases';
 
 /**
@@ -17,6 +18,13 @@ import { bossFormeId, bossFormeOf } from './boss/boss-phases';
  * fight opens, never under the cutscene. A `phases` boss's later formes
  * are the same Pokémon (`sightKey`), so a forme change does not announce
  * it again; each wave of a crew is a Pokémon of its own and does.
+ *
+ * BEFORE THAT, A WILD ONE IS HEARD (owner 2026-12-25, Discord: "when a shiny
+ * spawns on a floor the shiny noise notification should go off"). As soon as
+ * a wild shiny is on the floor, at its start or as a later spawn, the same
+ * sound plays with a line that says only that one is here: no name, no
+ * sparkle, no mark on the map. One already in view when it would be heard
+ * gets its first sight instead. A boss and Kecleon are never heard this way.
  *
  * "Can see" is not a new rule. It is Z-targeting's (`canTarget`,
  * `visibility/target-sight.ts`): the darkness mask, then adjacency, the room
@@ -41,12 +49,18 @@ export interface ShinySightCandidate {
     readonly isAlly: boolean;
     /** A calm shopkeeper (the purple Kecleon wears a shiny coat by design). */
     readonly isPassive?: boolean;
+    readonly isBoss?: boolean;
     readonly stats: { readonly hp: number };
 }
 
 /** A shiny this cue is about: alive, hostile (a wild one or a boss), not a shopkeeper. */
 export function isAnnouncedShiny(foe: ShinySightCandidate): boolean {
     return foe.isShiny === true && !foe.isAlly && foe.isPassive !== true && foe.stats.hp > 0;
+}
+
+/** A shiny the floor lets you hear before you see it: a wild one, never a boss or a Kecleon, calm or robbed. */
+export function isHeardShiny(foe: ShinySightCandidate): boolean {
+    return isAnnouncedShiny(foe) && foe.isBoss !== true && !isKecleonShopEnemy(foe.id);
 }
 
 /**
@@ -61,10 +75,22 @@ export function sightKey(id: string): string {
 
 export class ShinySightings {
     private readonly seen = new Set<string>();
+    private readonly heard = new Set<string>();
 
-    /** A new floor: nothing on it has been seen yet. */
+    /** A new floor: nothing on it has been seen or heard yet. */
     reset(): void {
         this.seen.clear();
+        this.heard.clear();
+    }
+
+    /**
+     * The wild shinies on the floor this has not returned before, in view or
+     * not, in the order given. Each is marked heard.
+     */
+    hear<T extends ShinySightCandidate>(foes: readonly T[]): T[] {
+        const fresh = foes.filter(foe => isHeardShiny(foe) && !this.heard.has(foe.id));
+        for (const foe of fresh) this.heard.add(foe.id);
+        return fresh;
     }
 
     /**

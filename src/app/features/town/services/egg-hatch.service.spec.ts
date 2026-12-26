@@ -269,9 +269,8 @@ describe('the hatchling\'s roster origin (doc 91 §4)', () => {
         expect(h.roster()[0].origin).toBe('unfiled');
     });
 
-    it('ships off: api-time has not been deployed with `egg` yet', () => {
-        // Turned on in the client change that follows that deploy (doc 91 §13).
-        expect(BALANCE.eggs.saveOriginEgg).toBe(false);
+    it('ships on: the live api-time accepts `egg` (doc 91 §13)', () => {
+        expect(BALANCE.eggs.saveOriginEgg).toBe(true);
     });
 });
 
