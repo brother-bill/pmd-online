@@ -53,6 +53,7 @@ import { sleepsOn } from './pack-room-parts';
 import { PackSet, type PackUse } from './pack-room-set';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
+import { SHOP_VIEW, shopLook, shopSpots } from './pack-room-shop-view';
 import { besideView, clearestView, type ViewAngle } from './pack-room-view';
 
 /**
@@ -152,12 +153,10 @@ const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /** Who keeps the shop, and how near a buyer must be to talk to them: Sudowoodo has a counter before him. */
 const KEEPERS: Readonly<Record<Keeper, { readonly body: RoomBody; readonly reach: number; readonly high: number; /** Where their sign hangs, m: clear of the face. */ readonly sign: number }>> = {
     keeper: { body: { species: 'Sudowoodo', variant: {} }, reach: 4, high: 1.9, sign: 2 },
-    helper: { body: { species: 'Bonsly', variant: {} }, reach: 1.8, high: 1.2, sign: 1.75 },
+    helper: { body: { species: 'Bonsly', variant: {} }, reach: 1.8, high: 1.5, sign: 2.3 },
 };
 /** Shares of the room, from its middle, that whoever lives there stands near. */
 const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.35], [0.1, 0.1], [-0.4, 0.05], [0.4, 0.05]] as const;
-/** How a shop's room is looked at. */
-const SHOP_VIEW = { polar: 0.72, dist: 12.5 } as const;
 /** Behind a wall of the shop the view goes up, by these steps and no higher, radians, this fast a second; `high` is what must be seen of whoever walks, m. */
 const RISE = { step: 0.08, least: 0.16, speed: 1.4, high: 0.95 } as const;
 /** The corner view that shows both walls, as the pack's own pictures are taken. */
@@ -436,10 +435,11 @@ class LivePackRoomStage implements PackRoomStage {
         next.surround(around);
         this.settle(next, set.id, set.parts[0].home ?? null);
         // In at the front of the shop's hall, or in the middle of a home's room nearest the camera: the home's own middle may be a wall.
-        const first = home && floorOf(home, keeper ? roomById(home, keeper.room)! : home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a)));
+        const first = home && !keeper ? floorOf(home, home.rooms.reduce((a, b) => (b.x + b.w + b.z + b.d > a.x + a.w + a.z + a.d ? b : a))) : null;
+        const door = home && keeper ? shopSpots(floorOf(home, roomById(home, keeper.room)!)).buyer : first && { x: (first.minX + first.maxX) / 2, z: (first.minZ + first.maxZ) / 2 };
         // The same rooms shown anew, as a visitor sees them when their owner saves a change: whoever is in there stays where they are.
         const stays = !this.decorating && this.set && this.shown === set.id ? next.floor.nearest(this.leader.x, this.leader.z) : null;
-        this.leader = stays ?? (first ? next.floor.nearest((first.minX + first.maxX) / 2, keeper ? first.maxZ - 1 : (first.minZ + first.maxZ) / 2) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
+        this.leader = stays ?? (door ? next.floor.nearest(door.x, door.z) : placed ? next.floor.nearest(next.width * 0.3, next.depth * 0.3, [], 0, 1) : next.floor.nearest(0, next.depth * 0.2, [], 0, 1)) ?? { x: 0, z: 0 };
         this.keepers = counter?.keepers.flatMap(({ who, at }) => { const spot = who === 'keeper' ? at : next.floor.nearest(at.x, at.z); return spot ? [{ who, at: spot }] : []; }) ?? [];
         this.tagged = '';
         this.stop();
@@ -1080,10 +1080,11 @@ class LivePackRoomStage implements PackRoomStage {
         const { goal } = this.orbit;
         this.lookedAt = null;
         this.unpan();
-        // The nearest whole turn, so a camera that went round several times does not unwind.
-        goal.az = START.az + Math.round((goal.az - START.az) / (Math.PI * 2)) * Math.PI * 2;
         // A shop's room is seen whole and from higher up, over the walls between.
         const shop = this.follow && this.keepers.length > 0;
+        const az = shop ? SHOP_VIEW.az : START.az;
+        // The nearest whole turn, so a camera that went round several times does not unwind.
+        goal.az = az + Math.round((goal.az - az) / (Math.PI * 2)) * Math.PI * 2;
         goal.polar = shop ? SHOP_VIEW.polar : START.polar;
         goal.dist = shop ? SHOP_VIEW.dist : this.follow ? 6.5 : this.fitDistance();
         this.risen = null;
@@ -1124,8 +1125,7 @@ class LivePackRoomStage implements PackRoomStage {
         const id = this.keepers.length ? set?.homeRoomAt(leader.x, leader.z) : null;
         const room = home && typeof id === 'number' ? roomById(home, id) : undefined;
         if (!home || !room) return null;
-        const { minX, maxX, minZ, maxZ } = floorOf(home, room);
-        return { x: THREE.MathUtils.lerp((minX + maxX) / 2, leader.x, 0.3), z: THREE.MathUtils.lerp((minZ + maxZ) / 2, leader.z, 0.3) };
+        return shopLook(home, room, leader);
     }
 
     /** What the view is brought to, the set's space. */
@@ -1999,15 +1999,13 @@ function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: N
     const till = its.find(({ name }) => name === register);
     const under = its.find(({ id }) => id === till?.on) ?? till;
     if (!under) return null;
-    const { minX, minZ, maxX, maxZ } = floorOf(home, roomById(home, room)!);
-    const [x, z] = [minX + 1.7, minZ + 1.9];
+    const { counter: { x, z }, keeper, helper } = shopSpots(floorOf(home, roomById(home, room)!));
     // Its front, which the pack has away from its wall, to whoever comes in.
     const turn = under.faces === 90 ? -90 : 0;
     const angle = THREE.MathUtils.degToRad(turn);
     const family = its.filter(({ id, on }) => id === under.id || on === under.id);
     return {
-        // The helper by the way in, clear of the doorways.
-        keepers: [{ who: 'keeper', at: { x, z: z - 1 } }, { who: 'helper', at: { x: maxX - 1.3, z: maxZ - 1.5 } }],
+        keepers: [{ who: 'keeper', at: keeper }, { who: 'helper', at: helper }],
         pieces: family.map(piece => {
             const [dx, dz] = [piece.x - under.x, piece.z - under.z];
             return {
