@@ -10,6 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../shared/config/input-bindings.config';
+import { HudDockLaneComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock-lane.component';
 import { HudDockService, type HudDockView } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
@@ -39,6 +40,8 @@ class FakePad {
     readonly analog$ = new Subject<{ leftStick: { x: number; y: number } }>();
     readonly registered = new Map<string, number[]>();
     readonly repeats = new Map<string, unknown>();
+
+    readonly armConfirmGrace = vi.fn();
 
     registerAction(action: string, mapping: { gamepad?: { buttons?: number[] }; repeat?: unknown }): void {
         this.registered.set(action, mapping.gamepad?.buttons ?? []);
@@ -742,7 +745,7 @@ describe('EmoteWheelComponent — arranging the slots (doc 23 §11.2)', () => {
 
 describe('EmoteWheelComponent — over a full view that allows it (Whiscash Pond, doc 108 §4)', () => {
     /** The pond as the wheel knows it: a view in the dock, and its Cast button. */
-    function overPond(options: { emotes?: boolean; offered?: boolean; touch?: boolean } = {}) {
+    function overPond(options: { emotes?: boolean; offered?: boolean; touch?: boolean; compact?: boolean; takes?: number } = {}) {
         // The pond's own full view is what counts as an open dialog here.
         const h = setup({ dialogs: true, touch: options.touch });
         const cast = document.createElement('button');
@@ -752,13 +755,26 @@ describe('EmoteWheelComponent — over a full view that allows it (Whiscash Pond
         cast.focus();
         const allowed = signal(options.emotes ?? true);
         const view: HudDockView = {
-            compact: signal(false),
+            compact: signal(options.compact ?? false),
             focusBack: vi.fn(() => cast.focus()),
+            takesPadButton: button => button === options.takes,
             ...(options.offered === false ? {} : { emotes: allowed }),
         };
         const closeView = TestBed.inject(HudDockService).openView(view);
         h.fixture.detectChanges();
-        return { ...h, cast, log, allowed, view, closeView };
+        /** The Emotes button, drawn as the view's lane draws it. */
+        const lane = TestBed.createComponent(HudDockLaneComponent);
+        lane.componentRef.setInput('side', 'view');
+        document.body.append(h.root, lane.nativeElement);
+        const detect = () => [h.fixture, lane, h.fixture].forEach(fixture => fixture.detectChanges());
+        detect();
+        const button = () => (lane.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button');
+        const tapButton = async () => {
+            button()!.click();
+            await Promise.resolve();
+            detect();
+        };
+        return { ...h, cast, log, allowed, view, closeView, detect, button, tapButton };
     }
 
     const backdrop = (root: HTMLElement) => root.querySelector<HTMLElement>('.wheel-backdrop')!;
@@ -833,6 +849,104 @@ describe('EmoteWheelComponent — over a full view that allows it (Whiscash Pond
         open.holdV();
         open.pressPad(LibGamepadButton.LB);
         expect(open.box()).toBeNull();
+    });
+
+    it('has an Emotes button where the chat rests as its icon, only while the view allows the wheel', () => {
+        expect(overPond().button()).toBeNull();
+        TestBed.resetTestingModule();
+        const h = overPond({ compact: true });
+        expect(h.button()!.textContent!.trim()).toBe('story.emote.wheel.open');
+        for (const [off, on] of [
+            [() => h.allowed.set(false), () => h.allowed.set(true)],
+            [() => h.emotes.composing.set(true), () => h.emotes.composing.set(false)],
+            [() => h.emotes.enabled.set(false), () => h.emotes.enabled.set(true)],
+        ]) {
+            off();
+            h.detect();
+            expect(h.button()).toBeNull();
+            on();
+            h.detect();
+            expect(h.button()).not.toBeNull();
+        }
+        h.closeView();
+        h.detect();
+        expect(h.button()).toBeNull();
+    });
+
+    it('opens on a tap of it, and a tapped emote plays, closes, and clicks nothing underneath', async () => {
+        const h = overPond({ compact: true, touch: true });
+        await h.tapButton();
+        expect(document.activeElement).toBe(h.box());
+        const down = new Event('touchstart', { bubbles: true, cancelable: true });
+        const spoke = h.options()[2];
+        spoke.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+        // The same finger's touch, before the wheel leaves the page.
+        spoke.dispatchEvent(down);
+        h.detect();
+        expect(h.emotes.played).toEqual([2]);
+        expect(h.box()).toBeNull();
+        expect(down.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(h.cast);
+    });
+
+    it('cancels on a tap outside, which clicks nothing underneath, and lets a finger scroll the arrange list', async () => {
+        const h = overPond({ compact: true, touch: true });
+        const touch = (el: HTMLElement) => {
+            const event = new Event('touchstart', { bubbles: true, cancelable: true });
+            el.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        await h.tapButton();
+        h.press('e');
+        expect(touch(h.choices()[0])).toBe(false);
+        h.pressPicker('Escape');
+        const outside = backdrop(h.root);
+        outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+        expect(touch(outside)).toBe(true);
+        h.detect();
+        expect(h.box()).toBeNull();
+        expect(h.emotes.played).toEqual([]);
+    });
+
+    it('opened by its button it waits for a play from any device, and ignores a hold let go', async () => {
+        const h = overPond({ compact: true });
+        await h.tapButton();
+        h.releaseV();
+        h.pressPad(LibGamepadButton.LB, 'up');
+        expect(h.box()).not.toBeNull();
+        // Enter opened it and is still down.
+        h.box()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }));
+        expect(h.emotes.played).toEqual([]);
+        h.press('ArrowRight');
+        h.press('Enter');
+        expect(h.emotes.played).toEqual([1]);
+        expect(h.box()).toBeNull();
+
+        await h.tapButton();
+        TestBed.inject(InputDeviceService).use('keyboard');
+        h.detect();
+        h.options()[3].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+        h.detect();
+        expect(h.emotes.played).toEqual([1, 3]);
+        expect(h.box()).toBeNull();
+        expect(document.activeElement).toBe(h.cast);
+    });
+
+    it('leaves LB alone, down and up, while the view has given it to something of its own', () => {
+        const h = overPond({ takes: LibGamepadButton.LB });
+        h.pressPad(LibGamepadButton.LB);
+        expect(h.box()).toBeNull();
+        h.holdV();
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.LB, 'up');
+        expect(h.box()).not.toBeNull();
+        expect(h.emotes.played).toEqual([]);
+        // The next place's LB is the wheel's again.
+        h.press('Escape');
+        h.closeView();
+        TestBed.inject(HudDockService).openView({ ...h.view, takesPadButton: undefined });
+        h.pressPad(LibGamepadButton.LB);
+        expect(h.box()).not.toBeNull();
     });
 
     it('stays shut over a view that never offers it', () => {

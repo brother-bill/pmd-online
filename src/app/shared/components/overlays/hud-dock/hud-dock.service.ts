@@ -44,6 +44,11 @@ export interface HudDockView {
      * sends nothing, when this turns false while it is up.
      */
     readonly emotes?: Signal<boolean>;
+    /**
+     * Does the view answer this pad button itself, by the player's bindings?
+     * Then it is not the emote wheel's hold there: one press, one thing.
+     */
+    readonly takesPadButton?: (button: number) => boolean;
 }
 
 /**
@@ -257,7 +262,8 @@ export const HUD_DOCK_TOP_START_VAR = '--hud-dock-top-start';
  * in `phaser-game.component.html` lays them out.
  *
  * Orders in use, so a new item picks a free slot rather than guessing:
- * 0 the chat (the start lane, or the row under an upright canvas), 10 the "3D view" button a room
+ * 0 the chat (the start lane, or the row under an upright canvas), 1 the
+ * emote wheel's button beside its icon (over a full view only), 10 the "3D view" button a room
  * (`Home3dWalkHostComponent`) or a camp (`Camp3dWalkHostComponent`) shows
  * while its 3D view is down after a failure; a room and its camp are never
  * up at once — 11 the camp's "[F6] On-screen

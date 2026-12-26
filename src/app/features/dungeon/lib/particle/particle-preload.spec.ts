@@ -165,3 +165,40 @@ describe('particle atlas visit cancellation', () => {
         expect(fake.listenerCount()).toBe(0);
     });
 });
+
+describe('a sheet wider than the GPU takes', () => {
+    beforeEach(() => TestBed.configureTestingModule({}));
+    afterEach(() => { vi.restoreAllMocks(); TestBed.resetTestingModule(); });
+
+    /** `sheet()` is 128px wide, so a 100px limit makes it the wide one. */
+    function narrowGpu() {
+        const fake = fakeLoaderScene();
+        const add = vi.fn(() => ({}));
+        Object.assign(fake.scene, { renderer: { getMaxTextureSize: () => 100 } });
+        Object.assign(fake.scene.textures, {
+            get: () => ({ getSourceImage: () => ({ width: 128, height: 32 }) }), remove: vi.fn(), addAtlasJSONHash: add,
+        });
+        return { ...fake, add };
+    }
+
+    it('is folded before its animations are built', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as never);
+        const loader = loaderWith(['Gust.None']);
+        const { scene, complete, add } = narrowGpu();
+        const animations = vi.mocked((loader as unknown as { createAnimations(): void }).createAnimations);
+        const done = loader.ensureLoadedSafe(scene, 'Gust.None');
+        complete();
+        await expect(done).resolves.toBe(true);
+        expect(add.mock.invocationCallOrder[0]).toBeLessThan(animations.mock.invocationCallOrder[0]);
+    });
+
+    it('is skipped, never drawn as a black box, when it cannot be folded', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        const loader = loaderWith(['Gust.None']);
+        const { scene, complete } = narrowGpu();
+        const done = loader.ensureLoadedSafe(scene, 'Gust.None');
+        complete();
+        await expect(done).resolves.toBe(false);
+        expect(loader.isMissing('Gust.None')).toBe(true);
+    });
+});

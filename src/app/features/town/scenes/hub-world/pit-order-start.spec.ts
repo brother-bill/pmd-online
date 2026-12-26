@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pitDungeonOn } from '@singularity/pmd-contracts';
+import { pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
 
 import { HubWorldScene } from './hub-world.scene';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { usePitOrder } from '../../../../../testing/pit-order-switch';
 import type { PmdPitPartyMember, PmdRunState } from '../../../../core/services/database/database.service';
 import { PIT_ID, pitSegmentDef } from '../../../../shared/config/pit-config';
+import { pitOrderToPark } from '../../../../shared/lib/pit-order/pit-order';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { parseRunStart } from '../../../multiplayer/lib/parse';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
@@ -14,13 +15,16 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 /**
  * Which order a Pit run takes its dungeons in, from the square (doc 106
  * §5.3): a new run the game day's while the switch is on, a parked one its
- * own, and a follower the party's, whatever its own clock says.
+ * own, also one saved before its first floor stood, and a follower the
+ * party's, whatever its own clock says.
  *
  * The real launches, the real `DungeonRunService`, and every run start
  * through `parseRunStart` as JSON, over a stand-in square.
  */
 const TODAY = { pitDay: '2027-01-05', pitRule: 1 };
 const EARLIER = { pitDay: '2027-01-04', pitRule: 1 };
+const NUMBER = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+const COATS = 987654;
 
 const copy: PmdPitPartyMember = { rosterId: 'hero', species: 'Riolu', dexNo: 447, level: 40, xp: 1, moves: ['Quick Attack'] };
 const parked = (over: Partial<PmdRunState> = {}): PmdRunState => ({
@@ -28,14 +32,21 @@ const parked = (over: Partial<PmdRunState> = {}): PmdRunState => ({
     pitParty: [copy], updatedAt: '2027-01-04T12:00:00.000Z', ...over,
 });
 
-function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; day?: string } = {}) {
+/** The row `run` saves on its way in, before it has a team (`entry-save.spec.ts` holds the scene to it). */
+const savedOnTheWayIn = (run: DungeonRunService): PmdRunState =>
+    parked({ runSeed: run.runSeed(), floorNumber: 1, pitParty: undefined, ...run.coatRecord(1), pitOrder: pitOrderToPark(run.pitOrder()) });
+
+function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; day?: string; packing?: () => void } = {}) {
+    let day = opts.day ?? TODAY.pitDay;
+    /** What the run's order was as its number was asked for. */
+    const numbered: PitRunOrder[] = [];
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const sent: RunStartPayload[] = [];
     const said: string[] = [];
     const changeScene = vi.fn(async () => undefined);
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         run,
-        storyClock: { gameDay: () => opts.day ?? TODAY.pitDay },
+        storyClock: { gameDay: () => day },
         db: { listRunStates: async () => opts.rows ?? [] },
         session: {
             isActive: () => opts.party ?? false,
@@ -48,9 +59,12 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         },
         pitPartyReady: async () => true,
         offerUnfinishedRunFirst: async () => false,
-        packForRun: async () => undefined,
+        packForRun: async () => opts.packing?.(),
         settleFloorBoosts: async () => undefined,
-        takeRunNumber: async () => undefined,
+        takeRunNumber: async () => {
+            numbered.push(run.pitOrder());
+            run.setCoatSalt(COATS, NUMBER);
+        },
         settleTrialPaid: async () => undefined,
         runDisplayName: () => 'the Pit',
         closeGateUi: () => undefined,
@@ -64,7 +78,7 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         run.pitAdvanceTo(floor);
         return run.dungeon()!.id;
     };
-    return { run, sent, said, changeScene, wears, launch: () => call('launchPit'), follow: (start: RunStartPayload, late = false) => call('followPartyRun', start, late) };
+    return { turnDay: (to: string) => { day = to; }, numbered, run, sent, said, changeScene, wears, launch: () => call('launchPit'), follow: (start: RunStartPayload, late = false) => call('followPartyRun', start, late) };
 }
 
 beforeEach(() => TestBed.configureTestingModule({}));
@@ -109,7 +123,51 @@ describe('with the order of the day on', () => {
         expect(m.run.guardianStrength()).toBeUndefined();
     });
 
-    it('a run saved only on its way in, with no team in the row, takes today\'s as a new one does', async () => {
+    it.each([false, true])('a run saved on its way in and continued the next day keeps its number and the day it set out on (party: %s)', async party => {
+        const before = member({ party, day: EARLIER.pitDay });
+        await before.launch();
+        const row = savedOnTheWayIn(before.run);
+        const m = member({ rows: [row], party });
+        await m.launch();
+        expect(m.run.pitOrder()).toEqual(EARLIER);
+        expect(m.run.numberKey()).toBe(NUMBER);
+        expect(m.numbered).toEqual([]);
+        expect(m.run.dungeon()!.id).toBe(pitDungeonOn(EARLIER, 1));
+        expect(m.sent).toHaveLength(party ? 1 : 0);
+        if (party) expect(m.sent[0]).toMatchObject({ ...EARLIER, numberKey: NUMBER });
+        // Saved on its way in once more, it says the same
+        expect(savedOnTheWayIn(m.run).pitOrder).toEqual(EARLIER);
+    });
+
+    it('a member saved on its way in goes on alone in the order its host set out in, not its own day\'s', async () => {
+        const host = member({ party: true, day: EARLIER.pitDay });
+        await host.launch();
+        const guest = member();
+        await guest.follow(host.sent[0]);
+        const alone = member({ rows: [savedOnTheWayIn(guest.run)] });
+        await alone.launch();
+        expect(alone.run.pitOrder()).toEqual(EARLIER);
+    });
+
+    it('a run that set out on the main quest\'s order for a teammate\'s sake stays on it, saved on its way in and continued alone', async () => {
+        const host = member({ party: true, alike: false });
+        await host.launch();
+        const m = member({ rows: [savedOnTheWayIn(host.run)] });
+        await m.launch();
+        expect(m.run.pitOrder()).toEqual({});
+        expect(m.run.dungeon()).toBe(pitSegmentDef(1));
+    });
+
+    it('a message left open past the change of day: the number, the run and the party all have the new one', async () => {
+        const m = member({ party: true, day: EARLIER.pitDay, packing: () => m.turnDay(TODAY.pitDay) });
+        await m.launch();
+        expect(m.numbered).toEqual([TODAY]);
+        expect(m.run.pitOrder()).toEqual(TODAY);
+        expect(m.run.dungeon()!.id).toBe(pitDungeonOn(TODAY, 1));
+        expect(m.sent[0]).toMatchObject(TODAY);
+    });
+
+    it('an older row of a run saved only on its way in, with neither order nor team, takes today\'s as a new one does', async () => {
         const m = member({ rows: [parked({ floorNumber: 1, pitParty: undefined })] });
         await m.launch();
         expect(m.run.pitOrder()).toEqual(TODAY);

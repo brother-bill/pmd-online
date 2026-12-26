@@ -6387,6 +6387,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (!(await this.pitPartyReady())) return;
         this.run.startPitRun(undefined, this.newPitOrder());
         await this.packForRun();
+        // Its message may have stood open past the change of day: the run's
+        // number and its order are of one day.
+        this.run.retakePitOrder(this.newPitOrder());
         await Promise.all([this.settleFloorBoosts(), this.takeRunNumber(PIT_ID)]);
         if (this.session.isActive()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {

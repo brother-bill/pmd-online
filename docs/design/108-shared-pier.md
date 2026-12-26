@@ -113,8 +113,11 @@ second player.
   your Pokémon turn to them and hop, with a happy bubble. It is the starter
   emote everyone already has, sent the way emotes are sent now.
 - **Emotes and chat bubbles** from another angler show over their Pokémon, for
-  as long as in town. The emote wheel does not open over the lake today; it
-  would, except while you reel. Typing stays in town: the lake has no text box.
+  as long as in town. The emote wheel opens over the lake, except while you
+  reel: hold V, or LB, or tap **Emotes** beside the chat's icon on a phone or
+  any touch screen. A tap on the wheel presses nothing under it. A pad button
+  you have given the strike, Leave or the camera is theirs alone, so with LB
+  given to one of them the wheel opens on V.
 - **No bother.** The pier lets one catch per angler through every 5 seconds and
   one "landed a rare" line every 10. Chat keeps its limit of one a second.
 
@@ -253,6 +256,7 @@ one run, 2026-12-26). This is the slowest case there is. **No real phone was mea
 | Rare catch line | {{name}} landed a {{species}}! |
 | Shiny catch line | {{name}} landed a shiny {{species}}! |
 | Button | Cheer |
+| Emote wheel, by touch | Emotes |
 | After a cheer | You cheer for {{name}}! |
 | Screen reader, count | {{n}} others are fishing here. / One other is fishing here. |
 | Landing prompt | Whiscash Pond · {{n}} fishing |

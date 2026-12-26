@@ -964,6 +964,16 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * The order of a run that has not left town yet, taken again: the day may
+     * have changed since it started, behind a message its player had open.
+     */
+    retakePitOrder(order: PitRunOrder): void {
+        if (!this.isPit()) return;
+        this._pitOrder = order;
+        this.pitAdvanceTo(this._pitFloor());
+    }
+
+    /**
      * Pit floor bookkeeping — the scene calls this for every floor it
      * builds (including the boss arenas). Re-skins the run with the
      * segment's dungeon and clears any boss-floor latch so play continues

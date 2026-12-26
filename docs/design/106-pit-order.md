@@ -323,7 +323,7 @@ on, never an edit. An old rule stays in the code, for runs begun on it.
 | Situation | What happens |
 |---|---|
 | The day changes during a run | Nothing. The run keeps the day it began on |
-| A parked run comes back days later | Its own day's order, on every device. The day and the rule are kept on the leader's row of the parked team, so the save's format does not change |
+| A parked run comes back days later | Its own day's order, on every device. The day and the rule are kept in its parked row from the first save on, with the run's number |
 | A run parked before this ships | Has no day written down, which means rule 0: today's dungeons, unscaled, to its end |
 | A party sets out | The start message carries the day and the rule. Nobody looks at their own clock |
 | Somebody joins late or comes back | The answer to "where is the party" carries both too |
@@ -405,7 +405,7 @@ S touches one part of the game and its tests, M several.
   where the runs of §4 gave it more on a floor that tones it down.
 - **PD-4 is built.** `pit-order.ts` reads a run's day and rule wherever they
   arrive, and `DungeonRunService.pitOrder` keeps them; a run on rule 0 says
-  neither, so its save and its messages read as before. A new run asks for the
+  neither, so its messages read as before. A new run asks for the
   day only while the switch is on (`HubWorldScene.newPitOrder`). Decided on the
   way:
   - A member's presence carries one number for the rules and the strength tables
@@ -416,9 +416,15 @@ S touches one part of the game and its tests, M several.
     town.
   - A run on a rule newer than the game is not entered. A parked one stays
     parked, bag and all, and says to reload.
-  - A run saved only on its way into floor 1 has no team in its row yet, so no
-    day either. No floor of it was ever shown, and it takes its order as a new
-    run does.
+  - A run saved only on its way into floor 1 has no team in its row yet, so the
+    row says the day and the rule itself (`PmdRunState.pitOrder`, run state v27,
+    an identity migration), and says rule 0 too. Continued on a later day the run
+    has the order it set out in, under the number it was given that day. An older
+    row without the field goes by its leader's, which is still written for older
+    games. With neither, it takes its order as a new run does.
+  - A new run takes its day again right before its number is asked for
+    (`HubWorldScene.launchPit`): the message about the bag may have stood open
+    past the change of day.
   - The day and the rule also go into a prize's run record and the run the server
     is asked to open (§5.4), as PD-1 made room for.
 - **PD-5 is built.** The panel's lines are `pitOrderInfo` and `pitOrderRules`, the
