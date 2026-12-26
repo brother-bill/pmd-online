@@ -197,6 +197,30 @@ orbits. This follows the pattern the existing touch controls already use
 
 ---
 
+### 1.6 The chat over the lake (owner 2026-12-26)
+
+The town's own chat is up while fishing: the same widget, log and composer,
+drawn inside the pond. The pond opens a place for it in the HUD dock
+(`HudDockService.openView`) and mounts two `app-hud-dock-lane`s, so the chat
+is inside the pond's focus trap and modal dialog rather than under it.
+
+- **A computer:** the resting panel stands bottom left, under the result
+  card. The log lines, the card and the chat share one column, so none of
+  them can cover another, and the chat is the one that gives way.
+- **A phone, or any touch screen:** it rests as its icon in the same corner.
+  The composer opens beside the scene (over it held upright, left of it on
+  its side) and the scene gives up that room, so the bar, the reel and Cast
+  are never under it.
+- **Keys:** T, Y and / open and close it. Enter stays the lake's. On a pad
+  SELECT opens it with the on-screen keyboard and RB opens Quick Chat;
+  while it is open the pad and the arrow keys are the chat's alone, so
+  nothing typed casts or reels.
+- **A bite waits** (it has no timer): the button still says "Catch it!", and
+  closing the chat puts focus back on it. A press on it with the composer
+  open strikes at once, and the composer goes once that press is over.
+- **A side panel** (Log, Rods & Prizes) covers that corner, so the chat
+  stands down while one is open.
+
 ## §2 The minigame
 
 ### 2.1 Phases, and how they map onto doc 27

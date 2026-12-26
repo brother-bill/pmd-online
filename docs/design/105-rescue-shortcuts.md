@@ -1,7 +1,7 @@
 # 105. Shortcuts on long rescues
 
 _Provenance: **approved by the owner on 2026-12-25, all five recommendations
-(§12); nothing built.** Written by an automated job (fleet job 11947). The
+(§12); only the party messages of §7 are built, and nothing sends them yet.** Written by an automated job (fleet job 11947). The
 owner's rules are in §1, and the owner's answers are in §12. The details
 around them are this job's, and the words in §10 are still proposals. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
@@ -225,8 +225,15 @@ floor of a dungeon to the last, so a team that can walk on can also land.
 - **Landing together:** the party leaves on one word from the floor's host, the
   way it leaves a Pit floor (doc 97 §5.3). A member who is down wakes on the
   new floor with 1 HP, as with any stairs.
+- **The messages:** the run's start carries `shortcuts` (the rank tier, the
+  floors skipped, the last landing), the question is a vote with `unanimous`
+  set, and the word to leave carries `landing`. A member who leaves the party
+  before answering is no longer asked.
 - **Older versions:** a member on an older version would go down one floor while
-  the others jump. While such a member is in the party, nothing is offered.
+  the others jump. While such a member is in the party, nothing is offered
+  (presence `scv`, `PartySessionService.supportsShortcuts`). `scv` is 0 while
+  the dungeon scene cannot land a party yet, and the step that builds that
+  raises it to 1.
 
 **Why not let the first player decide,** as with a hidden staircase? A treasure
 room costs the others nothing. A shortcut takes up to 20 floors of loot and EXP
@@ -381,5 +388,5 @@ Yes to every recommendation (2026-12-25).
 ## Open items
 
 - none (approved by the owner on 2026-12-25, all five answers of §12, and
-  nothing is built: the seven steps of §10 have no tickets yet and get them
-  from a plan made after this document)
+  only the party messages of `shortcut-party` are built: the steps of §10 get
+  their tickets from a plan made after this document)

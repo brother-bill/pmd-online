@@ -11,7 +11,7 @@ import { PartySessionService } from '../../services/party-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
@@ -40,6 +40,8 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { FakeFriendMessages, friendCard } from '../../../../../testing/fake-friend-messages';
 import { enText } from '../../../../../testing/en-pack';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
+import { HudDockLaneComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock-lane.component';
+import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
 // it while the file is collected keeps the cold load out of any test's 5 s
 // budget: awaited inside the test, it took over 5 s when the full suite kept
@@ -238,6 +240,10 @@ async function setup(
     let firstOpened!: () => void;
     const dialogOpened = new Promise<void>(resolve => (firstOpened = resolve));
     const modalOpen = signal(false);
+    /** Dialog panes only, and what the chat claims of the pad: read over a full view. */
+    const panes = signal(false);
+    const claims: DialogInputClaim[] = [];
+    const ignoreHeldCancel = vi.fn();
     /** The account session, the world card and the friend request a line's Add friend goes through. */
     const signedIn = signal(false);
     const profiles = {
@@ -291,6 +297,12 @@ async function setup(
                 provide: DialogService,
                 useValue: {
                     hasOpenDialogs: modalOpen,
+                    hasOpenPanes: panes,
+                    claimInput: (claim: DialogInputClaim) => {
+                        claims.push(claim);
+                        return () => claims.splice(claims.indexOf(claim), 1);
+                    },
+                    ignoreHeldCancel,
                     // PageOwnerService's pane: no dialog drives input here.
                     inputPane: () => null,
                     open: (component: unknown) => {
@@ -327,6 +339,9 @@ async function setup(
         root,
         canvas,
         modalOpen,
+        panes,
+        claims,
+        ignoreHeldCancel,
         signedIn,
         profiles,
         friends,
@@ -3667,6 +3682,196 @@ describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)
  * kept the transcript to nothing. The browser half (a usable height at
  * 844x300, the safe area) is `e2e/tests/camp-phone-layout.spec.ts`.
  */
+/**
+ * Whiscash Pond covers the canvas and the dock, and counts as an open dialog,
+ * so the chat was under it and every way in stood down (owner 2026-12-26). A
+ * full view that opens a `HudDockView` has the chat inside it instead.
+ */
+describe('ChatWidgetComponent — over a full view', () => {
+    /** The view's surface: its two lanes, and the control focus goes back to. */
+    @Component({
+        imports: [HudDockLaneComponent],
+        template: `
+            <div aria-modal="true">
+                <button type="button" class="cast">Cast</button>
+                <app-hud-dock-lane class="over" side="view" />
+                <app-hud-dock-lane class="next" side="beside" />
+            </div>
+        `,
+    })
+    class FullViewHost {}
+
+    async function over(compact = false) {
+        const ui = await setup(Scenes.HubWorld, { touch: compact, portrait: compact });
+        ui.modalOpen.set(true);
+        const view = TestBed.createComponent(FullViewHost);
+        // TestBed takes the first component off the page for the second.
+        document.body.append(ui.root);
+        onTestFinished(() => ui.root.remove());
+        const lanes = (view.nativeElement as HTMLElement).querySelector<HTMLElement>('[aria-modal]')!;
+        const cast = lanes.querySelector<HTMLButtonElement>('.cast')!;
+        const close = TestBed.inject(HudDockService).openView({ compact: signal(compact), focusBack: () => cast.focus() });
+        const detect = () => {
+            // The item's side is the widget's to say, its place the lanes'.
+            for (let pass = 0; pass < 2; pass++) for (const fixture of [ui.fixture, view]) fixture.detectChanges();
+        };
+        detect();
+        cast.focus();
+        const key = (name: string) => {
+            const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+            (document.activeElement ?? document.body).dispatchEvent(event);
+            detect();
+            return event;
+        };
+        const panel = () => lanes.querySelector<HTMLElement>('.chat-panel');
+        const side = () => panel()?.closest('app-hud-dock-lane')?.className;
+        return { ...ui, cast, lanes, close, detect, key, panel, side };
+    }
+    const timers = () => {
+        vi.useFakeTimers();
+        onTestFinished(() => void vi.useRealTimers());
+    };
+
+    it('draws its resting panel in the view, not in the covered dock, and T opens it there', async () => {
+        const ui = await over();
+        timers();
+        expect(ui.root.querySelector('app-hud-dock .chat-panel')).toBeNull();
+        expect(ui.panel()!.classList).toContain('resting');
+        expect(ui.key('t').defaultPrevented).toBe(true);
+        expect(ui.chat.panelOpen()).toBe(true);
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(ui.lanes.querySelector('.talk-input'));
+        // Escape is the composer's, never the view's too, and focus goes back to the view.
+        const heard = vi.fn();
+        document.addEventListener('keydown', heard);
+        onTestFinished(() => document.removeEventListener('keydown', heard));
+        ui.key('Escape');
+        vi.runAllTimers();
+        expect(heard).not.toHaveBeenCalled();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(document.activeElement).toBe(ui.cast);
+    });
+
+    it('sends what is typed and lets none of it reach the page', async () => {
+        const ui = await over();
+        timers();
+        ui.key('t');
+        vi.runAllTimers();
+        const heard = vi.fn();
+        document.addEventListener('keydown', heard);
+        onTestFinished(() => document.removeEventListener('keydown', heard));
+        for (const name of ['e', ' ', 't']) ui.key(name);
+        expect(heard).not.toHaveBeenCalled();
+        const input = ui.lanes.querySelector<HTMLInputElement>('.talk-input')!;
+        input.value = 'nice catch';
+        input.dispatchEvent(new Event('input'));
+        ui.key('Enter');
+        expect(ui.chat.entries().at(-1)?.text).toBe('nice catch');
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('leaves Enter to the view, and its hints name T', async () => {
+        const ui = await over();
+        ui.cast.blur();
+        expect(ui.key('Enter').defaultPrevented).toBe(false);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.lanes.querySelector('.talk-input')?.getAttribute('aria-keyshortcuts')).toBe('T');
+    });
+
+    it('stands down under a dialog raised over the view, and with no place in it', async () => {
+        const ui = await over();
+        ui.panes.set(true);
+        ui.key('t');
+        expect(ui.chat.panelOpen()).toBe(false);
+        ui.panes.set(false);
+        ui.close();
+        ui.detect();
+        expect(ui.panel()).toBeNull();
+        ui.key('t');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('rests as its icon where the view is short of room, and composes beside the scene', async () => {
+        const ui = await over(true);
+        timers();
+        const icon = () => ui.lanes.querySelector<HTMLButtonElement>('.chat-icon');
+        expect(ui.panel()).toBeNull();
+        icon()!.click();
+        ui.detect();
+        expect(ui.side()).toBe('next');
+        expect(icon()).toBeNull();
+        vi.runAllTimers();
+        ui.key('Escape');
+        vi.runAllTimers();
+        expect(icon()).not.toBeNull();
+        expect(document.activeElement).toBe(ui.cast);
+    });
+
+    it('ignores a place the player dragged the town\'s panel to, and offers no handles', async () => {
+        const ui = await over();
+        TestBed.inject(UiSettingsService).setChatLayout({ x: 0.5, y: 0.5, widthEm: 20, heightEm: 12 });
+        ui.detect();
+        expect(ui.panel()!.classList).not.toContain('floating');
+        expect(ui.lanes.querySelector('.log-handle')).toBeNull();
+    });
+
+    it('takes the pad while composing, with the on-screen keyboard, and B gives it back', async () => {
+        const ui = await over();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        expect(ui.claims).toHaveLength(0);
+        pad.press(LibGamepadButton.SELECT);
+        ui.detect();
+        expect(ui.claims).toHaveLength(1);
+        expect(ui.claims[0].selfDriven).toBe(true);
+        expect(ui.claims[0].element).toBe(ui.panel());
+        expect(ui.lanes.querySelector('app-chat-keyboard')).not.toBeNull();
+        pad.press(LibGamepadButton.B);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        // The held B's repeats must not leave the view.
+        expect(ui.ignoreHeldCancel).toHaveBeenCalled();
+        expect(ui.claims.filter(claim => claim.selfDriven)).toHaveLength(0);
+    });
+
+    it('lets the walk go on from its resting controls, and B there goes back to the view', async () => {
+        const ui = await over();
+        ui.lanes.querySelector<HTMLElement>('.chat-log')!.focus();
+        ui.detect();
+        expect(ui.claims).toHaveLength(1);
+        expect(ui.claims[0].selfDriven).toBe(false);
+        expect(ui.claims[0].element).toBe(ui.lanes);
+        ui.claims[0].cancel();
+        ui.detect();
+        expect(document.activeElement).toBe(ui.cast);
+        expect(ui.claims).toHaveLength(0);
+    });
+
+    it('waits for a press outside to finish before it goes, so what was pressed is still there to click', async () => {
+        const ui = await over();
+        timers();
+        ui.key('t');
+        vi.runAllTimers();
+        ui.cast.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+        // The browser moves focus on the mousedown, before the click.
+        ui.cast.focus();
+        vi.advanceTimersByTime(5_000);
+        expect(ui.chat.panelOpen()).toBe(true);
+        ui.cast.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+        ui.cast.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        vi.advanceTimersByTime(1);
+        expect(ui.chat.panelOpen()).toBe(false);
+        vi.runAllTimers();
+        expect(document.activeElement).toBe(ui.cast);
+        // A press with no click (a drag) puts it away too, a little later.
+        ui.key('t');
+        vi.runAllTimers();
+        ui.cast.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+        ui.cast.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+        vi.advanceTimersByTime(BALANCE.touchDeckTapSettleMs);
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+});
+
 describe('ChatWidgetComponent — a phone on its side: the icon, then the panel over L', () => {
     const icon = (ui: Awaited<ReturnType<typeof setup>>) =>
         ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');

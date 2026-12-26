@@ -292,8 +292,10 @@ compare against them.
     Explorers, whichever game a move comes from.
 -   **Where the games disagree,** a few of our moves follow a later game and not
     Explorers (Surf, Muddy Water, Sacred Fire, Water Spout, Luster Purge, Psycho
-    Boost, Vine Whip, Feint, Fling and Bonemerang). They match a Mystery Dungeon
-    game, so they are not in §1.
+    Boost, Vine Whip, Feint and Bonemerang). They match a Mystery Dungeon
+    game, so they are not in §1. Fling was listed with them until 2026-12-26: its
+    row was the later games' fan, while the move played was Explorers' throw of
+    the foe in front, which is its row now.
 -   **Not measured:** win rates or damage after a change. The "nearest move" in
     groups A, C and D is a judgment, and the close calls say so.
 

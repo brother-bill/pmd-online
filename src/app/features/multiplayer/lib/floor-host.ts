@@ -18,7 +18,7 @@ import type {
     SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
-import { peerHitOf } from './protocol';
+import { landsBelow, peerHitOf } from './protocol';
 import type { FloorSimState } from './floor-state';
 import type { HostStrikeDrop } from './host-strike-drop';
 import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
@@ -293,7 +293,7 @@ export class FloorHost {
                 ...about, deciding, ...(restock ? { restock } : {}), ...(said !== undefined ? { note: said } : {}),
             }));
         }
-        if (leave !== undefined && state.partyLeave?.from !== leave.from) {
+        if (leave !== undefined && state.partyLeave?.from !== leave.from && landsBelow(leave, state.floor)) {
             events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
         }
         return events;

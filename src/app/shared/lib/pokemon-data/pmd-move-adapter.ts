@@ -189,6 +189,22 @@ function inferParticleKey(move: Move): string {
 }
 
 /**
+ * The dex layer of a move's accuracy. The dex writes `true` for a move that
+ * makes no accuracy check at all, and what that becomes depends on whether
+ * Explorers of Sky has the move:
+ *
+ * - It does not (Disarming Voice): a sure hit, 0, as in the main series
+ *   (doc 83 §4.6). Not 100, which still rolls against the target's evasion
+ *   and the user's accuracy stages.
+ * - It does (Roar, Mean Look): 100. The Explorers import marks its own sure
+ *   hits, so a row without the mark is a move that can miss there.
+ */
+export function dexMoveAccuracy(move: Pick<Move, 'id' | 'accuracy'>): number {
+    if (move.accuracy !== true) return move.accuracy;
+    return Object.hasOwn(PMD_MOVE_DATA, move.id) ? 100 : 0;
+}
+
+/**
  * Convert a @pkmn/data Move into a PMDMove.
  *
  * Range/target/corner resolution order (doc 07):
@@ -237,7 +253,7 @@ function adaptMove(move: Move): PMDMove {
         accuracy:
             override?.pmdAccuracy ??
             eosStatusMoveAccuracy(move.id) ??
-            (move.accuracy === true ? 100 : move.accuracy),
+            dexMoveAccuracy(move),
         pp: override?.pmdPp ?? move.pp,
         maxPp: override?.pmdPp ?? move.pp,
         ginseng: 0,

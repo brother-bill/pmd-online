@@ -659,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1612,
+            "count": 1614,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -795,7 +795,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 333,
+            "count": 337,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {

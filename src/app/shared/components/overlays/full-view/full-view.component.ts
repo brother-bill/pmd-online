@@ -145,8 +145,9 @@ export class FullViewComponent {
             });
             // The surface first, so a reader hears its name; the content
             // moves focus on (the lake's Cast, the home's room) once its
-            // chunk has arrived.
-            root.focus();
+            // chunk has arrived. On a later visit the chunk is already here
+            // and the content's hook has run first: its focus stays.
+            if (!root.contains(doc.activeElement)) root.focus();
         });
 
         inject(DestroyRef).onDestroy(() => {

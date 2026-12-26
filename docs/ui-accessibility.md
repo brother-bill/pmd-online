@@ -121,6 +121,10 @@ and the next Tab comes back in at the start.
 the bottom-right row, corner first (the Friends button when requests are
 waiting; the quick mute when the game is muted), then the chat panel.
 
+**At Whiscash Pond**, inside its focus trap: the bar, the scene, the camera
+row, the result card's buttons, Cast, then the chat panel. The chat comes
+after Cast so that Shift+Tab from Cast still reaches Keep and Let it go.
+
 **The chat panel**, in both: the head (move handle, the fold arrow,
 the resize handle; the channel switch when there is a choice, a stop only
 while composing, #7270), the log (ONE

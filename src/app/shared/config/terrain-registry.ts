@@ -6,7 +6,7 @@ import {
     CAVESTOP_BGM,
     CLIFF_BGM,
     FOREST_BGM,
-    NIGHT_TOWN_BGM,
+    NIGHT_BGM,
     SPRING_BGM,
 } from './music-registry';
 
@@ -122,11 +122,11 @@ function camp(
         // Native 24px art at zoom 3, the districts' framing (doc 32 §2).
         zoom: 3,
         bgm,
-        // After dark every camp plays the owner's Night Town (2026-11-29):
+        // After dark every camp plays the night's song (owner 2026-12-26):
         // the ground's own friend-area theme by day, one night bed for the
         // player's home whatever it stands on. Read against the camp's
         // lighting (`litPlotDescriptor`), like the square's.
-        nightBgm: NIGHT_TOWN_BGM,
+        nightBgm: NIGHT_BGM,
         presence: 'plot',
         spawnDefault,
         spawns: { hub: 'spawn' },

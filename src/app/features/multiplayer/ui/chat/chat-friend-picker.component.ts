@@ -7,6 +7,7 @@ import {
     ElementRef,
     inject,
     Injector,
+    input,
     output,
     signal,
     untracked,
@@ -14,7 +15,6 @@ import {
 } from '@angular/core';
 import { LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ChatService, type ChatFriend } from '../../services/chat.service';
 
 /**
@@ -40,8 +40,8 @@ import { ChatService, type ChatFriend } from '../../services/chat.service';
             [(activeIndex)]="index"
             [ariaLabel]="t('story.chat.friends.pick')"
             [autoFocus]="false"
-            [keyboardEnabled]="!dialogs.hasOpenDialogs()"
-            [gamepadEnabled]="!dialogs.hasOpenDialogs()"
+            [keyboardEnabled]="!covered()"
+            [gamepadEnabled]="!covered()"
             (selected)="onSelected($event)"
             (back)="back.emit()" />
         } @else {
@@ -68,11 +68,12 @@ import { ChatService, type ChatFriend } from '../../services/chat.service';
 })
 export class ChatFriendPickerComponent {
     protected readonly chat = inject(ChatService);
-    protected readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+    /** Something over the chat has the keys and the pad (the widget's `covered`). */
+    readonly covered = input(false);
     /** The friend to talk to. */
     readonly picked = output<ChatFriend>();
     /** Out of the picker, nobody new picked. */

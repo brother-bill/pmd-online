@@ -25,7 +25,7 @@ import { mapReach, type ObstacleFixture } from '../../../../../testing/station-r
 import { poiPlacementProblems } from '../../../../../testing/poi-placement';
 import { isRegionSceneKey } from './region-scene-keys';
 import { EVENSONG_PLACE_ID, storyPlaceNameKey } from '../../../../shared/config/regions/story-places';
-import { BOSS_ENDING_BGM, NIGHT_TOWN_BGM, STORY_BGM } from '../../../../shared/config/music-registry';
+import { BOSS_ENDING_BGM, NIGHT_BGM, STORY_BGM } from '../../../../shared/config/music-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 
 /** The region maps that are `REGIONS` rows: every one but a story place's (Evensong). */
@@ -211,7 +211,7 @@ describe('region maps (doc 68 §5)', () => {
         it('sings "Goodnight" from the tower at dusk, over the evening theme by day and the town\'s night after dark', () => {
             expect(EVENSONG_MAP.descriptor.duskBgm).toBe(BOSS_ENDING_BGM.goodnight);
             expect(EVENSONG_MAP.descriptor.bgm).toBe(STORY_BGM.endOfDay);
-            expect(EVENSONG_MAP.descriptor.nightBgm).toBe(NIGHT_TOWN_BGM);
+            expect(EVENSONG_MAP.descriptor.nightBgm).toBe(NIGHT_BGM);
             // A dusk track needs the outdoor cycle to have a dusk at all (`placeTrackAt`).
             expect(EVENSONG_MAP.descriptor.lighting).toBeDefined();
         });

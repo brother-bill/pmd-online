@@ -213,8 +213,12 @@ const GTI_FRONT_ANY_NO_CORNERS = [
     'Guard Split', 'Power Split',
 ];
 
-/** Fan / 5×5 area in front. */
-const GTI_FRONT_AREA = ['Fling', 'Fusion Bolt', 'Fusion Flare', 'Dragon Ascent'];
+/**
+ * Fan / 5×5 area in front. Not Fling: Gates to Infinity made it a fan, but
+ * the move played here is Explorers of Sky's, which throws the foe in front,
+ * so it takes the Explorers default (`EOS_FRONT_DEFAULT`).
+ */
+const GTI_FRONT_AREA = ['Fusion Bolt', 'Fusion Flare', 'Dragon Ascent'];
 
 const GTI_FRONT_2 = ['Feint', 'Drill Run'];
 const GTI_FRONT_2_CORNERS = ['Water Shuriken', 'Vine Whip'];

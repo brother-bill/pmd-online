@@ -131,7 +131,8 @@ function strikeRolls(moveName: string, isCritical: boolean, factor: number): num
 
 /** One strike, its miss included. */
 function strikeOdds(moveName: string, factor: number): Odds {
-    const hit = Math.min(1, getPMDMove(moveName).accuracy / 100);
+    const { accuracy } = getPMDMove(moveName);
+    const hit = accuracy === 0 ? 1 : Math.min(1, accuracy / 100); // 0 is a sure hit
     const crit = moveBaseCritRate(moveName);
     const odds: Odds = new Map([[0, 1 - hit]]);
     for (const [isCritical, p] of [[false, 1 - crit], [true, crit]] as const) {

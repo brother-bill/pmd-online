@@ -75,9 +75,9 @@ describe('DungeonRunService', () => {
         }
     });
 
-    it("pays the run's dungeon's EXP share, the main quest's in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
-        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
-        for (const index of [1, 5, 7, 12]) {
+    it("pays a share of EoS's EXP in the opening, the tutorial and the Pit, and the main games' formula everywhere else (owner 2026-12-09, 2026-12-19, 2026-12-26)", () => {
+        expect(service.expLadderScale()).toBeUndefined();
+        for (const index of [1, 5, 9, 12, 40, 55, 104]) {
             const def = getDungeonByIndex(index)!;
             service.startRun(def);
             expect(service.expLadderScale(), def.id).toBe(dungeonExpLadderScale(def));
@@ -92,7 +92,18 @@ describe('DungeonRunService', () => {
         expect(service.expLadderScale()).toBeGreaterThanOrEqual(2 * BALANCE.eosExpLadderScale);
         expect(service.expCatchUp()).toBe(BALANCE.pitExp.catchUp);
         service.startRun(getDungeonByIndex(12)!);
+        expect(service.expLadderScale()).toBeUndefined();
         expect(service.expCatchUp()).toBeUndefined();
+    });
+
+    it("pays a raid and a story descent the main games' formula, whichever dungeon they borrow (owner 2026-12-26)", async () => {
+        const raid = { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 };
+        expect(service.startRaidRun({ weekKey: '2026-W38', raid } as never, 9)).toBe(true);
+        expect(service.dungeon()?.index).toBe(1);
+        expect(service.expLadderScale()).toBeUndefined();
+        service.startRun(getDungeonById('apple-woods')!);
+        await service.applyStoryDescent('act4.calyrex');
+        expect(service.expLadderScale()).toBeUndefined();
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {

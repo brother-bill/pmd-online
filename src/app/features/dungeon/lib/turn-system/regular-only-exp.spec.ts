@@ -25,7 +25,8 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
  */
 
 const LEADER_LEVEL = 50;
-const QUARRY_LEVEL = 5;
+/** Near the leader's: far below it a foe pays the minimum of 1, and half of that is 1 too. */
+const QUARRY_LEVEL = 40;
 const QUARRY_HP = 400;
 
 function body(id: string, isPlayer: boolean, level: number, moves: string[]): DungeonEntity {

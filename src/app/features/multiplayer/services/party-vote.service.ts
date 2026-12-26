@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { allocate, createOutbox, dueAt } from '../lib/intent-outbox';
 import type { Outbox } from '../lib/intent-outbox';
-import { buildVoteResult, PartyVoteResolver, validateVoteSpec } from '../lib/party-vote';
+import { buildVoteResult, everybodyAgreed, PartyVoteResolver, validateVoteSpec } from '../lib/party-vote';
 import type { PartyVoteMessage, VoteResult, VoteSpec, VoteVerdictSource } from '../lib/party-vote';
 import { PartySessionService } from './party-session.service';
 
@@ -347,10 +347,14 @@ function resultMessage(verdict: Verdict): ResultMessage {
     return { kind: 'result', result: verdict.result, source: verdict.source };
 }
 
-/** A verdict over this vote's own options, no more ballots than a party holds. */
+/**
+ * A verdict over this vote's own options, no more ballots than a party holds,
+ * and no yes to an everybody-or-no question that its own count denies.
+ */
 function validVerdict(spec: VoteSpec, result: VoteResult): boolean {
     return spec.options.includes(result.option) &&
         Object.keys(result.tally).length === spec.options.length &&
         spec.options.every(option => Object.prototype.hasOwnProperty.call(result.tally, option)) &&
-        Object.values(result.tally).reduce((sum, count) => sum + count, 0) <= BALANCE.partyMaxPlayers;
+        Object.values(result.tally).reduce((sum, count) => sum + count, 0) <= BALANCE.partyMaxPlayers &&
+        (result.option !== spec.unanimous || everybodyAgreed(spec, result));
 }

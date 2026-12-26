@@ -4,7 +4,10 @@ import type { Signal, TemplateRef } from '@angular/core';
 /**
  * Where an item docks: `end` (the default, the bottom-right row, where every
  * item lived until doc 69), `start` (bottom-left: the dungeon's battle log,
- * doc 69 §3 [F]) or `float`.
+ * doc 69 §3 [F]), `float`, or, while a full view has asked for it
+ * (`HudDockView`), one of that view's own lanes: `view` over its scene and
+ * `beside` next to it. `app-hud-dock` draws neither of the last two; an
+ * `app-hud-dock-lane` inside the view does.
  *
  * `float` is out of every row and never measured (owner 2026-12-09: the
  * quick mute's speaker, docked in the row, moved the HUD each time it came
@@ -17,7 +20,25 @@ import type { Signal, TemplateRef } from '@angular/core';
  * bottom-right corner, since the dock itself is under the strip there. Only
  * for something small that comes and goes.
  */
-export type HudDockSide = 'end' | 'start' | 'float';
+export type HudDockSide = 'end' | 'start' | 'float' | 'view' | 'beside';
+
+/**
+ * A full view (`FullViewComponent`) that keeps the chat usable while it
+ * covers the canvas and the dock with it: Whiscash Pond (owner 2026-12-26).
+ * It opens one (`HudDockService.openView`) and mounts an `app-hud-dock-lane`
+ * for each of its two sides, INSIDE its own surface, so what docks there is
+ * in the view's focus trap, its modal dialog and its pad walk.
+ */
+export interface HudDockView {
+    /**
+     * No room for a resting panel over the scene (a phone, any touch
+     * screen): the chat rests as its icon, and its composer goes `beside`
+     * the scene, which gives up the room, so it covers no control of it.
+     */
+    readonly compact: Signal<boolean>;
+    /** Give focus back to the view: the canvas the chat normally hands it to is underneath. */
+    readonly focusBack: () => void;
+}
 
 /**
  * How far, in screen px, what the dock draws reaches into the canvas box from
@@ -250,6 +271,17 @@ export class HudDockService {
 
     /** The items out of every row (`float`), lowest order nearest the corner. */
     readonly floatItems = computed(() => this.items().filter(item => item.side() === 'float'));
+
+    private readonly openedView = signal<HudDockView | null>(null);
+
+    /** The full view that offers the chat a place over it, or null: everything docks round the canvas. */
+    readonly view = this.openedView.asReadonly();
+
+    /** Offer the chat a place in a full view, until the returned function is called. */
+    openView(view: HudDockView): () => void {
+        this.openedView.set(view);
+        return () => this.openedView.update(open => (open === view ? null : open));
+    }
 
     /** What `HUD_DOCK_BLOCK_SIZE_VAR` holds, for a reader in TypeScript. */
     readonly blockSize = signal(0);

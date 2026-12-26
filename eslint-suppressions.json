@@ -90,7 +90,7 @@
       "count": 3
     },
     "pmd/feature-order": {
-      "count": 5
+      "count": 4
     }
   },
   "src/app/features/home/view-3d/camp/camp-3d-props.ts": {
@@ -178,7 +178,7 @@
       "count": 2
     },
     "pmd/feature-order": {
-      "count": 4
+      "count": 3
     }
   },
   "src/app/features/story/config/story-floor-encounters.config.ts": {

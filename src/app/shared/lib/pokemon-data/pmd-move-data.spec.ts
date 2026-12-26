@@ -46,6 +46,24 @@ describe('pmd-move-data (generated EoS import)', () => {
         expect(getPMDMove('Aerial Ace').accuracy).toBe(0);
     });
 
+    it('a move EoS never had is a sure hit exactly where the dex makes no accuracy check (doc 83 §4.6)', () => {
+        const wrong: string[] = [];
+        for (const move of pmdGenerations.get(9).moves) {
+            if (move.id in PMD_MOVE_DATA) continue;
+            const expected = move.accuracy === true ? 0 : move.accuracy;
+            if (getPMDMove(move.name).accuracy !== expected) wrong.push(move.name);
+        }
+        expect(wrong).toEqual([]);
+        expect(getPMDMove('Disarming Voice').accuracy).toBe(0);
+        expect(getPMDMove('Moonblast').accuracy).toBe(100);
+    });
+
+    it('an EoS move keeps its own row: Roar and Mean Look are not marked "Always Hit", so they can miss', () => {
+        expect(getPMDMove('Roar').accuracy).toBe(100);
+        expect(getPMDMove('Mean Look').accuracy).toBe(100);
+        expect(getPMDMove('Perish Song').accuracy).toBe(15); // an override row
+    });
+
     it("describeMove prefers this game's own line over the mainline shortDesc", () => {
         expect(describeMove('Tackle', logText)).toMatch(/ — Hits the target\.$/);
         expect(describeMove('Explosion', logText)).toMatch(/The user explodes, even with nobody near\. Every Pokémon within two tiles of it, the user too/);

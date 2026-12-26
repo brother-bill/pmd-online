@@ -5,9 +5,9 @@ file, and where it loops now. Written by `pnpm run measure:music-loops`
 (`scripts/audio/measure-music-loops.ts`); how the seam is played is in
 [the music catalog](../design/music-catalog.md), "Loops".
 
-Measured: 301 files. 194 hold two passes and a fade,
+Measured: 302 files. 194 hold two passes and a fade,
 81 hold one pass and the start of the next, 19 are pieces with an ending
-that sinks into quiet, 4 start over on a hard cut, and 3 are left as they are. 297 of the 301 have no
+that sinks into quiet, 4 start over on a hard cut, and 4 are left as they are. 297 of the 302 have no
 LAME header, so a player cannot trim the encoder's padding from them and a
 whole-file loop has that gap as well.
 
@@ -320,6 +320,7 @@ and a long reverb both bring it down without the ear hearing a seam).
 ## Left as they are
 
 - `rescue_team_dx/1-2-title-screen` (34.5 s): the title film is cut to this file's length.
+- `custom/realm-of-sovereign-grimoire` (192.0 s): cut to loop, at its own points (`BALANCE.musicLoop.sovereignGrimoire`).
 - `original/night-town` (75.0 s): its own seam already (`BALANCE.musicLoop.nightTown`).
 - `original/sacred-shrine` (75.0 s): its own seam already (`BALANCE.musicLoop.sacredShrine`).
 

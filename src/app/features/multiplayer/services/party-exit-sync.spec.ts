@@ -50,6 +50,40 @@ describe('leaving a Pit floor on the host’s word', () => {
         expect(b.sync.partyExit().leave).toEqual({ secret: 2, from: 0, go: true });
     });
 
+    it.each([['the host', 0], ['a guest', 1]] as const)('a shortcut %s asked for lands everybody on one floor, on one ordered event', async (_who, at) => {
+        const clients = party('aaa', 'bbb', 'ccc');
+        const heard: FloorEvent[][] = clients.slice(1).map(({ session }) => {
+            const events: FloorEvent[] = [];
+            const play = session.onFloorEvent!;
+            session.onFloorEvent = (event, from) => {
+                if (event.body.kind === 'peerAtStairs' && event.body.leave?.go) events.push(event);
+                play(event, from);
+            };
+            return events;
+        });
+        clients[at].sync.askToLeave(0, FLOOR + 12);
+        await deliver();
+        const leave = { secret: 0, from: 0, landing: FLOOR + 12, go: true };
+        for (const client of clients) expect(client.sync.partyExit().leave, client.id).toEqual(leave);
+        for (const events of heard) expect(events.map(event => event.body)).toEqual([expect.objectContaining({ leave })]);
+        expect(heard[0][0].seq).toBe(heard[1][0].seq);
+        // The next floor starts with nothing asked.
+        for (const client of clients) client.here = { floor: FLOOR + 12, location: 'dungeon' };
+        net.start();
+        await deliver();
+        for (const client of clients) expect(client.sync.partyExit().leave).toBeNull();
+        healthy();
+    });
+
+    it('a landing that is not below takes nobody anywhere', async () => {
+        const [a, b] = party('aaa', 'bbb');
+        a.sync.askToLeave(0, FLOOR);
+        b.sync.askToLeave(0, FLOOR - 3);
+        await deliver();
+        expect([a, b].map(client => client.sync.partyExit().leave)).toEqual([null, null]);
+        healthy();
+    });
+
     it.each([['the host', 0], ['a guest', 1]] as const)('%s deciding holds everybody until the last one closes', async (_who, at) => {
         const clients = party('aaa', 'bbb', 'ccc');
         const first = clients[at];
@@ -204,6 +238,24 @@ describe('leaving a Pit floor on the host’s word', () => {
             expect([b, c].map(left)).toEqual([true, true]);
         });
 
+        it.each([['ordered', true], ['never ordered', false]])('a shortcut’s landing floor the old host had %s is the new one’s too', async (_what, ordered) => {
+            const [a, b, c] = party('aaa', 'bbb', 'ccc');
+            if (!ordered) net.drop(a);
+            c.sync.setMoveDecision(true);
+            b.sync.askToLeave(0, FLOOR + 12);
+            await deliver();
+            const leave = { secret: 0, from: 0, landing: FLOOR + 12 };
+            expect(c.sync.partyExit().leave).toEqual(ordered ? { ...leave, go: false } : null);
+            if (ordered) net.drop(a);
+            await migrate(b, c);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyLeave.newHostGraceMs * 3);
+            expect([b, c].map(left)).toEqual([false, false]);
+            c.sync.setMoveDecision(false);
+            await deliver();
+            for (const client of [b, c]) expect(client.sync.partyExit().leave, client.id).toEqual({ ...leave, go: true });
+            healthy();
+        });
+
         it('the deciding player was the host: once it is swept off, the party goes', async () => {
             const [a, b, c] = party('aaa', 'bbb', 'ccc');
             a.sync.setMoveDecision(true);
@@ -249,6 +301,18 @@ describe('leaving a Pit floor on the host’s word', () => {
         await deliver();
         expect(c.sync.partyExit()).toEqual({ deciding: ['bbb'], leave: { secret: 0, from: 0, go: false } });
         expect(told).toHaveBeenCalled();
+    });
+
+    it('a late joiner gets the landing floor with the wait', async () => {
+        const [a, b] = party('aaa', 'bbb');
+        b.sync.setMoveDecision(true);
+        await deliver();
+        a.sync.askToLeave(0, FLOOR + 12);
+        await deliver();
+        const c = net.add('ccc', FLOOR);
+        net.start([c], true);
+        await deliver();
+        expect(c.sync.partyExit().leave).toEqual({ secret: 0, from: 0, landing: FLOOR + 12, go: false });
     });
 
     describe('Kangaskhan’s restock (doc 104 §8)', () => {

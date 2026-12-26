@@ -418,8 +418,28 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
         }
     });
 
-    it('are on the café radio\'s shelf', () => {
-        for (const id of Object.keys(ORIGINALS)) expect(REGISTRY.RESTAURANT_RADIO_TRACKS, id).toContain(id);
+    it('are on the café radio: Sacred Shrine on the shelf, Night Town in runs saved before 2026-12-26', () => {
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).toContain('original/sacred-shrine');
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).not.toContain('original/night-town');
+        expect(REGISTRY.RESTAURANT_RETIRED_RADIO_TRACKS).toContain('original/night-town');
+    });
+});
+
+describe('the night\'s song (owner 2026-12-26)', () => {
+    it('streams from its own key, is on the radio\'s shelf, and credits kamikazeC300', () => {
+        expect(REGISTRY.NIGHT_BGM).toBe('custom/realm-of-sovereign-grimoire');
+        expect(musicTrackPath(REGISTRY.NIGHT_BGM)).toBe('sound/custom/realm-of-sovereign-grimoire.mp3');
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).toContain(REGISTRY.NIGHT_BGM);
+        const credit = AUDIO.assets.find(asset => asset.path === musicTrackPath(REGISTRY.NIGHT_BGM));
+        expect(credit?.contributors).toEqual([{ role: 'composer', credit: 'kamikazeC300' }]);
+    });
+
+    it('loops inside its file, one 157.503 s loop apart, within the 192.05 s it holds', () => {
+        const { startS, endS } = REGISTRY.loopPoint(REGISTRY.NIGHT_BGM)!;
+        expect(endS - startS).toBeCloseTo(157.503, 3);
+        // The copy of the opening runs from 187 s to the fade at 190.5 s.
+        expect(endS).toBeGreaterThan(187.1);
+        expect(endS + BALANCE.musicLoop.points.crossfadeMs / 1000).toBeLessThan(190.5);
     });
 });
 
@@ -492,12 +512,12 @@ describe('pickTrack', () => {
         expect(festival.length).toBe(3);
         const heard = new Set(SEEDS.map(seed => pickTrack('festival', { avoid: festival, seed })));
         expect([...heard].sort()).toEqual(festival.slice(0, 2).sort());
-        // Four night tracks since the owner's Night Town (2026-11-29): the window
-        // skips the last three heard, so the one heard before them is next.
+        // Five night tracks since the night's song (2026-12-26): the window skips
+        // the last three heard, so it is one of the two heard before them.
         const night = tracksFor('night').map(track => track.id);
-        expect(night).toHaveLength(4);
-        expect(night).toContain(REGISTRY.NIGHT_TOWN_BGM);
-        for (const seed of SEEDS.slice(0, 40)) expect(pickTrack('night', { avoid: night, seed })).toBe(night[0]);
+        expect(night).toHaveLength(5);
+        expect(night).toContain(REGISTRY.NIGHT_BGM);
+        for (const seed of SEEDS.slice(0, 40)) expect(night.slice(0, 2)).toContain(pickTrack('night', { avoid: night, seed }));
     });
 
     it('the same seed gives the same track, so a party hears one song', () => {

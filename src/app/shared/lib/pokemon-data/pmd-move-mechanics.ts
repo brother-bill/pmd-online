@@ -1,5 +1,5 @@
-import type { SecondaryEffect } from '@pkmn/data';
-import { getPMDMove } from './pmd-move-adapter';
+import type { Move, SecondaryEffect } from '@pkmn/data';
+import { dexMoveAccuracy, getPMDMove } from './pmd-move-adapter';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { pmdGenerations } from './pmd-generations';
@@ -132,7 +132,7 @@ export function moveIgnoresAbilities(moveIdOrName: string): boolean {
  * rule, which `assertMovePower` refuses) leaves combat on its own fallbacks:
  * the dex's accuracy and a melee range.
  */
-function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefined): {
+function adapterFields(moveIdOrName: string, dex: Move | undefined): {
     accuracy: number;
     range: PMDMoveRange;
 } {
@@ -140,7 +140,7 @@ function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefi
         const move = getPMDMove(moveIdOrName);
         return { accuracy: move.accuracy, range: move.range };
     } catch {
-        return { accuracy: dexAccuracy === true || dexAccuracy === undefined ? 100 : dexAccuracy, range: 'front-1' };
+        return { accuracy: dex ? dexMoveAccuracy(dex) : 100, range: 'front-1' };
     }
 }
 
@@ -207,7 +207,7 @@ export function moveRuleInput(moveIdOrName: string): MoveRuleInput {
     const dex = pmdGenerations.get(9).moves.get(moveIdOrName);
     const id = dex?.id ?? toMoveId(moveIdOrName);
     const override = byId(PMD_MOVE_OVERRIDES, id);
-    const adapter = adapterFields(moveIdOrName, dex?.accuracy);
+    const adapter = adapterFields(moveIdOrName, dex);
     return {
         id,
         dex,

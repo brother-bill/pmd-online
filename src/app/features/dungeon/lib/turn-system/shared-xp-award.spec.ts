@@ -39,7 +39,8 @@ import type { FloorEvent } from '../../../multiplayer/lib/protocol';
  * clients that share nothing but a host event log.
  */
 
-const QUARRY = { speciesName: 'Rattata', level: 5 };
+/** Worth more than 1 EXP to the leader, so half of it is less than all of it. */
+const QUARRY = { speciesName: 'Bidoof', level: 5 };
 const LEADER_LEVEL = 10;
 
 /** Banked XP. Absent reads as the level's floor, exactly as the engine does. */
@@ -58,7 +59,8 @@ function setShareMode(mode: 'full' | 'split'): void {
 
 /**
  * What one recipient at the floor of `receiverLevel` should get for QUARRY:
- * EoS's rule, the whole award to every member (doc 01 "EXP", doc 03 §5).
+ * the whole award to every member (doc 01 "EXP", doc 03 §5), here the main
+ * games' formula, which an engine with no share set pays.
  */
 function expectedGain(receiverLevel: number, shares = 1): number {
     const total = xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(receiverLevel));
@@ -166,7 +168,7 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(ally.stats.xp).toBe(playerAdapter.stats.xp);
     });
 
-    it("pays the floor's EXP share (setExperienceLadderScale), the main quest's when none is set (owner 2026-12-09)", async () => {
+    it("pays the floor's share of EoS's award (setExperienceLadderScale), the main games' formula when none is set (owner 2026-12-09, 2026-12-26)", async () => {
         const opening = makeEngine();
         const openingAlly = makeAlly(opening.grid);
         opening.engine.setExperienceLadderScale(1);
@@ -181,8 +183,28 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         await unset.engine.awardSharedExperience(QUARRY, 1);
         expect(xpOf(unset.playerAdapter)).toBe(xpForLevel(LEADER_LEVEL) + expectedGain(LEADER_LEVEL));
 
+        // A floor of another run on the same engine goes back to the formula.
+        opening.engine.setExperienceLadderScale(undefined);
+        const before = xpOf(opening.playerAdapter);
+        await opening.engine.awardSharedExperience(QUARRY, 1);
+        expect(xpOf(opening.playerAdapter)).toBe(before + xpYield(QUARRY.speciesName, QUARRY.level, before));
+
         expect(() => opening.engine.setExperienceLadderScale(0)).toThrow();
         expect(() => opening.engine.setExperienceLadderScale(Number.NaN)).toThrow();
+    });
+
+    it('pays each member at its own level: a low-level teammate earns far more beside a strong leader (owner 2026-12-26)', async () => {
+        const { engine, grid, playerAdapter } = makeEngine();
+        const ally = makeAlly(grid);
+        const [leaderLevel, allyLevel] = [70, 25];
+        playerAdapter.stats.level = leaderLevel;
+        playerAdapter.stats.xp = xpForLevel(leaderLevel);
+        ally.stats.level = allyLevel;
+        ally.stats.xp = xpForLevel(allyLevel);
+        await engine.awardSharedExperience({ speciesName: 'Machoke', level: 70 }, 1);
+
+        expect(xpOf(ally) - xpForLevel(allyLevel)).toBe(133);
+        expect(xpOf(playerAdapter) - xpForLevel(leaderLevel)).toBe(55);
     });
 
     it("pays the Pit's catch-up to a member below the foe's level, by its own level (owner 2026-12-19)", async () => {
@@ -428,7 +450,7 @@ describe('two clients, one enemy (owner scenario 2026-09-21)', () => {
         state = upsertPeer(state, HOST, { x: 5, y: 5 }, 0);
         state = upsertPeer(state, PEER, { x: 7, y: 7 }, 0);
         state = upsertPeer(state, FAR, { x: 60, y: 60 }, 9);
-        return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
+        return seedEnemies(state, [{ enemyId: 'enemy-9', pos: { x: 6, y: 6 }, dir: 'down', species: QUARRY.speciesName, level: QUARRY.level, shiny: false }]);
     }
 
     /** Host-ordered play: everyone reports in, then `killer` swings. */
@@ -520,11 +542,12 @@ describe('authored tutorial EXP without combat inflation', () => {
         playerAdapter.stats = createEntityStats('Pikachu', BALANCE.starterLevel);
         playerAdapter.stats.xp = xpForLevel(BALANCE.starterLevel);
         engine.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        engine.setExperienceLadderScale(BALANCE.eosExpLadderScale);
         let expected = playerAdapter.stats.xp;
         for (const def of TUTORIAL_FLOOR.enemies) {
             const defeated = { ...makeQuarry(), speciesName: def.species,
                 stats: createEntityStats(def.species, def.level) };
-            expected += xpYield(def.species, BALANCE.tutorialExperienceLevel, expected);
+            expected += xpYield(def.species, BALANCE.tutorialExperienceLevel, expected, BALANCE.eosExpLadderScale);
             await awardLocally(engine, defeated);
             expect(xpOf(playerAdapter)).toBe(expected);
             expect(defeated.stats.level).toBe(BALANCE.starterLevel);
@@ -557,7 +580,7 @@ describe('half EXP for regular attacks alone follows the floor host', () => {
         let state = initialFloorState(2, HOST);
         state = upsertPeer(state, HOST, { x: 5, y: 6 }, 0);
         state = upsertPeer(state, PEER, { x: 7, y: 6 }, 0);
-        state = seedEnemies(state, [{ enemyId: ENEMY, pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false }]);
+        state = seedEnemies(state, [{ enemyId: ENEMY, pos: { x: 6, y: 6 }, dir: 'down', species: QUARRY.speciesName, level: QUARRY.level, shiny: false }]);
         // Both were in the fight (`xp-participants.spec.ts` covers who is).
         return { ...state, enemyParticipants: { [ENEMY]: [HOST, PEER] } };
     }

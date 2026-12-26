@@ -101,6 +101,7 @@ function harness(setup: Setup = {}) {
     const ppOf = (move: string): number =>
         internals.ppTracker.getMoveSlotsForEntity('player')!.find(slot => slot.name === move)!.currentPp;
     return {
+        engine,
         adapter,
         store,
         ppOf,
@@ -181,6 +182,17 @@ describe('Chlorophyll / Swift Swim: the repeat is the same use, one PP (Discord 
         expect(h.logged('dungeon.log.move.no-pp')).toBe(true);
         expect(h.logged('dungeon.log.ability.strike-again')).toBe(false);
         expect(h.ppOf('Double Kick')).toBe(0);
+    });
+
+    it('repeats a chain\'s first move on its last PP, with a dry link behind it left out', async () => {
+        const h = harness({ ability: 'Chlorophyll', weather: 'sunny' });
+        h.engine.setMoveLinks('player', MOVES.slice(1).map(() => true));
+        for (const move of MOVES) h.setPp(move, move === 'Double Kick' ? 1 : 0);
+        await h.attack(DOUBLE_KICK);
+        expect(h.adapter.swings).toEqual(['Double Kick', 'Double Kick']);
+        expect(h.logged('dungeon.log.move.linked-chain')).toBe(false);
+        expect(h.logged('dungeon.log.move.no-pp')).toBe(false);
+        expect(h.logged('dungeon.log.move.struggle')).toBe(false);
     });
 
     it('still repeats the regular attack, which costs nothing', async () => {

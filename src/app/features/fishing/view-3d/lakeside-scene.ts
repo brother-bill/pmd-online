@@ -677,13 +677,22 @@ export class LakesideScene {
     /**
      * Fishing moved to `phase` (an edge). The tackle redraws for it, and the
      * leader throws on the cast and stands through the bite and result.
+     *
+     * Only `landed` keeps a catch on the jetty: every other phase takes the
+     * last one away and drops one still loading. Not `starting` alone: a cast
+     * from a result goes `landed` → `idle` → `starting` → `wait` with nothing
+     * drawn between, so the edge heard here can be `wait` (owner report
+     * 2026-12-26: the old catch stood by the leader until the next one).
      */
     setReelPhase(phase: LakePhase): void {
         if (this.disposed) return;
         const now = this.clock();
         this.tackle.setPhase(phase, now);
         this.reportTacklePose();
-        if (phase === 'starting' || phase === 'idle') this.clearCatch();
+        if (phase !== 'landed') {
+            this.catchToken++;
+            this.clearCatch();
+        }
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
         else this.playLeader('Idle', now);
     }
@@ -692,8 +701,8 @@ export class LakesideScene {
      * Put what was caught in the air (doc 44 §2.5): a Pokémon leaps as its
      * own billboard playing `Hop`, an item as its icon; either lands on the
      * jetty beside the leader and stays there until the next cast. Resolves
-     * false when there is nothing to draw or the lake closed first — the
-     * splash has already happened either way.
+     * false when there is nothing to draw, or a cast or the lake closing came
+     * first — the splash has already happened either way.
      */
     async showCatch(caught: LakesideCatch): Promise<boolean> {
         if (this.disposed) return false;

@@ -84,7 +84,7 @@ import { buildColliders } from '../../../core/scenes/district-kit/district-plumb
 import { installDistrictPhysics } from '../../../core/scenes/district-kit/district-physics';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import type { GhostSprite } from '../../town/scenes/district/peer-ghosts';
-import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
+import { townGhostLabel, visibleTownPeers } from '../../multiplayer/lib/town-peers';
 import { ChatService } from '../../multiplayer/services/chat.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { HubMenuService } from '../../../core/services/town-menu/hub-menu.service';

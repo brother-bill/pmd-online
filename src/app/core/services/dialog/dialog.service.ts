@@ -1192,6 +1192,16 @@ export class DialogService {
         });
     }
 
+    /**
+     * A B already held closes nothing more until it is let go: the pad
+     * repeats a held button, so the B that put the chat away over the pond
+     * would leave the pond on its next repeat. Armed once the press's own
+     * dispatch is over, since its repeat is only scheduled then.
+     */
+    ignoreHeldCancel(): void {
+        queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
+    }
+
     /** True for a repeat of a direction key held from before; any fresh key ends the hold. */
     private isHeldDirection(event: KeyboardEvent): boolean {
         if (!this.ignoresHeldKey) return false;

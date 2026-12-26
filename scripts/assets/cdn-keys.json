@@ -1,5 +1,5 @@
 {
-  "checkedOn": "2026-12-25",
+  "checkedOn": "2026-12-26",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
@@ -832,6 +832,7 @@
     "sound/ambience/spacial-rift.mp3",
     "sound/ambience/summit-wind.mp3",
     "sound/ambience/well-voices.mp3",
+    "sound/custom/realm-of-sovereign-grimoire.mp3",
     "sound/fanfare/Item.mp3",
     "sound/fanfare/LevelUp.mp3",
     "sound/fanfare/NewArea.mp3",
