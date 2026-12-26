@@ -686,8 +686,10 @@ One ordered `peerFainted` drives all of it, on every client on the floor —
 minimap marker on the tile the body is on, and a 💀 chip on the party rail.
 The marker is published from the presence tick (`downedTeammates` in the turn
 store), so it tracks the shared `downed` list rather than one event, and it is
-the ONE marker not gated on explored ground: where your friend fell is party
-knowledge, not a floor discovery. Co-op only — an arena KO is doc 25 §6's
+not gated on explored ground: where your friend fell is party
+knowledge, not a floor discovery. Since 2026-12-26 a teammate on their feet is
+marked too, by the same tick (`standingTeammates`) and under the same rule: a
+solid diamond, which opens into the hollow one when they fall (doc 69 §3 [C]). Co-op only — an arena KO is doc 25 §6's
 narration.
 
 **Three ways to spend the seed, one way back up.** All of them end in the

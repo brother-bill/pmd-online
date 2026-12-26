@@ -485,7 +485,7 @@
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
-            "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+            "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda para ti y el juego seguirá preguntando. No ocupa sitio entre tus trabajos, así que puedes aceptar otros mientras tanto.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
             "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
@@ -596,7 +596,10 @@
                 "close": "Cerrar"
             },
             "rescuers-on-the-way-one": "1 rescatador en camino",
-            "rescuers-on-the-way-many": "{{count}} rescatadores en camino"
+            "rescuers-on-the-way-many": "{{count}} rescatadores en camino",
+            "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el gremio para reclamarlo de nuevo. El rescate se guarda para ti. Inténtalo más tarde.",
+            "turn-in-signed-out": "Inicia sesión para entregar este rescate. El gremio lo confirma para tu cuenta, y hasta entonces se guarda para ti.",
+            "finished-waiting": "Terminado, no ocupa sitio"
         },
         "campaign": {
             "act1": {
@@ -21318,7 +21321,7 @@
                 "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",
                 "reclaimed": "¡Reclamado de nuevo! El rescate se confirmará y se entregará por ti.",
                 "claim-taken": "Tu reclamación de rescate caducó y este SOS ya no está abierto. No hay recompensa disponible.",
-                "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el tablón para reclamarlo de nuevo. Llega hasta el equipo en otra expedición para intentarlo otra vez.",
+                "reclaim-unavailable": "Tu reclamación de rescate caducó y no se pudo contactar con el gremio para reclamarlo de nuevo. El rescate se guarda: entrégalo en el tablón de anuncios.",
                 "sos-failed": "No se pudo enviar el SOS. El derrumbe sigue en pie.",
                 "aok-minted": "Envíales el código de todo despejado. Lo verás al volver al pueblo, y queda el primero en los códigos de rescate del tablón de anuncios.",
                 "offered": "Tu SOS ofrece {{item}} a quien te rescate.",

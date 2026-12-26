@@ -1008,8 +1008,9 @@ cast → wait → bite → **reel** → landed / missed:
   stay high (500 seeds on an Old Rod: 452 commons, 175 legendaries), so
   one held button is enough to play, and following the fish is what lands
   the rest.
-- Multiplayer is unchanged: the reel is local, peers see only the presence
-  pose (`fs`) and the outcome.
+- The reel stays local. Since the shared pier (doc 108, §13), the others at
+  the lake see what your line is doing and the Pokémon you landed, never the
+  reel itself.
 
 ## §13 The near scenery as models (2026-11-20)
 
@@ -1045,6 +1046,9 @@ the far bank stays fogged low-poly (D2's (a) half).
   piece would block; the hand-placed ones are held to it by
   `lake-layout.spec.ts`. Every camera stop swings right (+x), so the
   fisher's things sit on the jetty's left.
+- **The shared pier** (doc 108) is on: `BALANCE.sharedPier`. Off, the lake is
+  yours alone and nothing about it is sent. `PierService` is who is there, and
+  the rest of this list is how they are drawn, named and heard.
 - **The shared pier's arms** (doc 108 §3) are two more `lake_jetty` pieces,
   turned sideways off the deck's end (`lakeArms`), up while
   `PierService.armsUp()`. The lily pads and the mooring post then stand at
@@ -1087,6 +1091,10 @@ the far bank stays fogged low-poly (D2's (a) half).
   Landing's chat layer under it is quiet while the lake is up
   (`chatShownElsewhere`). The labels are hidden, since the "Fishing now" list
   names everyone.
+- **The "Fishing now" button and panel** (doc 108 §7) are the pond overlay's
+  third: the count on the bar, and `PierListComponent` with Invite and Mute &
+  hide for a stranger. A mute takes its angler off the list, the count and the
+  lake at once.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees
@@ -1146,6 +1154,7 @@ models shipped on 2026-11-20.
 - #822 done: the lakeside view as the pond's only fishing view, in a
   full-view overlay, with one strike and the hold-to-lift reel (§12); the
   wrangle and timing phases and the Patient/Simple options were never built.
+- #8008: the shared pier (doc 108), whose own list says what is left.
 - none (needs real phones, which no automated job has) F3D-7's phone frame
   rate: §9.3 measured only SwiftShader, and "no real phone has been
   measured" still stands; Auto's verdict on a phone GPU is unverified.

@@ -604,7 +604,7 @@ describe('DungeonScene drives presence', () => {
             syncFloorProtocol: vi.fn(),
             tryReviveFallenTeammate: vi.fn(),
             reconcilePeerMirrors: vi.fn(),
-            publishDownedTeammates: vi.fn(),
+            publishTeammates: vi.fn(),
             reconcileReplicatedEnemies: vi.fn(),
             reconcileReplicatedEscorts: vi.fn(async () => undefined),
             reconcileSelfPosition: vi.fn(),

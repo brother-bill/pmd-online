@@ -3373,7 +3373,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A thief runs from you while it sees you, and turns to fight when it is cornered. It never leaves its floor.',
                 'An outlaw with a gang waits in a room, and the gang drops in when you step inside, as in a Monster House. Only the outlaw has to fall. This can happen in any dungeon, even on a floor with a Kecleon shop.',
                 'An outlaw in disguise looks like one of the floor’s wild Pokémon until a hit hurts it.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most. A finished rescue still waiting for the guild to confirm it does not count toward either number.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',

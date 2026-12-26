@@ -93,6 +93,7 @@ function mountMinimap(opts: { bodies: Body[]; explored: string[] }) {
                     minimapHiddenTraps: signal([]),
                     minimapBuried: signal([]),
                     downedTeammates: signal([]),
+                    standingTeammates: signal([]),
                 },
             },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },

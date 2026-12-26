@@ -1,11 +1,12 @@
 # 108. The shared pier: everyone who is fishing, together
 
-_Provenance: **approved by the owner on 2026-12-26, nothing built.** Written by an
-automated job (fleet job 11952, 2026-12-26). The direction is the owner's
-(2026-12-25): the pier shows everyone who is fishing, all at once, whether or
-not they are in a guild. Everything else here is this job's recommendation,
-and §11 has the five questions only the owner can answer. The code was read at
-pmd-online `fac82580c`, and the numbers in §8 were measured on it._
+_Provenance: **approved by the owner on 2026-12-26, and built the same day**
+(§10 steps 1 to 9; what is left is in the Open items). Written by an automated
+job (fleet job 11952, 2026-12-26). The direction is the owner's (2026-12-25):
+the pier shows everyone who is fishing, all at once, whether or not they are in
+a guild. Everything else here was that job's recommendation, and §11 has the
+owner's answers. The numbers in §8 were measured on a sketch, at pmd-online
+`fac82580c`. How it is built is doc 44 §13._
 
 ## §1 In one screen
 
@@ -29,7 +30,9 @@ pull request #3700.
 The pictures are the real lake scene at Medium, with made-up anglers. The bar,
 the buttons and the labels are a sketch laid over it, not the real ones.
 
-## §2 What happens today
+## §2 What happened before
+
+This is what the design started from, and what it replaced.
 
 - **Fishing looks lonely even in a full town.** The pond opens the 3D lake
   over the whole screen, with one Pokémon on the jetty: yours.
@@ -278,7 +281,18 @@ Each step leaves the game working. S is a day or less, M two or three.
 | 9 | The count on the Landing's prompt | pmd-online | S |
 | 10 | Frame rate and memory on two real phones, then the caps of §8 set for good | by hand | S |
 
-Steps 3 to 8 sit behind one switch, `BALANCE.sharedPier`, off until step 8 is in.
+**Steps 1 to 9 are built, and `BALANCE.sharedPier` is on.** Off, the game sends
+none of the three keys and shows nobody else's lake.
+
+- **Party members** show each other on the pier with nothing else deployed.
+- **Strangers in Zosma** need the three keys in the contract on both sides: in
+  the library this game is built with (its `WorldRoom` sends only
+  `WORLD_PRESENCE_KEYS`), and in the relay that is running. Until both have
+  them, a stranger is simply not on the pier (§5).
+
+The browser journey is the third test in `e2e/tests/fishing-3d.spec.ts`, with
+staged strangers and no relay. The rules are unit specs in `features/fishing/`.
+
 Step 5 also gives the arms' shade to the water, and moves the lily pads and the
 mooring post out from under them. Turning on compression for the asset host's
 JSON is separate and worth doing first; it needs no change in the game.
@@ -302,10 +316,13 @@ Answered 2026-12-26: the recommendation, all five times, with two additions.
 
 ## Open items
 
-- #8008: the shared pier itself, all of §10.
-- #8005: chat while fishing, and a new cast putting away the last catch.
+- #8008: §10 steps 1 to 9 are built and the switch is on. Strangers show once
+  the relay and the library this game is built with both carry `fl`, `fc` and
+  `fcs` (§10).
+- #8005 done: chat while fishing, and a new cast putting away the last catch.
 - #8000: the asset host sends its JSON
   uncompressed: `sprites/0258/manifest.json` came as 90,505 bytes on 2026-12-26
   to a request that accepts gzip and brotli, and gzip makes it 3,020.
-- none (needs real phones, which no automated job has) Frame rate and memory of
-  a full pier on a phone (§8, §10 step 10).
+- #8039: frame rate and memory of a full pier on two real phones, then the
+  drawn counts for good (§8, §10 step 10). Until then `FISHING_3D.pier.drawn`
+  keeps the careful counts of §8.

@@ -1792,7 +1792,7 @@
             "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
             "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
-            "unavailable": "The rescue could not be confirmed. Try again.",
+            "unavailable": "The guild couldn't confirm this rescue yet. It is kept for you, and the game keeps asking. It takes none of your job places, so you can take on others meanwhile.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
             "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
@@ -1903,7 +1903,10 @@
                 "close": "Close"
             },
             "rescuers-on-the-way-one": "1 rescuer on the way",
-            "rescuers-on-the-way-many": "{{count}} rescuers on the way"
+            "rescuers-on-the-way-many": "{{count}} rescuers on the way",
+            "reclaim-unavailable": "Your rescue claim ran out, and the guild couldn't be reached to claim it again. The rescue is kept for you. Try again later.",
+            "turn-in-signed-out": "Sign in to turn this rescue in. The guild confirms it for your account, and it is kept for you until then.",
+            "finished-waiting": "Finished, takes no job place"
         },
         "campaign": {
             "act1": {
@@ -21922,7 +21925,7 @@
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
                 "reclaimed": "Claimed again! The rescue will be confirmed and turned in for you.",
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
-                "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
+                "reclaim-unavailable": "Your rescue claim ran out, and the guild could not be reached to claim it again. The rescue is kept: turn it in at the bulletin board.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
                 "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",

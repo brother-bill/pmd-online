@@ -8030,10 +8030,10 @@ export const BALANCE = {
     fish3dEnabled: true,
     /**
      * The shared pier (doc 108): the other players who are fishing stand
-     * round you at the pond's lake (`PierService`). Off until everything that
-     * draws them, names them and lets you mute them is in (doc 108 §10).
+     * round you at the pond's lake (`PierService`). Off sends nothing about
+     * your lake and shows nobody else's.
      */
-    sharedPier: false as boolean,
+    sharedPier: true as boolean,
     /**
      * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
@@ -11431,7 +11431,8 @@ export const BOARD = {
      * Rescue Post or typed in as a code (ids under `player-rescue-`). Every
      * one rides the same run, so this is also the most a team can rescue
      * in one run (owner, Discord "Bot Rescues" 2026-12-10, decided
-     * 2026-12-19: was the job cap's 8). The job cap still counts them.
+     * 2026-12-19: was the job cap's 8). The job cap still counts them. A
+     * finished one waiting to be confirmed counts in neither (`holdsJobPlace`).
      */
     maxAcceptedRescues: 4,
     /**

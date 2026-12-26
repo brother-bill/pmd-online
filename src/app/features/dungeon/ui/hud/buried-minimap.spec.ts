@@ -185,6 +185,7 @@ function mountMinimap(opts: { heldItem?: string; explored?: string[]; buried: { 
                     minimapHiddenTraps: signal([]),
                     minimapBuried: buried,
                     downedTeammates: signal([]),
+                    standingTeammates: signal([]),
                 },
             },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },

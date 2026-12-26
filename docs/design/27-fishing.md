@@ -771,6 +771,12 @@ and a bystander sees a splash. Concretely:
   `fs 3`. Nothing about *what* was caught crosses the wire; the log line
   "Teammate caught something!" is enough, and quick chat (doc 23) has "Nice
   catch".
+- **As built**, `fs` has three values: 0 nothing, 1 line out, 2 a bite or a
+  landing. At the pond's lake the others are seen fishing together on the
+  shared pier (doc 108). Three more presence keys carry it: `fl` (what the
+  angler is doing), `fc` (the Pokémon held up) and `fcs` (whether it is shiny).
+  So what was caught does cross the wire now, for a Pokémon and only once it is
+  landed. Its size, an item, and whether it was kept are never sent.
 - **No shared RNG.** Doc 10 §2.1 rule 2 forbids local RNG feeding observable
   shared state; a splash is observable but not *state* — no peer can
   disagree with it in a way that matters. `Math.random` would even be
@@ -927,7 +933,7 @@ are invisible to CI.
 - [x] Shiny at `fishShinyChance` with the rod/contest modifiers and the floor — shipped (`fishing-roll.ts:89-95`: 1/1024, floored at `fishShinyChanceSuperRod` 1/512 for the Super Rod or the contest species, `balance.config.ts:1848-1849`; `fishing-roll.spec.ts:94,112`)
 - [x] `pmdTownRecords.fishing`, the log tab, the prize wall, pond tickets with the day cap — shipped; #214 made the pond prizes placeable objects rather than receipts
 - [ ] Daily contest species from a `pmd-contracts` pure function over the day key; identical offline
-- [ ] Presence `fs` field and ghost poses; no new protocol events
+- [x] Presence `fs` field and ghost poses; no new protocol events — shipped with three values, and joined by the shared pier's `fl`, `fc` and `fcs` (doc 108 §5)
 - [ ] All `balance.config.ts` keys in §9 present with these defaults
 - [ ] `square.pond` scene + three lines + Super Rod + Manaphy beats, chatter entries, board notice, all keys in en/es/ja and validated
 - [x] WCAG 2.2 AA per §11; **no Playwright in automated jobs** — still the rule, and it is repo-wide, not fishing-specific: e2e gates the deploy in CI
@@ -972,13 +978,14 @@ serializes with them, which is correct):
 
 What the Definition of done above still leaves open, read against the code on
 2026-12-20. Rows it lists that shipped in another shape are noted, not listed
-again: the presence `fs` field is built (three values, not four:
-`PeerPresence.fs`, set by `FishingService`), and `contestSpeciesForDayKey` is a
+again: `contestSpeciesForDayKey` is a
 pure function in `fishing.config.ts` over the server-preferred day key rather
 than in `pmd-contracts`.
 
 - none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
 - #7155 done: fishing in dungeon water (§2.3), a ground-menu Fish beside water that spends one turn, a 30% bite, at most 2 catches a floor, theme-filtered pools. Design (A), approved by the owner on 2026-12-22 and planned into build tickets under #7155. Every part of §2.3 is in: the contract, the two `BALANCE` numbers, the pools, the engine's `fish` action, the real provider, the scene's `onFish` with its log lines and floor cap, and the menu row. The engine and provider tickets landed before the scene's, so none is left open. The water half shipped (dungeons generate water since 2026-11-18).
+- #8008: other players on the pond's lake (§8) are doc 108, which lists what is
+  left of it.
 - none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
 - none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.
 - none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and

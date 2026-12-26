@@ -527,7 +527,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 expect(service.active()).toBe(false);
                 expect(service.phase()).toBe('idle');
                 expect(service.snapshot3d()).toBeNull();
-                expect(presence).toHaveBeenLastCalledWith({ fs: 0 });
+                expect(presence).toHaveBeenLastCalledWith({ fs: 0, fl: 0, fc: '', fcs: 0 });
                 expect(vi.getTimerCount()).toBe(0);
                 expect(addToRoster).not.toHaveBeenCalled();
                 expect(earnMoney).not.toHaveBeenCalled();

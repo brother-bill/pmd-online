@@ -38,13 +38,26 @@ describe('offering a lapsed rescue claim again (api-time #552)', () => {
         expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(42);
     });
 
-    it.each([['gone', 'gone'], ['unreachable', 'unavailable']] as const)(
-        'never asks when the board says %s', async (state, outcome) => {
-            const h = harness(state);
-            expect(await h.run()).toBe(outcome);
-            expect(h.confirm).not.toHaveBeenCalled();
-            expect(h.claimOutcome).not.toHaveBeenCalled();
-        });
+    it('claims nothing when the board cannot be read', async () => {
+        const h = harness('unreachable');
+        expect(await h.run()).toBe('unavailable');
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+    });
+
+    // api-time's board leaves out SOSes that can still be claimed: all but
+    // one of a poster's rescued ones, and every one of a partner past the
+    // pair caps. Reading that as "no longer open" threw a finished rescue away.
+    it.each([
+        ['claimed', { kind: 'claimed', job: claimedJob }, 'reclaimed'],
+        ['refused', { kind: 'gone' }, 'gone'],
+        ['unanswered', { kind: 'unavailable' }, 'unavailable'],
+    ] as const)('asks the server itself about a job the board does not list: %s', async (_case, claim, outcome) => {
+        const h = harness('gone', claim);
+        expect(await h.run()).toBe(outcome);
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(42);
+    });
 
     it('lets the rescuer decline without claiming', async () => {
         const h = harness('claimable', undefined, false);
@@ -55,6 +68,15 @@ describe('offering a lapsed rescue claim again (api-time #552)', () => {
     it.each(['gone', 'unavailable'] as const)('passes a %s claim through', async kind => {
         const h = harness('claimable', { kind });
         expect(await h.run()).toBe(kind);
+    });
+
+    it('tells a visit that ended during the claim that the job is held again, and nothing else', async () => {
+        const held = harness('claimable');
+        held.claimOutcome.mockImplementation(async () => { held.kill(); return { kind: 'claimed', job: claimedJob }; });
+        expect(await held.run()).toBe('reclaimed');
+        const lost = harness('claimable');
+        lost.claimOutcome.mockImplementation(async () => { lost.kill(); return { kind: 'gone' }; });
+        expect(await lost.run()).toBe('stale');
     });
 
     it('opens no prompt and claims nothing for a visit that ended while the board was read', async () => {
