@@ -389,7 +389,8 @@ class LivePackRoomStage implements PackRoomStage {
         // Only a plain press of one finger, or of the main button, is a click.
         const down = (event: PointerEvent): void => {
             fingers.add(event.pointerId);
-            const plain = fingers.size === 1 && event.button === 0 && !event.shiftKey;
+            const plain = fingers.size === 1 && this.second !== event.pointerId && event.button === 0 && !event.shiftKey;
+            this.second = null;
             this.press = plain ? { x: event.clientX, y: event.clientY } : null;
             letGo();
             const at = { x: event.clientX, y: event.clientY };
@@ -1767,11 +1768,13 @@ class LivePackRoomStage implements PackRoomStage {
                 this.dropBox();
                 this.orbit.pointerDown(boxing.id, boxing.x, boxing.y);
                 // This one is not stopped: the camera hears it too.
+                this.second = event.pointerId;
                 return true;
             }
             const { drag } = this;
             if (editor.choosing && drag && !drag.moved && event.pointerType !== 'mouse') {
                 this.drag = null;
+                this.second = event.pointerId;
                 this.orbit.pointerDown(drag.id, drag.x, drag.y);
                 return true;
             }
@@ -1798,6 +1801,9 @@ class LivePackRoomStage implements PackRoomStage {
         else if (this.aim(x, y)) editor.toggle(editor.at(this.ray));
         return true;
     }
+
+    /** The finger that gave the first back to the camera: no press of its own. */
+    private second: number | null = null;
 
     private dropBox(): void {
         this.boxing = null;

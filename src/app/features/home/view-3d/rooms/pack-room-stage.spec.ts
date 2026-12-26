@@ -151,7 +151,7 @@ describe('choosing several pieces in the view', () => {
     });
 
     it('needs no key while it is on: a tap adds, a finger draws, and a second finger is the camera\'s', () => {
-        const { stage, editor, send, onBox, orbit } = decorating();
+        const { stage, editor, send, plain, onBox, orbit } = decorating();
         editor.choosing = true;
         const finger = { pointerType: 'touch' };
         send('pointerdown', 50, 50, finger);
@@ -166,6 +166,7 @@ describe('choosing several pieces in the view', () => {
         send('pointerup', 200, 100, { ...finger, pointerId: 2 });
         expect(editor.addAll).not.toHaveBeenCalled();
         expect(orbit.dragging).toBe(false);
+        expect(plain).not.toHaveBeenCalled();
         // On a chosen piece: a tap takes it out, and a drag moves them all.
         editor.isOnChosen.mockReturnValue(true);
         send('pointerdown', 50, 50, finger);
