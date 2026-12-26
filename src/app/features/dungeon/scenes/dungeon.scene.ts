@@ -264,7 +264,7 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
-import { runMayHaveShortcuts, shortcutAtStairs, storySceneFloors, type ShortcutOffer } from '../lib/rescue-shortcut/rescue-shortcut';
+import { runMayHaveShortcuts, shortcutAtStairs, storySceneFloors, type ShortcutOffer, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
 import { askShortcut } from '../ui/dialog/shortcut-dialog/shortcut-dialog.component';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 import { askPitMiniBoss } from './pit-mini-boss-ask';
@@ -418,6 +418,7 @@ import { PartySessionService } from '../../multiplayer/services/party-session.se
 import { DojoSessionService } from '../../multiplayer/services/dojo-session.service';
 import type {
     PartyEscapePayload,
+    PeerPresence,
     StairsVotePayload,
 } from '../../multiplayer/services/party-session.service';
 import { isPresenceSlug } from '../../multiplayer/lib/parse';
@@ -472,6 +473,7 @@ import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
 import type { KeeperKind } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { PitPartyWait } from './pit-party-wait';
+import { ShortcutParty, type OwnShortcut } from './shortcut-party';
 import { PitRestockCounter } from './pit-restock-counter';
 import { PitTutorCounter } from './pit-tutor-counter';
 import type { TutorMember } from '../lib/progression/pit-tutor';
@@ -500,7 +502,7 @@ import {
 } from '../../../core/services/save/parked-hands';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
-import { entityRef } from '../../../shared/lib/log-line/log-line';
+import { entityRef, translateLine } from '../../../shared/lib/log-line/log-line';
 import { PIT_BOSS_SHOUT_KEY, shoutShake } from '../lib/boss/pit-boss-shout';
 import { ChatBubbleManager, resolveBubbleAnchor } from '../../multiplayer/lib/chat/chat-bubbles';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
@@ -1386,6 +1388,8 @@ export class DungeonScene extends BaseScene {
     private pitRestock?: PitRestockCounter;
     /** The party waiting for an open move decision (doc 97 §5.1), once this scene needs it (`moveWait`). */
     private pitWait?: PitPartyWait;
+    /** The party being asked about a shortcut (doc 105 §7), once this scene needs it (`shortcutQuestion`). */
+    private partyShortcut?: ShortcutParty;
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2), or a rest floor's one or two. */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
@@ -3182,6 +3186,7 @@ export class DungeonScene extends BaseScene {
                 wab: teamWeatherAbilities(weatherSetterVerdicts(this.ownTeamBodies())),
             });
             this.checkStrandedDown();
+            if (BALANCE.rescueShortcuts.enabled) this.shareJobsForShortcuts();
             this.handEscortToParty();
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
@@ -4015,9 +4020,7 @@ export class DungeonScene extends BaseScene {
         // What a teammate needs to build this floor, and to carry the client
         // on from it: the run's open jobs, in our order, and what was taken
         // here. Told from the first tick, since one may ask before the prompt.
-        this.run.shareMissions(this.activeMissions
-            .filter(entry => !isRunObjectiveDone(entry, this.sharedMissionsDone, new Set()))
-            .map(entry => entry.mission));
+        this.shareOpenJobs();
         const { floorNumber, ...taken } = DungeonScene.floorLedger(this);
         this.run.setFloorTaken(floorNumber, sharedFloorTaken(taken));
         if (!leaving && (this.cutsceneActive || !this.turnEngine?.atTurnPrompt())) return;
@@ -4027,6 +4030,22 @@ export class DungeonScene extends BaseScene {
         for (const mirror of this.peerMirrors.values()) this.entityGrid?.remove(mirror);
         this.openPartyFloor = undefined;
         open();
+    }
+
+    /** Whoever joins a run set out on alone is told its jobs still to be done. */
+    private shareOpenJobs(): void {
+        this.run.shareMissions(this.activeMissions
+            .filter(entry => !isRunObjectiveDone(entry, this.sharedMissionsDone, new Set()))
+            .map(entry => entry.mission));
+    }
+
+    /**
+     * A run set out on alone that a teammate joins: they find its shortcuts by
+     * its jobs (doc 105 §7), so those are told, client on the run or none. On
+     * every presence tick, because a job done since is not one of them.
+     */
+    private shareJobsForShortcuts(): void {
+        if (this.run.shortcutWord() && !this.run.missionPlan() && !this.run.isFollowingParty()) this.shareOpenJobs();
     }
 
     /** A client waiting out this floor with no body (`holdBack`) is listed as a party's is: `bodilessEscorts`. */
@@ -4136,9 +4155,13 @@ export class DungeonScene extends BaseScene {
         // Cold join (doc 10 §2): the host handed us the floor the party is
         // actually standing on, not the one the seed alone would build.
         this.floorSync.onFloorAdopted = (state, reason) => this.adoptSharedFloor(state, reason);
-        this.floorSync.onPartyExit = () => this.moveWait().review();
+        this.floorSync.onPartyExit = () => {
+            this.moveWait().review();
+            this.shortcutQuestion().review();
+        };
         this.floorSync.onMoveWaitNote = (peerId, note) => this.moveWait().hear(peerId, note);
         this.pitWait?.floorStarted();
+        this.partyShortcut?.floorStarted();
         // The party's story scene, as the floor host orders it (scene-sync.ts).
         this.floorSync.onScenePhase = scene => this.bossFloor.onSharedScene(scene);
         // The floor's sky is the host's (floor-weather.ts): ours goes out if
@@ -6512,11 +6535,27 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Can the stairs of this floor have a shortcut at all (doc 105)? Not in a
-     * detour room, which shares the number of the floor it left, and not in a
-     * party. Without an await, so everybody else is asked at once, as ever.
+     * detour room, which shares the number of the floor it left. In a party
+     * only while it can go together (§7): every member's build takes one, all
+     * who are in the dungeon stand on this floor, nobody has opened the stairs
+     * vote, and nobody said no here before. Without an await, so everybody
+     * else is asked at once, as ever.
      */
     private mayFindShortcut(): boolean {
-        return BALANCE.rescueShortcuts.enabled && this.run.isActive() && !this.exitPlace && !this.session.isActive();
+        if (!BALANCE.rescueShortcuts.enabled || !this.run.isActive() || this.exitPlace) return false;
+        if (!this.session.isActive()) return true;
+        const floor = this.dungeonTurnStore.floorNumber();
+        return this.session.supportsShortcuts()
+            && this.session.supportsPartyVotes()
+            && !this.stairsVote
+            && this.shortcutQuestion().mayAsk()
+            && this.dungeonMembers().every(peer => peer.floor === floor);
+    }
+
+    /** The teammates in this dungeon, on whichever floor. One whose build names no dungeon counts. */
+    private dungeonMembers(): PeerPresence[] {
+        const here = this.partyDungeonId();
+        return this.session.peersIn('dungeon').filter(peer => !peer.dungeonId || peer.dungeonId === here);
     }
 
     /**
@@ -6528,7 +6567,7 @@ export class DungeonScene extends BaseScene {
         const build = this.leavingQuestionBuild;
         const offer = await this.shortcutHere();
         if (build !== this.leavingQuestionBuild) return null;
-        // Read again: somebody may have joined since, and a party takes the stairs
+        // Read again: somebody may have joined since, or opened the stairs vote
         if (!offer || !this.mayFindShortcut()) return plain();
         const answer = await this.holdLeavingQuestion(() => askShortcut(this.dialogService, offer));
         if (answer === null) return null;
@@ -6540,34 +6579,148 @@ export class DungeonScene extends BaseScene {
 
     /** The shortcut at this floor's stairs, or null. A save that cannot be read has none. */
     private async shortcutHere(): Promise<ShortcutOffer | null> {
-        const def = this.run.dungeon();
-        if (!def) return null;
         try {
-            await this.progress.whenLoaded();
-            const mayHave = runMayHaveShortcuts({
-                kind: this.run.capRunKind(),
-                storyDescent: this.run.descent() !== null,
-                cleared: this.progress.isCleared(def.id),
-                hostFirstClear: this.run.hostFirstClear(),
-            });
-            if (!mayHave) return null;
-            const [profile, dueBeats] = await Promise.all([
-                this.saveService.getProfile(),
-                this.run.partyStory()?.floors ?? this.storyDirector.floorBeatsAt(def.id),
-            ]);
-            return shortcutAtStairs({
-                stairsFloor: this.dungeonTurnStore.floorNumber(),
-                rankTier: rankForRp(profile.rankPoints).tier,
-                jobs: this.activeMissions.map(entry => ({ mission: entry.mission, done: DungeonScene.jobDone(this, entry) })),
-                storyFloors: storySceneFloors(dueBeats, def.id),
-                dungeonFloors: def.floors,
-                skippedFloors: this.run.floorsSkipped(),
-                lastLandingFloor: this.run.shortcutLanding(),
-            });
+            return await this.runHasShortcuts() ? this.workOutShortcut() : null;
         } catch (error) {
             this.crashReports.reportRejection('dungeon/shortcut-offer')(error);
             return null;
         }
+    }
+
+    /** May this member have shortcuts on this run at all (doc 105 §3)? */
+    private async runHasShortcuts(): Promise<boolean> {
+        const def = this.run.dungeon();
+        if (!def) return false;
+        await this.progress.whenLoaded();
+        return runMayHaveShortcuts({
+            kind: this.run.capRunKind(),
+            storyDescent: this.run.descent() !== null,
+            cleared: this.progress.isCleared(def.id),
+            hostFirstClear: this.run.hostFirstClear(),
+        }) && await this.settleShortcutWord() !== null;
+    }
+
+    private workOutShortcut(): ShortcutOffer | null {
+        const def = this.run.dungeon();
+        const word = this.run.shortcutWord();
+        if (!def || !word) return null;
+        return shortcutAtStairs({
+            stairsFloor: this.dungeonTurnStore.floorNumber(),
+            rankTier: word.rankTier,
+            jobs: this.activeMissions.map(entry => ({ mission: entry.mission, done: DungeonScene.jobDone(this, entry) })),
+            storyFloors: storySceneFloors(word.storyBeats, def.id),
+            dungeonFloors: def.floors,
+            skippedFloors: this.run.floorsSkipped(),
+            lastLandingFloor: this.run.shortcutLanding(),
+        });
+    }
+
+    /**
+     * What the run's shortcuts are worked out from. A party's starter and its
+     * followers have it from the run start; a player who set out alone is
+     * their own word, settled as the run's jobs load, so whoever joins later
+     * is told the same.
+     */
+    private async settleShortcutWord(): Promise<ShortcutWord | null> {
+        const def = this.run.dungeon();
+        const told = this.run.shortcutWord();
+        if (told !== undefined || !def) return told ?? null;
+        const runId = this.run.runInstanceId();
+        const [profile, storyBeats] = await Promise.all([this.saveService.getProfile(), this.storyDirector.floorBeatsAt(def.id)]);
+        if (this.run.runInstanceId() === runId && this.run.shortcutWord() === undefined) {
+            this.run.setShortcutWord({ rankTier: rankForRp(profile.rankPoints).tier, storyBeats });
+        }
+        return this.run.shortcutWord() ?? null;
+    }
+
+    /** The party's question about a shortcut (doc 105 §7), and its way there. */
+    private shortcutQuestion(): ShortcutParty {
+        this.partyShortcut ??= new ShortcutParty({
+            vote: this.partyVote,
+            sync: this.floorSync,
+            active: () => this.session.isActive(),
+            selfId: () => this.session.selfId,
+            runId: () => this.run.runInstanceId(),
+            floor: () => this.dungeonTurnStore.floorNumber(),
+            members: () => this.dungeonMembers().map(peer => peer.peerId),
+            down: () => (this.playerAdapter?.stats.hp ?? 1) <= 0,
+            stairsVoteOpen: () => this.stairsVote !== null,
+            own: () => this.ownShortcut(),
+            ask: (byPeerId, landing) => this.askPartyShortcut(byPeerId, landing),
+            say: (key, params) => this.dungeonTurnStore.addMessage(key, params),
+            takeStairs: () => this.takeStairsInstead(),
+            // Not inside the floor event that said so: leaving tears its queue down.
+            leave: landing => queueMicrotask(() => void this.leaveWithParty(landing)),
+            disagrees: ({ floor, landing, own }) => this.crashReports.captureDegradation(
+                'dungeon/shortcut-disagree',
+                'A party member works out another shortcut than the one it was asked about',
+                { floor: String(floor), landing: String(landing), own: String(own) },
+            ),
+        });
+        return this.partyShortcut;
+    }
+
+    private async ownShortcut(): Promise<OwnShortcut> {
+        try {
+            const mayHave = !this.exitPlace && await this.runHasShortcuts();
+            return { mayHave, landing: mayHave ? this.workOutShortcut()?.landing ?? null : null };
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/shortcut-offer')(error);
+            return { mayHave: false, landing: null };
+        }
+    }
+
+    /**
+     * A teammate found a shortcut: do we come along (doc 105 §10)? Focus opens
+     * on the no, which is also what silence says. Our own question about these
+     * stairs, if one is open, gives way to it.
+     */
+    private askPartyShortcut(byPeerId: string, landing: number): { ref: { close(): void }; answer: Promise<boolean> } {
+        this.withdrawLeavingQuestion();
+        const name = this.session.peers().find(peer => peer.peerId === byPeerId)?.name
+            ?? translateLine(A_TEAMMATE, (key, params) => this.promptText(key, params));
+        const { ref, answer } = this.dialogService.ask({
+            title: this.promptText('story.dungeon.shortcut.party.title'),
+            body: this.promptText('story.dungeon.shortcut.party.body', {
+                name, floor: landing, count: landing - this.dungeonTurnStore.floorNumber() - 1,
+            }),
+            note: this.promptText('story.dungeon.shortcut.party.note', { seconds: Math.round(BALANCE.partyVoteTimeoutMs / 1000) }),
+            confirmLabel: this.promptText('story.dungeon.shortcut.party.yes'),
+            cancelLabel: this.promptText('story.dungeon.shortcut.party.no'),
+            defaultTo: 'cancel',
+        }, STORY_DIALOG_BACKDROP);
+        return { ref: { close: () => ref.close(false) }, answer };
+    }
+
+    /**
+     * The party said no: the ordinary stairs vote (doc 105 §7), opened on every
+     * screen at once, so it runs even if the player who asked has left. Whoever
+     * stands on the stairs is ready, and tells the others.
+     */
+    private takeStairsInstead(): void {
+        if (this.waitingAtStairs || !this.session.isActive()) {
+            void this.leaveFloorByStairs().catch(this.crashReports.reportRejection('dungeon/shortcut-refused'));
+            return;
+        }
+        if (this.stairsVote) return;
+        const floor = this.dungeonTurnStore.floorNumber();
+        this.openTeammateStairsVote(floor, this.session.peersOnFloor(floor).filter(peer => peer.atStairs === 1).map(peer => peer.peerId));
+    }
+
+    /**
+     * This player leaves the floor with a shortcut in hand, or while the party
+     * is being asked about one: they wait on the stairs for the answer. False
+     * for the ordinary way down.
+     */
+    private waitForShortcutAnswer(landing?: number): boolean {
+        const asked = this.partyShortcut?.deciding() === true;
+        if (!asked && (landing === undefined || !this.session.isActive() || this.stairsVote || this.dungeonMembers().length === 0)) return false;
+        this.shortcutPending = undefined;
+        // Before the wait: the teammates here have the question to take the floor in
+        this.handEscortToParty(true);
+        this.enterStairsWait();
+        if (landing !== undefined) this.shortcutQuestion().propose(landing);
+        return true;
     }
 
     /** The landing floor of the shortcut taken on this floor, once. */
@@ -6603,8 +6756,11 @@ export class DungeonScene extends BaseScene {
 
     // ─── Stair vote (doc 10 §3): wait-for-party window before advancing ───
 
-    /** Stair vote (doc 10 §3): teammates' proposals and readiness land here. */
+    /** Stair vote (doc 10 §3): teammates' proposals and readiness land here, and their question about a shortcut. */
     private wireStairsVote(): void {
+        this.partyVote.onQuestion = (voteId, option, fromPeerId) => {
+            if (option === 'yes') this.shortcutQuestion().hear(voteId, fromPeerId);
+        };
         this.session.onStairsVote = (payload, fromPeerId) =>
             this.joinTeammateStairsVote(payload, fromPeerId);
         this.session.onStairsReady = (payload, fromPeerId) => {
@@ -6619,6 +6775,7 @@ export class DungeonScene extends BaseScene {
      * wait-for-party window first (doc 10 §3).
      */
     private async leaveFloorByStairs(): Promise<void> {
+        if (this.waitForShortcutAnswer(this.shortcutPending?.landing)) return;
         if (this.maybeStartStairsVote()) return;
         await this.performFloorAdvance();
     }
@@ -6630,9 +6787,10 @@ export class DungeonScene extends BaseScene {
      * taking a detour then joins it as ready and never sends this client
      * somewhere the rest of the party is not going (ticket
      * stairs-prompt-party: a vote ends with the whole party on the SAME next
-     * floor).
+     * floor). So does one taken while the party is asked about a shortcut.
      */
     private async leaveByDetour(destination: DungeonDetour): Promise<void> {
+        if (this.waitForShortcutAnswer()) return;
         if (!this.stairsVote) this.detourPending = destination;
         if (this.maybeStartStairsVote(this.detourPending)) return;
         await this.performFloorAdvance();
@@ -6656,7 +6814,13 @@ export class DungeonScene extends BaseScene {
         // because a peer who knew only "not the exit" would build
         // the wrong one.
         this.detourPending = detourFromWireCode(payload.secret);
-        this.stairsVote = { floor, ready: new Set([fromPeerId]), endsAt: Date.now() + BALANCE.stairsVoteMs };
+        this.partyShortcut?.stairsTaken();
+        this.openTeammateStairsVote(floor, [fromPeerId]);
+    }
+
+    /** Our copy of a stairs vote we did not start, with who is on the stairs already. */
+    private openTeammateStairsVote(floor: number, ready: readonly string[]): void {
+        this.stairsVote = { floor, ready: new Set(ready), endsAt: Date.now() + BALANCE.stairsVoteMs };
         this.dungeonTurnStore.addMessage(
             this.detourPending
                 ? 'dungeon.log.party.detour-vote'
@@ -6799,8 +6963,8 @@ export class DungeonScene extends BaseScene {
         return this.pitWait;
     }
 
-    /** The party is going, from this floor, now. */
-    private async leaveWithParty(): Promise<void> {
+    /** The party is going, from this floor, now: by the stairs, or down a shortcut to `landing`. */
+    private async leaveWithParty(landing?: number): Promise<void> {
         if (this.stairsVote?.timer) clearTimeout(this.stairsVote.timer);
         this.stairsVote = null;
         // The party is going: a question about leaving still open here is
@@ -6821,7 +6985,11 @@ export class DungeonScene extends BaseScene {
         // still flagged atStairs (the new adapter is a live combatant)
         this.waitingAtStairs = false;
         this.session.updateLocalStatus({ atStairs: 0 });
-        this.dungeonTurnStore.addMessage('dungeon.log.party.onward');
+        if (landing === undefined) this.dungeonTurnStore.addMessage('dungeon.log.party.onward');
+        else {
+            this.detourPending = undefined;
+            this.shortcutPending = { from: this.dungeonTurnStore.floorNumber(), landing };
+        }
         await this.performFloorAdvance();
     }
 
@@ -6891,6 +7059,7 @@ export class DungeonScene extends BaseScene {
         this.retireLeavingQuestion();
         this.clearStairsVote();
         this.pitWait?.stop(sameFloor);
+        this.partyShortcut?.stop(sameFloor);
         // Read before `stopFloor` clears the outbox they are still in.
         this.refundUnsentItems(sameFloor);
         this.floorSync.stopFloor(preserveMissionItemClaims);
@@ -12449,6 +12618,8 @@ export class DungeonScene extends BaseScene {
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
         if (footing === 'standing' && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
+        // …and down a shortcut it is being asked about (doc 105 §7).
+        if (footing === 'standing') queueMicrotask(() => this.partyShortcut?.wentDown());
         // A teammate who dropped on their feet a moment ago may come back
         // and revive us (Discord report 2026-12-15): we spectate, and the
         // strand watch holds the run for them (`checkStrandedDown`).
@@ -15933,6 +16104,9 @@ export class DungeonScene extends BaseScene {
             this.publishMissionObjectives();
             return;
         }
+        if (BALANCE.rescueShortcuts.enabled && this.run.capRunKind() === 'expedition') {
+            void this.settleShortcutWord().catch(this.crashReports.reportRejection('dungeon/shortcut-word'));
+        }
         const docs = await this.saveService.getMissions();
         const plan = this.run.missionPlan();
         if (plan) {
@@ -19134,6 +19308,8 @@ export class DungeonScene extends BaseScene {
         // must not land on it (it would open a vote, and a timer, here)
         this.session.onStairsVote = undefined;
         this.session.onStairsReady = undefined;
+        this.partyVote.onQuestion = undefined;
+        this.partyShortcut?.stop();
         this.session.onPartyEscape = undefined;
         this.withdrawRequestLeave();
         this.dungeonActionService.setInputGate(null);

@@ -398,6 +398,7 @@ import {
     openGiftsDialog,
     type GiftsDialogData,
 } from '../../ui/dialog/gifts-dialog/gifts-dialog.component';
+import { rankForRp } from '../../../../shared/lib/rank/rank-engine';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
 import type { GhostNameplate } from '../district/ghost-nameplate';
@@ -6319,6 +6320,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // …and the starter's coat salt, when it is another one, with the
         // run's number: our own run names the party's.
         this.run.setCoatSalt(payload.coatSalt ?? null, followedNumberKey(payload, ownRun?.parked), payload.noAccount === true);
+        // …and what its shortcuts are worked out from, with the floors they
+        // have skipped (doc 105 §7), for a member with no copy of the run too.
+        this.run.followShortcuts(payload);
         // …and what the party's bags raise on its floors (doc 88 §8, EX-6d).
         this.run.setFloorBoosts(payload.floorBoosts ?? NO_FLOOR_BOOSTS);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
@@ -6541,6 +6545,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
                 runNumber,
+                shortcutRank: async () => (BALANCE.rescueShortcuts.enabled ? rankForRp((await this.save.getProfile()).rankPoints).tier : null),
                 ...(floors ? { settleFloorBoosts: offers => this.settleFloorBoosts({ ...floors, offers }) } : {}),
                 chooseStory: async stories => {
                     const result = await this.sayStory([

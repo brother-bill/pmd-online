@@ -1,6 +1,7 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
 import type { RunResume } from '../../../dungeon/services/dungeon-run.service';
-import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import { partyShortcutRecord } from '../../../dungeon/lib/rescue-shortcut/rescue-shortcut';
+import type { RunShortcuts, RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { withPartyFloorTaken, type FloorTaken } from '../../../../shared/lib/floor-taken/floor-taken';
 
@@ -31,12 +32,12 @@ export type RejoinFollowPlan =
 
 export function classifyRejoinFollow(
     parkedRuns: readonly PmdRunState[],
-    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor' | 'floorTaken' | 'arena'>,
+    run: Pick<RunStartPayload, 'dungeonId' | 'runSeed' | 'floor' | 'floorTaken' | 'arena' | 'shortcuts'>,
 ): RejoinFollowPlan {
     const parked = parkedRuns.find(state => state.dungeonId === run.dungeonId);
     if (!parked) return { kind: 'none' };
     if (parked.runSeed !== run.runSeed) return { kind: 'other', parked };
-    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1, run.floorTaken, run.arena) };
+    return { kind: 'own', parked, resume: ownRunResume(parked, run.floor ?? 1, run.floorTaken, run.arena, run.shortcuts) };
 }
 
 /**
@@ -62,8 +63,22 @@ export function classifyRejoinFollow(
  * `arena`: the party is in the boss arena, on `partyFloor`. A row's record of
  * what was taken is then the floor behind it, which a row parked on that floor
  * holds as well as one parked in the arena.
+ *
+ * `partyShortcuts`: what the party's shortcuts have skipped by now (doc 105
+ * §7). Its count replaces ours, and the floors skipped since our row was
+ * parked are no floors walked, so the café meal does not pay for them.
+ * Absent (an older build's run start), our own count stands.
  */
-export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken?: FloorTaken, arena = false): RunResume {
+export function ownRunResume(
+    parked: PmdRunState,
+    partyFloor: number,
+    partyTaken?: FloorTaken,
+    arena = false,
+    partyShortcuts?: RunShortcuts,
+): RunResume {
+    const shortcuts = partyShortcuts ? partyShortcutRecord(partyShortcuts) : parked.shortcuts;
+    const skippedMeanwhile = Math.max(0, (shortcuts?.skipped ?? 0) - (parked.shortcuts?.skipped ?? 0));
+    const walkedMeanwhile = Math.max(0, partyFloor - parked.floorNumber - skippedMeanwhile);
     const sameFloor = parked.floorNumber === partyFloor;
     const sameTaken = sameFloor || (arena && parked.dungeonId !== PIT_ID && parked.floorNumber === partyFloor - 1);
     return {
@@ -79,20 +94,20 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
         ...(parked.maxBellyRaise ? { maxBellyRaise: parked.maxBellyRaise } : {}),
         // Rank points are the team's, earned on any floor (doc 87 §5)
         ...(parked.moveRankPoints ? { moveRankPoints: parked.moveRankPoints } : {}),
-        // A café meal's buff counts the floors the party went down meanwhile
+        // A café meal's buff counts the floors the party walked meanwhile
         ...(parked.cafeMeal
             ? {
                   cafeMeal: {
                       dish: parked.cafeMeal.dish,
-                      floorsLeft: Math.max(0, parked.cafeMeal.floorsLeft - Math.max(0, partyFloor - parked.floorNumber)),
+                      floorsLeft: Math.max(0, parked.cafeMeal.floorsLeft - walkedMeanwhile),
                   },
               }
             : {}),
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
         // A boss that already joined us is the run's, whatever the floor
         ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
-        // …and the floors our own copy of the run skipped (doc 105 §8)
-        ...(parked.shortcuts !== undefined ? { shortcuts: parked.shortcuts } : {}),
+        // …and the floors its shortcuts skipped (doc 105 §8)
+        ...(shortcuts !== undefined ? { shortcuts } : {}),
         // So is a shiny still waiting for our answer
         ...(parked.recruitAsks?.length ? { recruitAsks: parked.recruitAsks } : {}),
         ...(sameFloor

@@ -151,9 +151,7 @@ describe('PartyVoteService broadcast mesh', () => {
     it('a party with one older peer in it takes no shortcuts, and still votes', async () => {
         const { bus, leave } = await mesh(3);
         const takes = () => sessions.slice(0, 2).map(session => session.supportsShortcuts());
-        expect(takes(), 'this build only reads the messages so far').toEqual([false, false]);
-        for (const peer of [0, 1, 2]) announce(bus, peer, { scv: 1 });
-        expect(takes()).toEqual([true, true]);
+        expect(takes(), 'this build takes them, the switch off or on').toEqual([true, true]);
         for (const scv of [undefined, 0]) {
             announce(bus, 2, { scv });
             expect(takes(), String(scv)).toEqual([false, false]);
@@ -474,6 +472,22 @@ describe('PartyVoteService broadcast mesh', () => {
             const promises = [ask(1, yes()), ask(2, yes())];
             await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs + BALANCE.partyVoteHostGraceMs);
             for (const result of await Promise.all(promises)) expect(result).toMatchObject({ option: 'no', reason: 'timeout' });
+        });
+
+        it('a peer who has not opened it hears the first choice, and goes on hearing it until it does', async () => {
+            const { ask, services } = await asking(2);
+            const heard: unknown[] = [];
+            services[1].onQuestion = (...question) => void heard.push(question);
+            const asker = ask(0, yes());
+            await vi.advanceTimersByTimeAsync(0);
+            expect(heard, 'not the empty ballot before it').toEqual([['tunnel-1', 'yes', 'peer-0']]);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs);
+            expect(heard).toHaveLength(2);
+            const answer = ask(1, yes());
+            await vi.advanceTimersByTimeAsync(BALANCE.partyVoteRetryMs * 4);
+            expect(await asker).toMatchObject({ option: 'yes' });
+            expect(await answer).toMatchObject({ option: 'yes' });
+            expect(heard).toHaveLength(2);
         });
 
         it('takes no yes that its own count denies', async () => {
