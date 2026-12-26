@@ -13,8 +13,8 @@ const NAMES: Record<string, string> = {
     'story.player-card.badges.label': 'Badges',
     'story.player-card.badges.sos-rescuer.name': 'SOS Rescuer',
     'story.player-card.badges.sos-rescuer.about': "Answers other players' SOS rescue requests.",
-    'story.player-card.badges.helper.name': 'Helper',
-    'story.player-card.badges.helper.about': 'Helps newer players find their way.',
+    'story.player-card.badges.helper.name': 'Staff',
+    'story.player-card.badges.helper.about': 'Volunteers on the PMD Online team.',
     'story.player-card.badges.playtester.name': 'Playtester',
     'story.player-card.badges.playtester.about': 'Tries new parts of the game before they ship.',
 };
@@ -75,7 +75,7 @@ describe('PlayerBadgesComponent', () => {
                 expect(item.querySelector('lib-icon')!.getAttribute('aria-hidden')).toBe('true');
             }
             const names = Array.from(host.querySelectorAll('.player-badge-name')).map(name => name.textContent!.trim());
-            expect(names).toEqual(['SOS Rescuer', 'Helper', 'Playtester']);
+            expect(names).toEqual(['SOS Rescuer', 'Staff', 'Playtester']);
         });
 
         it('gives each badge an info button named "Badge: <name>", described by what it means', async () => {

@@ -78,7 +78,7 @@ describe('Settings → Sign-in methods → Discord row', () => {
     });
 
     it('says what linking is for, in the words the ticket asked for', () => {
-        expect(english('accountMethods.discord.hint')).toBe('Link Discord to show your server roles (SOS Rescuer, Helper, Playtester) as badges on your player card.');
+        expect(english('accountMethods.discord.hint')).toBe('Link Discord to show your server roles (SOS Rescuer, Staff, Playtester) as badges on your player card.');
         expect(english('accountMethods.discord.linked')).toBe('Discord: linked');
         expect(english('accountMethods.discord.confirmBody')).toBe('Unlinking removes your Discord badges.');
         expect(english('accountMethods.discord.lastIdentity')).toBe("You can't unlink your only way to sign in.");

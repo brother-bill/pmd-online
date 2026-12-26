@@ -44,6 +44,8 @@ export const PLAYER_BADGE_VIEWS: Readonly<Record<PlayerBadge, PlayerBadgeView>> 
         nameKey: 'story.player-card.badges.sos-rescuer.name',
         aboutKey: 'story.player-card.badges.sos-rescuer.about',
     },
+    // Reads "Staff" on screen, as the Discord role does (owner, 2026-12-23).
+    // The id stays `helper`: api-time and older clients send it.
     helper: {
         id: 'helper',
         icon: 'handyman',

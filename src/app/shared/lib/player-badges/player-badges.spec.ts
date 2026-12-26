@@ -112,6 +112,15 @@ describe('PLAYER_BADGE_VIEWS', () => {
             expect(read(pack, 'story.player-card.badges.badge'), lang).toContain('{{name}}');
         }
     });
+
+    it('calls the `helper` badge Staff, on the card and in the Zosma roster (owner, 2026-12-23)', () => {
+        expect(PLAYER_BADGE_VIEWS.helper.id).toBe('helper');
+        expect(en.story['player-card'].badges.helper).toEqual({ name: 'Staff', about: 'Volunteers on the PMD Online team.' });
+        expect(es.story['player-card'].badges.helper.name).toBe('Staff');
+        for (const [lang, pack] of Object.entries({ en, es, ja })) {
+            expect(pack.story.zosma.roster.helper, lang).toBe(pack.story['player-card'].badges.helper.name);
+        }
+    });
 });
 
 /**

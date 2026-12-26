@@ -124,7 +124,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  *    the heading, and the server card's team name under it when it differs.
  *  - The rank badge, in words, and the level (presence first, else the
  *    server's leader level).
- *  - Their badges (#6137: SOS Rescuer, Helper, Playtester), each a pill
+ *  - Their badges (#6137: SOS Rescuer, Staff, Playtester), each a pill
  *    with its name in words and an info button saying what it means
  *    (`PlayerBadgesComponent`). A peer's come from the server's card, the
  *    player's own from `GET /pmd/players/me` (`PlayerAliasService`), and
