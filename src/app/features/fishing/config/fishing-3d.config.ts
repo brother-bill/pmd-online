@@ -599,6 +599,31 @@ export const FISHING_3D = {
         openDistance: { wide: 12, upright: 15 },
         /** The shore: the same two numbers, clear of the jetty's foot, and how far back from the waterline they stand. */
         shore: { first: 3, spacing: 1.5, inland: 0.6 },
+        /**
+         * How far out each of the others casts, nearest and farthest, spread
+         * over the places: from an arm, world units off their feet (yours
+         * lies past them all, at `reel.bobberRest`); from the shore, off the
+         * waterline there. Behind an arm the water is a strip, and a bobber
+         * keeps `clearOfDeck` off the deck.
+         */
+        castOut: { arm: [4.4, 6], shore: [1.6, 2.4], clearOfDeck: 0.5 } as {
+            readonly arm: readonly [number, number];
+            readonly shore: readonly [number, number];
+            readonly clearOfDeck: number;
+        },
+        /** Pictures fetched at once for the others, their catches included, nearest place first (doc 108 §8). */
+        loadsAtOnce: 4,
+        /** The widest a held catch is drawn, world units (a tile is one): a place is this wide, so it never covers the next angler. */
+        catchMaxWidth: 1.25,
+        /**
+         * Over an angler's head: a catch's feet, and the bite's "!" this much
+         * higher. The head is the frame's top less the `headroomTexels` a
+         * sheet usually leaves empty, and never over `overheadMax`, so a
+         * giant's catch is held in front of it, in the picture.
+         */
+        headroomTexels: 5,
+        overheadMax: 2.2,
+        markOverHead: 0.3,
         /** The longest a catch is held up; the angler's next phase puts it away sooner. */
         catchHoldMs: 6_000,
         /** One angler's catches are shown at most this often. */

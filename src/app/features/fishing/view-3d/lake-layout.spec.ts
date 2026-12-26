@@ -5,6 +5,8 @@ import { LAKE_MODEL_IDS, MODEL_REGISTRY, type ModelId } from '../../../shared/co
 import { FISHING_3D as F } from '../config/fishing-3d.config';
 import { PIER_PLACES, pierSpot } from '../lib/pier/pier-places';
 import {
+    lakeArmPosts,
+    standsBefore,
     lakeArms,
     lakeArmsLayout,
     lakeArmsRect,
@@ -17,7 +19,6 @@ import {
     lakeSightClear,
     lakeSightLines,
     landHeight,
-    type LakeFootprint,
     type LakePlacement,
     type LakeSightLine,
 } from './lake-layout';
@@ -264,11 +265,36 @@ describe('the pier\'s arms', () => {
                 if (x > x0 && x < x1 && z > z0 && z < z1) expect(y).toBeGreaterThan(deckTop);
             }
         }
-        // The jetty model's posts stand 1.2 over the water in three pairs, measured off its file: 3.4 either side of the middle, and at it.
-        const posts: LakeFootprint[] = lakeArms().flatMap(arm =>
-            [-3.4, -0.1, 3.4].flatMap(along => [-0.75, 0.75].map(across => ({ x: arm.x + along, z: arm.z + across, r: 0.15, y0: arm.y, y1: 1.2 }))),
-        );
-        expect(posts.filter(post => !lakeSightClear(post, lines))).toEqual([]);
+        expect(lakeArmPosts()).toHaveLength(12);
+        expect(lakeArmPosts().filter(post => !lakeSightClear(post, lines))).toEqual([]);
+    });
+});
+
+describe('standsBefore', () => {
+    const [ax, , az] = F.leaderAnchor;
+    const lens = (stop: number, dist: number) => {
+        const [x, , z] = lakeCameraAt(stop, dist);
+        return { x, z };
+    };
+    const inFront = (stop: number, dist: number) => lakeArmPosts().filter(post => standsBefore(lens(stop, dist), { x: ax, z: az }, 0.4, post));
+
+    it('finds the arm post that crosses your Pokémon at the far camera stop, up close, and none straight on', () => {
+        const [far] = F.camera.stops.slice(-1);
+        const posts = inFront(far, F.camera.minDistance);
+        expect(posts).toHaveLength(1);
+        expect(posts[0].x).toBeCloseTo(1.15, 6);
+        expect(posts[0].z).toBeCloseTo(-1.95, 6);
+        expect(inFront(0, F.camera.minDistance)).toEqual([]);
+    });
+
+    it('never counts what is behind the body, behind the lens, or beside it', () => {
+        const from = { x: 0, z: 10 };
+        const feet = { x: 0, z: 0 };
+        expect(standsBefore(from, feet, 0.4, { x: 0, z: 3, r: 0.1 })).toBe(true);
+        expect(standsBefore(from, feet, 0.4, { x: 0, z: -3, r: 0.1 })).toBe(false);
+        expect(standsBefore(from, feet, 0.4, { x: 0, z: 12, r: 0.1 })).toBe(false);
+        expect(standsBefore(from, feet, 0.4, { x: 1.5, z: 3, r: 0.1 })).toBe(false);
+        expect(standsBefore(from, from, 0.4, { x: 0, z: 3, r: 0.1 })).toBe(false);
     });
 });
 

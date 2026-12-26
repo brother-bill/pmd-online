@@ -22,6 +22,7 @@ import {
     FishingService,
     type FishingUiPhase,
 } from '../services/fishing.service';
+import type { PierAngler } from '../lib/pier/pier-anglers';
 import { PierService } from '../services/pier.service';
 import type { FishingSnapshot3d } from '../lib/fishing-machine-3d';
 import type { ReelView } from '../lib/reel-sim';
@@ -43,6 +44,10 @@ import type { LakesideGrass } from './lakeside-grass';
 import type { LakeTextures } from './lakeside-textures';
 import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import { lakeArmsRect } from './lake-layout';
+import { LakesideAnglers } from './lakeside-anglers';
+import { LAKESIDE_FLYER_DEX_ID } from './lakeside-wildlife';
+import { PMD_BILLBOARD_DEPTH_NUDGE, type PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
+import { isPlaceDrawn, PIER_PLACES } from '../lib/pier/pier-places';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -72,6 +77,8 @@ function fakeFishing() {
 let fishing = fakeFishing();
 /** `PierService` as the view reads it: the arms are up. */
 let armsUp = signal(false);
+/** …and who else is fishing. */
+let anglers = signal<readonly PierAngler[]>([]);
 const soundFx = { play: vi.fn() };
 
 /** `ServerClock` at a pinned instant; `resync` is a re-sync that moves it. */
@@ -99,6 +106,7 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null; armsUp?:
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
     armsUp = signal(opts.armsUp ?? false);
+    anglers = signal<readonly PierAngler[]>([]);
     // Noon in New York (EDT): day.
     clock = fakeClock('2026-09-25T16:00:00.000Z');
     soundFx.play.mockReset();
@@ -109,7 +117,7 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null; armsUp?:
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
             { provide: SaveService, useValue: { getTownLook: () => Promise.resolve({ leader: undefined, look: undefined }) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
-            { provide: PierService, useValue: { armsUp } },
+            { provide: PierService, useValue: { armsUp, anglers } },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
@@ -787,6 +795,19 @@ describe('LakesideViewComponent — whether we stand on the shared pier (doc 108
         const arms = vi.spyOn(LakesideScene.prototype, 'setPierArms');
         await openLake({ armsUp: true });
         expect(arms).toHaveBeenLastCalledWith(true);
+    });
+
+    it('hands the scene everyone on the pier, as they come and go, and lets them load once your own Pokémon has answered', async () => {
+        const drawn = vi.spyOn(LakesideScene.prototype, 'setAnglers');
+        const load = vi.spyOn(LakesideScene.prototype, 'loadAnglers');
+        const { fixture } = await openLake();
+        expect(drawn.mock.calls).toEqual([[[]]]);
+        await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+        const here = [{ arrival: 0 }] as unknown as readonly PierAngler[];
+        const set = drawn.mockImplementation(() => undefined);
+        anglers.set(here);
+        fixture.detectChanges();
+        expect(set).toHaveBeenLastCalledWith(here);
     });
 
     it('says it is closed when a standing lake is lost, before the line comes in', async () => {
@@ -1885,6 +1906,99 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         // Every file the library parsed is freed: the phone tier's once swapped away, the rest with the lake.
         expect(freed.length).toBeGreaterThan(0);
         expect(freed.every(spy => spy.mock.calls.length > 0)).toBe(true);
+    });
+
+    /** One made-up angler at the nearest place on the right arm, and so on out. */
+    const others = (n: number): PierAngler[] =>
+        Array.from({ length: n }, (_, i) => ({
+            arrival: i, party: false, phase: 'line-out', held: null, heldUntil: 0, place: PIER_PLACES[i],
+            peer: { peerId: `p${i}`, name: '', species: 'Pikachu', badge: '', floor: 0, hp: 1, maxHp: 1, x: 0, y: 0, location: 'south', lastSeen: 0 },
+        }));
+
+    /** A CDN with one 32x40 frame of everything, each manifest noted as it is asked for. */
+    function onePokemonCdn() {
+        const asked: string[] = [];
+        const animation = (name: string) => ({ frame_width: 32, frame_height: 40, frame_count: 1, durations: [30], files: { Anim: { image: `${name}.png`, json: `${name}.json` } } });
+        const animations = Object.fromEntries(['Idle', 'Throw', 'Hop', 'Hover'].map(name => [name, animation(name)]));
+        const fetchJson = async (url: string): Promise<unknown> => {
+            if (!url.endsWith('manifest.json')) return { frames: { 'A_000_000.png': { frame: { x: 0, y: 0, w: 32, h: 40 } } } };
+            asked.push(url.split('/')[1]);
+            return { default_variant: '0000', variants: { '0000': { metadata: { id: '0000', name: '0000', path: '0000' }, animations } } };
+        };
+        return { asked, spriteSheets: { fetchJson, loadImage: async () => ({ width: 32, height: 40 }) as never, readPixels: () => null } };
+    }
+
+    it('loads nobody else\'s picture until the leader and the lake are in, then draws them on their own shade', async () => {
+        stubFrames();
+        const { asked, spriteSheets } = onePokemonCdn();
+        const { lake } = build({ spriteSheets });
+        lake.resize(640, 360, 1);
+        lake.start();
+        try {
+            lake.setPierArms(true);
+            lake.setAnglers(others(3));
+            await vi.waitFor(() => expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID]));
+            frames.at(-1)!(performance.now());
+            await lake.showLeader({ dexId: '1' });
+            frames.at(-1)!(performance.now());
+            expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID, '0001']);
+            await lake.loadAnglers();
+            const { contacts } = lake as unknown as { contacts: { count: number } };
+            const alone = contacts.count;
+            frames.at(-1)!(performance.now());
+            // One Pikachu's sheet, shared by the three of them.
+            expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID, '0001', '0025']);
+            await vi.waitFor(() => expect(lake.graphicsState().anglers).toMatchObject({ drawn: 3, loading: 0 }));
+            frames.at(-1)!(performance.now());
+            expect(contacts.count).toBe(alone + 3);
+        } finally {
+            lake.dispose();
+        }
+        expect(lake.graphicsState().anglers.drawn).toBe(0);
+    });
+
+    it('moves how many are drawn with the preset, live: the arms alone at Low, whose lines are then the only ones', () => {
+        const rows = Object.fromEntries((['software', 'low', 'medium', 'high', 'ultra'] as const).map(p => [p, lakeGraphics(graphicsPreset(p), p).pierDrawn]));
+        expect(rows).toEqual({ software: 12, low: 12, medium: 24, high: 49, ultra: 49 });
+        for (const preset of ['software', 'low'] as const) {
+            expect(PIER_PLACES.filter(place => isPlaceDrawn(place, rows[preset])).every(place => place.on === 'arm')).toBe(true);
+        }
+        stubFrames();
+        const setDrawn = vi.spyOn(LakesideAnglers.prototype, 'setDrawn');
+        const { lake } = build({ graphics: { settings: graphicsPreset('high'), preset: 'high' } });
+        lake.setGraphics(graphicsPreset('low'), 'low');
+        lake.setGraphics(graphicsPreset('medium'), 'medium');
+        lake.dispose();
+        expect(setDrawn.mock.calls).toEqual([[12], [24]]);
+    });
+
+    it('draws your Pokémon over the arm\'s post at the far camera stop, and only with the arms up', async () => {
+        stubFrames();
+        const { spriteSheets } = onePokemonCdn();
+        const pose = { az: 0.7, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.camera.minDistance };
+        const { lake } = build({ spriteSheets, camera: { step: () => pose } });
+        lake.resize(640, 360, 1);
+        lake.start();
+        await lake.showLeader({ dexId: '1' });
+        await lake.showCatch({ kind: 'pokemon', dexId: '129' });
+        const drawn = lake as unknown as { leader: PmdBillboard; catchBillboard: PmdBillboard };
+        const nudges = (): number[] => {
+            frames.at(-1)!(performance.now());
+            return [drawn.leader.depthNudge, drawn.catchBillboard.depthNudge];
+        };
+        try {
+            expect(nudges()).toEqual([PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_DEPTH_NUDGE]);
+            lake.setPierArms(true);
+            const [leader, caught] = nudges();
+            // The post stands 1.5 nearer the lens than the feet.
+            expect(leader).toBeGreaterThan(1.4);
+            // The catch keeps its place in front of the leader.
+            expect(caught).toBe(leader);
+            pose.az = 0;
+            expect(nudges()).toEqual([PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_DEPTH_NUDGE]);
+        } finally {
+            lake.dispose();
+        }
     });
 
     it('puts the pier\'s arms up and down: two more jetties, the same count of pads, and their shade on the water', () => {
