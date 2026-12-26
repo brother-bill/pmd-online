@@ -815,10 +815,10 @@ app-chat-widget {
 
 // The camp (`data-pmd-place`, set by its walk host): the same parts in the
 // near-black of the home and the shop. THE LINE: what stands on the camp's
-// picture, the chat and the story box over it. Town, dungeons, the pond and
+// picture, the notices, the chat and the story box over it. Town, dungeons, the pond and
 // the Colosseum keep the navy, and so do the windows opened from anywhere
 // (bag, map, settings), which are one window wherever they open.
-[data-pmd-place] :is(#game-container, app-chat-widget, app-story-text-dialog) {
+[data-pmd-place] :is(#game-container, app-chat-widget, app-screen-notice, app-story-text-dialog) {
     --pmd-panel-bg: #0a1024;
     --pmd-panel-top: #0a1024;
     --pmd-panel-surface: var(--pmd-place-card);
@@ -833,7 +833,7 @@ app-chat-widget {
     --pmd-dialog-frame-bg: var(--pmd-place-card);
 }
 
-[data-pmd-place] :is(#game-container :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle, app-hud-dock), app-chat-widget) {
+[data-pmd-place] :is(:is(#game-container, app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle, app-hud-dock), app-chat-widget) {
     --lib-game-btn-bg: #12182c;
     --lib-game-btn-bg-hover: #262f49;
     --lib-game-btn-bg-active: #323d5c;

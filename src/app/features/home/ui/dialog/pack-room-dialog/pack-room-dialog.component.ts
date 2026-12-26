@@ -375,14 +375,14 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 }
                                 @case ('garden') {
                                     <div class="list" appPmdDialogScroll>
+                                        @if (beds) {
+                                            <app-panel-section icon="plant" [label]="t('packRooms.yard.beds.title')">
+                                                <app-yard-beds [beds]="beds" (taken)="takeBed($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onBedAct($event)" (guide)="showPlantingGuide()" />
+                                            </app-panel-section>
+                                        }
                                         @if (stay?.yard?.moves) {
                                             <app-panel-section icon="kind" [label]="t('packRooms.yard.move.title')">
                                                 <app-yard-moves [state]="moving()" (picked)="takeUp($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onMoveAct($event)" />
-                                            </app-panel-section>
-                                        }
-                                        @if (beds) {
-                                            <app-panel-section icon="kind" [label]="t('packRooms.yard.beds.title')">
-                                                <app-yard-beds [beds]="beds" (taken)="takeBed($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onBedAct($event)" (guide)="showPlantingGuide()" />
                                             </app-panel-section>
                                         }
                                     </div>
@@ -1205,13 +1205,13 @@ export class PackRoomDialogComponent {
         this.view()?.focusKeys();
     }
 
-    /** One of the list, brought out next to whoever walks there. What is unsaved is settled first, as a bed is kept at once. */
+    /** One of the list, brought out in front of whoever walks there, who would hide it. What is unsaved is settled first, as a bed is kept at once. */
     protected async takeBed(row: BedRow): Promise<void> {
         const { stage } = this.view() ?? {};
         const yard = this.stay?.yard;
         if (!stage || !yard || !(await this.settled()) || this.destroyed) return;
         const at = stage.pose();
-        const taken = this.beds?.take(row, at && { x: Math.floor(at.x + yard.w / 2), y: Math.floor(at.z + yard.d / 2) });
+        const taken = this.beds?.take(row, at && { x: Math.floor(at.x + yard.w / 2), y: Math.floor(at.z + yard.d / 2) + 1 });
         if (taken && !this.beds?.inHand()?.fast) this.view()?.focusKeys();
     }
 
