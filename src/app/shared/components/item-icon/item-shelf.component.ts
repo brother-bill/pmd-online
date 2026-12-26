@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component';
@@ -100,7 +101,10 @@ export interface ItemShelfDetail {
  * auto-overflow region the pad and the keyboard reach.
  *
  * Escape (and the pad's B) inside the pane emits `back` rather than closing
- * the dialog: the consumer puts focus back on the cursor's cell.
+ * the dialog: the consumer puts focus back on the cursor's cell, so every
+ * consumer binds it. Escape is stopped at the pane; a pad press has no target
+ * to stop, so B is an input claim held while the player is in the pane
+ * (`onFocusIn`).
  */
 @Component({
     selector: 'app-pmd-item-shelf',
@@ -110,6 +114,7 @@ export interface ItemShelfDetail {
     host: {
         class: 'pmd-item-shelf',
         '[class.stacked]': 'stacked()',
+        '(document:focusin)': 'onFocusIn($event)',
     },
     template: `
         <div class="shelf">
@@ -453,6 +458,10 @@ export class PmdItemShelfComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslateService);
     private readonly language = inject(PAGE_LANGUAGE);
+    private readonly dialogs = inject(DialogService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    /** Gives B back to the dialog; null while the player is not in the pane. */
+    private releaseBack: (() => void) | null = null;
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -507,6 +516,40 @@ export class PmdItemShelfComponent {
 
     protected whoCanUse(itemId: string): string {
         return exclusiveWhoLine(itemId, (key, params) => this.trans.instant(key, params) as string, this.language());
+    }
+
+    constructor() {
+        // An emptied shelf draws no pane, so there is nothing to step back from.
+        effect(() => {
+            if (!this.detail()) this.dropBackClaim();
+        });
+        inject(DestroyRef).onDestroy(() => this.dropBackClaim());
+    }
+
+    /**
+     * Focus in the pane takes B for one step back (`DialogService.claimInput`);
+     * focus anywhere else in the dialog gives it back. Focus that leaves the
+     * dialog changes nothing: a pressed button that went with its item drops
+     * focus on the page, and the touch deck's own B can take it, and in both
+     * cases B still means "back to the item".
+     *
+     * The claim is on the whole dialog, not the pane, so the d-pad, the tab
+     * strip and the page buttons reach everything they did without it.
+     */
+    protected onFocusIn(event: FocusEvent): void {
+        const target = event.target;
+        const dialog = this.host.nativeElement.closest<HTMLElement>('cdk-dialog-container');
+        if (!(target instanceof Node) || !dialog?.contains(target)) return;
+        if (!this.host.nativeElement.querySelector('.panel')?.contains(target)) {
+            this.dropBackClaim();
+            return;
+        }
+        this.releaseBack ??= this.dialogs.claimInput({ element: dialog, cancel: () => this.back.emit() });
+    }
+
+    private dropBackClaim(): void {
+        this.releaseBack?.();
+        this.releaseBack = null;
     }
 
     /**
