@@ -7770,6 +7770,7 @@
                     "pond": "Estanque de Whiscash",
                     "courier": "Mensajero"
                 },
+                "pondFishing": "Estanque de Whiscash · {{n}} pescando",
                 "sign": {
                     "title": "↓ El Embarcadero",
                     "body": "Pesca · Trueque · Manantial",

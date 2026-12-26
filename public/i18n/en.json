@@ -9656,6 +9656,7 @@
                     "pond": "Whiscash Pond",
                     "courier": "Courier"
                 },
+                "pondFishing": "Whiscash Pond · {{n}} fishing",
                 "sign": {
                     "title": "↓ The Landing",
                     "body": "Fishing · Trade Post · Spring",
