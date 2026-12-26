@@ -42,6 +42,7 @@ import {
     type FishingCatchView,
     FishingService,
 } from '../services/fishing.service';
+import { PierService } from '../services/pier.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
@@ -93,6 +94,7 @@ import {
 import { lakeCanvasDevicePixels } from './lake-canvas-size';
 import { lakeLightingPhase, lakeNightTarget, lakeTwilightAt, type LakePaletteStop } from './lake-time';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
+import { lakeOpenDistance } from './lake-layout';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -870,6 +872,7 @@ export class LakesideViewComponent {
     private readonly haptics = inject(LibGamepadHapticsService);
     protected readonly fishing = inject(FishingService);
     private readonly afterglow = inject(FestivalAfterglowService);
+    private readonly pier = inject(PierService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
@@ -1069,6 +1072,11 @@ export class LakesideViewComponent {
             untracked(() => this.scene?.setSkyLanterns(on));
         });
         this.readAfterglow();
+        // The pier's arms come up with the first other angler. They move no camera.
+        effect(() => {
+            const up = this.pier.armsUp();
+            untracked(() => this.scene?.setPierArms(up));
+        });
 
         // The chat's place over the lake, while there is a lake to fish in
         // and no side panel over it.
@@ -1113,6 +1121,7 @@ export class LakesideViewComponent {
             const canvas = this.canvas().nativeElement;
             unbindInput = this.bindInput(canvas);
             uninstallProbe = this.installProbe();
+            this.openCamera(canvas);
             try {
                 // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
                 const previewed = isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined;
@@ -1154,7 +1163,9 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.fishing.lakeOpened();
             this.scene.setSkyLanterns(this.skyLanterns());
+            this.scene.setPierArms(this.pier.armsUp());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
             if (typeof ResizeObserver !== 'undefined') {
@@ -1178,6 +1189,7 @@ export class LakesideViewComponent {
         this.bindReel();
 
         destroyRef.onDestroy(() => {
+            this.fishing.lakeClosed();
             // A cast never outlives the view drawing it.
             if (this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
@@ -1191,6 +1203,16 @@ export class LakesideViewComponent {
             this.scene = null;
             this.phaser.wake();
         });
+    }
+
+    /**
+     * Stand the camera where this visit opens, before the first frame:
+     * further out when others are fishing already (`lakeOpenDistance`), and
+     * Recenter's place until the lake closes.
+     */
+    private openCamera(canvas: HTMLCanvasElement): void {
+        this.camera.fitTo(lakeOpenDistance(this.pier.armsUp(), canvas.getBoundingClientRect()));
+        this.camera.settleOn(this.camera.pivot);
     }
 
     /** Auto stepped down: say so, the first time on this device, as the one screen notice. */
@@ -1662,6 +1684,7 @@ export class LakesideViewComponent {
     }
 
     private interrupt(): void {
+        this.fishing.lakeClosed();
         if (this.fishing.active()) void this.fishing.leave();
         this.autoRun.stop();
         this.scene?.dispose();

@@ -1,4 +1,4 @@
-export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, MoveLockReason, EntityStatus, DamageTrace, SwingGate } from './entity-types';
+export type { TurnPhase, EntityActionType, EntityAction, EntityStats, DungeonEntity, TurnEngineContext, DungeonEntitySnapshot, MoveSlotSnapshot, MoveLockReason, EntityStatus, DamageTrace, FoeStrength, FoeWorth, SwingGate } from './entity-types';
 export type { TurnMessage } from '../../../../shared/types/turn-message';
 export type { StatusType } from '../../../../shared/types/status';
 export type { GridPosition } from '../../../../shared/types/grid';
@@ -78,6 +78,7 @@ export { DungeonPathfinder } from './dungeon-pathfinder';
 export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
+    createFoeStats,
     createRosterStats,
     setIqSkillsOff,
     reformStats,

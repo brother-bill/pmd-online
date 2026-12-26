@@ -619,10 +619,16 @@ export class PartyRejoinService {
         }, BALANCE.partyWhereaboutsRetryMs);
     }
 
-    /** Our own answer to somebody else's "where is the party?". */
+    /**
+     * Our own answer to somebody else's "where is the party?". A Pit run in an
+     * order the asker's game does not lay is not offered (doc 106 §5.3): it
+     * would build other floors on our seed. One whose presence has not come
+     * yet is not offered it either, and asks again (`partyWhereaboutsRetryMs`).
+     */
     private answerWhereabouts(toPeerId: string): void {
         const here = this.session.localWhereabouts();
-        const run = this.run.describeForParty(here.floor);
+        const ours = this.run.describeForParty(here.floor);
+        const run = ours?.pitRule === undefined || this.session.peerLaysPitOrder(toPeerId) ? ours : null;
         mplog(
             'host',
             `whereReq from ${sid(toPeerId)} → ${here.location}`,

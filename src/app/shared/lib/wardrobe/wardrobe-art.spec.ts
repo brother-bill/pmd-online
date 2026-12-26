@@ -217,8 +217,8 @@ describe('wardrobe source art → ACCESSORIES', () => {
         expect(files.map(name => /^Wear_(.+)\.None\.png$/.exec(name)?.[1]).sort())
             .toEqual(WARDROBE_SOURCES.map(piece => piece.source).sort());
         // 48 from 2026-10-04, ten from crafting v2 and the flower crafts'
-        // Bloom Crown (2026-11-18).
-        expect(WARDROBE_SOURCES).toHaveLength(59);
+        // Bloom Crown (2026-11-18), and the Trial Laurel (2026-12-25).
+        expect(WARDROBE_SOURCES).toHaveLength(60);
         expect(kebab('3D_Glasses')).toBe('3d-glasses');
     });
 

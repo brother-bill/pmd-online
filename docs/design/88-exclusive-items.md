@@ -392,7 +392,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 ## §6 Bag impact
 
 - **Slots.** Each copy takes one bag slot (exclusive items do not stack in
-  EoS's bag either). Bags are 16 to 56 slots by rank (`rank.config.ts`), so
+  EoS's bag either). Bags are 28 to 56 slots by rank (`rank.config.ts`), so
   a full type family is 4 slots. A swap spends its inputs, so a Globe is 1
   slot where its three inputs were 3. That is EoS's trade, kept.
 - **Storage.** Kangaskhan, one space per copy (doc 57 §1). 910 kinds is four

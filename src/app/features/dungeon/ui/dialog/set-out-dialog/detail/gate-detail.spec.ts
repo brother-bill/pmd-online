@@ -274,6 +274,8 @@ describe('gateDetail', () => {
         } finally {
             miniSwitch.enabled = shippedMini;
         }
+        // Which of the trials' shinies can be registered (doc 103 §7)
+        expect(pitDetail.rules).toContain("The shiny legendary on every 100th floor can be registered with the Guild. The others can't.");
         // The restock and the town bag's rule wait for the bag limits (doc 104 §6): how often, never which floor.
         const restock = `one restock in every ${BALANCE.pitRest.restockEveryFloors} floors`;
         const resume = enInstant('dungeon_select.info.pit_rule.resume');

@@ -22,6 +22,7 @@ import {
     FishingService,
     type FishingUiPhase,
 } from '../services/fishing.service';
+import { PierService } from '../services/pier.service';
 import type { FishingSnapshot3d } from '../lib/fishing-machine-3d';
 import type { ReelView } from '../lib/reel-sim';
 import { HudDockItemDirective } from '../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -36,6 +37,8 @@ import type { FestivalId } from '../../story/lib/festival-afterglow';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import type { LakesideGrass } from './lakeside-grass';
 import type { LakeTextures } from './lakeside-textures';
+import { ThreeStage } from '../../../shared/lib/three/three-stage';
+import { lakeArmsRect } from './lake-layout';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -54,6 +57,8 @@ function fakeFishing() {
             phase.set('idle');
         }),
         leave: vi.fn(async () => undefined),
+        lakeOpened: vi.fn(),
+        lakeClosed: vi.fn(),
         advance: vi.fn(),
         keepCatch: vi.fn(() => true),
         releaseCatch: vi.fn(async () => true),
@@ -61,6 +66,8 @@ function fakeFishing() {
 }
 
 let fishing = fakeFishing();
+/** `PierService` as the view reads it: the arms are up. */
+let armsUp = signal(false);
 const soundFx = { play: vi.fn() };
 
 /** `ServerClock` at a pinned instant; `resync` is a re-sync that moves it. */
@@ -84,9 +91,10 @@ function fakeClock(iso: string) {
 }
 let clock = fakeClock('2026-09-25T16:00:00.000Z');
 
-function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
+function render(opts: { touch?: boolean; afterglow?: FestivalId | null; armsUp?: boolean } = {}) {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
+    armsUp = signal(opts.armsUp ?? false);
     // Noon in New York (EDT): day.
     clock = fakeClock('2026-09-25T16:00:00.000Z');
     soundFx.play.mockReset();
@@ -97,6 +105,7 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
             { provide: SaveService, useValue: { getTownLook: () => Promise.resolve({ leader: undefined, look: undefined }) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
+            { provide: PierService, useValue: { armsUp } },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
@@ -696,6 +705,99 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.detectChanges();
         fixture.destroy();
         expect(fishing.leave).toHaveBeenCalledOnce();
+    });
+});
+
+describe('LakesideViewComponent — whether we stand on the shared pier (doc 108 §5)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** A lake whose scene builds: the renderer is a stand-in, and no frame ever runs. */
+    async function openLake(opts: Parameters<typeof render>[0] = {}) {
+        const createRenderer = vi.spyOn(ThreeStage.prototype as unknown as { createRenderer(): unknown }, 'createRenderer');
+        createRenderer.mockImplementation(() => ({
+            outputColorSpace: '',
+            render: vi.fn(),
+            setPixelRatio: vi.fn(),
+            setSize: vi.fn(),
+            getDrawingBufferSize: (target: { set(x: number, y: number): unknown }) => target.set(1, 1),
+            info: { render: { calls: 0, triangles: 0 } },
+            getContext: () => ({ getExtension: () => null, getParameter: () => '' }),
+            dispose: vi.fn(),
+            forceContextLoss: vi.fn(),
+        }));
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this spec'));
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = render(opts);
+        await view.fixture.whenStable();
+        return { ...view, lake: view.fixture.componentInstance as unknown as { scene: unknown; interrupt(): void } };
+    }
+
+    it('says the lake is open once its scene stands, and closed when the view goes', async () => {
+        const { fixture, lake } = await openLake();
+        expect(lake.scene).not.toBeNull();
+        expect(fishing.lakeOpened).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed).not.toHaveBeenCalled();
+        fixture.destroy();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+    });
+
+    /** The lake opened in a view of this shape, and the pose its first frame is drawn at. */
+    async function openIn(width: number, height: number, others: boolean) {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, height));
+        const view = await openLake({ armsUp: others });
+        const { camera } = view.fixture.componentInstance;
+        return { ...view, camera, drawn: () => camera.step(1 / 60, null).dist };
+    }
+
+    it.each([
+        ['alone on a wide screen', 1280, 720, false, 9],
+        ['alone on an upright phone', 390, 700, false, 9],
+        ['with others on a wide screen', 1280, 720, true, 12],
+        ['with others on an upright phone', 390, 700, true, 15],
+    ])('opens %s at its own distance from the first frame, and Recenter returns there', async (_, width, height, others, dist) => {
+        const { camera, drawn } = await openIn(width, height, others);
+        expect(drawn()).toBe(dist);
+        camera.zoomStep(-1);
+        camera.turn(1);
+        expect(camera.goal.dist).toBe(dist - FISHING_3D.camera.zoomPerPress);
+        camera.recentre();
+        expect(camera.goal).toEqual({ az: FISHING_3D.camera.startAzimuth, polar: FISHING_3D.camera.pitch, dist });
+    });
+
+    it('brings the arms up while the lake is open and moves no camera for them, Recenter\'s place included', async () => {
+        const { fixture, lake, camera, drawn } = await openIn(1280, 720, false);
+        const arms = vi.spyOn(lake.scene as LakesideScene, 'setPierArms');
+        armsUp.set(true);
+        fixture.detectChanges();
+        expect(arms.mock.calls).toEqual([[true]]);
+        expect(drawn()).toBe(9);
+        camera.recentre();
+        expect(camera.goal.dist).toBe(9);
+    });
+
+    it('stands the arms from the first frame when others are there as it opens', async () => {
+        const arms = vi.spyOn(LakesideScene.prototype, 'setPierArms');
+        await openLake({ armsUp: true });
+        expect(arms).toHaveBeenLastCalledWith(true);
+    });
+
+    it('says it is closed when a standing lake is lost, before the line comes in', async () => {
+        const { lake } = await openLake();
+        fishing.phase.set('wait');
+        lake.interrupt();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+        expect(fishing.leave).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed.mock.invocationCallOrder[0]).toBeLessThan(fishing.leave.mock.invocationCallOrder[0]);
+    });
+
+    it('never says a lake that could not draw is open', async () => {
+        const { fixture } = render();
+        await fixture.whenStable();
+        expect(fishing.lakeOpened).not.toHaveBeenCalled();
     });
 });
 
@@ -1592,6 +1694,43 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         // Every file the library parsed is freed: the phone tier's once swapped away, the rest with the lake.
         expect(freed.length).toBeGreaterThan(0);
         expect(freed.every(spy => spy.mock.calls.length > 0)).toBe(true);
+    });
+
+    it('puts the pier\'s arms up and down: two more jetties, the same count of pads, and their shade on the water', () => {
+        stubFrames();
+        const { lake } = build();
+        const { water } = lake as unknown as { water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
+        const { uDeckRect, uArmsRect } = water.material.uniforms;
+        const jetties = () => {
+            const scene = (lake as unknown as { scene: THREE.Scene }).scene;
+            return (scene.getObjectByName('lake-placeholder:jetty') as THREE.InstancedMesh).count;
+        };
+        try {
+            const alone = lake.graphicsState().scenery;
+            const deck = uDeckRect.value.toArray();
+            const shader = water.material.version;
+            expect(jetties()).toBe(1);
+            // Far off the lake, whose water is 300 across: no shade of theirs anywhere on it.
+            expect(uArmsRect.value.x).toBeGreaterThan(1000);
+            const lens = lake.camera.position.toArray();
+            lake.setPierArms(true);
+            expect(jetties()).toBe(3);
+            expect(lake.graphicsState().scenery).toBe(alone + 2);
+            expect(uArmsRect.value.toArray()).toEqual([...lakeArmsRect()]);
+            expect(uDeckRect.value.toArray()).toEqual(deck);
+            // No recompile, and the camera stays.
+            expect(water.material.version).toBe(shader);
+            expect(lake.camera.position.toArray()).toEqual(lens);
+            lake.setPierArms(false);
+            expect(jetties()).toBe(1);
+            expect(lake.graphicsState().scenery).toBe(alone);
+            expect(uArmsRect.value.x).toBeGreaterThan(1000);
+        } finally {
+            lake.dispose();
+        }
+        // A closed lake takes no arms.
+        lake.setPierArms(true);
+        expect(uArmsRect.value.x).toBeGreaterThan(1000);
     });
 
     it('holds the fps cap: an early frame is neither drawn nor rendered, and the bench counts drawn frames', async () => {

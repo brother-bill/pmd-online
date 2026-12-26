@@ -9,6 +9,10 @@ import { BOSS_ARENAS } from '../../../shared/config/maps/boss-arenas.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { AppEvents } from '../../../shared/events';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A boss arena's painting stays up from the last hit until the scene leaves

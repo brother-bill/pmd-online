@@ -3,16 +3,23 @@ import { describe, expect, it } from 'vitest';
 
 import { LAKE_MODEL_IDS, MODEL_REGISTRY, type ModelId } from '../../../shared/config/model-registry';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
+import { PIER_PLACES, pierSpot } from '../lib/pier/pier-places';
 import {
+    lakeArms,
+    lakeArmsLayout,
+    lakeArmsRect,
     lakeCameraAt,
     lakeFootprint,
     lakeLayout,
     lakeModelScale,
+    lakeOpenDistance,
     lakeProps,
     lakeSightClear,
     lakeSightLines,
     landHeight,
+    type LakeFootprint,
     type LakePlacement,
+    type LakeSightLine,
 } from './lake-layout';
 import { shoreZ } from './lakeside-shaders';
 
@@ -157,5 +164,127 @@ describe('lakeLayout', () => {
         expect(lakeLayout()).toEqual(layout);
         const slot: ModelId = 'scenery_boulder';
         expect(layout.some(piece => piece.slot === slot)).toBe(true);
+    });
+});
+
+/** The shared pier's two arms (doc 108 §3): where they are, who stands on them, and what gives way to them. */
+describe('the pier\'s arms', () => {
+    const [x0, z0, x1, z1] = lakeArmsRect();
+    const { deck, margin } = F.contact.deckShade;
+    const [, deckTop, leaderZ] = F.leaderAnchor;
+    const alone = lakeLayout();
+    const withArms = [...alone.filter(piece => piece.arms !== 'down'), ...lakeArmsLayout()];
+    const footprint = (piece: LakePlacement) => lakeFootprint(piece.slot, piece.x, piece.y, piece.z, piece.modelScale);
+    /** How far a piece's footprint is from the arms' decks; negative where it reaches under them. */
+    const clearance = (piece: LakePlacement) => {
+        const dx = Math.max(x0 - piece.x, piece.x - x1, 0);
+        const dz = Math.max(z0 - piece.z, piece.z - z1, 0);
+        return Math.hypot(dx, dz) - footprint(piece).r;
+    };
+    const name = (piece: LakePlacement) => `${piece.slot}@${piece.x.toFixed(2)},${piece.z.toFixed(2)}`;
+    /** The dressing's lines, and the same ones from the two distances the lake opens at in company. */
+    const lines: LakeSightLine[] = [
+        ...lakeSightLines(),
+        ...F.camera.stops.flatMap(stop =>
+            [F.pier.openDistance.wide, F.pier.openDistance.upright].flatMap(dist =>
+                [[0, deckTop + F.cameraAim.pivotRise, leaderZ], [...F.leaderAnchor], [F.reel.bobberRest[0], 0, F.reel.bobberRest[1]]].map(
+                    to => ({ from: lakeCameraAt(stop, dist), to: to as [number, number, number] }),
+                ),
+            ),
+        ),
+    ];
+
+    it('are the jetty twice more, turned sideways from the deck\'s edges, flush with its end and at the leader\'s height', () => {
+        const jetty = lakeProps().find(piece => piece.slot === 'lake_jetty')!;
+        const [right, left] = lakeArms();
+        expect(lakeArms()).toHaveLength(2);
+        for (const [arm, side] of [[right, 1], [left, -1]] as const) {
+            expect(arm).toMatchObject({ slot: 'lake_jetty', placeholder: 'jetty', y: jetty.y, modelScale: 1, thinned: false, arms: 'up' });
+            // Its lake end (-z before the turn) points away from the jetty.
+            expect(-Math.sin(arm.yaw)).toBeCloseTo(side, 9);
+            // From the deck's edge out, one jetty long, and level with the jetty's end.
+            expect(side * arm.x - deck.d / 2).toBeCloseTo(deck.w / 2, 9);
+            expect(arm.z - deck.w / 2).toBeCloseTo(deck.z - deck.d / 2, 9);
+        }
+        // The posts' feet to the deck's top is 1.6, as the jetty's.
+        expect(right.y + 1.6).toBeCloseTo(deckTop, 9);
+        [-8.3, -3.5, 8.3, -1.9].forEach((edge, i) => expect(lakeArmsRect()[i]).toBeCloseTo(edge, 9));
+    });
+
+    it('have every arm place on their decks, on its own side, clear of the edges', () => {
+        const spots = PIER_PLACES.filter(place => place.on === 'arm').map(place => ({ place, spot: pierSpot(place) }));
+        expect(spots).toHaveLength(12);
+        for (const { place, spot } of spots) {
+            if (spot.on !== 'arm') throw new Error('an arm place off the arms');
+            expect(spot.x * place.side).toBeGreaterThan(deck.w / 2);
+            for (const inside of [spot.x - x0, x1 - spot.x, spot.z - z0, z1 - spot.z]) expect(inside).toBeGreaterThan(0.4);
+        }
+    });
+
+    it('move the lily pads and the mooring post, and nothing else; without them those stand where they always did', () => {
+        const down = alone.filter(piece => piece.arms);
+        expect(down.map(piece => [piece.slot, piece.x, piece.z])).toEqual([
+            ['lake_mooring_post', -1.05, -1.9],
+            ['lake_lily_pads', -4.2, -4.6],
+            ['lake_lily_pads', -6.4, -2.4],
+            ['lake_lily_pads', -3.4, -8.2],
+        ]);
+        expect(down.every(piece => piece.arms === 'down')).toBe(true);
+        const up = lakeArmsLayout();
+        expect(up.every(piece => piece.arms === 'up')).toBe(true);
+        expect(up.slice(2).map(({ slot, y, yaw }) => [slot, y, yaw])).toEqual(down.map(({ slot, y, yaw }) => [slot, y, yaw]));
+    });
+
+    it('stand clear of every piece: the reeds and the rocks where they are, and the moved ones out of the shade too', () => {
+        const others = withArms.filter(piece => piece.slot !== 'lake_jetty');
+        // The fisher's things are on the jetty's own deck, between the arms.
+        const onDeck = (piece: LakePlacement) => piece.y === deckTop && Math.abs(piece.x) < deck.w / 2;
+        expect(others.filter(piece => !onDeck(piece) && clearance(piece) <= 0).map(name)).toEqual([]);
+        const moved = others.filter(piece => piece.arms === 'up');
+        expect(moved).toHaveLength(4);
+        for (const piece of moved) {
+            expect(clearance(piece), name(piece)).toBeGreaterThan(margin);
+            for (const other of others) {
+                if (other === piece || onDeck(other)) continue;
+                expect(Math.hypot(other.x - piece.x, other.z - piece.z), `${name(piece)} by ${name(other)}`).toBeGreaterThan(footprint(piece).r + footprint(other).r);
+            }
+        }
+        // The check has teeth: two of the places they left are not clear.
+        expect(alone.filter(piece => piece.arms && clearance(piece) <= 0).map(piece => piece.slot)).toEqual(['lake_mooring_post', 'lake_lily_pads']);
+    });
+
+    it('leave every sight line clear, from the two opening distances as well', () => {
+        const blocked = withArms.filter(piece => piece.slot !== 'lake_jetty' && !lakeSightClear(footprint(piece), lines));
+        expect(blocked.map(name)).toEqual([]);
+        // The decks: no line dips under their top on its way across them.
+        for (const { from, to } of lines) {
+            for (let i = 0; i < 400; i++) {
+                const t = i / 400;
+                const [x, y, z] = [0, 1, 2].map(k => from[k] + (to[k] - from[k]) * t);
+                if (x > x0 && x < x1 && z > z0 && z < z1) expect(y).toBeGreaterThan(deckTop);
+            }
+        }
+        // The jetty model's posts stand 1.2 over the water in three pairs, measured off its file: 3.4 either side of the middle, and at it.
+        const posts: LakeFootprint[] = lakeArms().flatMap(arm =>
+            [-3.4, -0.1, 3.4].flatMap(along => [-0.75, 0.75].map(across => ({ x: arm.x + along, z: arm.z + across, r: 0.15, y0: arm.y, y1: 1.2 }))),
+        );
+        expect(posts.filter(post => !lakeSightClear(post, lines))).toEqual([]);
+    });
+});
+
+describe('lakeOpenDistance (doc 108 §7)', () => {
+    const wide = { width: 1280, height: 720 };
+    const upright = { width: 390, height: 700 };
+
+    it('is today\'s distance alone, and further out in company, more so on an upright phone', () => {
+        expect([lakeOpenDistance(false, wide), lakeOpenDistance(false, upright)]).toEqual([9, 9]);
+        expect([lakeOpenDistance(true, wide), lakeOpenDistance(true, upright)]).toEqual([12, 15]);
+    });
+
+    it('is within the player\'s own zoom', () => {
+        for (const dist of Object.values(F.pier.openDistance)) {
+            expect(dist).toBeGreaterThan(F.camera.startDistance);
+            expect(dist).toBeLessThanOrEqual(F.camera.maxDistance);
+        }
     });
 });

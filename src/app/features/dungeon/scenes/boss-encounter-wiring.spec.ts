@@ -9,6 +9,10 @@ import { of } from 'rxjs';
 import { sceneFloorSync } from '../../../../testing/scene-floor-sync.fake';
 import { clearMoney } from './expedition-settlement';
 import { firstClearRp } from '../../../shared/lib/rank/rank-engine';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
