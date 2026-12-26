@@ -88,8 +88,9 @@ export interface GridPos {
  * Which orders of the Pit's dungeons this build lays, and how strong it makes
  * their floors (doc 106 §5.3), as presence says it (`PeerPresence.pov`). Two
  * members whose numbers differ would stand on different floors, so it goes up
- * with every new rule and with every change to `BALANCE.pitOrder.floorStrength`
- * or `PIT_GUARDIAN_STRENGTH`.
+ * with every new rule and with every change to `BALANCE.pitOrder.floorStrength`,
+ * `PIT_GUARDIAN_STRENGTH` or, once a release has had the order of the day, the
+ * days pmd-contracts deals again (`PIT_RESHUFFLED_DAYS`).
  */
 export const PIT_ORDER_VERSION = 1;
 
