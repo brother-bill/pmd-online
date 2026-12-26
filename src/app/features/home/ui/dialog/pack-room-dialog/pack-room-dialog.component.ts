@@ -50,8 +50,7 @@ import type { CampMovable } from '../../../lib/camp-spots';
 import { NOT_MOVING, type MoveState, type YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
 import { YardMovesComponent, type MoveAct } from '../../rooms/yard-moves/yard-moves.component';
 import { countWares, lookWare, mostPieces, startPlan } from '../../../view-3d/rooms/pack-home';
-import { packSetEffect, packSets, setsIn, type PackSet } from '../../../view-3d/rooms/pack-sets';
-import type { RoomEffect } from '../../../view-3d/rooms/pack-set-effect';
+import { letsSleep, packSets, setsIn } from '../../../view-3d/rooms/pack-sets';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../services/pack-home.service';
 import { LeftOffService } from '../../../services/left-off.service';
@@ -133,11 +132,6 @@ const NOWHERE: HomeSpot = { room: 1, wall: null };
 const WALL_REACH = 0.2;
 /** The sets nearest to complete that are listed. */
 const SETS_LISTED = 6;
-
-function doing(set: PackSet): string {
-    const { ambience, sleep } = packSetEffect(set);
-    return sleep ? 'sleep' : ambience!;
-}
 
 /** What is done to the room, beside it; the chosen piece's own buttons float over the piece. */
 /** What is done with changes, in the order of the panel's buttons. */
@@ -605,11 +599,11 @@ export class PackRoomDialogComponent {
             key: `${room}/${set.room.id}`,
             name: this.label(set.room),
             complete,
-            text: complete ? this.t(`packRooms.sets.does.${doing(set)}`) : this.t('packRooms.sets.progress', { placed, needed: set.needed }),
+            text: complete ? this.t(letsSleep(set) ? 'packRooms.sets.sleep' : 'packRooms.sets.finished') : this.t('packRooms.sets.progress', { placed, needed: set.needed }),
         })));
-    private readonly effects = computed<readonly RoomEffect[]>(
-        () => this.setsByRoom().flatMap(({ room, sets }) => sets.filter(({ complete }) => complete).map(({ set }) => ({ room, ...packSetEffect(set) }))),
-        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+    private readonly bedrooms = computed<readonly number[]>(
+        () => this.setsByRoom().filter(({ sets }) => sets.some(({ set, complete }) => complete && letsSleep(set))).map(({ room }) => room),
+        { equal: (a, b) => a.join() === b.join() },
     );
     protected readonly leftText = (piece: CatalogPiece): string => this.t('packRooms.stay.left', { count: this.leftOf(wareId(piece)) });
     /** The walls and floors to choose from: at home, the bought ones, the first ones and what is up already. */
@@ -700,8 +694,8 @@ export class PackRoomDialogComponent {
         if (!this.allowed) return;
         afterNextRender(() => void this.arrive());
         effect(() => {
-            const effects = this.effects();
-            this.view()?.stage?.setEffects(effects);
+            const bedrooms = this.bedrooms();
+            this.view()?.stage?.setBedrooms(bedrooms);
         });
         void this.loadLooks().then(looks => !this.destroyed && this.looks.set(looks), () => undefined);
         void this.loadCatalog();

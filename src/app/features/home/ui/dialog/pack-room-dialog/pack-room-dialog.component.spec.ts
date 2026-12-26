@@ -66,7 +66,7 @@ const claimInput = vi.fn((_claim: DialogInputClaim) => released);
 async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
     usePacks(allowed);
     const stage = {
-        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setEffects: vi.fn(), setFollow: vi.fn(),
+        show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setBedrooms: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
@@ -464,7 +464,7 @@ describe('the player\'s own home', () => {
         expect(shown().id).toBe(BIG_HOME.id);
     });
 
-    it('counts the furniture sets of each room, and brings a finished one to life', async () => {
+    it('counts the furniture sets of each room, and says when one is finished', async () => {
         const { root, stage, settle, create, click, tab } = await mount(true, SHOWN, stay(), saved());
         await click('[data-stay="decorate"]');
         await tab('Furniture sets');
@@ -481,11 +481,9 @@ describe('the player\'s own home', () => {
         expect(listed()[0]).toContain('2 of 12');
         await change(Array.from({ length: 12 }, (_, i) => jar(i + 1)));
         expect(listed()[0]).toContain('Finished');
-        expect(stage.setEffects.mock.lastCall).toEqual([[expect.objectContaining({ room: 1 })]]);
         // Out of the room, it is no part of it.
         await change([{ ...jar(1), x: 40 }]);
         expect(listed()).toEqual([]);
-        expect(stage.setEffects.mock.lastCall).toEqual([[]]);
     });
 
     it('lists only what they own and have not put out, and says how many are left', async () => {

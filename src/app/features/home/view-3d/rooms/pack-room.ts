@@ -1,7 +1,6 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
 import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
-import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import type { CampMovable } from '../../lib/camp-spots';
@@ -246,8 +245,8 @@ export interface PackRoomStage extends SharedRoomStage {
     setBodies(leader: RoomBody, others: readonly RoomBody[]): void;
     /** What the player has to furnish with: `suggest` then uses nothing else. Null for everything there is. */
     setStock(stock: RoomStock | null): void;
-    /** What the finished sets do to the rooms of the home on show. */
-    setEffects(effects: readonly RoomEffect[]): void;
+    /** The rooms of the home on show whose finished set lets the team sleep there. */
+    setBedrooms(rooms: readonly number[]): void;
     /** Keep the camera on the Pokémon, close, or on the whole room. */
     setFollow(on: boolean): void;
     turn(direction: -1 | 1): void;

@@ -1,6 +1,5 @@
 import type { PackRoomSet } from './pack-room';
 import type { CatalogPiece } from './pack-room-decor';
-import type { PackSetEffect } from './pack-set-effect';
 import { WARES_ROOMS, wareId } from './pack-room-wares';
 
 /**
@@ -47,25 +46,10 @@ export function setsIn(sets: readonly PackSet[], wares: ReadonlySet<string>): re
         .sort((a, b) => b.placed / b.set.needed - a.placed / a.set.needed);
 }
 
-/** By the sort of room the set is; any other sparkles. */
-const EFFECTS: Readonly<Record<string, PackSetEffect>> = {
-    bedroom: { sleep: true },
-    nursery: { sleep: true },
-    kidsRoom: { sleep: true },
-    greenhouse: { ambience: 'petals' },
-    gardenRoom: { ambience: 'petals' },
-    garden: { ambience: 'petals' },
-    frontYard: { ambience: 'petals' },
-    backyard: { ambience: 'fireflies' },
-    flowerShop: { ambience: 'petals' },
-    observatory: { ambience: 'fireflies' },
-    library: { ambience: 'fireflies' },
-    musicShop: { ambience: 'music' },
-    theater: { ambience: 'music' },
-    bar: { ambience: 'music' },
-    lounge: { ambience: 'music' },
-};
+/** The sorts of room whose finished set has the team sleep in it. */
+const BEDROOMS: ReadonlySet<string> = new Set(['bedroom', 'nursery', 'kidsRoom']);
 
-export function packSetEffect({ room }: Pick<PackSet, 'room'>): PackSetEffect {
-    return EFFECTS[room.labelKey.split('.').at(-1)!] ?? { ambience: 'sparkles' };
+/** Whether whoever of the team is in the room sleeps, once the set is finished. */
+export function letsSleep({ room }: Pick<PackSet, 'room'>): boolean {
+    return BEDROOMS.has(room.labelKey.split('.').at(-1)!);
 }

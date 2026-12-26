@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-import type { RoomAmbience } from '../../../../shared/config/room-effects.config';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { GraphicsLimits, GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
@@ -10,7 +9,6 @@ import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { bindOrbitInput } from '../../../../shared/lib/three/orbit-input';
-import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -52,7 +50,6 @@ import { PackFiles } from './pack-files';
 import { NOT_MOVING, type MoveState, type YardBox, type YardMoves, type YardScenery } from './pack-yard-plot';
 import { YardMover } from './yard-mover';
 import { PackSet, type PackUse } from './pack-room-set';
-import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
 import { besideView, clearestView, type ViewAngle } from './pack-room-view';
@@ -96,8 +93,6 @@ export interface PackRoomStageDeps {
     readonly running?: (pad: Gamepad | null) => boolean;
     /** The pad, while this view's dialog is the one it drives. */
     readonly pad?: () => Gamepad | null;
-    /** The game's own particle sheets, for what a finished set brings. */
-    readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
     readonly fetch?: typeof fetch;
 }
 
@@ -146,8 +141,6 @@ const KEEPERS: Readonly<Record<Keeper, { readonly body: RoomBody; readonly reach
 };
 /** Shares of the room, from its middle, that whoever lives there stands near. */
 const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.35], [0.1, 0.1], [-0.4, 0.05], [0.4, 0.05]] as const;
-/** Where a finished set's petals or sparkles hang in its room, shares of its floor. */
-const DRIFTS = [[0.2, 0.25], [0.75, 0.2], [0.5, 0.5], [0.25, 0.8], [0.8, 0.75]] as const;
 /** How a shop's room is looked at. */
 const SHOP_VIEW = { polar: 0.72, dist: 10.5 } as const;
 /** The corner view that shows both walls, as the pack's own pictures are taken. */
@@ -235,7 +228,7 @@ class LivePackRoomStage implements PackRoomStage {
     private body: RoomBody = { species: PACK_ROOM_SPECIES[0], variant: {} };
     private housemates: readonly RoomBody[] | null = null;
     private stock: RoomStock | null = null;
-    private effects: readonly RoomEffect[] = [];
+    private bedrooms: readonly number[] = [];
     private home: HomePlan | null = null;
     /** Everyone's places are the set's own: its middle is 0, 0. */
     private leader: FloorPoint = { x: 0, z: 0 };
@@ -578,30 +571,15 @@ class LivePackRoomStage implements PackRoomStage {
         if (this.set) this.others = this.places(this.set).slice(0, others.length);
     }
 
-    setEffects(effects: readonly RoomEffect[]): void {
-        this.effects = effects;
-        this.playEffects();
-    }
-
-    private playEffects(): void {
-        const wanted = new Map<RoomAmbience, ParticleFlipbookSpot[]>();
-        const { home } = this;
-        for (const { room, ambience } of this.effects) {
-            const at = home && ambience && roomById(home, room);
-            if (!at) continue;
-            const { minX, maxX, minZ, maxZ } = floorOf(home, at);
-            wanted.set(ambience, [...(wanted.get(ambience) ?? []), ...DRIFTS.map(([x, z], i) => ({
-                x: this.origin.x + minX + (maxX - minX) * x, z: this.origin.z + minZ + (maxZ - minZ) * z, y: HOME_3D.effects.ambienceRise, startedMs: -270 * i,
-            }))]);
-        }
-        this.scene?.playAt(wanted);
+    setBedrooms(rooms: readonly number[]): void {
+        this.bedrooms = rooms;
     }
 
     /** Whether a finished set lets whoever stands here sleep. */
     private dozes({ x, z }: FloorPoint): boolean {
         const { home } = this;
-        return !!home && this.effects.some(({ room, sleep }) => {
-            const at = sleep && roomById(home, room);
+        return !!home && this.bedrooms.some(room => {
+            const at = roomById(home, room);
             return !!at && within({ x, z }, floorOf(home, at));
         });
     }
@@ -1133,7 +1111,6 @@ class LivePackRoomStage implements PackRoomStage {
         const { centre } = home3dShell(this.layout);
         this.origin = centre;
         next.stand(centre.x, centre.z);
-        this.playEffects();
     }
 
     private homeKit(): Promise<HomeKit> {
@@ -1222,7 +1199,6 @@ class LivePackRoomStage implements PackRoomStage {
             outdoorLight: () => this.light,
             graphics: deps.graphics,
             limits: deps.limits,
-            particleSheet: deps.particleSheet,
             reducedMotion: deps.reducedMotion,
             onFrameError: deps.onFrameError,
             onContextLost: deps.onContextLost,

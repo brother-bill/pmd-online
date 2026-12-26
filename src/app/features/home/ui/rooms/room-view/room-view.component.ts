@@ -14,7 +14,6 @@ import {
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle-loader.service';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -241,7 +240,6 @@ export class RoomViewComponent {
     private readonly assets = inject(AssetService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly holds = inject(HeldInputService);
-    private readonly particles = inject(ParticleLoaderService);
     private readonly ui = inject(UiSettingsService);
     protected readonly still = this.ui.reduceMotion();
     private readonly dialogs = inject(DialogService);
@@ -348,7 +346,6 @@ export class RoomViewComponent {
             },
             limits: this.graphics.limits(),
             reducedMotion: this.ui.reduceMotion(),
-            particleSheet: key => this.particles.sheet(key),
             onFrameError: error => this.fail(error),
             onContextLost: () => this.status.set({ kind: 'lost' }),
             onHint: action => this.hint.set(action),

@@ -23652,13 +23652,8 @@
             "info": "Cada habitación amueblada de la tienda de Sudowoodo es un conjunto. Pon suficientes piezas distintas de uno en la misma habitación de tu casa para completarlo.",
             "none": "Aún no has empezado ningún conjunto. Junta algunas piezas de la misma habitación de la tienda.",
             "progress": "{{placed}} de {{needed}}",
-            "does": {
-                "sleep": "Completo: tu equipo duerme aquí",
-                "petals": "Completo: aquí flotan pétalos",
-                "fireflies": "Completo: aquí flotan luciérnagas",
-                "sparkles": "Completo: aquí flotan destellos",
-                "music": "Completo: aquí flotan notas musicales"
-            }
+            "sleep": "Completo: tu equipo duerme aquí",
+            "finished": "Completo"
         },
         "split": {
             "grip": "Cambiar el tamaño de la lista"
