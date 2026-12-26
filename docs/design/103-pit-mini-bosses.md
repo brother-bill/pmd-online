@@ -127,7 +127,8 @@ floor 60 in Purity Forest on an upright phone, all four with the shout up
   any boss can register, two ordinary ones a day. This design counts a mini boss
   as an ordinary boss, so it uses up those two. The limit itself belongs to the
   boss rule, and this document adds no other. If that rule ends up counting
-  differently, only PB-5 (§9) changes.
+  differently, only PB-5 (§9) changes. One that joins asks the Guild Register
+  for its receipt as any boss does (doc 28 §3.1.16).
 
 ### §2.4 What it shouts
 

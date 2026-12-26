@@ -52,3 +52,15 @@ export function bossReceiptAsk(
     if (shiny ? !run.numberKey : boss.count > 1) return null;
     return { kind: 'boss', slot, shiny, floor, gender: null };
 }
+
+/**
+ * The same for a mini boss of the Pit (doc 103 §2.3), in either coat and by
+ * the name it joins under. Filed under the run's number, or not at all.
+ */
+export function pitMiniReceiptAsk(
+    run: Pick<RunGrantAsk, 'entryKind' | 'numberKey'>,
+    { species, shiny, floor }: Omit<JoiningBoss, 'slot'>,
+): ReceiptAsk | null {
+    if (run.entryKind !== 'pit' || !run.numberKey) return null;
+    return { kind: 'pit-mini', floor, species, shiny, gender: null };
+}
