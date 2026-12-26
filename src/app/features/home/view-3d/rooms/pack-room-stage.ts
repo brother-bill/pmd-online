@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsLimits, GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -165,6 +166,8 @@ const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.3
 const RISE = { step: 0.08, least: 0.16, speed: 1.4, high: 0.95 } as const;
 /** The corner view that shows both walls, as the pack's own pictures are taken. */
 const START = { az: Math.PI / 4, polar: 0.98 } as const;
+/** How far off whoever walks is seen from: as large as the camp's walk shows them, whose lens is narrower. */
+const WALK_DIST = (CAMP_3D.camera.startDistance * Math.tan(THREE.MathUtils.degToRad(CAMP_3D.view.cameraFovDeg) / 2)) / Math.tan(THREE.MathUtils.degToRad(HOME_3D.cameraFovDeg) / 2);
 /** Where the lens is, looking at a place of the floor from `dist` meters. */
 const eyeOf = ({ x, z }: FloorPoint, { az, polar }: ViewAngle, dist: number): THREE.Vector3 =>
     new THREE.Vector3(x + Math.sin(polar) * Math.sin(az) * dist, HOME_3D.pivotRise + Math.cos(polar) * dist, z + Math.sin(polar) * Math.cos(az) * dist);
@@ -503,7 +506,11 @@ class LivePackRoomStage implements PackRoomStage {
         this.editor.open(pieces);
         this.moveIn();
         this.standMover(yard ?? {}, around);
-        this.reset();
+        // The same rooms again keep the view: it is no arrival.
+        if (!stays) {
+            this.reset();
+            this.openView();
+        }
         await Promise.race([this.scene?.postReady(), pause(POST_WAIT)]);
         if (stale()) return { kind: 'stale' };
         this.scene?.start();
@@ -714,9 +721,20 @@ class LivePackRoomStage implements PackRoomStage {
         return standing.slice(1);
     }
 
-    setFollow(on: boolean): void {
+    setFollow(on: boolean, stay = false): void {
+        if (!stay || !this.set) {
+            this.follow = on;
+            this.reset();
+            this.openView();
+            return;
+        }
+        const at = this.about();
+        this.lookedAt = null;
         this.follow = on;
-        this.reset();
+        this.unpan();
+        const about = this.about();
+        this.panned.x = at.x - about.x;
+        this.panned.z = at.z - about.z;
     }
 
     setDecorating(on: boolean): void {
@@ -736,6 +754,14 @@ class LivePackRoomStage implements PackRoomStage {
         if (!this.set) return;
         this.set.ringed = null;
         if (this.lived) this.residents.move(this.set, at => at);
+        if (!on) this.freeLeader(this.set);
+    }
+
+    /** Furniture put down round whoever walks may leave them a corner no key gets out of: they start on the open floor. */
+    private freeLeader({ floor }: PackSet): void {
+        const { x, z } = this.leader;
+        const open = floor.nearest(x, z, [], 0, 1);
+        if (open && Math.hypot(open.x - x, open.z - z) > 0.1) this.leader = open;
     }
 
     setBrowsing(on: boolean): void {
@@ -1171,8 +1197,16 @@ class LivePackRoomStage implements PackRoomStage {
         // The nearest whole turn, so a camera that went round several times does not unwind.
         goal.az = az + Math.round((goal.az - az) / (Math.PI * 2)) * Math.PI * 2;
         goal.polar = shop ? SHOP_VIEW.polar : START.polar;
-        goal.dist = shop ? SHOP_VIEW.dist : this.follow ? 6.5 : this.fitDistance();
+        goal.dist = shop ? SHOP_VIEW.dist : this.follow ? WALK_DIST : this.fitDistance();
         this.risen = null;
+    }
+
+    /** Look from where the view belongs at once: it opens there, and does not fly in. */
+    private openView(): void {
+        this.orbit.snap();
+        const { x, z } = this.about();
+        this.target.x = this.origin.x + x;
+        this.target.z = this.origin.z + z;
     }
 
     /** Slide the view along the floor by a hand's travel, CSS px: what was under it stays under it. */

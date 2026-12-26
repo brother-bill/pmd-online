@@ -499,6 +499,8 @@ describe('the player\'s own home', () => {
         const dialog = fixture.componentInstance;
         await click('[data-stay="decorate"]');
         expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        // The view stays where it is, there and back.
+        expect(stage.setFollow).toHaveBeenLastCalledWith(false, true);
         expect(root.querySelector('app-room-switcher')).not.toBeNull();
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true });
         await settle();
@@ -507,6 +509,7 @@ describe('the player\'s own home', () => {
         await settle();
         expect(stage.decorate).toHaveBeenLastCalledWith('save');
         expect(stage.setDecorating).toHaveBeenLastCalledWith(false);
+        expect(stage.setFollow).toHaveBeenLastCalledWith(true, true);
         expect(root.querySelector('[data-testid="home-acts"]')).not.toBeNull();
         expect(close).not.toHaveBeenCalled();
         create.mock.calls[0][0].onDecor(DECOR_IDLE);

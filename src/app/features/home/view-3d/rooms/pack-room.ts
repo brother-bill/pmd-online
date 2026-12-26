@@ -250,8 +250,8 @@ export interface PackRoomStage extends SharedRoomStage {
     peopled(): boolean;
     /** The rooms of the home on show whose finished set lets the team sleep there. */
     setBedrooms(rooms: readonly number[]): void;
-    /** Keep the camera on the Pokémon, close, or on the whole room. */
-    setFollow(on: boolean): void;
+    /** Keep the camera on the Pokémon, close, or on the whole room. `stay` leaves it as it is until somebody walks or moves it. */
+    setFollow(on: boolean, stay?: boolean): void;
     turn(direction: -1 | 1): void;
     /** Use what the Pokémon stands at, or get up. */
     use(): void;

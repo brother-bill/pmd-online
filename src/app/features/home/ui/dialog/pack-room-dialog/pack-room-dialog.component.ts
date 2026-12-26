@@ -837,7 +837,7 @@ export class PackRoomDialogComponent {
         if (this.decorating() || !stage || !this.filled() || this.night) return;
         this.decorating.set(true);
         this.follow.set(false);
-        stage.setFollow(false);
+        stage.setFollow(false, true);
         stage.setDecorating(true);
         if (set) await this.enter(set);
         this.view()?.focusKeys();
@@ -864,7 +864,7 @@ export class PackRoomDialogComponent {
         this.decorating.set(false);
         this.follow.set(true);
         stage?.setDecorating(false);
-        stage?.setFollow(true);
+        stage?.setFollow(true, true);
         // From the yard or the template house, or with walls that were not kept: home as it is saved.
         if (this.selected().id !== BIG_HOME.id || this.plan() !== this.savedPlan()) await this.enter(this.rooms[0]);
         this.view()?.focusKeys();
