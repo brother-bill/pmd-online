@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { DatabaseService, type PmdProfile, type PmdRosterEntry, type PmdRunState } from '../app/core/services/database/database.service';
 import { fakeDatabaseService } from '../app/core/services/database/database.testing';
 import { ItemGrantService } from '../app/core/services/grant/item-grant.service';
+import { RosterIdentityService } from '../app/core/services/save/roster-identity.service';
 import { SaveService } from '../app/core/services/save/save.service';
 import { SyncService } from '../app/core/services/sync/sync.service';
 import { DUNGEON_REGISTRY, type DungeonDef } from '../app/shared/config/dungeon-registry';
@@ -112,6 +113,7 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
         ));
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             run, db: fake.service, saveService: save, dungeonTurnStore: store,
+            rosterIdentity: TestBed.inject(RosterIdentityService),
             pitResumeParty: parked?.pitParty ?? null,
             debugTools: { canUseDevTools: () => false, isOn: () => false },
             events: { on: () => undefined, once: () => undefined },
@@ -138,7 +140,7 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
             dungeonState: new DungeonStateManager(), entityGrid: new EntityGrid(),
         }) as unknown as {
             playerAdapter: DungeonEntity; leaderEntry: PmdRosterEntry; turnEngine: TurnEngine;
-            entityGrid: EntityGrid; dungeonState: DungeonStateManager;
+            entityGrid: EntityGrid; dungeonState: DungeonStateManager; allyRoster: Map<string, PmdRosterEntry>;
         };
         let leave: () => Promise<void> = async () => undefined;
         let end: () => Promise<void> = async () => undefined;
@@ -156,7 +158,7 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
         scene.leaderEntry = leader;
         scene.playerAdapter = {
             id: 'player', speciesName: leader.species, position: { x: 3, y: 4 }, direction: 'down', heldItem: leader.heldItem,
-            stats: createEntityStats(leader.species, leader.level), moves: [...leader.moves], isPlayer: true, isAlly: false, statuses: [],
+            stats: { ...createEntityStats(leader.species, leader.level), xp: leader.xp }, moves: [...leader.moves], isPlayer: true, isAlly: false, statuses: [],
         } as unknown as DungeonEntity;
         scene.entityGrid.add(scene.playerAdapter);
         for (const [i, ally] of allies.entries()) await call(scene, 'spawnAllyEntity', ally, { x: 3 + i, y: 5 });
@@ -164,9 +166,12 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
             store, scene.entityGrid, { getTileAt: () => ({ type: 2 }) } as never, scene.playerAdapter as never, scene.dungeonState,
         );
         call(scene, 'setupEventHandlers');
+        (DungeonScene as unknown as Record<string, Call>)['followRosterIds'](scene);
+        teardown.push(() => (scene as unknown as { rosterIds?: { unsubscribe(): void } }).rosterIds?.unsubscribe());
         const held = (): Hands => ({
-            [LEADER]: scene.playerAdapter.heldItem ?? null,
-            ...Object.fromEntries(scene.entityGrid.getAllAllies().map(ally => [ally.id, ally.heldItem ?? null])),
+            // By roster id: the register can name a member anew while its body stands
+            [scene.leaderEntry.id]: scene.playerAdapter.heldItem ?? null,
+            ...Object.fromEntries(scene.entityGrid.getAllAllies().map(ally => [scene.allyRoster.get(ally.id)?.id ?? ally.id, ally.heldItem ?? null])),
         });
         store.markFloorArrival(carriedItemCounts(
             store.inventory(), Object.entries(held()).map(([rosterId, heldItem]) => ({ rosterId, heldItem })),
@@ -215,6 +220,27 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
         held: () => now.held(),
         /** An ally faints: its body leaves the floor, and the run. */
         faint: (id: string) => now.scene.entityGrid.remove(now.scene.entityGrid.getAllAllies().find(ally => ally.id === id)!),
+        /** The register's receipt for a member lands: its id is `serverId` from now on. */
+        register: (id: string, serverId: string) => save.adoptRegisteredId(id, serverId, '2026-12-26T00:00:00.000Z'),
+        /** The body of a member (`player` for the leader) earns what a fight gives it. */
+        grow(bodyId: string, to: { level: number; xp: number; moves: string[] }) {
+            const body = bodyId === 'player' ? now.scene.playerAdapter : now.scene.entityGrid.getAllAllies().find(ally => ally.id === bodyId)!;
+            Object.assign(body.stats, { level: to.level, xp: to.xp });
+            body.moves = [...to.moves];
+        },
+        /** A checkpoint of the run in play: levels, XP and moves home, and the run saved. */
+        async bank() {
+            await call(now.scene, 'persistLeader');
+            await now.park();
+        },
+        /** The next floor's team, off what this one's carries (`captureCarryOver`, `spawnPartyAllies`). */
+        async nextFloor() {
+            call(now.scene, 'captureCarryOver');
+            Object.assign(now.scene, { freeTileNear: () => ({ x: 9, y: 9 - now.scene.allyRoster.size }) });
+            for (const ally of now.scene.entityGrid.getAllAllies()) now.scene.entityGrid.remove(ally);
+            await call(now.scene, 'spawnPartyAllies', false);
+        },
+        entry: (id: string) => row(id),
         /** One joins on this floor and stands with the team, in the third member's place. */
         async recruit(species: string) {
             await save.moveToStorage(PARTNER);

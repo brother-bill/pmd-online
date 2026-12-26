@@ -38,6 +38,7 @@ function scene(opts: { active: boolean; hosting: boolean; allies?: DungeonEntity
         playerAdapter: { stats: { hp: 30, maxHp: 30 }, moves: ['Tackle'] },
         entityGrid: { getAllAllies: () => opts.allies ?? [] },
         allyCarry,
+        allyRoster: new Map(),
     }) as DungeonScene;
     return { subject, hostReviveEscort, addLocalMessage, allyCarry };
 }

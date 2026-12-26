@@ -21,6 +21,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import { SceneLoadingService } from '../../../core/services/scene/scene-loading.service';
@@ -136,6 +137,7 @@ async function harness() {
     const scene = standIn({
         db,
         saveService: save,
+        rosterIdentity: new RosterIdentityService(),
         dungeonTurnStore: store,
         crashReports,
         run,
