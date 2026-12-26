@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
-import { CAMP_3D } from '../../config/camp-3d.config';
 import type { GraphicsLimits, GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
@@ -165,9 +164,18 @@ const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.3
 /** Behind a wall of the shop the view goes up, by these steps and no higher, radians, this fast a second; `high` is what must be seen of whoever walks, m. */
 const RISE = { step: 0.08, least: 0.16, speed: 1.4, high: 0.95 } as const;
 /** The corner view that shows both walls, as the pack's own pictures are taken. */
+/** Less open floor than this round whoever walks is a corner they are shut in, square meters. */
+const CORNER = 1.5;
+/** How long a panel may take to come beside the view, or go, ms. */
+const STEADY = 500;
 const START = { az: Math.PI / 4, polar: 0.98 } as const;
-/** How far off whoever walks is seen from: as large as the camp's walk shows them, whose lens is narrower. */
-const WALK_DIST = (CAMP_3D.camera.startDistance * Math.tan(THREE.MathUtils.degToRad(CAMP_3D.view.cameraFovDeg) / 2)) / Math.tan(THREE.MathUtils.degToRad(HOME_3D.cameraFovDeg) / 2);
+/**
+ * How far off whoever walks at home is seen from: as in the shop. A Pokémon is
+ * drawn larger indoors than at the camp, so from the camp's own distance it
+ * filled half the picture (owner 2026-12-26); from here it is about as large
+ * as it was outside, and the room round it is seen.
+ */
+const WALK_DIST = SHOP_VIEW.dist;
 /** Where the lens is, looking at a place of the floor from `dist` meters. */
 const eyeOf = ({ x, z }: FloorPoint, { az, polar }: ViewAngle, dist: number): THREE.Vector3 =>
     new THREE.Vector3(x + Math.sin(polar) * Math.sin(az) * dist, HOME_3D.pivotRise + Math.cos(polar) * dist, z + Math.sin(polar) * Math.cos(az) * dist);
@@ -728,6 +736,8 @@ class LivePackRoomStage implements PackRoomStage {
             this.openView();
             return;
         }
+        // The panel is about to take a part of the view, or give it back.
+        this.steady = performance.now() + STEADY;
         const at = this.about();
         this.lookedAt = null;
         this.follow = on;
@@ -757,11 +767,10 @@ class LivePackRoomStage implements PackRoomStage {
         if (!on) this.freeLeader(this.set);
     }
 
-    /** Furniture put down round whoever walks may leave them a corner no key gets out of: they start on the open floor. */
+    /** Furniture put down round whoever walks may leave them a corner no key gets out of: they start on the open floor then. */
     private freeLeader({ floor }: PackSet): void {
         const { x, z } = this.leader;
-        const open = floor.nearest(x, z, [], 0, 1);
-        if (open && Math.hypot(open.x - x, open.z - z) > 0.1) this.leader = open;
+        if (floor.space(x, z) < CORNER) this.leader = floor.nearest(x, z, [], 0, 1) ?? this.leader;
     }
 
     setBrowsing(on: boolean): void {
@@ -1197,7 +1206,7 @@ class LivePackRoomStage implements PackRoomStage {
         // The nearest whole turn, so a camera that went round several times does not unwind.
         goal.az = az + Math.round((goal.az - az) / (Math.PI * 2)) * Math.PI * 2;
         goal.polar = shop ? SHOP_VIEW.polar : START.polar;
-        goal.dist = shop ? SHOP_VIEW.dist : this.follow ? WALK_DIST : this.fitDistance();
+        goal.dist = shop ? SHOP_VIEW.dist : this.follow ? Math.min(WALK_DIST, this.fitDistance()) : this.fitDistance();
         this.risen = null;
     }
 
@@ -1253,7 +1262,27 @@ class LivePackRoomStage implements PackRoomStage {
         return { x: on.x + this.panned.x, z: on.z + this.panned.z };
     }
 
+    /** The picture's place on the page, and until when a change of it leaves everything as large and where it was. */
+    private edges: DOMRect | null = null;
+    private steady = 0;
+
+    /** Keep what is seen under the same spot of the page, as large, as the view is given other edges; `walk` then eases its middle back. */
+    private holdStill(): void {
+        const { edges, orbit } = this;
+        const now = this.edges = this.deps.canvas.getBoundingClientRect();
+        if (!edges?.height || !now.height || performance.now() > this.steady) return;
+        orbit.goal.dist *= now.height / edges.height;
+        orbit.snap();
+        const { az, polar, dist } = orbit.goal;
+        const perPx = (2 * dist * Math.tan(THREE.MathUtils.degToRad(HOME_3D.cameraFovDeg) / 2)) / now.height;
+        const right = (now.left + now.width / 2 - edges.left - edges.width / 2) * perPx;
+        const near = ((now.top + now.height / 2 - edges.top - edges.height / 2) * perPx) / Math.max(0.35, Math.cos(polar));
+        this.target.x += right * Math.cos(az) + near * Math.sin(az);
+        this.target.z += -right * Math.sin(az) + near * Math.cos(az);
+    }
+
     resize(width: number, height: number, dpr: number): void {
+        this.holdStill();
         this.size = { w: width, h: height, dpr };
         // A canvas given another size is wiped: it is drawn in the same frame, or a drag of the panel's edge flashes black.
         this.resized = this.scene !== null;
@@ -1262,6 +1291,7 @@ class LivePackRoomStage implements PackRoomStage {
         const share = tagShare(height / dpr, Number(getComputedStyle(document.documentElement).getPropertyValue('--ui-magnification')) || 1);
         this.tags.size(share);
         this.guests.size(share);
+        if (performance.now() < this.steady) this.scene?.drawNow();
     }
 
     dispose(): void {

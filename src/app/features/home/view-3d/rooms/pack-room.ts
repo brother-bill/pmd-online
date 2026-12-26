@@ -380,6 +380,15 @@ export class PackRoomFloor {
         return i >= 0 && this.parts[i] > 0;
     }
 
+    /** How much floor can be walked to from a point, square meters; 0 where nobody can stand. */
+    space(x: number, z: number): number {
+        const i = this.index(x, z);
+        const part = i < 0 ? 0 : this.parts[i];
+        let cells = 0;
+        if (part) for (const each of this.parts) if (each === part) cells++;
+        return cells * PackRoomFloor.CELL ** 2;
+    }
+
     /** The open point nearest to one, on `part` if given, that keeps `clear` off each of `others`; or null on a floor with none. */
     nearest(x: number, z: number, others: readonly FloorPoint[] = [], clear = 0, part = 0): FloorPoint | null {
         let best: FloorPoint | null = null;

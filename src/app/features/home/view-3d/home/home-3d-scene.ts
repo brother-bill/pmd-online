@@ -668,6 +668,11 @@ export class Home3dScene {
         this.stage.start();
     }
 
+    /** Draw at once at the size it now has (`ThreeStage.redraw`). */
+    drawNow(): void {
+        if (!this.disposed) this.stage.redraw();
+    }
+
     /** The post chain is here, or is not coming: a room first drawn without it has every shader linked twice, a second of a frozen picture. */
     postReady(): Promise<void> {
         this.applyPost();

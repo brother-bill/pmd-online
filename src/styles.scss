@@ -1039,6 +1039,8 @@ lib-info-tip {
     --lib-game-glyph-border: #8c97b8;
     flex: none;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    // The words' own hard shadow, on a light cap, was a second letter: two E's (owner 2026-12-26).
+    text-shadow: none;
     box-shadow: 0 0.15em 0 #6c7799;
 }
 

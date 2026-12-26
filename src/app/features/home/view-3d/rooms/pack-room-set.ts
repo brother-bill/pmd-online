@@ -29,7 +29,7 @@ import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion
 import type { HomeThing } from './pack-room-residents';
 
 /** The pack is built in real meters, where the game's Pokémon look like toys: twice their size (owner 2026-12-20). */
-const ACTOR_SCALE = 2;
+export const ACTOR_SCALE = 2;
 /** How thick the lines round a chosen wall are, meters. */
 const BAR = 0.03;
 /** How far a body keeps off furniture. Its picture sorts almost this much nearer the lens, so a chair's arm beside it never cuts it. */
