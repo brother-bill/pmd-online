@@ -235,6 +235,12 @@ export interface StoryBeatDef {
     dismissible?: boolean;
     /** One `story.*` line the town says while the beat waits (doc 35 §3.1). */
     nudgeKey?: string;
+    /**
+     * The Dungeon Gate's `story.*` line while this beat's `clock` holds it.
+     * It takes `{{time}}`, when the clock opens in the player's own time
+     * (`clockOpensAt`). Once it has opened, the Gate says `nudgeKey` instead.
+     */
+    heldNudgeKey?: string;
     /** One `story.*` line introducing the beat when it is pushed, not found. */
     summonsKey?: string;
     /**
