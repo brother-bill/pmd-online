@@ -10,6 +10,8 @@
 import { rescueShortcutLanding, rescueShortcutLength, rescueShortcuts, type Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { missionFloorFor } from '../../../../shared/config/dungeon-registry';
+import type { PmdRunShortcuts } from '../../../../core/services/database/database.service';
+import type { RunShortcuts } from '../../../multiplayer/lib/protocol';
 import { storyBeat } from '../../../story/lib/campaign-registry';
 import type { CapRunKind } from '../progression/first-clear-cap';
 
@@ -37,6 +39,19 @@ export function runMayHaveShortcuts(run: ShortcutRun): boolean {
         && !run.storyDescent
         && run.cleared
         && !run.hostFirstClear;
+}
+
+/** The two things about the player who set out that decide a run's shortcuts, in a party for everybody. */
+export interface ShortcutWord {
+    /** Rank tier (`RANK_TIERS`). */
+    rankTier: number;
+    /** The story beats due for them on this dungeon's floors (`StoryDirectorService.floorBeatsAt`). */
+    storyBeats: readonly string[];
+}
+
+/** What a run records of the shortcuts its party told of (`RunStartPayload.shortcuts`): no record before the first. */
+export function partyShortcutRecord({ skipped, landing }: Pick<RunShortcuts, 'skipped' | 'landing'>): PmdRunShortcuts | undefined {
+    return skipped > 0 ? { skipped, landing } : undefined;
 }
 
 /** One accepted job of the run, anybody's in the party. */
@@ -80,7 +95,7 @@ export function rescueUnderWay(jobs: readonly ShortcutJob[], floor: number, dung
 /**
  * The floors of `dungeonId` where one of these story beats plays: the beats
  * due for the player who set out (`StoryDirectorService.floorBeatsAt`, or
- * the starter's word in a party, `PartyStoryWord.floors`).
+ * the starter's word in a party, `ShortcutWord.storyBeats`).
  */
 export function storySceneFloors(dueBeats: readonly string[], dungeonId: string): number[] {
     return dueBeats.flatMap(id => {

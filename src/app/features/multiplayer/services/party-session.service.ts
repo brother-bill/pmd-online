@@ -628,12 +628,11 @@ export interface PeerPresence {
     /**
      * 1 = this build can take a shortcut with its party (doc 105 §7): it
      * asks the everybody-or-no question and lands on `PartyExit.landing`. A
-     * CAPABILITY, sent whatever we are doing. One member without it and
+     * CAPABILITY, sent whatever we are doing, with the shortcuts' switch off
+     * too: such a build answers no at once. One member without it and
      * nothing is offered (`supportsShortcuts`). 0 = it reads the messages,
-     * but its dungeon scene does not act on them yet: the change that makes
-     * the scene land there raises it to 1, and no earlier one may, because a
-     * page left open on such a build would go down one floor while the
-     * others jump. A number of its own because older builds test
+     * but its dungeon scene does not act on them: it would go down one floor
+     * while the others jump. A number of its own because older builds test
      * `partyVoteVersion` for exactly 1. Party-only.
      */
     scv?: number;
@@ -821,7 +820,7 @@ interface PresencePayload {
     ssv: number;
     /** 1 = this build speaks a Hiding floor's `hiding` phase (see PeerPresence.hsv). */
     hsv: number;
-    /** 1 = this build can take a shortcut with its party, 0 = not yet (see PeerPresence.scv). */
+    /** 1 = this build can take a shortcut with its party (see PeerPresence.scv). */
     scv: number;
     /** The Pit orders this build lays (see PeerPresence.pov). */
     pov: number;
@@ -1246,7 +1245,7 @@ export class PartySessionService {
         dsv: 1,
         ssv: 1,
         hsv: 1,
-        scv: 0,
+        scv: 1,
         pov: PIT_ORDER_VERSION,
         md: 0,
         mn: 0,

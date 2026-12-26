@@ -77,6 +77,12 @@ export class PartyVoteService {
         deadlineAt: null, voted: 0, expected: 0,
     });
     readonly progress = this._progress.asReadonly();
+    /**
+     * A peer has chosen in a vote this one has not opened. Every other vote is
+     * opened by a scene everybody plays; a question one player asks (doc 105
+     * §7) starts here. Told again with every resend until it is opened.
+     */
+    onQuestion?: (voteId: string, option: string, fromPeerId: string) => void;
 
     constructor() {
         this.session.onVoteMessage = (message, from) => this.receive(message, from);
@@ -250,6 +256,7 @@ export class PartyVoteService {
                 if (!previous) arrivals.push({ message, voter: from, now: Date.now() });
                 else if (previous.message.option === null) previous.message = message;
                 this.arrivals.set(id, arrivals);
+                if (message.option !== null) this.onQuestion?.(id, message.option, from);
             }
         }
     }

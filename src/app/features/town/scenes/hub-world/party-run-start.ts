@@ -16,7 +16,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -49,6 +49,12 @@ export interface PartyRunStartDeps {
      * keeps the number it was parked with.
      */
     runNumber?: Promise<void>;
+    /**
+     * This player's rank tier, which decides the run's shortcuts for the whole
+     * party (doc 105 §7), or null while they are switched off. Absent (a
+     * spec): the run start says nothing of them.
+     */
+    shortcutRank?: () => Promise<number | null>;
 }
 
 /**
@@ -128,6 +134,12 @@ export async function startPartyRun(
         await deps.run.setPartyStory?.({ beat, starter: true, floors });
         extras.storyBeat = beat ?? '';
         extras.storyFloors = floors;
+    }
+    // A resume has its floors skipped from the parked row already (`setResume`)
+    const rankTier = (await deps.shortcutRank?.()) ?? null;
+    if (rankTier !== null) {
+        deps.run.setShortcutWord?.({ rankTier, storyBeats: extras.storyFloors ?? [] });
+        Object.assign(extras, deps.run.shortcutsTold?.());
     }
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
 }

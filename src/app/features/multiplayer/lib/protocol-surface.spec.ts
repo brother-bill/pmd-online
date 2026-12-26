@@ -197,7 +197,7 @@ const TRADE_KINDS = [
  * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
  * (see `PeerPresence`). `md` is 0/1/2, and its presence is the capability. Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = [['fs', 0], ['fl', 0], ['fcs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 0], ['pov', 'PIT_ORDER_VERSION'], ['md', 0], ['mn', 0], ['ml', 0]] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['fl', 0], ['fcs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 1], ['pov', 'PIT_ORDER_VERSION'], ['md', 0], ['mn', 0], ['ml', 0]] as const;
 /** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
 const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv', 'hsv', 'scv', 'pov']);
 

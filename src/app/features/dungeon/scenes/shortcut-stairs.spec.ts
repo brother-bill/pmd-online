@@ -17,6 +17,7 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { TileInteractionHandler } from '../lib/turn-system/tile-interaction-handler';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { DungeonRunService } from '../services/dungeon-run.service';
+import { parseRunStart } from '../../multiplayer/lib/parse';
 import { parkedRunResume } from '../services/parked-resume';
 import { ShortcutDialogComponent, type ShortcutAnswer } from '../ui/dialog/shortcut-dialog/shortcut-dialog.component';
 import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
@@ -124,7 +125,8 @@ function visit(floor: number, over: { def?: typeof DEF; row?: PmdRunState; jobs?
             dungeonState: state,
             dungeonTurnStore: store,
             logger: { info: () => undefined },
-            session: { isActive: () => party.active, peersOnFloor: () => [] },
+            // A party here has a member on an older build: `shortcut-party.spec.ts` has the others
+            session: { isActive: () => party.active, peersOnFloor: () => [], supportsShortcuts: () => false },
             progress: { whenLoaded: async () => undefined, isCleared: () => over.cleared ?? true },
             saveService: { getProfile: async () => ({ rankPoints: over.rankPoints ?? DIAMOND }) },
             storyDirector: { floorBeatsAt: async () => over.dueBeats ?? [] },
@@ -374,7 +376,7 @@ describe('a shortcut at the stairs (doc 105)', () => {
             await plain(at);
         });
 
-        it('in a party', async () => {
+        it('in a party with an older build in it', async () => {
             const at = visit(STAIRS);
             at.party.active = true;
             await plain(at);
@@ -430,7 +432,27 @@ describe('a shortcut at the stairs (doc 105)', () => {
         });
     });
 
-    it('a party joined while the question stood is asked about the stairs instead', async () => {
+    it('a teammate who joins the run is told its jobs still open, and works out the same shortcut', async () => {
+        const whole = { difficulty: 5, reward: { money: 100, rp: 10 }, target: 'Caterpie' } as Partial<Mission>;
+        const gone = mission('player-rescue-done', 12, whole);
+        const at = visit(STAIRS, { jobs: [gone, mission('player-rescue-11', 50, whole)], dueBeats: ['act4.lost-and-found'] });
+        await at.call('settleShortcutWord');
+        (at.scene as unknown as { activeMissions: { doc: { status: string } }[] }).activeMissions[0].doc.status = 'completed';
+        await at.call('shareJobsForShortcuts');
+        const told = parseRunStart(JSON.parse(JSON.stringify(at.run.describeForParty(STAIRS))))!;
+        expect(told).toMatchObject({ shortcuts: { rankTier: 5, skipped: 0, landing: 0 }, storyFloors: ['act4.lost-and-found'] });
+        // Its story is only for the rule: with no beat named, nobody stages it
+        expect(told).not.toHaveProperty('storyBeat');
+        expect(told.missions?.map(({ id }) => id)).toEqual(['player-rescue-11']);
+
+        // The joiner's own rank is no Diamond's
+        const joiner = visit(STAIRS, { jobs: told.missions, rankPoints: 0 });
+        joiner.run.followShortcuts(told);
+        const { asked } = await joiner.stairs('stay');
+        expect(asked[0].offer).toEqual(OFFER);
+    });
+
+    it('an older build that joined while the question stood: the stairs are asked about instead', async () => {
         const at = visit(STAIRS);
         const { step, question } = await at.standing();
         at.party.active = true;

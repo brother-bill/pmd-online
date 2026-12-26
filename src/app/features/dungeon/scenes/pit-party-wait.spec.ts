@@ -96,6 +96,7 @@ describe('the party waits for an open move decision', () => {
             scene: { isActive: () => true },
             session,
             floorSync: client.sync,
+            partyVote: {},
             run: {
                 isActive: () => true, isPit: () => pit, runSeed: () => 7,
                 restockOpen: (floor: number) => self.restocked !== floor,

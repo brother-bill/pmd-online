@@ -9576,7 +9576,14 @@
                 "target": "The team you are looking for is on B{{target}}F.",
                 "take": "Shortcut to B{{floor}}F",
                 "stairs": "Take the stairs",
-                "stay": "Stay here"
+                "stay": "Stay here",
+                "party": {
+                    "title": "Take the shortcut?",
+                    "body": "{{name}} found a tunnel to B{{floor}}F. It skips {{count}} floors, and you will miss everything on them. You go only if everybody says yes.",
+                    "note": "{{seconds}} seconds to answer. No answer means no.",
+                    "yes": "Yes",
+                    "no": "No, take the stairs"
+                }
             },
             "sealedStairs": {
                 "title": "A sealed staircase!",
@@ -21799,6 +21806,8 @@
                 "stairs-vote": "A teammate found the stairs! Gather up! Leaving in {{seconds}}s.",
                 "stairs-vote-mission": "Your mission on this floor isn't done yet. Finish it before the party moves on!",
                 "waiting-at-stairs": "You wait on the stairs for your party, safe from harm. ({{seconds}}s)",
+                "shortcut-asked": "You asked your team about the shortcut. ({{seconds}}s)",
+                "shortcut-refused": "Not everybody wants the shortcut. Your team takes the stairs.",
                 "turn-timed-out": "{{name}} took too long. Their turn was skipped.",
                 "turn-timed-out-self": "You took too long. Your turn was skipped.",
                 "woke-on-new-floor": "You came to on the new floor. 1 HP, tread carefully!",

@@ -16,6 +16,7 @@ import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-tak
 import { withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { parkedRunResume, type RunResume } from './parked-resume';
 import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
+import { partyShortcutRecord, type ShortcutWord } from '../lib/rescue-shortcut/rescue-shortcut';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -389,6 +390,14 @@ export class DungeonRunService implements RunInPlay {
     private _shortcuts: PmdRunShortcuts | null = null;
 
     /**
+     * What the run's shortcuts are worked out from beside its jobs
+     * (`ShortcutWord`): the same for every member, whoever is asked. Undefined
+     * until somebody says; null when the starter's build does not know
+     * shortcuts, and then the run has none.
+     */
+    private _shortcutWord: ShortcutWord | null | undefined;
+
+    /**
      * Beaten shinies the player has not answered yet (`openRecruitAsk`): a
      * park records them, so its resume asks again (`PmdRunState.recruitAsks`).
      */
@@ -630,6 +639,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._shortcuts = null;
+        this._shortcutWord = undefined;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -918,6 +928,11 @@ export class DungeonRunService implements RunInPlay {
         const story = this.partyStory() ?? (this.isStoryRun() ? this._partyStory : null);
         if (story) payload.storyBeat = story.beat ?? '';
         if (story?.floors) payload.storyFloors = [...story.floors];
+        // …and meets the same shortcuts, with as many floors skipped. A run set
+        // out on alone names its scenes here too, without a beat: they keep a
+        // shortcut above them (doc 105 §5), and nobody stages them.
+        Object.assign(payload, this.shortcutsTold());
+        if (payload.shortcuts && !payload.storyFloors) payload.storyFloors = [...this._shortcutWord!.storyBeats];
         // A solo descent a member joins late: the joiner caps the same way.
         const descent = this._descent();
         if (!story && descent) payload.storyBeat = descent.beat;
@@ -1280,6 +1295,35 @@ export class DungeonRunService implements RunInPlay {
         return this._shortcuts ? { shortcuts: { ...this._shortcuts } } : {};
     }
 
+    /** What the run's shortcuts are worked out from; undefined until somebody has said, null for a run that has none. */
+    shortcutWord(): ShortcutWord | null | undefined {
+        return this._shortcutWord;
+    }
+
+    /** This player set out: their rank and their story, for the whole run. */
+    setShortcutWord(word: ShortcutWord): void {
+        this._shortcutWord = word;
+    }
+
+    /**
+     * A followed run's shortcuts, as its starter or whoever answered told them
+     * (doc 105 §7): the floors skipped are the party's, also where our own
+     * parked copy knows fewer. Call it after `setResume`. Nothing told is a
+     * starter on an older build: no shortcuts, and our own count stands.
+     */
+    followShortcuts({ shortcuts, storyFloors }: Pick<RunStartPayload, 'shortcuts' | 'storyFloors'>): void {
+        this._shortcutWord = shortcuts ? { rankTier: shortcuts.rankTier, storyBeats: storyFloors ?? [] } : null;
+        if (shortcuts) this._shortcuts = partyShortcutRecord(shortcuts) ?? null;
+    }
+
+    /** The run start's and a rejoiner's word on the run's shortcuts: nothing for a run that can have none. */
+    shortcutsTold(): Pick<RunStartPayload, 'shortcuts'> {
+        if (!this._shortcutWord || this.capRunKind() !== 'expedition' || this._descent()) return {};
+        return {
+            shortcuts: { rankTier: this._shortcutWord.rankTier, skipped: this.floorsSkipped(), landing: this.shortcutLanding() ?? 0 },
+        };
+    }
+
     /**
      * A beaten shiny is about to ask to join: open until `closeRecruitAsk`,
      * whatever happens in between. `unasked`: no faint is about to raise the
@@ -1424,6 +1468,7 @@ export class DungeonRunService implements RunInPlay {
         this._coatsTaken = null;
         this._bossTakenFloor = null;
         this._shortcuts = null;
+        this._shortcutWord = undefined;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
