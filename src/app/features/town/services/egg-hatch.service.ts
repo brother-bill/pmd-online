@@ -12,7 +12,7 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { loadPmdDex } from '../../../shared/lib/pokemon-data';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
 import { hatchlingRosterOrigin } from '../../../shared/lib/roster/hatchling-origin';
-import { eggMovesFor } from '../../dungeon/lib/progression/move-learn';
+import { hatchEggMovesFor } from '../../dungeon/lib/progression/move-learn';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { eggSeed, hatchItem, hatchMoves, hatchRosterId, hatchShiny } from '../lib/eggs/egg-hatch';
 import { eggReady } from '../lib/eggs/egg-state';
@@ -128,7 +128,7 @@ export class EggHatchService {
         await loadPmdDex();
         const seed = eggSeed(egg.id);
         const levelOne = await getDefaultMoveset(egg.species, BALANCE.eggs.hatchLevel);
-        const { moves, eggMoves } = hatchMoves(levelOne, eggMovesFor(egg.species), seed);
+        const { moves, eggMoves } = hatchMoves(levelOne, hatchEggMovesFor(egg.species), seed);
         const itemId = hatchItem(egg, seed);
         const pokemon = await this.save.addToRoster(egg.species, BALANCE.eggs.hatchLevel, {
             id: minted?.id ?? hatchRosterId(egg),
@@ -138,8 +138,7 @@ export class EggHatchService {
             gender: egg.gender,
             // The roster, not the party (§4).
             toStorage: true,
-            // `egg` once the deployed api-time accepts it in a save, `unfiled`
-            // until then (`BALANCE.eggs.saveOriginEgg`).
+            // What Electivire's hatched price reads (`BALANCE.eggMoveHatchedCost`).
             origin: hatchlingRosterOrigin(),
             ...(minted ? { registeredAt: minted.createdAt } : {}),
         });

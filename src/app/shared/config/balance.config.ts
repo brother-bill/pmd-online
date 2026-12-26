@@ -9943,14 +9943,22 @@ export const BALANCE = {
      */
     relearnCost: 500,
     /**
-     * Egg moves at the same counter (doc 30 §1.5). EoS has none at all, so
-     * every number below is ours: the source is the mainline egg learnset of
-     * the Pokémon's BASE form, which is where the dex keeps them.
+     * Egg moves at the same counter (doc 30 §1.5): Explorers of Sky's list
+     * for the line's BASE form and the main series' together
+     * (`eggMovesFor`). EoS never teaches one, so every number below is ours.
      */
     eggMovesEnabled: true,
-    /** Price per egg move — dearer than a relearn: it is a move the line
-     *  cannot otherwise reach at any level. */
-    eggMoveCost: 2000,
+    /**
+     * Price per egg move, in Poké: far dearer than a relearn, because it is
+     * a move the line cannot otherwise reach at any level. Was 2,000 until
+     * the main series' egg moves came back; 15,000 since (owner, 2026-12-25).
+     */
+    eggMoveCost: 15000,
+    /**
+     * Price per egg move for a Pokémon this player hatched from an Egg
+     * (owner, 2026-12-25; who counts is `hatchedHere`).
+     */
+    eggMoveHatchedCost: 2000,
     /**
      * Rank tier that opens the egg-move page (doc 04's ladder: 3 = Silver).
      * The relearn page has no rank gate — it only gives back what the
@@ -9986,15 +9994,14 @@ export const BALANCE = {
         itemChance: 0.5,
         /**
          * Whether a hatchling is saved with roster origin `egg` (doc 91 §4),
-         * through `hatchlingRosterOrigin`. OFF until api-time is deployed
-         * with the pmd-contracts that accepts `egg` in the save's roster
-         * origin: the enum is closed, so an api-time older than that refuses
-         * the WHOLE blob on a push, and the player's cloud save stops. Off,
-         * a hatchling is saved `unfiled`, as it was before `egg` existed.
-         * Turn it on once that api-time is live; nothing migrates the
-         * hatchlings saved `unfiled` before then.
+         * through `hatchlingRosterOrigin`. ON since 2026-12-25, when the
+         * live api-time accepted `egg` in the save's roster origin. The enum
+         * is closed, so against an api-time older than that this must be off:
+         * it refuses the WHOLE blob on a push, and the player's cloud save
+         * stops. Nothing migrates the hatchlings saved `unfiled` before it
+         * was on (`hatchedHere` still knows some of them).
          */
-        saveOriginEgg: false as boolean,
+        saveOriginEgg: true as boolean,
     },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter
