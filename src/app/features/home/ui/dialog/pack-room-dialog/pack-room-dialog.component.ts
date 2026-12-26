@@ -516,14 +516,14 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             /* What there is to do at home, along the top of the picture. */
             .living { position: absolute; z-index: 3; top: var(--ui-space-3); left: var(--ui-space-3); right: var(--ui-space-3); display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
             .living button { pointer-events: auto; }
-            .living button[variant='secondary'] { background-color: rgb(8 14 34 / 0.88); }
+            .living button[variant='secondary'] { background-color: var(--pmd-place-panel); }
             /* Just over what is said at the picture's foot, where the eye is on whoever lies down. */
             .bed { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--ui-target-min) * 2 + 16px); display: flex; justify-content: center; pointer-events: none; }
             .bed button { pointer-events: auto; }
             /* What is chosen, over the picture: at the side its piece is not, clear of the row under it and of what is said there. */
             .chosen { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 8px + var(--ui-space-3)); width: min(46%, 172px); --piece-card-wrap: wrap; --piece-card-does: 1 1 100%; }
             .chosen.left { right: auto; left: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 34px + var(--ui-space-3)); }
-            .chosen, .hold app-piece-card { border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); }
+            .chosen, .hold app-piece-card { border-radius: var(--ui-radius-md); background: var(--pmd-place-card); }
             .changed { color: var(--pmd-gold); }
             .head { display: flex; align-items: center; gap: var(--ui-space-2); min-width: 0; --room-icon-size: var(--ui-icon-md); --hud-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             .head .title { flex: 1 1 0; min-width: 0; margin: 0; }
@@ -537,12 +537,12 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .camera { width: max-content; margin-bottom: var(--ui-space-2); }
             .panel.home { padding: var(--ui-space-3); background: var(--pmd-dialog-frame-pin-bg, rgb(36 50 92)); }
             .panel { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; min-height: 0; }
-            .idea { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ui-space-2); max-width: 90%; box-sizing: border-box; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); z-index: 2; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.3; }
+            .idea { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ui-space-2); max-width: 90%; box-sizing: border-box; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-md); background: var(--pmd-place-card); z-index: 2; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .tab { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); }
             .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
-            .chip { margin: 0; padding: 2px 8px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
+            .chip { margin: 0; padding: 2px 8px; border-radius: var(--ui-radius-sm); background: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .float { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-            .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
+            .acts { box-sizing: border-box; padding: 3px; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); }
             /* Four buttons and the arrows; the rest scroll. */
             .few { width: calc(4 * (var(--ui-icon-md) + 10px) + 3 * 3px + 2 * 14px + 12px); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-scroll-strip-arrow-gap: 2px; }
             .beds { display: flex; gap: 3px; }

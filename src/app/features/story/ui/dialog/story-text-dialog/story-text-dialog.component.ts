@@ -759,7 +759,7 @@ export type StoryTextResult = Record<string, string>;
                 z-index: 1;
                 align-self: stretch;
                 align-items: flex-end;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
             }
 
             /* Compact (a phone): one line, the face docked on the LEFT from
@@ -831,7 +831,7 @@ export type StoryTextResult = Record<string, string>;
                 box-sizing: border-box;
                 border: 3px solid #f8f8f8;
                 border-radius: 6px;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
                 overflow: hidden;
             }
 
@@ -875,7 +875,7 @@ export type StoryTextResult = Record<string, string>;
                 align-items: flex-start;
                 gap: 2px;
                 margin-bottom: 6px;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
             }
 
             .chorus-row {
@@ -891,7 +891,7 @@ export type StoryTextResult = Record<string, string>;
 
             .speaker-name {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
                 border: 2px solid #f8f8f8;
                 border-radius: 4px;
                 padding: 1px 6px;

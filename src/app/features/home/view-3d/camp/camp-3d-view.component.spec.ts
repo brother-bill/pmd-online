@@ -330,12 +330,14 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip, Recenter with its words: no fold toggle, no pinch hint, and Decorate stays the dock\'s', async () => {
+        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, and Decorate stays the dock\'s', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
             expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
-            expect(rig.el.querySelector('.stage-tools button[data-command="recentre"] .label')?.textContent).toBe('story.home.view3d.recentre');
+            expect(rig.el.querySelector('.stage-tools button[data-command="recentre"]')?.getAttribute('aria-label')).toBe('story.home.view3d.recentre');
+            expect(rig.el.querySelectorAll('.stage-tools app-hud-icon')).toHaveLength(5);
+            expect(rig.el.querySelector('.stage-tools lib-icon')).toBeNull();
             expect(rig.el.querySelector('app-view-3d-camera-tools')!.classList).not.toContain('touch-panel');
             expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(false);
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();

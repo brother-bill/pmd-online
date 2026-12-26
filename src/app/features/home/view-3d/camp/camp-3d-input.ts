@@ -1,4 +1,5 @@
 import type { LibIconName } from '@singularity/ngx-ui';
+import type { HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
 import {
@@ -40,6 +41,8 @@ const COMMAND_BY_ACTION = new Map<InputAction, Camp3dCameraCommand>(
 export interface Camp3dCameraButton {
     readonly command: Camp3dCameraCommand;
     readonly icon: LibIconName;
+    /** The same in the home's and the shop's row of buttons. */
+    readonly drawn: HudIconName;
     readonly key: string;
 }
 
@@ -56,11 +59,11 @@ export interface Camp3dCameraButton {
  * Pond) are this one list, so the two cannot drift.
  */
 export const CAMP_3D_CAMERA_BUTTONS: readonly Camp3dCameraButton[] = [
-    { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
-    { command: 'turnRight', icon: 'rotate_right', key: 'story.home.view3d.camp.turn-right' },
-    { command: 'zoomIn', icon: 'zoom_in', key: 'story.home.view3d.camera.zoom-in' },
-    { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
-    { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
+    { command: 'turnLeft', icon: 'rotate_left', drawn: 'camera-left', key: 'story.home.view3d.camp.turn-left' },
+    { command: 'turnRight', icon: 'rotate_right', drawn: 'camera-right', key: 'story.home.view3d.camp.turn-right' },
+    { command: 'zoomIn', icon: 'zoom_in', drawn: 'zoom-in', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', icon: 'zoom_out', drawn: 'zoom-out', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'recentre', icon: 'recenter', drawn: 'whole', key: 'story.home.view3d.recentre' },
 ];
 
 /** Zoom in and out: the phone row's one segmented control (`View3dCameraTool.group`). */
@@ -99,6 +102,7 @@ export function camp3dCameraTools(options: {
         return {
             command: button.command,
             icon: button.icon,
+            drawn: button.drawn,
             name: options.name(button.key),
             shortcut: key ? ariaKeyShortcut(key) : null,
             labelled: button.command === 'recentre' && !options.iconOnly,

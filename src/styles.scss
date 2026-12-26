@@ -225,6 +225,14 @@
     --pmd-panel-surface: linear-gradient(175deg, var(--pmd-panel-top) 0%, var(--pmd-panel-bg) 70%);
     --pmd-panel-frame: rgba(140, 176, 255, 0.45);
     --pmd-panel-header-bg: rgba(255, 255, 255, 0.08);
+    // THE near-black over a place: the home and the shop, and the camp around
+    // them (owner 2026-12-26: "the UI/hud outdoors needs to match the indoor
+    // design"). `-panel` lies over the 3D picture, `-card` is what is
+    // read. Each holds white and
+    // gold to AA over a white floor (ui-colours.config.spec.ts).
+    --pmd-place-panel: rgb(8 14 34 / 0.88);
+    --pmd-place-card: rgb(8 14 34 / 0.94);
+    --pmd-place-frame: rgb(255 255 255 / 0.22);
     --pmd-panel-header-text: var(--pmd-gold);
     --pmd-panel-text: #ffffff;
     // The 2px frame the main menu, the rhythm game and the notices wear: its
@@ -724,7 +732,6 @@ app-colosseum-placement {
 // buttons did not match the game). Lengths are em off the wearer's own
 // font size, so it reads in screen space and inside a full view's zoom.
 .pmd-hud-panel {
-    background: #0b1633;
     background: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
     border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     border-radius: 0.45em;
@@ -804,6 +811,34 @@ app-chat-widget {
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
     --lib-game-btn-color: #fff;
+}
+
+// The camp (`data-pmd-place`, set by its walk host): the same parts in the
+// near-black of the home and the shop. THE LINE: what stands on the camp's
+// picture, the chat and the story box over it. Town, dungeons, the pond and
+// the Colosseum keep the navy, and so do the windows opened from anywhere
+// (bag, map, settings), which are one window wherever they open.
+[data-pmd-place] :is(#game-container, app-chat-widget, app-story-text-dialog) {
+    --pmd-panel-bg: #0a1024;
+    --pmd-panel-top: #0a1024;
+    --pmd-panel-surface: var(--pmd-place-card);
+    --pmd-panel-frame: var(--pmd-place-frame);
+    --dhud-panel-bg: var(--pmd-place-panel);
+    --dhud-panel-top: var(--pmd-place-panel);
+    --dhud-frame-soft: var(--pmd-place-frame);
+    --pmd-story-box: var(--pmd-place-card);
+}
+
+[data-pmd-place] app-story-text-dialog .story-box {
+    --pmd-dialog-frame-bg: var(--pmd-place-card);
+}
+
+[data-pmd-place] :is(#game-container :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle, app-hud-dock), app-chat-widget) {
+    --lib-game-btn-bg: #12182c;
+    --lib-game-btn-bg-hover: #262f49;
+    --lib-game-btn-bg-active: #323d5c;
+    --lib-game-btn-bg-selected: #59513f;
+    --lib-game-btn-bg-selected-hover: #766846;
 }
 
 // The dock's button GEOMETRY, for every docked button (owner 2026-12-10:

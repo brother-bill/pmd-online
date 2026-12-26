@@ -68,9 +68,9 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
         `
             :host { position: absolute; inset: var(--ui-space-3); display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); pointer-events: none; z-index: 3; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; --lib-game-btn-padding: 2px 4px; --lib-game-btn-min-height: var(--ui-target-min); --hud-icon-size: var(--ui-icon-sm); }
             button { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
-            .bar { display: flex; gap: 3px; padding: 3px; max-width: calc(100% - 60px); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
+            .bar { display: flex; gap: 3px; padding: 3px; max-width: calc(100% - 60px); border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
             .bar img { width: 30px; height: 21px; object-fit: cover; border-radius: 2px; }
-            .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.96); pointer-events: auto; }
+            .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: var(--pmd-place-card); pointer-events: auto; }
             .search { display: flex; }
             .note { margin: 0; }
             .kinds { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ui-space-3); }
