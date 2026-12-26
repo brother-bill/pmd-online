@@ -38,6 +38,12 @@ export interface HudDockView {
     readonly compact: Signal<boolean>;
     /** Give focus back to the view: the canvas the chat normally hands it to is underneath. */
     readonly focusBack: () => void;
+    /**
+     * May the emote wheel open over the view now? A view that leaves it out
+     * never has the wheel over it, as no dialog does. The wheel closes, and
+     * sends nothing, when this turns false while it is up.
+     */
+    readonly emotes?: Signal<boolean>;
 }
 
 /**

@@ -2221,7 +2221,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-wheel', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
@@ -2257,6 +2257,12 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
         expect(z('screen-notice')).toBeGreaterThan(z('dock'));
         expect(z('screen-notice')).toBeGreaterThan(z('touch-deck'));
         expect(z('screen-notice')).toBeLessThan(z('connection'));
+    });
+
+    it('puts the emote wheel over the pond it can open on, and back on its own rung over a map (doc 108 §4)', () => {
+        const wheel = read('src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts');
+        expect(wheel).toMatch(/\.wheel-backdrop \{[^}]*z-index:\s*var\(--pmd-z-wheel\);/);
+        expect(wheel).toMatch(/\.wheel-backdrop\.over-view \{\s*z-index:\s*var\(--pmd-z-view-wheel\);/);
     });
 
     it('puts the performance overlay over the full views whose numbers it shows, under the notices and every dialog (owner 2026-12-21)', () => {
