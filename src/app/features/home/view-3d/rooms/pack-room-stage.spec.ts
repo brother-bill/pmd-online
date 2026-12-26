@@ -109,7 +109,8 @@ describe('choosing several pieces in the view', () => {
             all: [] as string[], choosing: false, holding: false, grouped: false, arranged: [], pointedAt: null as string | null,
             at: vi.fn(() => 'chair'), isOnChosen: vi.fn(() => false), toggle: vi.fn(), addAll: vi.fn(), setSeveral: vi.fn(), choose: vi.fn(), press: vi.fn(), next: vi.fn(), cancel: vi.fn(), take: vi.fn(),
         };
-        Object.assign(stage, { editor, aim: () => true, middlesOnScreen: () => [{ id: 'chair', x: 50, y: 50 }, { id: 'lamp', x: 300, y: 50 }] });
+        const plain = vi.fn();
+        Object.assign(stage, { editor, pressOn: plain, aim: () => true, middlesOnScreen: () => [{ id: 'chair', x: 50, y: 50 }, { id: 'lamp', x: 300, y: 50 }] });
         inside.decorating = true;
         vi.spyOn(deps.canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 200));
         const send = (type: string, x: number, y: number, more: PointerEventInit = {}): void => {
@@ -117,20 +118,21 @@ describe('choosing several pieces in the view', () => {
         };
         const key = (init: KeyboardEventInit): boolean => (stage as unknown as { decorKey(event: KeyboardEvent): boolean }).decorKey(new KeyboardEvent('keydown', init));
         const orbit = (stage as unknown as { orbit: { dragging: boolean; readonly goal: OrbitPose } }).orbit;
-        return { stage, editor, send, key, onBox, onPutAway, orbit };
+        return { stage, editor, send, key, plain, onBox, onPutAway, orbit };
     }
 
     it('adds a piece with Ctrl or Cmd and a click, and a plain click stays a plain click', () => {
-        const { editor, send } = decorating();
+        const { editor, send, plain } = decorating();
         for (const held of [{ ctrlKey: true }, { metaKey: true }]) {
             send('pointerdown', 50, 50, held);
             send('pointerup', 51, 50, held);
         }
         expect(editor.toggle).toHaveBeenCalledTimes(2);
         expect(editor.toggle).toHaveBeenCalledWith('chair');
-        expect(editor.press).not.toHaveBeenCalled();
+        expect(plain).not.toHaveBeenCalled();
         send('pointerdown', 50, 50);
         send('pointerup', 50, 50);
+        expect(plain).toHaveBeenCalledOnce();
         expect(editor.toggle).toHaveBeenCalledTimes(2);
     });
 
