@@ -69,8 +69,8 @@ import { RoomIconComponent } from '../room-icon/room-icon.component';
             .does { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; --room-icon-size: 13px; --lib-game-btn-padding: 3px 7px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-btn-gap: 4px; --lib-game-btn-display: inline-flex; }
             .pair { display: inline-flex; align-items: center; gap: 2px; }
             /* Track alone, or held upright: one line, as the list under it needs the height. */
-            .card:not(:has(.does > :not(.pair))) { flex-wrap: nowrap; }
-            .card:not(:has(.does > :not(.pair))) .does { flex: 0 1 auto; }
+            .card:not(:has(.does > :not(.pair))) { flex-wrap: var(--piece-card-wrap, nowrap); }
+            .card:not(:has(.does > :not(.pair))) .does { flex: var(--piece-card-does, 0 1 auto); }
             @media (max-aspect-ratio: 1/1) { .card { flex-wrap: nowrap; } .does { flex: 0 1 auto; } }
         `,
     ],

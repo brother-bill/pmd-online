@@ -132,12 +132,12 @@ const PAD_BACK = 1;
             }
             <div class="bar-room" #barRoom></div>
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
-            <div class="corner" [class.high]="bare()">
+            <div class="corner" [class.high]="bare()" [class.over]="framed() === 'over'">
                 <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
                 <p class="hint" [class.sr-only]="quiet() && hint() !== 'blocked'" [class.no]="bare() && hint() === 'blocked'" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
-        <div class="foot" [class.bare]="bare()" [class.framed]="framed()">
+        <div class="foot" [class.bare]="bare()" [class.framed]="framed()" [class.over]="framed() === 'over'">
             <button
                 #keys
                 type="button"
@@ -180,12 +180,17 @@ const PAD_BACK = 1;
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
             /* Clear of what stands along the bottom edge. */
             .corner.high { bottom: auto; top: var(--ui-space-3); }
+            @media (max-aspect-ratio: 1/1) { .corner.over { bottom: calc(max(var(--ui-target-min), 25px) + 6px + 2 * var(--ui-space-2)); } }
             .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
             /* Its button takes no space: it is the picture's own frame, which shows its ring when it has the focus. */
             .foot.bare { position: absolute; inset: 0; padding: 0; background: none; pointer-events: none; }
             .bare .keys { flex: 1 1 auto; max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; }
-            /* The same with the camera's buttons under it. */
+            /* The same with the camera's buttons under it, or over its corner. */
+            .foot.over { position: absolute; inset: 0; align-items: flex-end; justify-content: flex-end; background: none; pointer-events: none; }
             .framed .keys { position: absolute; inset: 0 0 calc(max(var(--ui-target-min), 25px) + 8px); max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
+            .over .keys { inset: 0; }
+            /* As wide as its buttons and no wider: a press beside them is on the room. */
+            .over .tools { flex: 0 1 calc(6 * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
             .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
             .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
@@ -201,8 +206,8 @@ export class RoomViewComponent {
     readonly keysText = input.required<string>();
     /** On a phone the picture has nothing under it or in its way: whoever shows it has the camera's buttons elsewhere. */
     readonly bare = input(false);
-    /** The button that takes the keys is the picture's own frame, not one more button in the row under it. */
-    readonly framed = input(false);
+    /** The button that takes the keys is the picture's own frame, not one more button; the camera's are then under the picture or over its corner. */
+    readonly framed = input<'under' | 'over' | null>(null);
     /** Who knows what a press does is told only that a piece does not fit. */
     readonly quiet = input(false);
     readonly kept = input.required<PackRoomStageDeps['kept']>();
@@ -229,6 +234,8 @@ export class RoomViewComponent {
     protected readonly anchored = signal(false);
     /** The side of the picture with room for a card: the one the chosen piece is not on. */
     readonly beside = signal<'left' | 'right'>('right');
+    /** What tells about the chosen piece, in the picture's corner on that side. */
+    readonly card = input<HTMLElement | null>(null);
     private readonly device = inject(InputDeviceService);
     protected readonly hintText = computed(() => this.hintFor(button => this.device.padGlyph(button)));
     /** The hint as a screen reader should say it: a pad's buttons by name. */
@@ -410,8 +417,8 @@ export class RoomViewComponent {
         this.anchored.set(anchor !== null);
         if (!anchor) return;
         // Past the middle by some, or a piece slid along it would send the card to and fro.
-        if (anchor.x > 0.58) this.beside.set('left');
-        else if (anchor.x < 0.42) this.beside.set('right');
+        if (anchor.x > 0.53) this.beside.set('left');
+        else if (anchor.x < 0.47) this.beside.set('right');
         const place = (): void => {
             const host = this.stageHost().nativeElement;
             const float = this.float().nativeElement;
@@ -424,7 +431,13 @@ export class RoomViewComponent {
             // The light and view buttons keep the bottom: under the piece only when that ends over
             // them. With no room either way it lies over the piece's own top, below the bar.
             const y = above >= clear || under + tall > h - clear ? Math.max(clear, above) : under;
-            float.style.transform = `translate(${Math.round(within(anchor.x * w - wide / 2, w - wide))}px, ${Math.round(within(y, h - tall))}px)`;
+            const top = within(y, h - tall);
+            const left = within(anchor.x * w - wide / 2, w - wide);
+            // Its details have a corner: their buttons move over rather than under them.
+            const card = this.card();
+            const meets = card && top + tall > h - card.offsetHeight - clear;
+            const beside = !meets ? left : this.beside() === 'right' ? Math.min(left, w - card.offsetWidth - wide - 2 * EDGE) : Math.max(left, card.offsetWidth + 2 * EDGE);
+            float.style.transform = `translate(${Math.round(within(beside, w - wide))}px, ${Math.round(top)}px)`;
         };
         place();
         // Hidden until now, it had no size to be placed by.

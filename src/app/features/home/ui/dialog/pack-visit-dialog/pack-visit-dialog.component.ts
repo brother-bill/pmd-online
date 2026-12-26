@@ -35,7 +35,7 @@ export interface PackVisit {
     template: `
         <app-pmd-dialog-frame [label]="title()" size="place" scroll="none">
             <div class="whole">
-            <app-room-view [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" />
+            <app-room-view framed="over" [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" />
             <div class="ways"><button type="button" libGameBtn variant="secondary" data-testid="visit-out" aria-keyshortcuts="Escape" (click)="goOut()"><app-room-icon name="out" />{{ t('packRooms.stay.out') }}</button></div>
             <app-room-cover [open]="ready()" [text]="t('packRooms.status.loading', { name: title() })" />
             </div>

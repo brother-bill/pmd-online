@@ -473,6 +473,27 @@ describe('Camp3dWalkService (ticket #3303)', () => {
             park.wake();
         });
 
+        it('rests while the player is indoors, and is back once the view has drawn, or after a limit', async () => {
+            const { walk, flush } = setup();
+            walk.attachSource(source());
+            flush();
+            const wake = walk.rest();
+            expect(walk.resting()).toBe(true);
+            const back = vi.fn();
+            void wake(1000).then(back);
+            expect(walk.resting()).toBe(false);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(back).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(2 * TWO_FRAMES_MS);
+            expect(back).toHaveBeenCalledOnce();
+            // A page that draws no frame does not stay black.
+            vi.stubGlobal('requestAnimationFrame', () => 0);
+            void walk.rest()(1000).then(back);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(back).toHaveBeenCalledTimes(2);
+            vi.unstubAllGlobals();
+        });
+
         it("waits for what the first frame requires past the limit: the house's model, however long it takes", async () => {
             const { walk, flush } = setup();
             walk.attachSource(source());

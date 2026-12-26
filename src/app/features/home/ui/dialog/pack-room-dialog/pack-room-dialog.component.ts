@@ -224,7 +224,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                         <app-room-view
                             [name]="label(selected())"
                             [keysLabel]="t(moving().which ? 'packRooms.yard.move.down' : decor().chosen ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
-                            [framed]="decorating() && !compact()"
+                            [framed]="decorating() ? (compact() ? null : 'under') : stay ? 'over' : null"
+                            [card]="card()?.nativeElement ?? null"
                             [keysText]="t(moving().which ? 'packRooms.yard.move.keys' : decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
                             [kept]="kept"
                             [bare]="compact() && decorating()"
@@ -292,7 +293,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             </div>
                         }
                         @if (decor().chosen && !compact()) {
-                            <app-piece-card class="chosen" [class.left]="view()?.beside() === 'left'" [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" />
+                            <app-piece-card #card class="chosen" [class.left]="view()?.beside() === 'left'" [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" />
                         }
                         @if (decor().chosen && compact()) {
                             <div class="hold" data-testid="pack-room-hold">
@@ -318,7 +319,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                         }
                     </div>
 
-                        <div splitPanel class="panel">
+                        <div splitPanel class="panel" [class.home]="!!stay">
                             @if (stay && !compact()) {
                                 <button type="button" libGameBtn class="finish" data-testid="home-finish" (click)="finish()"><app-room-icon name="done" />{{ t('packRooms.stay.finish') }}</button>
                             }
@@ -486,7 +487,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .bed { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--ui-target-min) * 2 + 16px); display: flex; justify-content: center; pointer-events: none; }
             .bed button { pointer-events: auto; }
             /* What is chosen, over the picture: at the side its piece is not, clear of the row under it and of what is said there. */
-            .chosen { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 8px + var(--ui-space-3)); width: min(46%, 250px); }
+            .chosen { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 8px + var(--ui-space-3)); width: min(46%, 160px); --piece-card-wrap: wrap; --piece-card-does: 1 1 100%; }
             .chosen.left { right: auto; left: var(--ui-space-3); bottom: calc(max(var(--ui-target-min), 25px) + 34px + var(--ui-space-3)); }
             .chosen, .hold app-piece-card { border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); }
             .changed { color: var(--pmd-gold); }
@@ -500,6 +501,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .hold app-piece-card { box-sizing: border-box; width: min(100% - 2 * var(--ui-space-2), 360px); padding-inline: 8px; pointer-events: auto; }
             .hold .acts, .camera { display: flex; gap: 3px; }
             .camera { width: max-content; margin-bottom: var(--ui-space-2); }
+            .panel.home { padding: var(--ui-space-3); background: var(--pmd-dialog-frame-pin-bg, rgb(36 50 92)); }
             .panel { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; min-height: 0; }
             .idea { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); display: flex; width: max-content; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--ui-space-2); max-width: 90%; box-sizing: border-box; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.94); z-index: 2; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .tab { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); }
@@ -716,6 +718,7 @@ export class PackRoomDialogComponent {
     });
 
     protected readonly view = viewChild(RoomViewComponent);
+    protected readonly card = viewChild<string, ElementRef<HTMLElement>>('card', { read: ElementRef });
     private readonly loadLooks = inject(HOME_LOOKS_LOADER);
     private asking: Promise<boolean> | null = null;
     /** The player's home comes up out of black, all of it at once, as soon as its walls stand or it is known that they will not. */

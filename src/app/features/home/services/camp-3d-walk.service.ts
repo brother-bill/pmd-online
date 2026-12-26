@@ -120,7 +120,6 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly _resting = signal(false);
     /** The player is indoors: the mounted view draws nothing, and gives up what it can have again at once (`Camp3dScene.rest`). */
     readonly resting = this._resting.asReadonly();
-    private rousedWaiter: (() => void) | null = null;
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -179,7 +178,6 @@ export class Camp3dWalkService extends FullViewHost {
 
     override close(): Promise<void> {
         this.deadline.disarm();
-        this.roused();
         return super.close();
     }
 
@@ -231,19 +229,10 @@ export class Camp3dWalkService extends FullViewHost {
             if (!untracked(this._resting)) return;
             this._resting.set(false);
             if (!untracked(this.isOpen)) return;
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            await new Promise<void>(done => {
-                this.rousedWaiter = done;
-                timer = setTimeout(done, maxMs);
-            });
-            clearTimeout(timer);
+            // The view takes it up at the first of these frames, and has drawn by the last.
+            const drawn = (async () => { for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame); })();
+            await Promise.race([drawn, new Promise(done => setTimeout(done, maxMs))]);
         };
-    }
-
-    /** The view has drawn again after `rest`, or never will. */
-    roused(): void {
-        this.rousedWaiter?.();
-        this.rousedWaiter = null;
     }
 
     private shows(): boolean {

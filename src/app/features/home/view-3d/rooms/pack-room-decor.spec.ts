@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carry, familyOf, freshId, isShell, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
+import { carry, familyOf, freshId, isShell, nextIn, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
 
 const piece = (id: string, x: number, y: number, z: number, on: string | null = null): DecorPiece => ({ id, file: 1, name: `R1_${id}`, x, y, z, turn: 0, on });
 /** A cup on a tray on a table, and a chair by itself. */
@@ -68,5 +68,21 @@ describe('decorating: a kept arrangement', () => {
     it('reads back what was kept, and nothing that is not an arrangement', () => {
         expect(parseDecor(JSON.parse(JSON.stringify(ROOM)))).toEqual(ROOM);
         for (const bad of [null, {}, [null], [{ ...ROOM[0], x: 'left' }], [{ ...ROOM[0], on: 4 }], [ROOM[0], ROOM[0]]]) expect(parseDecor(bad)).toBeNull();
+    });
+});
+
+describe('furniture coming into a room that is already walked in', () => {
+    const size: Record<string, number> = { table: 5, tray: 1, cup: 0.1, chair: 2 };
+    const pack = (...here: string[]) => ({ has: (_file: number, name: string) => here.includes(name.slice(3)), bulk: ({ id }: DecorPiece) => size[id] });
+    const ids = (pieces: readonly DecorPiece[]) => pieces.map(({ id }) => id);
+
+    it('comes as its files land, the large pieces first, and nothing before what it stands on', () => {
+        expect(ids(nextIn(ROOM, new Set(), pack('chair', 'tray', 'cup'), false))).toEqual(['chair']);
+        expect(ids(nextIn(ROOM, new Set(), pack('chair', 'table', 'tray'), false))).toEqual(['table', 'chair']);
+        expect(ids(nextIn(ROOM, new Set(['table', 'chair']), pack('chair', 'table', 'tray', 'cup'), false))).toEqual(['tray']);
+    });
+
+    it('leaves only a piece whose file never came behind, once nothing more is to come', () => {
+        expect(ids(nextIn(ROOM, new Set(['chair']), pack('chair', 'tray', 'cup'), true))).toEqual(['tray', 'cup']);
     });
 });

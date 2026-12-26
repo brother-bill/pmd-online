@@ -364,7 +364,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: HomeEditorStore, useValue: editor },
             { provide: HomePieceToolbarService, useValue: toolbar },
             { provide: Home3dOverlayService, useValue: {} },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, pointsAt } },
+            { provide: Camp3dWalkService, useValue: { resting: () => false, plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, pointsAt } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },

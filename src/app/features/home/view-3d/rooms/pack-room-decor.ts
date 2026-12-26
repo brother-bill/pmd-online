@@ -154,6 +154,20 @@ export interface CatalogPiece {
     readonly hangs?: boolean;
 }
 
+/**
+ * Which pieces can come into a room that is furnished while its files land,
+ * the large ones first: those whose file is here (`pack`), and nothing before
+ * what it stands on, unless nothing more is to come (`all`).
+ */
+export function nextIn(wanted: readonly DecorPiece[], inside: ReadonlySet<string>, pack: { has(file: number, name: string): boolean; bulk(piece: DecorPiece): number }, all: boolean): DecorPiece[] {
+    const known = new Set(wanted.map(({ id }) => id));
+    return wanted
+        .filter(({ id, file, name, on }) => !inside.has(id) && pack.has(file, name) && (all || on === null || inside.has(on) || !known.has(on)))
+        .map(piece => ({ piece, bulk: pack.bulk(piece) }))
+        .sort((a, b) => b.bulk - a.bulk)
+        .map(({ piece }) => piece);
+}
+
 /** What a piece is called where many are shown together: `Chair`. Its number is its pack's own, so a page of them would read "Chair 1" throughout. */
 export function pieceName({ label }: Pick<CatalogPiece, 'label'>): string {
     return label.replace(/ \d+$/, '');

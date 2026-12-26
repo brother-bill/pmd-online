@@ -859,39 +859,17 @@ export class Camp3dScene {
      * again is most of what coming back into a new view took (2.7 s of black).
      */
     rest(on: boolean): void {
-        if (this.disposed || on === this.resting) return;
-        if (!on) {
-            this.resting = false;
-            if (this.lastSize) this.resize(...this.lastSize);
-            this.start();
-            return;
+        const { lastSize } = this;
+        if (on === this.resting) return;
+        if (on) {
+            this.resize(1, 1, 1);
+            this.lastSize = lastSize;
+            // Late or never, no harm: a camp drawn again is only given its pictures once more.
+            import('./camp-3d-rest').then(chunk => chunk.freePictures(this.scene, this.shadows), () => null);
         }
-        this.resting = true;
-        cancelAnimationFrame(this.raf);
-        this.raf = 0;
-        for (const texture of this.pictures()) texture.dispose();
-        const { shadow } = this.look.sun;
-        shadow.map?.dispose();
-        shadow.map = null;
-        this.shadows.invalidate();
-        this.renderer.setSize(1, 1, false);
-        this.post?.setSize(1, 1, 1);
-    }
-
-    /** Every picture its things are painted with that the card can be given again: none that was drawn on the card itself. */
-    private pictures(): Set<THREE.Texture> {
-        const found = new Set<THREE.Texture>();
-        const add = (value: unknown): void => {
-            if (value instanceof THREE.Texture && !value.isRenderTargetTexture && !(value instanceof THREE.DepthTexture)) found.add(value);
-        };
-        this.scene.traverse(object => {
-            const { material } = object as THREE.Mesh;
-            for (const each of Array.isArray(material) ? material : material ? [material] : []) {
-                Object.values(each).forEach(add);
-                if (each instanceof THREE.ShaderMaterial) Object.values(each.uniforms).forEach(({ value }) => add(value));
-            }
-        });
-        return found;
+        this.resting = on;
+        if (!on && lastSize) this.resize(...lastSize);
+        this.start();
     }
 
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
@@ -1873,8 +1851,8 @@ export class Camp3dScene {
      * (the home scene's rule: a silent throw froze the view).
      */
     private readonly frame = (nowMs: number): void => {
-        if (this.disposed) return;
         this.raf = 0;
+        if (this.disposed || this.resting) return;
         // A tick the fps cap says is early draws nothing and waits for the next.
         if (!this.frameCap.due(nowMs)) {
             this.raf = requestAnimationFrame(this.frame);

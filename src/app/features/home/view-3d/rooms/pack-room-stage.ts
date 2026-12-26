@@ -40,7 +40,7 @@ import { boundsOf, floorOf, roomById, type HomePlan } from './home-plan';
 import { HOME_KIT_URL, readLooks } from './home-looks';
 import { HomeKit } from './home-shell';
 import { arrangeRoom, boxOf, type ArrangedPiece, type FloorRect } from './pack-room-arrange';
-import { carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
+import { nextIn, carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
@@ -474,16 +474,14 @@ class LivePackRoomStage implements PackRoomStage {
     /** Stand a home's furniture in it as its files come, the large pieces first, and then who lives there. */
     private async fill(pack: PackPieces, wanted: readonly DecorPiece[], landed: () => boolean, stale: () => boolean): Promise<void> {
         const most = Math.ceil(wanted.length / FILL.goes);
-        const known = new Set(wanted.map(({ id }) => id));
         const inside = new Set<string>();
         let last = performance.now();
         for (;;) {
             const all = landed();
-            const ready = wanted.filter(({ id, file, name, on }) => !inside.has(id) && pack.has(file, name) && (on === null || inside.has(on) || !known.has(on) || all));
+            const ready = nextIn(wanted, inside, pack, all);
             if (ready.length && (all || ready.length >= most || performance.now() - last > FILL.most)) {
                 last = performance.now();
-                const now = ready.map(piece => ({ piece, bulk: pack.bulk(piece) })).sort((a, b) => b.bulk - a.bulk).slice(0, most);
-                for (const { piece } of now) inside.add(piece.id);
+                for (const { id } of ready.slice(0, most)) inside.add(id);
                 this.bringIn(wanted.filter(({ id }) => inside.has(id)));
             } else if (all && !ready.length) break;
             await pause(FILL.every);
