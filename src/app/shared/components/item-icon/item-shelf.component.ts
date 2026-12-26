@@ -332,7 +332,7 @@ export interface ItemShelfDetail {
 
             .panel.pictured .panel-body {
                 display: grid;
-                grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+                grid-template-columns: minmax(0, 52%) minmax(0, 1fr);
                 grid-template-rows: auto auto auto 1fr;
                 align-items: start;
                 gap: var(--ui-space-1) var(--ui-space-4);

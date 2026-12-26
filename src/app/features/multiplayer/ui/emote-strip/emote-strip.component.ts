@@ -100,7 +100,9 @@ export class EmoteStripComponent {
     protected readonly stillIndex = computed(() => this.still() ?? Math.floor(this.strip().durations.length / 2));
 
     constructor() {
-        // One keyframe a frame, so SpriteCollab's uneven durations hold.
+        // One keyframe a frame, so SpriteCollab's uneven durations hold. The
+        // step is each keyframe's: on the whole run it held the first frame
+        // to the end of every loop, and no emote ever moved.
         effect(onCleanup => {
             const el = this.film().nativeElement;
             const { durations } = this.strip();
@@ -108,7 +110,7 @@ export class EmoteStripComponent {
             const total = durations.reduce((sum, ticks) => sum + ticks, 0);
             let ticks = 0;
             const frames: Keyframe[] = durations.map((length, i) => {
-                const frame = { transform: this.at(i), offset: ticks / total };
+                const frame = { transform: this.at(i), offset: ticks / total, easing: 'steps(1, end)' };
                 ticks += length;
                 return frame;
             });
@@ -116,7 +118,6 @@ export class EmoteStripComponent {
             const run = el.animate(frames, {
                 duration: (total / 60) * 1000,
                 iterations: Infinity,
-                easing: 'steps(1, end)',
             });
             onCleanup(() => run.cancel());
         });

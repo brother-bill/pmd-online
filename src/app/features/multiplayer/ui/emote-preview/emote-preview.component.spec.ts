@@ -127,7 +127,10 @@ describe('EmotePreviewComponent', () => {
         expect(animate).toHaveBeenCalledTimes(1);
         const [frames, timing] = animate.mock.calls[0];
         expect(frames).toHaveLength(5);
-        expect(timing).toMatchObject({ iterations: Infinity, easing: 'steps(1, end)' });
+        expect(timing.iterations).toBe(Infinity);
+        // Stepped from frame to frame, and never as a whole: that held the first frame for good.
+        expect(timing.easing).toBeUndefined();
+        expect((frames as Keyframe[]).slice(0, -1).map(({ easing }) => easing)).toEqual(Array(4).fill('steps(1, end)'));
     });
 
     it('falls back to the glyph bubble when the body cannot be drawn', async () => {

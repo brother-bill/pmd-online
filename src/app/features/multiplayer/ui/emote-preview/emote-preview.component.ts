@@ -191,14 +191,14 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'particle' | '
             }
 
             :host(.stage) .bubble.face {
-                min-width: 44px;
-                min-height: 44px;
+                min-width: 36px;
+                min-height: 36px;
                 padding: 2px;
             }
 
             :host(.stage) .portrait {
-                width: 40px;
-                height: 40px;
+                width: 32px;
+                height: 32px;
             }
 
             :host(.stage) .glyph {
@@ -207,8 +207,8 @@ export type EmotePreviewArt = 'loading' | 'portrait' | 'sprite' | 'particle' | '
 
             :host(.stage) .particle {
                 flex: 0 0 auto;
-                width: 40px;
-                height: 40px;
+                width: 34px;
+                height: 34px;
             }
         `,
     ],

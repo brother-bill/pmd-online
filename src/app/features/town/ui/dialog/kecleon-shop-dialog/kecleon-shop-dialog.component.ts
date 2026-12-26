@@ -840,6 +840,16 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 min-height: 0;
             }
 
+            :host(.beside) .footer:empty {
+                display: none;
+            }
+
+            /* The shelf and the picture share a panel: one more row of wares. */
+            :host(.beside) .stage-preview {
+                --stage-height: 106px;
+                --worn-height: 96px;
+            }
+
             :host(.beside) .money {
                 flex: 1 1 auto;
             }

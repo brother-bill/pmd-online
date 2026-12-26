@@ -12,14 +12,14 @@ describe('fitTiles', () => {
     const tile = { tileWidth: 40, tileHeight: 60, gap: 3 };
 
     it('counts whole tiles only', () => {
-        expect(fitTiles({ ...tile, width: 169, height: 186 })).toEqual({ columns: 4, rows: 3, rowGap: 3 });
+        expect(fitTiles({ ...tile, width: 169, height: 186 })).toEqual({ columns: 4, rows: 3, taller: 0, rowGap: 3 });
         expect(fitTiles({ ...tile, width: 168, height: 185 })).toMatchObject({ columns: 3, rows: 2 });
     });
 
     it('never cuts a row, whatever the height, and never leaves room for one more', () => {
         for (let height = 60; height < 700; height++) {
-            const { rows, rowGap } = fitTiles({ ...tile, width: 300, height })!;
-            expect(rows * 60 + (rows - 1) * rowGap).toBeLessThanOrEqual(height);
+            const { rows, rowGap, taller } = fitTiles({ ...tile, width: 300, height, grow: 16 })!;
+            expect(rows * (60 + taller) + (rows - 1) * rowGap).toBeLessThanOrEqual(height);
             expect((rows + 1) * 60 + rows * 3).toBeGreaterThan(height);
         }
     });
@@ -42,11 +42,14 @@ describe('PieceGridComponent', () => {
     let fixture: ComponentFixture<PieceGridComponent>;
 
     beforeEach(() => {
-        // jsdom lays nothing out: a box of 4 x 3 tiles of 60px.
+        // jsdom lays nothing out: a box of 4 x 3 tiles of 54px.
         room = { width: 175, height: 195 };
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room.width);
         vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => room.height);
-        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(60);
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+            // As high as its picture and 28px of words, at least 54.
+            return 28 + Number.parseFloat(this.closest<HTMLElement>('.grid')?.style.getPropertyValue('--picture') || '32');
+        });
         vi.stubGlobal('ResizeObserver', class {
             constructor(call: () => void) { resized = call; }
             observe() { /* driven by the spec */ }
