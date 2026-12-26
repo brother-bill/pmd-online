@@ -125,6 +125,7 @@ import {
     megaEvolveMirror,
     captureEnemyCarry,
     createEntityStats,
+    createFoeStats,
     createRosterStats,
     setIqSkillsOff,
     reformStats,
@@ -146,6 +147,8 @@ import { applyResumedVitals, entrySaveVitals, resumedFloorClock } from '../lib/r
 import { parkedStoryGuest, resumedStoryGuestCarry, resumedStoryGuestRecord } from '../lib/run-resume/parked-story-guest';
 import type {
     EntityStats,
+    FoeStrength,
+    FoeWorth,
     GridPosition,
     LogLine,
     LogParams,
@@ -291,7 +294,7 @@ import {
 import { isTreasureHunt, missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 import { TreasureHunts } from '../lib/missions/treasure-hunts';
 import { JobEvidence } from '../lib/missions/job-evidence';
-import { partyFoeWorth, wildFoes, type FloorFoe, type FoeWorth } from '../lib/party-foe-worth';
+import { partyFoeWorth, wildFoes, type FloorFoe } from '../lib/party-foe-worth';
 import type { PmdMissionDoc, PmdRunPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -1603,6 +1606,7 @@ export class DungeonScene extends BaseScene {
                 scene.entityGrid?.getAllAllies().filter(ally => !ally.isRemotePeer).length ?? 0,
                 scene.session.isActive() ? scene.session.peers() : null,
             ),
+            strength: () => scene.floorStrength,
             partyRoster: () => (scene.session.isActive() ? scene.floorSync.sharedEnemyRoster() : null),
             tile: () => scene.miniArena()?.boss ?? null,
             drawStairs: () => scene.placeStairSprites(),
@@ -1796,6 +1800,8 @@ export class DungeonScene extends BaseScene {
     private enemyCarry: EnemyCarry[] | null = null;
     /** This floor's spawn table, for what a foe may pay in a party (`floorFoes`). */
     private floorWilds: readonly FloorFoe[] = [];
+    /** What this floor makes of its wild Pokémon (`DungeonRunService.foeStrengthOn`). */
+    private floorStrength?: FoeStrength;
     /** This floor's story mini-boss, once it was asked for (`spawnFloorEncounterEnemy`). */
     private storyFoe?: FloorFoe;
     /** Accepted missions targeting the active dungeon (doc 05). */
@@ -4688,6 +4694,7 @@ export class DungeonScene extends BaseScene {
                   // Some of the floor's wild Pokémon are asleep when the
                   // team arrives (`wild-sleep.ts`).
                   sleepPercent: floorWildSleepPercent(this.run.dl()),
+                  strength: this.run.foeStrengthOn(this.dungeonTurnStore.floorNumber(), enemyPool),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
                   // 2026-12-06 and 2026-12-10), on the coat salt a resume
@@ -4711,6 +4718,7 @@ export class DungeonScene extends BaseScene {
         // The allies, the enemy pool and the bindings are loads too
         if (superseded()) return;
         this.floorWilds = wildFoes(enemyPool, spawnOptions);
+        this.floorStrength = spawnOptions?.strength;
         this.storyFoe = undefined;
 
         /**
@@ -13517,7 +13525,7 @@ export class DungeonScene extends BaseScene {
         if (!enemy) return;
         this.creditedDefeats.add(enemyId);
         void this.turnEngine?.awardSharedExperience(
-            { speciesName: enemy.speciesName, level: enemy.stats.level },
+            { speciesName: enemy.speciesName, level: enemy.stats.level, expFactor: enemy.stats.strength?.exp },
             participants.length,
             regularOnly,
         );
@@ -14456,7 +14464,11 @@ export class DungeonScene extends BaseScene {
                 ? createKecleonStats()
                 : outlaw
                   ? this.outlawStats(spawn.enemyId, spawn.species, spawn.level)
-                  : (miniBossStats ?? createEntityStats(spawn.species, spawn.level));
+                  : (miniBossStats ?? createFoeStats(
+                        spawn.species,
+                        spawn.level,
+                        spawn.enemyId.startsWith('boss-') ? this.run.guardianStrength() : this.floorStrength,
+                    ));
             if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
             // Illusion (#6486, part 19): the same guise the host's body wears,
             // off the same seed, id and spawn table (`wildSpawnLook`).

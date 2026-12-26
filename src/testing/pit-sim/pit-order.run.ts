@@ -19,7 +19,7 @@
  * last shard to finish prints the tables over all of them.
  *
  * PIT_ORDER_TOLL=wild, house or boss measures single fights instead (`PitRunSim.toll`,
- * what `GUARDIAN_FIT` was read off): PIT_ORDER_CELLS is a comma list of
+ * what `PIT_GUARDIAN_STRENGTH` was read off): PIT_ORDER_CELLS is a comma list of
  * `arm:floor:teamLevel:scale`, and every dungeon is measured on each.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1576,6 +1576,40 @@ export const BALANCE = {
         poke: 500,
     },
     /**
+     * The Pit's dungeons in another order every day (doc 106).
+     *
+     * - `enabled`: the launch switch, off until the operator turns it on. Off,
+     *   every Pit floor holds the Pokémon it always did, as strong as they
+     *   always were.
+     * - `floorStrength`: what an average wild Pokémon of a floor has in base
+     *   stats (`wild`) and is worth in base EXP (`exp`), straight lines
+     *   between the rows (`pitFloorStrength`). It follows the main quest's
+     *   order with its bumps smoothed out, so a dungeon's Pokémon are brought
+     *   to it wherever the dungeon stands (`pitWildStrength`). A trial's
+     *   guardian has a measured number of its own
+     *   (`pit-guardian-strength.config.ts`).
+     *
+     * `pitExp` still sets what a kill pays. `exp` only says how much of a
+     * kill's worth is the floor's: without it, strong dungeons that come early
+     * would level a team faster (doc 106 §3.1). `pnpm sim:pit-order` plays
+     * the same teams in both orders: run it before changing a row.
+     */
+    pitOrder: {
+        enabled: false as boolean,
+        floorStrength: [
+            { floor: 1, wild: 295, exp: 42 },
+            { floor: 15, wild: 316, exp: 45 },
+            { floor: 40, wild: 318, exp: 50 },
+            { floor: 50, wild: 322, exp: 54 },
+            { floor: 75, wild: 322, exp: 58 },
+            { floor: 100, wild: 342, exp: 65 },
+            { floor: 130, wild: 400, exp: 74 },
+            { floor: 175, wild: 440, exp: 82 },
+            { floor: 300, wild: 460, exp: 86 },
+            { floor: 520, wild: 490, exp: 93 },
+        ],
+    },
+    /**
      * What every boss of the Pit shouts as the party arrives, a mini boss and
      * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
      * `pitMiniBoss.enabled` is on.

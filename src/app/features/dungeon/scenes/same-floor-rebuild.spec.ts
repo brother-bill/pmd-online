@@ -188,6 +188,7 @@ function expeditionFloor() {
             floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
+            foeStrengthOn: () => undefined,
             restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,
             cafeMealOn: () => null,
             isTutorial: () => false,

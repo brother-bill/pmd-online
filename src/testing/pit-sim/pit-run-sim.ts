@@ -63,15 +63,16 @@ import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
 import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
-import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
-import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
+import { pitFloorStrength } from '../../app/features/dungeon/lib/pit-strength';
+import { applyFoeStrength, getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
 import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
 import { isDamagingWeather, weatherChipImmune } from '../../app/features/dungeon/lib/turn-system/weather-rules';
 import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
-import { bossFit, dungeonAt, pitBudget, scaleSpeciesStats, stageFor, wildFit, type PitFit, type PitOrderOptions } from './pit-order';
+import { bossFit, dungeonAt, stageFor, wildFit, type PitOrderOptions } from './pit-order';
 
 /** What a team does on a rest floor. */
 export type RestFloorUse =
@@ -274,14 +275,14 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     /** How a floor's wild Pokémon are brought to the floor's strength. */
-    private fitOn(floor: number): PitFit {
+    private fitOn(floor: number): FoeStrength {
         const { order } = this.pit;
         return order ? wildFit(order, floor, this.poolOn(floor)) : { stats: 1, exp: 1 };
     }
 
     protected override fitWild(enemy: DungeonEntity, floor: number): void {
         const fit = this.fitOn(floor);
-        if (fit.stats !== 1) scaleSpeciesStats(enemy.stats, fit.stats);
+        applyFoeStrength(enemy.stats, fit);
         this.expFit.set(enemy, fit.exp);
     }
 
@@ -456,7 +457,7 @@ export class PitRunSim extends OpeningRunSim {
         const pool = (DUNGEON_SPAWN_TABLES[this.def.id] ?? []).filter(e => pitFloorInBand(floor, e.floors, this.def.floors, slot));
         const leveling = this.pit.order?.leveling;
         if (leveling !== 'stages' && leveling !== 'both') return pool;
-        return pool.map(e => ({ ...e, species: stageFor(e.species, pitBudget(floor).wild) }));
+        return pool.map(e => ({ ...e, species: stageFor(e.species, pitFloorStrength(floor).wild) }));
     }
 
     private slotOn(floor: number, rest: PitRestRule): PitSegmentSlot {
@@ -492,7 +493,7 @@ export class PitRunSim extends OpeningRunSim {
             const boss = await makeBody(`boss-${this.floor}-${i}`, species, level, 'wild', false);
             boss.moves = [...moves];
             boss.isBoss = true;
-            if (this.pit.order) scaleSpeciesStats(boss.stats, bossFit(this.pit.order, this.def, this.floor));
+            if (this.pit.order) applyFoeStrength(boss.stats, { stats: bossFit(this.pit.order, this.def, this.floor), exp: 1 });
             boss.stats.maxHp = Math.round(boss.stats.maxHp * scale);
             boss.stats.hp = boss.stats.maxHp;
             out.push(boss);

@@ -365,6 +365,14 @@ S touches one part of the game and its tests, M several.
 | PD-6 | `pnpm sim:pit-order` on the shipped code in place of its own copy of the rule, `pit-exp.spec.ts` over many days, and the coming year's days played ahead: the ones over the limit go on the rule's list (§4.2) before the rule is live | `src/testing`, `pmd-contracts` | M | PD-3 |
 | PD-7 | Turn it on, one release after PD-4 is live and once PD-2 is | `balance.config.ts` | S | all |
 
+- **PD-3 is built, with the switch off.** The strength of a floor is
+  `BALANCE.pitOrder.floorStrength` and the guardians' list is
+  `pit-guardian-strength.config.ts`; `pit-strength.ts` reads both, and the
+  simulator reads the same two. While a run cannot say its rule yet (PD-4), the
+  switch alone decides; after it, a run on rule 0 has to stay unscaled with the
+  switch on. The Pit's own EXP rules (`BALANCE.pitExp`) do not change: the
+  floor's worth is one more factor on an award. Shedinja keeps its one HP,
+  where the runs of §4 gave it more on a floor that tones it down.
 - **With the switch off, nothing differs,** and a test holds every floor of
   today's order to what it is now.
 - **No floor plan changes,** so the floor generator keeps its version, and shared

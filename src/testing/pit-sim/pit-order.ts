@@ -6,17 +6,17 @@
  *
  * Levels, EXP rules, item bands and shops already read the floor number in the
  * Pit, never the dungeon. What is left of a dungeon's own strength is the base
- * stats of who lives there, so that is what a `PitLeveling` works on.
+ * stats of who lives there, so that is what a `PitLeveling` works on. The
+ * strength of a floor and of a guardian are the game's own (`pit-strength.ts`).
  */
 import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { PIT_BOSS_INTERVAL, PIT_SEGMENT_FLOORS, pitFloorInBand, pitSegmentDef } from '../../app/shared/config/pit-config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
-import type { EntityStats } from '../../app/features/dungeon/lib/turn-system/entity-types';
-import { getPMDSpecies, pmdGenerations } from '../../app/shared/lib/pokemon-data';
-import { baseExpOf } from '../../app/shared/lib/xp-engine/xp-engine';
+import { baseStatTotal, pitGuardianStrength, pitWildStrength } from '../../app/features/dungeon/lib/pit-strength';
+import type { FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
+import { pmdGenerations } from '../../app/shared/lib/pokemon-data';
 import { mixSeed } from '../../app/shared/lib/util/rng';
-import { GUARDIAN_FIT } from './pit-guardian-fit';
 
 /** Which dungeon each stretch of five floors wears, a lap of all of them. */
 export type PitOrder = readonly DungeonDef[];
@@ -39,19 +39,8 @@ export interface PitOrderOptions {
     wildScale?: (floor: number) => number;
     /** Times the budget of a trial's guardian. */
     bossScale?: number;
-    /** Guardians by the measured table (`GUARDIAN_FIT`), in place of one base stat total for all of them. */
+    /** Guardians by the measured table (`pitGuardianStrength`), in place of one base stat total for all of them. */
     measuredGuardians?: boolean;
-}
-
-export function baseStatTotal(species: string): number {
-    const stats = getPMDSpecies(species, 9)?.baseStats;
-    return stats ? Object.values(stats).reduce((sum, value) => sum + value, 0) : 0;
-}
-
-/** The mean of `of` over a pool, each entry as often as it is drawn. */
-export function poolMean(pool: readonly SpawnEntry[], of: (species: string) => number): number {
-    const total = pool.reduce((sum, entry) => sum + Math.max(1, entry.weight), 0);
-    return pool.reduce((sum, entry) => sum + Math.max(1, entry.weight) * of(entry.species), 0) / Math.max(1, total);
 }
 
 /** Today's order, a lap of it. */
@@ -106,32 +95,8 @@ export function drawOrder(seed: number, rules: PitOrderRules = {}): PitOrder {
     return order;
 }
 
-/** What a floor is worth, whatever stands on it. */
-interface PitBudget {
-    /** Mean base stat total of its wild Pokémon. */
-    wild: number;
-    /** Mean base EXP of one. */
-    exp: number;
-}
-
-/**
- * The budget, drawn through today's Pit: [floor, wild base stats, base EXP],
- * straight lines between.
- */
-const BUDGET: readonly (readonly [floor: number, wild: number, exp: number])[] = [
-    [1, 295, 42], [15, 316, 45], [40, 318, 50], [50, 322, 54], [75, 322, 58], [100, 342, 65], [130, 400, 74], [175, 440, 82], [300, 460, 86], [520, 490, 93],
-];
 /** The base stat total of a trial's guardian: Lugia's and Rayquaza's, today's first two. */
 const BOSS_BUDGET = 680;
-
-export function pitBudget(floor: number): PitBudget {
-    const at = Math.min(Math.max(1, floor), BUDGET.at(-1)![0]);
-    const next = Math.max(1, BUDGET.findIndex(([f]) => f >= at));
-    const [f0, w0, e0] = BUDGET[next - 1]!;
-    const [f1, w1, e1] = BUDGET[next]!;
-    const share = (at - f0) / (f1 - f0);
-    return { wild: w0 + share * (w1 - w0), exp: e0 + share * (e1 - e0) };
-}
 
 const GEN = pmdGenerations.get(9);
 
@@ -163,40 +128,22 @@ export function stageFor(species: string, budget: number): string {
     return lineOf(species).reduce((best, name) => (far(name) < far(best) ? name : best), species);
 }
 
-/** Multiply what a body's species gives it, and leave what its level does. */
-export function scaleSpeciesStats(stats: EntityStats, factor: number): void {
-    const { level } = stats;
-    const hp = Math.max(1, Math.round((stats.maxHp - level - 10) * factor) + level + 10);
-    stats.maxHp = hp;
-    stats.hp = hp;
-    for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
-        stats[key] = Math.max(1, Math.round((stats[key] - 5) * factor) + 5);
-    }
-}
-
 /** The pool of a dungeon on `floor`, as the Pit lays its bands. */
 export function pitPool(def: DungeonDef, floor: number): SpawnEntry[] {
     return (DUNGEON_SPAWN_TABLES[def.id] ?? []).filter(entry => pitFloorInBand(floor, entry.floors, def.floors));
 }
 
-/** What a floor's foes are multiplied by. */
-export interface PitFit {
-    stats: number;
-    exp: number;
-}
+/** Nothing changed: a foe as its species and level make it. */
+const AS_IT_IS: FoeStrength = { stats: 1, exp: 1 };
 
-export function wildFit(options: PitOrderOptions, floor: number, pool: readonly SpawnEntry[]): PitFit {
-    if (options.leveling !== 'stats' && options.leveling !== 'both') return { stats: 1, exp: 1 };
-    const budget = pitBudget(floor);
-    return {
-        stats: (budget.wild * (options.wildScale?.(floor) ?? 1)) / poolMean(pool, baseStatTotal),
-        exp: budget.exp / poolMean(pool, baseExpOf),
-    };
+export function wildFit(options: PitOrderOptions, floor: number, pool: readonly SpawnEntry[]): FoeStrength {
+    if (options.leveling !== 'stats' && options.leveling !== 'both') return AS_IT_IS;
+    const { stats, exp } = pitWildStrength(floor, pool) ?? AS_IT_IS;
+    return { stats: stats * (options.wildScale?.(floor) ?? 1), exp };
 }
 
 export function bossFit(options: PitOrderOptions, def: DungeonDef, floor: number): number {
     if (options.leveling !== 'stats' && options.leveling !== 'both') return 1;
-    const row = options.measuredGuardians ? GUARDIAN_FIT[def.id] : undefined;
-    const factor = row ? row[Math.min(row.length, Math.max(1, Math.round(floor / PIT_BOSS_INTERVAL))) - 1]! : BOSS_BUDGET / baseStatTotal(def.boss.species);
-    return factor * (options.bossScale ?? 1);
+    const measured = options.measuredGuardians ? pitGuardianStrength(def.id, floor) : undefined;
+    return (measured?.stats ?? BOSS_BUDGET / baseStatTotal(def.boss.species)) * (options.bossScale ?? 1);
 }
