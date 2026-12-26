@@ -70,6 +70,12 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('coatsTaken');
     });
 
+    it('records the key of the run\'s number at v25, required of no row (doc 28 §3.1.4)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(25);
+        expect(pmdRunStateSchema.properties.numberKey).toEqual({ type: 'string', minLength: 36, maxLength: 36 });
+        expect(pmdRunStateSchema.required).not.toContain('numberKey');
+    });
+
     it('records the boss already taken on this run at v21, required of no row (owner 2026-12-23)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(21);
         expect(pmdRunStateSchema.properties.bossTakenFloor).toEqual({ type: 'integer', minimum: 1, maximum: 100000 });

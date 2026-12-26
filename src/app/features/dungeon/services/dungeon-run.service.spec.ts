@@ -284,6 +284,55 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             expect(service.coatRecord(3)).toEqual({ coatSalt: parkedSalt, coatsTaken: [5] });
         });
 
+        describe('the run\'s number (doc 28 §3.1.4)', () => {
+            const NUMBER = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+
+            it('its coats roll from the number, and the party and the park hear of both', () => {
+                service.startRun(def(), 4242);
+                expect(service.numberKey()).toBeNull();
+                expect(service.describeForParty(3)).not.toHaveProperty('numberKey');
+                service.setCoatSalt(987654, NUMBER);
+                expect(service.coatSalt()).toBe(987654);
+                expect(service.contentsSalt()).not.toBe(987654);
+                expect(service.describeForParty(3)).toMatchObject({ coatSalt: 987654, numberKey: NUMBER });
+                expect(service.coatRecord(3)).toEqual({ coatSalt: 987654, numberKey: NUMBER, coatsTaken: [] });
+            });
+
+            it('a parked run resumes under it, park after park, and the next run has none', () => {
+                service.startRun(def(), 4242);
+                service.setCoatSalt(987654, NUMBER);
+                const coats = floors.map(floor => service.floorCoatSeed(floor));
+                let row = parkedRow({ ...service.coatRecord(3) });
+                for (let park = 0; park < 2; park++) {
+                    service.startRun(def(), 4242);
+                    expect(service.numberKey()).toBeNull();
+                    service.rerollFloorContents();
+                    service.setResume(parkedRunResume(row, 3));
+                    expect(service.numberKey()).toBe(NUMBER);
+                    expect(floors.map(floor => service.floorCoatSeed(floor))).toEqual(coats);
+                    row = parkedRow({ ...service.coatRecord(3) });
+                }
+                service.endRun();
+                expect(service.numberKey()).toBeNull();
+            });
+
+            it('a Pit run keeps its number too', () => {
+                service.startPitRun(77);
+                service.setCoatSalt(5, NUMBER);
+                const row = parkedRow({ id: 'the-pit', dungeonId: 'the-pit', runSeed: 77, floorNumber: 130, ...service.coatRecord(130) });
+                service.startPitRun(77);
+                service.setResume(parkedRunResume(row, 130));
+                expect(service.numberKey()).toBe(NUMBER);
+            });
+
+            it('a run parked without one has none to its end', () => {
+                service.startRun(def(), 4242);
+                service.setResume(parkedRunResume(parkedRow({ coatSalt: 0x51a7 }), 3));
+                expect(service.coatSalt()).toBe(0x51a7);
+                expect(service.numberKey()).toBeNull();
+            });
+        });
+
         it('a row parked before the field resumes on the visit\'s own coats, as it always did', () => {
             service.startRun(def(), 4242);
             const before = service.floorCoatSeed(3);

@@ -1,5 +1,6 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    answerWeeklyBest,
     cafeLevel,
     earnInRun,
     emptyRestaurantRecord,
@@ -18,6 +19,7 @@ import {
     unlockedDishes,
     unlockEverything,
     weeklyBestOf,
+    weeklyBestToSend,
     weeklyServiceKey,
 } from './restaurant-records';
 import { RECIPES } from '../../../../shared/config/cafe/recipes.config';
@@ -299,6 +301,7 @@ describe('the Weekly Shift (doc 45 §20.4, §20.5)', () => {
         served: 11,
         stars: 3,
         chefs: 1,
+        account: null,
         ...over,
     });
 
@@ -364,9 +367,55 @@ describe('the Weekly Shift (doc 45 §20.4, §20.5)', () => {
         expect(back).toMatchObject({ fresh: false, share: 0, best: { takings: 50, served: 1 } });
     });
 
+    describe('what the friends board is still owed', () => {
+        const [A, B] = [7, 8];
+        const best = { takings: 600, served: 11 };
+        const played = (account: number | null) => settleWeekly(emptyRestaurantRecord(), shift({ account }), DAY).record;
+
+        it('is the best until it is answered for, across a reload; a better try is owed again', () => {
+            const record = reload(played(A));
+            expect(weeklyBestToSend(record, WEEK, A)).toEqual(best);
+            for (const board of ['sent', 'closed'] as const) {
+                const answered = reload(answerWeeklyBest(record, WEEK, best, A, board));
+                expect(answered.weekly).toEqual({ week: WEEK, ...best, paid: true, account: A, board });
+                expect(weeklyBestToSend(answered, WEEK, A)).toBeNull();
+                // A worse try leaves the answer standing.
+                const worse = settleWeekly(answered, shift({ takings: 10, account: A }), DAY).record;
+                expect(weeklyBestToSend(worse, WEEK, A)).toBeNull();
+                const better = settleWeekly(answered, shift({ takings: 700, served: 12, account: A }), DAY).record;
+                expect(weeklyBestToSend(better, WEEK, A)).toEqual({ takings: 700, served: 12 });
+            }
+        });
+
+        it('is nothing once the week has turned', () => {
+            expect(weeklyBestToSend(played(A), '2026-W40', A)).toBeNull();
+            expect(weeklyBestToSend(emptyRestaurantRecord(), WEEK, A)).toBeNull();
+        });
+
+        it('is not another account\'s best, which their own first try replaces, paying nothing twice', () => {
+            const carried = played(A);
+            expect(weeklyBestToSend(carried, WEEK, B)).toBeNull();
+            expect(answerWeeklyBest(carried, WEEK, best, B, 'sent')).toBe(carried);
+            const own = settleWeekly(carried, shift({ takings: 100, served: 2, account: B }), DAY);
+            expect(own).toMatchObject({ fresh: false, share: 0, newWeeklyBest: true });
+            expect(weeklyBestToSend(own.record, WEEK, B)).toEqual({ takings: 100, served: 2 });
+        });
+
+        it('is a guest\'s best for the account their save became, and then that account\'s alone', () => {
+            const guest = played(null);
+            expect(weeklyBestToSend(guest, WEEK, B)).toEqual(best);
+            expect(answerWeeklyBest(guest, WEEK, best, B, 'sent').weekly).toMatchObject({ account: B, board: 'sent' });
+        });
+
+        it('leaves a better try settled during the send still to be sent', () => {
+            const better = settleWeekly(played(A), shift({ takings: 700, account: A }), DAY).record;
+            expect(answerWeeklyBest(better, WEEK, best, A, 'sent')).toBe(better);
+        });
+    });
+
     it('reads a stored week defensively, field by field', () => {
         const read = (weekly: unknown) => restaurantRecordOf({ ...emptyRestaurantRecord(), weekly }).weekly;
-        expect(read({ week: WEEK, takings: 10.7, served: -2, paid: 'yes' })).toEqual({ week: WEEK, takings: 10, served: 0, paid: false });
+        expect(read({ week: WEEK, takings: 10.7, served: -2, paid: 'yes', account: 'x', board: 'maybe' })).toEqual({ week: WEEK, takings: 10, served: 0, paid: false });
         for (const bad of [undefined, null, 'x', [], {}, { week: 39 }, { week: 'last week', takings: 5 }]) expect(read(bad)).toBeUndefined();
         expect('weekly' in restaurantRecordOf({ ...emptyRestaurantRecord(), weekly: 'x' })).toBe(false);
     });

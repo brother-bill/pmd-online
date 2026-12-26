@@ -5,6 +5,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../../core/services/screen-notice/screen-notice.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { enInstant } from '../../../../../testing/en-pack';
 import { BoardRecruitOfferService } from './board-recruit-offer.service';
 
@@ -47,6 +48,7 @@ describe('BoardRecruitOfferService', () => {
                         },
                     },
                 },
+                { provide: RegisterListService, useValue: { askLine: (receipt?: object) => `can register: ${receipt !== undefined}` } },
                 { provide: TranslationService, useValue: { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) } },
             ],
         });
@@ -70,6 +72,8 @@ describe('BoardRecruitOfferService', () => {
         expect(asked[0]).toEqual({
             title: enInstant('story.dungeon.recruit.title', { name: 'Togepi', level: 7 }),
             body: enInstant('story.dungeon.recruit.body', { name: 'Togepi', level: 7 }),
+            // It joins in town, so it gets no receipt
+            note: 'can register: false',
             confirmLabel: enInstant('story.dungeon.recruit.accept'),
             cancelLabel: enInstant('story.dungeon.recruit.decline'),
         });

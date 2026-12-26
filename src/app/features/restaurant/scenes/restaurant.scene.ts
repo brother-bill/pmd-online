@@ -65,6 +65,7 @@ import type {
     RestaurantResultsChoice,
     RestaurantResultsData,
 } from '../ui/results/restaurant-results.model';
+import { CafeWeeklyService } from '../services/cafe-weekly.service';
 import { RestaurantRecordsService } from '../services/restaurant-records.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { parseAccessoryLook, type AccessoryLook } from '../../../shared/config/accessories.config';
@@ -442,6 +443,7 @@ export class RestaurantScene extends DistrictScene {
 
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly cafeWeekly = inject(CafeWeeklyService);
     private readonly serverClock = inject(ServerClock);
     private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
     private readonly soundFx = inject(LibSoundFxService);
@@ -1240,6 +1242,8 @@ export class RestaurantScene extends DistrictScene {
             this.crashReports.reportRejection('restaurant/pay-owed')(error);
             return 0;
         });
+        // A Weekly Shift best api-time has not answered for goes again.
+        void this.cafeWeekly.sendBest();
         const record = await this.records.load().catch(() => this.records.record());
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
         if (owed > 0) {
@@ -2141,6 +2145,8 @@ export class RestaurantScene extends DistrictScene {
             weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
         );
         if (tutorial) await this.records.completeTutorial().catch(this.crashReports.reportRejection('restaurant/complete-tutorial'));
+        // Nobody waits on it: the results open whatever the server says.
+        if (weekly) void this.cafeWeekly.sendBest();
         return payout;
     }
 
