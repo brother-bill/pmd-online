@@ -104,6 +104,13 @@ export const GUILD_CORNER_BANNER = { corner: { x: 380, y: 104 }, foot: { x: 396,
 export const GUILD_CORNER_LAMPS = { x: 446, y: 132 } as const;
 export const GUILD_CORNER_PENNANTS = { x: 396, y: 155 } as const;
 
+/**
+ * Idea 8's book, open on the rug before the stone seat: the top middle of its
+ * art (`GUILD_BOOK_SIZE`), and the walk-up point on it. The rug is off the
+ * walkable floor, so it is read from beside it and nobody walks over it.
+ */
+export const GUILD_CORNER_BOOK = { x: 516, y: 258, foot: { x: 516, y: 268 }, labelLiftPx: 24 } as const;
+
 export const GUILD_CORNER_SPOTS: readonly { x: number; y: number; facing: Direction8 }[] = [
     { x: 404, y: 238, facing: 'down' },
     { x: 452, y: 246, facing: 'down' },

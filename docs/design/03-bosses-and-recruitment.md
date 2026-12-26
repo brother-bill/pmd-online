@@ -206,6 +206,9 @@ bossRecruitChance = 20%                        // base, per user spec
   A group boss's shinies are each marked in the save by their spawn slot, so
   a reload after the first of two has joined asks for the second alone. The
   parked row holds one mark a floor and takes it with the last of them.
+- **A boss that joined can be registered** (2026-12-25), and so can the shiny
+  of every 100th floor of the Pit (doc 103 §4), like a wild recruit: after the
+  run, or at Chansey's desk (doc 28 §3.1.17).
 
 ### The weekly raid's prize (#7153, doc 100 §4.4)
 
@@ -266,7 +269,7 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   neither rolls nor draws (`TurnEngine.onlyShiniesJoin`), and the shiny has to
   be one the floor rolled, so the purple Kecleon never asks. It goes to storage,
   never onto the team of level-5 copies, at the level of the dungeon the floor
-  wears and never over the level it was met at (`pitShinyJoinLevel`), with that
+  wears in the main quest's order (on every run, doc 106 §6) and never over the level it was met at (`pitShinyJoinLevel`), with that
   level's moves. The Pit's levels climb much faster than the dungeons it
   borrows, so joining as met would be a shortcut. The dojo and seeded runs
   still recruit nobody.
@@ -305,8 +308,12 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   which gives the player a new peer id (`RememberedParty.peerIds`). A shiny
   this run already has down as knocked out is never asked about again.
 - **A yes is written at once.** The Pokémon is on the roster before the
-  register is asked for its slot; a grant then gives that entry its identity
-  (doc 28 §3.1.9).
+  register hears of it. The yes itself is stored first, a boss's and a Pit
+  prize's too, and the next start finishes one the page closed on (doc 28
+  §3.1.16).
+- **Registering comes after the run.** The list of who joined opens once the
+  results are closed, and Chansey's desk keeps whoever was left out (doc 28
+  §3.1.17).
 
 ## §4 Party model
 

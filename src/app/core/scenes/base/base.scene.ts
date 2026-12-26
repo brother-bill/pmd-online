@@ -20,6 +20,7 @@ import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
 import { sceneIsLive } from '../../../shared/lib/rendering/district-texture-budget';
 import { cutsceneRunFor, isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import type { EventMap } from '../../../shared/events';
+import { isCodeDownloadFailure } from '../../../shared/lib/util/code-download-failure';
 import {
     formatSpriteLoadReport,
     spriteLoadMeter,
@@ -564,10 +565,24 @@ export class BaseScene extends Scene {
      * `transitionTo` for a scene whose code is a lazy chunk: the curtain goes
      * down BEFORE the chunk is fetched, since on a slow connection that fetch
      * is the wait (doc 66 §1). A chunk that fails to arrive offers Retry at
-     * once, and Retry fetches it again from here: this scene is still the
-     * live one, because the handoff never happened.
+     * once: this scene is still the live one, because the handoff never
+     * happened. Retry reloads the page when the chunk did not download (the
+     * browser answers a second import of it from memory, with no request,
+     * however good the connection is by then), and starts the handoff again
+     * from here for anything else.
+     *
+     * A chunk still on its way when the card goes (its time limit, or another
+     * handoff) ends this one there: the scene has its input back with the
+     * card gone, not whenever the browser gives the request up.
+     *
+     * `retry`: what the card's Try again does, for a caller with work of its
+     * own around the handoff (`HubWorldScene.changeScene`).
      */
-    transitionToLazy(key: Scenes, data?: object): Promise<void> {
+    transitionToLazy(
+        key: Scenes,
+        data?: object,
+        retry: () => Promise<void> = () => this.transitionToLazy(key, data),
+    ): Promise<void> {
         const title = loadingTitleFor(key, data);
         const loading = this.sceneLoading;
         const curtain = loading?.begin(key, {
@@ -575,27 +590,32 @@ export class BaseScene extends Scene {
             holdMs: title ? BALANCE.sceneLoading.placeTitleHoldMs : 0,
             // A door: the room fades out under the curtain (concept A).
             cover: true,
-            retry: () => void this.transitionToLazy(key, data)
-                .catch(this.crashReports.reportRejection('scene/lazy-retry')),
+            retry: () => void retry().catch(this.crashReports.reportRejection('scene/lazy-retry')),
             exit: () => this.leaveFromCurtain(),
         });
         const visit = new SceneLoadVisit(this);
         const release = this.holdHandOff();
+        const cardGone = (): boolean => !!loading && loading.curtain()?.visit !== curtain;
         const transition = async () => {
             try {
                 // The chunk downloads while the curtain fades on.
-                const [SceneClass] = await Promise.all([
+                const ready = Promise.all([
                     visit.wait(Promise.resolve().then(() => this.sceneCatalog.resolve(key))).catch((error: unknown) => {
-                        if (!(error instanceof SceneLoadCancelled)) loading?.fail(key);
+                        // A late answer never stalls a later handoff's card.
+                        if (!(error instanceof SceneLoadCancelled) && !cardGone()) loading?.fail(key, isCodeDownloadFailure(error));
                         throw error;
                     }),
                     visit.wait(loading?.covered() ?? Promise.resolve()),
                 ]);
+                const loaded = await (loading
+                    ? Promise.race([ready, loading.whenClear(key).then(() => null)])
+                    : ready);
                 visit.check();
-                // Main menu from the stalled card, or another handoff, took
-                // the curtain while the chunk was on its way: this one is off.
-                if (loading && loading.curtain()?.visit !== curtain) return;
-                await this.handOff(visit, key, SceneClass, data);
+                // Main menu from the stalled card, the time limit or another
+                // handoff took the curtain while the chunk was on its way:
+                // this one is off.
+                if (!loaded || cardGone()) return;
+                await this.handOff(visit, key, loaded[0], data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
             } finally { visit.close(); release(); }

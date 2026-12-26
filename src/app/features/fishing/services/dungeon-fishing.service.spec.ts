@@ -17,6 +17,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { contestSpeciesForDayKey } from '../../../shared/config/fishing/fishing.config';
 import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { FISHING_POOLS } from '../config/fishing-pools.generated';
@@ -46,6 +47,7 @@ const MISS_SEED = seedWhere(caught => caught === null);
 function setup(opts: { pond?: boolean; roster?: Record<string, unknown>[]; fishing?: Partial<PmdFishingRecord> } = {}) {
     const updateLocalStatus = vi.fn();
     const crashReports = fakeCrashReports();
+    const did = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             {
@@ -66,6 +68,7 @@ function setup(opts: { pond?: boolean; roster?: Record<string, unknown>[]; fishi
                 useValue: { hasBeat: async (beat: string) => beat === 'square.pond' && (opts.pond ?? true) },
             },
             { provide: PartySessionService, useValue: { updateLocalStatus } },
+            { provide: GUILD_NIGHT_REPORT, useValue: { did } },
             provideDungeonFishing(),
         ],
     });
@@ -77,6 +80,7 @@ function setup(opts: { pond?: boolean; roster?: Record<string, unknown>[]; fishi
         save,
         pendingPrizes: () => TestBed.inject(RegistryService).pendingPrizes(),
         updateLocalStatus,
+        did,
         crashReports,
         today: () => gameDayKey(TestBed.inject(ServerClock).now()),
         record: (patch: Partial<PmdFishingRecord>) => records.updateFishing(rec => ({ ...rec, ...patch })),
@@ -231,6 +235,12 @@ describe('DungeonFishingService (doc 27 §2.3)', () => {
             expect(await h.save.getRoster()).toHaveLength(1);
             expect(h.crashReports.reportRejection).toHaveBeenCalledWith('fishing/dungeon-rod-unlock');
         });
+    });
+
+    it('is not fishing on guild night: that is the pond (doc 107 §2)', async () => {
+        const h = setup();
+        await expect(h.cast(CATCH_SEED)).resolves.toMatchObject({ kind: 'caught' });
+        expect(h.did).not.toHaveBeenCalled();
     });
 
     it('touches neither presence nor the pond\'s own session', async () => {

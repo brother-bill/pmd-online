@@ -604,7 +604,7 @@ describe('DungeonScene drives presence', () => {
             syncFloorProtocol: vi.fn(),
             tryReviveFallenTeammate: vi.fn(),
             reconcilePeerMirrors: vi.fn(),
-            publishDownedTeammates: vi.fn(),
+            publishTeammates: vi.fn(),
             reconcileReplicatedEnemies: vi.fn(),
             reconcileReplicatedEscorts: vi.fn(async () => undefined),
             reconcileSelfPosition: vi.fn(),
@@ -620,7 +620,7 @@ describe('DungeonScene drives presence', () => {
                 peersOnFloor: vi.fn(() => onFloor),
             },
             floorSync: { isCatchingUp: () => opts.catchingUp ?? false, submitIntent: vi.fn() },
-            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined },
+            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined, shortcutWord: () => null },
             dungeonTurnStore: { floorNumber: () => 2 },
             player: { isMidStep: false },
             playerAdapter: {

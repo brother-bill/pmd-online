@@ -30,6 +30,7 @@
  *    `friend-area-home.ts` (`habitatOf`, the zone registry, `friendAreaPrice`).
  */
 import { RAID_SCHEDULE } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, type DungeonDef, type SpawnEntry } from '../../../shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_NAME, pitSegmentDef } from '../../../shared/config/pit-config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -209,9 +210,17 @@ export function recruitInfo(species: string): RecruitInfo {
     };
 }
 
-/** The deepest Pit floor the game checks a trial on before it repeats: one full lap of the registry. */
-function pitTrialFloors(): Map<string, number> {
-    const firstFloor = new Map<string, number>();
+/**
+ * Who guards the Pit's trials, and each one's first floor in one full lap of
+ * the registry. In the order of the day (doc 106 §3.2) every guardian but a
+ * pack can stand on any of them, so there is no floor to name.
+ */
+function pitTrialFloors(): Map<string, number | null> {
+    const firstFloor = new Map<string, number | null>();
+    if (BALANCE.pitOrder.enabled) {
+        for (const { boss } of DUNGEON_REGISTRY) if ((boss.count ?? 1) <= 1) firstFloor.set(boss.species, null);
+        return firstFloor;
+    }
     for (let trial = 1; trial <= DUNGEON_REGISTRY.length; trial++) {
         const floor = trial * PIT_BOSS_INTERVAL;
         const species = pitSegmentDef(floor).boss.species;
@@ -333,7 +342,9 @@ export function otherSourceText(source: OtherSource): string {
             ? `Boss of ${dungeonNameOf(source.dungeonId)}, as a group: only a shiny one asks to join.`
             : `Boss of ${dungeonNameOf(source.dungeonId)}. Clear it, then beat the boss there again: ${percentText(bossRecruitChance())} chance it asks to join (up to ${percentText(bossRecruitChance({ rankBonus: BEST_RANK_RECRUIT_BONUS, itemBonus: BEST_HELD_RECRUIT_BONUS }))}).`;
         case 'raid': return 'A weekly raid legendary, always shiny. Everyone who cleared the raid takes one home, once per week each.';
-        case 'pit': return `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
+        case 'pit': return source.floor === null
+            ? 'Guards a trial of the Pit on some days.'
+            : `A shiny prize of the ${PIT_NAME}: the trial on floor ${source.floor} and every lap after.`;
         case 'fishing': return source.opensAtLevel > 0
             ? `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}), once your team has cleared a dungeon of level ${source.opensAtLevel} or higher.`
             : `Caught at Whiscash Pond (${FISH_TIER_WORDS[source.tier]}).`;
@@ -352,7 +363,7 @@ export function otherSourceShort(source: OtherSource): string {
             ? `Boss of ${dungeonNameOf(source.dungeonId)}, in a group`
             : `Boss of ${dungeonNameOf(source.dungeonId)}`;
         case 'raid': return 'Weekly raid';
-        case 'pit': return `${PIT_NAME}, floor ${source.floor}`;
+        case 'pit': return source.floor === null ? `${PIT_NAME}, some days` : `${PIT_NAME}, floor ${source.floor}`;
         case 'fishing': return `Whiscash Pond (${FISH_TIER_WORDS[source.tier]})`;
         case 'partner': return 'Partner choice';
         case 'travel': return source.only ? TRAVEL_ONLY_SHORT : 'Also travels here from Minecraft';

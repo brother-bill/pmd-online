@@ -136,6 +136,9 @@ export class EmoteService {
      */
     readonly wheelOpen = this.chat.emoteWheelOpen;
 
+    /** The chat is open to write in, so the keys and the pad are its own. */
+    readonly composing = computed(() => this.chat.panelOpen());
+
     /** Slot rows for the wheel: the def, or null for an empty spoke. */
     readonly spokes = computed<(EmoteDef | null)[]>(() =>
         this.slots().map(id => (id ? (getEmoteDef(id) ?? null) : null)),

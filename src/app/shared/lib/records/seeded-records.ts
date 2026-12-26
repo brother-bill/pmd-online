@@ -1,4 +1,4 @@
-import type { SeededTeamVerdict } from '@singularity/pmd-contracts';
+import type { SeededSeal, SeededTeamVerdict } from '@singularity/pmd-contracts';
 import { isRecord } from '../util/is-record';
 
 /**
@@ -37,6 +37,12 @@ import { isRecord } from '../util/is-record';
  * recorded its end (`SeededResult.recording`). An attempt with none of them
  * is a phase 1 one: started offline or by a guest, on the public seed, and
  * never recorded (doc 87 §5.2).
+ *
+ * **The week's one rewarded attempt** (doc 87 §10, #7234) is marked
+ * `rewarded` on its attempt and its result, from the server's ticket alone,
+ * and its recorded end carries the grant (`SeededGrant`). Both are for the
+ * screens: the Poké, the item and the badges are api-time's, in the Post
+ * Vault and on the card, so an edited save gains nothing.
  */
 
 export type SeededMode = 'daily' | 'weekly';
@@ -86,6 +92,21 @@ export interface SeededRecording {
 }
 
 /**
+ * What the week's rewarded attempt paid, as api-time granted it (doc 87
+ * §10.2, the contract's `SeededWeeklyReward`): shown, never applied.
+ */
+export interface SeededGrant {
+    /** The seal its deepest accepted floor reached, 0 for none. */
+    seal: SeededSeal;
+    /** Poké credited to the Post Vault. */
+    vaultPoke: number;
+    /** The Trial Chest's rolled items, in the Post Vault. */
+    items: { itemId: string; qty: number }[];
+    /** The badges the account earned for the first time. */
+    badges: string[];
+}
+
+/**
  * Where a recorded attempt's end stands with the server:
  *
  * - `pending`: written before the end was sent, and kept when no answer
@@ -95,13 +116,14 @@ export interface SeededRecording {
  *   clock (`floorAt − startedAt`), the time the friends board ranks. A
  *   daily's `team` is the server's verdict on the team it brought (doc 87
  *   §5.3.1, SR-8): `held` may go on the public daily board. Absent on a
- *   weekly, and from an api-time that sent none.
+ *   weekly, and from an api-time that sent none. The rewarded weekly's
+ *   `reward` is its grant; absent while the Post still owes it.
  * - `refused`: api-time answered with a keyed refusal (`code`, one of
  *   `SEEDED_ATTEMPT_ERRORS`): the attempt is on no board.
  */
 export type SeededResultRecording =
     | { attemptKey: string; state: 'pending' }
-    | { attemptKey: string; state: 'recorded'; timeMs: number; team?: SeededTeamVerdict }
+    | { attemptKey: string; state: 'recorded'; timeMs: number; team?: SeededTeamVerdict; reward?: SeededGrant }
     | { attemptKey: string; state: 'refused'; code: string };
 
 /** The attempt in play. */
@@ -129,6 +151,8 @@ export interface SeededAttempt {
     generatorVersion?: number;
     /** Present when api-time opened the attempt: it is recorded (SR-5). */
     recording?: SeededRecording;
+    /** The week's one rewarded attempt (doc 87 §10.3), as the server's ticket marked it. Absent on any other. */
+    rewarded?: true;
 }
 
 /** A finished attempt, as the result screen shows it and the share line says it. */
@@ -143,6 +167,8 @@ export interface SeededResult {
     at: string;
     /** A recorded attempt's end with the server (SR-5); absent for one never recorded. */
     recording?: SeededResultRecording;
+    /** The week's one rewarded attempt (doc 87 §10.3); absent on a practice weekly and the daily. */
+    rewarded?: true;
 }
 
 /** One mode's record. */
@@ -175,6 +201,9 @@ const SEEDED_ENDS: readonly SeededEnd[] = ['cleared', 'fainted', 'gave-up'];
  * the two equal.
  */
 export const SEEDED_RECORD_TEAMS: readonly SeededTeamVerdict[] = ['held', 'unnamed', 'out-of-sync', 'unscanned', 'lineage', 'team-flag'];
+
+/** The seals a stored grant can name: pmd-contracts' `SEEDED_SEALS`, spelled out for the same reason and held equal by the same spec. */
+export const SEEDED_RECORD_SEALS: readonly SeededSeal[] = [0, 1, 2, 3, 4, 5];
 
 // ── the tolerant reader ────────────────────────────────────────────────────
 
@@ -250,6 +279,20 @@ function recordingOf(raw: unknown): SeededRecording | undefined {
     return { attemptKey: raw['attemptKey'] };
 }
 
+function grantOf(raw: unknown): SeededGrant | undefined {
+    if (!isRecord(raw)) return undefined;
+    const seal = SEEDED_RECORD_SEALS.find(known => known === raw['seal']);
+    if (seal === undefined) return undefined;
+    const items = Array.isArray(raw['items'])
+        ? raw['items'].flatMap(entry => {
+              if (!isRecord(entry) || typeof entry['itemId'] !== 'string') return [];
+              const qty = whole(entry['qty'], 1);
+              return qty === null ? [] : [{ itemId: entry['itemId'], qty }];
+          })
+        : [];
+    return { seal, vaultPoke: whole(raw['vaultPoke']) ?? 0, items, badges: strings(raw['badges']) };
+}
+
 function resultRecordingOf(raw: unknown): SeededResultRecording | undefined {
     const recording = recordingOf(raw);
     if (!recording || !isRecord(raw)) return undefined;
@@ -258,7 +301,10 @@ function resultRecordingOf(raw: unknown): SeededResultRecording | undefined {
     if (raw['state'] === 'recorded') {
         const timeMs = whole(raw['timeMs']);
         const team = SEEDED_RECORD_TEAMS.find(verdict => verdict === raw['team']);
-        return timeMs === null ? undefined : { attemptKey, state: 'recorded', timeMs, ...(team ? { team } : {}) };
+        const reward = grantOf(raw['reward']);
+        return timeMs === null
+            ? undefined
+            : { attemptKey, state: 'recorded', timeMs, ...(team ? { team } : {}), ...(reward ? { reward } : {}) };
     }
     if (raw['state'] === 'refused' && typeof raw['code'] === 'string') return { attemptKey, state: 'refused', code: raw['code'] };
     return undefined;
@@ -284,6 +330,8 @@ function attemptOf(raw: unknown): SeededAttempt | undefined {
         // half of the pair would lay floors no server released.
         ...(seed !== null && generatorVersion !== null ? { seed, generatorVersion } : {}),
         ...(recording ? { recording } : {}),
+        // The mark is the server's, so it means nothing on an attempt the server never opened.
+        ...(recording && raw['rewarded'] === true ? { rewarded: true as const } : {}),
     };
 }
 
@@ -302,6 +350,7 @@ function resultOf(raw: unknown): SeededResult | undefined {
         team: strings(raw['team']),
         at: typeof raw['at'] === 'string' ? raw['at'] : '',
         ...(recording ? { recording } : {}),
+        ...(recording && raw['rewarded'] === true ? { rewarded: true as const } : {}),
     };
 }
 

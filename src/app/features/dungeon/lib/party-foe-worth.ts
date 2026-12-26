@@ -1,11 +1,6 @@
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
+import type { FoeWorth } from './turn-system/entity-types';
 import { topSpawnLevelFor, type SpawnOptions } from './turn-system/enemy-spawner';
-
-/** A foe as an EXP award reads it. */
-export interface FoeWorth {
-    speciesName: string;
-    level: number;
-}
 
 /** One kind of foe a floor can hold: its species, and the highest level it stands at there. */
 export interface FloorFoe {
@@ -35,5 +30,5 @@ export function partyFoeWorth(foe: FoeWorth, floor: readonly FloorFoe[]): FoeWor
     for (const { species, level } of floor) {
         if (species === foe.speciesName) top = Math.max(top, level);
     }
-    return top > 0 ? { speciesName: foe.speciesName, level: Math.min(foe.level, top) } : null;
+    return top > 0 ? { ...foe, level: Math.min(foe.level, top) } : null;
 }

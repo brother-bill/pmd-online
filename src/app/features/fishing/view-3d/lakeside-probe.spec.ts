@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { FISHING_3D as F } from '../config/fishing-3d.config';
-import { freezeLake, lakeFrames, lakeLook, lakePieces, LAKE_STOP_BLEND, lakeToClient, pinLakeStop, poseLake } from './lakeside-probe';
+import { freezeLake, lakeFrames, stageAnglers, lakeLook, lakePieces, LAKE_STOP_BLEND, lakeToClient, pinLakeStop, poseLake } from './lakeside-probe';
 import { LakesideScene } from './lakeside-scene';
 
 /**
@@ -101,6 +101,20 @@ describe('lakeside probe', () => {
         // Behind the camera is nowhere on the canvas.
         const behind = lake.camera.position.clone().add(lake.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(-5));
         expect(lakeToClient(lake, behind.x, behind.y, behind.z)).toBeNull();
+    });
+
+    it('stages made-up anglers on the pier, arms and all, and clears them', () => {
+        lake = buildLake();
+        const pier = () => lake!.graphicsState().anglers.listed;
+        for (const n of [3, 12, 49]) {
+            expect(stageAnglers(lake, n)).toBe(true);
+            expect(pier()).toBe(n);
+        }
+        expect(lakePieces(lake, 'lake_jetty')).toHaveLength(3);
+        stageAnglers(lake, 0);
+        expect(pier()).toBe(0);
+        expect(lakePieces(lake, 'lake_jetty')).toHaveLength(1);
+        expect(stageAnglers(null, 3)).toBe(false);
     });
 
     it('names each dressing slot as a piece, and no flat ambient or post chain', () => {

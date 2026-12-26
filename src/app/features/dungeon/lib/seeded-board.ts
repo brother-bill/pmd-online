@@ -1,5 +1,7 @@
 import type { SeededBoardRow, SeededPublicBoardRow, SeededReviewState, SeededRunMode, SeededTeamVerdict } from '@singularity/pmd-contracts';
+import type { LibIconName } from '@singularity/ngx-ui';
 import { SEEDED_END_KEYS, SEEDED_TEAM_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
+import { SEEDED_NO_SEAL_ICON, SEEDED_SEAL_ICON, seededSealName } from './seeded-reward-lines';
 
 /**
  * The seeded runs' friends board as the player reads it (doc 87 §5.2, Q7,
@@ -28,6 +30,23 @@ export interface SeededBoardLine {
     readonly time: string;
     /** How it ended: "Cleared", "Fainted", "Gave up". */
     readonly end: string;
+    /**
+     * The weekly: the seal the row's rewarded attempt reached (doc 87
+     * §10.5), "Seal II" or "No seal", and the icon beside those words. Null
+     * where the server sent none: the daily, and a week from before the reward.
+     */
+    readonly seal: SeededBoardSeal | null;
+}
+
+/** A row's seal: its words, which carry the meaning, and an icon beside them. */
+export interface SeededBoardSeal {
+    readonly text: string;
+    readonly icon: LibIconName;
+}
+
+function sealOf(t: SeededTranslate, seal: number | undefined): SeededBoardSeal | null {
+    if (seal === undefined) return null;
+    return { text: seededSealName(t, seal), icon: seal > 0 ? SEEDED_SEAL_ICON : SEEDED_NO_SEAL_ICON };
 }
 
 /** The board's rows in board order: deeper first, then faster on the server's clock, then the server's rank. */
@@ -45,6 +64,7 @@ export function seededBoardLines(t: SeededTranslate, rows: readonly SeededBoardR
         floor: t('dungeon.seeded.result.value.floor', { floor: row.floor }),
         time: formatSeededTime(row.timeMs),
         end: t(SEEDED_END_KEYS[row.outcome].word),
+        seal: sealOf(t, row.seal),
     }));
 }
 
@@ -52,6 +72,12 @@ export function seededBoardLines(t: SeededTranslate, rows: readonly SeededBoardR
 export function seededBoardRunLine(t: SeededTranslate, mode: SeededRunMode, key: string): string {
     return t(mode === 'daily' ? 'dungeon.seeded.board.run_daily' : 'dungeon.seeded.board.run_weekly', { key });
 }
+
+/** What the friends board of `mode` lists: every ended daily, or the week's rewarded attempts. */
+export const SEEDED_FRIENDS_BOARD_KEYS: Readonly<Record<SeededRunMode, { readonly about: string; readonly empty: string }>> = {
+    daily: { about: 'dungeon.seeded.board.about', empty: 'dungeon.seeded.board.empty' },
+    weekly: { about: 'dungeon.seeded.board.about_weekly', empty: 'dungeon.seeded.board.empty_weekly' },
+};
 
 // ── the public board (doc 87 §5.3, SR-7) ────────────────────────────────────
 
@@ -86,6 +112,7 @@ export function seededPublicBoardLine(t: SeededTranslate, row: SeededPublicBoard
         floor: t('dungeon.seeded.result.value.floor', { floor: row.floor }),
         time: formatSeededTime(row.timeMs),
         end: t(SEEDED_END_KEYS[row.outcome].word),
+        seal: sealOf(t, row.seal),
         review: row.review,
         reviewText: row.review ? t(SEEDED_REVIEW_KEYS[row.review]) : '',
     };

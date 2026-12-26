@@ -176,6 +176,7 @@ function mountMinimap(opts: {
                     minimapHiddenTraps: unfound,
                     minimapBuried: signal([]),
                     downedTeammates: signal([]),
+                    standingTeammates: signal([]),
                 },
             },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },

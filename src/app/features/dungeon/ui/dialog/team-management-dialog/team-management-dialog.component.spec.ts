@@ -560,6 +560,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Registered',
             'Unregistered',
             'Favorites',
+            'To register',
             'Traveling Pokémon',
         ]);
         tabs()[0].focus();
@@ -1678,7 +1679,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         // Opening the register asks nothing about Minecraft.
         expect(minecraftList).not.toHaveBeenCalled();
-        tabs()[4].click();
+        tabs()[5].click();
         await settle();
         const panel = pane().querySelector('[role="tabpanel"]')!;
         expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
@@ -1686,7 +1687,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // The box's controls are about the box.
         expect(pane().querySelector('.filter-toggle')).toBeNull();
         expect(pane().querySelector('.select-toggle')).toBeNull();
-        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
+        expect(tabs()[5].getAttribute('aria-selected')).toBe('true');
         expect(minecraftList).toHaveBeenCalledTimes(1);
 
         tabs()[0].click();
@@ -1694,7 +1695,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('app-travelling-pokemon-pane')).toBeNull();
         expect(pane().querySelector('.box-grid')).not.toBeNull();
         // Back again: the first answer stands.
-        tabs()[4].click();
+        tabs()[5].click();
         await settle();
         expect(minecraftList).toHaveBeenCalledTimes(1);
     });
@@ -2153,9 +2154,29 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(menuItem('Usual colors')).toBeDefined();
     });
 
+    it('puts who can be registered on a tab of its own, in place of the box, and says who it needs', async () => {
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs()[4].click();
+        await settle();
+        const list = pane().querySelector('[role="tabpanel"] app-recruit-register-pane')!;
+        // Signed out here: the desk says what an account is for.
+        expect(list.textContent).toContain(enText('story.register.guest'));
+        expect(pane().querySelector('.box-grid')).toBeNull();
+        expect(pane().querySelector('.select-toggle')).toBeNull();
+        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
+        // Straight across to the other page, and back to the box.
+        tabs()[5].click();
+        await settle();
+        expect(pane().querySelector('app-recruit-register-pane')).toBeNull();
+        expect(pane().querySelector('app-travelling-pokemon-pane')).not.toBeNull();
+        tabs()[0].click();
+        await settle();
+        expect(pane().querySelector('.box-grid')).not.toBeNull();
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
-        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();
+        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[5].click();
         await settle();
         const travel = pane().querySelector('app-travelling-pokemon-pane')!;
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));

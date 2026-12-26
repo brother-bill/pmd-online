@@ -55,7 +55,8 @@ in spaces counted as the bag counts slots:
 
 | Rank | Normal | Bronze | Silver | Gold | Diamond | Super | Ultra | Hyper | Master | Guildmaster |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Bag slots | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
+| Bag slots, since doc 104 §4 | 28 | 32 | 36 | 40 | 42 | 44 | 46 | 48 | 52 | 56 |
+| Bag slots, before | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
 | Kangaskhan, since 2026-12-09 | 64 | 80 | 96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
 | Kangaskhan, 2026-12-06 to 12-09 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
 | Kangaskhan, per copy, before | 80 | 96 | 128 | 192 | 256 | 320 | 384 | 448 | 512 | 999 |
@@ -79,7 +80,8 @@ space and the storage dialog says which items do not stack, but every tier
 holds more. Hoarders filled her: one player left about 30,000 Poké of items
 behind in a single day because there was nowhere to put them. Each tier went
 up by about a third (Master and Guildmaster a little less, so the steps stay
-an even 32), from 48–256 to 64–320. Normal now holds four Normal bags, and
+an even 32), from 48–256 to 64–320. Normal then held four Normal bags
+(of 16 slots; a little over two since the bags grew, doc 104 §4), and
 Guildmaster about one and a half piles of each of the ~220 item kinds.
 
 The comparison is Explorers of Time, Darkness and Sky, where Kangaskhan
@@ -255,6 +257,36 @@ row's `qty + lockedQty` is kept.
 
 **Keys** (en, es, ja): `capacity.materials`, `capacity.aria.materials` ("{{used}}
 of {{max}} materials shelf stacks used"), `story.storage.filter.materials`.
+
+## §8 Favorites (2026-12-26)
+
+**Owner:** an item can be starred in storage, the way a dungeon is at the
+gate (doc 69 §4).
+
+- **The star** is a toggle after the moves in the storage dialog's detail
+  pane, on the bag tab and the storage tab, at Kangaskhan's and at the home
+  chest. The Egg has none. A starred tile has a gold ★ on its art's corner,
+  and its accessible name and the pane's facts say "favorite".
+- **Order:** the starred items come first in both tabs, within the kind filter
+  and the search. The rest keep their order. Starring a pile moves it at once;
+  the cursor, the pane and focus go with it.
+- **Discarding several at once:** the make-room panel's Throw away takes a
+  whole pile, so a starred item is listed there with its star and no button.
+  Continue still works with everything starred, and the arrival stays owed.
+  Kecleon buys one copy at a time, so selling is unchanged, and "Deposit whole
+  bag" only moves items, so it still takes starred ones. A new screen that
+  sells or discards several at once has to leave the starred items out
+  (`SaveService.getFavoriteItems`).
+- **In the save:** item ids in one comma-separated string of the profile's
+  synced settings bag (`FAVORITE_ITEMS_SETTING`,
+  `core/services/save/favorite-items.ts`), so there is no schema bump, and an
+  older save reads as nothing starred. An id this build does not know is kept.
+- **The bound:** the string stops at 2,048 characters, half of
+  `SAVE_LIMITS.settingValueMax`: about 150 items of the usual id length, and
+  72 of the longest. The next star is refused in words
+  (`story.storage.favorite.full`). `save-list-keepers.spec.ts` holds it.
+
+Pictures: `docs/design/previews/storage-favorites/`.
 
 ## Open items
 

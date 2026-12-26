@@ -10,7 +10,7 @@ import {
     type RosterRowChange,
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../database/database.service';
-import { rosterEntryDoc } from '../../save/roster-entry-doc';
+import { filledIn, rosterEntryDoc, rosterEntryForWire, withRosterLocal, type LinkedMoves } from '../../save/roster-entry-doc';
 import { byRosterId } from './roster-rows-read';
 import type { WireRoster } from './roster-rows-sync';
 
@@ -35,8 +35,8 @@ export interface RosterWrite {
  * The entry as the server stores and hashes it: the contract's fields and no
  * others, with nothing `undefined`. Null when the contract would refuse it.
  */
-export function wireEntry(doc: object): WireEntry | null {
-    const parsed = PmdRosterEntrySchema.safeParse(doc);
+export function wireEntry(doc: LinkedMoves): WireEntry | null {
+    const parsed = PmdRosterEntrySchema.safeParse(rosterEntryForWire(doc));
     return parsed.success ? (JSON.parse(JSON.stringify(parsed.data)) as WireEntry) : null;
 }
 
@@ -56,7 +56,7 @@ export class RosterBases {
     private readonly left = new Set<string>();
 
     constructor(
-        /** At the push's start: the hash of every entry both sides hold alike. */
+        /** At the push's start: the server's hash of every entry both sides hold alike (`agreedHashes`). */
         private readonly agreed: ReadonlyMap<string, string>,
         /** Ids the server keeps no row for (`RosterRowsRecord.unbacked`). */
         private readonly unbacked: ReadonlySet<string>,
@@ -176,7 +176,33 @@ export function settle(result: RosterChangeResult): Settlement {
     return row.deletedReason === 'foreign' ? { kind: 'unbacked', full: false } : { kind: 'drop', row };
 }
 
-/** The hash of every entry of `server` this device holds exactly alike (`RosterBases.agreed`). */
+/**
+ * The change that gives the server's row what it leaves out and this device
+ * knows (`withRosterLocal`): move links and switched-off IQ skills, on a row
+ * written by a build from before the contract carried them. `doc` is
+ * `server` with those filled in. Null when nothing was.
+ */
+export async function fillChange(server: WireEntry, doc: PmdRosterEntry): Promise<RosterRowChange | null> {
+    const entry = filledIn(server, doc) ? wireEntry(doc) : null;
+    return entry && { op: 'upsert', id: entry.id, baseHash: await rosterEntryHash(server), entry };
+}
+
+/**
+ * What the server's row of a Pokémon is once `change` (`fillChange`) was
+ * answered with `result`: the filled one, for the device to adopt like any
+ * other, or whatever the server says instead.
+ */
+export function filledResult(change: RosterRowChange, result: RosterChangeResult, row: RosterRow): RosterChangeResult {
+    if (change.op !== 'upsert' || (result.outcome !== 'applied' && result.outcome !== 'unchanged')) return result;
+    return { id: change.id, outcome: 'adjusted', row: { ...row, seq: result.seq, entry: change.entry } };
+}
+
+/**
+ * The server's hash of every entry of `server` this device holds alike
+ * (`RosterBases.agreed`). One that only leaves out what the device knows
+ * (`withRosterLocal`) is alike too: the device has seen all it says, so its
+ * change goes up against that entry instead of being refused for it.
+ */
 export async function agreedHashes(server: WireRoster, device: WireRoster): Promise<Map<string, string>> {
     const mine = new Map(device.map(entry => [entry.id, entry]));
     const hashes = new Map<string, string>();
@@ -184,7 +210,7 @@ export async function agreedHashes(server: WireRoster, device: WireRoster): Prom
         const theirs = wireEntry(row);
         const own = mine.get(row.id);
         const ours = own === row ? theirs : own ? wireEntry(own) : null;
-        if (theirs && ours && sameText(theirs, ours)) hashes.set(row.id, await rosterEntryHash(theirs));
+        if (theirs && ours && sameText(withRosterLocal(theirs, ours), ours)) hashes.set(row.id, await rosterEntryHash(theirs));
     }
     return hashes;
 }

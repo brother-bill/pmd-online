@@ -108,6 +108,35 @@ describe('SeededResultDialogComponent', () => {
         );
     });
 
+    it('pays out the rewarded attempt, and shows a practice what it would have paid (doc 87 §10.2)', () => {
+        const weekly: SeededResult = { ...RESULT, key: '2026-W50', floor: 26 };
+        const section = (result: SeededResult, mode: 'daily' | 'weekly' = 'weekly') => {
+            const { host } = render({ mode, result, best: null, presetId: mode === 'weekly' ? 'kanto-starters' : null });
+            const el = host.querySelector<HTMLElement>('[data-testid="seeded-result-reward"]');
+            const shown = el && {
+                kind: el.getAttribute('data-reward'),
+                // The section goes by its heading's words.
+                name: host.querySelector(`#${el.getAttribute('aria-labelledby')}`)!.textContent!.trim(),
+                lines: [...el.querySelectorAll('li')].map(li => li.textContent!.trim()),
+                icons: el.querySelectorAll('li lib-icon[aria-hidden="true"], li lib-icon svg').length,
+            };
+            TestBed.resetTestingModule();
+            return shown;
+        };
+        const paid = section({
+            ...weekly,
+            rewarded: true,
+            recording: { attemptKey: 'k', state: 'recorded', timeMs: 1, reward: { seal: 2, vaultPoke: 800, items: [], badges: ['trial-explorer'] } },
+        })!;
+        expect(paid).toMatchObject({ kind: 'paid', name: enText('dungeon.seeded.reward.heading_paid') });
+        expect(paid.lines).toEqual(['Seal II', '800 Poké, in your vault wallet at the Trade Post', 'New badge: Trial Explorer']);
+        expect(paid.icons).toBeGreaterThanOrEqual(3);
+        const practice = section(weekly)!;
+        expect(practice).toMatchObject({ kind: 'practice', name: enText('dungeon.seeded.reward.heading_practice') });
+        expect(practice.lines[1]).toBe('800 Poké at the Trade Post');
+        expect(section(RESULT, 'daily')).toBeNull();
+    });
+
     it('says an unrecorded attempt is on no board, and offers no board to a guest', () => {
         const { byId, host } = render({ mode: 'daily', result: RESULT, best: null, presetId: null });
         expect(byId('seeded-result-recording').textContent!.trim()).toBe(enText('dungeon.seeded.record.unrecorded'));

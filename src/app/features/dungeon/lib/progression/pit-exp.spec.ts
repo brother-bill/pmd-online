@@ -1,5 +1,6 @@
+import { PIT_ORDER_DAILY, type PitRunOrder } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { isPitMiniBossFloor, isPitRestFloor, pitEnemyLevel, pitFloorInBand, pitFoeScale, pitMiniBossLevel, pitSegmentDef, pitSegmentSlot, PIT_ENTRY_LEVEL, type PitMiniBossRule, type PitRestRule } from '../../../../shared/config/pit-config';
+import { isPitMiniBossFloor, isPitRestFloor, pitEnemyLevel, pitFloorDef, pitFloorInBand, pitFoeScale, pitMiniBossLevel, pitSegmentSlot, PIT_ENTRY_LEVEL, type PitMiniBossRule, type PitRestRule } from '../../../../shared/config/pit-config';
 import {
     experienceCatchUp,
     levelForXp,
@@ -8,6 +9,7 @@ import {
     type ExperienceCatchUp,
 } from '../../../../shared/lib/xp-engine/xp-engine';
 import { pitMiniBossSpecies } from '../pit-mini-boss';
+import { pitWildStrength } from '../pit-strength';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
 
 /**
@@ -26,6 +28,9 @@ import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generate
  * With mini bosses (doc 103) those floors keep off the tens, and every tenth
  * floor pays one kill more: the stairs are shut until its mini boss falls, so
  * no team gets past without it. It is the average of the three it can be.
+ *
+ * On a run in the order of a day (`order`, doc 106) the dungeons are that
+ * day's, and every foe is worth its floor's share (`pitWildStrength`).
  */
 function pitLevels(
     kills: number,
@@ -33,6 +38,7 @@ function pitLevels(
     scale: number,
     catchUp: ExperienceCatchUp | undefined,
     rest?: { seed: number; rule: PitRestRule; mini: PitMiniBossRule },
+    order: PitRunOrder = {},
 ): number[] {
     let xp = xpForLevel(PIT_ENTRY_LEVEL);
     const levels = [PIT_ENTRY_LEVEL];
@@ -41,16 +47,17 @@ function pitLevels(
             levels.push(levelForXp(xp));
             continue;
         }
-        const def = pitSegmentDef(floor);
+        const def = pitFloorDef(floor, order);
         const slot = rest ? pitSegmentSlot(rest.seed, floor, rest.rule, rest.mini) : undefined;
         const table = DUNGEON_SPAWN_TABLES[def.id].filter(entry => pitFloorInBand(floor, entry.floors, def.floors, slot));
         const fought = rest ? kills * pitFoeScale(rest.seed, floor, rest.rule, rest.mini) : kills;
         const weight = table.reduce((sum, entry) => sum + entry.weight, 0);
         const foeLevel = pitEnemyLevel(floor);
+        const worth = order.pitRule === PIT_ORDER_DAILY ? pitWildStrength(floor, table)!.exp : 1;
         for (let kill = 0; kill < fought; kill++) {
             const multiplier = catchUp ? experienceCatchUp(foeLevel, levelForXp(xp), catchUp) : 1;
             const gain = table.reduce(
-                (sum, entry) => sum + entry.weight * xpYield(entry.species, foeLevel, xp, scale * multiplier),
+                (sum, entry) => sum + entry.weight * xpYield(entry.species, foeLevel, xp, scale * multiplier * worth),
                 0,
             ) / weight;
             xp += Math.max(1, Math.round(gain));
@@ -60,7 +67,7 @@ function pitLevels(
             const multiplier = catchUp ? experienceCatchUp(level, levelForXp(xp), catchUp) : 1;
             const pool = table.map(entry => entry.species);
             const met = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => pitMiniBossSpecies(seed, floor, pool)!);
-            xp += Math.round(met.reduce((sum, species) => sum + xpYield(species, level, xp, scale * multiplier), 0) / met.length);
+            xp += Math.round(met.reduce((sum, species) => sum + xpYield(species, level, xp, scale * multiplier * worth), 0) / met.length);
         }
         levels.push(levelForXp(xp));
     }
@@ -141,6 +148,37 @@ describe("the Pit's EXP (BALANCE.pitExp, owner 2026-12-19)", () => {
                 expect(Math.abs(levels[floor] - today[floor]), detail).toBeLessThanOrEqual(1);
             }
         }
+    });
+});
+
+/**
+ * The same in the order of a day (doc 106 §3.1): without the floor's share of
+ * a kill's worth, a day with strong dungeons early would level a team faster.
+ * Thirty-two days over 2027, each on a run seed of its own, the mini bosses'
+ * switch on for one and off for the next; a quarter of the year a test, so no
+ * one of them is slow.
+ */
+describe("the Pit's EXP in the order of a day (doc 106, PD-6)", () => {
+    const LAST_FLOOR = 124;
+    const { scale, catchUp } = BALANCE.pitExp;
+    const RUNS = Array.from({ length: 32 }, (_, i) => ({
+        order: { pitDay: new Date(Date.UTC(2027, 0, 1 + i * 11)).toISOString().slice(0, 10), pitRule: PIT_ORDER_DAILY },
+        rest: shippedRest(i + 1, i % 2 === 0),
+    }));
+
+    it.each([1, 2, 3, 4])("keeps an entrant within the bounds of the main quest's order, and near where that puts it (quarter %i)", quarter => {
+        const outside: string[] = [];
+        for (const { order, rest } of RUNS.slice((quarter - 1) * 8, quarter * 8)) {
+            const [few, many] = [4, 6].map(kills => pitLevels(kills, LAST_FLOOR, scale, catchUp, rest, order));
+            const mainQuest = pitLevels(4, LAST_FLOOR, scale, catchUp, rest);
+            for (let floor = 1; floor <= LAST_FLOOR; floor++) {
+                if (isPitRestFloor(rest.seed, floor, rest.rule, rest.mini)) continue;
+                const foes = pitEnemyLevel(floor);
+                const inside = (floor < 30 || foes - few[floor] <= 8) && many[floor] - foes <= 4 && Math.abs(few[floor] - mainQuest[floor]) <= 2;
+                if (!inside) outside.push(JSON.stringify({ day: order.pitDay, floor, few: few[floor], many: many[floor], mainQuest: mainQuest[floor], foes }));
+            }
+        }
+        expect(outside).toEqual([]);
     });
 });
 

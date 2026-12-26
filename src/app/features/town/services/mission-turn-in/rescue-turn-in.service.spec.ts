@@ -121,6 +121,20 @@ describe('RescueTurnInService', () => {
         expect(order).toContain(`pay ${offered.id} oran_berry`);
     });
 
+    it('pays the other rescues when one of them cannot be paid, and keeps that one', async () => {
+        const turnIn = setup();
+        const broken = rescueJobToMission(job(1));
+        const fine = rescueJobToMission(job(2));
+        missions = [doc(broken), doc(fine)];
+        confirm.mockImplementation(async id => ({ kind: 'success', job: job(id, { status: 'rescued' }), reward: 'full' }));
+        const paying = pay.getMockImplementation()!;
+        pay.mockImplementation(async (d, ...rest) => {
+            if (d.id === broken.id) throw new Error('write failed');
+            return paying(d, ...rest);
+        });
+        expect((await turnIn.turnInCompleted(() => true)).map(done => done.missionId)).toEqual([fine.id]);
+    });
+
     it("names the offered item in the player's language in the thank-you", async () => {
         const turnIn = setup();
         missions = [doc(rescueJobToMission(job(1)))];

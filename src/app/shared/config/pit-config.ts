@@ -1,14 +1,15 @@
-import { PIT_BOSS_INTERVAL, mulberry32 } from '@singularity/pmd-contracts';
+import { PIT_BOSS_INTERVAL, PIT_ORDER_FIXED, mulberry32, pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
 import { mixSeed } from '../lib/util/rng';
 import { MAX_LEVEL } from '../types/pokemon';
 import { BALANCE } from './balance.config';
-import { DUNGEON_REGISTRY, dungeonLevel, dungeonName, rescaleFloorBand } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, dungeonName, getDungeonById, rescaleFloorBand } from './dungeon-registry';
 import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
 /**
  * The Pit of N Trials — endless mode (hub-selectable). Every
  * PIT_SEGMENT_FLOORS floors the pit cycles to the next registry dungeon
- * (tileset + spawn table + weather), in dex-boss order, wrapping forever.
+ * (tileset + spawn table + weather), wrapping forever: in dex-boss order, or
+ * in the order of the day the run began on (doc 106, `pitFloorDef`).
  * Every PIT_BOSS_INTERVAL floors is a boss arena holding the SHINY
  * legendary of the segment it lands in — the mode's prize.
  *
@@ -51,10 +52,25 @@ export function pitName(translate: DungeonNameTranslate): string {
     return dungeonName(translate, { displayName: PIT_NAME, nameKey: PIT_NAME_KEY });
 }
 
-/** The registry dungeon skinning a given pit floor (1-based). */
+/**
+ * The registry dungeon a pit floor (1-based) wears in the main quest's order.
+ * A run's own floors are `pitFloorDef`'s; this is for what stays on the old
+ * order whatever the run's is, as a shiny's level does (`pitShinyJoinLevel`).
+ */
 export function pitSegmentDef(floor: number): DungeonDef {
     const segment = Math.floor((Math.max(1, floor) - 1) / PIT_SEGMENT_FLOORS);
     return DUNGEON_REGISTRY[segment % DUNGEON_REGISTRY.length];
+}
+
+/**
+ * The registry dungeon pit floor `floor` wears on a run of `order` (doc 106
+ * §5). An order this build cannot lay is refused before a run starts on it
+ * (`pitOrderKnown`), so the main quest's here is only a floor to stand on.
+ */
+export function pitFloorDef(floor: number, order: PitRunOrder): DungeonDef {
+    if ((order.pitRule ?? PIT_ORDER_FIXED) === PIT_ORDER_FIXED) return pitSegmentDef(floor);
+    const dungeonId = pitDungeonOn(order, Math.max(1, floor));
+    return (dungeonId === null ? undefined : getDungeonById(dungeonId)) ?? pitSegmentDef(floor);
 }
 
 /** Which of its segment's PIT_SEGMENT_FLOORS floors a pit floor is (1-based). */
@@ -114,8 +130,8 @@ export function pitDungeonLevel(floor: number): number {
 
 /**
  * The level a wild shiny met on `floor` joins at (owner, 2026-12-25; doc 03
- * §3): that of the dungeon the floor wears, never over the level it was met
- * at. The Pit's ramp climbs far faster than the dungeons it borrows (floor
+ * §3): that of the dungeon the floor wears in the main quest's order, on
+ * every run (doc 106 §6), and never over the level it was met at. The Pit's ramp climbs far faster than the dungeons it borrows (floor
  * 98's wilds are level 80, in a dungeon of about level 21), so joining as met
  * would make the Pit a shortcut to strong recruits.
  */

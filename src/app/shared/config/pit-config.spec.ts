@@ -1,3 +1,4 @@
+import { PIT_ORDER_VECTORS } from '@singularity/pmd-contracts';
 import {
     isPitBossFloor,
     isPitMiniBossFloor,
@@ -5,6 +6,7 @@ import {
     isPitRestockFloor,
     pitBossLevel,
     pitEnemyLevel,
+    pitFloorDef,
     pitFloorInBand,
     pitFoeScale,
     pitRestockStretch,
@@ -45,6 +47,13 @@ describe('pit config (endless mode)', () => {
         // A full lap of all trials wraps back to the first dungeon
         const lap = DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS;
         expect(pitSegmentDef(lap + 1)).toBe(DUNGEON_REGISTRY[0]);
+    });
+
+    it("wears the dungeons of the run's order, and without one the main quest's (doc 106 §5.2)", () => {
+        for (const { floor, dungeon, ...order } of PIT_ORDER_VECTORS.floors) {
+            if (dungeon !== null) expect(pitFloorDef(floor, order).id, `${JSON.stringify(order)} floor ${floor}`).toBe(dungeon);
+        }
+        for (let floor = 1; floor <= DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS + 10; floor++) expect(pitFloorDef(floor, {})).toBe(pitSegmentDef(floor));
     });
 
     it('a wild shiny joins at its dungeon\'s level, never over the level it was met at', () => {

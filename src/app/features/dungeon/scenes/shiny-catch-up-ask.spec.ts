@@ -25,6 +25,10 @@ import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { parkedRunResume } from '../services/parked-resume';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A guest's own shiny knockout whose ordered report never reached it: the

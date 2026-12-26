@@ -16,6 +16,10 @@ import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A Mega stays on its member for the whole expedition (owner, 2026-12-20,

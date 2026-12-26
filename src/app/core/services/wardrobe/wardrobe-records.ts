@@ -1,4 +1,4 @@
-import { ACCESSORIES, isEarnedAccessory } from '../../../shared/config/accessories.config';
+import { ACCESSORIES, cardBadgeFor, isEarnedAccessory } from '../../../shared/config/accessories.config';
 
 /**
  * The earned half of the wardrobe (doc 45 §16.7, settling doc 42 §10.3):
@@ -17,7 +17,11 @@ export interface PmdWardrobeRecord {
     owned: string[];
 }
 
-const EARNED_IDS = new Set(ACCESSORIES.filter(isEarnedAccessory).map(def => def.id));
+/**
+ * What the save may own: every earned piece but the ones the player card
+ * owns (`cardBadgeFor`), so the save can neither be granted one nor claim it.
+ */
+const EARNED_IDS = new Set(ACCESSORIES.filter(def => isEarnedAccessory(def) && !cardBadgeFor(def)).map(def => def.id));
 
 export function emptyWardrobeRecord(): PmdWardrobeRecord {
     return { v: 1, owned: [] };
@@ -25,8 +29,8 @@ export function emptyWardrobeRecord(): PmdWardrobeRecord {
 
 /**
  * The record as stored, read defensively: `townRecords` is `z.unknown()` in
- * the save contract. An id the catalogue no longer knows (or never marked
- * earned) is dropped rather than trusted.
+ * the save contract. An id the catalogue no longer knows, never marked
+ * earned, or gives to the player card is dropped rather than trusted.
  */
 export function wardrobeRecordOf(raw: unknown): PmdWardrobeRecord {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return emptyWardrobeRecord();

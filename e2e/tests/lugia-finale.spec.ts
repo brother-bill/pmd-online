@@ -15,7 +15,7 @@
  * the graypatch has no alpha census, so this spec does not invent one.
  */
 import { createHash } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { ElementHandle, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { enterBossFloor, HUB_ENTRY_BEATS } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
@@ -213,6 +213,29 @@ async function readLine(page: Page, line: string, speaker?: { name: string; dex:
     expect(await advanceReadyLine(page, { shows: text })).toBe('read');
 }
 
+/**
+ * From the boss's last hit to the outro's first box. The knockout's EXP is
+ * paid before the body leaves the board, and a member it lifts to a level
+ * that teaches a move, with four known, is asked which to forget. The outro
+ * waits behind that answer, so no line comes while the prompt is up. Whether
+ * one opens is the EXP balance's to say (nightly 2026-12-26: a new award took
+ * the partner to Lv 8, Double Team), so each prompt is answered as it
+ * comes, keeping the four, until the box is up.
+ */
+async function keepMovesUntilTheOutro(page: Page): Promise<void> {
+    while (true) {
+        const shown = await page.waitForFunction(() => {
+            const up = (el: Element | null) => (el?.checkVisibility() ? el : null);
+            return up(document.querySelector('app-story-text-dialog')) ??
+                up(document.querySelector('app-move-replace-dialog .skip'));
+        }, undefined, { timeout: 10_000 });
+        const element = shown.asElement() as ElementHandle<HTMLElement>;
+        if (await element.evaluate(el => el.matches('app-story-text-dialog'))) return;
+        await element.click();
+        await element.waitForElementState('hidden');
+    }
+}
+
 test('Lugia is defeated through combat, explains the gray sea and completes Act1', async ({ game }) => {
     // Two floor builds (the gate's floor, then the arena), sixteen story lines
     // each read through the real box with its portrait checked byte for byte,
@@ -325,6 +348,7 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
 
     try { nativeTimeline = await startNativeTimeline(page); }
     catch (error) { timelineErrors.push('start: ' + String(error)); }
+    await keepMovesUntilTheOutro(page);
     for (const key of ['1', '2', '3', '4', '5'] as const) {
         await readLine(page, COPY.aftermath[key], { ...lugia, trait: key === '1' || key === '2' ? 'Sad' : 'Normal' });
     }

@@ -5,6 +5,7 @@ import { WORLD_REPORT_WINDOW_MS, type PlayerCard } from '@singularity/pmd-contra
 import { Subject, type Observable } from 'rxjs';
 import { FriendMessagesService, type ReceivedFriendMessage } from './friend-messages.service';
 import { FriendsService } from './friends.service';
+import { GuildMessagesService, type ReceivedGuildMessage } from './guild-messages.service';
 import { PartySessionService } from './party-session.service';
 import type { ArrivedVia, PeerPresence, WorldRecentChatLine } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -28,6 +29,7 @@ import {
     ChatSendThrottle,
     chatLineSpeech,
     directPeerId,
+    guildPeerId,
     hashTeamName,
     worldCarriesChatKind,
 } from '../lib/chat/chat-protocol';
@@ -113,6 +115,11 @@ function chatFriend(card: Pick<PlayerCard, 'userId' | 'teamName' | 'alias'>): Ch
     return { userId: card.userId, name: card.teamName || card.alias };
 }
 
+/** A line routed by account, not said in a room: a direct message or a Guild line. */
+function byAccount(entry: ChatEntry): boolean {
+    return entry.direct !== undefined || entry.guild !== undefined;
+}
+
 /** Which line of a conversation this is, for telling a kept row from its live entry. */
 function directLineKey(ours: boolean, at: number): string {
     return `${ours ? 'out' : 'in'}:${at}`;
@@ -157,6 +164,10 @@ function senderInfo(peer: PeerPresence): ChatSenderInfo {
  * and `conversation`, the picked friend's kept lines and then the live ones.
  * Neither a world nor a party change takes its lines, which belong to
  * neither; a cleared history or another account does (`cleared`).
+ *
+ * And the Guild channel (doc 102 §4, idea 3), through `GuildMessagesService`:
+ * one more channel on the same terms, its lines (`ChatEntry.guild`) in the one
+ * transcript and kept nowhere. Another Guild or another account takes them.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
@@ -168,6 +179,7 @@ export class ChatService {
     private readonly uiSettings = inject(UiSettingsService);
     private readonly friendMessages = inject(FriendMessagesService);
     private readonly friends = inject(FriendsService);
+    private readonly guildMessages = inject(GuildMessagesService);
 
     /**
      * The chat feature gate: the Charter's 'chat' row (doc 19 §3.1 row 1 —
@@ -294,12 +306,14 @@ export class ChatService {
     /**
      * The channels there are to pick from now (doc 84), in the switch's
      * order: Team and Town with a party AND a world (§3), Town alone in a
-     * world, and Friends beside it while friends can message us (§4.3).
+     * world, and beside it Friends while friends can message us (§4.3) and
+     * Guild while the player has that channel on (doc 102 §4, idea 3).
      */
     readonly channels = computed<readonly ChatChannel[]>(() => {
         if (!this.session.inWorld()) return [];
         const channels: ChatChannel[] = this.session.isActive() ? ['team', 'town'] : ['town'];
         if (this.chatEnabled() && this.friendMessages.available()) channels.push('friends');
+        if (this.chatEnabled() && this.guildMessages.available()) channels.push('guild');
         return channels;
     });
 
@@ -322,12 +336,16 @@ export class ChatService {
     });
 
     /**
-     * Friends was picked and is no longer there (the world dropped, a sign
-     * out, the switch turned off). Nothing is sent until the player picks a
-     * channel again (`setChannel`): a line typed for one friend must not go
-     * out to a party or a town because the relay blinked.
+     * Friends or Guild was picked and is no longer there (the world dropped,
+     * a sign out, the switch turned off, the Guild left): which one, else
+     * null. Nothing is sent until the player picks a channel again
+     * (`setChannel`): a line typed for a friend or the Guild must not go out
+     * to a party or a town because the relay blinked.
      */
-    readonly friendsLost = computed(() => this.pickedChannel() === 'friends' && this.channel() !== 'friends');
+    readonly lostChannel = computed<'friends' | 'guild' | null>(() => {
+        const picked = this.pickedChannel();
+        return (picked === 'friends' || picked === 'guild') && this.channel() !== picked ? picked : null;
+    });
 
     /** The friends a direct message would reach right now, by name: the picker's rows. */
     readonly onlineFriends = computed<readonly ChatFriend[]>(() => {
@@ -379,7 +397,7 @@ export class ChatService {
     });
 
     private readonly _directReceived = new Subject<ChatEntry>();
-    /** Each direct message as it lands in the log: the widget's announcement, whatever channel is up. */
+    /** Each direct message or Guild line as it lands in the log: the widget's announcement, whatever channel is up. */
     readonly directReceived: Observable<ChatEntry> = this._directReceived.asObservable();
     private readonly _openRequested = new Subject<void>();
     /** Open the composer on the channel picked now (`openFriendChat`, `openComposer`): the widget's to do, which owns the panel. */
@@ -387,6 +405,9 @@ export class ChatService {
     private readonly _directFailed = new Subject<ChatFriend>();
     /** A line to this friend was not delivered; the relay never says why (doc 84 §4.2). */
     readonly directFailed: Observable<ChatFriend> = this._directFailed.asObservable();
+    private readonly _guildUnheard = new Subject<void>();
+    /** Our last Guild line reached nobody; the relay never says why (doc 102). */
+    readonly guildUnheard: Observable<void> = this._guildUnheard.asObservable();
 
     private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
@@ -454,6 +475,13 @@ export class ChatService {
         this.friendMessages.received.pipe(takeUntilDestroyed()).subscribe(message => this.receiveDirect(message));
         this.friendMessages.unreachable.pipe(takeUntilDestroyed()).subscribe(friend => this.directUndelivered(friend));
         this.friendMessages.cleared.pipe(takeUntilDestroyed()).subscribe(gone => this.dropDirect(gone));
+        this.guildMessages.acceptsFreeText = () => this.teamTalkOn();
+        this.guildMessages.received.pipe(takeUntilDestroyed()).subscribe(message => this.receiveGuild(message));
+        this.guildMessages.unheard.pipe(takeUntilDestroyed()).subscribe(() => {
+            if (this.log.markUnheard()) this._entries.set([...this.log.list()]);
+            this._guildUnheard.next();
+        });
+        this.guildMessages.cleared.pipe(takeUntilDestroyed()).subscribe(gone => this.dropGuild(gone));
         // An open conversation is read: nothing in it waits.
         effect(() => {
             const friend = this.friend();
@@ -565,10 +593,12 @@ export class ChatService {
     /**
      * The channel a log line was said on: `team` when only the party heard
      * it, `town` when it reached a world room too, `friends` for a direct
-     * message, null for a line said with nobody to hear it (solo, doc 23 §7).
+     * message, `guild` for a Guild line, null for a line said with nobody to
+     * hear it (solo, doc 23 §7).
      */
     channelOf(entry: ChatEntry): ChatChannel | null {
-        return entry.direct ? 'friends' : (this.lineChannels.get(entry) ?? null);
+        if (entry.direct) return 'friends';
+        return entry.guild ? 'guild' : (this.lineChannels.get(entry) ?? null);
     }
 
     /**
@@ -607,8 +637,9 @@ export class ChatService {
         if (!this.chatEnabled()) return false;
         if (!findQuickChatGroup(phraseId)) return false;
         if (!this.unlockedPhraseIds().has(phraseId)) return false;
-        if (this.friendsLost()) return false;
+        if (this.lostChannel()) return false;
         if (this.channel() === 'friends') return this.sendDirect('q', phraseId, '');
+        if (this.channel() === 'guild') return this.sendGuild('q', phraseId, '');
         const now = Date.now();
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
@@ -652,8 +683,9 @@ export class ChatService {
         if (!this.teamTalkOn() && !force) return false;
         const trimmed = text.trim().slice(0, BALANCE.chatMaxChars);
         if (!trimmed) return false;
-        if (this.friendsLost()) return false;
+        if (this.lostChannel()) return false;
         if (this.channel() === 'friends') return this.sendDirect('t', '', filterChatText(trimmed));
+        if (this.channel() === 'guild') return this.sendGuild('t', '', filterChatText(trimmed));
         const now = Date.now();
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
@@ -691,10 +723,30 @@ export class ChatService {
     private sendDirect(kind: 'q' | 't', phraseId: string, text: string): boolean {
         const friend = this.friend();
         if (!friend) return false;
+        return this.sendRelayed(
+            { kind, phraseId, text },
+            payload => this.friendMessages.send(friend.userId, payload),
+            { direct: { friend: friend.userId, name: friend.name, undelivered: false, kept: false } },
+        );
+    }
+
+    /** A line to the Guild (doc 102 §4, idea 3), on `sendDirect`'s terms. */
+    private sendGuild(kind: 'q' | 't', phraseId: string, text: string): boolean {
+        return this.sendRelayed({ kind, phraseId, text }, payload => this.guildMessages.send(payload), {
+            guild: { from: null, unheard: false },
+        });
+    }
+
+    /** A line routed by account rather than said in a room: sent, then logged with who it was for. */
+    private sendRelayed(
+        { kind, phraseId, text }: { kind: 'q' | 't'; phraseId: string; text: string },
+        send: (payload: ChatPayload) => boolean,
+        audience: Pick<ChatEntry, 'direct' | 'guild'>,
+    ): boolean {
         const now = Date.now();
         if (!this.throttle.tryAcquire(now)) return false;
         const seq = this.seq++;
-        if (!this.friendMessages.send(friend.userId, { k: kind, p: phraseId, t: text, ts: now, seq })) return false;
+        if (!send({ k: kind, p: phraseId, t: text, ts: now, seq })) return false;
         this.applyScope();
         const entry = this.log.addLocal(
             kind,
@@ -704,7 +756,7 @@ export class ChatService {
             seq,
         );
         if (!entry) return false;
-        entry.direct = { friend: friend.userId, name: friend.name, undelivered: false, kept: false };
+        Object.assign(entry, audience);
         this._entries.set([...this.log.list()]);
         return true;
     }
@@ -958,6 +1010,38 @@ export class ChatService {
         this.dropWaiting([...this._waiting().keys()].filter(dropped));
     }
 
+    // ─── the Guild channel (doc 102 §4, idea 3) ───
+
+    /**
+     * A guildmate's line, already checked by `GuildMessagesService`: through
+     * the log's own receive rules under the name the Guild's card shows, on
+     * whatever channel is up, with no bubble, as a friend's. A mute made on
+     * their team name in a party holds here too.
+     */
+    private receiveGuild({ from, line, at }: ReceivedGuildMessage): void {
+        if (!this.chatEnabled() || (from.teamName && this.isMuted(from.teamName))) return;
+        this.applyScope();
+        const entry = this.log.addRemote({ ...line, ts: at, seq: this.seq++ }, guildPeerId(from.userId), {
+            name: from.name,
+            badge: '',
+            rankTier: from.rankTier,
+        });
+        if (!entry) return;
+        entry.guild = { from: from.userId, unheard: false };
+        this._entries.set([...this.log.list()]);
+        if (!this.panelOpen()) this._unread.update(n => n + 1);
+        this._directReceived.next(entry);
+    }
+
+    /** One player's Guild lines go (they were blocked), or all of them (another Guild, another account). */
+    private dropGuild(gone: number | 'all'): void {
+        this.log.retain(entry => !entry.guild || (gone !== 'all' && entry.guild.from !== gone));
+        const kept = this.log.list();
+        if (kept.length === this._entries().length) return;
+        this._entries.set([...kept]);
+        this._unread.update(n => Math.min(n, kept.length));
+    }
+
     private dropWaiting(friends: readonly number[]): void {
         if (friends.length === 0) return;
         this._waiting.update(map => new Map([...map].filter(([friend]) => !friends.includes(friend))));
@@ -1055,23 +1139,24 @@ export class ChatService {
      * Outside a world nothing is a world line, so a party change there wipes
      * everything, exactly as before.
      *
-     * A direct message is neither's (doc 84 §4): it stays through both.
+     * A direct message is neither's (doc 84 §4), and nor is a Guild line
+     * (doc 102): they stay through both.
      */
     private applyScope(): void {
         const next = this.currentScope();
         const prev = this.logScope;
         this.logScope = next;
         if (!sameWorld(prev.world, next.world)) {
-            this.log.clear(entry => entry.direct !== undefined);
-            const direct = this.log.list();
-            this._entries.set([...direct]);
-            this._unread.update(n => Math.min(n, direct.length));
+            this.log.clear(byAccount);
+            const kept = this.log.list();
+            this._entries.set([...kept]);
+            this._unread.update(n => Math.min(n, kept.length));
             this.pending.clear();
             this._reported.set(new Set());
             return;
         }
         if (prev.party === next.party) return;
-        this.log.retain(entry => this.worldLines.has(entry) || entry.direct !== undefined);
+        this.log.retain(entry => this.worldLines.has(entry) || byAccount(entry));
         const kept = this.log.list();
         this._entries.set([...kept]);
         this._unread.update(n => Math.min(n, kept.length));
@@ -1137,15 +1222,16 @@ export class ChatService {
      * the party room never reached the relay, which could not match it.
      *
      * A friend's typed line too (doc 84 §4.2), while the relay still holds
-     * its hash (`WORLD_REPORT_WINDOW_MS`), never one read back from history.
+     * its hash (`WORLD_REPORT_WINDOW_MS`), never one read back from history,
+     * and a guildmate's in the Guild channel likewise (doc 102).
      */
     canReport(entry: ChatEntry): boolean {
-        if (entry.direct) {
+        if (byAccount(entry)) {
             return (
                 BALANCE.worldChatReport &&
                 entry.kind === 't' &&
                 entry.peerId !== CHAT_SELF &&
-                !entry.direct.kept &&
+                !entry.direct?.kept &&
                 this.session.inWorld() &&
                 Date.now() - entry.ts < WORLD_REPORT_WINDOW_MS
             );
@@ -1166,8 +1252,8 @@ export class ChatService {
 
     /**
      * Report one line to the relay: `{ t: 'report', peer, line }` with the
-     * sender's world peer id (a direct message says `from`, the friend's
-     * account id, instead) and the text as shown (the relay hashes it
+     * sender's world peer id (a direct message or a Guild line says `from`,
+     * the sender's account id, instead) and the text as shown (the relay hashes it
      * after the same trim and filter, so it matches what was sent). Once per
      * line, and no more than `BALANCE.worldChatReportBurst` in any
      * `worldChatReportWindowMs`, which keeps under the relay's own budget.
@@ -1182,8 +1268,9 @@ export class ChatService {
         this.reportTimes = this.reportTimes.filter(at => at > since);
         if (this.reportTimes.length >= BALANCE.worldChatReportBurst) return false;
         const peer = this.worldSenders.get(entry);
-        const left = entry.direct
-            ? this.session.reportWorldDm(String(entry.direct.friend), entry.text)
+        const account = entry.direct?.friend ?? entry.guild?.from;
+        const left = account
+            ? this.session.reportWorldAccount(String(account), entry.text)
             : peer !== undefined && this.session.reportWorldLine(peer, entry.text);
         if (!left) return false;
         this.reportTimes.push(now);

@@ -40,10 +40,19 @@ describe('seeded-board (doc 87 §5.2, SR-5)', () => {
             floor: 'B99F',
             time: '1:01:02',
             end: enText('dungeon.seeded.end.cleared'),
+            seal: null,
         });
         // The caller's row says so in words, not by color alone.
         expect(lines[1]).toMatchObject({ rank: 2, name: 'Ash (you)', you: true, time: '25:00', end: enText('dungeon.seeded.end.gave_up') });
         expect(lines[2]).toMatchObject({ rank: 2, name: 'Player 9' });
+    });
+
+    it('says a weekly row\'s seal in words, with an icon beside them, and nothing where the server sent none (doc 87 §10.5)', () => {
+        const seals = seededBoardLines(t, [row(1, 60, 1, { seal: 3 }), row(2, 9, 1, { seal: 0 }), row(3, 5, 1)]).map(line => line.seal);
+        expect(seals.map(seal => seal?.text ?? null)).toEqual(['Seal III', 'No seal', null]);
+        // Told apart without color twice over: other words, and another icon.
+        expect(seals[0]!.icon).not.toBe(seals[1]!.icon);
+        expect(seededPublicBoardLines(t, [publicRow(4, 99, 1, { seal: 5 })])[0].seal?.text).toBe('Seal V');
     });
 
     it('names the board\'s run and its day or week', () => {

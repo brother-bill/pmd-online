@@ -125,7 +125,7 @@ interface Client {
 function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: boolean }[]): Client[] {
     const clients: Client[] = [];
     const others = (self: Client) => clients.filter(c => c !== self);
-    const peersOf = (self: Client) => others(self).map(c => ({ peerId: c.id, hp: c.hp, location: 'dungeon' as const }));
+    const peersOf = (self: Client) => others(self).map(c => ({ peerId: c.id, hp: c.hp, location: 'dungeon' as const, floor: c.floor }));
     /** Deliver to every other client a microtask later, as a network would. */
     const relay = (self: Client, send: (to: Client) => void) => {
         for (const to of others(self)) queueMicrotask(() => send(to));
@@ -146,6 +146,10 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             signalStairsReady: vi.fn((floor: number) =>
                 relay(client, to => to.session.onStairsReady?.({ floor }, client.id))),
             updateLocalStatus: vi.fn(),
+            // Every member's build takes a shortcut, and this run has none (doc 105)
+            supportsShortcuts: () => true,
+            supportsPartyVotes: () => true,
+            peersIn: () => peersOf(client),
         };
         const floorSync = { reportStairsWait: vi.fn(), reportSelfFainted: vi.fn(), isSparringFloor: () => false };
         const playerAdapter = {
@@ -164,6 +168,7 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             scene: { isActive: () => true },
             session,
             floorSync,
+            partyVote: {},
             dungeonTurnStore: {
                 floorNumber: () => client.floor,
                 addMessage: vi.fn((key: string) => void log.push(key)),
@@ -173,7 +178,7 @@ function party(specs: { id: string; hp?: number; at?: GridPosition; stubborn?: b
             trans: { instant: (key: string, params?: Record<string, unknown>) => t(key, params) },
             promptText: (key: string, params?: Record<string, unknown>) => t(key, params),
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
-            run: { isActive: () => true },
+            run: { isActive: () => true, dungeon: () => undefined, runInstanceId: () => 'run-1', describeForParty: () => null },
             bossFloorController: { bossScene: undefined },
             cutsceneActive: false,
             player: {},
@@ -255,8 +260,9 @@ async function settle(): Promise<void> {
     for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
-/** The open stairs prompt of `client` (exactly one). */
-function openPrompt(client: Client): Question {
+/** The open stairs prompt of `client` (exactly one). It opens once the run is known to have no shortcut here. */
+async function openPrompt(client: Client): Promise<Question> {
+    await settle();
     expect(client.dialogs.open, `${client.id} has one question open`).toHaveLength(1);
     return client.dialogs.open[0];
 }
@@ -280,7 +286,7 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
 
         const asking = stepOntoStairs(a);
-        const prompt = openPrompt(a);
+        const prompt = await openPrompt(a);
         expect(prompt.data).toEqual(stairsPrompt(t));
         prompt.answer(false);
         expect(await asking).toBe(false);
@@ -304,7 +310,7 @@ describe('the stairs prompt in a party never splits it', () => {
         const start = Date.now();
 
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         expect(await asking).toBe(true);
         await settle();
 
@@ -326,13 +332,13 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const start = Date.now();
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
         await vi.advanceTimersByTimeAsync(3_000);
         const bAsking = stepOntoStairs(b);
-        const prompt = openPrompt(b);
+        const prompt = await openPrompt(b);
         // The vote's countdown, from B's own copy of its timer.
         expect(prompt.data).toEqual(stairsPrompt(t, (BALANCE.stairsVoteMs - 3_000) / 1000));
         expect(prompt.data.note).toBe(`The team leaves in ${(BALANCE.stairsVoteMs - 3_000) / 1000}s either way.`);
@@ -350,13 +356,13 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const start = Date.now();
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
         await vi.advanceTimersByTimeAsync(2_000);
         const bAsking = stepOntoStairs(b);
-        openPrompt(b).answer(false);
+        (await openPrompt(b)).answer(false);
         expect(await bAsking).toBe(false);
         await settle();
 
@@ -374,7 +380,7 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b, c] = party([{ id: 'aaa' }, { id: 'bbb' }, { id: 'ccc', hp: 0 }]);
         const start = Date.now();
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
@@ -383,7 +389,7 @@ describe('the stairs prompt in a party never splits it', () => {
         expect(c.session.signalStairsReady).toHaveBeenCalledWith(FLOOR);
 
         const bAsking = stepOntoStairs(b);
-        openPrompt(b).answer(false);
+        (await openPrompt(b)).answer(false);
         await bAsking;
         await settle();
         expect(a.advances, 'B is not ready: nobody leaves early').toEqual([]);
@@ -401,12 +407,12 @@ describe('the stairs prompt in a party never splits it', () => {
         // still arrive after the party left.
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb', stubborn: true }]);
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
         const bAsking = stepOntoStairs(b);
-        const prompt = openPrompt(b);
+        const prompt = await openPrompt(b);
         await vi.advanceTimersByTimeAsync(BALANCE.stairsVoteMs);
         expect(prompt.closed, 'the vote took the question away').toBe(true);
         expect([a.floor, b.floor]).toEqual([FLOOR + 1, FLOOR + 1]);
@@ -428,12 +434,12 @@ describe('the stairs prompt in a party never splits it', () => {
     it('a closing dialog settles as no answer at all: no "stayed" line on the floor being left', async () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
         const bAsking = stepOntoStairs(b);
-        const prompt = openPrompt(b);
+        const prompt = await openPrompt(b);
         await vi.advanceTimersByTimeAsync(BALANCE.stairsVoteMs);
 
         expect(prompt.closed).toBe(true);
@@ -446,12 +452,12 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb', stubborn: true }]);
         (b.scene as unknown as { missionsLeft: unknown[] }).missionsLeft = [{ type: 'rescue', client: 'Caterpie' }];
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 
         const mission = stepOntoStairs(b);
-        const missionPrompt = openPrompt(b);
+        const missionPrompt = await openPrompt(b);
         expect(missionPrompt.data.title).toBe(t('story.dungeon.leaveMission.title'));
         await vi.advanceTimersByTimeAsync(BALANCE.stairsVoteMs);
         expect(missionPrompt.closed).toBe(true);
@@ -461,7 +467,7 @@ describe('the stairs prompt in a party never splits it', () => {
         // On the new floor, a hidden staircase's offer, and a floor rebuild
         // while it is open (a leader switch): its late yes takes nothing.
         const hidden = call(b.engine, 'resolveStairsStep', { kind: 'hidden', at: { ...STAIRS } }) as Promise<boolean>;
-        const hiddenPrompt = openPrompt(b);
+        const hiddenPrompt = await openPrompt(b);
         call(b.scene, 'retireLeavingQuestion');
         expect(hiddenPrompt.closed).toBe(true);
         hiddenPrompt.answer(true);
@@ -478,7 +484,7 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const start = Date.now();
         const bAsking = stepOntoStairs(b);
-        const prompt = openPrompt(b);
+        const prompt = await openPrompt(b);
         expect(prompt.data.note, 'no vote yet: the plain question').toBeUndefined();
 
         // A takes the other way down meanwhile (a second staircase, a
@@ -500,7 +506,7 @@ describe('the stairs prompt in a party never splits it', () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb', at: BESIDE }]);
         const start = Date.now();
         const aAsking = stepOntoStairs(a);
-        openPrompt(a).answer(false);
+        (await openPrompt(a)).answer(false);
         await aAsking;
 
         // B cannot step onto A (the floor host refuses an occupied tile), so
@@ -509,7 +515,7 @@ describe('the stairs prompt in a party never splits it', () => {
         expect(b.engine.stairsOffer()).toEqual({ kind: 'plain', at: STAIRS, beside: true });
         call(b.scene, 'offerStairsHere');
         await settle();
-        const prompt = openPrompt(b);
+        const prompt = await openPrompt(b);
         expect(prompt.data).toEqual(stairsPrompt(t));
         prompt.answer(true);
         await settle();
@@ -533,7 +539,7 @@ describe('the stairs prompt in a party never splits it', () => {
     it('our own turn clock runs out on an open prompt: it is answered Cancel, which costs nothing', async () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const asking = stepOntoStairs(a);
-        const prompt = openPrompt(a);
+        const prompt = await openPrompt(a);
 
         call(a.scene, 'onOwnTurnTimedOut');
 
@@ -550,7 +556,7 @@ describe('the stairs prompt in a party never splits it', () => {
     it('a detour taken while a vote is open joins it, and keeps the vote\'s destination', async () => {
         const [a, b] = party([{ id: 'aaa' }, { id: 'bbb' }]);
         const asking = stepOntoStairs(a);
-        openPrompt(a).answer(true);
+        (await openPrompt(a)).answer(true);
         await asking;
         await settle();
 

@@ -1,5 +1,5 @@
 import { activeSaveSlot } from '../../../core/services/save-slots/save-slot-pointer';
-import { readPendingRestore, readSaveOwner } from '../../../core/services/sync/save-owner';
+import { settledSaveOwner } from '../../../core/services/sync/save-owner';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import type { HomeVisibility } from '../../../shared/lib/home-snapshot/home-snapshot';
@@ -111,5 +111,5 @@ export function closesToSomebody(note: VisitorSettingNote): boolean {
 
 /** The account the save on this device is known to belong to; null for a guest's, or while a restore is unfinished. */
 export function savedHomeOwner(): number | null {
-    return readPendingRestore() ? null : readSaveOwner();
+    return settledSaveOwner();
 }

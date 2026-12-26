@@ -18,6 +18,7 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { playtimeRecordOf, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { withRosterLocal } from '../save/roster-entry-doc';
 
 /**
  * The blob's canonical form with `savedAt` removed, or null when it cannot be
@@ -107,6 +108,18 @@ function withoutPlaytime(blob: PmdSaveBlob): PmdSaveBlob {
  */
 export function sameSaveIgnoringPlaytime(a: PmdSaveBlob, b: PmdSaveBlob): boolean {
     return sameSaveContent(withoutPlaytime(a), withoutPlaytime(b));
+}
+
+/**
+ * `cloud` with what its roster leaves out and `device` knows of the same
+ * Pokémon (`withRosterLocal`): move links and switched-off IQ skills, on
+ * entries saved by a build from before the contract carried them. A device
+ * apart from the cloud only there has something to send, and the player has
+ * nothing to choose.
+ */
+export function withRosterOf(cloud: PmdSaveBlob, device: PmdSaveBlob): PmdSaveBlob {
+    const mine = new Map(device.roster.map(entry => [entry.id, entry]));
+    return { ...cloud, roster: cloud.roster.map(entry => withRosterLocal(entry, mine.get(entry.id))) };
 }
 
 /**

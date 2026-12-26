@@ -26,6 +26,12 @@ export interface DungeonGenerationConfig {
      */
     floorProfileId?: string;
     /**
+     * Which floor of the run this is, from 1, read with `floorProfileId` for
+     * the dungeon's own Monster House chance on it
+     * (`EOS_MONSTER_HOUSE_CHANCES`). Absent: the dungeon level's rule.
+     */
+    floorNumber?: number;
+    /**
      * The dungeon the floor belongs to, read with `dungeonLevel` for its
      * buried-item density (`floorGenerationProfile`). Absent: the balance
      * default. Ignored without a dungeon level.

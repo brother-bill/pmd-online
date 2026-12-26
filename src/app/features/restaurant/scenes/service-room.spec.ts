@@ -100,6 +100,21 @@ describe('RestaurantScene runs a service only in the room on screen', () => {
  * was started from comes back after it.
  */
 describe('RestaurantScene’s Weekly Shift', () => {
+    it('sends a best still waiting when the title card opens, and does not wait on it', async () => {
+        const { scene } = makeScene('diner');
+        const sendBest = vi.fn(() => new Promise<void>(() => undefined));
+        const opened = vi.fn((..._args: unknown[]) => ({ closed: of(undefined) }));
+        Object.assign(scene, {
+            dialogBusy: false,
+            cafeWeekly: { sendBest },
+            records: { payOwed: async () => 0, load: async () => emptyRestaurantRecord(), record: () => emptyRestaurantRecord(), showRunSign: vi.fn() },
+            dialogService: { open: opened },
+        });
+        await (scene as unknown as { openTitle(): Promise<void> }).openTitle();
+        expect(sendBest).toHaveBeenCalledOnce();
+        expect(opened).toHaveBeenCalledOnce();
+    });
+
     const WEEK = '2026-W52';
     const SHIFT = weeklyShiftFor(WEEK)!;
     const HOME = SHIFT.blueprintId === 'open' ? 'diner' : 'open';
@@ -187,7 +202,13 @@ describe('RestaurantScene’s Weekly Shift', () => {
             const setup: KitchenSetup = { seed: SHIFT.seed, blueprintId: SHIFT.blueprintId, menu: SHIFT.menu, chefs: [{ peer: 'me', species: '0004' }] };
             const kitchen = { self: 0, isHost: true, state: { ...initKitchen(setup), phase: 'ended' } } as unknown as KitchenLink;
             const opened: { mode: string }[] = [];
+            // Never answered: the results must open without it.
+            const sendBest = vi.fn(() => {
+                expect(settled).toHaveLength(1);
+                return new Promise<void>(() => undefined);
+            });
             Object.assign(scene, {
+                cafeWeekly: { sendBest },
                 kitchen,
                 serviceKey: `weekly:${WEEK}`,
                 weeklyShift: { week: WEEK, home: HOME },
@@ -197,6 +218,7 @@ describe('RestaurantScene’s Weekly Shift', () => {
             });
             await internals.closeDay(kitchen);
             expect(settled).toEqual([{ key: `weekly:${WEEK}`, weekly: { week: WEEK, devTouched } }]);
+            expect(sendBest).toHaveBeenCalledOnce();
             expect(opened.map(data => data.mode)).toEqual(['weekly']);
             expect(restarts).toEqual([{ blueprintId: HOME, paletteDungeon: 'tiny-woods' }]);
         }

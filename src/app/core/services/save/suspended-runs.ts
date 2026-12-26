@@ -11,8 +11,10 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
@@ -401,8 +403,11 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(value['pitOrder'])),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -500,8 +505,11 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyDescentBeat: row.storyDescentBeat,
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
+        numberKey: row.numberKey,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
+        shortcuts: row.shortcuts,
+        pitOrder: row.pitOrder,
         recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
@@ -536,8 +544,11 @@ type ParkedRunDetail = Partial<
         | 'storyDescentBeat'
         | 'storyGuest'
         | 'coatSalt'
+        | 'numberKey'
         | 'coatsTaken'
         | 'bossTakenFloor'
+        | 'shortcuts'
+        | 'pitOrder'
         | 'recruitAsks'
     >
 >;
@@ -592,8 +603,12 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('storyGuest', storyGuestOf(detail['storyGuest'])),
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        // Floors not walked stay not walked, also where a record with no seed rebuilds others
+        ...optional('shortcuts', shortcutsOf(detail['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(detail['pitOrder'])),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
@@ -675,6 +690,8 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             ...(fallen?.length ? { fallenHands: fallen } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
             ...(restockFloor ? { restockFloor } : {}),
+            // Left out, the rest of the run would be laid in the main quest's order
+            ...pitRunOrderOf(copy),
         });
     }
     return copies;
@@ -689,6 +706,22 @@ function trapUsesOf(value: unknown): Record<string, number> | undefined {
         uses[tile] = sprung;
     }
     return uses;
+}
+
+/** The first floor is always walked, so a landing lies at least two past what was skipped. */
+function shortcutsOf(value: unknown): PmdRunState['shortcuts'] | undefined {
+    if (!isRecord(value)) return undefined;
+    const skipped = wholeIn(value['skipped'], 1, PARKED_FLOOR_MAX);
+    if (skipped === undefined) return undefined;
+    const landing = wholeIn(value['landing'], skipped + 2, PARKED_FLOOR_MAX);
+    return landing === undefined ? undefined : { skipped, landing };
+}
+
+/** Left out, a run saved on its way in would take the order of the day it is resumed on. */
+function parkedPitOrderOf(value: unknown): PmdRunState['pitOrder'] | undefined {
+    if (!isRecord(value) || value['pitRule'] === undefined) return undefined;
+    const order = pitRunOrderOf(value);
+    return order ? pitOrderToPark(order) : undefined;
 }
 
 function cafeMealOf(value: unknown): PmdRunState['cafeMeal'] | undefined {

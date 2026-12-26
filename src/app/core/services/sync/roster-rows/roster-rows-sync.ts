@@ -12,7 +12,8 @@ export interface RosterAgreement {
     readonly server: WireRoster;
     /**
      * This device's roster as it was weighed against it. The same array after
-     * a restore or a PUT, which made them one.
+     * a restore or a PUT, which made them one, but for what a restore found
+     * only on this device (`withRosterLocal`): that is this device's change.
      */
     readonly device: WireRoster;
     /** How far into the server's rows `server` was read (`RosterRead.since`), when that is known. */

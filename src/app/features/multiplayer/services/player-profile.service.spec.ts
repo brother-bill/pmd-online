@@ -80,6 +80,19 @@ describe('PlayerProfileService (#4541)', () => {
         expect(none.ok && none.walker).toBeNull();
     });
 
+    it('carries the Guild the server says they wear, and a mark it cannot read costs only the mark', async () => {
+        const guild = { id: 9, name: 'Tidepool Rescue', tag: 'TIDE', emblem: { shape: 'circle', symbol: 'drop', primary: 'sky', secondary: 'ivory' } };
+        const load = service.load('alice');
+        await answer({ body: { ...ANSWER, card: { ...CARD, guild } } });
+        const profile = await load;
+        expect(profile.ok && profile.card.guild).toEqual(guild);
+
+        const newer = service.load('bob');
+        await answer({ body: { ...ANSWER, card: { ...CARD, guild: { ...guild, emblem: { ...guild.emblem, shape: 'anvil' } } } } });
+        const none = await newer;
+        expect(none.ok && none.card.guild).toBeUndefined();
+    });
+
     it('holds a stranger’s team name to the presence rule: filtered, then bounded', async () => {
         const load = service.load('alice');
         await answer({ body: { ...ANSWER, card: { ...CARD, teamName: `Team SHIT ${'W'.repeat(40)}` } } });

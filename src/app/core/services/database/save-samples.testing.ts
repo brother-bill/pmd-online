@@ -93,6 +93,7 @@ export const SAVE_SAMPLES: Record<string, Doc> = {
         },
         bossesTaken: { v: 1, marks: ['mt-thunder:7919:4242:10'] },
         pendingRegistrations: [],
+        pendingReceipts: [{ kind: 'recruit', id: 'whismur-1', at: '2026-01-05T00:00:00.000Z', join: { species: 'Whismur', level: 4, moves: ['Pound'], origin: 'wild', gender: 'F' } }],
         pendingReleases: [],
         pendingRunReports: [],
         pendingPrizes: [],

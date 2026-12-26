@@ -37,14 +37,17 @@ function harness(options: { signedIn?: boolean; enabled?: boolean; inWorld?: boo
     const worldState = signal<{ state: string }>({ state: options.inWorld === false ? 'off' : 'in' });
     const worldFriendsOnline = signal<readonly string[]>([]);
     const frames: { token: string; open: boolean }[] = [];
+    /** The Guild channel's switch in each of `frames`. */
+    const guildBits: boolean[] = [];
     const dms: { to: string; payload: ChatPayload }[] = [];
     const session = {
         worldState,
         inWorld: computed(() => worldState().state === 'in'),
         worldFriendsOnline,
-        sendWorldFriends: vi.fn((token: string, open: boolean) => {
+        sendWorldFriends: vi.fn((token: string, open: boolean, guild: boolean) => {
             if (worldState().state !== 'in') return false;
             frames.push({ token, open });
+            guildBits.push(guild);
             return true;
         }),
         sendWorldDm: vi.fn((to: string, payload: ChatPayload) => {
@@ -111,7 +114,7 @@ function harness(options: { signedIn?: boolean; enabled?: boolean; inWorld?: boo
     const tokenAsks = () => asked.filter(request => request.url === TOKEN_URL && request.method === 'POST').length;
 
     return {
-        service, session, frames, dms, user, signedIn, worldState, worldFriendsOnline, list, friendsService,
+        service, session, frames, guildBits, dms, user, signedIn, worldState, worldFriendsOnline, list, friendsService,
         save, replies, asked, tokenAsks, settle, welcome, settings: () => settings,
     };
 }
@@ -215,6 +218,40 @@ describe('FriendMessagesService (doc 84 §4)', () => {
             const h = await talkingToBoth();
             h.friendsService.parted.next({ userId: 42, kind: 'unblocked' });
             expect(h.service.conversation(42)).toHaveLength(1);
+        });
+    });
+
+    describe('the Guild channel\'s switch, in the same frame (doc 102 §4, idea 3)', () => {
+        const sent = (h: ReturnType<typeof harness>) => h.frames.map(({ token, open }, i) => [token, open, h.guildBits[i]]);
+
+        it('alone is enough for a token, with Friends chat said to be off and still off here', async () => {
+            const h = harness({ friends: null });
+            await h.settle();
+            h.service.guildSwitch.set(true);
+            await h.settle();
+            expect(sent(h)).toEqual([['tok-1', false, true]]);
+            expect(h.service.send(42, TEXT)).toBe(false);
+            expect(h.friendsService.refreshIfStale, 'only Friends chat reads the list').not.toHaveBeenCalled();
+        });
+
+        it('turned on or off beside Friends chat, goes at once with the token in hand', async () => {
+            const h = harness({ enabled: true });
+            await h.settle();
+            h.service.guildSwitch.set(true);
+            await h.settle();
+            await h.service.setEnabled(false);
+            await h.settle();
+            h.service.guildSwitch.set(false);
+            await h.settle();
+            expect(sent(h)).toEqual([
+                ['tok-1', true, false],
+                ['tok-1', true, true],
+                ['tok-1', false, true],
+                ['tok-1', false, false],
+            ]);
+            expect(h.tokenAsks()).toBe(1);
+            await h.welcome();
+            expect(h.tokenAsks(), 'both off: nothing more is asked').toBe(1);
         });
     });
 

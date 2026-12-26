@@ -1,9 +1,9 @@
+import type { GuildLampRow, GuildPennant, GuildCard } from '@singularity/pmd-contracts';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { RaidScheduleService, type ResolvedRaidWeek } from '../../../../dungeon/services/raid-schedule.service';
-import type { GuildLampRow, GuildPennant, PennantGuildCard } from '../../../lib/guild-corner/guild-lamps.contract';
 import { GuildLampsComponent } from './guild-lamps.component';
 import { enText } from '../../../../../../testing/en-pack';
 
@@ -16,7 +16,7 @@ const ME = 11;
 const WEEK = '2026-W53';
 const member = (userId: number, alias: string) =>
     ({ player: { userId, teamName: `Team ${alias}`, alias, aliasAvatar: 'Eevee', leaderSpecies: 'Pikachu', rankTier: 3 }, role: 'member' as const, joinedAt: '2026-12-01T00:00:00.000Z' });
-const guild = (pennants?: GuildPennant[], memberCount = 3): PennantGuildCard => ({
+const guild = (pennants?: GuildPennant[], memberCount = 3): GuildCard => ({
     id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
     memberCount, openToNewPlayers: true, foundedAt: '2026-12-01T00:00:00.000Z',
     members: [member(ME, 'Ada'), member(12, 'Bo'), member(13, 'Cy')],
@@ -29,7 +29,7 @@ const MINE = { deed: 'board', userId: ME } as const;
 const GONE = { deed: 'raid' } as const;
 const rayquaza = (weekKey: string): GuildPennant => ({ boss: 'Rayquaza', dexNo: 384, weekKey });
 
-async function render(card: PennantGuildCard, lamps: GuildLampRow | null | undefined, week = WEEK) {
+async function render(card: GuildCard, lamps: GuildLampRow | null | undefined, week = WEEK) {
     const current = signal<ResolvedRaidWeek | null>(null);
     const resolve = vi.fn(async () => {
         const resolved: ResolvedRaidWeek = { weekKey: week, raid: { boss: 'Rayquaza', dexNo: 384, sourceDungeonId: 'sky-tower' }, source: 'server' };

@@ -7,6 +7,7 @@ import { bossRecruitChance, bossRecruitRoll } from '../lib/progression';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PrizeToHold } from '../../../shared/lib/registry/registry-types';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 
 /**
  * The boss revisit offer is rolled from the shared run seed (#1958) — the
@@ -23,6 +24,7 @@ function client(selfId: string, runSeed: number, heldItem = '') {
     const offers: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
         // A party of two in the run: the other member's presence says dungeon.
         session: { selfId, isActive: () => true, peers: () => [{ peerId: selfId === 'host' ? 'peer' : 'host', location: 'dungeon' }] },
         run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
@@ -45,6 +47,9 @@ function client(selfId: string, runSeed: number, heldItem = '') {
         (scene as unknown as { bossFloor: BossFloor }).bossFloor.maybeRecruitBoss(DEF);
     return { recruit, offered: () => offers.length > 0 };
 }
+
+// The register is another spec's subject (`recruit-yes-reload.spec.ts`).
+useRecruitReceipts(false);
 
 describe('boss revisit recruit — one roll for the whole party (#1958)', () => {
     afterEach(() => vi.restoreAllMocks());
@@ -111,6 +116,7 @@ function shinyClient(
     const held: PrizeToHold[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         trans: { instant: (key: string) => key },
+        registerList: { askLine: () => undefined },
         session,
         run: { runSeed: () => runSeed, bossLevel: () => 20, bossTakenOn: () => false, noteBossTaken: () => undefined, dungeon: () => null },
         saveService: {

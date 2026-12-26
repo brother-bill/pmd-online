@@ -69,6 +69,7 @@ function harness(opts: { party?: boolean; kind?: readonly string[] } = {}) {
             runSeed: () => 42,
             contentsRunSeed: () => 42,
             bossLevel: () => 60,
+            guardianStrength: () => undefined,
             dl: () => 30,
             isRaid: () => false,
             isPit: () => false,

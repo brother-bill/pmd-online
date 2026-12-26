@@ -91,8 +91,10 @@ interface ParkedReplay {
     save?: unknown;
     ledgerQueued?: unknown;
     /**
-     * What the save blob does not carry of the roster (`RosterLocalRow`: move
-     * links, IQ switches, quiz natures): an import alone would drop it.
+     * What the save blob does not carry of the roster (`rosterLocalRow`: the
+     * quiz natures): an import alone would drop it. A park from before
+     * 2026-12-26 has the move links and IQ switches here too, which its blob
+     * leaves out, and they go back the same way.
      */
     rosterLocal?: unknown;
     /** The quiz natures by id, in a park from before `rosterLocal`. */

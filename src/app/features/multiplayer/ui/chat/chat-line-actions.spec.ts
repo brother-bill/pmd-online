@@ -15,6 +15,8 @@ const none: ChatLineActionState = {
     muted: false,
     canReport: false,
     reported: false,
+    canBlock: false,
+    blockBusy: false,
 };
 
 describe('chatLineActionOptions', () => {
@@ -24,13 +26,14 @@ describe('chatLineActionOptions', () => {
         ]);
     });
 
-    it('orders the rows View profile, Add friend, Mute, Report', () => {
-        const all = { ...none, canViewProfile: true, canAddFriend: true, canReport: true };
+    it('orders the rows View profile, Add friend, Mute, Report, Block', () => {
+        const all = { ...none, canViewProfile: true, canAddFriend: true, canReport: true, canBlock: true };
         expect(chatLineActionOptions(all, 'A', t).map(option => option.value)).toEqual([
             'profile',
             'friend',
             'mute',
             'report',
+            'block',
         ]);
     });
 
@@ -42,6 +45,11 @@ describe('chatLineActionOptions', () => {
     it('keeps a reported line’s row, refused, so a press can say it was reported', () => {
         const report = chatLineActionOptions({ ...none, canReport: true, reported: true }, 'A', t).at(-1);
         expect(report).toMatchObject({ label: 'story.chat.reported', refused: true, value: 'report' });
+    });
+
+    it('refuses Block while one is being asked about, and names whom', () => {
+        const block = chatLineActionOptions({ ...none, canBlock: true, blockBusy: true }, 'A', t).at(-1);
+        expect(block).toMatchObject({ refused: true, ariaLabel: 'story.friends.block.name(A)', value: 'block' });
     });
 
     it('refuses Add friend while a request is out, and names the sender in its label', () => {

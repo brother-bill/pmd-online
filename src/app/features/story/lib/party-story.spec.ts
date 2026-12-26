@@ -28,6 +28,8 @@ describe('party story rules', () => {
         expect(storyMissionTally(new Set([5, 6, 7]), 5, 7)).toEqual({ done: 3, total: 3 });
         // Floors outside the run are not objectives.
         expect(storyMissionTally(new Set([0, 9]), 1, 4)).toEqual({ done: 0, total: 4 });
+        // Floors a shortcut skipped are not either (doc 105): B3F to B12F here.
+        expect(storyMissionTally(new Set([1, 2, 13, 14]), 1, 14, 10)).toEqual({ done: 4, total: 4 });
     });
 
     it('plays the starter’s beat for a follower, and our own otherwise', () => {

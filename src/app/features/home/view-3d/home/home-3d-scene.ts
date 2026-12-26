@@ -554,7 +554,6 @@ export class Home3dScene {
         this.gardenDay = options.gardenDay;
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
-        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.stage = new ThreeStage<Home3dQuality>(canvas, {
             camera: this.camera,
             draw: (dt, nowMs) => this.draw(dt, nowMs),
@@ -567,6 +566,7 @@ export class Home3dScene {
             quality: 'full',
             createRenderer: next => this.createRenderer(next),
         });
+        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl, renderer: this.stage.renderer });
         // The fill and the key (no GPU work: lights only), the key's target in
         // the scene so a room's frame moves it (`aimKey`).
         this.rig = home3dLightRig(this.stage.scene);

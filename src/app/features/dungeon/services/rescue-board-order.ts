@@ -40,25 +40,36 @@ export function rescuersOnTheWay(job: Pick<RescueJob, 'rescuersOnTheWay'>): numb
     return typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : 0;
 }
 
+/**
+ * Whether a member of the player's own guild posted this SOS (doc 102 §4
+ * idea 4). Absent from an older server, meaning no.
+ */
+export function rescueFromGuildmate(job: Pick<RescueJob, 'fromGuildmate'>): boolean {
+    return job.fromGuildmate === true;
+}
+
 /** Whether a rescuer would be paid an offered item for this SOS. */
 export function rescueOffersItem(job: Pick<RescueJob, 'rewardItemId' | 'rewardClaimed'>): boolean {
     return !rescueRewardClaimed(job) && !!job.rewardItemId && isRescueGiftItem(job.rewardItemId);
 }
 
 /**
- * The rescue tab's order (owner 2026-12-02): an SOS whose reward is still
+ * The rescue tab's order: a guildmate's SOS before everybody else's (doc 102
+ * §4 idea 4, owner 2026-12-24), and within each of the two groups the board's
+ * own order (owner 2026-12-02): an SOS whose reward is still
  * there first (a shared SOS a first rescue already paid out comes after,
  * parent #6019), then one with a thank-you offer, then the shallower floor
  * (a quicker rescue), then the one closest to closing, then the board's own
  * order (newest first) for a tie.
  */
-export function sortRescueJobs<T extends Pick<RescueJob, 'rewardItemId' | 'rewardClaimed' | 'floor' | 'createdAt' | 'closesAt'>>(
+export function sortRescueJobs<T extends Pick<RescueJob, 'rewardItemId' | 'rewardClaimed' | 'floor' | 'createdAt' | 'closesAt' | 'fromGuildmate'>>(
     jobs: readonly T[],
 ): T[] {
     const deadline = (job: T) => rescueSosDeadline(job) ?? Number.POSITIVE_INFINITY;
     return jobs
         .map((job, index) => ({ job, index }))
         .sort((a, b) =>
+            Number(rescueFromGuildmate(b.job)) - Number(rescueFromGuildmate(a.job)) ||
             Number(rescueRewardClaimed(a.job)) - Number(rescueRewardClaimed(b.job)) ||
             Number(rescueOffersItem(b.job)) - Number(rescueOffersItem(a.job)) ||
             a.job.floor - b.job.floor ||

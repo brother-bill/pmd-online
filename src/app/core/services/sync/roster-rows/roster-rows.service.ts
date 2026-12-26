@@ -19,7 +19,7 @@ import { AWAY_NOTICES } from '../away-notices';
 import { RUN_IN_PLAY } from '../run-in-play';
 import { byRosterId, pullRosterRows } from './roster-rows-read';
 import type { RosterAdoption, RosterRowsEnd, RosterRowsHost, RosterRowsReplication } from './roster-rows-replication';
-import { clearRosterRows, readRosterRows, rosterRowsKey, writeRosterRows, type RosterRowsRecord } from './roster-rows-record';
+import { ROSTER_WIRE, clearRosterRows, readRosterRows, rosterRowsKey, writeRosterRows, type RosterRowsRecord } from './roster-rows-record';
 import {
     ROSTER_ROWS_SYNC,
     type PutEnd,
@@ -230,6 +230,7 @@ export class RosterRowsService implements RosterRowsSync {
             account: agreement.account,
             generation: this.server.generation,
             schema: pmdRosterSchema.version,
+            wire: ROSTER_WIRE,
             epoch: mintId('rows'),
             started: false,
             unbacked: [],
@@ -293,14 +294,15 @@ export class RosterRowsService implements RosterRowsSync {
         return this.started && !this.broken && this.server?.account === account && canHash();
     }
 
-    /** Is `record` about the rows this server keeps now, for the save schema this build runs? */
+    /** Is `record` about the rows this server keeps now, for the save schema and the contract this build runs? */
     private fits(record: RosterRowsRecord): boolean {
         const { server } = this;
         return (
             server !== null &&
             record.account === server.account &&
             record.generation === server.generation &&
-            record.schema === pmdRosterSchema.version
+            record.schema === pmdRosterSchema.version &&
+            record.wire === ROSTER_WIRE
         );
     }
 

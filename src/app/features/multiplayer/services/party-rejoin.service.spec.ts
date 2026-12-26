@@ -86,6 +86,12 @@ class FakeSession {
     sendWhereabouts = (payload: PartyWhereabouts, to: string) =>
         void this.answers.push({ payload, to });
     localWhereabouts = () => ({ location: this.location, floor: this.floor });
+    /** The members whose game lays the Pit's orders as ours does. */
+    readonly pitAlike = new Set<string>();
+    peerLaysPitOrder = (peerId: string) => this.pitAlike.has(peerId);
+    /** The run whose start this member has told the party. */
+    announced: string | null = null;
+    announcedRun = (runId: string | undefined) => runId !== undefined && runId === this.announced;
 
     /** A full party refused us (`MAX_PEERS`): the real session leaves too. */
     refusedAsFull(): void {
@@ -654,12 +660,49 @@ describe('PartyRejoinService', () => {
             });
         });
 
+        it('keeps a run still being put together in town to itself until its start is out', () => {
+            session.location = 'hub';
+            run.startRun({ id: 'tiny-woods', index: 0, floors: 5 } as never, 4242);
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers).toEqual([{ payload: { location: 'hub' }, to: FRIEND }]);
+            session.announced = run.runInstanceId();
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[1].payload.run).toMatchObject({ dungeonId: 'tiny-woods', runId: run.runInstanceId() });
+        });
+
+        it('a member on the way in behind the party says where it is going', () => {
+            session.location = 'hub';
+            run.notePartyPresence(true);
+            run.startRun({ id: 'tiny-woods', index: 0, floors: 5 } as never, 4242);
+            run.markFollowingParty();
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[0].payload.run).toMatchObject({ dungeonId: 'tiny-woods', runSeed: 4242 });
+        });
+
         it('never drags a stranger into a spar', () => {
             session.location = 'dungeon';
             session.floor = 1;
             run.startSparring({ seed: 7, ruleset: { mode: '1v1' } as never, seats: [SELF] });
             session.onWhereRequest?.(FRIEND);
             expect(session.answers[0].payload).toEqual({ location: 'dungeon' });
+        });
+
+        it('offers a Pit run in the order of a day only to a game that lays its floors (doc 106 §5.3)', () => {
+            session.location = 'dungeon';
+            session.floor = 12;
+            const day = { pitDay: '2027-01-04', pitRule: 1 };
+            run.startPitRun(7, day);
+            // An older game, or one whose presence has not come yet: it asks again
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[0].payload).toEqual({ location: 'dungeon' });
+            session.pitAlike.add(FRIEND);
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[1].payload.run).toMatchObject({ ...day, dungeonId: 'the-pit', runSeed: 7, floor: 12 });
+            // The main quest's order is every game's
+            session.pitAlike.clear();
+            run.startPitRun(7);
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[2].payload.run).toMatchObject({ dungeonId: 'the-pit' });
         });
     });
 

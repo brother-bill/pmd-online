@@ -412,7 +412,7 @@ legendary Pokémon taken out.
 
 ### §5.2 Sleeping wild Pokémon
 
-**Status (2026-12-24): built, and off until floor generator 22.** A player
+**Status (2026-12-26): built, and on since floor generator 22.** A player
 asked for it on Discord ("Chance for Dungeon Pokemon to be asleep (They only
 wake up if you are right next to them)"). The owner approved the plan the same
 day: "Walking next to a sleeping pokemon would wake them I believe in the
@@ -448,7 +448,7 @@ can only change with `GENERATOR_VERSION`, and the Daily Descent and the Weekly
 Trial play a new version from the date its row in pmd-contracts'
 `SEEDED_GENERATOR_PINS` names (doc 87 §4.3). `WILD_SLEEP_GENERATOR` is 22: the
 bump that takes in the Monster House chances (#6899) and the late floor loot
-(#7680) turns this on with them, on one date.
+(#7680) turned this on with them, on one date (2026-12-27).
 
 **What the bot runs say** (`pnpm sim:wild-sleep`, 2026-12-24): it is flavor,
 not difficulty. The same teams played the same seeds with nobody asleep and
@@ -591,9 +591,6 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 ## Open items
 
-- none (waits on the generator 22 bump, whose branch #6899 already has) §5.2's
-  sleeping wild Pokémon turn on when `GENERATOR_VERSION` reaches 22. That
-  bump's History entry names them.
 - none (proposed as a fleet ticket by job 10667) The Sableye/Froslass wall
   exceptions §5.5 lists beside the shipped Ghost wall-phasing rule: neither
   is modeled in `terrain-traversal.ts`.

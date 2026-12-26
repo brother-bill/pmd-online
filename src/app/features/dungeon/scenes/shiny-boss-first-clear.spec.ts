@@ -18,6 +18,10 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import { parkedRunResume } from '../services/parked-resume';
 import type { BossFloor } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A shiny boss also asks to join on the player's first clear of its dungeon
@@ -98,6 +102,7 @@ function device(cleared: readonly string[] = []) {
         const log: string[] = [];
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
             run, db, auth: { accountVersion: 0 },
             session: { selfId: 'us', isActive: () => options.party === true, peers: () => (options.party ? [ENTRANT] : []) },
             crashReports: { reportRejection: () => () => undefined },

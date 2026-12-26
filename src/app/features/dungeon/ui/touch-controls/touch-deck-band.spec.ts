@@ -11,6 +11,7 @@ import {
     STORY_INSET_VARS,
     TOUCH_DECK_BAND,
     barBand,
+    coveredControls,
     dockRoom,
     endBand,
     publishBarBand,
@@ -412,5 +413,102 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
         for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(hud).toContain(`var(${name}, 0px)`);
         for (const name of [BAR_BAND_VARS.shoulderRoom, BAR_BAND_VARS.edgeRoom]) expect(hud).toContain(`var(${name}, 50vh)`);
         expect(hud).toContain(`var(${BAR_BAND_VARS.edgeLane}, 0px)`);
+    });
+});
+
+/**
+ * The chat's composer on a floor, a phone on its side: L and R stood on Quick
+ * Chat and the keyboard button while the player wrote. The boxes are what
+ * Chromium laid out with phone emulation on 2026-12-26: the open panel, its
+ * bottom row, and the deck's controls.
+ */
+describe('coveredControls: what the open composer reaches steps aside', () => {
+    interface Laid {
+        viewport: [number, number];
+        panel: number[];
+        L: number[];
+        R: number[];
+        stick: number[];
+        faces: number[];
+        report: number[];
+        start: number[];
+        /** The bottom row: Quick Chat, the field, the keyboard button, Send. */
+        row: number[][];
+    }
+    const LAID: Record<string, Laid> = {
+        '844x390': {
+            viewport: [844, 390], panel: [12, 12, 832, 194],
+            L: [43, 174, 115, 218], R: [710, 174, 782, 218], stick: [24, 268, 134, 378], faces: [672, 230, 820, 378],
+            report: [328, 338, 372, 382], start: [380, 338, 464, 382],
+            row: [[18, 144, 111, 188], [114, 144, 733, 188], [736, 144, 780, 188], [782, 144, 826, 188]],
+        },
+        '844x300': {
+            viewport: [844, 300], panel: [12, 12, 832, 162],
+            L: [43, 84, 115, 128], R: [710, 84, 782, 128], stick: [24, 178, 134, 288], faces: [672, 140, 820, 288],
+            report: [328, 248, 372, 292], start: [380, 248, 464, 292],
+            row: [[18, 112, 111, 156], [114, 112, 733, 156], [736, 112, 780, 156], [782, 112, 826, 156]],
+        },
+        '568x320': {
+            viewport: [568, 320], panel: [12, 12, 556, 172],
+            L: [43, 104, 115, 148], R: [434, 104, 506, 148], stick: [24, 198, 134, 308], faces: [396, 160, 544, 308],
+            report: [190, 268, 234, 312], start: [242, 268, 326, 312],
+            row: [[18, 122, 111, 166], [114, 122, 457, 166], [460, 122, 504, 166], [506, 122, 550, 166]],
+        },
+        '1024x768': {
+            viewport: [1024, 768], panel: [12, 12, 1012, 206],
+            L: [24, 532, 96, 576], R: [928, 486, 1000, 530], stick: [24, 594, 174, 744], faces: [804, 548, 1000, 744],
+            report: [418, 716, 462, 760], start: [470, 716, 554, 760],
+            row: [[18, 156, 112, 200], [115, 156, 911, 200], [914, 156, 958, 200], [962, 156, 1006, 200]],
+        },
+    };
+    const laidDeck = (m: Laid): TouchDeckControls => ({
+        orientation: 'landscape',
+        viewport: { width: m.viewport[0], height: m.viewport[1] },
+        shoulderL: rect(m.L), shoulderR: rect(m.R), stick: rect(m.stick), faces: rect(m.faces), report: rect(m.report), start: rect(m.start),
+    });
+    const NONE = { shoulders: false, stick: false, faces: false, foot: false };
+
+    it.each([
+        ['844x390', { ...NONE, shoulders: true }],
+        // Short of height (a browser's bars): X stands on the keyboard button too.
+        ['844x300', { ...NONE, shoulders: true, faces: true }],
+        ['568x320', { ...NONE, shoulders: true, faces: true }],
+        // A tablet has the height for both.
+        ['1024x768', NONE],
+    ])('%s', (size, expected) => {
+        const m = LAID[size];
+        expect(coveredControls(laidDeck(m), [rect(m.panel)])).toEqual(expected);
+    });
+
+    it.each(Object.keys(LAID))('%s: nothing left on screen touches the row, whose every control is 44px or more', size => {
+        const m = LAID[size];
+        const covered = coveredControls(laidDeck(m), [rect(m.panel)]);
+        const left = [
+            ...(covered.shoulders ? [] : [m.L, m.R]),
+            ...(covered.stick ? [] : [m.stick]),
+            ...(covered.faces ? [] : [m.faces]),
+            ...(covered.foot ? [] : [m.report, m.start]),
+        ].map(rect);
+        for (const control of m.row.map(rect)) {
+            expect(Math.min(control.right - control.left, control.bottom - control.top)).toBeGreaterThanOrEqual(UI_TOUCH_TARGET_PX);
+            const on = left.filter(r => r.left < control.right && r.right > control.left && r.top < control.bottom && r.bottom > control.top);
+            expect(on).toEqual([]);
+        }
+    });
+
+    it('takes the whole deck while the on-screen keyboard fills the screen, and nothing once it is closed', () => {
+        const deck = laidDeck(LAID['844x390']);
+        expect(coveredControls(deck, [rect([12, 12, 832, 378])])).toEqual({ shoulders: true, stick: true, faces: true, foot: true });
+        expect(coveredControls(deck, [])).toEqual(NONE);
+    });
+
+    it('takes L and R together, though the box reaches one', () => {
+        expect(coveredControls(laidDeck(LAID['844x390']), [rect([12, 12, 400, 194])])).toEqual({ ...NONE, shoulders: true });
+    });
+
+    it('leaves the upright deck alone, and one not measured yet', () => {
+        const upright = deckOf(MEASURED['390x844']);
+        expect(coveredControls(upright, [rect([0, 0, 390, 844])])).toEqual(NONE);
+        expect(coveredControls(null, [rect([0, 0, 390, 844])])).toEqual(NONE);
     });
 });

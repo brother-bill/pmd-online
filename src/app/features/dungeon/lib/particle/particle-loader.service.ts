@@ -2,6 +2,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import Phaser from 'phaser';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
+import { foldSheetTexture } from '../../../../shared/lib/rendering/fold-sheet';
 import { isDirection8, particleOrientation, travelDirection, type ParticleOrientation } from './particle-orientation';
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './effect-depth';
 
@@ -225,6 +226,11 @@ export class ParticleLoaderService {
                 if (!settle()) return;
                 if (!scene.textures.exists(key)) {
                     reject(new Error(`atlas unavailable: ${key}`));
+                    return;
+                }
+                // A strip over the GPU's texture limit draws as black squares.
+                if (!foldSheetTexture(scene, p)) {
+                    reject(new Error(`too large for this GPU: ${key}`));
                     return;
                 }
                 this.loaded.add(key);

@@ -1,25 +1,26 @@
 import { signal } from '@angular/core';
 import type Phaser from 'phaser';
-import type { GuildEmblem, PlayerCard } from '@singularity/pmd-contracts';
+import type { GuildEmblem, PlayerCard, GuildLampRow, GuildCard } from '@singularity/pmd-contracts';
 import type { DistrictInteractable } from '../../../../core/scenes/district-kit/district-interactables';
 import { isInteractableKey } from '../../../../core/scenes/district-kit/district-interactables';
 import { hudClearanceCount } from '../../../../shared/lib/canvas-text/hud-clearance';
-import type { GuildLampRow, PennantGuildCard } from '../../lib/guild-corner/guild-lamps.contract';
 import type { GuildCornerView } from '../../services/guild-roll/guild-corner.service';
 import { GUILD_BANNER_SIZE } from '../../ui/guild-emblem/guild-banner';
-import { GUILD_BANNER_POI, GuildCornerLayer, cornerGuildmateKey } from './guild-corner-layer';
+import { GUILD_BANNER_POI, GUILD_BOOK_POI, GuildCornerLayer, cornerGuildmateKey } from './guild-corner-layer';
 import { GUILD_LAMP_SIZE, GUILD_PENNANTS_SIZE } from '../../ui/guild-emblem/guild-lamp-art';
-import { GUILD_CORNER_BANNER, GUILD_CORNER_LAMPS, GUILD_CORNER_PENNANTS, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './guild-hall-stations';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_BOOK, GUILD_CORNER_LAMPS, GUILD_CORNER_PENNANTS, GUILD_CORNER_SPOTS, GUILD_HALL_STATIONS } from './guild-hall-stations';
 
 /** The Guild corner's drawing half: the banner and the stand-ins, reconciled every frame (doc 102 §4 idea 1). */
 
 const EMBLEM: GuildEmblem = { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' };
 const player = (userId: number, leaderSpecies = 'Pikachu') =>
     ({ userId, teamName: `Team ${userId}`, alias: `Player ${userId}`, aliasAvatar: 'Eevee', leaderSpecies, rankTier: 1 }) satisfies PlayerCard;
-const view = (players: ReturnType<typeof player>[], guild: Partial<PennantGuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null, lamps: GuildLampRow | null = null): GuildCornerView => ({
+const view = (players: ReturnType<typeof player>[], guild: Partial<GuildCard> = {}, weekHome: GuildCornerView['weekHome'] = null, lamps: GuildLampRow | null = null): GuildCornerView => ({
     weekHome,
     lamps,
-    guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as PennantGuildCard,
+    night: null,
+    book: false,
+    guild: { id: 7, name: 'Lamp Bearers', tag: 'LAMP', emblem: EMBLEM, ...guild } as GuildCard,
     guildmates: players.map((card, spot) => ({ spot, player: card })),
 });
 
@@ -155,6 +156,15 @@ describe('GuildCornerLayer', () => {
         expect(h.images.map(image => image.destroyed)).toEqual([false]);
     });
 
+    it('names the next guild night on the banner, before the home of the week (doc 102 §4 idea 7)', async () => {
+        const h = setup();
+        const night = { day: 'Friday', time: '8:00 PM' };
+        await h.sync({ ...view([], {}, { player: player(3), changed: false, own: false }), night });
+        expect(h.rows.get(GUILD_BANNER_POI)!.def.label).toEqual({ key: 'story.guild_roll.night.line', params: night });
+        await h.sync(view([]));
+        expect(h.rows.get(GUILD_BANNER_POI)!.def.label).toMatchObject({ key: 'story.guild_roll.guild-label' });
+    });
+
     it('waits for the emblem\'s art, and asks once when it cannot be drawn', async () => {
         const late = setup();
         late.ready.set(false);
@@ -191,6 +201,21 @@ describe('GuildCornerLayer', () => {
         expect(up()).toEqual([]);
         await h.sync(null);
         expect(hudClearanceCount(h.game)).toBe(0);
+    });
+
+    it('lays the Guild\'s book on the rug while it can be read, a walk-up of its own (idea 8)', async () => {
+        const h = setup();
+        const books = () => h.images.filter(image => image.key.startsWith('guild-book:') && !image.destroyed);
+        await h.sync(view([]));
+        expect(books()).toHaveLength(0);
+        expect(h.rows.has(GUILD_BOOK_POI)).toBe(false);
+        await h.sync({ ...view([]), book: true });
+        await h.sync({ ...view([]), book: true });
+        expect(books().map(image => image.key)).toEqual(['guild-book:navy:gold']);
+        expect(h.rows.get(GUILD_BOOK_POI)!.def).toMatchObject({ ...GUILD_CORNER_BOOK.foot, label: { key: 'story.guild_book.title' }, response: { kind: 'card' } });
+        await h.sync(view([]));
+        expect(books()).toHaveLength(0);
+        expect(h.rows.has(GUILD_BOOK_POI)).toBe(false);
     });
 
     it('keeps the lamps between the two posts and off the board\'s papers, and the pennants right under the banner', () => {

@@ -349,10 +349,16 @@ export class SceneLoadingService {
         this.revealHolds.push({ visit: current.visit, until: limited });
     }
 
-    /** The scene behind the curtain failed to build: stop waiting and offer Retry now. */
-    fail(target: string): void {
+    /**
+     * The scene behind the curtain failed to build: stop waiting and offer
+     * Retry now. `codeMissing`: its code did not download, which the browser
+     * never asks for again on this page (`isCodeDownloadFailure`), so the
+     * Retry on offer reloads the page.
+     */
+    fail(target: string, codeMissing = false): void {
         const current = this.state();
         if (!current || current.target !== target || current.revealing) return;
+        if (codeMissing && this.retryFn) this.retryFn = () => this.reloadPage();
         this.stall(current.visit);
     }
 

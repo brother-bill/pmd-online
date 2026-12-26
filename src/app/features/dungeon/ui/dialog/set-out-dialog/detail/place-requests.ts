@@ -7,9 +7,9 @@ import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 /**
  * Requests for this place (doc 69 §4 [P] 5, ticket G4): the board's notices
  * and the missions already taken whose `dungeonId` is the selected place, one
- * row each with its state in words. Pure; the dialog feeds it the day's
- * seeded board (`generateDailyBoard` on the server game day, the board's own
- * offline fallback) and the save's mission docs.
+ * row each with its state in words. Pure; the dialog feeds it the daily jobs
+ * on this team's board (`TownRecordsService.postDailyJobs`, the same list the
+ * bulletin board shows) and the save's mission docs.
  *
  * The counts also carry the place's open story quests (`availableStoryQuests`
  * on the square's board, the ones not yet taken; a quest posted on a place's

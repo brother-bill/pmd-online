@@ -207,6 +207,25 @@ describe('shared EXP award (a teammate landed the kill)', () => {
         expect(xpOf(playerAdapter) - xpForLevel(leaderLevel)).toBe(55);
     });
 
+    it('pays what the foe is worth on its floor, on our kill and a teammate\'s alike (doc 106 §3.1)', async () => {
+        const at = LEADER_LEVEL;
+        const paid = (factor: number) => xpForLevel(at) + xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(at), BALANCE.pitExp.scale * factor);
+        expect(paid(0.5)).toBeLessThan(paid(1));
+
+        for (const [strength, total] of [[{ stats: 0.6, exp: 0.5 }, paid(0.5)], [undefined, paid(1)]] as const) {
+            const ours = makeEngine();
+            ours.engine.setExperienceLadderScale(BALANCE.pitExp.scale);
+            const quarry = makeQuarry();
+            await awardLocally(ours.engine, { ...quarry, stats: { ...quarry.stats, strength } });
+            expect(xpOf(ours.playerAdapter)).toBe(total);
+
+            const theirs = makeEngine();
+            theirs.engine.setExperienceLadderScale(BALANCE.pitExp.scale);
+            await theirs.engine.awardSharedExperience({ ...QUARRY, expFactor: strength?.exp }, 2);
+            expect(xpOf(theirs.playerAdapter)).toBe(total);
+        }
+    });
+
     it("pays the Pit's catch-up to a member below the foe's level, by its own level (owner 2026-12-19)", async () => {
         // The leader is level 10; a level-20 quarry trails it by 10 levels.
         const strong = { speciesName: QUARRY.speciesName, level: LEADER_LEVEL + 10 };

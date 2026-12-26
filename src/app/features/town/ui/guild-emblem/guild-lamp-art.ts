@@ -1,6 +1,5 @@
-import type { GuildEmblemColor } from '@singularity/pmd-contracts';
+import type { GuildEmblemColor, GuildPennant } from '@singularity/pmd-contracts';
 import { hexRgb, type Rgb } from '../../config/guild-emblem-art';
-import type { GuildPennant } from '../../lib/guild-corner/guild-lamps.contract';
 import { HALL_LINE, PixelArt, hallRamp } from './guild-banner';
 
 /**

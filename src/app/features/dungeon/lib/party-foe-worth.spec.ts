@@ -21,6 +21,10 @@ describe('partyFoeWorth', () => {
         expect(partyFoeWorth({ speciesName: 'Zubat', level: 100 }, floor)).toEqual({ speciesName: 'Zubat', level: 15 });
     });
 
+    it('keeps what its floor makes of the award (doc 106 §3.1)', () => {
+        expect(partyFoeWorth({ speciesName: 'Zubat', level: 100, expFactor: 0.6 }, floor)).toEqual({ speciesName: 'Zubat', level: 15, expFactor: 0.6 });
+    });
+
     it('pays nothing for a species the floor cannot hold, or on a floor that holds none', () => {
         expect(partyFoeWorth({ speciesName: 'Blissey', level: 5 }, floor)).toBeNull();
         expect(partyFoeWorth({ speciesName: 'Zubat', level: 5 }, [])).toBeNull();

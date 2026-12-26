@@ -133,6 +133,12 @@ export const INPUT_ACTIONS = {
     FISHING_STRIKE: 'fishing.strike',
     /** Fishing: leave the lake view, from any phase. */
     FISHING_LEAVE: 'fishing.leave',
+    /**
+     * Fishing: cheer for the player who just landed a rare catch (doc 108
+     * §4). Live only while the lake offers it, and only with
+     * `BALANCE.sharedPier` on.
+     */
+    FISHING_CHEER: 'fishing.cheer',
     /** Colosseum: open or close the kit panel (doc 64 §4). */
     COLOSSEUM_KIT: 'colosseum.kit',
     /** Colosseum: open or close the battle log. */
@@ -372,6 +378,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.BAG_SORT]: { keys: ['s'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
+    // H for "hooray", and Y, both free at the lake: the camera there has C,
+    // comma, period, minus, equals, R3, the triggers and the right stick,
+    // the emote wheel V and LB, the chat T, Y (the key) and /.
+    [INPUT_ACTIONS.FISHING_CHEER]: { keys: ['h'], buttons: [LibGamepadButton.Y] },
     // The Colosseum's two panels: the face buttons A and B leave free (A
     // presses, B backs out), the same pairing the dialogs' detail actions
     // use. K and L are bound by nothing else live there.
@@ -568,13 +578,14 @@ export const DIALOG_DETAIL_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS,
 ];
 
-/** The pond's pair, in the order its keyboard matcher resolves them. */
 /** The bag pages' own command: Sort (doc 85 §9 Q1). */
 export const BAG_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.BAG_SORT];
 
+/** The pond's own actions. */
 export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_STRIKE,
     INPUT_ACTIONS.FISHING_LEAVE,
+    INPUT_ACTIONS.FISHING_CHEER,
 ];
 
 /** The Colosseum overlay's panels. */
@@ -876,11 +887,15 @@ function routeIn(binding: InputBinding, route: InputRoute): boolean {
  * A `dungeon`-group action is also refused a pad button the floor uses
  * outside the binding map (`DUNGEON_FLOOR_PAD_BUTTONS`): binding RT to a
  * quick slot would open the item wheel and use the slot on one press.
+ *
+ * `exists` says which actions there are at all: one whose feature is switched off
+ * holds nothing, so no player is refused a key by an action they cannot see.
  */
 export function findBindingConflict(
     map: InputBindingMap,
     action: InputAction,
     route: InputRoute,
+    exists: (action: InputAction) => boolean = () => true,
 ): InputBindingConflict | null {
     if ('button' in route && dungeonGroupActions().includes(action)) {
         const floor = floorPadUse(route.button);
@@ -894,7 +909,7 @@ export function findBindingConflict(
         // A global action is live beside this group's, so they compete.
         const live = [...group.actions, ...GLOBAL_ACTIONS.filter(a => !group.actions.includes(a))];
         for (const other of live) {
-            if (other === action || !routeIn(map[other], route)) continue;
+            if (other === action || !exists(other) || !routeIn(map[other], route)) continue;
             const shipped =
                 routeIn(DEFAULT_INPUT_BINDINGS[other], route) &&
                 routeIn(DEFAULT_INPUT_BINDINGS[action], route);

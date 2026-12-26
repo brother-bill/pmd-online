@@ -86,6 +86,14 @@ describe('PLAYER_BADGES', () => {
 });
 
 describe('PLAYER_BADGE_VIEWS', () => {
+    it('tells the four Weekly Trial badges apart by name and by icon (doc 87 §10.2)', () => {
+        const trial = (['trial-explorer', 'trial-expert', 'trial-master', 'trial-veteran'] as const).map(id => PLAYER_BADGE_VIEWS[id]);
+        expect(new Set(trial.map(view => view.icon)).size).toBe(4);
+        expect(trial.map(view => en.story['player-card'].badges[view.id as 'trial-expert'].name)).toEqual([
+            'Trial Explorer', 'Trial Expert', 'Trial Master', 'Trial Veteran',
+        ]);
+    });
+
     it('has one view for every badge the contract lists, and no other', () => {
         expect(Object.keys(PLAYER_BADGE_VIEWS).sort()).toEqual([...PLAYER_BADGES].sort());
         for (const id of PLAYER_BADGES) expect(PLAYER_BADGE_VIEWS[id].id).toBe(id);

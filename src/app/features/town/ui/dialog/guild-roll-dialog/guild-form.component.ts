@@ -6,6 +6,7 @@ import {
     effect,
     inject,
     input,
+    linkedSignal,
     output,
     signal,
     untracked,
@@ -16,7 +17,6 @@ import { LIB_GAME_CHOICE, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     GUILD_LIMITS,
-    type FoundGuildRequest,
     type GuildEmblem,
     type GuildEmblemColor,
     type GuildEmblemShape,
@@ -26,6 +26,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
 import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
+import { GuildBandComponent } from './guild-band.component';
 import {
     DEFAULT_GUILD_EMBLEM,
     EMBLEM_COLOR_KEYS,
@@ -35,10 +36,26 @@ import {
     GUILD_FIELD_REFUSAL_KEYS,
     checkGuildName,
     checkGuildTag,
-    type FoundRefusal,
+    type GuildFieldCheck,
+    type GuildEdit,
+    type GuildFormRefusal,
+    type GuildFormRequest,
 } from '../../../services/guild-roll/guild-roll.model';
 import { emblemLabel } from '../../guild-emblem/guild-emblem-text';
 import { guildEmblemPairIsLow } from '../../../config/guild-emblem-art';
+
+/**
+ * What the form is for, and so which of its fields it shows: founding shows
+ * them all, renaming the name alone, editing everything but the name.
+ */
+export type GuildFormMode = 'found' | 'rename' | 'edit';
+
+/** The submit button's words, at rest and while the request is out. */
+const SUBMIT_KEYS: Readonly<Record<GuildFormMode, { readonly rest: string; readonly busy: string }>> = {
+    found: { rest: 'story.guild_roll.found.submit', busy: 'story.guild_roll.found.submitting' },
+    rename: { rest: 'story.guild_roll.save', busy: 'story.guild_roll.saving' },
+    edit: { rest: 'story.guild_roll.save', busy: 'story.guild_roll.saving' },
+};
 
 /** Which field the on-screen keyboard is typing into. */
 type KeyboardField = 'name' | 'tag';
@@ -51,13 +68,14 @@ interface PartPicker {
 }
 
 /**
- * Founding a guild (doc 87 §6): a name, a tag, an emblem built from parts,
- * and whether new players are welcome. The dialog shows this only to a
- * player who may found one (`foundBlock`); api-time checks it all again.
+ * A guild's name, tag, emblem built from parts, and whether new players are
+ * welcome (doc 87 §6): founding one, or its leader renaming or editing it
+ * (doc 102 §3), by `mode`. The dialog shows it only to a player who may
+ * (`foundBlock`, `canEdit`); api-time checks it all again.
  *
  * - **Keyboard:** a native form. Each field is labelled, Enter submits, and
  *   a refusal is printed under its field and tied to it (`aria-describedby`,
- *   `aria-invalid`), never color alone. Found is never disabled: pressing it
+ *   `aria-invalid`), never color alone. The submit button is never disabled: pressing it
  *   with a bad field says why and puts focus in that field. Each emblem part
  *   is a radio group (arrows move the choice, as native radios do).
  * - **Pad:** A on a field (or its Keyboard button) opens Team Talk's
@@ -69,24 +87,24 @@ interface PartPicker {
  * never told by its swatch alone.
  */
 @Component({
-    selector: 'app-guild-found-form',
+    selector: 'app-guild-form',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LIB_GAME_CHOICE, ChatKeyboardComponent, GuildEmblemComponent],
+    imports: [LibGameButtonDirective, LIB_GAME_CHOICE, ChatKeyboardComponent, GuildBandComponent, GuildEmblemComponent],
     template: `
         <form class="form" novalidate (submit)="onSubmit($event)">
-            <div class="preview">
-                <app-guild-emblem class="preview-emblem" [emblem]="emblem()" [label]="previewLabel()" />
+            <app-guild-band class="preview" [emblem]="emblem()" [label]="previewLabel()">
                 <p class="preview-name">{{ previewName() }}</p>
-            </div>
+            </app-guild-band>
             <!-- A pair under 3:1 stays allowed; the form says so in words
                  (the art order's Behavior (decided)), never a refusal. -->
             <p class="note low-pair" aria-live="polite">
-                @if (lowPair()) {
+                @if (shows().rest && lowPair()) {
                 {{ t('story.guild_roll.found.low-pair') }}
                 }
             </p>
 
+            @if (shows().name) {
             <label class="label" [for]="ids.name">{{ t('story.guild_roll.found.name') }}</label>
             <input
                 #nameField
@@ -106,7 +124,9 @@ interface PartPicker {
             <p class="error" [id]="ids.nameError" aria-live="polite">
                 @if (nameRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
+            }
 
+            @if (shows().rest) {
             <label class="label" [for]="ids.tag">{{ t('story.guild_roll.found.tag') }}</label>
             <input
                 #tagField
@@ -126,16 +146,21 @@ interface PartPicker {
             <p class="error" [id]="ids.tagError" aria-live="polite">
                 @if (tagRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
+            }
 
             <div class="keyboard-toggles">
+                @if (shows().name) {
                 <button type="button" libGameBtn variant="secondary" class="small"
                     [attr.aria-expanded]="keyboard() === 'name'" (click)="toggleKeyboard('name')">
                     {{ t(keyboard() === 'name' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-name') }}
                 </button>
+                }
+                @if (shows().rest) {
                 <button type="button" libGameBtn variant="secondary" class="small"
                     [attr.aria-expanded]="keyboard() === 'tag'" (click)="toggleKeyboard('tag')">
                     {{ t(keyboard() === 'tag' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-tag') }}
                 </button>
+                }
             </div>
             @if (keyboard(); as field) {
             <div #keys class="keys">
@@ -149,6 +174,7 @@ interface PartPicker {
             </div>
             }
 
+            @if (shows().rest) {
             @for (picker of pickers(); track picker.part) {
             <fieldset class="part">
                 <legend class="part-name">{{ t(picker.legendKey) }}</legend>
@@ -168,11 +194,21 @@ interface PartPicker {
             </fieldset>
             }
 
+            <div class="doors">
             <label libGameChoice class="open-row">
                 <input type="checkbox" libGameCheckbox [checked]="openToNew()" (change)="toggleOpen($event)" />
                 <span>{{ t('story.guild_roll.found.open') }}</span>
             </label>
             <p class="note">{{ t('story.guild_roll.found.open-hint') }}</p>
+            @if (offersJoinFreely()) {
+            <label libGameChoice class="open-row join-freely">
+                <input type="checkbox" libGameCheckbox [checked]="joinFreely()" [attr.aria-describedby]="ids.joinHint" (change)="toggleJoinFreely($event)" />
+                <span>{{ t('story.guild_roll.edit.join-freely') }}</span>
+            </label>
+            <p class="note" [id]="ids.joinHint">{{ t('story.guild_roll.edit.join-freely-hint') }}</p>
+            }
+            </div>
+            }
 
             <!-- api-time's refusal that is about neither field, right above the
                  button that was pressed: the dialog's notice is at its top,
@@ -181,11 +217,11 @@ interface PartPicker {
                 @if (formRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
             </p>
             <!-- Inside the form rather than a footer slot: projection reaches
-                 only the frame's direct children, and Found has to be this
-                 form's submit button. -->
+                 only the frame's direct children, and this has to be the
+                 form's own submit button. -->
             <div class="actions">
                 <button type="submit" libGameBtn class="submit" [attr.aria-busy]="busy() || null">
-                    {{ t(busy() ? 'story.guild_roll.found.submitting' : 'story.guild_roll.found.submit') }}
+                    {{ t(busy() ? submitKeys().busy : submitKeys().rest) }}
                 </button>
                 <button type="button" libGameBtn variant="secondary" (click)="cancelled.emit()">
                     {{ t('story.guild_roll.back') }}
@@ -202,14 +238,7 @@ interface PartPicker {
             }
 
             .preview {
-                display: flex;
-                align-items: center;
-                gap: 12px;
                 margin-bottom: 6px;
-            }
-
-            .preview-emblem {
-                font-size: calc(64px * var(--ui-font-scale, 1));
             }
 
             .preview-name {
@@ -288,18 +317,34 @@ interface PartPicker {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
-            .part {
+            /* A panel as the card's sections are, its legend on the strip across the top. */
+            .part,
+            .doors {
                 margin: 4px 0 0;
-                padding: 0;
-                border: 0;
+                padding: 0 8px 8px;
+                border: 1px solid var(--pmd-panel-frame);
+                border-radius: 8px;
+                background: rgba(6, 10, 22, 0.35);
                 min-width: 0;
+                overflow: hidden;
+            }
+
+            .part-name {
+                float: left;
+                box-sizing: border-box;
+                width: calc(100% + 16px);
+                margin: 0 -8px 6px;
+                padding: 6px 10px;
+                border-bottom: 1px solid var(--pmd-panel-frame);
+                background: var(--guild-strip, var(--pmd-panel-header-bg));
+                color: var(--pmd-panel-header-text);
             }
 
             .tiles {
                 display: grid;
+                clear: both;
                 grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
                 gap: 4px;
-                margin-top: 4px;
             }
 
             .tile {
@@ -312,33 +357,47 @@ interface PartPicker {
                 font-size: calc(26px * var(--ui-font-scale, 1));
             }
 
+            .doors {
+                padding: 4px 10px 10px;
+            }
+
+            /* Each hint under the words of its own box. */
+            .doors .note {
+                margin-bottom: 4px;
+                padding-inline-start: calc(34px * var(--ui-font-scale, 1));
+            }
+
+            /* Taller than its box, so the focus ring goes round it. */
             .open-row {
-                margin-top: 6px;
+                padding-block: 5px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
         `,
     ],
 })
-export class GuildFoundFormComponent {
+export class GuildFormComponent {
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
 
-    /** A found request is out: the fields are read-only and Found says so. */
+    readonly mode = input<GuildFormMode>('found');
+    /** The guild being renamed or edited, whose values the fields start from; null when founding. */
+    readonly guild = input<(GuildEdit & { readonly name: string }) | null>(null);
+    /** The request is out: the fields are read-only and the submit button says so. */
     readonly busy = input(false);
     /**
      * api-time's last refusal of what this form sent (null: none). One under
-     * a field goes once that field is changed; one beside Found stays until
+     * a field goes once that field is changed; one beside the button stays until
      * the next send.
      */
-    readonly refusal = input<FoundRefusal | null>(null);
-    /** The player pressed Found with every field allowed. */
-    readonly submitted = output<FoundGuildRequest>();
+    readonly refusal = input<GuildFormRefusal | null>(null);
+    /** The player pressed the submit button with every shown field allowed: the whole form, shown or not. */
+    readonly submitted = output<GuildFormRequest>();
     readonly cancelled = output<void>();
 
     private static nextId = 0;
-    private readonly instance = GuildFoundFormComponent.nextId++;
+    private readonly instance = GuildFormComponent.nextId++;
     protected readonly ids = {
         name: `pmd-guild-found-name-${this.instance}`,
         nameHint: `pmd-guild-found-name-hint-${this.instance}`,
@@ -346,14 +405,21 @@ export class GuildFoundFormComponent {
         tag: `pmd-guild-found-tag-${this.instance}`,
         tagHint: `pmd-guild-found-tag-hint-${this.instance}`,
         tagError: `pmd-guild-found-tag-error-${this.instance}`,
+        joinHint: `pmd-guild-found-join-hint-${this.instance}`,
         group: `pmd-guild-found-${this.instance}-`,
     };
     protected readonly limits = GUILD_LIMITS;
 
-    protected readonly name = signal('');
-    protected readonly tag = signal('');
-    protected readonly emblem = signal<GuildEmblem>(DEFAULT_GUILD_EMBLEM);
-    protected readonly openToNew = signal(true);
+    protected readonly shows = computed(() => ({ name: this.mode() !== 'edit', rest: this.mode() !== 'rename' }));
+    protected readonly submitKeys = computed(() => SUBMIT_KEYS[this.mode()]);
+
+    protected readonly name = linkedSignal(() => this.guild()?.name ?? '');
+    protected readonly tag = linkedSignal(() => this.guild()?.tag ?? '');
+    protected readonly emblem = linkedSignal<GuildEmblem>(() => this.guild()?.emblem ?? DEFAULT_GUILD_EMBLEM);
+    protected readonly openToNew = linkedSignal(() => this.guild()?.openToNewPlayers ?? true);
+    protected readonly joinFreely = linkedSignal(() => this.guild()?.joinWithoutAsking ?? false);
+    /** Not asked when founding (doc 87 §6.5), nor when api-time does not send the setting. */
+    protected readonly offersJoinFreely = computed(() => this.mode() === 'edit' && this.guild()?.joinWithoutAsking !== undefined);
     protected readonly keyboard = signal<KeyboardField | null>(null);
     /** A field the player has typed in or tried to send: from then on its refusal shows. */
     private readonly touched = signal<ReadonlySet<KeyboardField>>(new Set());
@@ -363,7 +429,7 @@ export class GuildFoundFormComponent {
     private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
     private releaseClaim: (() => void) | null = null;
     /** The refusal the player has since answered by changing its field. */
-    private readonly answered = signal<FoundRefusal | null>(null);
+    private readonly answered = signal<GuildFormRefusal | null>(null);
     private readonly serverRefusal = computed(() => {
         const refusal = this.refusal();
         return refusal !== null && refusal !== this.answered() ? refusal : null;
@@ -373,8 +439,9 @@ export class GuildFoundFormComponent {
         return refusal !== null && refusal.field === null ? refusal.text : '';
     });
 
-    private readonly nameCheck = computed(() => checkGuildName(this.name()));
-    private readonly tagCheck = computed(() => checkGuildTag(this.tag()));
+    /** What the guild already has is not checked again: it is not sent (`guildSettingsChange`). */
+    private readonly nameCheck = computed<GuildFieldCheck>(() => this.kept(this.name(), this.guild()?.name) ?? checkGuildName(this.name()));
+    private readonly tagCheck = computed<GuildFieldCheck>(() => this.kept(this.tag(), this.guild()?.tag) ?? checkGuildTag(this.tag()));
     protected readonly nameRefusal = computed(() => {
         const check = this.nameCheck();
         if (check.ok || !this.touched().has('name')) return this.serverFieldRefusal('name');
@@ -385,6 +452,10 @@ export class GuildFoundFormComponent {
         if (check.ok || !this.touched().has('tag')) return this.serverFieldRefusal('tag');
         return this.t(GUILD_FIELD_REFUSAL_KEYS[check.reason], { min: GUILD_LIMITS.tagMinChars, max: GUILD_LIMITS.tagMaxChars });
     });
+
+    private kept(draft: string, stored: string | undefined): GuildFieldCheck | null {
+        return stored !== undefined && draft.trim() === stored ? { ok: true, value: stored } : null;
+    }
 
     private serverFieldRefusal(field: KeyboardField): string {
         const refusal = this.serverRefusal();
@@ -475,6 +546,10 @@ export class GuildFoundFormComponent {
         this.openToNew.set((event.target as HTMLInputElement).checked);
     }
 
+    protected toggleJoinFreely(event: Event): void {
+        this.joinFreely.set((event.target as HTMLInputElement).checked);
+    }
+
     setField(field: KeyboardField, value: string): void {
         if (field === 'name') this.name.set(value);
         else this.tag.set(value);
@@ -502,7 +577,11 @@ export class GuildFoundFormComponent {
         this.submit();
     }
 
-    /** Send the form, or say why not and put focus in the first field that is refused. */
+    /**
+     * Send the form, or say why not and put focus in the first field that is
+     * refused. A field this mode hides still holds the guild's own value, so
+     * it is never the one refused.
+     */
     submit(): void {
         if (this.busy()) return;
         this.touched.set(new Set<KeyboardField>(['name', 'tag']));
@@ -513,7 +592,13 @@ export class GuildFoundFormComponent {
             (name.ok ? this.tagField() : this.nameField())?.nativeElement.focus();
             return;
         }
-        this.submitted.emit({ name: name.value, tag: tag.value, emblem: this.emblem(), openToNewPlayers: this.openToNew() });
+        this.submitted.emit({
+            name: name.value,
+            tag: tag.value,
+            emblem: this.emblem(),
+            openToNewPlayers: this.openToNew(),
+            ...(this.offersJoinFreely() ? { joinWithoutAsking: this.joinFreely() } : {}),
+        });
     }
 
     closeKeyboard(refocus = true): void {

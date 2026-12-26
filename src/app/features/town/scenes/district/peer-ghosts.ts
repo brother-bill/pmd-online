@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import type { GuildEmblem } from '@singularity/pmd-contracts';
+import { sameEmblem } from '../../ui/guild-emblem/guild-emblem-canvas';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { IntendedSpritePolicy } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -207,6 +209,8 @@ export interface GhostLabel {
     setPosition(x: number, y: number): unknown;
     setText(text: string): unknown;
     setColor(colour: string): unknown;
+    /** The Guild emblem before the words (`GhostNameplate`); a room that draws none leaves it out. */
+    setEmblem?(emblem: GuildEmblem | null): unknown;
     destroy(): unknown;
     /** Phaser's own (a text hung from its bottom edge); a spec double may leave them out. */
     y?: number;
@@ -615,6 +619,7 @@ export class PeerGhostLayer {
         const view = this.labelView(peer);
         if (view.text !== ghost.labelView.text) ghost.label.setText(view.text);
         if (view.colour !== ghost.labelView.colour) ghost.label.setColor(view.colour);
+        if (!sameEmblem(view.emblem, ghost.labelView.emblem)) ghost.label.setEmblem?.(view.emblem ?? null);
         ghost.labelView = view;
     }
 

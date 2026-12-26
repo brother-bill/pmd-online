@@ -475,8 +475,16 @@ export class OpeningRunSim {
         return spawnLevelFor(this.def, entry, floor, floorLevel);
     }
 
+    /** A floor's wild Pokémon as it is built, before it is met: here it stays as its species and level make it. */
+    protected fitWild(_enemy: DungeonEntity, _floor: number): void {}
+
+    /** The sky the fight is under: none here (this sim has no weather). */
+    protected weather(): string | null {
+        return null;
+    }
+
     /** `opening`: here since the floor began, so some are asleep; a newcomer never is. */
-    private async floorGroups(floor: number, count: number, opening = false): Promise<DungeonEntity[][]> {
+    protected async floorGroups(floor: number, count: number, opening = false): Promise<DungeonEntity[][]> {
         const pool = this.poolOn(floor);
         const level = this.levelOn(floor);
         const enemies: DungeonEntity[] = [];
@@ -496,6 +504,7 @@ export class OpeningRunSim {
                 undefined,
                 this.options.wildRule === 'level-kit' ? undefined : floorSeed,
             );
+            this.fitWild(enemy, floor);
             const percent = (this.options.sleepPercent ?? floorWildSleepPercent)(this.dl);
             this.result.met++;
             if (opening && drawsWildSleep(floorSeed, id, percent) && layWildSleep(enemy)) this.result.metAsleep++;
@@ -554,7 +563,8 @@ export class OpeningRunSim {
         const midY = Math.floor(ROOM.h / 2);
         team.forEach((e, i) => this.place(e, 'team', { x: 1 + Math.floor(i / 2), y: midY - 1 + (i % 2) * 2 }));
         wild.forEach((e, i) => {
-            this.place(e, 'wild', { x: 1 + ENCOUNTER_GAP + i, y: midY + (i % 2) });
+            // Past the fourth the room's width is used up: a second row, one tile up
+            this.place(e, 'wild', { x: 1 + ENCOUNTER_GAP + (i % 4), y: midY + (i % 2) - (i < 4 ? 0 : 2) });
             this.pp.initEntity(e.id, e.moves);
         });
         for (let t = 0; t < ENCOUNTER_TURN_LIMIT; t++) {
@@ -823,7 +833,7 @@ export class OpeningRunSim {
             getRoomIndex: pos => (this.inRoom(pos) ? 0 : 0xff),
             getDungeonLevel: () => this.dl,
             enemyMovePicker: this.options.wildRule === 'level-kit' ? 'tuned' : undefined,
-            getWeather: () => null,
+            getWeather: () => this.weather(),
             getAllEnemies: () => this.living('wild'),
             getAllAllies: () => this.living('team').filter(e => !e.isPlayer),
             getAllCombatants: () => this.living(),
