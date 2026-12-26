@@ -1648,7 +1648,7 @@ Some lines come from the preset rather than the tables. `after-dark`'s
 leader is Gastly, a Ghost, so that week's leader can step into walls and
 reach the 41 buried rare items an attempt (`traversalOf(stats).walls`).
 Whatever comes out is still bounded by the bag: the rank tier's
-`bagSlots`, 16 to 56 (`rank.config.ts`), which the scene applies to a
+`bagSlots`, 28 to 56 (`rank.config.ts`), which the scene applies to a
 seeded run too (`setBagCap`).
 
 #### §11.2.3 How many attempts a week
