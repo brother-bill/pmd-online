@@ -2333,6 +2333,18 @@ export class SaveService {
     }
 
     /**
+     * Empty a roster member's held slot if it still holds `itemId`, and leave
+     * any other item where it is. Checked inside the write, so a give still
+     * on its way to the row is seen.
+     */
+    async emptyHeldSlot(id: string, itemId: string): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        await doc?.incrementalModify(current =>
+            current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
+    }
+
+    /**
      * Name one of the team's Pokémon, or clear its name (`null`, or an empty
      * field). Refuses, and writes nothing, exactly when `checkNickname` does;
      * a member that is not on the roster is `{ ok: false, reason: 'missing' }`.
