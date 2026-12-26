@@ -178,6 +178,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         it('charges the move tutor’s prices in carried Poké', () => {
             expect(row('move-tutor').what).toContain(poke(BALANCE.relearnCost));
             expect(row('move-tutor').what).toContain(poke(BALANCE.eggMoveCost));
+            expect(row('move-tutor').what).toContain(`${BALANCE.eggMoveHatchedCost.toLocaleString('en-US')} for a Pokémon you hatched`);
             expect(source('features/town/ui/dialog/move-relearner-dialog/move-relearner-dialog.component.ts'))
                 .toMatch(/await this\.save\.spendMoney\(cost\)/);
         });
