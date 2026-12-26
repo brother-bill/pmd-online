@@ -140,7 +140,9 @@ export function fakeReceiptRegister() {
                 receipts.set(item.entryId, receiptKey);
                 const dungeonId = dungeons.get(item.runKey) ?? 'tiny-woods';
                 const receipt: RecruitReceipt = {
-                    receiptKey, entryId: item.entryId, runKey: item.runKey, kind: item.kind, dungeonId,
+                    receiptKey, entryId: item.entryId, runKey: item.runKey, dungeonId,
+                    // A Pit mini boss's comes back a boss's, as the server sends it.
+                    kind: item.kind === 'pit-mini' ? 'boss' : item.kind,
                     ...joinedAs(item, dungeonId), gender: item.gender, issuedAt: new Date().toISOString(),
                     registerBy: new Date(Date.now() + 720 * HOUR).toISOString(),
                 };
