@@ -6,6 +6,7 @@ import {
     acquisitionBossOnFloorIn,
     acquisitionPitBossIn,
     acquisitionSpecies,
+    type ReceiptKind,
     type ReceiptRequestItem,
     type ReceiptResult,
     type RecruitReceipt,
@@ -24,6 +25,10 @@ function joinedAs(item: ReceiptRequestItem, dungeonId: string): Pick<RecruitRece
     if (item.kind === 'pit') {
         const { species, dexNo } = acquisitionPitBossIn(ACQUISITION_CATALOG, item.floor)!;
         return { floor: item.floor, species, dexNo, shiny: true };
+    }
+    if (item.kind === 'pit-mini') {
+        const { floor, species, shiny } = item;
+        return { floor, species, dexNo: acquisitionSpecies(species)!.dexNo, shiny };
     }
     // One that names no floor is the dungeon's own
     const { species, dexNo, floors } = item.floor === undefined
@@ -56,6 +61,8 @@ export function fakeReceiptRegister() {
         refuse: (_item: ReceiptRequestItem): string | null => null,
         /** Answer the receipts route with this status and nothing else. */
         receiptStatus: null as number | null,
+        /** The kinds a server from before them does not know: a request that holds one is refused whole. */
+        unknownKinds: [] as ReceiptKind[],
         /** Issue the receipts, then lose the answer on its way back, once. */
         loseNextAnswer: false,
         /** Places left today, and how many of them a boss that is not shiny may take. */
@@ -133,7 +140,9 @@ export function fakeReceiptRegister() {
         }
         if (path === 'receipts') {
             if (state.receiptStatus !== null) return { status: state.receiptStatus, body: {} };
-            const results = (body['items'] as ReceiptRequestItem[]).map((item): ReceiptResult => {
+            const asked = body['items'] as ReceiptRequestItem[];
+            if (asked.some(({ kind }) => state.unknownKinds.includes(kind))) return { status: 400, body: { statusCode: 400, message: 'Validation failed' } };
+            const results = asked.map((item): ReceiptResult => {
                 const code = state.refuse(item);
                 if (code) return { outcome: 'refused', entryId: item.entryId, code };
                 const receiptKey = receipts.get(item.entryId) ?? crypto.randomUUID();

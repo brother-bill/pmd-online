@@ -28,6 +28,7 @@ import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from './registry.ser
  */
 
 const JOIN: RecruitJoin = { species: 'Whismur', level: 4, moves: ['Pound'], origin: 'wild' };
+const WILD_ASK: ReceiptWanted['ask'] = { kind: 'wild', floor: 2, species: 'Whismur', gender: null };
 const MINUTE = 60_000;
 /** A key the register gave earlier. */
 const KNOWN = crypto.randomUUID();
@@ -61,10 +62,10 @@ function setup(account: number | null = 42) {
     const kept = TestBed.inject(KeptRecruitsStore);
     const save = TestBed.inject(SaveService);
     /** A yes on `entry` (a dungeon entry's Idempotency-Key), settled as far as it goes. */
-    const yes = async (id: string, entry = 'entry-1', over: Partial<ReceiptWanted['run']> = {}) => {
+    const yes = async (id: string, entry = 'entry-1', over: Partial<ReceiptWanted['run']> = {}, ask: ReceiptWanted['ask'] = WILD_ASK) => {
         const joined = await receipts.join({ id, join: JOIN }, {
             run: { dungeonId: 'tiny-woods', requestKey: entry, ...over },
-            ask: { kind: 'wild', floor: 2, species: 'Whismur', gender: null },
+            ask,
         });
         await receipts.send();
         return joined;
@@ -188,7 +189,7 @@ describe('what the register answers', () => {
         expect(await s.waiting()).toEqual([]);
     });
 
-    it.each([500, 404, 403])('a %i keeps it', async status => {
+    it.each([500, 404, 403, 400])('a %i keeps it', async status => {
         const s = setup();
         s.register.state.receiptStatus = status;
         await s.yes('a');
@@ -218,6 +219,41 @@ describe('what the register answers', () => {
         expect(await s.save.getRoster()).toHaveLength(1);
         // About a run of some earlier build perhaps, so no word on this one
         expect(s.noticed).not.toHaveBeenCalled();
+    });
+});
+
+describe('a kind a server may not know yet', () => {
+    const mini = (s: ReturnType<typeof setup>, id: string, entry?: string) =>
+        s.yes(id, entry, { dungeonId: 'the-pit', entryKind: 'pit', numberKey: KNOWN }, { kind: 'pit-mini', floor: 10, species: 'Whismur', shiny: false, gender: null });
+
+    it('goes in a request of its own, after the others', async () => {
+        const s = setup();
+        s.register.state.online = false;
+        await s.yes('a');
+        await mini(s, 'mini-1', 'entry-pit');
+        await s.yes('b');
+        await mini(s, 'mini-2', 'entry-pit');
+        s.register.state.online = true;
+        await s.receipts.send();
+        expect(s.register.items().map(items => items.map(item => item.entryId))).toEqual([['a', 'b'], ['mini-1', 'mini-2']]);
+        expect(await s.waiting()).toEqual([]);
+    });
+
+    it('refused by an older server it costs no other its receipt, and is not asked for again on this page', async () => {
+        const s = setup();
+        s.register.state.unknownKinds = ['pit-mini'];
+        await mini(s, 'mini-1', 'entry-pit');
+        await s.yes('a');
+        await mini(s, 'mini-2', 'entry-pit-2');
+        window.dispatchEvent(new Event('online'));
+        await s.receipts.send();
+        await s.yes('b');
+        expect([...s.register.receipts.keys()]).toEqual(['a', 'b']);
+        expect(s.register.items().flat().filter(({ kind }) => kind === 'pit-mini')).toHaveLength(1);
+        // Kept, with the run the second one waits for, for a page that finds a newer server
+        expect(await s.waiting()).toEqual(['mini-1', 'run:entry-pit-2', 'mini-2']);
+        expect(s.register.asked('runs').map(({ key }) => key)).not.toContain('entry-pit-2');
+        expect(s.registry.failure()).toBeNull();
     });
 });
 
