@@ -33,7 +33,7 @@ function plot({ id = 'forest' as CampId, saved = undefined as CampSpots | undefi
         terrain: terrainFor(id), map, spawnPoint: map.anchors.get('spawn'), spotsUnchecked: true,
         view2d: { camp: () => flat, room: () => flat },
         visits: { visit: () => (visiting ? { terrain: id } : null), snapshot: () => (visiting ? { terrain: id, tier: 1, rooms: [], spots: visiting } : null), readOnly: () => !!visiting },
-        packHomes: { home: () => ({ spots }), load: vi.fn(async () => undefined), keepSpots },
+        packHomes: { home: () => ({ spots }), read: vi.fn(async () => undefined), keepSpots },
         editor: { rooms: () => [], tier: () => 1 },
         sheetLoader: { exists: () => true },
         crashReports: { reportRejection: () => () => undefined },
@@ -95,7 +95,7 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
 
     it('a save that cannot be read leaves them in their own places', async () => {
         const scene = plot();
-        (Reflect.get(scene.made, 'packHomes') as { load: ReturnType<typeof vi.fn> }).load.mockRejectedValue(new Error('closed'));
+        (Reflect.get(scene.made, 'packHomes') as { read: ReturnType<typeof vi.fn> }).read.mockRejectedValue(new Error('closed'));
         await scene.call('standSpots');
         expect(scene.at().door).toEqual({ x: scene.home.x, y: scene.home.y });
     });

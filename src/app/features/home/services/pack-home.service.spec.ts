@@ -48,6 +48,14 @@ describe('PackHomeService', () => {
         expect(save.state.placed[1]).toMatchObject({ owned: { '3/0': 2 } });
     });
 
+    it('is read for the camp without asking for the packs\' list', async () => {
+        const { homes } = setup();
+        const list = vi.spyOn(globalThis, 'fetch');
+        await homes.read();
+        expect(homes.count('1/Chair')).toBe(2);
+        expect(list).not.toHaveBeenCalled();
+    });
+
     it('keeps where the house and the shop stand, told at once and given to visitors once it is saved', async () => {
         const { save, homes, published } = setup();
         await homes.load();

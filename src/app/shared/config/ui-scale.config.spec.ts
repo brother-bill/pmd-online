@@ -2221,7 +2221,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'performance', 'screen-notice', 'view-handover', 'room-curtain', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));

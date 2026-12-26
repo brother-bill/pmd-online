@@ -59,7 +59,7 @@ export class YardPiecesService {
 
     /** Read what the save has: on every arrival at the camp. */
     load(): void {
-        if (yardPiecesOn()) this.homes.load().catch(this.crashes.reportRejection('YardPieces.load'));
+        if (yardPiecesOn()) this.homes.read().catch(this.crashes.reportRejection('YardPieces.load'));
     }
 
     /** The camp as it looks now, to stand round the yard while it is furnished; null where it is not drawn in 3D, or nothing may stand there. */

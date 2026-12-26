@@ -1,6 +1,6 @@
 import type { CatalogPiece } from './pack-room-decor';
 import { WARES_ROOMS } from './pack-room-wares';
-import { packSetEffect, packSets, setsIn } from './pack-sets';
+import { letsSleep, packSets, setsIn } from './pack-sets';
 
 const [first, second] = WARES_ROOMS.map(room => room.parts[0].file);
 const pieces = (file: number, count: number): CatalogPiece[] => Array.from({ length: count }, (_, i) => ({
@@ -29,8 +29,8 @@ describe('the sets of the packs', () => {
         expect(setsIn(sets, new Set())).toEqual([]);
     });
 
-    it('names a real sort of room for each effect, and gives every room one', () => {
-        for (const room of WARES_ROOMS) expect(Object.keys(packSetEffect({ room }))).toHaveLength(1);
-        expect(new Set(WARES_ROOMS.map(room => JSON.stringify(packSetEffect({ room })))).size).toBe(5);
+    it('lets the team sleep in bedrooms, and nowhere else', () => {
+        const sorts = new Set(WARES_ROOMS.filter(room => letsSleep({ room })).map(({ labelKey }) => labelKey.split('.').at(-1)));
+        expect(sorts).toEqual(new Set(['bedroom', 'nursery', 'kidsRoom']));
     });
 });

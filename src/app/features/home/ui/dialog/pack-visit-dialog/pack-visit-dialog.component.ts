@@ -1,5 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -9,6 +10,8 @@ import { RoomSyncService } from '../../../services/room-sync.service';
 import { BIG_HOME, setIn, type RoomBody } from '../../../view-3d/rooms/pack-room';
 import { visitedHome } from '../../../view-3d/rooms/pack-home-visit';
 import type { PackRoomStageDeps } from '../../../view-3d/rooms/pack-room-stage';
+import { RoomCoverComponent } from '../../rooms/room-cover/room-cover.component';
+import { RoomIconComponent } from '../../rooms/room-icon/room-icon.component';
 import { RoomViewComponent } from '../../rooms/room-view/room-view.component';
 
 /** Who walks in. */
@@ -28,14 +31,22 @@ export interface PackVisit {
     selector: 'app-pack-visit-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, RoomViewComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, RoomCoverComponent, RoomIconComponent, RoomViewComponent],
     template: `
-        <app-pmd-dialog-frame [label]="title()" size="screen" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
-            <app-room-view [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" />
+        <app-pmd-dialog-frame [label]="title()" size="place" scroll="none">
+            <div class="whole">
+            <app-room-view framed="over" [name]="title()" [keysLabel]="t('packRooms.walk')" [keysText]="t('packRooms.visit.keys')" [kept]="kept" />
+            <div class="ways"><button type="button" libGameBtn variant="secondary" data-testid="visit-out" aria-keyshortcuts="Escape" (click)="goOut()"><app-room-icon name="out" />{{ t('packRooms.stay.out') }}</button></div>
+            <app-room-cover [open]="ready()" [text]="t('packRooms.status.loading', { name: title() })" />
+            </div>
         </app-pmd-dialog-frame>
     `,
-    styles: [':host { display: block; } app-room-view { height: 100%; }'],
+    styles: `
+        :host { display: block; }
+        .whole { position: relative; display: flex; height: 100%; }
+        .ways { position: absolute; z-index: 3; top: var(--ui-space-3); left: var(--ui-space-3); }
+        .ways button { display: flex; align-items: center; gap: 6px; background-color: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; --room-icon-size: 15px; --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
+    `,
 })
 export class PackVisitDialogComponent {
     private readonly visits = inject(HomeVisitStore);
@@ -55,17 +66,37 @@ export class PackVisitDialogComponent {
     });
     protected readonly kept: PackRoomStageDeps['kept'] = { read: () => this.home()?.pieces ?? null, write: () => undefined };
 
+    /** It comes up out of black once its walls stand, as the player's own home does. */
+    protected readonly ready = signal(false);
+    private readonly cover = viewChild(RoomCoverComponent);
+    private going = false;
+    private gone = false;
+
     constructor() {
         effect(() => {
             const home = this.home();
             const view = this.view();
             // The visit ended, or its host left: there is no home to stand in.
-            if (!home || this.visits.hostLeft()) untracked(() => this.ref.close());
+            if (!home || this.visits.hostLeft()) untracked(() => void this.goOut());
             else if (view) untracked(() => void view.show(setIn(BIG_HOME, home.plan), stage => {
                 stage.setBodies(this.leader, (this.visits.snapshot()?.residents ?? []).map(({ species, shiny }) => ({ species, variant: spriteVariantFor({ species, shiny }) })));
                 this.leaving.onDestroy(this.together.attach(stage, this.visits.plotKey()));
-            }));
+            }).then(() => view.drawn()).then(() => this.ready.set(true)));
         });
+    }
+
+    /** The dialog's close check: out by the door, whatever asked for it. */
+    mayClose(): boolean {
+        if (!this.gone) void this.goOut();
+        return this.gone;
+    }
+
+    protected async goOut(): Promise<void> {
+        if (this.going) return;
+        this.going = true;
+        await this.cover()?.drop();
+        this.gone = true;
+        this.ref.close();
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {

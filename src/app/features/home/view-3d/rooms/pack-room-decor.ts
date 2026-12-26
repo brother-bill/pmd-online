@@ -154,10 +154,28 @@ export interface CatalogPiece {
     readonly hangs?: boolean;
 }
 
+/**
+ * Which pieces can come into a room that is furnished while its files land,
+ * the large ones first: those whose file is here (`pack`), and nothing before
+ * what it stands on, unless nothing more is to come (`all`).
+ */
+export function nextIn(wanted: readonly DecorPiece[], inside: ReadonlySet<string>, pack: { has(file: number, name: string): boolean; bulk(piece: DecorPiece): number }, all: boolean): DecorPiece[] {
+    const known = new Set(wanted.map(({ id }) => id));
+    return wanted
+        .filter(({ id, file, name, on }) => !inside.has(id) && pack.has(file, name) && (all || on === null || inside.has(on) || !known.has(on)))
+        .map(piece => ({ piece, bulk: pack.bulk(piece) }))
+        .sort((a, b) => b.bulk - a.bulk)
+        .map(({ piece }) => piece);
+}
+
 /** What a piece is called where many are shown together: `Chair`. Its number is its pack's own, so a page of them would read "Chair 1" throughout. */
 export function pieceName({ label }: Pick<CatalogPiece, 'label'>): string {
     return label.replace(/ \d+$/, '');
 }
+
+/** One for the whole list: asking `localeCompare` for each pair of thousands held a room up for most of a second. */
+const BY_NUMBER = new Intl.Collator('en', { numeric: true });
+const BY_LETTER = new Intl.Collator('en');
 
 /** The preview server's `catalog.json`, without the walls and floors. */
 export function readCatalog(value: unknown): CatalogPiece[] {
@@ -173,7 +191,7 @@ export function readCatalog(value: unknown): CatalogPiece[] {
             repeat: typeof like === 'string',
             ...(hangs === true && { hangs }),
         }] : [],
-    ).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }) || a.name.localeCompare(b.name, 'en'));
+    ).sort((a, b) => BY_NUMBER.compare(a.label, b.label) || BY_LETTER.compare(a.name, b.name));
 }
 
 /** The pack's list names some pieces a little otherwise than its rooms: `R13_Chair` is `R13_Chair_1` there. */

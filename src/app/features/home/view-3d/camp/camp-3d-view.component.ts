@@ -682,6 +682,11 @@ export class Camp3dViewComponent implements OnInit {
             const reducedMotion = this.ui.reduceMotion();
             untracked(() => this.scene?.setReducedMotion(reducedMotion));
         });
+        // Indoors nothing of the camp is drawn.
+        effect(() => {
+            const resting = this.walk.resting();
+            untracked(() => this.scene?.rest(resting));
+        });
         // Editing, the scene follows the store: the cursor and the piece in
         // hand, the highlight, and a yard that changed (what the pointer was
         // over may have moved or gone). Walking, none of these run.

@@ -23623,7 +23623,7 @@
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
             "fine": "Fine steps",
-            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",
@@ -23656,7 +23656,7 @@
             "actsBack": "Earlier buttons",
             "actsOn": "More buttons",
             "fineInfo": "Fine steps: every nudge and turn is much smaller",
-            "choose": "Choose a piece in the room to see it here."
+            "view": "Room view"
         },
         "leave": {
             "title": "Save your changes?",
@@ -23967,7 +23967,6 @@
             "garden": "Move garden beds",
             "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
             "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
-            "choose": "Choose a piece in your yard to see it here.",
             "whole": "The whole yard",
             "track": "Track this yard",
             "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day.",
@@ -24007,29 +24006,23 @@
             "title": "Your home",
             "tab": "At home",
             "sleep": "Sleep",
-            "storage": "Storage",
-            "log": "Team Log",
             "residents": "Who lives here",
             "old": "The old rooms",
             "left": "{{count}} left",
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
             "unread": "Your home could not be read from the save. Leave and come in again.",
             "decorate": "Decorate",
-            "finish": "Done decorating",
-            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter uses what is in front, Q and E turn the view, plus and minus zoom. F opens the editor."
+            "finish": "Done",
+            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter uses what is in front, Q and E turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
+            "out": "Go outside"
         },
         "sets": {
             "title": "Furniture sets",
             "info": "Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it.",
             "none": "No set started yet. Put a few pieces from the same Wares room together.",
             "progress": "{{placed}} of {{needed}}",
-            "does": {
-                "sleep": "Finished: your team sleeps here",
-                "petals": "Finished: petals drift here",
-                "fireflies": "Finished: fireflies drift here",
-                "sparkles": "Finished: sparkles drift here",
-                "music": "Finished: music notes drift here"
-            }
+            "sleep": "Finished: your team sleeps here",
+            "finished": "Finished"
         },
         "split": {
             "grip": "Resize the list"
@@ -24040,7 +24033,7 @@
         },
         "visit": {
             "title": "{{team}}'s home",
-            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom. Escape goes outside."
         },
         "titlePlace": "Decorating: {{name}}. Choose another place",
         "discard": {
