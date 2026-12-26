@@ -19,7 +19,7 @@ describe('PmdItemShelfComponent', () => {
         standalone: true,
         imports: [PmdItemShelfComponent],
         template: `
-            <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="action()" (back)="back()">
+            <app-pmd-item-shelf [detail]="detail()" [shortcutAction]="action()" [preview]="preview()" [under]="under()" (back)="back()">
                 <ul class="grid"><li>tile</li></ul>
                 <span pmdShelfArt class="art">art</span>
                 <ng-container ngProjectAs="[pmdShelfActions]">
@@ -36,6 +36,8 @@ describe('PmdItemShelfComponent', () => {
             description: 'Fills the belly.',
         });
         readonly action = signal('Deposit');
+        readonly preview = signal(false);
+        readonly under = signal(false);
         readonly back = vi.fn();
     }
 
@@ -51,6 +53,17 @@ describe('PmdItemShelfComponent', () => {
         fixture.detectChanges();
         return { fixture, el: fixture.nativeElement as HTMLElement, media };
     }
+
+    it('puts the large picture beside the words and the button only in a panel, where one under the other would have to be scrolled', () => {
+        const { fixture, el } = render();
+        const pictured = (under: boolean, preview: boolean) => {
+            fixture.componentInstance.under.set(under);
+            fixture.componentInstance.preview.set(preview);
+            fixture.detectChanges();
+            return el.querySelector('.panel')!.classList.contains('pictured');
+        };
+        expect([pictured(false, true), pictured(true, false), pictured(true, true)]).toEqual([false, false, true]);
+    });
 
     it('marks an English description as English, and not the sentence that ends it', () => {
         const { fixture, el } = render();
