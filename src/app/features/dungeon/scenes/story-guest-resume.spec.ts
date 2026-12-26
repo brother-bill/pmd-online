@@ -21,6 +21,7 @@ import { parkedRunResume } from '../services/parked-resume';
 import type { RunResume } from '../services/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
@@ -164,6 +165,7 @@ async function harness(opts: { party?: boolean; beatDue?: boolean; flagSet?: boo
     const scene = standIn({
         db,
         saveService: save,
+        rosterIdentity: new RosterIdentityService(),
         dungeonTurnStore: store,
         crashReports: { reportRejection: () => () => undefined },
         run,
