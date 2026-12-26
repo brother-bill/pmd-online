@@ -213,6 +213,66 @@ describe("the attacker's turn on a host-combat floor (doc 55 §4.4)", () => {
         await vi.advanceTimersByTimeAsync(ANIM_MS);
     });
 
+    describe('a linked chain says which of its moves were paid for', () => {
+        const CHAIN = ['Ember', 'Thunder Shock', 'Growl'];
+        const belly = (h: ReturnType<typeof harness>) =>
+            (h.engine as never as { linkedChainCast: number }).linkedChainCast;
+
+        async function cast(h: ReturnType<typeof harness>, action: Partial<EntityAction> = {}) {
+            void h.strike({ type: 'attack', moveName: 'Ember', direction: 'down', ...action });
+            h.answer(true);
+            await vi.advanceTimersByTimeAsync(ANIM_MS);
+            return h.requests[0];
+        }
+
+        it('names every move of a chain that has PP, one on its last point included', async () => {
+            const h = harness(CHAIN, [true, true]);
+            h.pp.applyPpSnapshot('player', [1, 1, 1]);
+            const request = await cast(h);
+            expect(request.paidMoves).toEqual(CHAIN);
+            // What the sheet alone cannot tell apart from three dry moves.
+            expect(request.sheet.pp?.map(slot => slot.current)).toEqual([0, 0, 0]);
+            expect(belly(h)).toBe(3);
+        });
+
+        it('leaves out a dry link: not sent, no belly, not the last move used', async () => {
+            const h = harness(CHAIN, [true, true]);
+            h.pp.drainPP('player', 'Growl');
+            const request = await cast(h);
+            expect(request.paidMoves).toEqual(['Ember', 'Thunder Shock']);
+            // The links go out as they are: they are not broken.
+            expect(request.sheet.moveLinks).toEqual([true, true]);
+            expect(belly(h)).toBe(2);
+            expect(h.adapter.stats.lastMoveUsed).toBe('Thunder Shock');
+            expect(h.adapter.stats.movesUsed).toEqual(['Ember', 'Thunder Shock']);
+        });
+
+        it('says so when only the first move is left', async () => {
+            const h = harness(['Ember', 'Thunder Shock'], [true]);
+            h.pp.drainPP('player', 'Thunder Shock');
+            expect((await cast(h)).paidMoves).toEqual(['Ember']);
+        });
+
+        it('sends no list for a move that heads no chain, a charged release or a Struggle', async () => {
+            expect(await cast(harness(CHAIN, [false, false]))).not.toHaveProperty('paidMoves');
+            expect(await cast(harness(CHAIN, [true, true]), { chargedRelease: true })).not.toHaveProperty('paidMoves');
+            const dry = harness(CHAIN, [true, true]);
+            dry.pp.applyPpSnapshot('player', [0, 0, 0]);
+            const struggle = await cast(dry);
+            expect(struggle.struggle).toBe(true);
+            expect(struggle).not.toHaveProperty('paidMoves');
+        });
+
+        it('refuses a dry first move, and pays for nothing behind it', async () => {
+            const h = harness(CHAIN, [true, true]);
+            h.pp.drainPP('player', 'Ember');
+            await cast(h);
+            expect(h.send).not.toHaveBeenCalled();
+            expect(h.ppOf('Thunder Shock')).toBe(h.maxPpOf('Thunder Shock'));
+            expect(belly(h)).toBe(0);
+        });
+    });
+
     it('a confused leader predicts nothing: no particles, the host rolls the swing', async () => {
         const h = harness();
         const seen = busLog();

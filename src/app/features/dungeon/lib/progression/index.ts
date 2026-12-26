@@ -31,6 +31,7 @@ export {
     chainForMove,
     chainGlyph,
     chainFrom,
+    chainWithPp,
     linkAccuracyScale,
     linkBoxRequiredAt,
     joinMoves,

@@ -159,6 +159,7 @@ import {
     applyLevelUps,
     applyLevelUpsWithSummary,
     chainForMove,
+    chainWithPp,
     experienceCatchUp,
     joinMoves,
     levelForXp,
@@ -440,6 +441,8 @@ export interface HostStrikeRequest {
      * still a move for EXP (owner 2026-12-07).
      */
     struggle?: boolean;
+    /** The moves of a linked chain this cast paid for, in cast order: what the host casts. */
+    paidMoves?: string[];
 }
 
 /** A strike on its way to the floor host (`onHostStrike`). */
@@ -5192,6 +5195,19 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * `linkedChainFor`, less every later link that has no PP (`chainWithPp`):
+     * what this cast fires, and what its tax, its line in the log and its
+     * belly go by. Ask it before the cast pays: a move whose last point this
+     * very cast spends is in it.
+     */
+    private castableChainFor(action: EntityAction, attacker: DungeonEntity = this.playerAdapter): string[] {
+        return chainWithPp(
+            this.linkedChainFor(action, attacker),
+            move => this.ppTracker.canUseMove(attacker.id, move),
+        );
+    }
+
+    /**
      * Spend the player's turn on a cast — one move, or the whole linked
      * chain it heads (doc 30 §1.6).
      *
@@ -5208,6 +5224,10 @@ export class TurnEngine implements TurnEngineContext {
      * fires the whole link and so do we, which is what makes the accuracy
      * tax a real cost rather than a formality.
      *
+     * A later link with no PP is not part of the cast (`castableChainFor`):
+     * no swing, no tax, no place in the chain's line. A dry FIRST move is
+     * refused, and nothing behind it fires.
+     *
      * What it adds is belly: the moves that went off are counted
      * (`linkedChainCast`) and the next personal tick charges +1, +2 or +4
      * for 2, 3 or 4 of them (`BALANCE.linkedChainBelly`, Explorers of Sky,
@@ -5217,7 +5237,7 @@ export class TurnEngine implements TurnEngineContext {
      * `executeAttackStrike`), which is what a weather double-strike repeats.
      */
     private async executeLinkedChain(playerAction: EntityAction): Promise<boolean> {
-        const chain = this.linkedChainFor(playerAction);
+        const chain = this.castableChainFor(playerAction);
         if (chain.length <= 1) {
             return this.executeAttackStrike(playerAction, true);
         }
@@ -5231,6 +5251,8 @@ export class TurnEngine implements TurnEngineContext {
         let castCount = 0;
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || this.playerAdapter.stats.hp <= 0) break;
+            // Emptied by the casts before it: skipped before it can swing.
+            if (step > 0 && !this.ppTracker.canUseMove(this.playerAdapter.id, chain[step])) continue;
             // The first cast rides the animation the prompt already started;
             // each later one re-arms its own, so a three-link plays three
             // swings instead of one swing and two silent resolutions.
@@ -5238,6 +5260,8 @@ export class TurnEngine implements TurnEngineContext {
             const cast = await this.executeAttackStrike(
                 { ...playerAction, moveName: chain[step], accuracyScale: scale },
                 true,
+                false,
+                step > 0,
             );
             if (step === 0) headCast = cast;
             if (cast) castCount++;
@@ -5256,7 +5280,10 @@ export class TurnEngine implements TurnEngineContext {
      * What is the owner's is decided here, at decision time, exactly as the
      * local branch decides it: a seal, Taunt or fright refuses the cast, and
      * PP is spent — for every move a linked chain will cast, since the host
-     * resolves the whole chain. Then the `strike` goes out (`onHostStrike`),
+     * resolves the whole chain. A later link with no PP is not one of them,
+     * and the strike says which are (`paidMoves`), because the sheet's PP is
+     * what is left AFTER paying: 0 there is a dry move or a last point just
+     * spent. Then the `strike` goes out (`onHostStrike`),
      * the swing plays on, and at its hit frame the move's particles play
      * along the tiles it reaches (`predictStrikeVfx`) with no number and no
      * HP change. The number, the sound, the blinks, the log and our own self
@@ -5282,6 +5309,8 @@ export class TurnEngine implements TurnEngineContext {
         let action = playerAction;
         let struggle = false;
         const moveName = playerAction.moveName;
+        // Read before anything is paid: what this cast fires.
+        const chain = this.castableChainFor(playerAction);
         if (moveName) {
             const lockRefusal = this.lockRefusalKey(adapter, moveName);
             let refused = true;
@@ -5299,16 +5328,16 @@ export class TurnEngine implements TurnEngineContext {
             } else {
                 refused = false;
                 if (!playerAction.chargedRelease) {
-                    this.spendChainPp(playerAction);
+                    this.spendChainPp(chain);
                     // The host resolves the chain; its belly is ours, paid
                     // for every link we spend PP on (`linkedChainBelly`).
-                    this.linkedChainCast = this.linkedChainFor(playerAction).length;
+                    this.linkedChainCast = chain.length;
                 }
                 // The move this cast leaves as our last, owner-local as the
                 // gate that reads it (Torment, Blood Moon's repeat lockout):
                 // the host records it on its mirror, which never comes back.
                 // A chain's last link is the last move it casts.
-                adapter.stats.lastMoveUsed = this.linkedChainFor(playerAction).at(-1) ?? moveName;
+                adapter.stats.lastMoveUsed = chain.at(-1) ?? moveName;
             }
             if (refused) {
                 await this.awaitAnimation(animDone, 'player-attack');
@@ -5335,12 +5364,13 @@ export class TurnEngine implements TurnEngineContext {
             vfx,
             deferred,
             ...(struggle ? { struggle } : {}),
+            ...(!struggle && this.linkedChainFor(playerAction).length > 1 ? { paidMoves: chain } : {}),
         });
         // Last Resort's record, ours as `lastMoveUsed` is, every link of the
         // chain we paid for. After the sheet, which tells the host what was
         // used BEFORE this strike: the host adds each link as it casts it.
         if (moveName && !struggle) {
-            for (const link of new Set([moveName, ...this.linkedChainFor(playerAction)])) noteMoveUsed(adapter, link);
+            for (const link of new Set([moveName, ...chain])) noteMoveUsed(adapter, link);
         }
         if (!ticket) {
             this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
@@ -5369,16 +5399,13 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * PP for a cast the floor host resolves (doc 55 §4.1: PP is the owner's,
-     * spent at decision time) — one per move the linked chain will cast, each
-     * with its own PP Saver chance, as the local branch spends them strike by
-     * strike. A link already out of PP is the host's to try anyway; it costs
-     * nothing here.
+     * spent at decision time) — one per move of `chain` (`castableChainFor`),
+     * each with its own PP Saver chance, as the local branch spends them
+     * strike by strike.
      */
-    private spendChainPp(playerAction: EntityAction): void {
+    private spendChainPp(chain: readonly string[]): void {
         const adapter = this.playerAdapter;
-        const chain = this.linkedChainFor(playerAction);
-        for (const link of chain.length > 0 ? chain : [playerAction.moveName!]) {
-            if (!this.ppTracker.canUseMove(adapter.id, link)) continue;
+        for (const link of chain) {
             if (!iqPpSaver(adapter) || gameplayRng() >= PP_SAVER_CHANCE) {
                 this.ppTracker.deductPP(adapter.id, link);
             }
@@ -5396,7 +5423,10 @@ export class TurnEngine implements TurnEngineContext {
      * neither pays nor asks for PP, and the cast that just spent the last
      * point still strikes twice. The caller mirrors the intent to peers only
      * once (the extra hit's enemy damage reconciles through the
-     * ENTITY_DAMAGED → reportEnemyDamage path).
+     * ENTITY_DAMAGED → reportEnemyDamage path). `laterLink` marks a linked
+     * chain's moves after the first: whether the leader must Struggle was
+     * settled by the first one, so an Encored move that spent its last point
+     * there does not turn the rest of its chain into Struggles.
      *
      * Resolves to whether the strike went off: the regular attack or a cast
      * move, not a cast a seal, a lock, Struggle or empty PP turned away.
@@ -5405,6 +5435,7 @@ export class TurnEngine implements TurnEngineContext {
         playerAction: EntityAction,
         deductPp: boolean,
         repeat = false,
+        laterLink = false,
     ): Promise<boolean> {
         let cast = false;
         // Start attack animation (don't await — resolve combat at hitFrame)
@@ -5461,7 +5492,7 @@ export class TurnEngine implements TurnEngineContext {
                     name: who(this.playerAdapter),
                     move: moveName,
                 });
-            } else if (!repeat && this.mustStruggle(this.playerAdapter, playerAction)) {
+            } else if (!repeat && !laterLink && this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.struggle', {
                     name: who(this.playerAdapter),
@@ -5978,8 +6009,11 @@ export class TurnEngine implements TurnEngineContext {
      * A link after the first that the partner may not use right now is
      * skipped, not cast: one the player switched off for it, a sealed or
      * Taunted one (`canEntityUseMove`, the gate its AI chose the first move
-     * through), or one that would hit a calm shopkeeper (`sparesShopkeeper`,
-     * asked again before each cast, since bodies move mid-chain). A foe, an
+     * through), one with no PP, or one that would hit a calm shopkeeper
+     * (`sparesShopkeeper`; both asked again before each cast, since the casts
+     * before it move bodies and may spend PP). A first move that ran dry
+     * since the decision is the regular attack (`payEntityMovePp`), alone:
+     * none of its links fire. A foe, an
      * escort or a body with no links attacks as before, so a party with no
      * links draws exactly what it always drew.
      */
@@ -5993,7 +6027,7 @@ export class TurnEngine implements TurnEngineContext {
             await entity.executeAction(action, this);
             return;
         }
-        const linked = entity === this.playerAdapter ? [] : this.linkedChainFor(action, entity);
+        const linked = entity === this.playerAdapter ? [] : this.castableChainFor(action, entity);
         const chain = linked.filter((move, step) => step === 0 || (
             this.canEntityUseMove(entity.id, move) &&
             !this.sparesShopkeeper(entity, { ...action, moveName: move })
@@ -6014,8 +6048,10 @@ export class TurnEngine implements TurnEngineContext {
         for (let step = 0; step < chain.length; step++) {
             if (!this.running || entity.stats.hp <= 0) break;
             const link: EntityAction = { ...action, moveName: chain[step], accuracyScale: scale };
-            if (step > 0 && this.sparesShopkeeper(entity, link)) continue;
-            const paid = await this.performEntityAttack(entity, link);
+            if (step > 0 && (
+                !this.ppTracker.canUseMove(entity.id, chain[step]) || this.sparesShopkeeper(entity, link)
+            )) continue;
+            const paid = await this.performEntityAttack(entity, link, step > 0);
             if (step === 0) head = paid;
         }
         // The leader's repeat is of the head cast at its own accuracy
@@ -6114,13 +6150,15 @@ export class TurnEngine implements TurnEngineContext {
      * every attacker swinging simultaneously reads as a blur.
      *
      * Returns the action as paid (a move gone dry is the regular attack),
-     * or null for a partner's Struggle, which nothing repeats.
+     * or null for a partner's Struggle, which nothing repeats. `laterLink`
+     * is `executeAttackStrike`'s: a chain's later move never Struggles.
      */
     private async performEntityAttack(
         entity: DungeonEntity,
         decided: EntityAction,
+        laterLink = false,
     ): Promise<EntityAction | null> {
-        if (this.partnerMustStruggle(entity, decided)) {
+        if (!laterLink && this.partnerMustStruggle(entity, decided)) {
             await this.performPartnerStruggle(entity, decided);
             return null;
         }

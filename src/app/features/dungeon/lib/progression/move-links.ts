@@ -147,6 +147,20 @@ export function toggleMoveLink(
 }
 
 /**
+ * The part of `chain` a cast really fires, asked BEFORE any of it is paid
+ * for: every later link with no PP is left out, and the chain closes up
+ * around it. The links themselves are untouched, so the chain is whole again
+ * once the PP is back.
+ *
+ * The first move is always kept: a cast that starts on a dry move is refused
+ * by name (or becomes a Struggle), and fires none of the moves behind it.
+ */
+export function chainWithPp(chain: readonly string[], hasPp: (move: string) => boolean): string[] {
+    if (chain.length === 0 || !hasPp(chain[0])) return chain.slice(0, 1);
+    return chain.filter((move, step) => step === 0 || hasPp(move));
+}
+
+/**
  * Accuracy multiplier for one cast in a chain of `chainLength` moves.
  *
  * EoS taxes the WHOLE link, not the moves after the first, so every cast in a

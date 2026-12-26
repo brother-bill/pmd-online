@@ -1126,10 +1126,20 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             }
             // Struggle is sent as the regular attack, so never beside a move.
             if (bad(struggle) || (struggle && moveName !== undefined)) return null;
+            // The links paid for: only beside the move that heads them, and
+            // only moves the sheet holds.
+            const paidMoves = optional(raw['paidMoves'], v =>
+                list(v, BALANCE.maxLinkedMoves, entry => {
+                    const move = id(entry);
+                    return move && sheet.moves?.includes(move) ? move : null;
+                }),
+            );
+            if (bad(paidMoves) || (paidMoves && !moveName)) return null;
             return {
                 kind: 'strike',
                 moveName: moveName ?? undefined,
                 ...(struggle ? { struggle } : {}),
+                ...(paidMoves ? { paidMoves } : {}),
                 direction,
                 spd: spd ?? undefined,
                 sheet,

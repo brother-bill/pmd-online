@@ -13007,6 +13007,7 @@ export class DungeonScene extends BaseScene {
             kind: 'strike',
             ...(action.moveName ? { moveName: action.moveName } : {}),
             ...(request.struggle ? { struggle: true as const } : {}),
+            ...(request.paidMoves ? { paidMoves: request.paidMoves } : {}),
             direction: action.direction ?? adapter.direction,
             spd: adapter.stats.travelSpeed ?? 1,
             sheet: request.sheet,
