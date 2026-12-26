@@ -1,5 +1,6 @@
 import type { DungeonGenerationResult } from '../types/dungeon-generation';
 import type { ScreenFlashPreset } from '../lib/rendering/screen-flash';
+import type { ExclusiveType } from '../config/exclusive-items/exclusive-effects';
 import type { LevelUpSummary } from '../types/level-up';
 
 export const AppEvents = {
@@ -228,18 +229,29 @@ export interface EventMap {
         thrown?: boolean;
     };
     /**
-     * Our own attack landed on a teammate's mirror (confusion, or a
-     * room-wide `target: 'all'` move like Surf). The mirror is cosmetic —
-     * presence re-clamps its HP — so the scene routes the real numbers to
-     * the OWNING client, same owner-authority rule as a thrown item.
+     * Our own move landed on another player's mirror (a heal, a stat
+     * change, a spar's hit, friendly fire). The mirror is cosmetic —
+     * presence re-clamps its HP — so the scene routes the whole hit to the
+     * OWNING client, same owner-authority rule as a thrown item.
      */
     [AppEvents.PEER_ATTACK_HIT]: {
         peerEntityId: string;
-        damage: number;
         moveName?: string;
-        status?: string[];
-        crit?: boolean;
-        eff?: number;
+        /** The hit as the wire names it (`PeerHit`, the multiplayer protocol). */
+        hit: {
+            damage: number;
+            status?: string[];
+            crit?: boolean;
+            eff?: number;
+            boosts?: Record<string, number>;
+            cured?: string[];
+            heal?: number;
+            formeAfter?: string;
+            warp?: boolean;
+            typeShift?: ExclusiveType;
+            stockpile?: number;
+            grudge?: boolean;
+        };
     };
     [AppEvents.ITEM_THROWN]: {
         itemKey: string;
