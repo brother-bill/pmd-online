@@ -103,6 +103,7 @@ pmd-world.
 | **Team** | The party | Party room only | None | Built (§3) |
 | **Town** (the owner's "Lobby") | Everyone in your Zosma room, and the party | World room and party room, as every line went before | pmd-world | Built: today's behavior, now named |
 | **Friends** (direct message) | One mutual friend | World relay, routed by account across worlds | pmd-world | Decided, being built (§4, §6) |
+| **Guild** | Every guildmate in Zosma who has the channel on | World relay, routed by Guild across worlds | pmd-world | Game half built ([doc 102 §4, idea 3](102-guild-fun.md#3-a-guild-channel-and-who-is-around)) |
 
 **Behavior (decided): the "Lobby" is named Town.** The game already calls
 the world "the town" in the chat's own notices ("everyone standing here"),

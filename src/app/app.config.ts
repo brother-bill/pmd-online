@@ -62,6 +62,7 @@ import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/sc
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
+import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -220,6 +221,8 @@ export const appConfig: ApplicationConfig = {
         providePartyRoster(),
         // The dungeon Menu's Chat row opens the live chat (`FLOOR_CHAT`).
         provideFloorChat(),
+        // The Guild channel names guildmates from the Guild Roll's roster (`GUILD_ROSTER`).
+        provideGuildRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

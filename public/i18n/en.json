@@ -7705,7 +7705,9 @@
                 "pick": "Talk to: {{channel}}",
                 "nowTownAlone": "Town: everyone standing here hears what you say.",
                 "nowFriends": "Friends: only {{name}} hears what you say.",
-                "nowFriendsPick": "Friends: only the friend you pick hears what you say."
+                "nowFriendsPick": "Friends: only the friend you pick hears what you say.",
+                "guild": "Guild",
+                "nowGuild": "Guild: guildmates in Zosma who have this channel on hear what you say."
             },
             "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
             "ui": {
@@ -7777,6 +7779,14 @@
                 "notSent": "That line was not sent. You can send it again.",
                 "toYou": "{{name}} to you",
                 "youTo": "You to {{name}}"
+            },
+            "guild": {
+                "label": "Guild channel",
+                "hint": "Talk with your Guild from anywhere in Zosma. While it is on, guildmates who have it on too see where you are, in words such as “In the square” or “Out exploring”, and nobody else does. Off, you send nothing, receive nothing and see nobody. Nothing you say here is saved.",
+                "placeholder": "Message your Guild…",
+                "empty": "No messages yet. On Guild, guildmates anywhere in Zosma see what you say.",
+                "unheard": "No guildmate was around to hear this.",
+                "lost": "The Guild channel is not available right now. Your line stays here and is not sent."
             }
         },
         "party": {
@@ -19450,6 +19460,19 @@
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
+                "online-recently": "Online recently",
+                "last-online": "Last online {{when}}",
+                "last-online-over": "Last online over {{days}} days ago",
+                "actions": "Actions for {{player}}",
+                "last-online-while": "Last online a while ago",
+                "around": {
+                    "square": "In the square",
+                    "town": "In town",
+                    "out": "Out exploring",
+                    "around": "Around now"
+                },
+                "played-this-week": "Played this week",
+                "channel-off": "To see who is around and talk with your Guild, turn on the Guild channel in Settings ▸ Chat.",
                 "make-leader": "Make leader",
                 "make-officer": "Make officer",
                 "make-member": "Make member",

@@ -50,6 +50,7 @@ import type {
     WorldRefuseReason,
     WorldPayload,
     WorldRosterEntry,
+    WorldGuildMate,
 } from '@singularity/pmd-contracts';
 import { getRelaySockets, type TurnServerConfig } from 'trystero';
 import { joinRoom, type DataPayload, type JoinRoomConfig, type MessageAction, type Room } from '../lib/room-transport';
@@ -1421,6 +1422,7 @@ export class PartySessionService {
     private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
     private readonly _worldCafe = signal<WorldCafeServerFrame | null>(null);
     private readonly _worldFriendsOnline = signal<readonly string[]>([]);
+    private readonly _worldGuildAround = signal<readonly WorldGuildMate[] | null>(null);
     private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
     private sendWorldChatAction?: (payload: ChatPayload) => void;
     private sendWorldEmoteAction?: (payload: { move: string }) => void;
@@ -1532,6 +1534,18 @@ export class PartySessionService {
     onWorldDm?: (fromUserId: string, payload: unknown) => void;
     /** A direct message to `toUserId` was not delivered (the relay's `dmRe`). One listener, as above. */
     onWorldDmUnreachable?: (toUserId: string) => void;
+    /**
+     * The guildmates a Guild line would reach right now and the word for
+     * where each is (doc 102 §4, idea 3, `WorldRoom.guildAround`), by account
+     * id as the wire carries it. `null` with no world, after every drop of
+     * its socket, and until the relay has said: only then may a line be sent.
+     * `GuildMessagesService` is its reader.
+     */
+    readonly worldGuildAround = this._worldGuildAround.asReadonly();
+    /** A guildmate's line in the Guild channel, still unparsed. One listener: `GuildMessagesService`. */
+    onWorldGuild?: (fromUserId: string, payload: unknown) => void;
+    /** The last Guild line we sent reached nobody (the relay's `guildRe`). One listener, as above. */
+    onWorldGuildUnheard?: () => void;
     /**
      * The relay restarts in `ms` (its restart notice, `WorldRoom.onNotice`),
      * heard only while we stand in town: in a public room, not away in a
@@ -3253,6 +3267,17 @@ export class PartySessionService {
         room.onDmUnreachable = to => {
             if (isCurrentWorld()) this.onWorldDmUnreachable?.(to);
         };
+        // The Guild channel (doc 102): the same, by Guild.
+        this._worldGuildAround.set(null);
+        room.onGuildAround = mates => {
+            if (isCurrentWorld()) this._worldGuildAround.set(mates);
+        };
+        room.onGuild = (from, payload) => {
+            if (isCurrentWorld()) this.onWorldGuild?.(from, payload);
+        };
+        room.onGuildUnheard = () => {
+            if (isCurrentWorld()) this.onWorldGuildUnheard?.();
+        };
         room.onRecent = lines => {
             if (!isCurrentWorld()) return;
             const carried = lines.filter(line => worldCarriesChatKind((line.d as { k?: unknown }).k));
@@ -3468,13 +3493,14 @@ export class PartySessionService {
     }
 
     /**
-     * Hand the world relay the player's friends token and their "Friends can
-     * message me" switch (doc 84 §4.1, `WorldRoom.sendFriends`). False when
+     * Hand the world relay the player's friends token, their "Friends can
+     * message me" switch (doc 84 §4.1) and their Guild channel switch (doc
+     * 102), `WorldRoom.sendFriends`. False when
      * there is no world, or the frame did not leave (not welcomed yet: the
      * next `onWorldWelcome` is the moment to send it).
      */
-    sendWorldFriends(token: string, open: boolean): boolean {
-        return this.worldRoom?.sendFriends(token, open) ?? false;
+    sendWorldFriends(token: string, open: boolean, guild: boolean): boolean {
+        return this.worldRoom?.sendFriends(token, open, guild) ?? false;
     }
 
     /**
@@ -3488,11 +3514,22 @@ export class PartySessionService {
     }
 
     /**
-     * Report a free-text line a friend sent in a direct message (doc 84 §4.2,
-     * `report { from }`): `fromUserId` is the account id their `dm` carried.
-     * False as `reportWorldLine`.
+     * A line to the player's Guild (doc 102 §4, idea 3, `WorldRoom.sendGuild`).
+     * False when there is no world, before its relay's first `guildAround`, or
+     * when the frame did not leave; one nobody heard comes back through
+     * `onWorldGuildUnheard`.
      */
-    reportWorldDm(fromUserId: string, line: string): boolean {
+    sendWorldGuild(payload: ChatPayload): boolean {
+        return this.worldRoom?.sendGuild(payload) ?? false;
+    }
+
+    /**
+     * Report a free-text line a friend sent in a direct message (doc 84 §4.2,
+     * `report { from }`) or a guildmate said in the Guild channel (doc 102):
+     * `fromUserId` is the account id their `dm` or `guild` carried. False as
+     * `reportWorldLine`.
+     */
+    reportWorldAccount(fromUserId: string, line: string): boolean {
         return this.worldRoom?.report({ from: fromUserId }, line) ?? false;
     }
 
@@ -3647,6 +3684,7 @@ export class PartySessionService {
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
         room.onCafe = room.onNotice = room.onPresenceBatch = room.onRecent = null;
         room.onFriendsOnline = room.onDm = room.onDmUnreachable = null;
+        room.onGuildAround = room.onGuild = room.onGuildUnheard = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -3671,6 +3709,7 @@ export class PartySessionService {
         this._worldRoster.set([]);
         this.setWorldCafe(null);
         this._worldFriendsOnline.set([]);
+        this._worldGuildAround.set(null);
         this.setWorldInPresence('', '');
     }
 
