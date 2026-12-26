@@ -1,4 +1,4 @@
-import { classifyRejoinFollow, ownRunResume, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedNumberKey, ownRunResume, squareRunStartWay } from './rejoin-follow';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
@@ -218,6 +218,22 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
     });
 
+    it('goes by the party\'s run number, or by our own parked one when the party rolls the coats it names (doc 28 §3.1.4)', () => {
+        const THEIRS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const OURS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e03'; // gitleaks:allow (a fixture run number, not a secret)
+        const mine = parked({ coatSalt: 0x51a7, numberKey: OURS });
+        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS }, mine)).toBe(THEIRS);
+        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS })).toBe(THEIRS);
+        // A member whose build says nothing of numbers brings our own run back
+        expect(followedNumberKey({ contentsSalt: 9, coatSalt: 0x51a7 }, mine)).toBe(OURS);
+        // Other coats are not the ones our number stands for
+        expect(followedNumberKey({ contentsSalt: 9 }, mine)).toBeNull();
+        expect(followedNumberKey({}, mine)).toBeNull();
+        expect(followedNumberKey({ coatSalt: 0x51a7 }, parked({ coatSalt: 0x51a7 }))).toBeNull();
+        expect(followedNumberKey({ coatSalt: 0x51a7 })).toBeNull();
+        expect(ownRunResume(mine, 2)).not.toHaveProperty('numberKey');
+    });
+
     it('a beaten shiny still waiting for our answer comes back on whatever floor the party is', () => {
         const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 2, draw: 4, x: 5, y: 6 }];
         for (const floor of [2, 4]) expect(ownRunResume(parked({ recruitAsks }), floor).recruitAsks).toEqual(recruitAsks);
@@ -248,6 +264,14 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2).bossTakenFloor).toBe(5);
         expect(ownRunResume(row, 5).bossTakenFloor).toBe(5);
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('bossTakenFloor');
+    });
+
+    it('keeps the floors our own copy of the run skipped, whatever the party\'s floor (doc 105 §8)', () => {
+        const shortcuts = { skipped: 10, landing: 25 };
+        const row = parked({ floorNumber: 25, shortcuts });
+        expect(ownRunResume(row, 25).shortcuts).toEqual(shortcuts);
+        expect(ownRunResume(row, 27).shortcuts).toEqual(shortcuts);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('shortcuts');
     });
 
     it('never invents a pit party for a story run', () => {

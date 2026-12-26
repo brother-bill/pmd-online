@@ -1,6 +1,7 @@
 import type { WeatherType } from './weather-type';
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { computed, inject } from '@angular/core';
 import { isEnemy } from './entity-queries';
 import { randInt } from '../../../../shared/lib/util/rng';
@@ -448,7 +449,7 @@ const initialState: DungeonTurnState = {
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
     damageTraces: [],
-    bagCap: 16,
+    bagCap: RANK_TIERS[0].bagSlots,
     groundMenuOpen: false,
     roundHeld: false,
     hudFocusActive: false,
@@ -823,8 +824,9 @@ export const DungeonTurnStore = signalStore(
         restoreMaxBellyRaise(raise: number) {
             patchState(store, { maxBellyRaise: Number.isFinite(raise) ? Math.max(0, Math.floor(raise)) : 0 });
         },
-        advanceFloor() {
-            patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
+        /** Down one floor, or to `to`, where a shortcut comes out (doc 105). */
+        advanceFloor(to = store.floorNumber() + 1) {
+            patchState(store, { floorNumber: to });
         },
         /** Debug floor-skip: land on an exact floor (G hotkey boss jump). */
         jumpToFloor(floorNumber: number) {

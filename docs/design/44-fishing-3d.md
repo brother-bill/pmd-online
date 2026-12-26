@@ -1045,6 +1045,11 @@ the far bank stays fogged low-poly (D2's (a) half).
   piece would block; the hand-placed ones are held to it by
   `lake-layout.spec.ts`. Every camera stop swings right (+x), so the
   fisher's things sit on the jetty's left.
+- **The shared pier's arms** (doc 108 §3) are two more `lake_jetty` pieces,
+  turned sideways off the deck's end (`lakeArms`), up while
+  `PierService.armsUp()`. The lily pads and the mooring post then stand at
+  their `withArms` places, and the arms shade the water as the deck does
+  (`uArmsRect`). With no arms the lake is as this section lays it out.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees

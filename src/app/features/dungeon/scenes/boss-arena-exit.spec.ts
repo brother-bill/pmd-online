@@ -9,6 +9,10 @@ import { BOSS_ARENAS } from '../../../shared/config/maps/boss-arenas.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { AppEvents } from '../../../shared/events';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A boss arena's painting stays up from the last hit until the scene leaves
@@ -61,7 +65,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         bossBackdrop: h.backdrop,
         run: {
-            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, isActive: () => true,
+            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, isActive: () => true,
             sparring: () => false, dojoBout: () => null, isDojo: () => false,
             isRaid: () => false, isPit: () => false, endRun: vi.fn(),
         },

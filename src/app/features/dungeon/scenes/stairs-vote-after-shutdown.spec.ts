@@ -71,6 +71,7 @@ function harness(options: { running: boolean }) {
         scene: { isActive: () => status.running },
         cameras,
         session,
+        partyVote: {},
         dungeonTurnStore,
         run: {
             isTutorial: () => false,
@@ -186,6 +187,8 @@ describe('the dungeon shutdown and the party session', () => {
         session.onStairsVote = (payload: unknown, from: unknown) =>
             call(scene, 'joinTeammateStairsVote', payload, from);
         session.onStairsReady = vi.fn();
+        const { partyVote } = scene as unknown as { partyVote: { onQuestion?: Call } };
+        partyVote.onQuestion = vi.fn();
         Object.assign(scene, {
             dungeonActionService: { setInputGate: vi.fn(), setStairsOffer: vi.fn() },
             fishingSpot: { setHere: vi.fn() },
@@ -201,5 +204,6 @@ describe('the dungeon shutdown and the party session', () => {
 
         expect(session.onStairsVote).toBeUndefined();
         expect(session.onStairsReady).toBeUndefined();
+        expect(partyVote.onQuestion, 'a teammate’s question about a shortcut').toBeUndefined();
     });
 });

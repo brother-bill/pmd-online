@@ -55,7 +55,8 @@ in spaces counted as the bag counts slots:
 
 | Rank | Normal | Bronze | Silver | Gold | Diamond | Super | Ultra | Hyper | Master | Guildmaster |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Bag slots | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
+| Bag slots, since doc 104 §4 | 28 | 32 | 36 | 40 | 42 | 44 | 46 | 48 | 52 | 56 |
+| Bag slots, before | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
 | Kangaskhan, since 2026-12-09 | 64 | 80 | 96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
 | Kangaskhan, 2026-12-06 to 12-09 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
 | Kangaskhan, per copy, before | 80 | 96 | 128 | 192 | 256 | 320 | 384 | 448 | 512 | 999 |
@@ -79,7 +80,8 @@ space and the storage dialog says which items do not stack, but every tier
 holds more. Hoarders filled her: one player left about 30,000 Poké of items
 behind in a single day because there was nowhere to put them. Each tier went
 up by about a third (Master and Guildmaster a little less, so the steps stay
-an even 32), from 48–256 to 64–320. Normal now holds four Normal bags, and
+an even 32), from 48–256 to 64–320. Normal then held four Normal bags
+(of 16 slots; a little over two since the bags grew, doc 104 §4), and
 Guildmaster about one and a half piles of each of the ~220 item kinds.
 
 The comparison is Explorers of Time, Darkness and Sky, where Kangaskhan

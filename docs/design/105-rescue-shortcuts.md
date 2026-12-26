@@ -1,7 +1,9 @@
 # 105. Shortcuts on long rescues
 
 _Provenance: **approved by the owner on 2026-12-25, all five recommendations
-(§12); only the party messages of §7 are built, and nothing sends them yet.** Written by an automated job (fleet job 11947). The
+(§12); the rule, the party messages of §7, what a run remembers (`shortcut-run`) and
+the question to a player alone (`shortcut-stairs`) and to a party
+(`shortcut-party`) are built, all behind a switch that is off.** Written by an automated job (fleet job 11947). The
 owner's rules are in §1, and the owner's answers are in §12. The details
 around them are this job's, and the words in §10 are still proposals. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
@@ -217,10 +219,12 @@ floor of a dungeon to the last, so a team that can walk on can also land.
 - **Who decides:** everybody.
   1. The player on the stairs picks the shortcut.
   2. Each other member is asked, with 20 seconds to answer. No answer is a no.
-     A member who is down is not asked.
+     A member who is down is not asked, and one who goes down with the
+     question open is no longer asked.
   3. **All yes:** the party leaves at once and lands together.
   4. **Any no:** the ordinary stairs vote opens, with its 10 seconds, and the
-     party goes down one floor. The log does not say who said no.
+     party goes down one floor. The log does not say who said no. If the
+     player on the stairs has left the party by then, the vote opens anyway.
 - **Once a floor:** after a no, the party is not asked again on that floor.
 - **Landing together:** the party leaves on one word from the floor's host, the
   way it leaves a Pit floor (doc 97 §5.3). A member who is down wakes on the
@@ -228,12 +232,23 @@ floor of a dungeon to the last, so a team that can walk on can also land.
 - **The messages:** the run's start carries `shortcuts` (the rank tier, the
   floors skipped, the last landing), the question is a vote with `unanimous`
   set, and the word to leave carries `landing`. A member who leaves the party
-  before answering is no longer asked.
+  before answering is no longer asked. The vote's id names the run, the floor
+  and the landing floor, so the asking player's own yes is what tells the
+  others.
+- **One rule, checked by everybody:** each member works the landing floor out
+  for itself before it is asked. One who gets another floor says no without a
+  question, so the party takes the stairs, and it is reported. One who may have
+  no shortcut on this run (a late joiner who never cleared the dungeon) says no
+  too, and that is not an error.
+- **If the word to leave never comes:** everybody holds the same yes, so after
+  8 seconds each goes by itself, to the same floor.
+- **A run set out on alone that somebody joins:** the rank and the story are
+  those of the player who set out, and the joiner is told them, the floors
+  skipped and the run's open jobs.
 - **Older versions:** a member on an older version would go down one floor while
   the others jump. While such a member is in the party, nothing is offered
-  (presence `scv`, `PartySessionService.supportsShortcuts`). `scv` is 0 while
-  the dungeon scene cannot land a party yet, and the step that builds that
-  raises it to 1.
+  (presence `scv`, `PartySessionService.supportsShortcuts`). This build sends
+  1. With the switch off it still does, and answers no at once.
 
 **Why not let the first player decide,** as with a hidden staircase? A treasure
 room costs the others nothing. A shortcut takes up to 20 floors of loot and EXP
@@ -252,6 +267,7 @@ from each of them.
 | **Save & leave, or a reload** | The run comes back on its floor, remembers how many floors it skipped, and still may skip less than half in all |
 | **A collapse after a shortcut** | The SOS names the floor the team fell on. Its rescuers walk that dungeon from B1F, with shortcuts of their own |
 | **Unpaid Kecleon goods** | The shortcut leaves the floor, so it is a theft, as with the stairs |
+| **A guest's story credit** (doc 68 §3.8) | Skipped floors are left out of the floors it is a share of, so a shortcut neither earns nor costs credit |
 | **Zosma café meal** | Its floors count floors walked, so a shortcut does not eat them up |
 | **Dough Seed** | Works on the floor the team lands on |
 
@@ -387,6 +403,14 @@ Yes to every recommendation (2026-12-25).
 
 ## Open items
 
-- none (approved by the owner on 2026-12-25, all five answers of §12, and
-  only the party messages of `shortcut-party` are built: the steps of §10 get
-  their tickets from a plan made after this document)
+- #8010 done: `shortcut-rule`, the rule of §4 in `pmd-contracts`.
+- #8018: `shortcut-server`, live before the switch (§9).
+- none (`shortcut-run` is built with this line): the skipped floors on the run
+  and its parked row, §3's runs and §5's floors in `lib/rescue-shortcut/`, the
+  haul and the café meal.
+- #8013 done: `shortcut-stairs`, the shortcut for a player alone.
+- #8014 done: the party messages of `shortcut-party` (§7).
+- #8015 done: the rest of `shortcut-party`: the question and the landing
+  (`shortcut-party.ts`), and the rank and the floors skipped on the run's start.
+- #8016: `shortcut-words`.
+- #8017: `shortcut-on`, the playtest and the switch.

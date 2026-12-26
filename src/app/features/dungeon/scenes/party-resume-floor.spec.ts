@@ -25,6 +25,7 @@ import { TrapType } from '../../../shared/config/trap-table';
 import type { Tile } from '../../../shared/lib/floor-generator';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { resetGameplayRng, seedGameplayRng } from '../../../shared/lib/util/rng';
+import { useRescueShortcuts } from '../../../../testing/rescue-shortcuts-switch';
 
 /**
  * A party that takes a parked run up again stands on ONE floor, as short as
@@ -91,6 +92,8 @@ function member(parked: PmdRunState[] = []) {
         answer: { acceptedMissions: async () => [], isCleared: async () => true },
         run,
         chooseStory: async () => undefined,
+        story: { bossBeatAt: async () => null, floorBeatsAt: async () => ['act4.lost-and-found'] },
+        shortcutRank: async () => (BALANCE.rescueShortcuts.enabled ? 7 : null),
     };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         run,
@@ -205,6 +208,76 @@ describe('a Pit floor whose mini boss already fell (doc 103 §6)', () => {
         }
         miniSwitch.enabled = false;
         expect(await member().resume(pit({ bossTakenFloor: 10 }))).not.toHaveProperty('miniBossDown');
+    });
+});
+
+describe('the party\'s shortcuts (doc 105 §7)', () => {
+    const TOLD = { skipped: 11, landing: 30 };
+    const parked = (over: Partial<PmdRunState> = {}) => row({ floorNumber: 33, shortcuts: TOLD, ...over });
+    const knows = (run: DungeonRunService) => ({ word: run.shortcutWord(), skipped: run.floorsSkipped(), landing: run.shortcutLanding() });
+    const EVERYBODY = { word: { rankTier: 7, storyBeats: ['act4.lost-and-found'] }, ...TOLD };
+    const wire = (start: RunStartPayload | null) => parseRunStart(JSON.parse(JSON.stringify(start)))!;
+
+    describe('with the switch on', () => {
+        useRescueShortcuts(true);
+
+        it('a resumed run says what its parked row holds, and every member works from the same', async () => {
+            const host = member();
+            const start = await host.resume(parked());
+            expect(start.shortcuts).toEqual({ rankTier: 7, ...TOLD });
+            expect(knows(host.run)).toEqual(EVERYBODY);
+            // No copy of the run, the same copy, and one from before the shortcut
+            for (const guest of [member(), member([parked()]), member([row({ floorNumber: 18 })])]) {
+                await guest.follow(start);
+                if (guest.run.hasResume()) expect(guest.run.peekResumeFloor()).toBe(start.floor);
+                expect(knows(guest.run)).toEqual(EVERYBODY);
+            }
+        });
+
+        it('a late joiner and a member who reloads meet the same, told by any of them', async () => {
+            const host = member();
+            const guest = member();
+            await guest.follow(await host.resume(row({ floorNumber: 18 })));
+            for (const { run } of [host, guest]) run.noteShortcut(18, 30);
+            for (const { run } of [host, guest]) {
+                const told = wire(run.describeForParty(31));
+                expect(told.shortcuts).toEqual({ rankTier: 7, ...TOLD });
+                const late = member();
+                await late.follow(told, true);
+                expect(knows(late.run)).toEqual(EVERYBODY);
+                // Reloaded on the floor above the shortcut, and one below it
+                for (const own of [row({ floorNumber: 18 }), parked({ floorNumber: 30 })]) {
+                    const back = member([own]);
+                    await back.follow(told, true);
+                    expect(knows(back.run)).toEqual(EVERYBODY);
+                }
+            }
+        });
+
+        it('the floors the party skipped meanwhile cost a café meal nothing', async () => {
+            const host = member();
+            await host.resume(row({ floorNumber: 18 }));
+            host.run.noteShortcut(18, 30);
+            const meal = { dish: 'steak', floorsLeft: 4 } as NonNullable<PmdRunState['cafeMeal']>;
+            const back = member([row({ floorNumber: 18, cafeMeal: meal })]);
+            // B18F to B31F with 11 skipped: two floors walked
+            await back.follow(wire(host.run.describeForParty(31)), true);
+            expect(back.run.cafeMealOn(31)?.floorsLeft).toBe(2);
+        });
+
+        it('a starter on an older build says nothing: no shortcuts, and our own count stands', async () => {
+            const { shortcuts: _shortcuts, ...older } = await member().resume(parked());
+            const guest = member([parked()]);
+            await guest.follow(older);
+            expect(knows(guest.run)).toEqual({ word: null, ...TOLD });
+            expect(guest.run.describeForParty(33)).not.toHaveProperty('shortcuts');
+        });
+    });
+
+    it('with the switch off, as shipped, the run start and the answer say nothing', async () => {
+        const host = member();
+        expect(await host.resume(parked())).not.toHaveProperty('shortcuts');
+        expect(host.run.describeForParty(33)).not.toHaveProperty('shortcuts');
     });
 });
 
