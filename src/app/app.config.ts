@@ -85,6 +85,7 @@ import { deviceReportInterceptor } from './core/services/device-report/device-re
 import { provideRosterRows } from './core/services/sync/roster-rows/roster-rows.service';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
+import { provideHomeCompany } from './features/home/services/home-company.service';
 import { provideHomeVisitorRetry } from './features/home/services/home-visitor-retry.service';
 import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
@@ -229,6 +230,8 @@ export const appConfig: ApplicationConfig = {
         provideGuildRoster(),
         // What a dungeon, a café or a home says was done on guild night is told to the server (`GUILD_NIGHT_REPORT`).
         provideGuildNightReport(),
+        // The minutes spent with somebody on one plot, which that report counts for a home visit.
+        provideHomeCompany(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

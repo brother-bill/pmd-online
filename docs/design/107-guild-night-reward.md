@@ -330,13 +330,24 @@ Sizes as in doc 102: **S** is one small ticket, **M** two or three.
 
 **Step 4 is built** (2026-12-26). An activity calls `GUILD_NIGHT_REPORT.did`;
 `GuildNightReportService` adds it up and sends it, and
-`GuildNightMeetingsService` asks for the passes. The dungeon reports a raid;
-the other four activities have still to call it (step 5).
+`GuildNightMeetingsService` asks for the passes. The dungeon reports a raid.
 
 - A report that got no answer is kept on the device and sent again while the
   night counts. A refused one is not.
 - A raid is reported each time its boss is reached, because the server looks at
   who was on that run. Any other activity is reported once a night.
+
+**Step 5 is built** (2026-12-26). Each of the other four calls `did` too:
+
+| Activity | Counted | Not counted |
+|---|---|---|
+| Spinda's Café | Each day a party closes, for every chef who cooked it (`RestaurantScene.payClosedDay`) | The tutorial, the Weekly Shift, a solo kitchen, a spectator, a day that was already settled |
+| Fishing | Each catch landed at the pond, a Pokémon or an item (`FishingService`), let go afterwards or not | A Pokémon sent back because storage is full, a catch in a dungeon |
+| The Colosseum | Each run won, lost or cashed out, the Daily Card too (`ColosseumRunService`) | A run Marowak calls off |
+| A home visit | Each full minute with somebody else on the same plot, yard and rooms alike (`HomeCompanyService`) | A model home, a visit still knocking, the owner being elsewhere |
+
+- Being alone, or leaving the home, starts the minute that was running again.
+  Minutes already full stay counted.
 
 What the tests have to show: a pair is paid once however the reports arrive; a
 player is paid once a week across two Guilds and a moved night; "I'll come" with

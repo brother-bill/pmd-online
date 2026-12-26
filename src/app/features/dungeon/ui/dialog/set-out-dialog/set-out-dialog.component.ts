@@ -95,7 +95,7 @@ import { StoryDirectorService, type StoryClockNudge } from '../../../../story/se
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
-import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import type { PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
 import { DungeonSpawnTablesService } from '../../../services/dungeon-spawn-tables.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
@@ -107,6 +107,7 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
+import { intlLocale } from '../../../../../shared/lib/util/intl-locale';
 import { isUnderLevel, teamTopLevel } from '../dungeon-select-dialog/dungeon-entry-info';
 import {
     SPECIALS_OPEN_AFTER,
@@ -120,6 +121,7 @@ import { STORY_DESCENTS, storyDescentFor } from '../../../../story/config/story-
 import type { StoryDescentDef } from '../../../../story/config/story-descents.config';
 import { revealedStoryDepth } from '../../../lib/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
+import { pitOrderInfo } from '../dungeon-select-dialog/pit-order-info';
 import { openWorldRoster } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import {
     FILTERED_GATE_TABS,
@@ -2170,6 +2172,9 @@ export class SetOutDialogComponent {
         gateEntrants(this.translate, this.party(), this.session.peers()),
     );
 
+    /** The Pit run Enter would resume, whose order its panel tells (doc 106 §7); read only while there is an order of the day. */
+    private readonly parkedPit = signal<PmdRunState | null>(null);
+
     private readonly infoContext = computed<GateInfoContext>(() => ({
         t: this.translate,
         onlineParty: this.onlineParty(),
@@ -2179,6 +2184,12 @@ export class SetOutDialogComponent {
         raidBoss: this.raidWeek().raid.boss,
         raidName: this.raidName(),
         seeded: seededPresetInfo(this.translate, this.serverClock.gameWeek()),
+        pitOrder: pitOrderInfo({
+            parked: this.parkedPit(),
+            alike: () => this.session.supportsPitOrder(),
+            today: this.serverClock.gameDay(),
+            locale: intlLocale(this.trans.getCurrentLang()),
+        }),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
         storyDescentFloors: id => this.storyDescents().get(id)?.floors ?? null,
     }));
@@ -2488,6 +2499,7 @@ export class SetOutDialogComponent {
         void this.loadClockNudge();
         void this.loadStoryPlaces();
         void this.loadBagSummary();
+        if (BALANCE.pitOrder.enabled) void this.loadParkedPit();
         void this.loadJirachiWeek();
         this.seededRecordRead = this.loadSeededRecord();
         // Where the week's one rewarded attempt stands (doc 87 §10.3), for
@@ -3306,6 +3318,14 @@ export class SetOutDialogComponent {
             this.raidClaimed.set(await this.save.hasClaimedRaid(week.weekKey));
         } catch {
             /* the row still shows; it just cannot say "claimed" */
+        }
+    }
+
+    private async loadParkedPit(): Promise<void> {
+        try {
+            this.parkedPit.set(await this.save.parkedRun(PIT_ID));
+        } catch (error) {
+            this.crashReports.reportRejection('set-out/parked-pit')(error);
         }
     }
 

@@ -269,7 +269,7 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   neither rolls nor draws (`TurnEngine.onlyShiniesJoin`), and the shiny has to
   be one the floor rolled, so the purple Kecleon never asks. It goes to storage,
   never onto the team of level-5 copies, at the level of the dungeon the floor
-  wears and never over the level it was met at (`pitShinyJoinLevel`), with that
+  wears in the main quest's order (on every run, doc 106 §6) and never over the level it was met at (`pitShinyJoinLevel`), with that
   level's moves. The Pit's levels climb much faster than the dungeons it
   borrows, so joining as met would be a shortcut. The dojo and seeded runs
   still recruit nobody.

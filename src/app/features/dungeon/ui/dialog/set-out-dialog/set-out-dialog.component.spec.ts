@@ -23,7 +23,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
-import { PIT_NAME } from '../../../../../shared/config/pit-config';
+import { PIT_ID, PIT_NAME } from '../../../../../shared/config/pit-config';
 import { DAILY_POOLS_FROM_DAY, dailyJobsFor, generateDailyBoard } from '@singularity/pmd-contracts';
 import { raidDungeonDef } from '../../../../../shared/config/raid-config';
 import { haulPool } from '../../../../../shared/lib/material-haul/material-haul';
@@ -48,6 +48,7 @@ import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../s
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
+import { usePitOrder } from '../../../../../../testing/pit-order-switch';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID } from '../../../lib/seeded-run';
 import { SeededAttemptsService, type SeededRewardStand } from '../../../services/seeded-attempts.service';
@@ -152,6 +153,8 @@ describe('SetOutDialogComponent', () => {
     let starWrite: () => Promise<void> = async () => undefined;
     const markDirty = vi.fn();
     const openJournal = vi.fn(async (_section?: string) => undefined);
+    /** The run parked under an id, as much of its row as the gate reads. */
+    const parkedRun = vi.fn(async (_dungeonId: string): Promise<object | null> => null);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
     const spawnTables = signal<DungeonSpawnTables | null>(DUNGEON_SPAWN_TABLES);
@@ -186,6 +189,7 @@ describe('SetOutDialogComponent', () => {
         starWrite = async () => undefined;
         markDirty.mockClear();
         openJournal.mockClear();
+        parkedRun.mockReset().mockResolvedValue(null);
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
         localStorage.removeItem('pmd:gate-region');
@@ -246,6 +250,7 @@ describe('SetOutDialogComponent', () => {
                         getBagCap: async () => 24,
                         getMissions: vi.fn(async () => missions),
                         hasClaimedRaid: async () => false,
+                        parkedRun,
                         getFavoriteDungeons: async () => new Set(starred),
                         setFavoriteDungeon: async (id: string, on: boolean) => {
                             await starWrite();
@@ -296,6 +301,7 @@ describe('SetOutDialogComponent', () => {
                         inWorld: () => inWorld,
                         worldRoster: () => [{ id: 'w1', alias: 'Ann' }],
                         worldSelfId: () => 'me',
+                        supportsPitOrder: () => true,
                     },
                 },
                 { provide: PartyInviteService, useValue: { outcomes } },
@@ -707,6 +713,41 @@ describe('SetOutDialogComponent', () => {
             await vi.waitFor(() => expect(opens).toHaveBeenCalledWith(PitMovesDialogComponent), 10_000);
             expect(closed).not.toHaveBeenCalled();
             expect(reported).not.toHaveBeenCalled();
+        });
+
+        describe('with the Pit’s order of the day (doc 106 §7)', () => {
+            async function pitRules(): Promise<string> {
+                await openFree();
+                tab('set_out.tab.events.name').click();
+                await settle();
+                pane().querySelector<HTMLButtonElement>('.place-list button[data-kind="pit"]')!.click();
+                await settle();
+                return (await openSection('rules')).textContent ?? '';
+            }
+
+            describe('on', () => {
+                usePitOrder(true);
+
+                it('the Pit names today’s guardians and the day the parked run keeps', async () => {
+                    parkedRun.mockResolvedValue({ floorNumber: 37, pitParty: [{ pitDay: '2026-11-02', pitRule: 1 }] });
+                    const rules = await pitRules();
+                    expect(parkedRun).toHaveBeenCalledWith(PIT_ID);
+                    expect(rules).toContain('The order changes every day.');
+                    expect(rules).toContain("Today's guardians: ");
+                    expect(rules).toContain('Your run keeps the order of November 2.');
+                });
+            });
+
+            describe('off', () => {
+                usePitOrder(false);
+
+                it('the Pit says what it always did, and nobody asks for a parked run', async () => {
+                    const rules = await pitRules();
+                    expect(parkedRun).not.toHaveBeenCalled();
+                    expect(rules).toContain("the next dungeon's ground and Pokémon.");
+                    expect(rules).not.toContain("Today's guardians");
+                });
+            });
         });
 
         it('the Pit and an ordinary place carry no event panel', async () => {

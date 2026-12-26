@@ -18,6 +18,7 @@ import {
 import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
 import { revealedStoryDepth, revealsFloorCount } from '../../../lib/floor-reveal';
 import { bossAlwaysShiny, bossForme } from '../../../lib/boss/boss-variant';
+import type { PitOrderInfo } from './pit-order-info';
 
 /**
  * The gate's INFO builders: what a chosen entry says before anything is
@@ -94,6 +95,8 @@ export interface GateInfoContext {
      * name, and its members' level. Optional: the old callers have none.
      */
     readonly seeded?: SeededInfoContext;
+    /** The Pit's order of the day (doc 106 §7). Absent or null, its dungeons come in the main quest's order. */
+    readonly pitOrder?: PitOrderInfo | null;
     storyQuestsFor(dungeonId: string): StoryQuestDef[];
     /**
      * The story descent a run of this dungeon would be right now, in floors
@@ -282,7 +285,24 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
     };
 }
 
-export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
+/** Which dungeons the Pit wears, and in the order of the day how strong they are and who guards today (doc 106 §7). */
+function pitOrderRules(t: GateTranslate, order: PitOrderInfo | null | undefined): string[] {
+    if (!order) return [t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS })];
+    const [first, second] = order.guardians;
+    return [
+        t('dungeon_select.info.pit_rule.segments_daily', { floors: PIT_SEGMENT_FLOORS }),
+        t('dungeon_select.info.pit_rule.strength'),
+        t('dungeon_select.info.pit_rule.guardians', {
+            first: first.species,
+            firstFloor: first.floor,
+            second: second.species,
+            secondFloor: second.floor,
+        }),
+        ...(order.parkedDay === null ? [] : [t('dungeon_select.info.pit_rule.parked_day', { date: order.parkedDay })]),
+    ];
+}
+
+export function pitEntryInfo(ctx: Pick<GateInfoContext, 't' | 'pitOrder'>): EntryInfo {
     const { t } = ctx;
     const fact = factOf(t);
     return {
@@ -303,7 +323,7 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
             t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.picked'),
-            t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+            ...pitOrderRules(t, ctx.pitOrder),
             // The range, never the floor (doc 97 §1)
             ...(BALANCE.pitRest.enabled
                 ? [t('dungeon_select.info.pit_rule.rest', {

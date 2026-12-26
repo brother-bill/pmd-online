@@ -9095,12 +9095,15 @@ export const BALANCE = {
      *    there by then goes in one report.
      *  - `retryMs`: a report that got no answer, or a pass that did not come,
      *    is tried again this much later at the soonest.
+     *  - `companyMs`: how often a player at a home is looked at for company
+     *    (doc 107 §2, `HomeCompanyService`); it divides a minute.
      */
     guildNight: {
         rereadMs: 10 * 60_000,
         checkMs: 15_000,
         meetMs: 10_000,
         retryMs: 60_000,
+        companyMs: 5_000,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
