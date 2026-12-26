@@ -68,7 +68,7 @@ import {
 import { onPlayerTeam } from './strike-inputs';
 import { noteMoveUsed } from './move-conditions';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, FoeWorth, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { MAX_MOVES } from '../../../../shared/types/pokemon';
@@ -1025,7 +1025,7 @@ export class TurnEngine implements TurnEngineContext {
      * null for one it could not hold. Set on a party floor, where another
      * game can name a foe and its level; unset (solo) = the foe as it stood.
      */
-    partyFoeWorth?: (foe: { speciesName: string; level: number }) => { speciesName: string; level: number } | null;
+    partyFoeWorth?: (foe: FoeWorth) => FoeWorth | null;
     /**
      * MP spectator-down (doc 10 §5): true while at least one teammate is
      * still standing — our faint DOWNS us (hp 0, engine keeps running, we
@@ -8640,9 +8640,8 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * The share of EoS's award this floor's kills pay
-     * (`dungeonExpLadderScale` of the run's dungeon, through
-     * `DungeonRunService.expLadderScale`). Unset is the base share,
-     * `BALANCE.eosExpLadderScale`.
+     * (`DungeonRunService.expLadderScale`: the opening, the tutorial and the
+     * Pit). Unset pays the main games' formula (`BALANCE.expFormula`).
      */
     private experienceLadderScale?: number;
 
@@ -12820,7 +12819,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on OUR kill, EoS's share rule: every member of the team takes the
+     * XP on OUR kill, EoS's share rule: every member of the team takes its
      * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5) —
      * `BALANCE.regularOnlyExpScale` of it for a foe regular attacks alone
      * felled. Level-ups recompute stats and learn level-up moves.
@@ -12828,7 +12827,7 @@ export class TurnEngine implements TurnEngineContext {
     private async awardExperience(defeated: DungeonEntity): Promise<void> {
         if (defeated.isPlayer || defeated.isAlly) return;
         await this.grantPartyExperience(
-            { speciesName: defeated.speciesName, level: defeated.stats.level },
+            { speciesName: defeated.speciesName, level: defeated.stats.level, expFactor: defeated.stats.strength?.exp },
             this.xpParticipantCount?.(defeated.id) ?? 1,
             this.felledByRegularOnly(defeated),
         );
@@ -12849,7 +12848,7 @@ export class TurnEngine implements TurnEngineContext {
      * `BALANCE.regularOnlyExpScale` of it.
      */
     async awardSharedExperience(
-        defeated: { speciesName: string; level: number },
+        defeated: FoeWorth,
         participants = 1,
         regularOnly = false,
     ): Promise<void> {
@@ -12864,7 +12863,7 @@ export class TurnEngine implements TurnEngineContext {
      * `BALANCE.regularOnlyExpScale` of the award (owner 2026-12-07).
      */
     private async grantPartyExperience(
-        felled: { speciesName: string; level: number },
+        felled: FoeWorth,
         participants = 1,
         regularOnly = false,
     ): Promise<void> {
@@ -12886,10 +12885,10 @@ export class TurnEngine implements TurnEngineContext {
             // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
-            // EoS's award, the whole of it to every member (doc 01 "EXP"),
-            // converted at the member's own REAL total (a capped body's
-            // banked one), so a kill moves each as far through its level as
-            // it would in EoS.
+            // Every member its own whole award (doc 01 "EXP"), read at its
+            // REAL total (a capped body's banked one): the main games'
+            // formula weighs that level against the foe's, and a share of
+            // EoS's award is converted at it.
             const foeLevel = this.experienceYieldLevel ?? defeated.level;
             const levelBefore = bankedLevel(member.stats);
             const heldXp = xpTotal(member.stats.level, member.stats.xp);
@@ -12897,7 +12896,8 @@ export class TurnEngine implements TurnEngineContext {
             // foe's level, by its REAL level, is paid more the further it
             // trails, so a level-5 entrant keeps near the floor's ramp. It
             // scales EoS's award, as the ladder share does, before the
-            // conversion onto this game's curve.
+            // conversion onto this game's curve. So does what the foe is
+            // worth on a floor with a strength of its own, the Pit's alone.
             const catchUp = this.experienceCatchUpRule
                 ? experienceCatchUp(foeLevel, levelBefore, this.experienceCatchUpRule)
                 : 1;
@@ -12905,7 +12905,7 @@ export class TurnEngine implements TurnEngineContext {
                 defeated.speciesName,
                 foeLevel,
                 heldXp,
-                (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
+                this.experienceLadderScale === undefined ? undefined : this.experienceLadderScale * catchUp * (defeated.expFactor ?? 1),
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.

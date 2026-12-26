@@ -5,6 +5,10 @@ import { EnemySpawner, PlayerEntityAdapter, type EnemyEntity } from '../lib/turn
 import { canEnterTile, traversalOf } from '../lib/turn-system/terrain-traversal';
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A floor build whose floor is torn down while it waits (Sentry

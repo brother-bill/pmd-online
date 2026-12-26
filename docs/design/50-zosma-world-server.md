@@ -642,7 +642,7 @@ reward candidates, table seats and run entrants. So:
   - test-api `stagePeer`.
 - **Shipped (1b-6).** What the build settled beyond the text above:
   - One helper decides who a town room draws: `visibleTownPeers`
-    (`features/town/scenes/district/town-peers.ts`), which is `townPeersIn` minus us,
+    (`features/multiplayer/lib/town-peers.ts`), which is `townPeersIn` minus us,
     minus any stranger whose name `ChatService.isMuted`. The districts, the
     square, the café sign and the Stadium all read it. The Stadium is a
     public room, so its ghosts are the union too. The plot keeps
@@ -961,7 +961,7 @@ or Team Talk needs.
   not change.
 - **Amended 2026-12-04 (doc 84 §3):** with world talk on, a typed line went
   to both rooms with no way to speak to the party alone. The chat log's head
-  now has a Team / Town toggle while both rooms are held. Team marks the
+  now has a Team and Town choice while both rooms are held. Team marks the
   line `c: 'p'`, and `sendChat` keeps it off the world room, so the relay
   never sees it; Town is the behavior above, and the default.
 - **Shipped (1b-7).** What the build settled beyond the text above:

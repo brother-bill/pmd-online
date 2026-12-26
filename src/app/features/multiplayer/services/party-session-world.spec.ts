@@ -9,7 +9,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../lib/party-tag';
 import { partyTagMark } from '../config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
-import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
+import { townGhostLabel, visibleTownPeers } from '../lib/town-peers';
 import { WorldRoom, WorldTicketRefusal } from '../lib/world-room';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -281,6 +281,24 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['w-eve']);
         });
 
+        it('lists everybody else in our room by the relay’s record, a party-mate included', async () => {
+            const h = harness();
+            expect(h.session.worldPeersHere()).toEqual([]);
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            expect(h.session.worldPeersHere().map(p => [p.peerId, p.name])).toEqual([
+                ['w-bob', 'Brave Charizard #4821'],
+                ['w-eve', 'Calm Oddish #0007'],
+            ]);
+            h.session.leaveWorld();
+            expect(h.session.worldPeersHere()).toEqual([]);
+        });
+
         it('tells the party our world id at once, and takes it back on leaving the world', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
@@ -424,6 +442,8 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld();
+            // The relay's own word, whatever got into ours.
+            h.session.updateLocalStatus({ gm: '7:LAMP:shield:beacon:navy:gold' } as object);
             h.session.updateLocalStatus({
                 location: 'north', x: 5, y: 6, floor: 3, hp: 4, maxHp: 9, st: 'burn', stg: 'atk:1',
                 atk: 11, def: 12, spa: 13, spd: 14, rc: 1, homeOwner: 'someone', homeRoom: 'den',
@@ -436,7 +456,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'scv', 'dungeonId']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'scv', 'pov', 'dungeonId', 'gm']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }
@@ -934,6 +954,32 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             });
         });
 
+        it('puts a Guild by a name only on the relay’s word, a party-mate’s off their world copy (doc 102 §4 idea 5)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const gm = '7:LAMP:shield:beacon:navy:gold';
+            await h.enterWorld([
+                { id: 'w-bob', d: { ...worldRecord('Brave Charizard #4821'), gm } },
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), gm } },
+                { id: 'w-sam', d: { ...worldRecord('Quick Pidgey #3310'), gm: '' } },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            // A party-mate who names a Guild themselves, with no world copy to back it.
+            h.deliver('presence', { ...MATE, name: 'Team Cinder', gm, guildMark: { id: 7 } }, 'p-ann');
+            const marks = Object.fromEntries(
+                visibleTownPeers(h.session, 'hub', nobodyMuted).map(peer => [peer.peerId, h.session.guildMarkOf(peer)?.tag ?? null]),
+            );
+            expect(marks).toEqual({ 'p-bob': 'LAMP', 'p-ann': null, 'w-eve': 'LAMP', 'w-sam': null });
+
+            const eve = visibleTownPeers(h.session, 'hub', nobodyMuted).find(peer => peer.peerId === 'w-eve')!;
+            const { tag, emblem } = h.session.guildMarkOf(eve)!;
+            expect(townGhostLabel(h.session, eve, 'your party', { tag, emblem, note: 'Guildmate' })).toEqual({
+                text: 'Calm Oddish #0007 [LAMP] · Guildmate',
+                colour: PMD_INFO,
+                emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
+            });
+        });
+
         it('leaves a party-only session’s labels exactly as they were', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
@@ -1110,19 +1156,42 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
         });
     });
 
+    describe('the Guild channel (doc 102 §4, idea 3)', () => {
+        it('passes lines and who is around through, and forgets them with the world', async () => {
+            const h = harness();
+            const quick = { k: 'q' as const, p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            const heard: string[] = [];
+            let unheard = 0;
+            h.session.onWorldGuild = from => heard.push(from);
+            h.session.onWorldGuildUnheard = () => unheard++;
+            expect(h.session.sendWorldGuild(quick)).toBe(false);
+            await h.enterWorld();
+            expect(h.session.sendWorldGuild(quick), 'before the relay has answered').toBe(false);
+            h.socket().frame({ t: 'guildAround', mates: [{ id: '42', at: 'square' }] });
+            expect(h.session.worldGuildAround()).toEqual([{ id: '42', at: 'square' }]);
+            expect(h.session.sendWorldGuild(quick)).toBe(true);
+            h.socket().frame({ t: 'guild', from: '42', d: quick });
+            h.socket().frame({ t: 'guildRe', r: 'unheard' });
+            expect([heard, unheard]).toEqual([['42'], 1]);
+            expect(h.party.sent.map(sent => sent.name), 'never party traffic').not.toContain('guild');
+            h.session.leaveWorld();
+            expect(h.session.worldGuildAround()).toBeNull();
+        });
+    });
+
     describe('Friends chat (doc 84 §4)', () => {
         it('passes the friends token, direct messages and a DM report through to the world room, and nothing without one', async () => {
             const h = harness();
             const quick = { k: 'q' as const, p: 'greet.hello', t: '', ts: 1, seq: 1 };
-            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(false);
+            expect(h.session.sendWorldFriends('f.tok.en', true, false)).toBe(false);
             expect(h.session.sendWorldDm('42', quick)).toBe(false);
-            expect(h.session.reportWorldDm('42', 'mean words')).toBe(false);
+            expect(h.session.reportWorldAccount('42', 'mean words')).toBe(false);
 
             await h.enterWorld();
-            expect(h.session.sendWorldFriends('f.tok.en', true)).toBe(true);
+            expect(h.session.sendWorldFriends('f.tok.en', true, false)).toBe(true);
             expect(h.session.sendWorldDm('42', quick)).toBe(true);
-            expect(h.session.reportWorldDm('42', 'mean words')).toBe(true);
-            expect(h.socket().framesOf('friends')).toEqual([{ t: 'friends', token: 'f.tok.en', open: 1 }]);
+            expect(h.session.reportWorldAccount('42', 'mean words')).toBe(true);
+            expect(h.socket().framesOf('friends')).toEqual([{ t: 'friends', token: 'f.tok.en', open: 1, guild: 0 }]);
             expect(h.socket().framesOf('dm')).toEqual([{ t: 'dm', to: '42', d: quick }]);
             expect(h.socket().framesOf('report')).toEqual([{ t: 'report', from: '42', line: 'mean words' }]);
             // A direct message is never party traffic.

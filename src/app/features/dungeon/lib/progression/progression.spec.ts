@@ -5,6 +5,7 @@ import {
     eosExpToGame,
     eosKillExp,
     levelForXp,
+    mainSeriesExp,
     xpForLevel,
     xpToNextLevel,
     xpTotal,
@@ -75,12 +76,26 @@ describe('xp-engine', () => {
         }
     });
 
-    it("pays EoS's award scaled to the dungeon ladder, converted at the receiver's total", () => {
+    it("pays a share of EoS's award where a run has one, converted at the receiver's total", () => {
         const award = eosKillExp(baseExpOf('Wurmple'), 3);
         for (const xp of [xpForLevel(5), xpForLevel(12) + 40, xpForLevel(40)]) {
-            expect(xpYield('Wurmple', 3, xp)).toBe(eosExpToGame(xp, award * BALANCE.eosExpLadderScale));
+            expect(xpYield('Wurmple', 3, xp, BALANCE.eosExpLadderScale)).toBe(eosExpToGame(xp, award * BALANCE.eosExpLadderScale));
             expect(xpYield('Wurmple', 3, xp, 1)).toBe(eosExpToGame(xp, award));
         }
+    });
+
+    it("pays the main games' formula where it has none: less above the foe's level, more below it (owner 2026-12-26)", () => {
+        const base = baseExpOf('Machoke');
+        // Between equals the level term is 1.
+        expect(mainSeriesExp(base, 70, 70)).toBeCloseTo((BALANCE.expFormula.scale * base * 70) / 7, 10);
+        // A level-25 teammate beside a level-70 leader, on a level-70 foe.
+        expect(xpYield('Machoke', 70, xpForLevel(70))).toBe(55);
+        expect(xpYield('Machoke', 70, xpForLevel(25))).toBe(133);
+        for (let own = 2; own <= 100; own++) {
+            expect(mainSeriesExp(base, 50, own), `Lv ${own}`).toBeLessThan(mainSeriesExp(base, 50, own - 1));
+        }
+        // The level is the one the receiver's total gives, wherever in it the total stands.
+        expect(xpYield('Machoke', 70, xpForLevel(26) - 1)).toBe(133);
     });
 
     it('pays a Lv 5 starter a real share of its bar for a Tiny Woods B1F kill', () => {
@@ -165,7 +180,7 @@ describe('first-clear progression simulation', () => {
             const before = xp;
             const dl = dungeonLevel(dungeon.index);
             const table = DUNGEON_SPAWN_TABLES[dungeon.id];
-            const scale = dungeonExpLadderScale(dungeon);
+            const share = dungeonExpLadderScale(dungeon);
 
             for (let floor = 1; floor <= dungeon.floors; floor++) {
                 const entries = table.filter(
@@ -178,7 +193,7 @@ describe('first-clear progression simulation', () => {
                         const enemyLevel = entry.level === undefined
                             ? dungeonEnemyLevel(dungeon, floor)
                             : clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
-                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp, scale);
+                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp, share);
                     }, 0) / weight;
                     xp += Math.max(1, Math.round(averageGain));
                 }
@@ -186,7 +201,7 @@ describe('first-clear progression simulation', () => {
             expPerKill.push(Math.round(((xp - before) / (dungeon.floors * killsPerFloor)) * 10) / 10);
 
             for (let boss = 0; boss < (dungeon.boss.count ?? 1); boss++) {
-                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp, scale);
+                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp, share);
             }
             levels.push(levelForXp(xp));
         }
@@ -198,7 +213,15 @@ describe('first-clear progression simulation', () => {
         2: simulateFirstClears(2),
         3: simulateFirstClears(3),
         4: simulateFirstClears(4),
+        6: simulateFirstClears(6),
     } as const;
+
+    /** The team's level as it arrives at each dungeon from the second on, less that dungeon's recommended level. */
+    const leadOnArrival = (killsPerFloor: 2 | 3 | 4 | 6): { index: number; lead: number }[] =>
+        DUNGEON_REGISTRY.slice(1).map((def, i) => ({
+            index: def.index,
+            lead: clears[killsPerFloor].levels[i] - dungeonLevel(def.index),
+        }));
 
     /**
      * The level a team leaves each dungeon at, ten dungeons a row. A change
@@ -208,41 +231,41 @@ describe('first-clear progression simulation', () => {
     const LEVEL_AFTER: Readonly<Record<2 | 3 | 4, readonly (readonly number[])[]>> = {
         2: [
             [8, 9, 10, 11, 12, 12, 13, 13, 14, 15],
-            [16, 16, 17, 17, 18, 19, 20, 21, 22, 23],
-            [24, 25, 26, 26, 27, 28, 29, 30, 31, 32],
-            [33, 33, 33, 34, 35, 36, 37, 37, 38, 38],
-            [39, 40, 40, 41, 42, 43, 43, 44, 45, 45],
-            [46, 47, 47, 48, 48, 49, 50, 50, 51, 52],
-            [52, 53, 54, 54, 55, 55, 56, 56, 57, 57],
-            [58, 59, 59, 60, 61, 61, 62, 63, 64, 65],
-            [66, 67, 67, 68, 69, 69, 71, 72, 73, 74],
-            [75, 76, 77, 78, 79, 81, 82, 84, 85, 87],
-            [88, 90, 91, 94],
+            [15, 16, 16, 16, 17, 18, 18, 19, 20, 21],
+            [22, 23, 23, 24, 25, 26, 27, 28, 29, 30],
+            [31, 31, 32, 33, 33, 34, 35, 36, 36, 37],
+            [38, 38, 39, 40, 41, 42, 42, 43, 44, 44],
+            [45, 46, 47, 48, 48, 49, 50, 51, 52, 53],
+            [54, 55, 56, 57, 58, 58, 59, 60, 61, 62],
+            [63, 64, 64, 65, 67, 67, 68, 69, 70, 71],
+            [72, 73, 74, 75, 75, 76, 77, 79, 80, 81],
+            [81, 82, 83, 84, 85, 86, 87, 89, 90, 90],
+            [91, 92, 94, 95],
         ],
         3: [
-            [8, 10, 11, 11, 12, 13, 14, 14, 15, 16],
-            [17, 18, 19, 19, 20, 21, 23, 24, 25, 26],
-            [27, 28, 29, 30, 30, 32, 33, 34, 35, 36],
-            [37, 37, 38, 39, 40, 41, 42, 42, 43, 44],
-            [45, 45, 46, 47, 48, 49, 49, 50, 51, 51],
-            [52, 53, 54, 54, 55, 56, 57, 58, 59, 60],
-            [60, 61, 62, 63, 64, 65, 66, 66, 68, 68],
-            [69, 70, 71, 72, 73, 74, 75, 76, 78, 79],
-            [80, 82, 83, 84, 85, 86, 88, 90, 91, 93],
-            [94, 95, 97, 99, 100, 100, 100, 100, 100, 100],
+            [8, 10, 11, 11, 12, 13, 14, 14, 14, 16],
+            [16, 17, 17, 18, 18, 19, 20, 21, 22, 23],
+            [24, 25, 25, 26, 27, 29, 30, 31, 32, 33],
+            [34, 34, 35, 36, 37, 38, 39, 39, 40, 40],
+            [41, 42, 43, 44, 45, 46, 46, 47, 48, 49],
+            [50, 51, 52, 53, 53, 54, 56, 57, 58, 59],
+            [60, 61, 62, 63, 63, 64, 65, 66, 67, 68],
+            [70, 71, 71, 72, 73, 74, 75, 76, 77, 79],
+            [80, 81, 82, 83, 83, 84, 85, 87, 88, 89],
+            [89, 90, 91, 93, 94, 95, 96, 98, 99, 100],
             [100, 100, 100, 100],
         ],
         4: [
-            [8, 10, 11, 12, 13, 14, 14, 15, 16, 18],
-            [19, 20, 21, 21, 22, 24, 25, 26, 27, 29],
-            [30, 31, 31, 32, 33, 35, 36, 37, 38, 39],
-            [40, 41, 42, 43, 44, 45, 46, 47, 47, 48],
-            [49, 50, 51, 51, 52, 53, 54, 55, 56, 57],
-            [58, 59, 60, 61, 61, 63, 64, 65, 66, 68],
-            [69, 70, 71, 72, 73, 74, 76, 77, 78, 79],
-            [81, 82, 83, 84, 86, 87, 88, 90, 92, 93],
-            [95, 97, 99, 100, 100, 100, 100, 100, 100, 100],
-            [100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [8, 10, 11, 12, 13, 14, 14, 15, 15, 16],
+            [17, 18, 18, 19, 19, 20, 21, 22, 23, 25],
+            [26, 27, 27, 28, 29, 31, 32, 33, 34, 35],
+            [36, 37, 37, 38, 39, 41, 41, 42, 43, 43],
+            [44, 45, 46, 47, 48, 49, 50, 50, 51, 52],
+            [53, 54, 55, 56, 57, 58, 60, 61, 62, 63],
+            [64, 65, 66, 67, 68, 69, 70, 71, 72, 73],
+            [74, 76, 76, 77, 79, 79, 81, 82, 83, 84],
+            [85, 87, 88, 88, 89, 90, 91, 93, 94, 95],
+            [96, 97, 98, 99, 100, 100, 100, 100, 100, 100],
             [100, 100, 100, 100],
         ],
     };
@@ -255,17 +278,28 @@ describe('first-clear progression simulation', () => {
         });
     }
 
-    it('arrives at dungeons 27, 40, 60 and 80 at 32, 43, 59 and 78 at three kills a floor (owner 2026-12-26)', () => {
-        expect([27, 40, 60, 80].map(index => clears[3].levels[index - 2])).toEqual([32, 43, 59, 78]);
+    it('arrives near every recommended level at three kills a floor, all the way to dungeon 104 (owner 2026-12-26)', () => {
+        const at = [20, 40, 60, 80, 104];
+        expect(at.map(index => dungeonLevel(index))).toEqual([21, 40, 59, 78, 100]);
+        expect(at.map(index => clears[3].levels[index - 2])).toEqual([22, 40, 58, 77, 100]);
+        for (const { index, lead } of leadOnArrival(3)) {
+            expect(lead, `dungeon ${index}`).toBeGreaterThanOrEqual(-2);
+            expect(lead, `dungeon ${index}`).toBeLessThanOrEqual(5);
+        }
     });
 
-    it('pays at least 11 EXP a kill in dungeons 6 to 12, where the award dips lowest', () => {
-        // Dungeons 8 and 9 have the poorest spawn tables around them. The
-        // slide from the opening's pace used to end at dungeon 10 and paid
-        // 7 there (`BALANCE.openingExpPace`).
-        const dip = clears[3].expPerKill.slice(5, 12);
-        expect(dip).toEqual([14.6, 15.6, 11.4, 12.4, 32.7, 25.6, 21]);
-        expect(Math.min(...dip)).toBeGreaterThanOrEqual(11);
+    it('stays within reach of the ladder at two kills a floor, and runs up to 14 levels over it at six', () => {
+        const at = [20, 40, 60, 80, 104];
+        expect(at.map(index => clears[2].levels[index - 2])).toEqual([20, 36, 52, 70, 94]);
+        expect(at.map(index => clears[6].levels[index - 2])).toEqual([26, 47, 68, 91, 100]);
+        expect(Math.min(...leadOnArrival(2).map(({ lead }) => lead))).toBe(-9);
+        expect(Math.max(...leadOnArrival(6).map(({ lead }) => lead))).toBe(14);
+    });
+
+    it('pays the least in dungeons 8 and 9, whose spawn tables are the poorest around them', () => {
+        // Their foes average a base EXP of about 35, against 50 in the two
+        // dungeons before (the last on the opening's pace) and 86 in dungeon 10.
+        expect(clears[3].expPerKill.slice(5, 12)).toEqual([14.6, 15.6, 6.4, 7.9, 23.4, 16.3, 12.4]);
     });
 
     it('levels the starter during its first Tiny Woods clear', () => {
@@ -277,8 +311,8 @@ describe('first-clear progression simulation', () => {
     it("keeps a typical first-clear lead between the next dungeon's recommended level less three and its boss plus three", () => {
         // Doc 02 §3, as a band since 2026-12-09 (owner, docs/audit/early-xp.md).
         // The ceiling is the next boss, the dungeon's wall: a team three
-        // levels past it has overrun the dungeon, which is what paying less
-        // than EoS's pace guards against. The floor is the next recommended
+        // levels past it has overrun the dungeon, which is what the main
+        // games' formula guards against: it pays less above the foe's level. The floor is the next recommended
         // level, five under the boss, where its first floors stand. Before,
         // both sides were the recommended level, and the opening's EoS pace
         // (`BALANCE.openingExpPace`) read as a team running away when it

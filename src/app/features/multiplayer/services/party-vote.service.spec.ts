@@ -133,7 +133,7 @@ describe('PartyVoteService broadcast mesh', () => {
         announce(bus, peer, { partyVoteVersion: undefined });
     }
     /** `peer` announces itself as another build does; an undefined field is one it does not send. */
-    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number }): void {
+    function announce(bus: ReturnType<typeof partyBus>, peer: number, build: { partyVoteVersion?: number; scv?: number; pov?: number }): void {
         const raw = JSON.parse(JSON.stringify({ ...sessions[peer].localPresence(), ...build })) as unknown;
         for (const room of bus.rooms) if (room.peerId !== sessions[peer].selfId) {
             room.actions.get('presence')?.onMessage?.(raw, { peerId: sessions[peer].selfId });
@@ -175,6 +175,39 @@ describe('PartyVoteService broadcast mesh', () => {
         expect(sessions[0].supportsShortcuts()).toBe(true);
         bus.rooms[0].connected.add('peer-new');
         expect(sessions[0].supportsShortcuts()).toBe(false);
+    });
+    it('a party lays the Pit in the order of a day only while every game in it lays the same floors (doc 106 §5.3)', async () => {
+        const { bus } = await mesh(3);
+        const alike = () => [sessions[0].supportsPitOrder(), sessions[0].peerLaysPitOrder('peer-2')];
+        expect(alike(), 'this build says so, the switch off or on').toEqual([true, true]);
+        for (const pov of [undefined, 0, 2]) {
+            announce(bus, 2, { pov });
+            expect(alike(), String(pov)).toEqual([false, false]);
+        }
+        expect(sessions[0].peerLaysPitOrder('peer-1')).toBe(true);
+        announce(bus, 2, { pov: 1 });
+        expect(alike()).toEqual([true, true]);
+        bus.rooms[0].connected.add('peer-new');
+        expect(sessions[0].supportsPitOrder(), 'one whose presence has not come').toBe(false);
+        expect(sessions[0].peerLaysPitOrder('peer-new')).toBe(false);
+    });
+    it('a run in the order of a day is told to the members who lay it alike, every other run to all', async () => {
+        const { bus } = await mesh(3);
+        const heard: string[] = [];
+        bus.net.drop = (name, _payload, _from, to) => {
+            if (name === 'runStart') heard.push(to);
+            return false;
+        };
+        const tell = (extras?: { pitDay: string; pitRule: number }) => {
+            heard.length = 0;
+            sessions[0].broadcastRunStart('the-pit', 7, extras);
+            return [...heard];
+        };
+        const day = { pitDay: '2027-01-04', pitRule: 1 };
+        expect(tell(day)).toEqual(['peer-1', 'peer-2']);
+        announce(bus, 2, { pov: undefined });
+        expect(tell(day)).toEqual(['peer-1']);
+        expect(tell()).toEqual(['peer-1', 'peer-2']);
     });
     it('cancels an active choice on capability loss, then allows a real vote after that peer departs', async () => {
         const { bus, run, leave } = await mesh(3);

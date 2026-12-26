@@ -133,7 +133,7 @@ describe('EggService.receive (doc 91 §3.4)', () => {
     it('keeps the Egg a frozen run carries through a rescue, steps and arrival whole (§2.4)', async () => {
         const h = setup({ eggs: [WAITING], runEgg: true });
         expect(await h.eggs.waiting()).toEqual(WAITING);
-        expect(await h.eggs.walking()).toEqual({ id: WAITING.id, steps: WAITING.steps, goal: BALANCE.eggs.hatchSteps });
+        expect(await h.eggs.walking('run')).toEqual({ id: WAITING.id, steps: WAITING.steps, goal: BALANCE.eggs.hatchSteps });
     });
 
     it('counts an Egg in a parked run\'s bag as held', async () => {
@@ -186,7 +186,7 @@ describe('CARRIED_EGG, the dungeon\'s door (§2.2)', () => {
     it('reports the waiting Egg\'s walk and adds steps up to the goal', async () => {
         const h = setup({ eggs: [WAITING], runEgg: true });
         const walk = TestBed.inject(CARRIED_EGG);
-        expect(await walk.walking()).toEqual({ id: WAITING.id, steps: 20, goal: BALANCE.eggs.hatchSteps });
+        expect(await walk.walking('run')).toEqual({ id: WAITING.id, steps: 20, goal: BALANCE.eggs.hatchSteps });
         expect(await walk.addSteps(WAITING.id, 30)).toBe(50);
         expect(await walk.addSteps(WAITING.id, 10_000)).toBe(BALANCE.eggs.hatchSteps);
         expect(h.stored()?.eggs[0].steps).toBe(BALANCE.eggs.hatchSteps);
@@ -196,13 +196,28 @@ describe('CARRIED_EGG, the dungeon\'s door (§2.2)', () => {
         const h = setup({ eggs: [WAITING], runEgg: true });
         expect(await h.eggs.addSteps('mission:other:egg', 5)).toBeNull();
         expect((await h.eggs.waiting())?.steps).toBe(20);
-        expect(await setup().eggs.walking()).toBeNull();
+        expect(await setup().eggs.walking('run')).toBeNull();
+    });
+
+    it('walks the Egg in the town bag for a run that left the bag there (doc 87 §10.2)', async () => {
+        const h = setup({ eggs: [WAITING], bag: [{ itemId: EGG_ITEM_ID, qty: 1 }] });
+        expect(await h.eggs.walking('town')).toEqual({ id: WAITING.id, steps: 20, goal: BALANCE.eggs.hatchSteps });
+        expect(await h.eggs.addSteps(WAITING.id, 10_000)).toBe(BALANCE.eggs.hatchSteps);
+        expect(h.stored()?.eggs[0]).toEqual({ ...WAITING, steps: BALANCE.eggs.hatchSteps });
+    });
+
+    it('walks no Egg from the Eggs tab or a parked run\'s bag as the town bag\'s', async () => {
+        const stored = setup({ eggs: [{ ...WAITING, place: 'storage' }] });
+        expect(await stored.eggs.walking('town')).toBeNull();
+        expect(stored.stored()?.eggs[0]).toEqual({ ...WAITING, place: 'storage' });
+        expect(await setup({ eggs: [WAITING], runEgg: true }).eggs.walking('town')).toBeNull();
+        expect(await setup().eggs.walking('town')).toBeNull();
     });
 
     it('defaults to no Egg without the town\'s provider', async () => {
         TestBed.resetTestingModule();
         const walk = TestBed.inject(CARRIED_EGG);
-        expect(await walk.walking()).toBeNull();
+        expect(await walk.walking('run')).toBeNull();
         expect(await walk.addSteps('x', 1)).toBeNull();
         expect(await walk.itemBindings()).toEqual([]);
     });
