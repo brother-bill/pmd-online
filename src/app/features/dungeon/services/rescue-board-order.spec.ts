@@ -1,5 +1,5 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
-import { rescueOffersItem, rescueRewardClaimed, rescuersOnTheWay, rescueSosDeadline, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
+import { rescueFromGuildmate, rescueOffersItem, rescueRewardClaimed, rescuersOnTheWay, rescueSosDeadline, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
 
 const job = (id: number, patch: Partial<RescueJob> = {}): RescueJob => ({
     id, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: '1', teamName: `T${id}`, leaderSpecies: 'Pikachu',
@@ -41,6 +41,25 @@ describe('the rescue tab order', () => {
         expect(rescueRewardClaimed({ rewardClaimed: true })).toBe(true);
         expect(rescueRewardClaimed({})).toBe(false);
         expect(rescueOffersItem({ rewardItemId: 'oran_berry', rewardClaimed: true })).toBe(false);
+    });
+
+    it("puts a guildmate's SOS first, and keeps the board order inside each group", () => {
+        const jobs = [
+            job(1, { floor: 1, rewardItemId: 'oran_berry', fromGuildmate: false }),
+            job(2, { floor: 9, fromGuildmate: true }),
+            job(3, { floor: 2 }),
+            job(4, { floor: 1, rewardClaimed: true, fromGuildmate: true }),
+            job(5, { floor: 4, fromGuildmate: true }),
+        ];
+        expect(sortRescueJobs(jobs).map(j => j.id)).toEqual([5, 2, 4, 1, 3]);
+    });
+
+    it('reads a missing guildmate mark as no, so an older server changes nothing', () => {
+        const jobs = [job(1, { floor: 3 }), job(2, { floor: 1 }), job(3, { floor: 2 })];
+        expect(sortRescueJobs(jobs)).toEqual(sortRescueJobs(jobs.map(j => ({ ...j, fromGuildmate: false }))).map(({ fromGuildmate: _, ...j }) => j));
+        expect(rescueFromGuildmate({})).toBe(false);
+        expect(rescueFromGuildmate({ fromGuildmate: false })).toBe(false);
+        expect(rescueFromGuildmate({ fromGuildmate: true })).toBe(true);
     });
 
     it("reads the time left from the server's closesAt when it sends one", () => {

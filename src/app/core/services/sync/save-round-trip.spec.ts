@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
@@ -407,40 +407,73 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
     });
 
     /**
-     * The contract does not carry a roster entry's move links or its
-     * switched-off IQ skills, so a restore of the same account's own save
-     * unlinked the whole team (player report 2026-12-24).
+     * A roster entry's move links and its switched-off IQ skills. The
+     * contract did not carry them until 2026-12-24, and every restore
+     * unlinked the whole team (player report of that day).
      */
-    describe('what only this device knows of a Pokémon', () => {
+    describe('move links and switched-off IQ skills', () => {
         const linked = {
             id: 'axew', species: 'Axew', dexNo: 610, level: 20, xp: 0,
             moves: ['Scratch', 'Leer', 'Dragon Rage'], moveLinks: [true, false], iqSkillsOff: ['Item Catcher'],
             heldItem: null, partySlot: 0, isBossRecruit: false, recruitedAt: '2026-12-24T00:00:00.000Z',
         };
+        type Entry = PmdSaveBlob['roster'][number];
+        let push: ReturnType<typeof vi.spyOn>;
 
-        async function cloudCopy() {
+        /** The cloud's copy of this device's save, one level on, with `change` made to its Axew. */
+        async function cloudCopy(change: (entry: Entry) => Entry = entry => entry) {
             await seedStoriedProfile();
             await db.store['pmdRoster'].insert(linked);
-            vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+            push = vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
             const blob = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
-            return { ...blob, roster: blob.roster.map(entry => ({ ...entry, level: 21 })) };
+            return { ...blob, roster: blob.roster.map(entry => change({ ...entry, level: 21 })) };
         }
+        /** As a build from before the fields saved it. */
+        const older = ({ moveLinks: _links, iqSkillsOff: _off, ...entry }: Entry): Entry => entry;
 
-        it("is kept by a restore of the same account's save", async () => {
+        it('come back with a restore onto an empty device', async () => {
             const cloud = await cloudCopy();
-            writeSaveOwner(7);
+            await (await db.store['pmdRoster'].findOne('axew').exec())!.remove();
             await sync.restoreFromServer(cloud, 7);
-            expect(await save.getRoster()).toEqual([expect.objectContaining({ level: 21, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] })]);
+            expect(await save.getRoster()).toEqual([{ ...linked, level: 21 }]);
+            expect(push).not.toHaveBeenCalled();
         });
 
-        it("is not carried into another account's save", async () => {
-            const cloud = await cloudCopy();
+        it("arrive over this device's own, all links off and every skill on included", async () => {
+            const cloud = await cloudCopy(entry => ({ ...entry, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] }));
+            writeSaveOwner(7);
+            await sync.restoreFromServer(cloud, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ level: 21, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] })]);
+
+            await sync.restoreFromServer({ ...cloud, roster: [{ ...cloud.roster[0], moveLinks: [false, false], iqSkillsOff: [] }] }, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ moveLinks: [false, false], iqSkillsOff: [] })]);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it("stay as this device has them when the same account's save is from before them, and go up", async () => {
+            const cloud = await cloudCopy(older);
+            writeSaveOwner(7);
+            await sync.restoreFromServer(cloud, 7);
+            expect(await save.getRoster()).toEqual([{ ...linked, level: 21 }]);
+            expect(push).toHaveBeenCalledTimes(1);
+            expect((await sync.buildSaveBlob()).roster[0]).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+        });
+
+        it("are not carried into another account's save from before them", async () => {
+            const cloud = await cloudCopy(older);
             writeSaveOwner(8);
             await sync.restoreFromServer(cloud, 7);
             const [entry] = await save.getRoster();
             expect(entry.level).toBe(21);
-            expect(entry.moveLinks).toBeUndefined();
-            expect(entry.iqSkillsOff).toBeUndefined();
+            expect('moveLinks' in entry).toBe(false);
+            expect('iqSkillsOff' in entry).toBe(false);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it('never hold the save back: links past the moves are left out of it', async () => {
+            await cloudCopy();
+            await (await db.store['pmdRoster'].findOne('axew').exec())!.incrementalPatch({ moveLinks: [true, false, true, true] });
+            expect((await sync.buildSaveBlob()).roster[0].moveLinks).toEqual([true, false]);
         });
     });
 

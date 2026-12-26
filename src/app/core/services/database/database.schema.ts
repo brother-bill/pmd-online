@@ -314,9 +314,9 @@ export const pmdRosterSchema = {
          * v15: the IQ skills the player switched off for it at the team
          * desk (owner 2026-12-10): still learned, no effect in a dungeon
          * until switched back on. Names from the IQ table, at most one per
-         * skill (`IQ_SKILLS_OFF_MAX`). Absent = every skill on, which is
-         * every Pokémon saved before this and the default for every new
-         * one. Read through `normalizeIqSkillsOff`, never raw.
+         * skill (`IQ_SKILLS_OFF_MAX`). Absent or empty = every skill on;
+         * absent is every Pokémon saved before this and the default for
+         * every new one. Read through `normalizeIqSkillsOff`, never raw.
          */
         iqSkillsOff: {
             type: 'array',
@@ -1004,7 +1004,7 @@ export const RUN_COATS_TAKEN_MAX = 256;
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 24,
+    version: 25,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1207,6 +1207,13 @@ export const pmdRunStateSchema = {
             minimum: 1,
             maximum: 2147483647,
         },
+        /** The key of the run's number (v25, doc 28 §3.1.4), when `coatSalt`
+         *  is one: a resume opens its run under it. Absent = it has none. */
+        numberKey: {
+            type: 'string',
+            minLength: 36,
+            maxLength: 36,
+        },
         /** Coat draws on the parked floor whose shiny was knocked out (v20):
          *  they come back plain on the resume. Absent = none. */
         coatsTaken: {
@@ -1273,7 +1280,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 11,
+    version: 12,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1419,6 +1426,15 @@ export const pmdTownRecordsSchema = {
          * v8.
          */
         pendingAcquisitions: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /**
+         * Each yes to a Pokémon until the Pokémon is written and its receipt
+         * is had (doc 28 §3.1.16), read by `waiting-receipts.ts`. Added in
+         * v12.
+         */
+        pendingReceipts: {
             type: 'array',
             items: { type: 'object' },
         },

@@ -958,6 +958,19 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes the key of the run\'s number and refuses one that is no uuid (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const parse = (key: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 9, numberKey: key });
+        expect(parse(numberKey)).toMatchObject({ coatSalt: 9, numberKey });
+        expect(parse(undefined)).not.toHaveProperty('numberKey');
+        // …or the word that there is none for want of an account
+        const said = (noAccount: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noAccount });
+        expect(said(true)).toMatchObject({ noAccount: true });
+        expect(said(false)).not.toHaveProperty('noAccount');
+        expect(said('yes')).toBeNull();
+        for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
         const parse = (floorBoosts: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floorBoosts });
         expect(parse({ hiddenStairs: true, kecleonShop: true })?.floorBoosts).toEqual({ hiddenStairs: true, kecleonShop: true });
@@ -1672,6 +1685,25 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, il: 'join my discord' })?.il).toBe('');
         expect(parsePresence({ ...minimal, il: 7 })).toBeNull();
         expect(parsePresence(minimal)).not.toHaveProperty('il');
+    });
+
+    it('carries the lake: the phase fl, the held species fc and its coat fcs (doc 108 §5)', () => {
+        for (let fl = 0; fl <= 6; fl++) expect(parsePresence({ ...minimal, fl })?.fl, String(fl)).toBe(fl);
+        for (const fcs of [0, 1]) expect(parsePresence({ ...minimal, fcs })?.fcs, String(fcs)).toBe(fcs);
+        for (const fl of [-1, 7, 1.5, Number.NaN, '1', true, null]) expect(parsePresence({ ...minimal, fl }), String(fl)).toBeNull();
+        for (const fcs of [-1, 2, 0.5, '1', true, null]) expect(parsePresence({ ...minimal, fcs }), String(fcs)).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'magikarp' })?.fc).toBe('Magikarp');
+        expect(parsePresence({ ...minimal, fc: '' })?.fc).toBe('');
+        // Not a Pokémon: nothing held, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, fl: 5, fc: 'join my discord' })).toMatchObject({ fl: 5, fc: '' });
+        expect(parsePresence({ ...minimal, fc: 7 })).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'x'.repeat(65) })).toBeNull();
+    });
+
+    it('reads an older build\'s record, which has no lake keys, and adds none', () => {
+        const old = parsePresence(presence);
+        expect(old).toEqual(presence);
+        for (const key of ['fl', 'fc', 'fcs']) expect(old, key).not.toHaveProperty(key);
     });
 
     it('keeps hi, the held item, only as an id the item registry knows (doc 06 §3.12)', () => {

@@ -58,6 +58,8 @@ export interface RunGrantAsk {
     readonly loadout: RunLoadout;
     /** Absent for an expedition, the one kind that opens recruit slots. */
     readonly entryKind?: Exclude<RunEntryKind, 'expedition'>;
+    /** The run number this run was started with, or resumed or joined under (doc 28 §3.1.4); absent when it has none. */
+    readonly numberKey?: string;
     readonly requestKey: string;
 }
 
@@ -78,6 +80,8 @@ export interface RunGrantEntry {
     readonly partyRun: boolean;
     /** The run bag, after the home bag was carried in. */
     readonly bag: readonly { itemKey: string; count: number }[];
+    /** The key of the run's number (`DungeonRunService.numberKey`), or null. */
+    readonly numberKey?: string | null;
     /** Minted once for this run instance: the Idempotency-Key of every try. */
     readonly requestKey: string;
 }
@@ -94,6 +98,7 @@ export function runGrantAsk(entry: RunGrantEntry): { ask: RunGrantAsk } | { skip
             ...(entry.partyRun && PARTY_RUN_ID.test(entry.runInstanceId) ? { partyRunId: entry.runInstanceId } : {}),
             loadout: runItemRows(entry.bag),
             ...(entry.kind === 'expedition' ? {} : { entryKind: entry.kind }),
+            ...(entry.numberKey ? { numberKey: entry.numberKey } : {}),
             requestKey: entry.requestKey,
         },
     };

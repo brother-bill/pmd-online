@@ -404,7 +404,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             await room.leave();
         });
 
-        it('fits the friends frame and the direct message WorldRoom really sends into frames the relay parses (doc 84)', async () => {
+        it('fits the friends frame, the direct message and the Guild line WorldRoom really sends into frames the relay parses (doc 84, doc 102)', async () => {
             const socket = new FakeWorldSocket();
             const room = new WorldRoom({
                 url: 'wss://world.test',
@@ -417,11 +417,11 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             socket.frame({ t: 'welcome', self: 'me', world: { id: 'zosma', name: 'Zosma', capacity: 50 }, resume: 'r.tok' });
             // The widest token the contract allows: past an ordinary frame, inside the friends frame's own cap.
             const token = 'x'.repeat(WORLD_FRIENDS_TOKEN_MAX_CHARS);
-            expect(room.sendFriends(token, true)).toBe(true);
+            expect(room.sendFriends(token, true, true)).toBe(true);
             const friends = JSON.stringify(socket.framesOf('friends')[0]);
             expect(byteLength(friends)).toBeGreaterThan(WORLD_MAX_FRAME_BYTES);
             expect(byteLength(friends)).toBeLessThanOrEqual(WORLD_FRIENDS_FRAME_MAX_BYTES);
-            expect(parseWorldClientFrame(friends)).toEqual({ t: 'friends', token, open: 1 });
+            expect(parseWorldClientFrame(friends)).toEqual({ t: 'friends', token, open: 1, guild: 1 });
             // The widest free text a chat line carries, in two-byte characters, to the longest account id.
             const to = '9'.repeat(64);
             const d = { k: 't', p: '', t: 'é'.repeat(WORLD_CHAT_TEXT_MAX_CHARS), ts: 1_727_600_000_000, seq: 99_999 };
@@ -429,6 +429,11 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const dm = JSON.stringify(socket.framesOf('dm')[0]);
             expect(byteLength(dm)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
             expect(parseWorldClientFrame(dm)).toEqual({ t: 'dm', to, d });
+            socket.frame({ t: 'guildAround', mates: [] });
+            expect(room.sendGuild(d)).toBe(true);
+            const guild = JSON.stringify(socket.framesOf('guild')[0]);
+            expect(byteLength(guild)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldClientFrame(guild)).toEqual({ t: 'guild', d });
             await room.leave();
         });
 
@@ -561,9 +566,9 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
         it('names every frame kind, both ways, the card and Friends chat frames among them', () => {
             const client = kinds(WorldClientFrameSchema as unknown as FrameSchema);
             const server = kinds(WorldServerFrameSchema as unknown as FrameSchema);
-            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card', 'friends', 'dm']);
+            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card', 'friends', 'dm', 'guild']);
             expect(client).toContain('card');
-            expect(server).toEqual(expect.arrayContaining(['card', 'dm', 'dmRe', 'friendsOnline']));
+            expect(server).toEqual(expect.arrayContaining(['card', 'dm', 'dmRe', 'friendsOnline', 'guild', 'guildRe', 'guildAround']));
             // A frame's `t` is JSON on the relay's socket, so Trystero's
             // 12-byte action id cap is not its limit; short is still the habit.
             for (const t of [...client, ...server]) expect(byteLength(t), t).toBeLessThanOrEqual(16);
@@ -653,6 +658,34 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             for (const lk of [-1, ALTCOLOR_LOOK_MAX + 1, 1.5, Number.NaN, '1', null]) {
                 expect(isWorldPresenceValue('lk', lk), String(lk)).toBe(false);
                 expect(parsePresence({ ...town, lk }), String(lk)).toBeNull();
+            }
+        });
+
+        // Skipped until the pinned contract carries the lake's keys (doc 108 §5).
+        it.skipIf(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('fl'))('carries the lake (fl, fc, fcs) on exactly the values parsePresence reads', () => {
+            const town = { name: 'Team', species: 'Eevee', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+            const read = (key: string, value: unknown) => (parsePresence({ ...town, [key]: value }) as Record<string, unknown> | null)?.[key];
+            const taken: [string, unknown[]][] = [
+                ['fl', [0, 1, 2, 3, 4, 5, 6]],
+                ['fcs', [0, 1]],
+                ['fc', ['', 'Magikarp', 'Feebas']],
+            ];
+            for (const [key, values] of taken) {
+                for (const value of values) {
+                    expect(isWorldPresenceValue(key, value), `${key}=${String(value)}`).toBe(true);
+                    expect(read(key, value), `${key}=${String(value)}`).toBe(value);
+                }
+            }
+            const refused: [string, unknown[]][] = [
+                ['fl', [-1, 7, 1.5, Number.NaN, '1', null]],
+                ['fcs', [-1, 2, 0.5, '1', null]],
+                ['fc', [7, null, 'x'.repeat(65)]],
+            ];
+            for (const [key, values] of refused) {
+                for (const value of values) {
+                    expect(isWorldPresenceValue(key, value), `${key}=${String(value)}`).toBe(false);
+                    expect(parsePresence({ ...town, [key]: value }), `${key}=${String(value)}`).toBeNull();
+                }
             }
         });
 
