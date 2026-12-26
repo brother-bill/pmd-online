@@ -901,7 +901,10 @@ export class FloorHost {
                 // (`parse.ts`'s `itemKey`), so a peer can no longer invent one.
                 const dropper = state.peers[from];
                 if (!dropper) return [];
-                if (chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
+                // Never the host's own: like its claims (`reachesItem`), they
+                // are its simulation's, and what a far-off foe let go of
+                // inside a wall comes down on the nearest open floor.
+                if (from !== state.hostId && chebyshev(dropper.pos, intent.at) > this.dropReach()) return [];
                 // The floor follows the trade table (doc 100 §4.8): what a
                 // trade refuses stays on the dropper's own floor, and only a
                 // drop the floor could have made is anything else.
