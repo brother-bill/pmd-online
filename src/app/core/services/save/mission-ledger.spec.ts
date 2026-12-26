@@ -101,6 +101,26 @@ describe('mission ledger — the rescue cap (BOARD.maxAcceptedRescues)', () => {
         expect(await save.acceptMission(rescue('player-rescue-100'))).toBe('rescues-full');
     });
 
+    it('takes new rescues and jobs while finished rescues wait for the guild to confirm them', async () => {
+        const { save } = harness(Array.from({ length: BOARD.maxAcceptedMissions }, (_, i) =>
+            missionDoc(i % 2 === 0 ? `player-rescue-${i}` : `player-rescue-code-CODE${i}`, { boardDate: '', status: 'completed' }),
+        ));
+        for (let i = 0; i < BOARD.maxAcceptedRescues; i++) {
+            expect(await save.acceptMission(rescue(`player-rescue-${100 + i}`))).toBe('accepted');
+        }
+        expect(await save.acceptMission(rescue('player-rescue-199'))).toBe('rescues-full');
+        expect(await save.acceptMission(mission('daily-2026-12-26-1'))).toBe('accepted');
+        // Nothing finished was dropped to make the room.
+        expect((await save.getMissions()).filter(m => m.status === 'completed')).toHaveLength(BOARD.maxAcceptedMissions);
+    });
+
+    it('still counts a finished daily job, which turns in on arrival', async () => {
+        const { save } = harness(Array.from({ length: BOARD.maxAcceptedMissions }, (_, i) =>
+            missionDoc(`daily-2026-12-26-${i}`, { boardDate: '2026-12-26', status: 'completed' }),
+        ));
+        expect(await save.acceptMission(rescue('player-rescue-1'))).toBe('full');
+    });
+
     it('is the smaller cap: four rescues a run, inside the eight jobs', () => {
         expect(BOARD.maxAcceptedRescues).toBe(4);
         expect(BOARD.maxAcceptedRescues).toBeLessThan(BOARD.maxAcceptedMissions);

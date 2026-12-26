@@ -343,7 +343,7 @@ describe('rescue transport boundary', () => {
     });
     it('never sends signed out and keeps degraded reads empty', async () => {
         signedIn = false;
-        expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
+        expect(await service.complete(42)).toEqual({ kind: 'unavailable', signedOut: true });
         expect(await service.listMine()).toEqual([]);
         expect(await service.cancel(42)).toBeNull();
         expect(await service.post(job())).toEqual({ kind: 'unavailable' });

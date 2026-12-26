@@ -11373,7 +11373,8 @@ export const BOARD = {
      * Rescue Post or typed in as a code (ids under `player-rescue-`). Every
      * one rides the same run, so this is also the most a team can rescue
      * in one run (owner, Discord "Bot Rescues" 2026-12-10, decided
-     * 2026-12-19: was the job cap's 8). The job cap still counts them.
+     * 2026-12-19: was the job cap's 8). The job cap still counts them. A
+     * finished one waiting to be confirmed counts in neither (`holdsJobPlace`).
      */
     maxAcceptedRescues: 4,
     /**

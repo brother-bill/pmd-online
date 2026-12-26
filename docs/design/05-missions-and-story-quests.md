@@ -71,7 +71,10 @@ and the pay that reads it changed as well.
 
 **Overlap is allowed and encouraged:** multiple accepted missions can point
 at the same dungeon and resolve in a single run ("you can overlap quests for
-a specific dungeon"). Active missions cap: 8 accepted at once.
+a specific dungeon"). Active missions cap: 8 accepted at once, at most 4 of
+them player rescues. A finished player rescue waiting for the guild's word
+counts in neither (`holdsJobPlace`), so it never keeps a rescuer from
+taking another.
 
 ## §2 Daily bulletin board
 
@@ -171,7 +174,8 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
 - **The board afterwards** keeps Claim for whatever the arrival leaves: an
   Egg whose spawn table could not be read, a turn-in that failed, a rescue
   the guild has not confirmed or refused, and a lapsed rescue claim with its
-  reclaim prompt. Each claimed doc carries a claim record of what it paid
+  reclaim prompt. A rescue claimed again there is confirmed in the background
+  and turned in by the square, since the new claim lapses in 20 minutes. Each claimed doc carries a claim record of what it paid
   (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
   section lists today's and yesterday's turned-in jobs with what each paid
   (`turnedInRows` in `bulletin-board-dialog.component.ts`); it is doc 82
