@@ -24,7 +24,7 @@ import { lightPack, lightSunny, packBackdrop, tonePack } from './pack-room-look'
 import { SunShafts, sunAt, type SunNow } from './pack-room-sun';
 import { MOST_BODIES, SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map';
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
-import type { YardBox, YardScenery } from './pack-yard-plot';
+import type { YardBox, YardPlot, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
 import type { HomeThing } from './pack-room-residents';
 
@@ -176,6 +176,8 @@ export function isLedge({ shell, normal, point }: PackHit): boolean {
     return shell && normal.y > 0.7 && point.y > SILL;
 }
 
+const covers = ({ minX, maxX, minZ, maxZ }: YardBox, x: number, z: number): boolean => x > minX && x < maxX && z > minZ && z < maxZ;
+
 /** Several room files standing side by side: the still furniture merged to a few draws a room, and what moves apart from it. */
 export class PackSet implements Home3dDressing {
     readonly group = new THREE.Group();
@@ -210,6 +212,8 @@ export class PackSet implements Home3dDressing {
     private around: YardScenery | null = null;
     /** Ground nothing can be put on: what stands there is not this set's own. */
     private readonly taken: readonly YardBox[];
+    /** What stands there of the camp's own, which a piece may reach into. */
+    private readonly stands: NonNullable<YardPlot['stands']>;
     private readonly grid: RoomLightGrid;
     /** The plan it is built to, where it is a home. */
     readonly home: HomePlan | null;
@@ -319,7 +323,8 @@ export class PackSet implements Home3dDressing {
             }, lit);
         }
         this.taken = parts[0].part.yard?.taken ?? [];
-        for (const box of this.taken) this.block(box, (x, z) => {
+        this.stands = parts[0].part.yard?.stands ?? { bodies: [], beds: [] };
+        for (const box of [...this.taken, ...this.stands.bodies, ...this.stands.beds]) this.block(box, (x, z) => {
             const i = spot(x, z);
             if (i >= 0) stood[i] = 1;
         });
@@ -375,7 +380,17 @@ export class PackSet implements Home3dDressing {
 
     /** Is the ground here not to be built on? */
     isTaken(x: number, z: number): boolean {
-        return this.taken.some(({ minX, maxX, minZ, maxZ }) => x > minX && x < maxX && z > minZ && z < maxZ);
+        return this.taken.some(box => covers(box, x, z));
+    }
+
+    /** Is it inside the house or the shop? */
+    isInside(x: number, z: number): boolean {
+        return this.stands.bodies.some(box => covers(box, x, z));
+    }
+
+    /** The middles of the garden's beds. */
+    get bedSpots(): readonly { readonly x: number; readonly z: number }[] {
+        return this.stands.beds.map(({ minX, maxX, minZ, maxZ }) => ({ x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 }));
     }
 
     /** Stand the camp round the yard. */

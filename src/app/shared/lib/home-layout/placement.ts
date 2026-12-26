@@ -623,9 +623,12 @@ export interface PlacementContext {
      * painted 8×4 yard was and what every interior room still is.
      */
     blockedGround?: ReadonlySet<string>;
-    /** Yard cells something stands on that the room's layout does not list: the art packs' pieces. */
-    coveredGround?: ReadonlySet<string>;
+    /** The middles, in cells, of what stands in the yard besides the room's layout: the art packs' pieces. A bed may overlap one, but not be where it is. */
+    coveredSpots?: readonly Cell[];
 }
+
+/** Two middles nearer than this are one spot, cells: the same as between the packs' own pieces (`pack-room-decor.ts`). */
+const SAME_SPOT = 0.08;
 
 /**
  * Can this piece go here? The single source of refusal for the editor.
@@ -687,7 +690,10 @@ export function validatePlacement(
             if (ctx.blockedGround.has(cellKey(cell.x, cell.y))) return no('not-your-ground');
         }
     }
-    if (cells.some(cell => ctx.coveredGround?.has(cellKey(cell.x, cell.y)))) return no('occupied');
+    if (ctx.coveredSpots?.length) {
+        const { x, y, w, h } = footprintBox(def, candidate);
+        if (ctx.coveredSpots.some(spot => Math.hypot(spot.x - x - w / 2, spot.y - y - h / 2) < SAME_SPOT)) return no('occupied');
+    }
 
     // The back room's door (`backRoomDoor`): its wall cell and the floor in
     // front of it are the door's, whatever the layer — a painting over it or

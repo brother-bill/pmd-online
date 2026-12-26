@@ -99,13 +99,13 @@ export class Camp3dWalkService extends FullViewHost {
     readonly coming = this._coming.asReadonly();
     private readonly _hudFocus = signal(false);
     /**
-     * The walk's on-screen buttons hold the keyboard and the pad
-     * (`Camp3dWalkHostComponent`, F6 / the right stick up): the walker stands
+     * The 2D-only notice's buttons hold the keyboard and the pad
+     * (`View3dFallbackNoticeComponent`, F6 / the right stick up): the walker stands
      * still and the town menu stays shut until focus goes back to the walk.
      * The plot scene reads it in `isUiCaptured` and `hubMenuAllowed`.
      */
     readonly hudFocus = this._hudFocus.asReadonly();
-    /** The host's half of `hudFocus`: on while its focus mode holds the row. */
+    /** The notice's half of `hudFocus`: on while its focus mode holds its buttons. */
     setHudFocus(held: boolean): void {
         this._hudFocus.set(held);
     }

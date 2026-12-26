@@ -218,8 +218,8 @@ describe('ControlsDialogComponent', () => {
         h = render();
         const section = h.el.querySelector('section[data-group="camp3d"]')!;
         const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // …and the way to the row's buttons, F6 / the right stick up (ticket 5258).
-        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right', '3D camp: go to the on-screen buttons']);
+        // …and the way to the 2D camp's notice, F6 / the right stick up.
+        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right', '2D camp or house: go to the buttons of the notice']);
         const camp = INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')!;
         for (const turn of [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, INPUT_ACTIONS.CAMP_HUD_FOCUS]) {
             const { keys, buttons } = DEFAULT_INPUT_BINDINGS[turn];

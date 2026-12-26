@@ -334,7 +334,7 @@ export class ControlsDialogComponent {
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting. Today
      * that is only the home's 3D view key and its camera, and the camp's
-     * camera and its row's focus key (`BALANCE.home3dEnabled`, and a camp in
+     * camera and the way to the notice a failed 3D view leaves (`BALANCE.home3dEnabled`, and a camp in
      * `CAMP_3D_TERRAINS`).
      */
     private readonly offered = (action: InputAction): boolean => {

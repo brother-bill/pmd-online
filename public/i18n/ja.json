@@ -10267,7 +10267,7 @@
                 "colosseumItem": "コロシアム：次のターンに　タネや　たまを　使う",
                 "campCameraTurnLeft": "3Dカメラ: 左にまわす",
                 "campCameraTurnRight": "3Dカメラ: 右にまわす",
-                "campHudFocus": "3Dキャンプ: 画面のボタンへ移動",
+                "campHudFocus": "2Dのキャンプ・家: お知らせのボタンへ移動",
                 "dungeonTalk": "表示された相手に話しかける",
                 "dungeonFoldLog": "バトルログを たたむ・ひらく",
                 "dungeonFoldParty": "チームカードを たたむ・ひらく",

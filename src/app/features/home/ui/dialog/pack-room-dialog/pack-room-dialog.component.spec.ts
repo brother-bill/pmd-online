@@ -673,7 +673,7 @@ describe('the player\'s own home', () => {
 
     it('moves the house and the shop from the yard\'s garden tab, and lets go of one on Escape', async () => {
         const here = { x: 0, y: 0 };
-        const moves = { drawn: { house: here, shop: here }, now: () => ({ house: here, shop: here }), trouble: () => null, needs: () => [], keep: vi.fn() };
+        const moves = { drawn: { house: here, shop: here }, now: () => ({ house: here, shop: here }), trouble: () => null, needs: () => ({ bodies: [], ways: [] }), keep: vi.fn() };
         const { root, stage, create, settle, click, tab, close } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [], moves } }), saved());
         const deps = create.mock.calls[0][0];
         await tab('House and garden');

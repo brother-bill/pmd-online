@@ -16,6 +16,7 @@ import { asCrop, asFlower } from '../../../shared/lib/garden/garden';
 import { seedBagPlacement, seedBagToken } from '../../../shared/lib/garden/garden-tools';
 import {
     EXTERIOR_ID,
+    cellKey,
     footprintCells,
     footprintSize,
     type Cell,
@@ -407,11 +408,24 @@ export class YardBedsService implements YardBeds {
         const from = near ?? { x: Math.floor(yard.w / 2), y: Math.floor(yard.h / 2) + 3 };
         const cells = Array.from({ length: yard.w * yard.h }, (_, i) => ({ x: i % yard.w, y: Math.floor(i / yard.w) }));
         const far = (cell: Cell): number => Math.hypot(cell.x - from.x, cell.y - from.y);
-        for (const cell of cells.sort((a, b) => far(a) - far(b))) {
-            this.hold(cell);
-            const reason = this.reason();
-            if (!reason) return;
-            if (reason === 'slots-full') break;
+        cells.sort((a, b) => far(a) - far(b));
+        const closed = this.store.closedGround();
+        const clear = (): boolean => {
+            const item = this.item();
+            const def = item && getFurnitureDef(item.furnitureId);
+            return !item || !def || !footprintCells(def, item).some(({ x, y }) => closed.has(cellKey(x, y)));
+        };
+        // It may stand over the furniture out there, but does not come out onto it by itself while there is room.
+        for (const over of [false, true]) {
+            for (const cell of cells) {
+                this.hold(cell);
+                const reason = this.reason();
+                if (!reason && (over || clear())) return;
+                if (reason === 'slots-full') {
+                    this.hold(cells[0]);
+                    return;
+                }
+            }
         }
         this.hold(cells[0]);
     }

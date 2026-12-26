@@ -262,6 +262,11 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     };
 }
 
+/** Can a walker standing there get to the door, or do the pieces, side by side or one in another, wall it in? */
+export function reachesDoor(input: PlotPropColliderInput, { colliders }: Pick<PlotPropColliders, 'colliders'>, spot: MapPoint): boolean {
+    return new PropFlood(input).joined(colliders, spot, { x: input.door.x, y: input.door.y + CELL_PX });
+}
+
 /** The ground in front of a door, which is walked out onto. */
 export function doorstep(door: MapPoint): MapRect {
     return { x: door.x - WALKER_BODY_PX / 2, y: door.y, w: WALKER_BODY_PX, h: CELL_PX };
@@ -331,11 +336,37 @@ export class PropFlood {
      * (`camp-spots-check.ts`).
      */
     routes(boxes: readonly MapRect[], at: Pick<PlotPropColliderInput, 'door' | 'stations'> = this.input): Routes {
+        const { open, startOpen } = this.from(this.input.spawn, boxes);
+        const stands = (point: MapPoint): boolean => {
+            const cell = this.cellAt(point);
+            return cell >= 0 && !!open[cell] && !this.blocksExactly(point, boxes);
+        };
+        const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
+        // The door twice over: on its own point, which a piece in the
+        // doorway would take, and on the porch the walker comes out onto.
+        const out: boolean[] = [startOpen, stands(at.door)];
+        for (const point of [at.door, ...at.stations]) {
+            out.push(this.offered(open, point), stands(below(point)));
+        }
+        if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));
+        return out;
+    }
+
+    /** Can a walker get from one to the other? A spot the coarse grid just misses counts by the open ground beside it. */
+    joined(boxes: readonly MapRect[], from: MapPoint, to: MapPoint): boolean {
+        const { open, startOpen } = this.from(to, boxes);
+        if (!startOpen) return true;
+        const near = [0, -this.step, this.step];
+        return near.some(dx => near.some(dy => !!open[this.cellAt({ x: from.x + dx, y: from.y + dy })]));
+    }
+
+    /** All the ground a walker gets to from there. */
+    private from(point: MapPoint, boxes: readonly MapRect[]): { readonly open: Uint8Array; readonly startOpen: boolean } {
         const walkable = this.ground.slice();
         for (const box of boxes) this.clear(walkable, box);
         const open = new Uint8Array(walkable.length);
-        const start = this.cellAt(this.input.spawn);
-        const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(this.input.spawn, boxes);
+        const start = this.cellAt(point);
+        const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(point, boxes);
         if (startOpen) {
             open[start] = 1;
             const queue = [start];
@@ -356,19 +387,7 @@ export class PropFlood {
                 }
             }
         }
-        const stands = (point: MapPoint): boolean => {
-            const cell = this.cellAt(point);
-            return cell >= 0 && !!open[cell] && !this.blocksExactly(point, boxes);
-        };
-        const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
-        // The door twice over: on its own point, which a piece in the
-        // doorway would take, and on the porch the walker comes out onto.
-        const out: boolean[] = [startOpen, stands(at.door)];
-        for (const point of [at.door, ...at.stations]) {
-            out.push(this.offered(open, point), stands(below(point)));
-        }
-        if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));
-        return out;
+        return { open, startOpen };
     }
 
     /** Is a reachable sample within the walk-up radius of this point? */

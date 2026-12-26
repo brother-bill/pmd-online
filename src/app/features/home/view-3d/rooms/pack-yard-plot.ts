@@ -30,8 +30,10 @@ export interface YardPlot {
     /** A cell of the camp's own grid is a meter of the packs', so that a Pokémon is as large beside them as indoors. */
     readonly w: number;
     readonly d: number;
-    /** Where nothing can be put: the house, the garden's beds and whatever else already stands there. */
+    /** Where nothing can be put: past the camp's own ground, and on the way into the house and the shop. */
     readonly taken: readonly YardBox[];
+    /** What stands there and is reached into, but never stood inside: the house and the shop, and the garden's beds. */
+    readonly stands?: { readonly bodies: readonly YardBox[]; readonly beds: readonly YardBox[] };
     /** The camp round it as it looks now, to stand it in; its maker's to free. */
     readonly around?: () => YardScenery | null;
     /** The house and Sudowoodo's shop, to be moved; absent where they stay put. */
@@ -58,7 +60,13 @@ export interface YardBeds {
 /** Where the two stand, as cells from where the camp puts them. */
 export type YardSpots = Readonly<Record<CampMovable, CellsAway>>;
 
-/** Why one of them may not stand there (`camp-spots-check.ts`), or `pieces`: on something of the player's. */
+/** The ground the house and the shop take up somewhere, and the ground in front of each, which is walked up to them on. */
+export interface YardNeeds {
+    readonly bodies: readonly YardBox[];
+    readonly ways: readonly YardBox[];
+}
+
+/** Why one of them may not stand there (`camp-spots-check.ts`), or `pieces`: over something of the player's. */
 export type YardTrouble = 'outside' | 'blocked' | 'near' | 'way' | 'pieces';
 
 export interface YardMoves {
@@ -67,8 +75,7 @@ export interface YardMoves {
     /** Where they are kept now. */
     now(): YardSpots;
     trouble(at: YardSpots): YardTrouble | null;
-    /** The ground the two take up there, the house's doorstep with it. */
-    needs(at: YardSpots): readonly YardBox[];
+    needs(at: YardSpots): YardNeeds;
     keep(at: YardSpots): void;
 }
 

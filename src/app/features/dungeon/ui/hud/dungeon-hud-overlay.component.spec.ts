@@ -712,6 +712,15 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(view.store.hudFocusActive()).toBe(false);
     });
 
+    it('the window losing focus ends the mode, so the player who comes back can walk', () => {
+        const { store, game, f6 } = setup();
+        f6();
+        expect(store.hudFocusActive()).toBe(true);
+        window.dispatchEvent(new Event('blur'));
+        expect(store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(game);
+    });
+
     it('a toolbar press hands focus back first, so a skip warning closes onto the game, not Skip', () => {
         const { store, host, game, f6, fixture } = setup();
         f6();

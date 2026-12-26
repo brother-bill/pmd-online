@@ -189,13 +189,16 @@ export class HomeEditorStore {
 
     /** Yard cells under the art packs' pieces, which are no part of the room's layout. */
     private readonly _coveredGround = signal<ReadonlySet<string>>(new Set());
-    readonly coveredGround = this._coveredGround.asReadonly();
+    private readonly _coveredSpots = signal<readonly Cell[]>([]);
+    /** And their middles: the one place among them a bed may not be. */
+    readonly coveredSpots = this._coveredSpots.asReadonly();
 
-    setCoveredGround(cells: ReadonlySet<string>): void {
+    setCoveredGround(cells: ReadonlySet<string>, spots: readonly Cell[]): void {
         this._coveredGround.set(cells);
+        this._coveredSpots.set(spots);
     }
 
-    /** The cells of the yard nothing new goes on: the terrain's, and the covered. What stands there already stays. */
+    /** The cells of the yard nothing new goes on by itself: the terrain's, and the covered. What stands there already stays. */
     readonly closedGround = computed<ReadonlySet<string>>(() => new Set([...this._blockedGround(), ...this._coveredGround()]));
 
     private readonly _activeRoom = signal(0);
@@ -2122,7 +2125,7 @@ export class HomeEditorStore {
             // scene floods its own map and publishes the answer here; with no
             // scene on screen the set is empty, which is the pre-W5a rule and
             // exactly right for a headless commit.
-            ...(exterior ? { blockedGround: this._blockedGround(), coveredGround: this._coveredGround() } : {}),
+            ...(exterior ? { blockedGround: this._blockedGround(), coveredSpots: this._coveredSpots() } : {}),
             // The bucket's own cap: the yard's size can raise the yard's (#4606).
             cap: roomSlotCap(this._tier(), room),
         };

@@ -1,7 +1,7 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
 import { PACK_ROOM_URL, type PackRoomSet } from './pack-room';
 import { PACK_ROOM_CATALOG_URL, pieceKind, type CatalogPiece } from './pack-room-decor';
-import type { YardBox, YardPlot } from './pack-yard-plot';
+import type { YardBox, YardNeeds, YardPlot } from './pack-yard-plot';
 
 /**
  * The ground outside the player's home, furnished as a room is: the same
@@ -34,6 +34,15 @@ export function takenGround(cells: Iterable<string>, { w, d }: Pick<YardPlot, 'w
         }
     }
     return out;
+}
+
+/** More of a thing than this inside the house or the shop, and it is gone from view. */
+export const BURIED = 0.5;
+
+/** Whether something of the player's could not stay where the house and the shop would stand: most of it inside one, or any of it in front of a door. Else they overlap. */
+export function inTheWay(piece: YardBox, { bodies, ways }: YardNeeds): boolean {
+    const shared = (box: YardBox): number => Math.max(0, Math.min(piece.maxX, box.maxX) - Math.max(piece.minX, box.minX)) * Math.max(0, Math.min(piece.maxZ, box.maxZ) - Math.max(piece.minZ, box.minZ));
+    return ways.some(way => shared(way) > 1e-6) || bodies.reduce((all, body) => all + shared(body), 0) > BURIED * (piece.maxX - piece.minX) * (piece.maxZ - piece.minZ);
 }
 
 /** The other way round: the camp's cells that pieces stand on, by more than an edge. */

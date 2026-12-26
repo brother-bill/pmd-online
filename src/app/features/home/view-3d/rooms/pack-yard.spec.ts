@@ -73,6 +73,30 @@ describe('the yard, furnished as a room is', () => {
         set.dispose();
     });
 
+    it('lets a piece reach into the house and stand in a bed, but not inside the one nor in the very place of the other', () => {
+        const ground = { w: 7, d: 7, taken: [], stands: { bodies: [{ minX: -3, maxX: -1, minZ: -1, maxZ: 1 }], beds: [{ minX: 1, maxX: 3, minZ: -1, maxZ: 1 }] } };
+        const pack = new PackPieces([{ part: yardSet(ground).parts[0], root: yardGround(ground) }]);
+        pack.addFile(NATURE_FILE, fence(), 'fence-1');
+        let set = new PackSet(pack.build([FENCE]));
+        let state!: DecorState;
+        const editor = new PackRoomEditor({
+            set: () => set, pieces: () => pack, azimuth: () => 0, onKeep: () => undefined,
+            onState: next => { state = next; },
+            rebuild: next => { set = new PackSet(pack.build(next), set); },
+        });
+        editor.open([FENCE]);
+        editor.take('a');
+        const at = (x: number, z: number): boolean => {
+            editor.place(new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0)));
+            return state.fits;
+        };
+        expect(at(-0.8, 0)).toBe(true);
+        expect(at(-1.5, 0)).toBe(false);
+        expect(at(1.5, 0.4)).toBe(true);
+        expect(at(2, 0)).toBe(false);
+        set.dispose();
+    });
+
     it('knows a nature model by a ware of its own, which no shop sells', () => {
         const [piece] = readNature([{ id: 'fence-1', name: 'Fence 1', size: [1, 0.8, 0.2] }, { id: 4 }, null].filter(Boolean));
         expect(piece).toMatchObject({ name: 'fence-1', file: NATURE_FILE, label: 'Fence 1', size: [1, 0.2, 0.8] });

@@ -330,16 +330,18 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, and Decorate stays the dock\'s', async () => {
+        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, and Decorate last, in words with its key', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
-            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
+            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE]);
+            expect(rig.el.querySelector(`.stage-tools button[data-command="${PANEL_DECORATE}"]`)?.textContent?.trim()).toBe('[F] story.home.editor.action.decorate');
             expect(rig.el.querySelector('.stage-tools button[data-command="recentre"]')?.getAttribute('aria-label')).toBe('story.home.view3d.recentre');
             expect(rig.el.querySelectorAll('.stage-tools app-hud-icon')).toHaveLength(5);
-            expect(rig.el.querySelector('.stage-tools lib-icon')).toBeNull();
+            expect(rig.el.querySelectorAll('.stage-tools lib-icon')).toHaveLength(1);
             expect(rig.el.querySelector('app-view-3d-camera-tools')!.classList).not.toContain('touch-panel');
-            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(false);
+            // The dock leaves its own out (owner 2026-12-26: "move the decorate button to the top left").
+            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(true);
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
             expect(rig.el.querySelector('app-view-3d-pinch-hint')).toBeNull();
         });

@@ -642,7 +642,7 @@ export class GardenService {
                 rooms, fromRoomId, instanceId, toRoomId, to: cell,
                 tier: this.editor.tier(),
                 bucketCount: bucketCount(rooms, toRoomId),
-                ...(toRoomId === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredGround: this.editor.coveredGround() }),
+                ...(toRoomId === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredSpots: this.editor.coveredSpots() }),
             });
             if (!moved.ok) return moved;
             await this.editor.applyRooms(moved.rooms);
@@ -751,7 +751,7 @@ export class GardenService {
     fits(room: RoomLayout, item: PlacedItem): PlacementResult {
         return validatePlacement({
             room, tier: this.editor.tier(), placedInBucket: bucketCount(this.editor.rooms(), room.id),
-            ...(room.id === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredGround: this.editor.coveredGround() }),
+            ...(room.id === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredSpots: this.editor.coveredSpots() }),
         }, item);
     }
 

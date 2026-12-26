@@ -100,7 +100,7 @@ export function putAway(pieces: readonly DecorPiece[], id: string): DecorPiece[]
 }
 
 /** Nearer than this to another a piece is in its very place, meters: two of one model, and any two. */
-const SPOT = { model: 0.08, any: 0.02 } as const;
+export const SPOT = { model: 0.08, any: 0.02 } as const;
 
 /** What lies on the floor: anything may stand in the middle of it, and moving it leaves that where it is. */
 export function isFlat(name: string): boolean {
