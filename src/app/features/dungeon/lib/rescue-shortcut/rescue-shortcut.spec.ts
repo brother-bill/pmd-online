@@ -49,8 +49,8 @@ describe('which runs may have shortcuts (doc 105 §3)', () => {
     });
 });
 
-it('ships switched off', () => {
-    expect(BALANCE.rescueShortcuts.enabled).toBe(false);
+it('ships switched on', () => {
+    expect(BALANCE.rescueShortcuts.enabled).toBe(true);
 });
 
 describe('which rescue the shortcuts are for (doc 105 §3)', () => {

@@ -103,6 +103,8 @@ describe('the treasure hunt job', () => {
         const card = { up: false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             run, saveService: save, dungeonTurnStore: store,
+            // Read as the run's jobs load, for its shortcuts (doc 105)
+            storyDirector: { floorBeatsAt: async () => [] },
             trans: { instant: (key: string) => key },
             nameText: (key: string) => key,
             input: {},

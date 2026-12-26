@@ -4379,6 +4379,14 @@ export class PartySessionService {
         this.sendKitchenAction?.(message, toPeerId);
     }
 
+    /** The run whose start we announced last (`broadcastRunStart`). */
+    private announcedRunId: string | null = null;
+
+    /** Has the party been told of this run's start by us? Until then it is still being put together. */
+    announcedRun(runId: string | undefined): boolean {
+        return runId !== undefined && runId === this.announcedRunId;
+    }
+
     /**
      * Broadcast a shared-seed run start so the party generates identical floors.
      *
@@ -4392,6 +4400,7 @@ export class PartySessionService {
         extras?: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>,
     ): void {
         const payload: RunStartPayload = { dungeonId, runSeed, ...extras };
+        this.announcedRunId = payload.runId ?? null;
         if (payload.pitRule === undefined || this.supportsPitOrder()) {
             this.sendRunStartAction?.(payload);
             return;

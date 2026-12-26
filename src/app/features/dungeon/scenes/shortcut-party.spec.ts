@@ -322,6 +322,17 @@ describe('a shortcut in a party', () => {
             expect(floors(all)).toEqual([[LANDING], [LANDING], [LANDING]]);
         });
 
+        it('the floor host is down when a guest asks: it is not asked, and is carried along', async () => {
+            const all = three();
+            all[0].hp = 0;
+            await all[1].stairs('shortcut');
+            expect(all[0].asked, 'a member who is down is asked nothing').toBeNull();
+            all[2].asked!.answer(true);
+            await pass(0);
+            together(all, LANDING);
+            expect(all[0].hp).toBe(1);
+        });
+
         it('one who said yes and walks onto the stairs waits there, and opens no stairs vote', async () => {
             const all = three();
             await all[0].stairs('shortcut');
@@ -577,10 +588,11 @@ describe('a shortcut in a party', () => {
     });
 });
 
-describe('with the switch off, as shipped, a party', () => {
+describe('with the switch off, a party', () => {
+    useRescueShortcuts(false);
+
     it('is offered nothing at the stairs', () => {
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, { run: { isActive: () => true } });
-        expect(BALANCE.rescueShortcuts.enabled).toBe(false);
         expect(call(scene, 'mayFindShortcut')).toBe(false);
     });
 });
