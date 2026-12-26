@@ -4583,7 +4583,7 @@ export class TestApiService implements TestApiHookSink {
                             walking: boolean;
                             direction: string;
                             label: { text: string };
-                            labelColour: string;
+                            labelView: { colour: string };
                         }
                     >;
                 };
@@ -4603,7 +4603,7 @@ export class TestApiService implements TestApiHookSink {
                         anim: g.sprite.anims?.currentAnim?.key ?? null,
                         /** The name label as drawn: pseudonym and party-tag glyph (doc 50 §7a.3). */
                         label: g.label.text,
-                        labelColour: g.labelColour,
+                        labelColour: g.labelView.colour,
                     };
                 });
             },
