@@ -1975,11 +1975,12 @@ export class PlotScene extends DistrictScene {
     private async decorateFromYard(): Promise<void> {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
-        if (this.livesInPacks() && yardPiecesOn() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
-        else await this.decorateGarden();
+        if (!this.livesInPacks() || !yardPiecesOn()) await this.decorateGarden();
+        // A camp that is still coming up has no yard to show yet: never the old editor in its place.
+        else if (this.camp3dWalk.stage()) await this.enterPackHome('yard');
     }
 
-    /** The old editor, on the Yard: where its beds and the pieces from before the packs are moved. */
+    /** The old editor, on the Yard: only where there are no packs. */
     private async decorateGarden(): Promise<void> {
         if (!this.player?.sprite) return;
         // Where the player is, so the editor's close puts them back here.
