@@ -39,9 +39,8 @@ import { describe, it, vi } from 'vitest';
 import { bagLimitFor } from '../../app/shared/config/bag-limits.config';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, type PitRestRule } from '../../app/shared/config/pit-config';
-import { QUIZ_CONFIG } from '../../app/features/story/scenes/personality-quiz/game-config';
-import { PARTNER_CANDIDATES } from '../../app/features/story/config/partner-registry';
 import { PitRunSim, type PitSimMiniBoss, type PitSimOptions, type PitSimRun } from './pit-run-sim';
+import { HOARD, PACKED, STARTER_TEAMS, STRONG, type Bag, type Team } from './pit-sim-teams';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const SEEDS = Number(env['PIT_SIM_SEEDS'] ?? 4);
@@ -86,7 +85,6 @@ const SALES = env['PIT_SIM_SALES']?.split(',').map(limits => {
 });
 const upTo = (n: number) => (n === Infinity ? 'any' : `${n}`);
 
-type Bag = Readonly<Record<string, number>>;
 type Arm = Pick<PitSimOptions, 'rest' | 'miniBoss' | 'bagLimits' | 'restockEvery' | 'restockTo'> & {
     /** In place of the party's own. */
     bag?: Bag;
@@ -149,27 +147,10 @@ const ARMS: Readonly<Record<string, Arm>> = BAGS && !MINI ? Object.fromEntries(B
         { rest: HEALED, miniBoss: mini },
     ])),
 } : Object.fromEntries(Object.entries(REST_ARMS).map(([arm, rest]) => [arm, { rest }]));
-const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
-type Team = readonly [leader: string, partner: string];
-/**
- * Who goes down, and with what: the bag goes in with the team. A new save's
- * team seldom sees floor 20, so the teams that say something about a rest
- * floor are the strong ones, at a packed bag and at a hoarder's.
- */
-const STRONG: readonly Team[] = [
-    ['Groudon', 'Metagross'], ['Garchomp', 'Tyranitar'], ['Mewtwo', 'Rayquaza'], ['Salamence', 'Gyarados'],
-    ['Dragonite', 'Snorlax'], ['Lucario', 'Togekiss'], ['Kyogre', 'Swampert'], ['Charizard', 'Blastoise'],
-    ['Lugia', 'Blaziken'], ['Aggron', 'Gardevoir'], ['Arceus', 'Slaking'], ['Excadrill', 'Volcarona'],
-];
-const PACKED = { oran_berry: 10, sitrus_berry: 5, reviver_seed: 5, max_elixir: 4 };
-const HOARD = { oran_berry: 10, sitrus_berry: 20, reviver_seed: 15, max_elixir: 12 };
 type Party = { teams: readonly Team[]; bag: Bag } & Pick<Arm, 'bagLimits' | 'restockEvery'>;
 const PARTIES: Readonly<Record<string, Party>> = {
     'quiz starters, packed bag': {
-        teams: STARTERS.map((starter, i) => {
-            const partners = PARTNER_CANDIDATES.filter(p => p !== starter);
-            return [starter, partners[(i * 7) % partners.length]!] as const;
-        }),
+        teams: STARTER_TEAMS,
         bag: PACKED,
     },
     'strong teams, packed bag': { teams: STRONG, bag: PACKED },

@@ -18,6 +18,22 @@ import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import type { NeutralizingGasCloud } from './held-abilities';
 
+/** What a floor makes of a foe of its own (doc 106 §3): 1 leaves it as its species is. */
+export interface FoeStrength {
+    /** The factor on what its species gives each stat; its level's share stays (`applyFoeStrength`). */
+    readonly stats: number;
+    /** The factor on what it is worth in EXP. */
+    readonly exp: number;
+}
+
+/** A foe as an EXP award reads it. */
+export interface FoeWorth {
+    speciesName: string;
+    level: number;
+    /** The factor its floor puts on the award (`FoeStrength.exp`), off this client's own body of it. Absent: 1. */
+    expFactor?: number;
+}
+
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
  * JSON, like `EntityStatus`, because stats survive a quicksave.
@@ -428,6 +444,13 @@ export interface EntityStats {
     exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>> & {
         mechanics?: readonly string[];
     };
+    /**
+     * The strength its floor gave this foe (`applyFoeStrength`), already IN the
+     * stats above. It sits on them so that a change of forme scales the new
+     * forme's share as it did the old one's (`reformStats`), and so that its
+     * defeat pays by it. Absent on every body but a Pit floor's own.
+     */
+    strength?: FoeStrength;
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;

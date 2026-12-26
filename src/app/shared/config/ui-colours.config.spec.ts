@@ -185,6 +185,7 @@ describe('game button text contrast', () => {
     const TOOLS = source('app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts');
     const TOGGLE = source('app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts');
     const POND = source('app/features/fishing/ui/pond/pond-overlay.component.ts');
+    const PIER_LIST = source('app/features/fishing/ui/pond/pier-list.component.ts');
     /** A solid `--lib-game-btn-<name>` a component sets on its buttons. */
     const fillOf = (file: string, name: string) => new RegExp(`--lib-game-btn-${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(file)?.[1];
     /** The body of a top-level rule in styles.scss. */
@@ -275,19 +276,19 @@ describe('game button text contrast', () => {
         // no fill of the widget's own, so the shared one is what is drawn.
         const head = /<div class="log-head">([\s\S]*?)\n {12}<\/div>/.exec(CHAT)?.[1] ?? '';
         const buttons = [...head.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        // Move, the fold arrow, Resize, and a sideways phone's way into chat.
-        expect(buttons).toHaveLength(4);
+        // The channel, Move, the fold arrow, Resize, and a sideways phone's way into chat.
+        expect(buttons).toHaveLength(5);
         for (const tag of buttons) expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
         expect(buttons.filter(tag => /\blibGameDragHandle\b/.test(tag))).toHaveLength(2);
         const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(CHAT)?.[1] ?? '');
         expect(css).not.toMatch(/--lib-game-btn-bg/);
         const headRules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
-            /\.(log-fold|log-handle|chat-move|chat-resize|channel-group)\b/.test(selector),
+            /\.(log-fold|log-handle|chat-move|chat-resize|channel-btn)\b/.test(selector),
         );
         expect(headRules.length).toBeGreaterThan(0);
         for (const [, selector, body] of headRules) expect(body, selector.trim()).not.toMatch(/\bbackground\b/);
 
-        // Solid in every state: the white icon (and the channel switch's words) 4.5:1,
+        // Solid in every state: the white icon (and the channel button's words) 4.5:1,
         // the gold ring 3:1 (1.4.11), whatever the floor under it.
         for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
             const fill = fillOf(HUD_BTN, name);
@@ -336,9 +337,10 @@ describe('game button text contrast', () => {
         expect(panel).toMatch(/border: 1px solid var\(--dhud-frame-soft/);
         expect(panel).toMatch(/font-family: var\(--font-family-base/);
         expect(POND).toContain('<div class="bar pmd-hud-panel" data-screen-notice-avoid>');
-        // Every pond button: the bar's three, both panels' Close, each prize.
-        const buttons = [...POND.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(6);
+        // Every pond button: the bar's four, the three panels' Close, each
+        // prize, and the two on a Fishing now row.
+        const buttons = [POND, PIER_LIST].flatMap(file => [...file.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag));
+        expect(buttons).toHaveLength(10);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn\b/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);
@@ -655,6 +657,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['a foe (--dhud-log-foe)', 'dhud-log-foe'],
         ['a hurt or danger line (--dhud-log-danger)', 'dhud-log-danger'],
         ['a status line (--pmd-warn)', 'pmd-warn'],
+        ['the Guild channel (--pmd-guild)', 'pmd-guild'],
     ];
     it.each(LOG_COLOURS)('%s holds 4.5:1 on the log scrim and the panel, both ends', (_name, token) => {
         expect(contrast(solid(token), LOG)).toBeGreaterThanOrEqual(4.5);

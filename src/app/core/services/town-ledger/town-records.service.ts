@@ -1,6 +1,6 @@
 import { Injectable, inject, type Provider } from '@angular/core';
 import { RUN_REST } from './run-provisions';
-import { gameDayKey, healGameDayStamp, parseDayKey } from '@singularity/pmd-contracts';
+import { DAILY_POOLS_FROM_DAY, dailyJobsFor, gameDayKey, healGameDayStamp, parseDayKey, type Mission } from '@singularity/pmd-contracts';
 import { SaveService } from '../save/save.service';
 import type { PmdTownRecords } from '../database/database.service';
 import { ServerClock } from '../clock/server-clock.service';
@@ -45,6 +45,7 @@ import {
     type ReceivedGoods,
     type ReceivedGoodsRecord,
 } from '../../../shared/lib/records/received-goods';
+import { postedJobIds } from '../../../shared/lib/records/daily-board';
 import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/garden/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../../shared/lib/camp-pickups/camp-pickups';
@@ -423,6 +424,32 @@ export class TownRecordsService {
             const before = receivedGoodsOf(daily.received);
             const received = withReceived(before, goods, now);
             return { patch: received === before ? {} : { daily: { ...daily, received } }, result: received };
+        });
+    }
+
+    // ─── the daily jobs on this team's board (doc 05 §2) ───
+
+    /**
+     * Today's daily jobs for a team that has reached `reached`
+     * (`dungeonsInReach`), and the one place both the bulletin board and the
+     * Set Out gate get them. The jobs posted stay all day: what is new in
+     * reach is added after them while there is room, and the list is kept.
+     *
+     * `taken` is the ids of the save's mission docs: a job already taken is
+     * on the board whatever the record says.
+     *
+     * Before `DAILY_POOLS_FROM_DAY` it is the old board, less what is out of
+     * reach, and nothing is written.
+     */
+    async postDailyJobs(reached: ReadonlySet<string>, taken: readonly string[]): Promise<Mission[]> {
+        const day = this.clock.gameDay();
+        if (day < DAILY_POOLS_FROM_DAY) return dailyJobsFor({ dateUtc: day, reached, posted: taken });
+        return this.save.mutateTownRecords(current => {
+            const posted = postedJobIds(current.daily?.board, day);
+            const missions = dailyJobsFor({ dateUtc: day, reached, posted: [...posted, ...taken] });
+            const jobs = missions.map(mission => mission.id);
+            const same = jobs.length === posted.length && jobs.every((id, i) => id === posted[i]);
+            return { patch: same ? {} : { daily: { ...current.daily, board: { day, jobs } } }, result: missions };
         });
     }
 

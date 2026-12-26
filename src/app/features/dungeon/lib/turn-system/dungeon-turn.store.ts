@@ -1,6 +1,7 @@
 import type { WeatherType } from './weather-type';
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { computed, inject } from '@angular/core';
 import { isEnemy } from './entity-queries';
 import { randInt } from '../../../../shared/lib/util/rng';
@@ -448,7 +449,7 @@ const initialState: DungeonTurnState = {
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
     damageTraces: [],
-    bagCap: 16,
+    bagCap: RANK_TIERS[0].bagSlots,
     groundMenuOpen: false,
     roundHeld: false,
     hudFocusActive: false,

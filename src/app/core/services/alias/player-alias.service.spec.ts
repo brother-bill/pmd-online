@@ -38,7 +38,7 @@ function build(signedIn: boolean): {
 } {
     TestBed.resetTestingModule();
     const user = signal<{ id: number } | null>(signedIn ? { id: CARD.userId } : null);
-    const auth = { isSignedIn: () => user() !== null, user, accountVersion: 0, renewSession: async () => false };
+    const auth = { isSignedIn: () => user() !== null, user, accountVersion: 0, renewSession: async () => false, accountId: () => user()?.id ?? null };
     TestBed.configureTestingModule({
         providers: [PlayerAliasService, { provide: PmdAuthService, useValue: auth }],
     });
@@ -195,6 +195,52 @@ describe('PlayerAliasService', () => {
             for (const request of requests) request.flush({ ...CARD, userId: CARD.userId + 1, helper: true });
             await Promise.all([first, second]);
             expect(service.helper()).toBe(true);
+        });
+    });
+
+    describe('lastKnownBadgeIds: what the card owns, offline too (doc 87 §10.2)', () => {
+        const badged = (badges?: string[]) => ({ ...CARD, ...(badges ? { badges } : {}) });
+
+        it("keeps the card's badge ids on the device for the next page, until a newer card replaces them", async () => {
+            const first = build(true);
+            expect(first.service.lastKnownBadgeIds()).toEqual([]);
+            const loaded = first.service.load();
+            answerPmdApi(first.http, 'GET', CARD_URL, { body: badged(['trial-master', 'a-later-badge']) });
+            await loaded;
+            expect(first.service.lastKnownBadgeIds()).toEqual(['trial-master', 'a-later-badge']);
+
+            // A new page, and the server cannot be reached.
+            const second = build(true);
+            expect(second.service.lastKnownBadgeIds()).toEqual(['trial-master', 'a-later-badge']);
+            const failed = second.service.load();
+            answerPmdApi(second.http, 'GET', CARD_URL, { status: 503, body: null });
+            await failed;
+            expect(second.service.lastKnownBadgeIds()).toEqual(['trial-master', 'a-later-badge']);
+
+            const third = build(true);
+            const again = third.service.load();
+            answerPmdApi(third.http, 'GET', CARD_URL, { body: badged() });
+            await again;
+            expect(third.service.lastKnownBadgeIds()).toEqual([]);
+            expect(build(true).service.lastKnownBadgeIds()).toEqual([]);
+        });
+
+        it('answers nothing for another account, or signed out', async () => {
+            const { service, http, user } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: badged(['trial-master']) });
+            await loaded;
+            user.set({ id: CARD.userId + 1 });
+            expect(service.lastKnownBadgeIds()).toEqual([]);
+            user.set(null);
+            expect(service.lastKnownBadgeIds()).toEqual([]);
+        });
+
+        it('reads a kept row nobody can parse as none', () => {
+            for (const row of ['{', 'null', '[]', '{"user":7}', '{"user":7,"badges":"trial-master"}']) {
+                localStorage.setItem('pmd.card.badges', row);
+                expect(build(true).service.lastKnownBadgeIds(), row).toEqual([]);
+            }
         });
     });
 

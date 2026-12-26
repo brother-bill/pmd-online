@@ -549,6 +549,52 @@ export const FISHING_3D = {
          */
         fogPerDrawDistance: 3,
     },
+    /**
+     * The shared pier (doc 108): the other players who are fishing, round
+     * you. Who stands where is `lib/pier/pier-places.ts`, what they hold up
+     * `lib/pier/pier-anglers.ts`; both read their numbers here.
+     */
+    pier: {
+        /** Places on the two arms together, and along the shore: with you, a full world of 50. */
+        armPlaces: 12,
+        shorePlaces: 37,
+        /**
+         * How many of the others each preset draws, nearest place first.
+         * Loading them is the price, not drawing them (doc 108 §8): two
+         * animations are ~2 MB of memory each, so a full room is ~100 MB.
+         */
+        drawn: {
+            software: 12,
+            low: 12,
+            medium: 24,
+            high: 49,
+            ultra: 49,
+        } satisfies Record<GraphicsPreset, number>,
+        /**
+         * A Custom row has no preset to look up. Under this render scale it
+         * draws Low's, the line `customLightWaterBelowRenderScale` draws for
+         * the water; from it, High's with textures of at least
+         * `customAllFromTextureSize`, and Medium's with smaller ones. So a
+         * preset's own numbers, read as a Custom row, give that preset's count.
+         */
+        customLowBelowRenderScale: 1,
+        customAllFromTextureSize: 1024,
+        /**
+         * The arms: x of the first place on each side of you, and the step
+         * to the next, world units. Six fit on one jetty model turned
+         * sideways (7.5 long, from the deck's edge at 0.8), a step apart that
+         * a held catch at its widest (1.25 tiles) does not reach across.
+         */
+        arm: { first: 1.6, spacing: 1.25 },
+        /** The shore: the same two numbers, clear of the jetty's foot, and how far back from the waterline they stand. */
+        shore: { first: 3, spacing: 1.5, inland: 0.6 },
+        /** The longest a catch is held up; the angler's next phase puts it away sooner. */
+        catchHoldMs: 6_000,
+        /** One angler's catches are shown at most this often. */
+        catchGapMs: 5_000,
+        /** "Landed a rare" is said at most this often, whoever landed it. */
+        rareLineGapMs: 10_000,
+    },
 } as const;
 
 /** How the lake's water is drawn: as designed, or D9's Light plane. */

@@ -1,5 +1,6 @@
 import {
     createEntityStats,
+    createFoeStats,
     createKecleonStats,
     createRosterStats,
     getDefaultMoveset,
@@ -189,5 +190,46 @@ describe('reformStats into each Mega forme', () => {
             }
         }
         expect(evolved.types).toEqual(mega.types);
+    });
+});
+
+/** A Pit floor's strength on a foe (doc 106 §3.1), whose table of examples these are. */
+describe('createFoeStats', () => {
+    const at = (species: string, level: number, stats: number) => createFoeStats(species, level, { stats, exp: 1 });
+
+    it('is the plain body where the floor gives no strength, with nothing written on it', () => {
+        const plain = createFoeStats('Tyranitar', 40);
+        expect(plain).toEqual(createEntityStats('Tyranitar', 40));
+        expect(plain).not.toHaveProperty('strength');
+        // 1 changes no number
+        const { strength, ...same } = at('Tyranitar', 40, 1);
+        expect(strength).toEqual({ stats: 1, exp: 1 });
+        expect(same).toEqual(plain);
+    });
+
+    it('multiplies what the species gives and leaves what the level gives', () => {
+        const plain = createEntityStats('Dragonite', 80);
+        const mild = at('Dragonite', 80, 0.5);
+        expect(mild.maxHp).toBe(Math.round((plain.maxHp - 90) / 2) + 90);
+        expect(mild.hp).toBe(mild.maxHp);
+        for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
+            expect(mild[key]).toBe(Math.round((plain[key] - 5) / 2) + 5);
+        }
+        expect(mild).toMatchObject({ level: 80, types: plain.types, ability: plain.ability, statStages: plain.statStages });
+    });
+
+    it('keeps a strong species over a weak one, and one HP at one', () => {
+        expect(at('Tyranitar', 50, 0.6).atk).toBeGreaterThan(at('Magikarp', 50, 0.6).atk);
+        for (const factor of [0.5, 1.5]) expect(at('Shedinja', 50, factor)).toMatchObject({ hp: 1, maxHp: 1 });
+    });
+
+    it('a change of forme keeps the strength: the new forme is as mild as the old one was', () => {
+        const strength = { stats: 0.6, exp: 0.9 };
+        const base = createFoeStats('Darmanitan', 40, strength);
+        const zen = reformStats(base, 'Darmanitan', 'Darmanitan-Zen');
+        const fresh = createFoeStats('Darmanitan-Zen', 40, strength);
+        for (const key of ['maxHp', 'atk', 'def', 'spAtk', 'spDef', 'speed'] as const) expect(zen[key]).toBe(fresh[key]);
+        expect(zen.strength).toBe(strength);
+        expect(reformStats(zen, 'Darmanitan-Zen', 'Darmanitan')).toEqual(base);
     });
 });

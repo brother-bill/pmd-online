@@ -89,7 +89,7 @@ import {
     EnemyEntity,
     EnemySpawner,
     spawnArtDeadline,
-    createEntityStats,
+    createFoeStats,
     getBossMoveset,
     getDefaultMoveset,
 } from '../lib/turn-system';
@@ -146,6 +146,8 @@ import type { PartyVoteService } from '../../multiplayer/services/party-vote.ser
 import type { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import type { ProgressService } from '../../../core/services/progress/progress.service';
 import type { RegistryService } from '../../../core/services/registry/registry.service';
+import type { RegisterListService } from '../services/register-list/register-list.service';
+import type { ReceiptAsk, RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import type { SaveService } from '../../../core/services/save/save.service';
 import type { StoryDirectorService } from '../../story/services/story-director.service';
 import type { StoryStateService } from '../../story/services/story-state.service';
@@ -205,6 +207,7 @@ export interface BossFloorHost {
     readonly progress: ProgressService;
     readonly grants: ItemGrantService;
     readonly guildRegistry: RegistryService;
+    readonly registerList: Pick<RegisterListService, 'askLine'>;
     readonly dialogService: DialogService;
     readonly storySay: StorySayService;
     readonly storyState: StoryStateService;
@@ -294,8 +297,20 @@ export interface BossFloorHost {
     seedFloorSyncEnemies(): void;
     /** This floor's boss is joining, or its Pit trial paying: on the run and, durably, its parked row and the save; false takes it back. `member`: one shiny of a group boss. */
     noteBossTaken(taken: boolean, member?: BossGroupMember): Promise<void>;
+    /**
+     * With receipts on (doc 28 §3.1.16), this floor's boss or trial prize
+     * joins through the kept yes, its mark in the same write, and this
+     * answers true. False, having done nothing, everywhere else.
+     */
+    joinBossOnce(recruit: RecruitJoin, member?: BossGroupMember): Promise<boolean>;
+    /** The receipt this floor's boss gets if it joins, or undefined where the Guild Register files none. */
+    bossReceipt(boss: Pick<RecruitJoin, 'species' | 'shiny'>, member?: BossGroupMember): ReceiptAsk | undefined;
     /** Did this floor's boss (or, of a group boss, the member in `slot`) already join on this run, or its Pit trial already pay? */
     bossTaken(slot?: number): Promise<boolean>;
+    /** With no account, what that means for a Pokémon that joined, once per save (`RegisterListService.sayNoAccount`). */
+    sayNoAccount?(): Promise<void>;
+    /** In the log: can this Pit trial's prize be registered with the Guild? */
+    sayPrizeRegisters?(species: string): void;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
     /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
@@ -1564,7 +1579,7 @@ export class BossFloor {
         );
         if (!manager || !opts.alive()) return null;
 
-        const stats = createEntityStats(species, opts.level);
+        const stats = createFoeStats(species, opts.level, this.host.run.guardianStrength());
         stats.maxHp = scaledBossMaxHp(stats.maxHp, opts.hpScale);
         stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
 
@@ -3829,7 +3844,8 @@ export class BossFloor {
             species: def.boss.species,
             level: this.host.run.bossLevel(),
             shiny,
-            once: handOver => this.payBossOnce(handOver, member),
+            receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member),
+            once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),
         });
         if (answer !== 'joined') return answer;
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -3842,6 +3858,7 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+        await this.host.sayNoAccount?.();
         return 'joined';
     }
 
@@ -3854,8 +3871,13 @@ export class BossFloor {
      * on offer (owner 2026-12-23). A hand-over that fails gives the mark
      * back: nothing joined, so the resume may ask again. A group boss's
      * shinies (`member`) are each marked on their own.
+     *
+     * With receipts on, the mark goes down with the whole Pokémon beside it
+     * (`joinBossOnce`), so a page that closes between the two loses neither,
+     * and with what the Guild Register is asked for it (`bossReceiptAsk`).
      */
-    private async payBossOnce(handOver: () => Promise<unknown>, member?: BossGroupMember): Promise<void> {
+    private async payBossOnce(handOver: () => Promise<unknown>, recruit: RecruitJoin, member?: BossGroupMember): Promise<void> {
+        if (await this.host.joinBossOnce(recruit, member)) return;
         try {
             await this.host.noteBossTaken(true, member);
             await handOver();
@@ -3886,39 +3908,37 @@ export class BossFloor {
             const species = def.boss.species;
             const level = this.host.run.bossLevel();
             const moves = await getDefaultMoveset(species, level);
+            const prize = {
+                moves,
+                isBossRecruit: true,
+                shiny: true,
+                origin: 'boss' as const,
+                prizeSource: 'pit-trial' as const,
+                run: this.prizeRun(PIT_ID),
+            };
+            const recruit: RecruitJoin = { species, level, toStorage: true, ...prize };
             // Roster cap (doc 28 §4). A trial prize is earned the same way a
             // raid prize is, so it gets the same deal: with no room it waits
             // on the register instead of evaporating into a full roster.
             if (await this.host.saveService.canAddToRoster()) {
-                await this.payBossOnce(() => this.host.saveService.addToRoster(species, level, {
-                    moves,
-                    isBossRecruit: true,
-                    shiny: true,
-                    toStorage: true,
-                    origin: 'boss',
-                    prizeSource: 'pit-trial',
-                    run: this.prizeRun(PIT_ID),
-                }));
+                await this.payBossOnce(
+                    () => this.host.saveService.addToRoster(species, level, { ...prize, toStorage: true }),
+                    recruit,
+                );
                 this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
                     trial,
                     name: species,
                 });
             } else {
-                await this.payBossOnce(() => this.host.guildRegistry.holdPrize({
-                    species,
-                    level,
-                    moves,
-                    shiny: true,
-                    isBossRecruit: true,
-                    origin: 'boss',
-                    prizeSource: 'pit-trial',
-                    run: this.prizeRun(PIT_ID),
-                }));
+                await this.payBossOnce(() => this.host.guildRegistry.holdPrize({ species, level, ...prize }), recruit);
                 this.host.dungeonTurnStore.addMessage(
                     'story.register.cap.prize_held',
                     { species, cap: BALANCE.rosterCap },
                 );
             }
+            this.host.sayPrizeRegisters?.(species);
+            // Never while a party waits for this player on the next floor.
+            if (!this.host.session.isActive()) await this.host.sayNoAccount?.();
         }
         const director = new CutsceneDirector(this.host.stage);
         await director.flashWhite(2);

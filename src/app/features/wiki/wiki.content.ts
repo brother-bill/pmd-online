@@ -1,7 +1,7 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
@@ -46,6 +46,7 @@ import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
+import { mainSeriesExp } from '../../shared/lib/xp-engine/xp-engine';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -2045,12 +2046,15 @@ export const BOSS_TABLE: WikiTable = {
 
 // ─── Your team ───
 
+/** How many times a level 70 leader's experience a level 25 teammate gets for a level 70 foe, to a half (`BALANCE.expFormula`). */
+const LOW_LEVEL_SHARE = Math.round(2 * mainSeriesExp(1, 70, 25) / mainSeriesExp(1, 70, 70)) / 2;
+
 /** What one knockout gives (`xp-engine.ts`, `move-learn.ts`). */
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
-        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
+        { label: 'A knockout', detail: `The foe is worth more the stronger its species and the higher its level. It pays ${percent(BALANCE.regularOnlyExpScale)} of that when only regular attacks ever hurt it.` },
+        { label: 'The whole team', detail: 'Every member is paid in full, the partner too, each for its own level.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -2463,14 +2467,14 @@ export const SHINY_TABLE: WikiTable = {
 
 export const REGISTER_SECTION_ID = 'register';
 
-/** How a Pokémon comes to carry the seal (`RegistryService`, the recruit offer in `dungeon.scene.ts`, `pmd/registry`). */
+/** How a Pokémon comes to carry the seal (`RegistryService`, `RecruitRegisterPaneComponent`, `pmd/registry`). */
 export const REGISTER_STEPS = {
     caption: 'How a Pokémon comes to carry the guild seal',
     steps: [
         { label: 'Sign in', detail: 'Only a signed-in player’s Pokémon are filed.' },
         { label: 'A Pokémon joins you', detail: 'From the personality quiz, a raid win, an expedition, a staff gift, or a trip from brobot or Minecraft.' },
-        { label: 'Say yes to a recruit', detail: 'A wild Pokémon is filed only after you accept it. Turning one away asks the server nothing and uses up nothing.' },
-        { label: 'The server files it', detail: 'It writes the Pokémon into the Guild Register as it joins: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
+        { label: 'Most are filed as they join', detail: 'The server writes a starter, a partner, a raid prize, a gift or a traveler into the Guild Register by itself: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
+        { label: 'You choose the ones that join you', detail: 'After a run a list shows the wild Pokémon and bosses that joined you, and what you won on every 100th floor of the Pit. Tick the ones to register and press Register. Close it whenever you like: whoever you leave out waits at Chansey’s desk, on the To register tab.' },
         { label: 'The seal', detail: 'Its card and its row at Chansey’s desk say Registered from then on.' },
         { label: 'The register follows your save', detail: 'Each time your save reaches the server, its copy takes your Pokémon’s level, moves and held item, which is what a spar checks.' },
     ],
@@ -2627,8 +2631,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...pitRestockBullets(),
                 ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
+                `The shiny legendary on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit can be registered with the Guild, floor 100, 200, 300 and so on, with no last one. The ones on floor 50, 150 and so on can’t.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
-                'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
+                'The bulletin board has new jobs every day, in dungeons your team has reached. Player rescues go up when a team collapses.',
             ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
@@ -3097,9 +3102,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `From dungeon ${BALANCE.openingExpPace.fullThroughIndex + 1} on, a knockout is worth more to a Pokémon below the foe’s level and less to one above it, as in the main games. A foe at level 70 pays a level 25 teammate about ${LOW_LEVEL_SHARE} times what it pays a level 70 leader, so a new recruit catches up quickly beside a strong team.`,
+                'A team that wins about three fights a floor reaches each dungeon close to its recommended level. If yours is below it, fighting more on each floor closes the gap.',
                 `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons pay that full pace. It eases down to ${percent(BALANCE.mainQuestExpPace.scale)} of it by dungeon ${BALANCE.openingExpPace.mainQuestFromIndex}, stays there through dungeon ${BALANCE.mainQuestExpPace.fullThroughIndex}, and eases down again to ${percent(BALANCE.eosExpLadderScale)} by dungeon ${BALANCE.mainQuestExpPace.baseFromIndex}, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
+            difference: `Explorers of Sky pays the same for a foe whatever level you are, and gives each species a level curve of its own. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons here pay as it does: a knockout moves a Pokémon as far through its level as there. After them the main games’ formula takes over, on Explorers of Sky’s base experience for each species. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
@@ -3317,7 +3324,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
-                'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
+                `A new board comes every day at 2 AM US Eastern, online or not. It shows up to ${DAILY_JOBS_MAX} jobs, all in dungeons your team has reached.`,
+                'When you reach a new dungeon, its jobs are added the same day while the board has room. The jobs already on it stay.',
+                'A dungeon’s jobs are the same for every player that day, so you and a friend can take the same one.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
@@ -3849,7 +3858,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: REGISTER_SECTION_ID, title: 'The Guild Register',
         summary: 'Chansey’s register of the Pokémon the server has seen join you. Registered ones carry the guild seal, and only they spar other players or travel to Minecraft.',
         inShort: [
-            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are some recruits, and Pokémon that travel here.',
+            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are Pokémon that travel here, and the wild Pokémon, bosses and Pit prizes you choose after a run or at Chansey’s desk.',
             'A registered Pokémon plays like any other. The seal is for spars with other players and for Minecraft travel.',
         ],
         sources: [
@@ -3858,6 +3867,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/scenes/dungeon.scene.ts',
             'src/app/core/services/grant/gift.service.ts',
             'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts',
+            'src/app/features/dungeon/ui/dialog/recruit-register-dialog/recruit-register-pane.component.ts',
             'src/app/core/services/transfer/minecraft-transfer.service.ts',
             'src/app/features/multiplayer/services/dojo-session.service.ts',
         ],
@@ -3868,21 +3878,24 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In the dojo only your leader’s seal is checked. If your leader has leveled up, learned a move or evolved since your save last reached the server, Chansey asks to see it again: let your save sync, then spar.',
             ], table: SEAL_TABLE },
             { title: 'How a Pokémon gets registered', paragraphs: [
-                'Five kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit the server did not file.',
+                `Seven kinds of Pokémon are registered. Everything else stays unregistered: a Pokémon from any other floor of the Pit, a catch at Whiscash Pond, and any recruit you did not register in time. The wild Pokémon, bosses and Pit prizes you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day.`,
             ], bullets: [
                 'Your starter and your partner from the personality quiz.',
                 'A legendary you win in the weekly raid.',
-                'Some wild recruits on an expedition: the server files a recruit as it joins, a few each run and each day. A Pokémon you met as a shiny is never filed this way.',
+                'The wild recruits of your expeditions that you choose. A shiny one too, if the game reached the Guild when the run began. In a party, that is the host’s game.',
+                `The bosses that join you and that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day. A shiny boss does not count toward those, and needs the Guild at the start of the run as any shiny does.`,
+                `The shiny you win on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit, if you choose it: floor 100, 200, 300 and so on, with no last one. The run needs the Guild at its start.`,
                 'A Pokémon the game’s staff gives you, once you accept it from the mailbox in the square.',
                 'A Pokémon that travels here from brobot, the Twitch bot, or from the Minecraft server.',
             ] },
             { title: 'How to register, step by step', paragraphs: [
-                'There is no form and no fee. A Pokémon is registered as it joins you, or it stays unregistered. These are the steps, and only the first and the third are yours.',
+                `There is no form and no fee. A Pokémon that joined you can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days, on the list after a run or at Chansey’s desk. The list shows the last day of each.`,
             ], diagram: REGISTER_STEPS },
             { title: 'Accounts and being offline', paragraphs: [
                 'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered. Sign in later and your starter and partner are filed then; a recruit that joined a guest stays unregistered.',
                 'Offline, your starter, your partner or a raid prize joins your team at once, and its registration waits until you are back.',
-                `A wild recruit is asked for as it joins, so one that joins while you are offline stays unregistered. One the server already said yes to waits up to ${Math.round(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000)} hours for its filing. If that runs out, the Pokémon stays on your team without a seal.`,
+                'A wild recruit that joins while you are offline can be registered too: it is on the list once you are back online. A run that began without a connection says so, and a shiny from it cannot be registered.',
+                'The list shows the Pokémon of the save you are playing. One that joined on another device stays on Chansey’s list, and can be registered there once that save has it.',
             ] },
             { title: 'Evolving, setting free and the roster cap', bullets: [
                 'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',

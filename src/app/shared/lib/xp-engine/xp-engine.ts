@@ -1,32 +1,36 @@
 /**
  * XP engine (design doc 03 §5, doc 01 "EXP"). Pure functions, no Phaser.
  *
- * A defeated Pokémon pays Explorers of Sky's EXP (owner 2026-12-06: "the
- * EXP each foe yields (EoS's base EXP)"), measured in EoS's units and then
- * converted onto this game's level curve:
+ * A defeated Pokémon pays one of two awards (`xpYield`):
  *
- * - **What a kill is worth** is EoS's `GetExp` (pret/pmd-sky
- *   `main_0205283C.c`): `base + floor(base * (level - 1) / 10)`, with `base`
- *   the species' EoS base EXP (`EOS_BASE_EXP`). A species EoS never had
- *   takes `DERIVED_BASE_EXP`, a forme EoS lacks its base species' row.
- *   Nothing about the receiver enters it: EoS has no level scaling.
- * - **Who is paid** is every team member, each the whole award (EoS's
+ * - **The main games' formula** (owner 2026-12-26, `BALANCE.expFormula`,
+ *   `mainSeriesExp`): the species' base EXP and the foe's level, scaled by
+ *   how the foe's level compares with the receiver's own. A receiver above
+ *   the foe earns less and one below it more, so a team drifts back toward
+ *   the level of what it fights. Every dungeon past the opening pays it, and
+ *   so do its jobs and rescues, the raid, a seeded run and a story descent.
+ * - **A share of Explorers of Sky's award** (owner 2026-12-06), where a run
+ *   has one of its own: the opening (`BALANCE.openingExpPace`), the tutorial
+ *   (`BALANCE.eosExpLadderScale`) and the Pit of 104 Trials
+ *   (`BALANCE.pitExp`, with a catch-up on top, `experienceCatchUp`).
+ *
+ * What both share:
+ *
+ * - **The base EXP** is the species' EoS one (`EOS_BASE_EXP`). A species EoS
+ *   never had takes `DERIVED_BASE_EXP`, a forme EoS lacks its base species'
+ *   row.
+ * - **Who is paid** is every team member, each its own whole award (EoS's
  *   defeat handler calls `AddExpSpecial` for the attacker and then for every
- *   other team slot with the same amount, `overlay_29_02308FBC.c`).
- * - **The curve stays level³** (`pmdXpForLevel`, shared with brobot, and
- *   every save's XP total is on it). EoS's curve is cheaper up to Lv 8 and
- *   about 4.5× steeper from Lv 15 (`EOS_EXP_CURVE`), so EoS's EXP is never
- *   added raw: `eosExpToGame` moves the receiver as far through its level as
- *   EoS's award moves a Pokémon through the same level of EoS's curve. Kills
- *   per level follow EoS's at every level; only the number in the log differs.
- * - **One departure**: the award is scaled to this game's dungeon ladder,
- *   which climbs half as fast as EoS's story. The share is the dungeon's
- *   (`dungeonExpLadderScale`): EoS's pace in the opening
- *   (`BALANCE.openingExpPace`), 0.8 through the main quest
- *   (`BALANCE.mainQuestExpPace`), and `BALANCE.eosExpLadderScale` in the
- *   last dungeons and outside a dungeon run. The Pit of 104
- *   Trials pays EoS's whole award and a catch-up on top for a receiver
- *   below the foe's level (`BALANCE.pitExp`, `experienceCatchUp`).
+ *   other team slot, `overlay_29_02308FBC.c`).
+ * - **The curve is level³** (`pmdXpForLevel`, shared with brobot, and every
+ *   save's XP total is on it).
+ *
+ * EoS's award is its `GetExp` (pret/pmd-sky `main_0205283C.c`),
+ * `base + floor(base * (level - 1) / 10)`, on a curve that is cheaper than
+ * ours up to Lv 8 and about 4.5× steeper from Lv 15 (`EOS_EXP_CURVE`). So it
+ * is never added raw: `eosExpToGame` moves the receiver as far through its
+ * level as EoS's award moves a Pokémon through the same level of EoS's curve.
+ * The main games' formula is in this game's units already.
  */
 
 import { pmdXpForLevel } from '@singularity/pmd-contracts';
@@ -107,21 +111,39 @@ export function eosExpToGame(receiverXp: number, eosExp: number): number {
 }
 
 /**
- * The XP one team member receives for a defeat: EoS's award for the species
- * at `enemyLevel`, scaled to this game's dungeon ladder (`ladderScale`, the
- * one departure, and why: `BALANCE.eosExpLadderScale`), converted for a
- * receiver holding `receiverXp` (its REAL total — a first-clear-capped
- * body's banked one, doc 02 §3.1). A run passes its dungeon's share
- * (`dungeonExpLadderScale`); anywhere else pays the base share.
+ * The main games' award (`BALANCE.expFormula`) for a foe of this base EXP at
+ * `foeLevel`, to a receiver at `ownLevel`, before rounding:
+ * `scale * base * foeLevel / 7 * ((2 * foeLevel + 10) / (foeLevel + ownLevel + 10)) ^ levelExponent`.
+ * The last factor is 1 between equals, under 1 for a receiver above the foe
+ * and over 1 for one below it.
+ */
+export function mainSeriesExp(baseExp: number, foeLevel: number, ownLevel: number): number {
+    const { scale, levelExponent } = BALANCE.expFormula;
+    const gap = (2 * foeLevel + 10) / (foeLevel + ownLevel + 10);
+    return ((scale * baseExp * foeLevel) / 7) * gap ** levelExponent;
+}
+
+/**
+ * The XP one team member receives for a defeat, at least 1, for a receiver
+ * holding `receiverXp` (its REAL total: a first-clear-capped body's banked
+ * one, doc 02 §3.1).
+ *
+ * - No `eosShare`: the main games' formula, at the level that total gives.
+ * - With one: that share of EoS's award, converted onto this game's curve.
+ *   A run says which it pays (`DungeonRunService.expLadderScale`).
  */
 export function xpYield(
     speciesName: string,
     enemyLevel: number,
     receiverXp: number,
-    ladderScale: number = BALANCE.eosExpLadderScale,
+    eosShare?: number,
 ): number {
-    // At least 1, as EoS's defeat handler raises a 0 award (Shaymin's base is 0).
-    return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * ladderScale));
+    // At least 1 either way, as EoS's defeat handler raises a 0 award (Shaymin's base is 0).
+    const base = baseExpOf(speciesName);
+    if (eosShare === undefined) {
+        return Math.max(1, Math.round(mainSeriesExp(base, enemyLevel, levelForXp(receiverXp))));
+    }
+    return Math.max(1, eosExpToGame(receiverXp, eosKillExp(base, enemyLevel) * eosShare));
 }
 
 /** A catch-up on a kill's award for a receiver below the foe's level (`BALANCE.pitExp.catchUp`). */

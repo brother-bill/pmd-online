@@ -1522,6 +1522,81 @@ pmd-online doc 87 §10.2 (#7234), approved by the owner 2026-12-20 (Q-W1). One n
 FLEET_TICKET_END
 ```
 
+### §10.10 The client as built (fleet job 11691, 2026-12-24)
+
+- **The gate.** Set Out Exploring reads `GET /pmd/seeded/weekly-reward` as it
+  opens (`SeededAttemptsService.readWeeklyReward`), after sending any end the
+  save still owes, so an attempt that ended offline is settled in the answer.
+  The weekly's row and panel say where the reward stands
+  (`SeededRewardStand`, `seeded-gate.ts`): ready, in play, "Practice only"
+  with the seal it reached, or, for a guest, to sign in for it. An api-time
+  without the route answers 404, and the gate then says nothing of a reward.
+- **Enter asks.** While the reward is unspent, Enter on the weekly opens a
+  small question with two buttons, Rewarded attempt and Practice
+  (`SeededChoiceDialogComponent`), and the rewarded one confirms, its focus
+  on Not yet. It is not `DialogService.confirm`, whose No is an answer: here
+  both answers start a run, so the X, Escape and B are the way to start
+  neither. An attempt in play is resumed without a question. When the read
+  got no answer, Enter says so and offers Try again or Practice.
+- **The open is never lost.** The rewarded open's `Idempotency-Key` is kept
+  on the device, for one account and one game week, from before it is sent
+  until the attempt is in the save (`seeded-reward-open.ts`). An open whose
+  answer was lost, or a tab closed before the save was written, is asked for
+  again under the same key and gets the same attempt back, and until then the
+  gate still offers it. A 422 on that key (an update changed the generator in
+  between) reads as spent.
+- **No silent fallback** (§10.3). A rewarded ask that gets no answer, or a
+  ticket the server did not mark `rewarded`, starts nothing: the square
+  offers Try again or Practice offline. Practice offline plays the week's
+  released seed when the gate has read it, unrecorded, and waits on no
+  server. A spent reward offers Practice.
+- **The run.** An accepted checkpoint that reaches a new seal logs it, with
+  the running total now waiting at the Post. A checkpoint that was lost costs
+  nothing: the next accepted floor names the seal. A reload does not repeat
+  the seals above its floor.
+- **The result screen** shows the grant line by line, or, on a practice
+  attempt, what the table pays at that depth. With no grant in yet (the end
+  is owed or was refused, or the Post could not take the credit) it gives no
+  figure and says the server pays by the deepest floor it recorded.
+- **The boards.** A Seal column, in words with an icon, on the friends board
+  and the public weekly board. It is there only when the server sent seals,
+  so the daily has none.
+- **The badges** are four rows of `PLAYER_BADGE_VIEWS`.
+
+### §10.11 The Egg's walk as built (fleet job 11884, 2026-12-25)
+
+- **Which bag.** `EggWalkHost.carrying()` answers with a bag, not a yes:
+  `eggWalkBag` (`features/dungeon/lib/egg-walk/egg-walk.ts`) says `'run'`
+  for a run that took its bag along and holds an Egg in it, `'town'` for the
+  daily's attempt and for a weekly attempt whose ticket was `rewarded`, and
+  null for a practice weekly.
+- **The daily asks nothing more.** A guest's attempt and one opened offline
+  walk the Egg too: neither the account nor the recording is read.
+- **The town bag is looked in once**, at the run's first step
+  (`CarriedEgg.walking('town')`). An Egg in the Eggs tab, or in the bag of
+  a run parked elsewhere, is not in the town bag and gains nothing.
+- **The rest is doc 91 §2.2's:** the 250 cap, the write at each floor change
+  and at the end, and the one "Your Egg moved!" line. A faint takes nothing,
+  because the Egg never left town.
+
+### §10.12 The Trial Laurel as built (fleet job 11885, 2026-12-25)
+
+- **The hat** is the `trial-laurel` row of `ACCESSORIES`: a low wreath of
+  gold leaves, open at the top, with a blue stone at the brow, posed like the top hat. The
+  Champion's Laurel of doc 64 §17 is green with gold berries, so the two are
+  told apart. Its source is `docs/art/wardrobe-src/Wear_Trial_Laurel.None.png`,
+  drawn by hand in the wardrobe's style.
+- **The card owns it.** `cardBadgeFor` names the badge behind a piece
+  (`trial-master`), and `WardrobeOwnershipService` adds the card's pieces to
+  the save's owned set as it is read. The save's record drops the id and a
+  grant of it writes nothing, so no save can claim it.
+- **Offline** goes by the badge ids of the last card this device read for this
+  account (`card-badges-hint.ts`, localStorage, not in the save). Signed out,
+  the hat is locked.
+- **After a clear** the wardrobe and Edit look ask for the card as they open,
+  for `BALANCE.wardrobeCardWaitMs` at most, so the hat is there without a
+  reload. The card read is cached for `MARKET.readCacheMs` (15 s).
+
 ## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
 
 _Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
@@ -1648,7 +1723,7 @@ Some lines come from the preset rather than the tables. `after-dark`'s
 leader is Gastly, a Ghost, so that week's leader can step into walls and
 reach the 41 buried rare items an attempt (`traversalOf(stats).walls`).
 Whatever comes out is still bounded by the bag: the rank tier's
-`bagSlots`, 16 to 56 (`rank.config.ts`), which the scene applies to a
+`bagSlots`, 28 to 56 (`rank.config.ts`), which the scene applies to a
 seeded run too (`setBagCap`).
 
 #### §11.2.3 How many attempts a week
@@ -1809,6 +1884,8 @@ What that settles, from §11.3's row for (d):
   after the owner approved §10.8; the board assigns the ids): the rewarded
   Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,
   weekly-reward-client, weekly-reward-egg and weekly-reward-laurel (§10.9).
+  The contracts are merged, and the client (§10.10), the Egg's walk (§10.11)
+  and the Laurel (§10.12) are built.
 - none (part of the proposed weekly-reward-api ticket, §10.9): the pace rule
   (`paceMsPerFloor`, 15 s a floor) is still the acquisition run's guess. Once
   seals pay, it is the only bound on a forged depth (§10.4), so it should be
