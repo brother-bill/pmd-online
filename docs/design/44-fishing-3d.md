@@ -1045,6 +1045,21 @@ the far bank stays fogged low-poly (D2's (a) half).
   piece would block; the hand-placed ones are held to it by
   `lake-layout.spec.ts`. Every camera stop swings right (+x), so the
   fisher's things sit on the jetty's left.
+- **The shared pier's arms** (doc 108 §3) are two more `lake_jetty` pieces,
+  turned sideways off the deck's end (`lakeArms`), up while
+  `PierService.armsUp()`. The lily pads and the mooring post then stand at
+  their `withArms` places, and the arms shade the water as the deck does
+  (`uArmsRect`). With no arms the lake is as this section lays it out.
+- **The other anglers** (doc 108 §4, §8) are `LakesideAnglers`: one
+  billboard each, in the coat, form and look the town draws, and at most
+  five draws for everybody's tackle together: the rods, the lines, the
+  bobbers, the "!" and the splashes (`LakesidePierTackle`). Their pictures load after the leader's and
+  the lake's, nearest first, `FISHING_3D.pier.loadsAtOnce` at a time, and a
+  picture nobody uses any more is freed at once (`LakeSheetPool`). While the
+  arms are up, the leader is drawn over an arm's post or a neighbor that
+  stands between them and the lens (`keepLeaderInSight`).
+  `__pmdTestApi.lakeside.stageAnglers(n)` stands made-up ones for a frame
+  bench or a capture.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees
@@ -1054,7 +1069,7 @@ the far bank stays fogged low-poly (D2's (a) half).
   they stand for (`lakeModelLook`), with three's color management switch
   untouched. Models render smooth, as everywhere (`smoothModel`).
 - **Chunk.** GLTF, Draco and KTX2 stay the library's dynamic imports, so
-  the lake's chunk holds no loader: 125.6 KB gzip with the library, under
+  the lake's chunk holds no loader: 138 KB gzip with the library, under
   the 150 KB line (`lakeside-chunk.spec.ts`, which counts a dynamic import
   as the chunk of its own it is).
 

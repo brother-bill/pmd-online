@@ -125,13 +125,12 @@ waiting; the quick mute when the game is muted), then the chat panel.
 row, the result card's buttons, Cast, then the chat panel. The chat comes
 after Cast so that Shift+Tab from Cast still reaches Keep and Let it go.
 
-**The chat panel**, in both: the head (move handle, the fold arrow,
-the resize handle; the channel switch when there is a choice, a stop only
-while composing, #7270), the log (ONE
+**The chat panel**, in all three: the head (the channel button when there is a
+choice, the move handle, the fold arrow, the resize handle), the log (ONE
 stop, a scrollable `role="log"`: while composing, Up and Down walk its rows'
 mute toggles and Reports, Home and End go to the oldest and the newest),
 Quick Chat, the field (its focus opens the composer, as a click does), the
-on-screen keyboard, Send and, while composing, the help button.
+on-screen keyboard and Send.
 
 **The game keeps its keys.** Focus on the canvas or the page is the game's:
 the walker's arrows, Escape for the menu, the HUD's direct keys. Keyboard

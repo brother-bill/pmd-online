@@ -1,5 +1,5 @@
+import type { GuildHome } from '@singularity/pmd-contracts';
 import { guildWeekNumber, homeOfTheWeek } from './guild-homes';
-import type { GuildHome } from './guild-homes.route';
 
 /** Whose home is the Guild's home of the week (doc 102 §4 idea 6). */
 

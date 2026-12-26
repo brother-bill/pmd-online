@@ -1,3 +1,4 @@
+import type { GuildEmblem } from '@singularity/pmd-contracts';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { partyTagMark } from '../config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
@@ -49,10 +50,24 @@ export function visibleTownPeers(
         );
 }
 
-/** A ghost's floating label: its words and its canvas colour. */
+/** A ghost's floating label: its words, its canvas colour, and its Guild's emblem before them. */
 export interface GhostLabelView {
     text: string;
     colour: string;
+    emblem?: GuildEmblem;
+}
+
+/** The Guild a peer wears by their name (doc 102 §4 idea 5, `GuildMarkService.of`). */
+export interface GhostGuild {
+    readonly tag: string;
+    readonly emblem: GuildEmblem;
+    /** "Guildmate" in the player's language, for one in their own Guild; else ''. */
+    readonly note: string;
+}
+
+/** The words a Guild adds to a label: its tag after the name, and the note at the end. */
+export function ghostGuildWords(guild: GhostGuild | null): { tag: string; note: string } {
+    return { tag: guild ? ` [${guild.tag}]` : '', note: guild?.note ? ` · ${guild.note}` : '' };
 }
 
 /**
@@ -87,12 +102,18 @@ export function townPeerLabelMark(
     return { prefix: `${theirs.glyph} `, suffix: '', colour: theirs.colour };
 }
 
-/** A district / Stadium ghost's label: the name, marked (`townPeerLabelMark`). */
+/** A district / Stadium ghost's label: the name, marked (`townPeerLabelMark`), and their Guild. */
 export function townGhostLabel(
     session: TownPeerSource,
     peer: PeerPresence,
     yourParty: string,
+    guild: GhostGuild | null = null,
 ): GhostLabelView {
     const mark = townPeerLabelMark(session, peer, yourParty);
-    return { text: `${mark.prefix}${peer.name}${mark.suffix}`, colour: mark.colour };
+    const { tag, note } = ghostGuildWords(guild);
+    return {
+        text: `${mark.prefix}${peer.name}${tag}${mark.suffix}${note}`,
+        colour: mark.colour,
+        ...(guild ? { emblem: guild.emblem } : {}),
+    };
 }

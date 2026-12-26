@@ -34,10 +34,10 @@ function setup() {
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 describe('OwnLookService', () => {
-    it('reads what the player owns from the save', async () => {
+    it('reads what the player owns from the save, and asks for the player card first', async () => {
         const h = setup();
         expect(await h.looks.owned()).toEqual(new Set(['top-hat']));
-        expect(h.load).toHaveBeenCalledOnce();
+        expect(h.load).toHaveBeenCalledExactlyOnceWith({ askCard: true });
     });
 
     it('saves through the cosmetics service and marks the cloud save dirty', async () => {

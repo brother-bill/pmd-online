@@ -22,6 +22,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { AccessoryFit, PlayerCard, PlayerReportReason } from '@singularity/pmd-contracts';
+import { GUILD_ROLL_DIALOG } from '../../../../core/dialogs/guild-roll.dialog';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -58,6 +59,8 @@ import {
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
 import type { AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
+import { GuildMarkService } from '../../services/guild-roll/guild-mark.service';
+import { GUILD_OUTCOME_KEYS } from '../../services/guild-roll/guild-roll.model';
 import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
 import { GuildEmblemComponent } from '../guild-emblem/guild-emblem.component';
 import { emblemLabel, guildLabel } from '../guild-emblem/guild-emblem-text';
@@ -229,6 +232,14 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * server has said their home is open to this player. They are not on the
  * map, so nothing that acts on a peer is offered.
  *
+ * ## Their Guild (doc 102 §4 idea 5)
+ *
+ * A peer's card names the Guild the server says they wear, on a button that
+ * opens that Guild's own card on the Guild Roll, and says "Guildmate" when it
+ * is this player's too. The player's own card has the switch that hides it
+ * from everybody else (`GuildMarkService`). Both are there only while the
+ * server sends them.
+ *
  * ## Focus and closing
  *
  * Escape inside it (the popover's own), pad B while it holds focus, or its
@@ -329,10 +340,20 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     @if (guild(); as guild) {
                     <!-- Their player Guild (doc 87 §6): its emblem, named in
                          words for a screen reader, then its name and tag. -->
+                    @if (guild.opens) {
+                    <!-- Another player's: their Guild's own card, where one asks to join. -->
+                    <button type="button" libGameBtn variant="secondary" class="guild guild-open pmd-hud-btn"
+                        aria-haspopup="dialog" (click)="openGuild(guild.id)">
+                        <app-guild-emblem class="guild-emblem" [emblem]="guild.emblem" />
+                        <span class="guild-name">{{ t('story.player-card.guild', { guild: guild.label }) }}</span>
+                    </button>
+                    } @else {
                     <p class="guild">
                         <app-guild-emblem class="guild-emblem" [emblem]="guild.emblem" [label]="guild.emblemLabel" />
                         <span class="guild-name">{{ t('story.player-card.guild', { guild: guild.label }) }}</span>
                     </p>
+                    }
+                    @if (guild.guildmate) {<p class="guildmate">{{ t('story.player-card.guildmate') }}</p>}
                     }
                     @if (rank() || level() !== null) {
                     <p class="rank">
@@ -500,6 +521,15 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     {{ t('story.player-card.close') }}
                 </button>
             </div>
+            @if (markShown() !== null && !editing()) {
+            <!-- After the actions, as the badges are: an opening's focus is Edit look's. -->
+            <label libGameChoice class="mark-switch">
+                <input type="checkbox" libGameCheckbox [checked]="markShown()" [attr.aria-disabled]="savingMark() ? 'true' : null"
+                    (click)="holdMark($event)"
+                    (change)="showMark($event)" />
+                <span>{{ t('story.player-card.guild-mark') }}</span>
+            </label>
+            }
             <!-- Last, after the actions: see the class doc (focus on open). -->
             <app-player-badges class="badges" [badges]="badges()" />
             <p class="notice" role="status">{{ notice() }}</p>
@@ -708,6 +738,38 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 
             .guild-name {
                 overflow-wrap: anywhere;
+            }
+
+            .guild-open {
+                max-width: 100%;
+                padding: 0.25em 0.5em;
+                font-size: 1em;
+                line-height: 1.2;
+                text-align: left;
+                white-space: normal;
+            }
+
+            .guildmate {
+                margin: 0 0 0.25em;
+                color: var(--pmd-ok);
+            }
+
+            /* The same tap floors as a look piece (WCAG 2.5.8). */
+            .mark-switch {
+                --lib-game-choice-min-height: 24px;
+                margin-top: 0.6em;
+                gap: 0.4em;
+                line-height: 1.2;
+            }
+
+            .player-card.sheet .mark-switch {
+                --lib-game-choice-min-height: 44px;
+            }
+
+            @media (pointer: coarse) {
+                .mark-switch {
+                    --lib-game-choice-min-height: 44px;
+                }
             }
 
             .rank {
@@ -942,6 +1004,7 @@ export class PlayerCardComponent {
     private readonly looks = inject(OwnLookService);
     private readonly guildmateHomes = inject(GuildmateHomeService);
     private readonly guilds = inject(GuildRollService);
+    private readonly guildMarks = inject(GuildMarkService);
     private readonly reports = inject(PlayerReportService);
     private readonly chat = inject(ChatService);
     private readonly invites = inject(PartyInviteService);
@@ -1016,10 +1079,22 @@ export class PlayerCardComponent {
     /** Their Guild's emblem and name in words (`playerCardGuild`), or null when the card cannot say. */
     protected readonly guild = computed(() => {
         const target = this.cardService.target();
-        const guild = target ? playerCardGuild(target, this.guilds.myGuild()) : null;
-        if (!guild) return null;
-        return { emblem: guild.emblem, label: guildLabel(this.trans, guild), emblemLabel: emblemLabel(this.trans, guild.emblem) };
+        const guild = target ? playerCardGuild(target, this.guilds.myGuild(), this.card()?.card.guild ?? null) : null;
+        if (!target || !guild) return null;
+        const peer = !target.own && !target.guildmate;
+        return {
+            id: guild.id,
+            emblem: guild.emblem,
+            label: guildLabel(this.trans, guild),
+            emblemLabel: emblemLabel(this.trans, guild.emblem),
+            opens: peer,
+            guildmate: peer && this.guildMarks.isMine(guild.id),
+        };
     });
+
+    /** On my own card: whether others see my Guild; null while the server does not say, and then there is no switch. */
+    protected readonly markShown = computed(() => (this.cardService.target()?.own ? this.guildMarks.shown() : null));
+    protected readonly savingMark = signal(false);
 
     protected readonly rank = computed(() => {
         const target = this.cardService.target();
@@ -1283,6 +1358,30 @@ export class PlayerCardComponent {
         if (!this.chat.isMuted(name)) this.chat.toggleMute(name);
         void this.announcer.announce(this.t('story.player-card.muted', { name }), 'polite');
         this.close();
+    }
+
+    /** Their Guild's card on the Guild Roll, in this card's place. */
+    protected openGuild(guildId: number): void {
+        this.close();
+        this.dialogs.openDialog(GUILD_ROLL_DIALOG, { data: { guildId } });
+    }
+
+    /** One save at a time: the box keeps focus and does not move while one is out. */
+    protected holdMark(event: Event): void {
+        if (this.savingMark()) event.preventDefault();
+    }
+
+    /** Show or hide my own mark. The box says what the server has: a save that fails puts it back, and says why. */
+    protected showMark(event: Event): void {
+        const box = event.target as HTMLInputElement;
+        const opening = this.cardService.opening();
+        this.notice.set('');
+        this.savingMark.set(true);
+        void this.guildMarks.show(box.checked).then(outcome => {
+            this.savingMark.set(false);
+            box.checked = this.markShown() ?? false;
+            if (outcome !== 'ok' && this.cardService.opening() === opening) this.notice.set(this.t(GUILD_OUTCOME_KEYS[outcome]));
+        });
     }
 
     /** Visit this guildmate: the card goes, and the player walks home and on to theirs. */

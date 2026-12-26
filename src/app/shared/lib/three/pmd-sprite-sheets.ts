@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
-import { drawnVariantId } from '../sprites/sprite-variant';
+import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
 /**
@@ -134,11 +134,12 @@ export class PmdSpriteSheets {
 
     /**
      * The sheet for `dexId` with the animations `set` names (a role set —
-     * never a full variant). `shiny` takes the shiny coat when the species
-     * has one, the normal coat otherwise (the pit rule). `form` is the
-     * SpriteCollab form a Pokémon arrived as (`SpriteVariant.form`), drawn
-     * when the manifest has it (`pickSpriteVariant`). `spots` is a Spinda's
-     * seed (`SpriteVariant.spots`, doc 94 §7): its own pattern is painted
+     * never a full variant), in the coat, form and look `coat` asks for
+     * (`drawnVariantId`, the picker every reader of a manifest shares): the
+     * nearest art there is when the species lacks one. A look drawn with
+     * only some of the animations takes each one it lacks from the coat it
+     * would wear without the look, as the 2D manager does. `spots` is a
+     * Spinda's seed (`SpriteVariant.spots`, doc 94 §7): its own pattern is painted
      * over the stock spots on every sheet, in the drawn coat's ramps, and
      * the painted pixels are what is uploaded. Each seed is its own cache
      * entry; any other species (anything but 0327, the one the painter's
@@ -146,18 +147,14 @@ export class PmdSpriteSheets {
      * manifest, or the set's FIRST role (the one the view stands in), cannot
      * be loaded; a later role that fails is left out and logged.
      */
-    load(
-        dexId: string,
-        set: readonly string[],
-        opts: { shiny?: boolean; form?: string; spots?: number } = {},
-    ): Promise<PmdSpriteSheet> {
+    load(dexId: string, set: readonly string[], coat: SpriteVariant = {}): Promise<PmdSpriteSheet> {
         if (this.disposed) return Promise.reject(new Error('PmdSpriteSheets: disposed'));
         const id = dexId.padStart(4, '0');
-        const spots = id === '0327' ? opts.spots : 0;
-        const key = `${id}|${opts.shiny ? 's' : 'n'}${opts.form ? `|f${opts.form}` : ''}${spots ? `|p${spots}` : ''}|${set.join(',')}`;
+        const want = id === '0327' ? coat : { ...coat, spots: 0 };
+        const key = `${id}${spriteVariantKey(want)}|${set.join(',')}`;
         let pending = this.cache.get(key);
         if (!pending) {
-            pending = this.fetchSheet(id, set, !!opts.shiny, opts.form, spots);
+            pending = this.fetchSheet(id, set, want);
             this.cache.set(key, pending);
             // A failed load is not cached: the next ask tries again.
             pending.catch(() => this.cache.delete(key));
@@ -174,25 +171,21 @@ export class PmdSpriteSheets {
         this.cache.clear();
     }
 
-    private async fetchSheet(
-        id: string,
-        set: readonly string[],
-        shiny: boolean,
-        form: string | undefined,
-        spots: number | undefined,
-    ): Promise<PmdSpriteSheet> {
+    private async fetchSheet(id: string, set: readonly string[], want: SpriteVariant): Promise<PmdSpriteSheet> {
         const base = `sprites/${id}/`;
         const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
-        const variantId = drawnVariantId(manifest, { shiny, ...(form ? { form } : {}) });
+        const variantId = drawnVariantId(manifest, want);
         const variant = variantId ? manifest.variants[variantId] : undefined;
         if (!variant || !variantId) throw new Error(`sprite manifest for ${id} has no variants`);
-        const dir = `${base}${variant.metadata?.path ?? variantId}/`;
-        const paint = spots ? { seed: spots, variant: variant.metadata?.name ?? variantId } : undefined;
+        const dirOf = (path: string) => `${base}${manifest.variants[path].metadata?.path ?? path}/`;
+        const paint = want.spots ? { seed: want.spots, variant: variant.metadata?.name ?? variantId } : undefined;
 
-        const roles = resolveAnimationSet(variant.animations, set);
+        const usualId = (want.look && drawnVariantId(manifest, { ...want, look: undefined })) || variantId;
+        const available = { ...manifest.variants[usualId].animations, ...variant.animations };
+        const roles = resolveAnimationSet(available, set);
         const byName = new Map<string, Promise<PmdAnimationSheet>>();
         for (const name of new Set(roles.values())) {
-            const pending = this.fetchAnimation(dir, name, variant.animations[name], paint);
+            const pending = this.fetchAnimation(dirOf(variant.animations[name] ? variantId : usualId), name, available[name], paint);
             // Awaited below in role order; until then a rejection is not unhandled.
             pending.catch(() => undefined);
             byName.set(name, pending);

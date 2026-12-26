@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
+    REGISTRATION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -27,7 +27,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitOrderBullets, pitShinyLevelWords,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -2023,6 +2023,21 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(inTopic).toEqual(rule.enabled ? lines : []);
     });
 
+    it('tells of the order of the day and a shiny’s level in it only while it is switched on (doc 106 §7)', () => {
+        const { enabled } = BALANCE.pitOrder;
+        expect(pitOrderBullets(false)).toEqual([]);
+        const [order, ...more] = pitOrderBullets(true);
+        expect(more).toEqual([]);
+        expect(order).toMatch(/^Every day the Pit has a new order of dungeons, the same for everybody\. .* keeps the order of the day it began on\./);
+        expect(pitTopic().bullets?.includes(order)).toBe(enabled);
+
+        expect(pitShinyLevelWords(false)).toBe('at the level of the dungeon that floor copies');
+        expect(pitShinyLevelWords(true)).toBe('at a low level that goes up as you go deeper');
+        const wiki = JSON.stringify(WIKI_SECTIONS);
+        expect(wiki.split(pitShinyLevelWords(enabled))).toHaveLength(3);
+        expect(wiki).not.toContain(pitShinyLevelWords(!enabled));
+    });
+
     it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
         const song = pitTopic().bullets?.filter(line => line.includes('sing Perish Song as it goes down')) ?? [];
         expect(song).toHaveLength(1);
@@ -2068,16 +2083,16 @@ describe('rescues spelled out (#6139 audit)', () => {
 describe('the Guild Register, step by step (#6139 audit)', () => {
     const register = (): WikiSection => section(REGISTER_SECTION_ID);
 
-    it('adds the steps as a diagram after the five ways in', () => {
+    it('adds the steps as a diagram after the seven ways in', () => {
         const titles = register().topics.map(t => t.title);
         expect(titles.indexOf('How to register, step by step')).toBe(titles.indexOf('How a Pokémon gets registered') + 1);
         const steps = register().topics.find(t => t.title === 'How to register, step by step')!;
         expect(steps.diagram).toBe(REGISTER_STEPS);
         expect(REGISTER_STEPS.steps[0].label).toBe('Sign in');
-        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('Say yes to a recruit');
+        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('You choose the ones that join you');
         const ways = register().topics.find(t => t.title === 'How a Pokémon gets registered')!;
-        expect(ways.paragraphs![0]).toMatch(/^Five kinds/);
-        expect(ways.bullets).toHaveLength(5);
+        expect(ways.paragraphs![0]).toMatch(/^Seven kinds/);
+        expect(ways.bullets).toHaveLength(7);
     });
 
     it('never says the seal sells a Pokémon at the Post, and names the Minecraft rules', () => {
@@ -2091,9 +2106,11 @@ describe('the Guild Register, step by step (#6139 audit)', () => {
         expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
     });
 
-    it('keeps the recruit filing window from the acquisition config', () => {
-        expect(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000).toBe(48);
-        expect(prose(REGISTER_SECTION_ID)).toContain('waits up to 48 hours for its filing');
+    it('keeps a day\'s places and the last day to register from the registration config', () => {
+        expect(prose(REGISTER_SECTION_ID)).toContain(`you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days`);
         expect(prose(REGISTER_SECTION_ID)).toContain('a recruit that joined a guest stays unregistered');
     });
 });

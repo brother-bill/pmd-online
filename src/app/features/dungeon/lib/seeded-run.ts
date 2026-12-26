@@ -361,6 +361,13 @@ export function seededPresetEntry(
  */
 export const SEEDED_DAILY_ID = 'seeded-daily';
 export const SEEDED_WEEKLY_ID = 'seeded-weekly';
+/**
+ * The Weekly Trial entered as the week's one rewarded attempt (doc 87
+ * §10.3): what the gate closes with once the player has said so and
+ * confirmed. No row has it; `SEEDED_WEEKLY_ID` is a practice attempt, or the
+ * attempt in play.
+ */
+export const SEEDED_WEEKLY_REWARDED_ID = 'seeded-weekly-rewarded';
 
 /** The gate id of `mode`'s run. */
 export function seededGateId(mode: SeededRunMode): string {
@@ -369,5 +376,6 @@ export function seededGateId(mode: SeededRunMode): string {
 
 /** The mode a gate id names, or null for any other id. */
 export function seededModeOfGateId(id: string | undefined | null): SeededRunMode | null {
-    return id === SEEDED_DAILY_ID ? 'daily' : id === SEEDED_WEEKLY_ID ? 'weekly' : null;
+    if (id === SEEDED_DAILY_ID) return 'daily';
+    return id === SEEDED_WEEKLY_ID || id === SEEDED_WEEKLY_REWARDED_ID ? 'weekly' : null;
 }

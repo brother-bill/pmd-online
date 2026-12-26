@@ -161,7 +161,7 @@ export function drawCords(art: PixelArt, from: readonly number[], top: number, n
 }
 
 /** The linen: the papers on the hall's two boards. */
-const LINEN: Ramp = { light: hexRgb('#f7e7c7'), base: hexRgb('#e7cfaf'), shade: hexRgb('#c7af87') };
+export const LINEN: Ramp = { light: hexRgb('#f7e7c7'), base: hexRgb('#e7cfaf'), shade: hexRgb('#c7af87') };
 const LINEN_LINE = hexRgb('#674727');
 
 /** The banner's box, and its rod's middle: what `GUILD_CORNER_BANNER` hangs by. */

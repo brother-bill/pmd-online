@@ -91,6 +91,8 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
         // A boss that already joined us is the run's, whatever the floor
         ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
+        // …and the floors our own copy of the run skipped (doc 105 §8)
+        ...(parked.shortcuts !== undefined ? { shortcuts: parked.shortcuts } : {}),
         // So is a shiny still waiting for our answer
         ...(parked.recruitAsks?.length ? { recruitAsks: parked.recruitAsks } : {}),
         ...(sameFloor
@@ -104,12 +106,28 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
                   lootedTiles: parked.lootedTiles,
                   trapUses: parked.trapUses,
                   // Its knocked-out shinies too; the coat salt is the run
-                  // start's (`RunStartPayload.coatSalt`), the party's.
+                  // start's (`RunStartPayload.coatSalt`), the party's, and
+                  // so is its number (`followedNumberKey`).
                   ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
         ...(partyTaken ? withPartyFloorTaken(partyTaken, sameTaken ? parked.lootedTiles : undefined) : {}),
     };
+}
+
+/**
+ * The number a followed run goes by (doc 28 §3.1.4): the one the party's word
+ * names. A member whose build names none can still be bringing back a run we
+ * hold parked with its number: ours stands then, as long as the party rolls
+ * the very coats it was parked with. Null = the run has no number for us.
+ */
+export function followedNumberKey(
+    run: Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey'>,
+    parked?: Pick<PmdRunState, 'coatSalt' | 'numberKey'>,
+): string | null {
+    if (run.numberKey) return run.numberKey;
+    if (!parked?.numberKey || parked.coatSalt === undefined) return null;
+    return parked.coatSalt === (run.coatSalt ?? run.contentsSalt) ? parked.numberKey : null;
 }
 
 /**
