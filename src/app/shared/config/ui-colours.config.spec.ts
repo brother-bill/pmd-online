@@ -302,6 +302,24 @@ describe('game button text contrast', () => {
         }
     });
 
+    it('draws the chat channel button in the HUD orange, its words 4.5:1 and its edge 3:1 on the panel', () => {
+        const rule = globalRule('.chat-panel .channel-btn');
+        const orange = rgb(token('dhud-belly'));
+        // The fills are the token darkened, never a color of their own.
+        for (const name of ['bg', 'bg-hover', 'bg-active']) {
+            const share = new RegExp(`--lib-game-btn-${name}: color-mix\\(in srgb, var\\(--dhud-belly\\) (\\d+)%, black\\);`).exec(rule)?.[1];
+            expect(share, `--lib-game-btn-${name} is a shade of --dhud-belly`).toBeDefined();
+            const fill = orange.map(channel => (channel * Number(share)) / 100) as Rgb;
+            expect(contrast(TEXT, fill), `white on ${name}`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(rgb(GOLD!), fill), `the gold ring on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        expect(rule).toMatch(/--lib-game-btn-border-color: var\(--dhud-belly\);/);
+        // Both ends of the panel's gradient.
+        for (const end of ['dhud-panel-top', 'dhud-panel-bg']) {
+            expect(contrast(orange, rgb(token(end))), `the edge on --${end}`).toBeGreaterThanOrEqual(3);
+        }
+    });
+
     it('draws the count badge legibly, and apart from the buttons it sits on (owner 2026-12-10)', () => {
         // ngx-ui's lib-game-count reads its own tokens; styles.scss spells
         // them as the --pmd-alert* family, and the text floor as the HUD's.

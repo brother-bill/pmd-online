@@ -823,6 +823,18 @@ app-hud-dock {
     --lib-game-btn-border-width: max(1px, 0.03em);
 }
 
+// The chat's channel button is orange, so it stands apart from the fold arrow
+// and the handles beside it. The HUD's one orange is its edge, and the fills
+// are that orange darkened until the white words hold 4.5:1 and the gold ring
+// 3:1. Hovered and pressed go darker, not lighter, for the same reason; the
+// hovered edge is gold, as every HUD button's is (ui-colours.config.spec.ts).
+.chat-panel .channel-btn {
+    --lib-game-btn-bg: color-mix(in srgb, var(--dhud-belly) 78%, black);
+    --lib-game-btn-bg-hover: color-mix(in srgb, var(--dhud-belly) 68%, black);
+    --lib-game-btn-bg-active: color-mix(in srgb, var(--dhud-belly) 58%, black);
+    --lib-game-btn-border-color: var(--dhud-belly);
+}
+
 // A scrolling column never squeezes what is in it. A button's own min-height
 // is all a flex column leaves it, so its second line of text would hang out
 // below it (owner report 2026-12-21).
