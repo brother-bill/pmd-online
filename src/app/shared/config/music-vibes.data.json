@@ -1,5 +1,5 @@
 {
-"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words; rows 299 and 300 are the owner's two original tracks, 2026-11-29, `source: original`, made with the owner's ElevenLabs subscription rather than ripped from a game, their vibe from the owner's description when picking them); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
+"$source": "Owner listening pass 2026-11-28 (tags and vibe are the owner's words; rows 299 and 300 are the owner's two original tracks, 2026-11-29, `source: original`, made with the owner's ElevenLabs subscription rather than ripped from a game, their vibe from the owner's description when picking them; row 301 is the night's song by kamikazeC300, 2026-12-26); uses derived by the operator rule set, then assigned or corrected by hand where `usesNote` says so; `retired` marks a track neither described nor used; `ambience` (with the `ambience` use) is a track the owner named as ambience in their notes, and which kind (docs/design/music-catalog.md)",
 "tracks": [
 {
 "n": 1,
@@ -5423,6 +5423,25 @@
 "legendary"
 ],
 "usesNote": "by hand: the owner's original (2026-11-29, ElevenLabs), picked for sacred moments and a legendary's reveal where the moment is calm",
+"inGame": true
+},
+{
+"n": 301,
+"id": "custom/realm-of-sovereign-grimoire",
+"title": "Realm of Sovereign Grimoire",
+"source": "custom",
+"described": true,
+"favorite": false,
+"tags": [
+"night"
+],
+"vibe": "",
+"uses": [
+"night",
+"town",
+"rest"
+],
+"usesNote": "by hand: kamikazeC300's song, picked by the owner on 2026-12-26 as the night's music in place of Night Town",
 "inGame": true
 }
 ]

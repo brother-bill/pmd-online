@@ -9662,6 +9662,7 @@
                     "pond": "Whiscash Pond",
                     "courier": "Courier"
                 },
+                "pondFishing": "Whiscash Pond · {{n}} fishing",
                 "sign": {
                     "title": "↓ The Landing",
                     "body": "Fishing · Trade Post · Spring",
@@ -11284,6 +11285,7 @@
                     "explorationTeamTheme": "Pokémon Exploration Team Theme",
                     "sacredShrine": "Sacred Shrine",
                     "nightTown": "Night Town",
+                    "sovereignGrimoire": "Realm of Sovereign Grimoire",
                     "friendAreaSwampDx": "Friend Area: Swamp (Rescue Team DX)",
                     "dangerTrouble": "Danger! There's Trouble!",
                     "mtThunderDx": "Mt. Thunder (Rescue Team DX)",
