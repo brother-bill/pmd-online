@@ -198,7 +198,6 @@ import {
     metronomeMoves,
     MOVE_BOOSTS,
     isSharedSelfMove,
-    sharedMoveReaches,
     MOVE_CALLERS,
     MOVE_HEALS,
     weatherScaledBoosts,
@@ -1175,6 +1174,8 @@ export class CombatResolver {
             formeAfter?: string;
             warp?: boolean;
             typeShift?: ExclusiveType;
+            stockpile?: number;
+            grudge?: boolean;
         },
         real: boolean,
         context: TurnEngineContext,
@@ -1279,13 +1280,24 @@ export class CombatResolver {
             for (const statusName of hit.cured ?? []) {
                 context.cureStatusOnEntity?.(target, statusName as StatusType);
             }
+            // A guard remembers which move laid it, as `resolveGuard` lays it.
+            const guard = getMoveMechanics(moveName).guard?.state;
             for (const statusName of hit.status ?? []) {
-                context.applyStatusToEntity?.(target, statusName as StatusType);
+                const data = statusName === guard ? { moveName } : undefined;
+                context.applyStatusToEntity?.(target, statusName as StatusType, undefined, data);
             }
             if (hit.boosts) this.applyStatStageDeltas(target, hit.boosts, messages, context);
             if (hit.heal && hit.heal > 0) {
                 target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + hit.heal);
                 messages.push(recovered(target, hit.heal));
+            }
+            if (hit.stockpile !== undefined) {
+                target.stats.stockpile = hit.stockpile;
+                messages.push(logLine('dungeon.log.combat.stockpiled', { name: who(target), count: hit.stockpile }));
+            }
+            if (hit.grudge) {
+                target.stats.grudge = true;
+                messages.push(logLine('dungeon.log.combat.grudge', { name: who(target) }));
             }
         }
         // The forme the hit left our own body's ability in (a busted
@@ -1596,7 +1608,7 @@ export class CombatResolver {
     ): DungeonEntity[] {
         if (exclusiveItemOfKind(attacker.stats, 'statMovesShareParty') === undefined) return [];
         if (!isSharedSelfMove(moveName)) return [];
-        return RangeResolver.teammatesOnFloor(attacker, moveName, context).filter(mate => sharedMoveReaches(moveName, mate));
+        return RangeResolver.teammatesOnFloor(attacker, moveName, context);
     }
 
     /**
@@ -4313,6 +4325,8 @@ export class CombatResolver {
         let boostDeltas: Record<string, number> = {};
         let healed = 0;
         const cured: string[] = [];
+        // What only the body's owner keeps, for its hit to carry there.
+        const kept: Pick<CombatResult, 'stockpile' | 'grudge'> = {};
 
         // The status producers the dex does not describe (doc 30 §1.1, and
         // dungeon moves 1/2's Sure Shot, Lucky Chant and Wish): each one's
@@ -4372,7 +4386,7 @@ export class CombatResolver {
             attempted = true;
             const stocks = target.stats.stockpile ?? 0;
             if (stocks < PMD_VARIABLE_DAMAGE.maxStockpile) {
-                target.stats.stockpile = stocks + 1;
+                target.stats.stockpile = kept.stockpile = stocks + 1;
                 messages.push(logLine('dungeon.log.combat.stockpiled', {
                     name: who(target),
                     count: stocks + 1,
@@ -4406,6 +4420,7 @@ export class CombatResolver {
             statusApplied.push(...tabled.statusApplied);
             healed += tabled.healed;
             cured.push(...tabled.cured);
+            if (tabled.grudge) kept.grudge = true;
         }
         // Dungeon moves 2/2: the foe-facing effects, the same way round.
         // Whatever they do to the USER (Psych Up's copy, Pain Split's share,
@@ -4480,6 +4495,7 @@ export class CombatResolver {
             boostDeltas,
             healed,
             ...(cured.length > 0 ? { cured } : {}),
+            ...kept,
         };
     }
 
@@ -4499,8 +4515,10 @@ export class CombatResolver {
         moveName: string,
         context: TurnEngineContext,
         messages: LogLine[],
-    ): { boostDeltas: Record<string, number>; statusApplied: string[]; healed: number; cured: string[] } | null {
-        const out = { boostDeltas: {} as Record<string, number>, statusApplied: [] as string[], healed: 0, cured: [] as string[] };
+    ): { boostDeltas: Record<string, number>; statusApplied: string[]; healed: number; cured: string[]; grudge: boolean } | null {
+        const out = {
+            boostDeltas: {} as Record<string, number>, statusApplied: [] as string[], healed: 0, cured: [] as string[], grudge: false,
+        };
         let handled = false;
         const failed = () => messages.push(logLine('dungeon.log.combat.failed'));
 
@@ -4568,7 +4586,7 @@ export class CombatResolver {
             if (target.stats.grudge) {
                 failed();
             } else {
-                target.stats.grudge = true;
+                target.stats.grudge = out.grudge = true;
                 messages.push(logLine('dungeon.log.combat.grudge', { name: who(target) }));
             }
         }

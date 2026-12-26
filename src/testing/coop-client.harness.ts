@@ -79,7 +79,8 @@ export const waitUntilRound = (round: number): Policy => now => (now < round ? {
 /**
  * One client: a FloorSync on `net` and a real engine whose prompt answers with
  * `policy`. With `opts.leader` the engine drives that real adapter instead and
- * `policy` is not asked: the spec presses the keys.
+ * `policy` is not asked: the spec presses the keys. `opts.moves` is what the
+ * stand-in leader knows; `opts.arena` makes the floor a spar.
  */
 export function coopClient(
     net: FakeNet,
@@ -87,11 +88,11 @@ export function coopClient(
     partner: string,
     policy: Policy,
     floor: { spawns: typeof SPAWNS; fight: typeof FIGHT } = { spawns: SPAWNS, fight: FIGHT },
-    opts: { enemy?: boolean; others?: (typeof FIGHT)[]; leader?: PlayerEntityAdapter } = {},
+    opts: { enemy?: boolean; others?: (typeof FIGHT)[]; leader?: PlayerEntityAdapter; moves?: string[]; arena?: Parameters<FloorSyncService['startFloor']>[1] } = {},
 ): CoopClient {
     const { session, sync } = net.client(id);
     session.presence = [dungeonPresence(partner, 1)];
-    sync.startFloor(1);
+    sync.startFloor(1, opts.arena);
     sync.seedExpectedPeers(floor.spawns);
     sync.seedFloorEnemies([floor.fight, ...(opts.others ?? [])]);
 
@@ -118,7 +119,7 @@ export function coopClient(
     const stand = {
         id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
         position: { x: 1, y: 1 }, direction: 'down' as const,
-        stats: createEntityStats('Pikachu', 10), moves: ['Tackle'],
+        stats: createEntityStats('Pikachu', 10), moves: opts.moves ?? ['Tackle'],
         isPlayer: true, isAlly: false, statuses: [] as EntityStatus[],
         setConfusionRedirect: vi.fn(),
         waitForAction: () => {

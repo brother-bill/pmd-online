@@ -21,7 +21,7 @@ import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
 import { partyStrikeSeed } from '../lib/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../lib/turn-system/combat-sheet';
 import { applyCombatSheet } from '../lib/turn-system/remote-peer-entity';
-import { hitLogGroups } from '../lib/turn-system/replicated-hits';
+import { hitLogGroups, isSupportHit } from '../lib/turn-system/replicated-hits';
 import { DecoyEntity } from '../lib/turn-system/decoy-entity';
 import { shieldedBlast } from '../lib/turn-system/explosion-blast';
 import { reconcileDecoys, standingDecoys } from './decoy-sync';
@@ -189,6 +189,7 @@ import type {
     FloorIntent,
     PeerDisplacement,
     PeerItemFlight,
+    PeerHit,
     PeerSelfEffect,
     PeerStrikeTiming,
     ReplicatedHit,
@@ -2692,13 +2693,15 @@ export class DungeonScene extends BaseScene {
      * FLOOR HOST, host-combat floor (doc 55 ticket 6): our strike goes out
      * as the same ONE ordered outcome a teammate's does — `strikeResolved`,
      * then its KOs — in place of the `peerActed` and per-enemy HP we used
-     * to send. Its hits name enemies and escorts only: a hit on a teammate
-     * still reaches them as friendly fire (`attackHitPeer`), and theirs to
-     * apply, so it is left off rather than carried twice.
+     * to send. Its hits on teammates ride it too, whole (a heal, a cure, a
+     * stat change, a shield, friendly fire), and each one's owner applies
+     * them (`renderResolvedStrike`), as they do from a guest's strike:
+     * `reportAttackHitPeer` sends nothing beside it. What it did to our own
+     * leader is already on this body, and stays off.
      */
     private submitHostStrike(strike: PlayerStrike, spd: number): void {
         const adapter = this.playerAdapter!;
-        const hits = strike.hits.filter(hit => hit.targetPeerId === undefined);
+        const hits = strike.hits.filter(hit => hit.targetPeerId === undefined || hit.targetPeerId !== this.session.selfId);
         for (const hit of hits) {
             const id = hit.targetEnemyId ?? hit.targetEscortId;
             if (id !== undefined && hit.hpAfter !== undefined) this.lastEnemyHpSync.set(id, hit.hpAfter);
@@ -2724,6 +2727,40 @@ export class DungeonScene extends BaseScene {
             followUp: strike.followUp,
             ...(strike.swapWith !== undefined ? { swapWith: strike.swapWith } : {}),
         });
+    }
+
+    /**
+     * Our own move landed on another player's mirror. The mirror is
+     * cosmetic, so the owner applies the hit: from our strike's own
+     * `strikeResolved` on a co-op floor (`submitHostStrike`), from this
+     * report on a spar.
+     */
+    private reportPeerHit({ peerEntityId, moveName, hit }: EventMap[typeof AppEvents.PEER_ATTACK_HIT]): void {
+        if (!this.session.isActive()) return;
+        this.floorSync.reportAttackHitPeer(
+            peerEntityId.replace(/^peer-/, ''),
+            // Sparring (doc 25 §6): our SPEED stat decides where this hit
+            // lands in the round's flush order.
+            { ...hit, speed: this.playerAdapter?.stats.speed },
+            moveName,
+        );
+    }
+
+    /**
+     * Another player's move on us, reported by itself (a spar's): resolved on
+     * their client against their cosmetic mirror of us, so only WE can make
+     * it real (doc 10 §2 owner authority). A heal, a cure or a raise caught
+     * nobody in a blast: the hit's own lines say what it did.
+     */
+    private takePeerHit(targetPeerId: string, byPeerId: string, hit: PeerHit, moveName?: string): Promise<void> | void {
+        if (targetPeerId !== this.session.selfId) return;
+        if (!isSupportHit({ ...hit, targetPeerId })) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-friendly-fire', {
+                name: this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE,
+                move: moveName ?? logLine('dungeon.log.party.plain-attack'),
+            });
+        }
+        return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
     }
 
     private submitAttack(
@@ -3866,6 +3903,7 @@ export class DungeonScene extends BaseScene {
                     : undefined,
                 this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
             );
+            this.turnEngine?.teammateArrived(mirror);
         }
     }
 
@@ -5435,19 +5473,8 @@ export class DungeonScene extends BaseScene {
                 return undefined;
             };
 
-            // Teammate friendly fire (confusion, room-wide moves): the hit was
-            // resolved on the attacker's client against their cosmetic mirror
-            // of us — only WE can make it real (doc 10 §2 owner authority).
-            this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) => {
-                if (targetPeerId !== this.session.selfId) return;
-                const by =
-                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
-                this.dungeonTurnStore.addMessage('dungeon.log.party.peer-friendly-fire', {
-                    name: by,
-                    move: moveName ?? logLine('dungeon.log.party.plain-attack'),
-                });
-                return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
-            };
+            this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) =>
+                this.takePeerHit(targetPeerId, byPeerId, hit, moveName);
             // Enemy lifecycle replication (doc 10 §2): the host announces
             // reinforcements; every peer mirrors ordered kills. Who spawns is
             // `puppetEnemyPhase` below, read live every turn, so a mid-floor
@@ -7778,26 +7805,7 @@ export class DungeonScene extends BaseScene {
         // player's reduced-motion preference here.
         this.onBus(AppEvents.SCREEN_FLASH, data => this.flashCamera(data.preset));
 
-        this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
-            // Our attack landed on a teammate mirror (confusion / room-wide
-            // move) — the mirror is cosmetic, so the owner applies it
-            if (!this.session.isActive()) return;
-            const peerId = data.peerEntityId.replace(/^peer-/, '');
-            this.floorSync.reportAttackHitPeer(
-                peerId,
-                {
-                    damage: data.damage,
-                    status: data.status,
-                    crit: data.crit,
-                    eff: data.eff,
-                    // Sparring (doc 25 §6): our SPEED stat decides where this
-                    // hit lands in the round's flush order. Harmless in co-op
-                    // — friendly fire is applied the moment it is reported.
-                    speed: this.playerAdapter?.stats.speed,
-                },
-                data.moveName,
-            );
-        });
+        this.onBus(AppEvents.PEER_ATTACK_HIT, data => this.reportPeerHit(data));
 
         this.onBus(AppEvents.PEER_ITEM_HIT, data => this.onPeerItemHit(data));
 
