@@ -53,12 +53,13 @@ import {
  * camp's own: the sky dome, the foliage's rim and the moon's softer shadow.
  */
 
+// (`clip.xyww`: pinned to the far plane.)
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
 void main() {
     vDir = position;
     vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    gl_Position = clip.xyww; // pinned to the far plane
+    gl_Position = clip.xyww;
 }
 `;
 
@@ -273,9 +274,9 @@ export class CampLook {
         return this.rig.setShadowMap(size);
     }
 
-    /** Keep the sun on the camera's pivot (its shadow box follows) and the dome round the lens. */
+    /** Keep the sun on the camera's pivot (its shadow box follows in steps) and the dome round the lens. */
     follow(pivot: THREE.Vector3Like, camera: THREE.Camera): void {
-        this.rig.follow(pivot, CAMP_3D.look.sunDistance);
+        this.rig.followInSteps(pivot, CAMP_3D.look.sunDistance);
         this.sky.position.copy(camera.position);
     }
 

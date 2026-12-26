@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -9,6 +8,7 @@ import { LuminosityHighPassShader } from 'three/addons/shaders/LuminosityHighPas
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BLOOM_HIGH_PASS_FRAGMENT, BLOOM_HIGH_PASS_UNIFORMS, BLOOM_MAX_UNIFORM } from './bloom-prefilter';
+import { StageAoPass } from './stage-ao';
 import { createStagePost, halfFloatColorBuffers, STAGE_POST_AFTER_LAYER, type StagePostNumbers, type StagePostOptions } from './stage-post';
 
 /**
@@ -100,39 +100,40 @@ type FakeRenderer = ReturnType<typeof renderer>;
 
 interface ComposerLike {
     passes: Pass[];
+    readBuffer: THREE.WebGLRenderTarget;
+    writeBuffer: THREE.WebGLRenderTarget;
+    swapBuffers(): void;
 }
 
-/** Build the chain, catching its composer and its GTAO pass as they set themselves up. */
+/** Build the chain, catching its composer as it sets itself up. */
 async function build(options: Partial<StagePostOptions> = {}, gl: FakeRenderer = renderer()) {
-    const gtao = vi.spyOn(GTAOPass.prototype, 'updateGtaoMaterial');
     const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
     // The renderer's context draws into half-float targets (`context()`), so the chain is built.
     const post = (await createStagePost(gl as unknown as THREE.WebGLRenderer, scene, camera, { numbers: NUMBERS, hiddenFromAo: () => [], ...options }))!;
-    const pass = gtao.mock.contexts[0] as unknown as GTAOPass & { _overrideVisibility(): void; _restoreVisibility(): void };
     const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
-    gtao.mockRestore();
     addPass.mockRestore();
-    return { post, scene, camera, gl, composer, gtao: pass };
+    const ao = composer.passes.find(pass => pass instanceof StageAoPass)!;
+    return { post, scene, camera, gl, composer, ao };
 }
 
 describe('createStagePost', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('runs the scene, GTAO, bloom and the output at the numbers it is given', async () => {
-        const { post, composer, gtao } = await build();
-        const [scene, ao, bloom, output, ...rest] = composer.passes;
+        const { post, composer, ao } = await build();
+        const [scene, second, bloom, output, ...rest] = composer.passes;
         expect(scene).toBeInstanceOf(RenderPass);
-        expect(ao).toBe(gtao);
+        expect(second).toBe(ao);
         expect(bloom).toBeInstanceOf(UnrealBloomPass);
         expect(output).toBeInstanceOf(OutputPass);
         expect(rest).toEqual([]);
-        expect(gtao.blendIntensity).toBe(NUMBERS.ambientOcclusion.blend);
+        expect(ao.apply.uniforms['uBlend'].value).toBe(NUMBERS.ambientOcclusion.blend);
         const glow = bloom as UnrealBloomPass;
         expect([glow.strength, glow.radius, glow.threshold]).toEqual([0.3, 0.4, 0.9]);
         post.setEffects({ ambientOcclusion: false, bloom: true });
-        expect([gtao.enabled, glow.enabled]).toEqual([false, true]);
+        expect([ao.enabled, glow.enabled]).toEqual([false, true]);
         post.dispose();
     });
 
@@ -154,20 +155,6 @@ describe('createStagePost', () => {
         // The vertex shader stays three's, and it hands over the one varying the fragment reads.
         expect(highPass.vertexShader).toBe(LuminosityHighPassShader.vertexShader);
         expect(highPass.vertexShader).toContain('vUv = uv;');
-        post.dispose();
-    });
-
-    it('hides what the view names from the AO normal pass only, and leaves what the scene hid hidden', async () => {
-        const card = new THREE.Mesh();
-        const box = new THREE.Mesh();
-        const hiddenAlready = new THREE.Mesh();
-        hiddenAlready.visible = false;
-        const { post, scene, gtao } = await build({ hiddenFromAo: () => [card, hiddenAlready] });
-        scene.add(card, box, hiddenAlready);
-        gtao._overrideVisibility();
-        expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([false, true, false]);
-        gtao._restoreVisibility();
-        expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([true, true, false]);
         post.dispose();
     });
 
@@ -256,22 +243,36 @@ describe('createStagePost', () => {
         post.dispose();
     });
 
-    it('reads the depth of the buffer the scene drew into, whichever of the two the composer handed it', async () => {
+    it('draws the scene alone into the multisampled target, reads its depth, and never writes to it again', async () => {
         // Held before the chain is built: the chain wraps the pass's own draw.
         const held = vi.spyOn(RenderPass.prototype, 'render').mockImplementation(() => undefined);
         const { post, composer, scene } = await build({ afterOutput: () => [] });
         scene.background = new THREE.Color(0x000000);
         const quad = vi.spyOn(FullScreenQuad.prototype, 'render');
-        const scenePass = composer.passes[0] as RenderPass;
-        const second = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) });
+        const written: THREE.WebGLRenderTarget[] = [];
+        let drawn: THREE.WebGLRenderTarget | null = null;
         vi.spyOn(EffectComposer.prototype, 'render').mockImplementation(() => {
-            scenePass.render(null as unknown as THREE.WebGLRenderer, null as unknown as THREE.WebGLRenderTarget, second, 0.016, false);
+            composer.passes[0].render(null as unknown as THREE.WebGLRenderer, composer.writeBuffer, composer.readBuffer, 0.016, false);
+            drawn = composer.readBuffer;
+            for (let i = 0; i < 3; i++) {
+                expect(composer.writeBuffer).not.toBe(composer.readBuffer);
+                written.push(composer.writeBuffer);
+                composer.swapBuffers();
+            }
         });
-        post.render(0.016);
-        const restore = (quad.mock.contexts[0] as unknown as { material: THREE.ShaderMaterial }).material;
-        expect(restore.uniforms['tDepth'].value).toBe(second.depthTexture);
-        expect(held).toHaveBeenCalledOnce();
-        second.dispose();
+        // Twice: an odd number of swaps leaves the two the other way round.
+        for (let frame = 0; frame < 2; frame++) {
+            post.render(0.016);
+            expect(held.mock.lastCall?.[2]).toBe(drawn);
+            expect(drawn!.samples).toBe(NUMBERS.msaaSamples);
+            expect(written).not.toContain(drawn);
+            const restore = (quad.mock.contexts[frame] as unknown as { material: THREE.ShaderMaterial }).material;
+            expect(restore.uniforms['tDepth'].value).toBe(drawn!.depthTexture);
+        }
+        // What the full-screen passes draw into carries neither samples nor a depth.
+        expect(new Set(written.map(target => `${target.samples}:${target.depthBuffer}`))).toEqual(new Set(['0:false']));
+        post.setSize(100, 50, 2);
+        expect([drawn!.width, drawn!.height]).toEqual([200, 100]);
         post.dispose();
     });
 

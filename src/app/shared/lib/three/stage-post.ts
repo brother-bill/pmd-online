@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Pass } from 'three/addons/postprocessing/Pass.js';
 
 import { BLOOM_HIGH_PASS_FRAGMENT, BLOOM_MAX_UNIFORM } from './bloom-prefilter';
+import { StageAoPass, type StageAoNumbers } from './stage-ao';
 import { stageGradeUniforms } from './stage-grade';
 
 /**
@@ -47,15 +48,7 @@ import { stageGradeUniforms } from './stage-grade';
 /** A view's post numbers: the target's samples, GTAO's and bloom's. */
 export interface StagePostNumbers {
     readonly msaaSamples: number;
-    readonly ambientOcclusion: {
-        readonly radius: number;
-        readonly distanceExponent: number;
-        readonly thickness: number;
-        readonly scale: number;
-        readonly samples: number;
-        /** How much of the AO is laid over the picture, 0 to 1 (`GTAOPass.blendIntensity`). */
-        readonly blend: number;
-    };
+    readonly ambientOcclusion: StageAoNumbers;
     readonly bloom: {
         readonly strength: number;
         readonly radius: number;
@@ -140,12 +133,6 @@ void main() {
  */
 export const STAGE_POST_AFTER_LAYER = 31;
 
-/** GTAOPass's two visibility hooks, private in its typings. */
-interface GtaoVisibility {
-    _overrideVisibility(): void;
-    _restoreVisibility(): void;
-}
-
 /**
  * Can this context draw into a half-float color buffer, the chain's target
  * (`HalfFloatType`, so `RGBA16F`)? WebGL2 makes that format renderable only
@@ -203,56 +190,40 @@ export async function createStagePost(
     options: StagePostOptions,
 ): Promise<StagePost | null> {
     if (!halfFloatColorBuffers(renderer.getContext())) return null;
-    const [{ EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { FullScreenQuad }, afterScene] = await Promise.all([
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { FullScreenQuad }, afterScene] = await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'),
         import('three/addons/postprocessing/RenderPass.js'),
-        import('three/addons/postprocessing/GTAOPass.js'),
         import('three/addons/postprocessing/UnrealBloomPass.js'),
         import('three/addons/postprocessing/OutputPass.js'),
         import('three/addons/postprocessing/Pass.js'),
         options.afterScene?.() ?? null,
     ]);
     const { numbers, hiddenFromAo, afterOutput } = options;
-    // The scene's depth as a texture, for a pass after the scene's; the composer's second buffer clones it.
+    // The scene alone is multisampled: its depth as a texture, for a pass after the scene's.
     const target = new THREE.WebGLRenderTarget(1, 1, {
         type: THREE.HalfFloatType,
         samples: numbers.msaaSamples,
         depthTexture: new THREE.DepthTexture(1, 1),
     });
-    const composer = new EffectComposer(renderer, target);
+    // What every later pass draws into. A pass over the whole screen has no edge to smooth, and four
+    // samples a pixel of each of these cost a third of the chain, and their memory.
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
     const scenePass = new RenderPass(scene, camera);
-    // The buffer the scene drew into this frame: the composer swaps its two between frames
-    // whenever an odd number of passes swap (bloom alone), so it is read here, not assumed.
-    let sceneDepth: THREE.DepthTexture | null = null;
     const renderScene = scenePass.render.bind(scenePass);
-    scenePass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
-        sceneDepth = readBuffer.depthTexture;
-        renderScene(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    scenePass.render = (renderer, writeBuffer, _readBuffer, deltaTime, maskActive) => {
+        renderScene(renderer, writeBuffer, target, deltaTime, maskActive);
+        composer.readBuffer = target;
+    };
+    // The scene's own target is only ever read: the passes after it go back and forth between the composer's two.
+    composer.swapBuffers = () => {
+        composer.readBuffer = composer.writeBuffer;
+        composer.writeBuffer = composer.readBuffer === composer.renderTarget1 ? composer.renderTarget2 : composer.renderTarget1;
     };
     composer.addPass(scenePass);
     if (afterScene) composer.addPass(afterScene.pass);
 
-    const ao = numbers.ambientOcclusion;
-    const gtao = new GTAOPass(scene, camera, 1, 1);
-    gtao.updateGtaoMaterial({ radius: ao.radius, distanceExponent: ao.distanceExponent, thickness: ao.thickness, scale: ao.scale, samples: ao.samples });
-    gtao.blendIntensity = ao.blend;
-    const hooks = gtao as unknown as GtaoVisibility;
-    const override = hooks._overrideVisibility.bind(gtao);
-    const restore = hooks._restoreVisibility.bind(gtao);
-    const hidden: THREE.Object3D[] = [];
-    hooks._overrideVisibility = () => {
-        override();
-        for (const object of hiddenFromAo()) {
-            if (!object.visible) continue;
-            object.visible = false;
-            hidden.push(object);
-        }
-    };
-    hooks._restoreVisibility = () => {
-        restore();
-        for (const object of hidden.splice(0)) object.visible = true;
-    };
-    composer.addPass(gtao);
+    const ao = new StageAoPass(scene, camera, numbers.ambientOcclusion, hiddenFromAo);
+    composer.addPass(ao);
 
     const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), numbers.bloom.strength, numbers.bloom.radius, numbers.bloom.threshold);
     // What the bloom reads, made safe (`bloom-prefilter.ts`): three's high pass hands a NaN, an Inf or one
@@ -302,7 +273,7 @@ export async function createStagePost(
             renderer.setRenderTarget(null);
             renderer.clearDepth();
             const u = restoreMaterial.uniforms;
-            u['tDepth'].value = sceneDepth;
+            u['tDepth'].value = target.depthTexture;
             const backdrop = (background as THREE.Color | null)?.isColor ? (background as THREE.Color) : null;
             u['uPaint'].value = backdrop ? 1 : 0;
             if (backdrop) (u['uBackdrop'].value as THREE.Color).copy(backdrop).convertLinearToSRGB();
@@ -333,9 +304,10 @@ export async function createStagePost(
         setSize: (width, height, pixelRatio) => {
             composer.setPixelRatio(pixelRatio);
             composer.setSize(width, height);
+            target.setSize(width * pixelRatio, height * pixelRatio);
         },
         setEffects: ({ ambientOcclusion, bloom: glow }) => {
-            gtao.enabled = ambientOcclusion;
+            ao.enabled = ambientOcclusion;
             bloom.enabled = glow;
         },
         render: deltaSeconds => {
@@ -361,7 +333,7 @@ export async function createStagePost(
             afterScene?.dispose();
             restoreQuad.dispose();
             restoreMaterial.dispose();
-            gtao.dispose();
+            ao.dispose();
             bloom.dispose();
             output.dispose();
             composer.dispose();

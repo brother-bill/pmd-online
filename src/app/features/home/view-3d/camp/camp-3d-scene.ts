@@ -484,7 +484,7 @@ export class Camp3dScene {
     private readonly leaderShown: Promise<void>;
     /** The lawn growing in after it lands (`uGrow`). */
     private readonly grow = new CampLawnGrow();
-    /** The model library, each model compiled (`precompile`) before it is handed on to stand, so its arrival draws without a hitch. */
+    /** The model library, each model compiled (`CampCompileQueue.arrive`) before it is handed on to stand, so its arrival draws without a hitch. */
     private readonly compiledModels: Camp3dModelSource = {
         load: (id, placeholder) => this.models.load(id, placeholder).then(model => (model === placeholder ? model : this.compiles.arrive(model, () => !this.disposed).then(() => model))),
     };
@@ -726,7 +726,7 @@ export class Camp3dScene {
             this.props.houseSettled(),
             this.cloudsLoading,
             this.seasonWorn && settledWithin(this.seasonWorn, limitMs),
-        ]).then(() => this.precompile(this.drawnObjects(this.camera)));
+        ]).then(() => this.compiles.ahead(this.drawnObjects(this.camera), false, () => !this.disposed));
         return this.reveal;
     }
 
@@ -756,11 +756,6 @@ export class Camp3dScene {
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
     }, CAMP_3D.reveal, () => this.staged);
-
-    /** `CampCompileQueue.ahead` for this scene: the list as it is. */
-    private precompile(objects: readonly THREE.Object3D[]): Promise<void> {
-        return this.compiles.ahead(objects, false, () => !this.disposed);
-    }
 
     /**
      * Ask for `objects`' programs now, as they will be drawn: into the post
@@ -1727,6 +1722,8 @@ export class Camp3dScene {
             chunk => {
                 this.editorLoading = false;
                 this.editorChunk = chunk;
+                // After the reveal, so the house has had its answer (`revealReady`).
+                void this.staging.opened.then(() => this.compiles.parallel && chunk.compileWalkLooks(this.props, this.outlineLayer(!this.disposed), this.compileNow.bind(this)));
                 const asked = this.editorAsked;
                 this.editorAsked = null;
                 if (this.disposed || !asked) return;
@@ -1982,7 +1979,7 @@ export class Camp3dScene {
                 const box = this.houseBox.setFromObject(house);
                 this.sight.set(this.pivot, this.lensAt.copy(this.camera.position).sub(this.pivot).normalize());
                 const hit = box.containsPoint(this.pivot) ? null : this.sight.intersectBox(box, this.lensAt);
-                return hit !== null && hit.distanceTo(this.pivot) < this.camera.position.distanceTo(this.pivot);
+                return !!hit && hit.distanceTo(this.pivot) < this.camera.position.distanceTo(this.pivot);
             });
         }
         const { uFadeOn } = this.uniforms;

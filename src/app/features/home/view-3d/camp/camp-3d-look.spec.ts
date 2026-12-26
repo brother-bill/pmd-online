@@ -162,7 +162,8 @@ describe('CampLook', () => {
         const camera = new THREE.PerspectiveCamera();
         camera.position.set(3, 9, 20);
         look.follow({ x: 4, y: 0.5, z: 6 }, camera);
-        expect(look.sun.target.position.toArray()).toEqual([4, 0.5, 6]);
+        // In steps (`followInSteps`), so within one of the pivot.
+        expect(look.sun.target.position.distanceTo(new THREE.Vector3(4, 0.5, 6))).toBeLessThan(1);
         expect(look.sun.position.clone().sub(look.sun.target.position).normalize().dot(look.sunDir)).toBeCloseTo(1, 9);
         expect(look.sky.position.toArray()).toEqual([3, 9, 20]);
         expect(look.sky.material.depthWrite).toBe(false);
@@ -389,6 +390,8 @@ describe('CampLook — the values recorded before the stage rig moved out', () =
         const camera = new THREE.PerspectiveCamera();
         camera.position.set(3, 9, 20);
         look.follow({ x: 4, y: 0.5, z: 6 }, camera);
+        // Where the light stands for a target, without the camp's steps (`followInSteps`): what was recorded.
+        look.rig.follow({ x: 4, y: 0.5, z: 6 }, CAMP_3D.look.sunDistance);
         const fog: number[] = [];
         for (const draw of [45, 130]) {
             look.setDrawDistance(draw);

@@ -101,6 +101,30 @@ describe('StageLightRig', () => {
         rig.dispose();
     });
 
+    it('moves the shadow box in whole texels, and only once its target is most of a step away', () => {
+        const rig = new StageLightRig(new THREE.Scene(), ROWS, { order: ORDER, initial: NOON, shadow: { radius: 2, intensity: 0.5, bias: 0, normalBias: 0, halfExtent: 22, near: 1, far: 120 } });
+        const at = () => rig.key.target.position.clone();
+        const step = 44 * 3 / 128;
+        const right = new THREE.Vector3(0, 1, 0).cross(rig.keyDir).normalize();
+        rig.followInSteps({ x: 5, y: 1, z: 7 }, 60);
+        const first = at();
+        expect(first.distanceTo(new THREE.Vector3(5, 1, 7))).toBeLessThan(step * 0.87);
+        expect(rig.key.position.clone().sub(first).normalize().dot(rig.keyDir)).toBeCloseTo(1, 9);
+        // A walk of six units in small steps: a handful of places, whole texels apart, never far from the walker.
+        const places = new Set<string>();
+        for (let i = 0; i <= 300; i++) {
+            const walker = new THREE.Vector3(5 + i * 0.02, 1, 7);
+            rig.followInSteps(walker, 60);
+            expect(at().distanceTo(walker)).toBeLessThan(step * 0.87);
+            const across = (at().sub(first).dot(right)) / (44 / 2048);
+            expect(Math.abs(across - Math.round(across))).toBeLessThan(1e-6);
+            places.add(at().toArray().map(n => n.toFixed(5)).join());
+        }
+        expect(places.size).toBeGreaterThan(3);
+        expect(places.size).toBeLessThan(14);
+        rig.dispose();
+    });
+
     it('leaves a shadow camera with no box as three made it, for a room to fit its own', () => {
         const rig = new StageLightRig(new THREE.Scene(), ROWS, { order: ORDER, initial: NOON, shadow: { radius: 2, intensity: 0.5, bias: 0, normalBias: 0 } });
         const fresh = new THREE.DirectionalLight().shadow.camera;

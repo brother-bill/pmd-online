@@ -54,6 +54,7 @@ const { caustics, detail, flecks, rings, sunPath, reflect, shore } = CAMP_3D_WAT
 /** The most falls one body of water answers. */
 const FEET = 4;
 
+// (A GLSL note, kept out of the shipped string: `caustic` is light bent by the surface onto the bed, a bright net that keeps folding.)
 const FRAGMENT = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
@@ -92,7 +93,6 @@ vec2 detailGrad(vec2 p) {
     return ga * ${f(detail.strengths[0] * 10)} + gb * ${f(detail.strengths[1] * 10)};
 }
 uniform vec3 uFeet[${FEET}];
-/** Light bent by the surface onto the bed: a bright net that keeps folding. */
 float caustic(vec2 at) {
     vec2 p = at * ${f(caustics.scale * 6.2832)};
     vec2 i = p;

@@ -30,6 +30,7 @@ import type { CampHeightfield } from './camp-heightfield';
 export { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 export { camp3dExitAt } from './camp-3d-exit-hit';
 export { camp3dGroundAt } from './camp-3d-walk-pick';
+export { compileWalkLooks } from './camp-3d-walk-looks';
 export { Camp3dWalkHover } from './camp-3d-walk-hover';
 export { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
 export { EmoteParticles } from '../home/home-3d-emote-particles';
