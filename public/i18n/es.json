@@ -10060,7 +10060,34 @@
                 "special": "Especial, se paga más",
                 "upgrades": "Mejoras prestadas",
                 "start": "Empezar",
-                "back": "Volver"
+                "back": "Volver",
+                "board": {
+                    "title": "Tabla de amigos",
+                    "about": "Tú y tus amigos, de mayor a menor caja.",
+                    "weeks": "Qué semana",
+                    "thisWeek": "Esta semana",
+                    "lastWeek": "Semana pasada",
+                    "loading": "Cargando la tabla…",
+                    "empty": "Nadie de tu lista de amigos ha terminado todavía el turno de esta semana.",
+                    "emptyLast": "Nadie de tu lista de amigos terminó el turno de la semana pasada.",
+                    "signedOut": "Inicia sesión para poner tu mejor marca en la tabla y ver los resultados de tus amigos.",
+                    "unavailable": "Ahora no se puede consultar la tabla.",
+                    "retry": "Reintentar",
+                    "close": "Cerrar",
+                    "you": "{{name}} (tú)",
+                    "col": {
+                        "rank": "Puesto",
+                        "player": "Jugador",
+                        "takings": "Caja",
+                        "served": "Servidos"
+                    },
+                    "standing": {
+                        "sent": "Tu mejor marca está en la tabla de amigos.",
+                        "waiting": "Tu mejor marca aún no está en la tabla de amigos. Se enviará cuando se pueda contactar con el servidor.",
+                        "guest": "Tu mejor marca se guarda en este dispositivo. Inicia sesión para ponerla en la tabla de amigos.",
+                        "closed": "Esa semana ya terminó, así que esta marca no se envía a la tabla de amigos."
+                    }
+                }
             },
             "recipes": {
                 "title": "Recetas",
@@ -17843,6 +17870,22 @@
                 "raid-veteran": {
                     "name": "Veterano de incursiones",
                     "about": "Ha superado la incursión semanal en diez semanas distintas."
+                },
+                "trial-explorer": {
+                    "name": "Explorador de la prueba",
+                    "about": "Ha llegado al piso B25F en la Prueba semanal con recompensa."
+                },
+                "trial-expert": {
+                    "name": "Experto de la prueba",
+                    "about": "Ha llegado al piso B50F en la Prueba semanal con recompensa."
+                },
+                "trial-master": {
+                    "name": "Maestro de la prueba",
+                    "about": "Ha superado la Prueba semanal con recompensa."
+                },
+                "trial-veteran": {
+                    "name": "Veterano de la prueba",
+                    "about": "Ha llegado al piso B25F en la Prueba semanal con recompensa en diez semanas distintas."
                 }
             },
             "guild": "Gremio: {{guild}}",
