@@ -27,7 +27,10 @@ interface Instanced {
 /** The pieces of one slot that share a placeholder: the unit `lakeSceneryCount` thins, as it thinned each procedural mesh. */
 interface Batch {
     readonly placeholder: string | null;
-    readonly pieces: readonly LakePlacement[];
+    /** Every piece it could stand, with the pier's arms up or down: what its instances have room for. */
+    readonly all: readonly LakePlacement[];
+    /** Those that stand now (`LakePlacement.arms`). */
+    pieces: readonly LakePlacement[];
     /** The placeholder's meshes, one instance a shown piece; empty for a slot with none. */
     readonly stand: readonly Instanced[];
     /** How many of `pieces` the setting shows: the first so many. */
@@ -82,6 +85,7 @@ export class LakesideDressing {
     private readonly slots = new Map<ModelId, SlotDraw>();
     private readonly placeholders: LakePlaceholders;
     private readonly asked = new Set<ModelId>();
+    private armsUp = false;
     /** Every ask so far, answered or not (`settled`). */
     private pending: Promise<void> = Promise.resolve();
     private disposed = false;
@@ -91,7 +95,7 @@ export class LakesideDressing {
     private readonly boxes = new WeakMap<THREE.Object3D, THREE.Box3>();
 
     constructor(
-        private readonly placements: readonly LakePlacement[],
+        placements: readonly LakePlacement[],
         private readonly models: LakeModelSource,
         placeholders: LakePlaceholders,
     ) {
@@ -117,7 +121,8 @@ export class LakesideDressing {
                     const template = placeholder === null ? undefined : placeholders[placeholder];
                     const stand = template ? instancesOf(template, pieces.length, `lake-placeholder:${placeholder}`) : [];
                     for (const { mesh } of stand) group.add(mesh);
-                    return { placeholder, pieces, stand, shown: pieces.length };
+                    const standing = pieces.filter(piece => piece.arms !== 'up');
+                    return { placeholder, all: pieces, pieces: standing, stand, shown: standing.length };
                 }),
             };
             this.slots.set(slot, draw);
@@ -134,11 +139,28 @@ export class LakesideDressing {
         if (this.disposed) return;
         for (const draw of this.slots.values()) {
             for (const batch of draw.batches) batch.shown = batch.pieces[0]?.thinned ? count(batch.pieces.length) : batch.pieces.length;
-            this.place(draw);
-            if (!this.asked.has(draw.slot) && draw.batches.some(batch => batch.shown > 0)) {
-                this.asked.add(draw.slot);
-                void this.ask(draw);
+            this.stand(draw);
+        }
+    }
+
+    /**
+     * Stand the pieces of the shared pier's arms, or put back those that
+     * stand without them (`LakePlacement.arms`). The dressing starts with
+     * the arms down. Nothing else is touched, and no slot that has its
+     * model is asked for again.
+     */
+    setArms(up: boolean): void {
+        if (this.disposed || up === this.armsUp) return;
+        this.armsUp = up;
+        const absent = up ? 'down' : 'up';
+        for (const draw of this.slots.values()) {
+            const moved = draw.batches.filter(batch => batch.all.some(piece => piece.arms));
+            if (moved.length === 0) continue;
+            for (const batch of moved) {
+                batch.pieces = batch.all.filter(piece => piece.arms !== absent);
+                batch.shown = batch.pieces.length;
             }
+            this.stand(draw);
         }
     }
 
@@ -201,18 +223,20 @@ export class LakesideDressing {
     }
 
     counts(): LakeDressingCounts {
+        let placed = 0;
         let shown = 0;
         let modelPieces = 0;
         let models = 0;
         for (const draw of this.slots.values()) {
             const n = draw.batches.reduce((sum, batch) => sum + batch.shown, 0);
+            placed += draw.batches.reduce((sum, batch) => sum + batch.pieces.length, 0);
             shown += n;
             if (draw.model) {
                 models++;
                 modelPieces += n;
             }
         }
-        return { placed: this.placements.length, shown, models, modelPieces };
+        return { placed, shown, models, modelPieces };
     }
 
     /**
@@ -244,6 +268,14 @@ export class LakesideDressing {
         }
         for (const geometry of geometries) geometry.dispose();
         for (const material of materials) material.dispose();
+    }
+
+    /** Write a slot's shown pieces, and ask for its model the first time it shows one. */
+    private stand(draw: SlotDraw): void {
+        this.place(draw);
+        if (this.asked.has(draw.slot) || !draw.batches.some(batch => batch.shown > 0)) return;
+        this.asked.add(draw.slot);
+        void this.ask(draw);
     }
 
     /**
@@ -295,7 +327,7 @@ export class LakesideDressing {
                 const file: unknown = model.userData[MODEL_FILE];
                 if (draw.model && file !== undefined && file === draw.model.userData[MODEL_FILE]) return;
                 lakeModelLook(model);
-                const total = draw.batches.reduce((sum, batch) => sum + batch.pieces.length, 0);
+                const total = draw.batches.reduce((sum, batch) => sum + batch.all.length, 0);
                 const meshes = instancesOf(model, total, `lake-model:${draw.slot}`);
                 // Marked as the model's, as the library marks its clone: what a model-wide pass reads (doc 79's `modelMaterials`).
                 for (const { mesh } of meshes) mesh.userData[MODEL_FILE] = file;
