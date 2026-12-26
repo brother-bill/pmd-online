@@ -15,18 +15,14 @@ import { pmdCall, type PmdCallSend } from '../../../../shared/lib/http/pmd-call'
 import type { PmdRequestResult, PmdResponseSchema } from '../../../../shared/lib/http/pmd-request';
 import { pmdRoute, pmdRouteSend } from '../../../../shared/lib/http/pmd-route';
 import { GuildHomesResponseSchema, pmdListGuildHomes, type GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
-import {
-    LampGuildResponseSchema,
-    PennantGuildCardSchema,
-    type LampGuildResponse,
-    type PennantGuildCard,
-} from '../../lib/guild-corner/guild-lamps.contract';
+import { MarkedGuildResponseSchema, pmdSetGuildMark, type MarkedGuildResponse } from '../../lib/guild-mark/guild-mark.route';
 import {
     guildOutcomeOf,
     guildReportOutcomeOf,
     type GuildOutcome,
     type GuildReportOutcome,
 } from './guild-roll.model';
+import { GuildRollCardSchema, pmdUpdateGuildSettings, type GuildRollCard, type UpdateGuildSettingsRequest } from './guild-settings.route';
 
 /**
  * The Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
@@ -57,7 +53,7 @@ export class GuildRollService {
     private readonly auth = inject(PmdAuthService);
     private readonly http = inject(HttpClient);
 
-    private readonly state = signal<{ owner: Owner; mine: LampGuildResponse | null }>({ owner: this.readOwner(), mine: null });
+    private readonly state = signal<{ owner: Owner; mine: MarkedGuildResponse | null }>({ owner: this.readOwner(), mine: null });
 
     /**
      * The caller's standing, as api-time last said it, for THIS account; null
@@ -76,10 +72,10 @@ export class GuildRollService {
         return this.auth.isSignedIn();
     }
 
-    /** `GET /pmd/guilds/mine`: the caller's guild and its lamps this week, invites and applications. Kept for `mine`. */
-    async loadMine(): Promise<GuildRead<LampGuildResponse>> {
+    /** `GET /pmd/guilds/mine`: the caller's guild (its lamps this week, when each member was last online), invites and applications. Kept for `mine`. */
+    async loadMine(): Promise<GuildRead<MarkedGuildResponse>> {
         const owner = this.syncOwner();
-        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), LampGuildResponseSchema);
+        const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), MarkedGuildResponseSchema);
         if (read.ok && this.current(owner)) this.state.set({ owner, mine: read.data });
         return read;
     }
@@ -94,8 +90,8 @@ export class GuildRollService {
     }
 
     /** `GET /pmd/guilds/{id}`: a guild's card. */
-    loadGuild(id: number): Promise<GuildRead<PennantGuildCard>> {
-        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), PennantGuildCardSchema);
+    loadGuild(id: number): Promise<GuildRead<GuildRollCard>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildRollCardSchema);
     }
 
     /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */
@@ -146,6 +142,21 @@ export class GuildRollService {
     /** `POST /pmd/guilds/mine/members/{userId}/demote`. */
     demote(userId: number): Promise<GuildOutcome> {
         return this.write(pmdRouteSend(this.http, pmdGuilds.pmdDemoteGuildMember, { params: { userId: String(userId) } }));
+    }
+
+    /** `PUT /pmd/guilds/mine/name`: the leader, once a week. */
+    rename(name: string): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdRenameGuild, { body: { name } }));
+    }
+
+    /** `PATCH /pmd/guilds/mine/settings`: the leader; a setting left out stays as it is. */
+    updateSettings(change: UpdateGuildSettingsRequest): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdUpdateGuildSettings, { body: change }));
+    }
+
+    /** `PUT /pmd/guilds/mine/mark`: whether other players see the caller's guild on them. */
+    setMarkShown(shown: boolean): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdSetGuildMark, { body: { shown } }));
     }
 
     /**

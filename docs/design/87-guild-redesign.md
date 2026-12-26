@@ -981,7 +981,7 @@ from those contracts, which its routes implement.
 | **Emblem** | Built from parts, never uploaded: 8 shapes, 12 symbols, two brand colors |
 | **Members** | Signed-in accounts, one guild each, a cap of 30 |
 | **Roles** | A leader, up to 4 officers, members. The leader invites, removes, promotes and renames; officers invite and remove members |
-| **Joining** | An invite to a friend from the leader or an officer, or an application one of them accepts; 24 hours before a leaver or a removed member can join again |
+| **Joining** | An invite to a friend from the leader or an officer, or an application one of them accepts, or, where the leader turned it on, Join with nobody asked (§6.5); 24 hours before a leaver or a removed member can join again |
 | **Leaving** | Any time. A leader who leaves names a successor or the longest-serving officer takes over; so does a leader away 30 days; an empty guild is deleted |
 | **Where** | **The Lampkeepers' hall (Owner).** The guild roll is the RIGHT-hand board on the hall's back wall, beside the left one that keeps the Team Log (`story.district.guildHall.ampharos.greeting.1` already names the two boards). Founding, the roll of every guild, a guild's card, invites and applications all open there |
 
@@ -1021,12 +1021,20 @@ and a member who leaves takes their rescues with them.
 There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
 are decided after phase 1 has players.
 
-### 6.5 Joining without asking (Owner, decided 2026-12-24; planned, not built)
+### 6.5 Joining without asking (Owner, decided 2026-12-24; built 2026-12-25)
 
 A player on Discord asked for "an Auto-Approval Option for Guilds". The
 owner said yes, before Season 1, with the plan first and the contract, the
 server and the game each in a pull request of its own. This is that plan
-(fleet job 11699).
+(fleet job 11699), and all three are written.
+
+**As built, the game's half (fleet job 11866,
+[pictures](previews/guild-join/README.md)):** as planned below, with two
+choices of its own. The card's line is for everyone but the guild's own
+members, who are in it already. And the game's pinned contract is older than
+the setting, so it is declared beside the settings route
+(`guild-settings.route.ts`) until the pin moves. It merges only once the
+server's half is deployed.
 
 **Owner:** a guild setting, off by default, that the leader can turn on. An
 application is then accepted at once while there is room. Bans and past
@@ -1076,6 +1084,7 @@ them stops there and says so.
   application that waits.
 - **The roll's tiles do not change.** The owner settled their lines on
   2026-12-22 (#7504), with "Open to new players" the only one a tile may lack.
+  Their look changed on 2026-12-25 (§6.6); the lines did not.
 
 New English lines, for the owner to change in the game's pull request. No
 line there today is reworded:
@@ -1096,6 +1105,28 @@ that does nothing.
 | 1. The contract: the field on the settings, and an optional one on a guild's summary | pmd-shared, and singularity's generated contract | #7802 |
 | 2. The server: the column, the table, joining at once, the refusals | api-time | Step 1, then the operator's migration |
 | 3. The game: the checkbox, the card's line and button | pmd-online | Step 2 deployed, #7812 |
+
+### 6.6 How the Guild Roll looks (Owner, 2026-12-25)
+
+"Make the guild roll look nicer. Aligned columns, use portraits or icons.
+More color and having more character is important." Pictures:
+`docs/design/previews/guild-roll-restyle/README.md`.
+
+- **The members** are one list in one set of columns, the same for a leader
+  and for a member: portrait, name, rank, team, last online, actions. Upright
+  on a phone a row is a small card with the same parts. The actions are one
+  button that opens the shared row menu.
+- **A face** is the party leader's species, or the pseudonym's when the save
+  has no leader: a player card carries no coat, so it is never a shiny. With
+  neither, or no portrait, it is the Guild's emblem.
+- **A Guild's color** is its emblem's first color, dyed into the panels' navy
+  so that words on it keep 4.5:1 (`guild-ground.ts`, held by its spec for all
+  twelve). It is the ground of the card's header, of the section strips and of
+  its tile on the roll. The swatch itself is only on the cloth hem.
+- **The card's header** hangs the banner of the Lampkeepers' hall, from the
+  hall's own painter. No picture was made for this.
+- A rank, "Online recently" and every record have an icon and their word, so
+  nothing rests on a color.
 
 ## §7 Art: what each part needs and what exists
 
@@ -1140,10 +1171,15 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
-- none (planned 2026-12-24, fleet job 11699; its three tickets are proposed
-  in that job's report and have no ids yet) joining without asking (§6.5):
-  the contract, then the server with one migration, then the game. After
-  #7802 and #7812.
+- #7862 done: joining without asking (§6.5), the contract: the setting, and
+  the field on a guild's summary.
+- #7863 done: joining without asking (§6.5), the server: the column, the
+  refusals and joining at once, merged 2026-12-25. It goes live with the
+  next api-time deploy, which runs its migration.
+- none (built 2026-12-25, fleet job 11869) how the Guild Roll looks (§6.6).
+- none (built 2026-12-25, fleet job 11866) joining without asking (§6.5), the
+  game: the leader's checkbox, the card's line and Join. It merges after
+  #7812, once the server's half is deployed and the owner has seen the words.
 - none (built 2026-12-23, fleet jobs 11181 and 11300) the Guild Roll's
   registered guilds as a grid of tiles (owner, 2026-12-22), its page rail in
   the footer: `docs/design/previews/guild-roll/README.md`.

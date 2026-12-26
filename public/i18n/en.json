@@ -18813,6 +18813,8 @@
                 }
             },
             "guild": "Guild: {{guild}}",
+            "guildmate": "Guildmate",
+            "guild-mark": "Show my Guild to other players",
             "visit-home": {
                 "label": "Visit home",
                 "name": "Visit {{name}}'s home"
@@ -19450,6 +19452,11 @@
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
+                "online-recently": "Online recently",
+                "last-online": "Last online {{when}}",
+                "last-online-over": "Last online over {{days}} days ago",
+                "actions": "Actions for {{player}}",
+                "last-online-while": "Last online a while ago",
                 "make-leader": "Make leader",
                 "make-officer": "Make officer",
                 "make-member": "Make member",
@@ -19458,7 +19465,9 @@
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
                 "applied-now": "You asked to join {{guild}}.",
-                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
+                "join-freely": "You can join without asking",
+                "join": "Join"
             },
             "applications": {
                 "heading": "Asking to join",
@@ -19591,6 +19600,33 @@
                 "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
                 "list": "Guildmates' open homes",
                 "changed": "Changed since your last visit"
+            },
+            "rename": {
+                "open": "Rename",
+                "heading": "Rename the Guild",
+                "intro": "A Guild can be renamed once a week.",
+                "done": "The Guild is called {{guild}} now.",
+                "wait": "You can rename the Guild again on {{date}}."
+            },
+            "edit": {
+                "open": "Edit",
+                "heading": "Edit the Guild",
+                "intro": "Change your Guild's tag, its emblem, and whether it is open to new players.",
+                "done": "Your changes are saved.",
+                "join-freely": "Anyone can join without asking",
+                "join-freely-hint": "Players join at once while there is room. Someone your Guild declined or removed still has to ask."
+            },
+            "save": "Save",
+            "saving": "Saving…",
+            "unchanged": "Nothing was changed.",
+            "news": {
+                "invite": "{{guild}} invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "invites": "{{count}} Guilds invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "request": "{{player}} wants to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "requests": "{{count}} players want to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "accepted": "{{guild}} said yes. You're a member now!",
+                "declined": "Your request to join {{guild}} wasn't accepted.",
+                "dismiss": "OK"
             },
             "lamps": {
                 "heading": "This week's lamps",

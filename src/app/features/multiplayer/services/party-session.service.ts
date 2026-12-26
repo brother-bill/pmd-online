@@ -305,6 +305,7 @@ import {
     parseGardenWater,
     parseExclusiveSetMessage,
     parsePresence,
+    parseWorldGuildMark,
     parseRunStart,
     parseRhythmMessage,
     parsePartyEscape,
@@ -337,6 +338,7 @@ import type { SharedCutsceneSignal, SharedCutsceneState } from '../lib/cutscene-
 import type { HomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { channelSend, classifySendFailure, settledPartySend, type PartyChannel } from './party-channel';
 import { PresencePacer, peersWithRoom } from '../lib/presence-pacer';
+import { WORLD_GUILD_MARK_KEY, type TownGuildMark } from '../lib/guild-mark.contract';
 import { HelperBadgeService } from './helper-badge.service';
 import { mplog, sid } from '../lib/mp-debug';
 import { sendBacklogBytes } from '../lib/observed-peer-connection';
@@ -697,6 +699,12 @@ export interface PeerPresence {
      * never trusted for anything.
      */
     helper?: number;
+    /**
+     * The Guild they wear by their name (doc 102 §4 idea 5), as the RELAY
+     * stamped it on a world record. Never read off a party record: ask
+     * `guildMarkOf`, which finds a party-mate's on their world copy.
+     */
+    guildMark?: TownGuildMark;
     lastSeen: number;
 }
 
@@ -3172,11 +3180,13 @@ export class PartySessionService {
                 this.eventLog.recv('world', 'presence', record, peerId);
                 const parsed = parsePresence(fromWorldPresence(record));
                 if (!parsed) continue;
+                const guildMark = parseWorldGuildMark(record[WORLD_GUILD_MARK_KEY]);
                 const before = (next ?? current).get(peerId)?.location;
                 next ??= new Map(current);
                 next.set(peerId, {
                     ...parsed,
                     accessories: normalizeAccessoryLook(parsed.accessories),
+                    ...(guildMark ? { guildMark } : {}),
                     peerId,
                     // The relay tick's place on its grid, not our receive time.
                     lastSeen: at,
@@ -3295,8 +3305,9 @@ export class PartySessionService {
     }
 
     /**
-     * The display name changed (`PlayerAliasService.nameChanged$`): open a
-     * new session on the world we are in, so everyone in Zosma sees it.
+     * The display name changed (`PlayerAliasService.nameChanged$`), or the
+     * Guild mark did (`GuildMarkService`), which the same ticket carries: open
+     * a new session on the world we are in, so everyone in Zosma sees it.
      *
      * The name others see (the roster, chat, a ghost's nameplate) is the
      * relay's: it writes the world ticket's `alias` claim over every presence
@@ -3400,6 +3411,16 @@ export class PartySessionService {
      */
     isPartyPeer(peerId: string): boolean {
         return this._peers().has(peerId);
+    }
+
+    /**
+     * The Guild this peer wears by their name, on the relay's word: a
+     * stranger's off their own record, a party-mate's off their world copy.
+     * Null with no world between us.
+     */
+    guildMarkOf(peer: PeerPresence): TownGuildMark | null {
+        const world = this.isPartyPeer(peer.peerId) ? this._worldPeers().get(peer.wid ?? '') : peer;
+        return world?.guildMark ?? null;
     }
 
     /**
