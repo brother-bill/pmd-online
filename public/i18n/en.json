@@ -12149,7 +12149,7 @@
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
                 "campCameraTurnLeft": "3D camera: turn left",
                 "campCameraTurnRight": "3D camera: turn right",
-                "campHudFocus": "3D camp: go to the on-screen buttons",
+                "campHudFocus": "2D camp or house: go to the buttons of the notice",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",

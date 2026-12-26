@@ -226,9 +226,8 @@ export const HUD_DOCK_TOP_START_VAR = '--hud-dock-top-start';
  * 0 the chat (the start lane, or the row under an upright canvas), 10 the "3D view" button a room
  * (`Home3dWalkHostComponent`) or a camp (`Camp3dWalkHostComponent`) shows
  * while its 3D view is down after a failure; a room and its camp are never
- * up at once — 11 the camp's "[F6] On-screen
- * buttons", the way to its 3D row off touch (the same host), 20 the
- * house's Decorate, 21 its Residents, 30 the square's Friends
+ * up at once — 20 the house's Decorate (the walked 3D
+ * camp has it in its row at the top left), 21 its Residents, 30 the square's Friends
  * (`HubMenuComponent`). Out of the row (`float`): 40 the quick mute's
  * speaker, while muted (`MuteShortcutComponent`).
  */

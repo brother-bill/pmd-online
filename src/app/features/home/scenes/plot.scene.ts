@@ -95,7 +95,7 @@ import type { CampHouse } from './yard-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { PlacedArtLoader } from './placed-art';
 import { drawPlacedItem } from './placed-props';
-import { doorstep, houseColliderBoxes, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
+import { doorstep, houseColliderBoxes, liesFlat, plotPropColliders, reachesDoor, scaleHouseModel, type PlotHouse, type PlotPropColliderInput } from './plot-prop-colliders';
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
@@ -123,8 +123,8 @@ import { PackHomeService } from '../services/pack-home.service';
 import { YardPiecesService } from '../services/yard-pieces.service';
 import { YardBedsService } from '../services/yard-beds.service';
 import { readSpots, type CellsAway } from '../lib/camp-spots';
-import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
-import type { YardBox, YardMoves, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
+import { coveredCells, inTheWay, takenGround } from '../view-3d/rooms/pack-yard';
+import type { YardBox, YardMoves, YardNeeds, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
@@ -1285,7 +1285,7 @@ export class PlotScene extends DistrictScene {
 
     protected override isUiCaptured(): boolean {
         // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`),
-        // and so does the walk while the 3D camp's buttons hold focus (F6 / R↑).
+        // and so does the walk while the 2D-only notice's buttons hold focus (F6 / R↑).
         return super.isUiCaptured() || this.editor.open() || this.handover.holding() || this.camp3dWalk.hudFocus();
     }
 
@@ -3319,7 +3319,10 @@ export class PlotScene extends DistrictScene {
         this.yardPiecesWatcher?.destroy();
         this.yardPiecesWatcher = this.sceneEffect(() => {
             const walls = this.yardPieces.walls();
-            untracked(() => this.editor.setCoveredGround(coveredCells(walls, this.yardSize())));
+            untracked(() => {
+                const { w, h } = this.yardSize();
+                this.editor.setCoveredGround(coveredCells(walls, { w, h }), walls.map(({ minX, maxX, minZ, maxZ }) => ({ x: (minX + maxX + w) / 2, y: (minZ + maxZ + h) / 2 })));
+            });
             if (walls === before) return;
             before = walls;
             untracked(() => {
@@ -3353,7 +3356,7 @@ export class PlotScene extends DistrictScene {
         }
         this.standCampWalls();
         const house = this.viewStructure();
-        const props = plotPropColliders({
+        const input: PlotPropColliderInput = {
             door: this.doorPoint(),
             // With the ground its 3D model stands on, at the size the camp's view stands it (owner 2026-11-21).
             house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
@@ -3375,12 +3378,13 @@ export class PlotScene extends DistrictScene {
                 .map(([, point]) => point),
             exit: this.exitRects.get('hub'),
             dressing: this.campDressing(),
-        });
+        };
+        const props = plotPropColliders(input);
         // The stall's box stands with the props: solid in either view.
         const solid = this.anchors.wares ? [...props.colliders, waresStallCollider(this.anchors.wares)] : props.colliders;
         if (solid.length > 0) this.propObstacles = buildColliders(this, solid);
         this.attachPropCollider();
-        this.settleReturnSpot();
+        this.settleReturnSpot(spot => reachesDoor(input, props, spot));
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
     }
@@ -3388,15 +3392,16 @@ export class PlotScene extends DistrictScene {
     /**
      * Back from the yard's Decorate onto the spot it was pressed on: if the
      * editor stood a solid piece (or a bigger house) there, the walker would
-     * be inside its box, so they come out at the door instead, the one place
-     * `plotPropColliders` always keeps open. Checked once, against the first
+     * be inside its box, or walled in between several (`reaches`), so they
+     * come out at the door instead, the one place `plotPropColliders` always
+     * keeps open. Checked once, against the first
      * set of boxes the arrival stands up.
      */
-    private settleReturnSpot(): void {
+    private settleReturnSpot(reaches: (spot: MapPoint) => boolean = () => true): void {
         if (!this.returnSpotUnchecked) return;
         this.returnSpotUnchecked = false;
         const sprite = this.player?.sprite;
-        if (!sprite || !this.propObstacles || !this.physics.overlap(sprite, this.propObstacles)) return;
+        if (!sprite || !this.propObstacles || (!this.physics.overlap(sprite, this.propObstacles) && reaches(sprite))) return;
         const door = this.doorPoint();
         this.placeLeader(door.x, door.y + CELL_PX);
         this.player.face('down');
@@ -4883,8 +4888,13 @@ export class PlotScene extends DistrictScene {
         const room = this.yardRoom();
         if (!around || !room) return null;
         const { w, h: d } = this.yardSize();
-        // A path or a rug is stood on; the rest of the old pieces, and every bed, keep their ground.
-        const old = (): Set<string> => new Set(footprintYardCells((this.yardRoom()?.placed ?? []).filter(item => !liesFlat(item.furnitureId))));
+        // A path or a rug is stood on; the rest of the old pieces, and every bed, can be overlapped but not stood in the place of.
+        const old = (): YardBox[] => (this.yardRoom()?.placed ?? []).flatMap(item => {
+            const def = getFurnitureDef(item.furnitureId);
+            if (!def || liesFlat(item.furnitureId)) return [];
+            const box = footprintBox(def, item);
+            return [{ minX: box.x - w / 2, maxX: box.x + box.w - w / 2, minZ: box.y - d / 2, maxZ: box.y + box.h - d / 2 }];
+        });
         const moves = this.yardMoves(old);
         const spots = () => this.wantedSpots() ?? { house: { x: 0, y: 0 }, stall: { x: 0, y: 0 } };
         const blocked = (): Set<string> => {
@@ -4892,14 +4902,19 @@ export class PlotScene extends DistrictScene {
             return this.blockedGround(this.awayFrom(this.yardMiddle(), house), this.viewStructure(), this.stallAt(stall));
         };
         const ground = (): YardBox[] => {
-            const { house } = spots();
-            // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
+            const { house, stall } = spots();
+            // The ways in stay free: whatever stood there would be walked through (`plotPropColliders`).
             const { x, y } = yardDoorCell(this.yardSize());
-            return takenGround([...blocked(), ...old(), cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d });
+            const land = this.blockedGround(this.awayFrom(this.yardMiddle(), house), null, null);
+            return [...takenGround([...land, cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d }), ...this.groundOf({ house, shop: stall }).ways];
         };
         const limit = campYardLimit(this.viewTerrain().id);
         await this.yardBeds.open({ blocked, shown: yard => yardWithinLimit(yard, limit) });
-        return { w, d, get taken() { return ground(); }, around, beds: this.yardBeds, ...(moves && { moves }) };
+        const bodies = (): readonly YardBox[] => {
+            const { house, stall } = spots();
+            return this.groundOf({ house, shop: stall }).bodies;
+        };
+        return { w, d, get taken() { return ground(); }, get stands() { return { bodies: bodies(), beds: old() }; }, around, beds: this.yardBeds, ...(moves && { moves }) };
     }
 
     private awayFrom(point: MapPoint, cells: CellsAway): MapPoint {
@@ -4911,30 +4926,39 @@ export class PlotScene extends DistrictScene {
         return stall ? this.awayFrom(stall, cells) : null;
     }
 
-    /** What the yard's editor moves the house and the shop with; `old` answers the cells of what else stands there. */
-    private yardMoves(old: () => ReadonlySet<string>): YardMoves | null {
-        const { spots } = this;
-        const check = this.checkOfSpots();
-        if (!spots || !check) return null;
-        const drawn = { house: spots.house, shop: spots.stall };
+    /** The ground the house and the shop take up there, and the ground in front of the door and the counter. */
+    private groundOf({ house, shop }: YardSpots): YardNeeds {
         const { w, h } = this.yardSize();
         const inYard = ({ x, y, w: wide, h: deep }: MapRect): YardBox => {
             const [minX, minZ] = [(x - this.yardOrigin.x) / CELL_PX - w / 2, (y - this.yardOrigin.y) / CELL_PX - h / 2];
             return { minX, minZ, maxX: minX + wide / CELL_PX, maxZ: minZ + deep / CELL_PX };
         };
-        const needs = ({ house, shop }: YardSpots): YardBox[] => {
-            const door = this.awayFrom(this.yardMiddle(), house);
-            const stall = this.stallAt(shop);
-            return [...houseColliderBoxes(door, this.fittedHouse(this.viewStructure()).house), doorstep(door), ...(stall ? [waresStallCollider(stall)] : [])].map(inYard);
+        const door = this.awayFrom(this.yardMiddle(), house);
+        const stall = this.stallAt(shop);
+        const counter = stall && waresStallCollider(stall);
+        return {
+            bodies: [...houseColliderBoxes(door, this.fittedHouse(this.viewStructure()).house), ...(counter ? [counter] : [])].map(inYard),
+            ways: [doorstep(door), ...(stall && counter ? [doorstep({ x: stall.x, y: counter.y + counter.h })] : [])].map(inYard),
         };
+    }
+
+    /** What the yard's editor moves the house and the shop with; `old` answers what else of the player's stands there. */
+    private yardMoves(old: () => readonly YardBox[]): YardMoves | null {
+        const { spots } = this;
+        const check = this.checkOfSpots();
+        if (!spots || !check) return null;
+        const drawn = { house: spots.house, shop: spots.stall };
         return {
             drawn,
             now: () => {
                 const now = this.wantedSpots();
                 return now ? { house: now.house, shop: now.stall } : drawn;
             },
-            needs,
-            trouble: at => check.trouble(at.house, at.shop) ?? ([...coveredCells(needs(at), this.yardSize())].some(cell => old().has(cell)) ? 'blocked' : null),
+            needs: at => this.groundOf(at),
+            trouble: at => {
+                const needs = this.groundOf(at);
+                return check.trouble(at.house, at.shop) ?? (old().some(box => inTheWay(box, needs)) ? 'blocked' : null);
+            },
             keep: ({ house, shop }) => this.packHomes.keepSpots(readSpots({ camp: this.terrain.id, house, shop })),
         };
     }

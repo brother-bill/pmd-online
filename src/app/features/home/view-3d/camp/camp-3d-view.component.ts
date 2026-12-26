@@ -37,6 +37,7 @@ import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -416,8 +417,6 @@ export class Camp3dViewComponent implements OnInit {
     readonly lostContext = output<void>();
     /** The camp is built and drawing: its host may offer the one-time 2D hint. */
     readonly ready = output<void>();
-    /** The row's Decorate is about to be pressed: whoever holds the row's focus mode lets go first. */
-    readonly decorating = output<void>();
 
     private readonly walk = inject(Camp3dWalkService);
     private readonly editor = inject(HomeEditorStore);
@@ -431,6 +430,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
+    private readonly input = inject(InputDeviceService);
     private readonly sheets = inject(SheetLoaderService);
     /** The 2D plot's particle manifest: a watering's drops and splash play its sheets. */
     private readonly particles = inject(ParticleLoaderService);
@@ -538,13 +538,6 @@ export class Camp3dViewComponent implements OnInit {
 
     /** A phone (`View3dPhoneService`): a touch screen, or a window as narrow as one. */
     private readonly phone = inject(View3dPhoneService).isPhone;
-    /**
-     * The phone row (owner 2026-11-23, 2026-11-30): walking on a phone, every
-     * camera button and Decorate are icons in ONE row
-     * (`View3dCameraToolsComponent.panel`). Walking only: the HUD's buttons
-     * are the row's while it stands.
-     */
-    protected readonly touchPanel = computed(() => this.phone() && !this.editing());
     /** Editing on a touch screen: the two turns behind their fold toggle, as before. */
     protected readonly touchEditing = computed(() => this.touchDevice() && this.editing());
     /** The camera buttons as the one icon row: the walk on a phone, or editing in a narrow window. */
@@ -552,33 +545,32 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * The camera buttons, named, with the key each stands for (the lake's
-     * strip is the same table): all five on a desktop, Recenter with its
-     * words; all five as icons, then the row's own Decorate walking, on the phone
-     * row; the turns alone editing on touch.
+     * strip is the same table): all five as icons, then Decorate while
+     * walking; the turns alone editing on touch.
      */
     protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
         this.bindings.bindings();
-        const panel = this.touchPanel();
         const camera = camp3dCameraTools({
             turnsOnly: this.touchEditing(),
             iconOnly: true,
             name: key => this.t(key),
             keysFor: action => this.bindings.keysFor(action),
         });
-        return panel ? [...camera, ...this.panelHudTools()] : camera;
+        return this.editing() ? camera : [...camera, ...this.panelHudTools()];
     });
 
 
     /**
      * Decorate (where the house editor's entry shows it at all: refused,
-     * described by its reason, where it cannot open), as the phone row's
-     * icon, with its key for `aria-keyshortcuts`. No
-     * Residents: nobody lives in the camp.
+     * described by its reason, where it cannot open), an icon on the
+     * phone's row and in words elsewhere, with its key for
+     * `aria-keyshortcuts`. No Residents: nobody lives in the camp.
      */
     private panelHudTools(): View3dCameraTool[] {
         return view3dHudTools({
             residents: false,
             decorate: this.editor.entry(),
+            prompt: this.phone() ? undefined : label => this.input.boundPrompt(label, INPUT_ACTIONS.HOME_EDITOR),
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -772,10 +764,10 @@ export class Camp3dViewComponent implements OnInit {
         }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
-        // The phone row carries Decorate while it stands, so the dock
+        // The row carries Decorate (owner 2026-12-26), so the dock
         // leaves its own out; walking only, given back on the way out.
         effect(() => {
-            const held = this.touchPanel();
+            const held = !this.editing();
             untracked(() => this.hudPanel.hold(held));
         }, { injector: this.injector });
     }
@@ -788,7 +780,6 @@ export class Camp3dViewComponent implements OnInit {
     /** A camera button: one step of the gesture it stands for; the phone row's Decorate its own. */
     protected pressTool(command: string): void {
         if (command === PANEL_DECORATE) {
-            this.decorating.emit();
             this.editor.pressDecorate();
             return;
         }

@@ -10266,7 +10266,7 @@
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D: girar a la izquierda",
                 "campCameraTurnRight": "Cámara 3D: girar a la derecha",
-                "campHudFocus": "Campamento 3D: ir a los botones en pantalla",
+                "campHudFocus": "Campamento o casa en 2D: ir a los botones del aviso",
                 "dungeonTalk": "Hablar con quien indica el aviso",
                 "dungeonFoldLog": "Plegar o desplegar el registro de combate",
                 "dungeonFoldParty": "Plegar o desplegar las fichas del equipo",

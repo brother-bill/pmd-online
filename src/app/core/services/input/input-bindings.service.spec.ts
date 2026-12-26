@@ -104,7 +104,7 @@ describe('InputBindingsService', () => {
         expect(freshService().buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)).toEqual([PAD_STICK.RIGHT_LEFT]);
     });
 
-    it('takes the walked 3D camp to its on-screen row on F6 and the right stick pushed up (ticket 5258)', () => {
+    it('takes the 2D camp and house to the notice\'s buttons on F6 and the right stick pushed up (ticket 5258)', () => {
         const bindings = freshService();
         expect(bindings.actionFor(keydown('F6'), [INPUT_ACTIONS.CAMP_HUD_FOCUS])).toBe(INPUT_ACTIONS.CAMP_HUD_FOCUS);
         expect(bindings.buttonsFor(INPUT_ACTIONS.CAMP_HUD_FOCUS)).toEqual([PAD_STICK.RIGHT_UP]);

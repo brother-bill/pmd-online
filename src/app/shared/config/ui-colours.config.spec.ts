@@ -269,6 +269,13 @@ describe('game button text contrast', () => {
         }
         const rules = [...css.matchAll(/^(\[data-pmd-place\][^{]*)\{([^}]*)\}/gm)];
         expect(rules).toHaveLength(3);
+        // The chat keeps the color it has everywhere else (owner 2026-12-26), docked or on its own.
+        for (const [, selector] of rules) {
+            expect(selector).not.toContain('app-chat-widget');
+            const docks = [...selector.matchAll(/app-hud-dock(?!\))[^,]*?\.hud-dock-item(:not\(:has\([^)]*\)\))?/g)].map(([, except]) => except);
+            for (const except of docks) expect(except).toBe(':not(:has(.chat-panel, .chat-icon, .log-rest))');
+            expect(selector).not.toMatch(/#game-container(?! > :not\(app-hud-dock\))/);
+        }
         const buttons = rules.find(([, selector]) => selector.includes('.pmd-hud-btn'))![2];
         for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
             expect(contrast(TEXT, rgb(fillOf(buttons, name)!)), name).toBeGreaterThanOrEqual(4.5);

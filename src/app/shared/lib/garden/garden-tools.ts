@@ -100,7 +100,7 @@ export function transplantFlower(options: {
     tier: number;
     bucketCount: number;
     blockedGround?: ReadonlySet<string>;
-    coveredGround?: ReadonlySet<string>;
+    coveredSpots?: readonly Cell[];
 }): TransplantResult {
     const from = options.rooms.find(room => room.id === options.fromRoomId);
     const item = from?.placed.find(p => p.instanceId === options.instanceId);
@@ -118,7 +118,7 @@ export function transplantFlower(options: {
             placedInBucket: options.bucketCount,
             movingInstanceId: sameRoom ? item.instanceId : undefined,
             blockedGround: options.blockedGround,
-            coveredGround: options.coveredGround,
+            coveredSpots: options.coveredSpots,
         },
         moved,
     );

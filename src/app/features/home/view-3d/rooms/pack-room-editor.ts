@@ -10,11 +10,13 @@ import {
     normalTurn,
     pieceLabel,
     putAway,
+    SPOT,
     type DecorPiece,
     type DecorPose,
     type DecorState,
 } from './pack-room-decor';
 import type { PackPieces } from './pack-room-pieces';
+import { BURIED } from './pack-yard';
 import { isLedge, type PackHit, type PackSet } from './pack-room-set';
 
 /** Lower than this a piece with nothing under it is on the floor, or on a step of it. */
@@ -24,7 +26,7 @@ const SETTLES = 0.45;
 /** One press of a nudge, a turn and a raise, meters and degrees: ordinary, and fine. */
 const STEP = { move: 0.1, turn: 15, raise: 0.05, handle: { turn: 5 } } as const;
 const FINE = { move: 0.01, turn: 1, raise: 0.01 } as const;
-/** How much of a piece's foot may be on ground the house or a garden bed takes. */
+/** How much of a piece's foot may be on ground nothing may be on. */
 const ON_TAKEN = 0.15;
 /** Of nine points across a piece's underside, this many rest on something, give or take a cushion. */
 const HELD_UP = 4;
@@ -747,17 +749,20 @@ export class PackRoomEditor {
         return high;
     }
 
-    /** Whether its foot is on ground something else has; its branches may hang over that. */
+    /** Whether its foot is on ground nothing may be on, most of it inside the house or the shop, or it in a bed's very place; its branches may hang over all that. */
     private onTaken(pose: DecorPose): boolean {
         const at = new THREE.Vector3();
         const matrix = poseMatrix(pose);
-        let [asked, taken] = [0, 0];
+        const set = this.host.set();
+        if (set.bedSpots.some(bed => Math.hypot(bed.x - pose.x, bed.z - pose.z) < SPOT.model)) return true;
+        let [asked, taken, inside] = [0, 0, 0];
         for (const cell of this.lift?.cells ?? []) {
             if (at.copy(cell).applyMatrix4(matrix).y > FOOT) continue;
             asked++;
-            if (this.host.set().isTaken(at.x, at.z)) taken++;
+            if (set.isTaken(at.x, at.z)) taken++;
+            else if (set.isInside(at.x, at.z)) inside++;
         }
-        return taken > asked * ON_TAKEN;
+        return taken > asked * ON_TAKEN || taken + inside > asked * BURIED;
     }
 
     /** Build the room round what was moved. */

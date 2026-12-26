@@ -8,7 +8,7 @@ import { terrainFor, type CampId } from '../../../shared/config/terrain-registry
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { WARES_STALLS } from '../config/wares-stall';
 import type { CampSpots } from '../lib/camp-spots';
-import type { YardMoves } from '../view-3d/rooms/pack-yard-plot';
+import type { YardBox, YardMoves } from '../view-3d/rooms/pack-yard-plot';
 import { PlotScene } from './plot.scene';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -115,11 +115,10 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
         expect(scene.restartVisit).toHaveBeenCalledExactlyOnceWith({ from: 'room', back: { x: 200, y: 300, facing: 'left', heading: 90, camera: null } });
     });
 
-    it('gives the yard editor both, keeps what it sets down, and does not let the house stand on the garden’s beds', async () => {
+    it('gives the yard editor both, keeps what it sets down, and lets the house overlap a garden bed, never swallow it or stand it before the door', async () => {
         const scene = plot();
         await scene.call('standSpots');
-        const { w, h } = scene.call<{ w: number; h: number }>('yardSize');
-        const moves = scene.call<YardMoves>('yardMoves', () => new Set<string>());
+        const moves = scene.call<YardMoves>('yardMoves', () => []);
         const here = { x: 0, y: 0 };
         expect(moves.now()).toEqual({ house: here, shop: here });
         const to = { house: { x: 2, y: 2 }, shop: here };
@@ -128,9 +127,13 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
         expect(scene.keepSpots).toHaveBeenCalledWith({ camp: 'forest', house: { x: 2, y: 2 } });
         expect(moves.now()).toEqual(to);
         // Its own ground, in meters from the yard's middle: the step in front of the door is below it.
-        const step = moves.needs(to).find(box => Math.abs(box.minZ - 2) < 1 && box.maxX - box.minX <= 1.01);
+        const step = moves.needs(to).ways.find(box => Math.abs(box.minZ - 2) < 1 && box.maxX - box.minX <= 1.01);
         expect(step).toBeDefined();
-        const bed = (): Set<string> => new Set([`${(w - 1) / 2 + 2},${(h - 1) / 2 + 2}`]);
-        expect(scene.call<YardMoves>('yardMoves', bed).trouble(to)).toBe('blocked');
+        const [body] = moves.needs(to).bodies;
+        const bed = (box: YardBox): string | null => scene.call<YardMoves>('yardMoves', () => [box]).trouble(to);
+        const deep = { minZ: body.minZ + 0.2, maxZ: body.minZ + 1.2 };
+        expect(bed({ ...deep, minX: body.maxX - 0.4, maxX: body.maxX + 0.6 })).toBeNull();
+        expect(bed({ ...deep, minX: body.maxX - 0.8, maxX: body.maxX + 0.2 })).toBe('blocked');
+        expect(bed(step!)).toBe('blocked');
     });
 });

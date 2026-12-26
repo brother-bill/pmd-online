@@ -17,7 +17,7 @@ import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatc
 import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -847,16 +847,18 @@ describe('HomeEditorStore — refusals are announced', () => {
         expect(store.announcement()?.key).toBe('story.home.editor.blocked.slots-full');
     });
 
-    it('puts nothing on the ground the art packs\' pieces cover, in the yard alone', async () => {
+    it('lets a bed overlap the art packs\' pieces, but not be where one is, in the yard alone', async () => {
         const { store } = setup(s => stock(s, 'flowers_town_1', 1));
         await store.openEditor();
-        store.setCoveredGround(new Set(['1,1']));
+        const { w, h } = getFurnitureDef('flowers_town_1')!.footprint;
+        const middle = { x: 1 + w / 2, y: 1 + h / 2 };
+        store.setCoveredGround(new Set(['1,1']), [middle]);
         store.selectRoom(1);
         store.select('flowers_town_1');
         store.setCursor({ x: 1, y: 1 });
         expect(await store.place()).toBe(false);
         expect(store.announcement()?.key).toBe('story.home.editor.blocked.occupied');
-        store.setCoveredGround(new Set());
+        store.setCoveredGround(new Set(['1,1']), [{ ...middle, x: middle.x + 0.1 }]);
         expect(await store.place()).toBe(true);
     });
 

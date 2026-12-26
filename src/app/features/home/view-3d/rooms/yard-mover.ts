@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 
 import { CAMP_MOVABLES, type CampMovable, type CellsAway } from '../../lib/camp-spots';
+import { inTheWay } from './pack-yard';
 import type { MoveState, YardBox, YardMoves, YardScenery, YardSpots, YardTrouble } from './pack-yard-plot';
 
 export interface YardMoverHost {
@@ -13,7 +14,6 @@ export interface YardMoverHost {
 
 const HOME: CellsAway = { x: 0, y: 0 };
 const same = (a: CellsAway, b: CellsAway): boolean => a.x === b.x && a.y === b.y;
-const overlap = (a: YardBox, b: YardBox): boolean => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 
 /**
  * The house and Sudowoodo's shop, moved about the yard a whole cell at a
@@ -44,7 +44,7 @@ export class YardMover {
         const trouble = this.moves.trouble(this.at);
         if (trouble) return trouble;
         const needs = this.moves.needs(this.at);
-        return this.host.standing().some(piece => needs.some(box => overlap(piece, box))) ? 'pieces' : null;
+        return this.host.standing().some(piece => inTheWay(piece, needs)) ? 'pieces' : null;
     }
 
     /** Take one up; whichever was is put back where it was. */

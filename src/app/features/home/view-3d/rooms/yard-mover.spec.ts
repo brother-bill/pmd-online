@@ -18,7 +18,10 @@ function yard({ kept = { house: HERE, shop: HERE } as YardSpots, pieces = [] as 
         drawn: kept,
         now: () => now,
         trouble: ({ house, shop }) => (house.x < -2 ? 'way' : house.x === shop.x + 4 && house.y === shop.y ? 'blocked' : null),
-        needs: ({ house }) => [{ minX: house.x - 0.5, maxX: house.x + 0.5, minZ: house.y - 0.5, maxZ: house.y + 0.5 }],
+        needs: ({ house }) => ({
+            bodies: [{ minX: house.x - 0.5, maxX: house.x + 0.5, minZ: house.y - 0.5, maxZ: house.y + 0.5 }],
+            ways: [{ minX: house.x - 0.2, maxX: house.x + 0.2, minZ: house.y + 0.5, maxZ: house.y + 1.5 }],
+        }),
         keep,
     }, { movable, cell: 0.5 }, { standing: () => pieces, onState: state => states.push(state), onKept });
     return { mover, movable, keep, onKept, last: () => states.at(-1)! };
@@ -61,12 +64,16 @@ describe('moving the house and the shop about the yard', () => {
         expect(keep).toHaveBeenCalledOnce();
     });
 
-    it('does not stand on the player’s own furniture', () => {
-        const { mover, last } = yard({ pieces: [{ minX: 1.2, maxX: 1.8, minZ: 0, maxZ: 0.4 }] });
+    it.each([
+        ['overlaps the player’s own furniture', { minX: 1.2, maxX: 1.9, minZ: 0, maxZ: 0.4 }, null],
+        ['does not swallow it', { minX: 1.1, maxX: 1.6, minZ: 0, maxZ: 0.4 }, 'pieces'],
+        ['does not have it in front of the door', { minX: 1.1, maxX: 1.6, minZ: 1, maxZ: 1.4 }, 'pieces'],
+    ])('%s', (_name, piece, trouble) => {
+        const { mover, last } = yard({ pieces: [piece] });
         mover.choose('house');
         mover.step(1, 0);
-        expect(last().trouble).toBe('pieces');
-        expect(mover.setDown()).toBe(false);
+        expect(last().trouble).toBe(trouble);
+        expect(mover.setDown()).toBe(!trouble);
     });
 
     it('goes back where it was when it is let go of, and to the camp’s own place when it is asked to', () => {

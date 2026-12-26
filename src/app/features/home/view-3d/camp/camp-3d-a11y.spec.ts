@@ -120,13 +120,14 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
             ['Zoom in', '='],
             ['Zoom out', '-'],
             ['Recenter camera', 'C'],
+            ['[F] Decorate', 'F'],
         ]);
         for (const button of buttons) {
             expect(button.type).toBe('button');
             expect(button.hasAttribute('libgamebtn')).toBe(true);
         }
         // The icons are decoration; the name is the words, and an icon-only button's title says them too.
-        const icons = [...group.querySelectorAll('app-hud-icon')];
+        const icons = [...group.querySelectorAll('app-hud-icon, lib-icon')];
         expect(icons).toHaveLength(buttons.length);
         for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true');
         for (const button of buttons.filter(b => b.hasAttribute('aria-label'))) expect(tooltipText(button)).toBe(button.getAttribute('aria-label'));

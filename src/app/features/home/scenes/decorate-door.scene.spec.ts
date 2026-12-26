@@ -29,7 +29,7 @@ const scene = PlotScene.prototype as unknown as {
     onInit(data?: object): void;
     onDistrictCreate(): Promise<void>;
     shutDoorAfterReveal(stage: unknown): void;
-    settleReturnSpot(): void;
+    settleReturnSpot(reaches?: (spot: { x: number; y: number }) => boolean): void;
     roomDoor(): unknown;
 };
 
@@ -411,6 +411,12 @@ describe('the camp stands the walker back on the spot', () => {
         expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(400, 200 + CELL_PX);
         expect(subject.player.face).toHaveBeenCalledExactlyOnceWith('down');
         expect(subject.physics.overlap).toHaveBeenCalledOnce();
+    });
+
+    it('walled in by several: out at the door too', () => {
+        const subject = camp({ from: 'room', back });
+        scene.settleReturnSpot.call(subject, () => false);
+        expect(subject.placeLeader).toHaveBeenCalledExactlyOnceWith(400, 200 + CELL_PX);
     });
 
     it('a clear spot stays where it is', () => {

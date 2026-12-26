@@ -27,6 +27,7 @@ import {
     isStandingPiece,
     liesFlat,
     plotPropColliders,
+    reachesDoor,
     scaleHouseModel,
     yardPieceBox,
 } from './plot-prop-colliders';
@@ -399,6 +400,19 @@ describe('the route guard', () => {
         expect(result.skipped).toEqual(['besides:0']);
         expect(result.pieces.map(piece => piece.box)).toEqual([yardPieceBox(crate(0, 4), origin), free]);
         expect(liesFlat(crate(0, 4).furnitureId)).toBe(false);
+    });
+
+    it('tells a walker with a way to the door from one walled in between overlapping pieces', () => {
+        const spot = { x: door.x, y: door.y + CELL_PX * 7 };
+        const around = (w: number): MapRect[] => [
+            { x: spot.x - 40, y: spot.y - 44, w: 80, h: 16 }, { x: spot.x - 40, y: spot.y + 22, w: 80, h: 16 },
+            { x: spot.x - 40, y: spot.y - 44, w: 16, h: 82 }, { x: spot.x + 24, y: spot.y - 44, w: 16, h: w },
+        ];
+        const input = campInput(id, house, [], tier);
+        const reaches = (besides: MapRect[]): boolean => reachesDoor(input, { colliders: besides.map(box => ({ kind: 'rect', ...box })) }, spot);
+        expect(reaches([])).toBe(true);
+        expect(reaches(around(30))).toBe(true);
+        expect(reaches(around(82))).toBe(false);
     });
 
     it('save order decides which of two pieces yields when either alone would be fine', () => {

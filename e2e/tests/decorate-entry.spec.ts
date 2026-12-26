@@ -41,10 +41,10 @@ function editorState(page: Page): Promise<{ open: boolean; roomId: string | null
     return page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state());
 }
 
-/** Decorate in the dock: visible, enabled, and the rule's `kind` for where the player stands. */
+/** Decorate in the dock, or in the 3D camp's row at the top left: visible, enabled, and the rule's `kind` for where the player stands. */
 async function expectDecorate(page: Page, kind: 'open' | 'walk-in', where: string): Promise<void> {
-    const button = page.locator('app-hud-dock').getByRole('button', { name: /Decorate$/ });
-    await expect(button, `Decorate is in the dock ${where}`).toBeVisible();
+    const button = page.locator('app-hud-dock, app-view-3d-camera-tools').getByRole('button', { name: /Decorate$/ });
+    await expect(button, `Decorate is on the screen ${where}`).toBeVisible();
     await expect(button, `Decorate is not disabled ${where}`).not.toHaveAttribute('aria-disabled', 'true');
     await expect.poll(async () => (await editorState(page)).entry.kind, { message: `Decorate's rule ${where}` }).toBe(kind);
 }
