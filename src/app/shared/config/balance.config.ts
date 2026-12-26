@@ -7972,10 +7972,10 @@ export const BALANCE = {
     fish3dEnabled: true,
     /**
      * The shared pier (doc 108): the other players who are fishing stand
-     * round you at the pond's lake (`PierService`). Off until everything that
-     * draws them, names them and lets you mute them is in (doc 108 §10).
+     * round you at the pond's lake (`PierService`). Off sends nothing about
+     * your lake and shows nobody else's.
      */
-    sharedPier: false as boolean,
+    sharedPier: true as boolean,
     /**
      * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks

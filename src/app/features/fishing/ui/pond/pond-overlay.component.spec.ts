@@ -150,7 +150,7 @@ describe('Whiscash Pond — the lake in full view', () => {
         fishingStub.buyPrize.mockClear();
     });
 
-    it('is a modal dialog named for the pond, with Log, Rods & Prizes and Leave as buttons — no tabs', async () => {
+    it('is a modal dialog named for the pond, with Log, Rods & Prizes, Fishing now and Leave as buttons — no tabs', async () => {
         const { el } = await render({ lakeAvailable: true });
         // The shared full-view chrome's root is the dialog (FullViewComponent).
         const root = el.querySelector<HTMLElement>('.pond .full-view')!;
@@ -164,6 +164,7 @@ describe('Whiscash Pond — the lake in full view', () => {
         expect([...el.querySelectorAll('.bar button')].map(b => b.textContent?.trim())).toEqual([
             enText('story.fishing.ui.button.log'),
             enText('story.fishing.ui.button.rods'),
+            enText('story.fishing.ui.pier.button').replace('{{n}}', '0'),
             enText('story.fishing.ui.leave'),
         ]);
         expect(el.querySelector('[role="tab"], [role="tablist"], [role="tabpanel"]')).toBeNull();
