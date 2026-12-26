@@ -22,7 +22,7 @@ import type { SpawnEntry } from '../../../../shared/config/dungeon-registry';
 import { isLegendarySpecies, pmdGenerations, speciesGenders } from '../../../../shared/lib/pokemon-data';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { hash32 } from '../../../../shared/lib/util/rng';
-import { eggMoveBaseSpecies, eggMovesFor } from '../../../dungeon/lib/progression';
+import { eggMoveBaseSpecies, hatchEggMovesFor } from '../../../dungeon/lib/progression';
 
 /** The spawn tables the board reads, keyed by registry dungeon id (`DungeonSpawnTablesService`). */
 export type EggSpawnTables = Readonly<Record<string, readonly SpawnEntry[]>>;
@@ -48,15 +48,15 @@ export function eggGrantId(missionId: string): string {
  * Whether `species` (a base form) can come from an Egg (doc 91 §3.2): never a
  * legendary or mythical, never Kecleon, and a species newer than EoS (past
  * Dex 493, or a regional form) only when it has an egg move the game can give
- * it (the owner's rule). "Can give" is `eggMovesFor`, the list the hatch draws
- * from, so a newer species is never an Egg that hatches with none.
+ * it (the owner's rule). "Can give" is `hatchEggMovesFor`, the list the hatch
+ * draws from, so a newer species is never an Egg that hatches with none.
  */
 export function canHatchFromEgg(species: string): boolean {
     const dex = pmdGenerations.get(9).species.get(species);
     if (!dex) return false;
     if (NO_EGG_SPECIES.has(dex.id) || isLegendarySpecies(dex.name)) return false;
     const newer = dex.num > EOS_LAST_DEX || REGIONAL_FORMES.some(region => dex.forme.startsWith(region));
-    return !newer || eggMovesFor(dex.name).length > 0;
+    return !newer || hatchEggMovesFor(dex.name).length > 0;
 }
 
 /**

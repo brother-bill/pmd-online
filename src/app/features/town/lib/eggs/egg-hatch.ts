@@ -50,7 +50,7 @@ export interface HatchMoves {
  * hatchling that knows four moves at level 1 gets one egg move, in its last
  * slot (EoS caps it at one; doc 91 decided it always gets that one).
  *
- * `pool` is `eggMovesFor` (already the base form's list, implemented moves
+ * `pool` is `hatchEggMovesFor` (already the base form's list, implemented moves
  * only). With `enabled` false (`BALANCE.eggMovesEnabled`) or an empty pool,
  * the level-1 moves alone.
  */
@@ -124,4 +124,9 @@ export function hatchShiny(seed: number, odds: number = BALANCE.shinySpawnChance
 export function hatchRosterId(egg: { readonly id: string; readonly species: string }): string {
     const slug = egg.species.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     return `${slug}-egg-${(hashString(egg.id) >>> 0).toString(36)}`;
+}
+
+/** Whether `id` is one `hatchRosterId` made. A recruit's own id ends in its time (`pichu-1766650000000`). */
+export function isHatchRosterId(id: string): boolean {
+    return /^[a-z0-9-]+-egg-[0-9a-z]{1,7}$/.test(id);
 }
