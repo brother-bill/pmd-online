@@ -619,6 +619,13 @@ wrong move is worse than an honest type burst:
 Re-measure with `pnpm run audit:move-vfx`; it fails if an authored key
 stops naming a real sheet, which is the one way this table can rot.
 
+The audit also reads every sheet's pixels and fails on one that would draw
+as a box (a frame with no transparency, a wrong frame size): none does
+(2026-12-26). It lists the 25 strips wider than 4096 px as well, among them
+four of Gust's five layers. Many phone GPUs refuse a texture that wide and
+draw it as black squares, so the particle loader folds such a strip into
+rows on those devices (`shared/lib/rendering/fold-sheet.ts`).
+
 ## 2. Priority — by "feels like PMD" restored per hour
 
 1. ~~Status visuals~~ **Done (A2, 2026-09-14)** — badges, application flash,
