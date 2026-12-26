@@ -70,7 +70,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
     const stage = {
         show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setBedrooms: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
-        setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
+        setDecorating: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
         keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null),
     };
@@ -260,20 +260,17 @@ describe('the furnished rooms dialog', () => {
         expect(stage.decorate).toHaveBeenCalledWith('turnLeft');
     });
 
-    it('uses the chosen piece by a button of its own, if it does anything', async () => {
-        const { root, stage, create, settle, click } = await mount();
-        create.mock.calls[0][0].onDecor({ ...LAMP });
-        await settle();
-        // The button keeps its place, so the ones beside it never move under a press.
-        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-disabled')).toBe('true');
-        await click('[data-act="use"]');
-        expect(stage.usePiece).not.toHaveBeenCalled();
+    it('offers nothing to use while decorating, only what moves the piece', async () => {
+        const { root, stage, create, settle } = await mount();
         stage.actionOf.mockReturnValue('lightOff');
-        create.mock.calls[0][0].onDecor({ ...LAMP });
-        await settle();
-        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-label')).toBe('Light off');
-        await click('[data-act="use"]');
-        expect(stage.usePiece).toHaveBeenLastCalledWith('R2_Lamp_1');
+        for (onPhone of [false, true]) {
+            create.mock.calls[0][0].onDecor({ ...LAMP });
+            await settle();
+            expect(root.querySelector('[data-act="turnLeft"]')).not.toBeNull();
+            expect(root.querySelector('[data-act="use"]')).toBeNull();
+            expect(root.querySelector('[data-testid="pack-room-fine"]')).toBeNull();
+        }
+        expect(stage.usePiece).not.toHaveBeenCalled();
     });
 
     it('opens a design room empty and ready to decorate', async () => {
@@ -718,14 +715,12 @@ describe('the player\'s own home', () => {
         expect(yard.root.querySelector('[data-piece="R2_Painting_1"]')).toBeNull();
     });
 
-    it('does what is done at home: over the room, or by leaving it', async () => {
+    it('does what is done at home over the room', async () => {
         const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
-        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }, { key: 'old', label: 'Old', icon: 'kind' }] }), saved());
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }] }), saved());
         await click('[data-stay="residents"]');
         expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
         expect(close).not.toHaveBeenCalled();
-        await click('[data-stay="old"]');
-        await vi.waitFor(() => expect(close).toHaveBeenCalledWith('old'));
     });
 
     it('goes outside by a button, once it is black in here', async () => {

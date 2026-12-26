@@ -260,8 +260,6 @@ export interface PackRoomStage extends SharedRoomStage {
     /** Move the furniture instead of using it. */
     setDecorating(on: boolean): void;
     decorate(act: PackRoomDecorAct): void;
-    /** Small steps for every nudge and turn. */
-    setFine(on: boolean): void;
     /** Look at the furniture instead of using it: a press takes a copy of a piece up to be turned, and nothing in the room moves. */
     setBrowsing(on: boolean): void;
     /** Choose a piece of the room by its name in the pack, and bring the camera to it; false when it is not there. */

@@ -34,7 +34,6 @@ import {
     isDesignRoom,
     planOf,
     setIn,
-    type PackRoomAction,
     type PackRoomDecorAct,
     type PackRoomSet,
     type PackRoomSpecies,
@@ -99,13 +98,13 @@ const ACT_ICONS: Readonly<Record<(typeof PACK_ROOM_PIECE_ACTS)[number], HudIconN
 
 type Tab = 'home' | 'garden' | 'plan' | 'pieces' | 'options';
 
-/** Something to do at home besides furnishing: with `run` it is done over the room, without it the room is left and answers its key. */
+/** Something to do at home besides furnishing, done over the room. */
 export interface HomeAct {
     readonly key: string;
     readonly label: string;
     readonly icon: RoomIconName;
     /** Answers who is home afterwards, when that may have changed. */
-    readonly run?: () => Promise<readonly RoomBody[] | void>;
+    readonly run: () => Promise<readonly RoomBody[] | void>;
 }
 
 /** The player's own home, as the camp's door opens it; with no such data, this is the developers' look at every room. */
@@ -155,11 +154,11 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
  *
  * There is no mode to switch (owner 2026-12-22). A click on a piece chooses
  * it, and its buttons float over it: it is moved by dragging it or one of
- * the handles on it, and used by the first button if it does anything. A
+ * the handles on it. Nothing is used while decorating (owner 2026-12-26). A
  * click on the floor walks there; on a wall, the panel shows what can be
  * changed of it, clear of the view. While Walk has focus, arrows or WASD
- * walk, Z and X turn, minus and plus zoom, and pressing it (Enter) uses what
- * the Pokémon stands at. Nothing is kept until Save, and leaving a changed
+ * walk, Z and X turn, minus and plus zoom, and pressing it (Enter) picks a
+ * piece up and puts it down. Nothing is kept until Save, and leaving a changed
  * room asks first.
  *
  * With a `HomeStay` it is the player's home (owner 2026-12-22): their own
@@ -245,9 +244,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     </p>
                                     <div class="acts few" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
                                         <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
-                                            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-act="use" [attr.aria-label]="useText(action())" [libTooltip]="useText(action())" libTooltipPosition="above" [attr.aria-disabled]="!action() || null" (click)="usePiece()">
-                                                <app-room-icon name="use" />
-                                            </button>
                                             @for (act of pieceActs; track act) {
                                                 <button
                                                     type="button"
@@ -264,9 +260,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                     <app-hud-icon [name]="icons[act]" />
                                                 </button>
                                             }
-                                            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-fine" [attr.aria-label]="t('packRooms.decor.fine')" [libTooltip]="t('packRooms.decor.fineInfo')" libTooltipPosition="above" [attr.aria-pressed]="fine()" (click)="setFine(!fine())">
-                                                <app-hud-icon name="fine" />
-                                            </button>
                                             @if (sold(); as ware) {
                                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-track" [attr.aria-label]="t('packRooms.wares.track')" [libTooltip]="t('packRooms.wares.trackInfo')" libTooltipPosition="above" [attr.aria-pressed]="tracked.has(ware)" (click)="tracked.toggle(ware)">
                                                     <app-room-icon name="track" />
@@ -299,9 +292,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             <div class="hold" data-testid="pack-room-hold">
                                 <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [slim]="true" />
                                 <div class="acts" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
-                                    @if (action(); as does) {
-                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-act="use" [attr.aria-label]="useText(does)" [libTooltip]="useText(does)" libTooltipPosition="above" (click)="usePiece()"><app-room-icon name="use" /></button>
-                                    }
                                     @for (act of holdActs; track act) {
                                         <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="above" (click)="perform(act)"><app-hud-icon [name]="icons[act]" /></button>
                                     }
@@ -371,7 +361,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                         }
                                         <p class="note">{{ t('packRooms.yard.gardenInfo') }}</p>
                                         <div class="stay">
-                                            <button type="button" libGameBtn variant="secondary" data-stay="garden" (click)="doAct({ key: 'garden' })"><app-room-icon name="kind" />{{ t('packRooms.yard.garden') }}</button>
+                                            <button type="button" libGameBtn variant="secondary" data-stay="garden" (click)="goOut('garden')"><app-room-icon name="kind" />{{ t('packRooms.yard.garden') }}</button>
                                         </div>
                                     </div>
                                 }
@@ -583,7 +573,6 @@ export class PackRoomDialogComponent {
         { key: 'pieces', label: this.t('packRooms.panel.pieces') },
         { key: 'options', label: this.t('packRooms.panel.options') },
     ]);
-    protected readonly fine = signal(false);
     protected readonly shuffling = signal(false);
     protected readonly decor = signal<DecorState>(DECOR_IDLE);
     /** Something asked for that did not come: a piece, or a room anew. */
@@ -684,15 +673,7 @@ export class PackRoomDialogComponent {
         return piece ? catalogEntry(this.catalog() ?? [], piece) : undefined;
     });
     protected readonly chosenName = computed(() => this.entry()?.label ?? this.decor().chosen ?? '');
-    /** Counts what was used: a lamp switched on offers Light off next. */
-    private readonly used = signal(0);
-    /** What the chosen piece does, if anything: open, light up, be sat on. */
-    protected readonly action = computed(() => {
-        this.used();
-        const { piece } = this.decor();
-        return piece ? this.view()?.stage?.actionOf(piece.id) ?? null : null;
-    });
-    /** The same if the shop has it: only that can be marked there. */
+    /** The chosen piece if the shop has it: only that can be marked there. */
     protected readonly sold = computed(() => {
         const ware = this.entry();
         return ware && waresRoom(ware.file) ? ware : undefined;
@@ -857,11 +838,7 @@ export class PackRoomDialogComponent {
         if (this.stay && !this.destroyed) this.view()?.focusKeys();
     }
 
-    protected async doAct({ key, run }: Pick<HomeAct, 'key' | 'run'>): Promise<void> {
-        if (!run) {
-            await this.goOut(key);
-            return;
-        }
+    protected async doAct({ run }: HomeAct): Promise<void> {
         const others = await run();
         if (others && this.stay && !this.destroyed) this.view()?.stage?.setBodies(this.stay.leader, others);
     }
@@ -882,10 +859,6 @@ export class PackRoomDialogComponent {
 
     protected t(key: string, params?: Record<string, unknown>): string {
         return this.translations.instant(key, params) as string;
-    }
-
-    protected useText(action: PackRoomAction | null): string {
-        return this.t(action ? `packRooms.menu.act.${action}` : 'packRooms.menu.noUse');
     }
 
     protected label(set: PackRoomSet): string {
@@ -1032,14 +1005,6 @@ export class PackRoomDialogComponent {
         else this.chooseSpot({ ...this.spot(), wall: null });
     }
 
-    protected usePiece(): void {
-        const { piece } = this.decor();
-        if (!this.action()) return;
-        this.view()?.focusKeys();
-        if (piece) this.view()?.stage?.usePiece(piece.id);
-        this.used.update(count => count + 1);
-    }
-
     protected onDecor(state: DecorState): void {
         this.decor.set(state);
         if (state.unsaved && !this.learned()) {
@@ -1064,11 +1029,6 @@ export class PackRoomDialogComponent {
     protected setFollow(event: Event): void {
         this.follow.set((event.target as HTMLInputElement).checked);
         this.view()?.stage?.setFollow(this.follow());
-    }
-
-    protected setFine(on: boolean): void {
-        this.fine.set(on);
-        this.view()?.stage?.setFine(on);
     }
 
     protected actKey(act: PackRoomDecorAct): string {

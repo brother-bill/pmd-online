@@ -200,6 +200,11 @@ class LivePackRoomStage implements PackRoomStage {
     private filling = false;
     private decorating = false;
     private browsing = false;
+    /** Moving the furniture, and not only looking at it as in the shop. */
+    private get furnishing(): boolean {
+        return this.decorating && !this.browsing;
+    }
+
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
     private drag: { readonly id: number; readonly x: number; readonly y: number; readonly grip: HandleGrip | null; readonly spins: boolean; /** Where on the ground the house or the shop is held. */ carries: THREE.Vector3 | null; moved: boolean; last: { x: number; y: number } } | null = null;
     private readonly gizmo = new PackRoomGizmo();
@@ -1014,10 +1019,6 @@ class LivePackRoomStage implements PackRoomStage {
         this.deps.onSpot(piece ? { kind: 'piece', id: piece.id, file: piece.file, name: piece.name, action: set.useOf(piece.id)?.action() ?? null } : room === null ? null : { kind: 'floor', room }, on, true);
     }
 
-    setFine(on: boolean): void {
-        this.editor.fine = on;
-    }
-
     decorate(act: PackRoomDecorAct): void {
         if (!this.set) return;
         const { editor } = this;
@@ -1347,10 +1348,13 @@ class LivePackRoomStage implements PackRoomStage {
             else this.editor.choose(null);
             return true;
         }
-        const act = DECOR_KEYS[key];
+        // Shift turns a comma and a period into other signs, by the keyboard's own layout.
+        const act = DECOR_KEYS[key] ?? (event.shiftKey ? SHIFTED_KEYS[event.code] : undefined);
         if (this.browsing && !(act && BROWSING_ACTS.has(act))) return false;
         if (!act || (!this.editor.current && act !== 'next')) return false;
+        this.editor.fine = event.shiftKey;
         this.decorate(act);
+        this.editor.fine = false;
         return true;
     }
 
@@ -1405,7 +1409,7 @@ class LivePackRoomStage implements PackRoomStage {
                 const by = STICK.house * dt;
                 mover.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
             } else if (editor.current) {
-                const by = STICK.piece * dt * (editor.fine ? 0.25 : 1);
+                const by = STICK.piece * dt;
                 this.pointer = null;
                 editor.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, 0, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
             }
@@ -1478,7 +1482,7 @@ class LivePackRoomStage implements PackRoomStage {
             return;
         }
         // A piece chosen comes first; then what the Pokémon stands at.
-        if (this.decorating && !this.browsing && editor.current) {
+        if (this.furnishing && editor.current) {
             if (editor.holding) editor.putDown();
             else editor.take(editor.current);
             return;
@@ -1492,7 +1496,8 @@ class LivePackRoomStage implements PackRoomStage {
             this.talk(met);
             return;
         }
-        const use = set.inReach(this.leader, this.face, AT_HAND);
+        // Decorating, nothing is used: the furniture is only moved.
+        const use = this.furnishing ? null : set.inReach(this.leader, this.face, AT_HAND);
         if (use) this.arrive({ use, at: this.leader });
         else if (this.decorating) editor.next(this.leader);
     }
@@ -1550,7 +1555,7 @@ class LivePackRoomStage implements PackRoomStage {
         return box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()).add(this.set!.group.position) : null;
     }
 
-    private dragTo({ clientX, clientY }: PointerEvent): void {
+    private dragTo({ clientX, clientY, shiftKey }: PointerEvent): void {
         const { drag, editor } = this;
         if (!drag) return;
         if (!drag.moved) {
@@ -1579,7 +1584,9 @@ class LivePackRoomStage implements PackRoomStage {
         const { handle, at, from } = drag.grip;
         if (!this.aim(clientX, clientY)) return;
         const to = handleSpot(handle, at, this.ray.ray);
+        editor.fine = shiftKey;
         if (from && to) editor.slide(handleDrag(handle, from, to));
+        editor.fine = false;
         else if (to) drag.grip.from = to;
     }
 
@@ -1744,7 +1751,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.tellPrompt(set);
         if (this.decorating) {
             this.tellHint(this.pointHint);
-            this.tellNear(this.editor.holding || (this.editor.current && !this.browsing) ? null : this.nearHint(set));
+            this.tellNear(this.furnishing ? null : this.nearHint(set));
             return;
         }
         if (this.orbit.dragging) this.pointer = null;
@@ -1965,6 +1972,9 @@ const DECOR_KEYS: Readonly<Record<string, PackRoomDecorAct>> = {
     arrowleft: 'moveLeft', arrowright: 'moveRight', arrowup: 'moveAway', arrowdown: 'moveNear',
     ',': 'turnLeft', '.': 'turnRight', pageup: 'raise', pagedown: 'lower', n: 'next', m: 'take', delete: 'putAway', backspace: 'putAway',
 };
+
+/** Where a comma and a period are. */
+const SHIFTED_KEYS: Readonly<Record<string, PackRoomDecorAct>> = { Comma: 'turnLeft', Period: 'turnRight' };
 
 /** What may be done to a piece that is only being looked at. */
 const BROWSING_ACTS: ReadonlySet<PackRoomDecorAct> = new Set(['next', 'turnLeft', 'turnRight']);
