@@ -16,7 +16,9 @@ useRecruitReceipts(false);
  * through the prototype over a stand-in as `boss-recruit-roll-wiring.spec.ts`
  * does: the log line, the sound and the sparkle, once per shiny per floor,
  * off what `visibleEnemies()` (Z-targeting's rule) says the leader can see,
- * and only at the leader's prompt. The stand-in records what the sparkle
+ * and only at the leader's prompt. A wild one out of sight is heard first
+ * (owner 2026-12-25): the sound and a line that says neither who nor where.
+ * The stand-in records what the sparkle
  * draws (`shiny-sparkle.spec.ts` owns its shape): its stars, its tweens, and
  * a later wave held until the spec runs it.
  */
@@ -29,6 +31,7 @@ interface StandInEnemy {
     isShiny: boolean;
     isBoss: boolean;
     isPassive: boolean;
+    coatDraw?: number;
     stats: { hp: number };
     cinematicTarget: () => { x: number; y: number; displayHeight: number } | null;
 }
@@ -48,9 +51,14 @@ function enemy(id: string, extra: Partial<StandInEnemy> = {}): StandInEnemy {
     };
 }
 
-function floor(enemies: StandInEnemy[]) {
+const HEARD: [string, undefined] = ['dungeon.log.floor.shiny-nearby', undefined];
+/** Long enough for the last chime to have rung out. */
+const LATER = SHINY_SIGHTING_SFX.lengthMs;
+
+function floor(enemies: StandInEnemy[], floorNumber = 3) {
     const messages: [string, Record<string, unknown> | undefined][] = [];
     const play = vi.fn(async () => undefined);
+    let board = enemies;
     let visible: StandInEnemy[] = [];
     let prompt = true;
     let bossIntroDone = false;
@@ -66,6 +74,7 @@ function floor(enemies: StandInEnemy[]) {
         }
         return api;
     };
+    const time = { now: 0, delayedCall: (_ms: number, fn: () => void) => void laterWaves.push(fn) };
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         sys: { isActive: () => true },
         add: { text: (_x: number, _y: number, text: string) => (stars.push(text), glyph()) },
@@ -73,12 +82,16 @@ function floor(enemies: StandInEnemy[]) {
             add: (config: Record<string, unknown>) => void tweens.push(config),
             addCounter: (config: Record<string, unknown>) => void counters.push(config),
         },
-        time: { delayedCall: (_ms: number, fn: () => void) => void laterWaves.push(fn) },
+        time,
+        shinyChimedAt: -Infinity,
+        run: { runSeed: () => 77, coatSalt: () => 5 },
         player: {},
-        turnEngine: { playerAcceptsActions: () => prompt },
+        turnEngine: { playerAcceptsActions: () => prompt, getAllEnemies: () => board.filter(e => e.stats.hp > 0) },
+        // The list the floor began with: a later spawn is on the engine's only
         enemies,
         shinySightings: new ShinySightings(),
         dungeonTurnStore: {
+            floorNumber: () => floorNumber,
             addMessage: (key: string, params?: Record<string, unknown>) => void messages.push([key, params]),
         },
         battleSfx: { play },
@@ -96,6 +109,8 @@ function floor(enemies: StandInEnemy[]) {
         counters,
         laterWaves,
         visibleEnemies,
+        wait: (ms: number) => void (time.now += ms),
+        stand: (list: StandInEnemy[]) => void (board = list),
         see: (list: StandInEnemy[]) => void (visible = list),
         prompt: (open: boolean) => void (prompt = open),
         introOver: () => void (bossIntroDone = true),
@@ -117,9 +132,6 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
     it('the first frame a shiny is in sight: the sound and the sparkle, once', () => {
         const shiny = enemy('s', { isShiny: true, speciesName: 'Eevee' });
         const f = floor([enemy('a'), shiny]);
-        f.frame();
-        expect(f.play).not.toHaveBeenCalled();
-
         f.see([shiny]);
         f.frame();
         // "✨ A shiny Eevee appeared!", the name in the foe's color
@@ -172,6 +184,7 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
         f.prompt(false);
         f.frame();
         expect(f.play).not.toHaveBeenCalled();
+        expect(f.messages).toEqual([]);
         expect(f.sightings().hasSeen('s')).toBe(false);
         f.prompt(true);
         f.frame();
@@ -188,6 +201,127 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
         f.frame();
         expect(f.visibleEnemies).not.toHaveBeenCalled();
         expect(f.play).not.toHaveBeenCalled();
+    });
+});
+
+describe('DungeonScene — a wild shiny is heard before it is seen', () => {
+    it('on the floor and out of sight: the sound and one line, no name and no sparkle, once', () => {
+        const f = floor([enemy('a'), enemy('s', { isShiny: true, speciesName: 'Eevee' })]);
+        f.frame();
+        f.wait(LATER);
+        f.frame();
+        expect(f.messages).toEqual([HEARD]);
+        expect(f.play).toHaveBeenCalledExactlyOnceWith(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        expect(f.stars).toEqual([]);
+        expect(f.sightings().hasSeen('s')).toBe(false);
+    });
+
+    it('then its first sight is what it always was, with its own sound', () => {
+        const shiny = enemy('s', { isShiny: true });
+        const f = floor([shiny]);
+        f.frame();
+        f.wait(LATER);
+        f.see([shiny]);
+        f.frame();
+        expect(f.messages.map(([key]) => key)).toEqual(['dungeon.log.floor.shiny-nearby', 'dungeon.log.floor.shiny-sighted']);
+        expect(f.play).toHaveBeenCalledTimes(2);
+        expect(f.stars).toHaveLength(BALANCE.shinySighting.stars);
+    });
+
+    it('seen while the first sound still rings: the line and the sparkle, no second sound', () => {
+        const shiny = enemy('s', { isShiny: true });
+        const f = floor([shiny]);
+        f.frame();
+        f.wait(LATER - 1);
+        f.see([shiny]);
+        f.frame();
+        expect(f.messages).toHaveLength(2);
+        expect(f.stars).toHaveLength(BALANCE.shinySighting.stars);
+        expect(f.play).toHaveBeenCalledOnce();
+    });
+
+    it('two at once are one sound and one line; a later spawn is heard on its own', () => {
+        const wild = [enemy('s', { isShiny: true }), enemy('t', { isShiny: true })];
+        const f = floor(wild);
+        f.frame();
+        expect(f.messages).toEqual([HEARD]);
+        expect(f.play).toHaveBeenCalledOnce();
+
+        f.wait(LATER);
+        f.stand([...wild, enemy('enemy-r2-9', { isShiny: true })]);
+        f.frame();
+        expect(f.messages).toEqual([HEARD, HEARD]);
+        expect(f.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('one in view and one not, in the same frame: both lines, one sound', () => {
+        const near = enemy('s', { isShiny: true });
+        const f = floor([near, enemy('t', { isShiny: true })]);
+        f.see([near]);
+        f.frame();
+        expect(f.messages.map(([key]) => key)).toEqual(['dungeon.log.floor.shiny-sighted', 'dungeon.log.floor.shiny-nearby']);
+        expect(f.play).toHaveBeenCalledOnce();
+    });
+
+    it('a boss, a mini boss and a robbed Kecleon keep their first sight and are not heard', () => {
+        const f = floor([
+            enemy('boss-0', { isShiny: true, isBoss: true }),
+            enemy('boss-pit-mini-10', { isShiny: true, isBoss: true }),
+            enemy('kecleon-shopkeeper', { isShiny: true }),
+            enemy('kecleon-thief-hunter-0-12', { isShiny: true }),
+        ]);
+        f.introOver();
+        f.frame();
+        expect(f.messages).toEqual([]);
+        expect(f.play).not.toHaveBeenCalled();
+    });
+
+    it('a reload of the floor is quiet about it, and hears a new one', () => {
+        const shiny = () => enemy('enemy-3', { isShiny: true, coatDraw: 3 });
+        floor([shiny()]).frame();
+
+        const reloaded = floor([shiny()]);
+        reloaded.frame();
+        expect(reloaded.messages).toEqual([]);
+        expect(reloaded.play).not.toHaveBeenCalled();
+        reloaded.stand([shiny(), enemy('enemy-r8-1', { isShiny: true, coatDraw: 8 })]);
+        reloaded.frame();
+        expect(reloaded.messages).toEqual([HEARD]);
+        expect(reloaded.play).toHaveBeenCalledOnce();
+    });
+
+    it('one already seen before the reload is not heard after it', () => {
+        const shiny = enemy('enemy-3', { isShiny: true, coatDraw: 3 });
+        const f = floor([shiny]);
+        f.see([shiny]);
+        f.frame();
+        const reloaded = floor([shiny]);
+        reloaded.frame();
+        expect(reloaded.messages).toEqual([]);
+    });
+
+    it('the same draw on the next floor is another Pokémon', () => {
+        const shiny = () => enemy('enemy-3', { isShiny: true, coatDraw: 3 });
+        floor([shiny()]).frame();
+        const next = floor([shiny()], 4);
+        next.frame();
+        expect(next.messages).toEqual([HEARD]);
+    });
+});
+
+describe('DungeonScene — who the leader can see', () => {
+    it('reads the engine\'s board, so a spawn after a knockout is seen too', () => {
+        const f = floor([]);
+        const late = { ...enemy('enemy-r2-9', { isShiny: true }), position: { x: 5, y: 4 } };
+        f.stand([late]);
+        Object.assign(f.scene, {
+            visibleEnemies: (DungeonScene.prototype as unknown as { visibleEnemies(): StandInEnemy[] }).visibleEnemies,
+            player: { currentGridPosition: { x: 4, y: 4 } },
+            roomIndexAt: () => 0,
+        });
+        Object.assign((f.scene as unknown as { turnEngine: object }).turnEngine, { visibleArea: () => null });
+        f.frame();
+        expect(f.messages.map(([key]) => key)).toEqual(['dungeon.log.floor.shiny-sighted']);
     });
 });
 
@@ -242,7 +376,7 @@ describe('DungeonScene — a shiny boss is announced as the fight opens', () => 
         f.frame();
         const next = enemy('boss-0-forme-1', { isShiny: true, isBoss: true });
         boss.stats.hp = 0;
-        Object.assign(f.scene, { enemies: [next] });
+        f.stand([next]);
         f.see([next]);
         f.frame();
         expect(f.play).toHaveBeenCalledOnce();

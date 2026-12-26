@@ -263,11 +263,11 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 148,
+            "count": 150,
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 29,
+            "count": 30,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -839,7 +839,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
-            "count": 234,
+            "count": 235,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-chosen-ranges.ts": {

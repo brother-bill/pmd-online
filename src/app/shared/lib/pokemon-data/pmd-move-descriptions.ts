@@ -249,9 +249,9 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     jumpkick: 'Hits the target. If it misses, the user is hurt instead.',
     karatechop: 'Hits the target. Critical hits are more likely.',
     kinesis: "Lowers the target's accuracy by one stage.",
-    knockoff: "Knocks the target's held item onto the ground.",
+    knockoff: "Hits the target and knocks its held item onto the ground.",
     lastresort:
-        "Hits the target, but only works once one of the user's moves is out of PP. The more moves at 0 PP, the harder it hits.",
+        'Hits the target, but only works once the user has used each of its other moves on this floor.',
     lavaplume:
         'Hits every foe next to the user and may burn them. A frozen Pokémon it hits is thawed.',
     leafblade: 'Hits the target. Critical hits are more likely.',
@@ -475,7 +475,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         "Raises the user's Defense and Special Defense, and stores power for Spit Up and Swallow. It can store up to three times.",
     stomp: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
     stoneedge: 'Hits the target. Critical hits are more likely.',
-    strength: 'Throws the target into another foe, hurting it.',
+    strength: 'Hits the target.',
     stringshot: 'Lowers the speed of a target from range by one stage.',
     stunspore: 'Paralyzes every foe next to the user.',
     submission: 'Hits the target, and the user takes some recoil damage.',
@@ -554,7 +554,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     woodhammer: 'Hits the target. The user takes some recoil damage.',
     worryseed:
         'Keeps a target from range from falling asleep (Sleepless). A Pokémon with Truant is unaffected.',
-    wrap: 'Wraps up the target. Neither the user nor the target can act while it holds.',
+    wrap: 'Hits the target and traps it in a squeeze so it cannot walk away.',
     wringout: 'Hits the target. The more HP the target has left, the harder it hits.',
     xscissor: 'Hits the target.',
     yawn: 'Makes the target drowsy, and it falls asleep a little later.',

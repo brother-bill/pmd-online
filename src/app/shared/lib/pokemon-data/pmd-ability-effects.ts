@@ -762,8 +762,9 @@ export type PMDAbilityMechanic =
     /** Effect Spore: contact rolls one of several statuses at `chance` total. */
     | { kind: 'contactStatusAny'; statuses: StatusType[]; chance: number }
     /**
-     * When the holder is damaged by a physical attacker, the attacker loses HP
-     * equal to `fraction` of the damage dealt (Rough Skin).
+     * When a physical hit, contact or not, damages the holder, the attacker
+     * loses HP equal to `fraction` of the damage dealt (Rough Skin, Iron
+     * Barbs). A special move never sets it off: Static's rule (#7240).
      */
     | { kind: 'contactRecoil'; fraction: number }
     /**
@@ -2200,7 +2201,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Rough Skin': {
         name: 'Rough Skin',
-        description: 'When another Pokémon damages it and it survives, the attacker loses HP equal to half the damage it dealt.',
+        description: 'When a physical hit damages it and it survives, the attacker loses HP equal to half the damage it dealt. A special move never sets it off, whatever the range.',
         mechanic: { kind: 'contactRecoil', fraction: 0.5 },
     },
     'Run Away': {
@@ -2657,7 +2658,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Iron Barbs': {
         name: 'Iron Barbs',
-        description: 'When another Pokémon damages it and it survives, the attacker loses HP equal to half the damage it dealt.',
+        description: 'When a physical hit damages it and it survives, the attacker loses HP equal to half the damage it dealt. A special move never sets it off, whatever the range.',
         // Rough Skin's row: the two are the same ability in the main series.
         mechanic: { kind: 'contactRecoil', fraction: 0.5 },
     },

@@ -12,12 +12,13 @@
  * names those forms and says so.
  *
  * A page has the move's own line, its facts in the words of its row on the
- * type page (`features/wiki/lib/move-facts.ts`), what its range covers, and
- * every way to get it: by level, by TM, from Electivire or as an egg move. A
- * long list is folded: one TM works on nearly every Pokémon. The last line
- * has Discuss, to the move's Discord post, the same one its row on the type
- * page opens; it stands there, past the start of the page the search keeps
- * (`EXCERPT_CHARS`), so a search for "discuss" does not list every move.
+ * type page (`features/wiki/lib/move-facts.ts`), what its range covers, how
+ * it differs from Mystery Dungeon (`mystery-dungeon.ts`), and every way to get
+ * it: by level, by TM, from Electivire or as an egg move. A long list is
+ * folded: one TM works on nearly every Pokémon. The last line has Discuss, to
+ * the move's Discord post, the same one its row on the type page opens; it
+ * stands there, past the start of the page the search keeps (`EXCERPT_CHARS`),
+ * so a search for "discuss" does not list every move.
  */
 import { calculableMoves } from '../../../../src/app/features/wiki/damage-calculator/damage-calculator.ts';
 import { CALCULATOR_SECTION_ID } from '../../../../src/app/features/wiki/damage-calculator/calculator-link.ts';
@@ -47,6 +48,7 @@ import { WHERE_POKEMON_LIVE_PATH } from '../dungeons/page.ts';
 import { categoryPath } from '../items/page.ts';
 import { movePath, PARENT_PATH, rangeLabel, typePath } from '../moves/page.ts';
 import { EVOLVING_NOTE, learnLevelText } from '../pokemon/page.ts';
+import { mysteryDungeonText } from './mystery-dungeon.ts';
 
 /** The most Pokémon a list shows unfolded. */
 export const SHOWN_LEARNERS = 30;
@@ -233,6 +235,10 @@ function body(page: LearnedMovePage, site: SiteContext): Html {
 ${calculator && html`<li>${site.link(`/wiki#${CALCULATOR_SECTION_ID}?m=${move.id}`, 'Try it in the damage calculator')}</li>
 `}<li><a href="${bulbapediaUrl(move.name)}" rel="noopener">${move.name} on Bulbapedia</a></li>
 </ul>
+<section aria-labelledby="mystery-dungeon">
+<h2 id="mystery-dungeon">Compared with Mystery Dungeon</h2>
+<p>${mysteryDungeonText(move)}</p>
+</section>
 ${howToGetIt(page, site)}<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')} · ${discussLink('move', move.id, move.name)}</p>
 `;
 }

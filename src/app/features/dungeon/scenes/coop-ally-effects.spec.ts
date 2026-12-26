@@ -343,8 +343,6 @@ describe('what one player’s move does to another player’s Pokémon', () => {
         'Flower Shield': 'does nothing on a solo floor either',
         Mimic: 'the user learns it',
         'Psych Up': 'the user copies the stages',
-        Pursuit: 'does nothing on a solo floor either',
-        Rage: 'does nothing on a solo floor either',
         Rototiller: 'does nothing on a solo floor either',
         Safeguard: 'guards the user alone in this game',
         Substitute: 'the user stands a decoy up',
