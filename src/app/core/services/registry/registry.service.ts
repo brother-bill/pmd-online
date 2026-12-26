@@ -456,7 +456,7 @@ export class RegistryService {
     private attestationFreshAt = 0;
 
     constructor() {
-        const stopListening = inject(SavePushedEvents).listen(() => this.onSavePushed());
+        const stopListening = inject(SavePushedEvents).listenMirror(() => this.onSavePushed());
         this.destroyRef.onDestroy(() => {
             stopListening();
             this.attestationDestroyed = true;
@@ -1724,7 +1724,8 @@ export class RegistryService {
     }
 
     /**
-     * A save push landed, so the server's mirror moved and the attestation we
+     * A save push landed, or a row push changed a sealed Pokémon (doc 96 §14),
+     * so the server's mirror moved and the attestation we
      * hold signs the old one. Ask again — after any load already in flight,
      * which started before the push and may answer from the cache.
      *

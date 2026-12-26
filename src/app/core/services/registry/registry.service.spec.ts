@@ -1905,6 +1905,22 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-push');
     });
 
+    it('refreshes after a row push that changed a sealed Pokémon, which stores no save (doc 96 §14)', async () => {
+        const proof = await signedProof();
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        const apiCalls = attestationApi(holderKey => proof.signer.sign({ ...proof.payload,
+            pokemon: [{ id: 'p', species: 'Eevee', dexNo: 133, shiny: false, mirrorHash: 'after-row', level: 6, moves: [] }],
+            holder: { alg: 'Ed25519', key: holderKey } }));
+        serve(apiCalls);
+        await registry.refreshAttestation();
+        expect(apiCalls).not.toHaveBeenCalled();
+
+        TestBed.inject(SavePushedEvents).emitMirror();
+        await vi.waitFor(() => expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-row'));
+        expect(apiCalls).toHaveBeenCalledTimes(1);
+    });
+
     it('stops listening for pushes once destroyed', async () => {
         const { registry } = setup([]);
         const refresh = vi.spyOn(registry, 'refreshAttestation');

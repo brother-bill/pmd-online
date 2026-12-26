@@ -22022,6 +22022,7 @@
             "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
             "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo.",
             "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio.",
+            "tooLargeTeamKept": "Tu partida ha crecido demasiado para guardarla en la nube. Tus Pokémon se siguen guardando en la nube y todo está a salvo en este dispositivo. El Gremio ya lo sabe para hacerle sitio.",
             "rosterOverCap": "Tu lista tiene más de {{cap}} Pokémon, así que tu partida no se puede guardar en la nube. Tu progreso está a salvo en este dispositivo. Libera a {{over}} Pokémon en el mostrador del equipo y se volverá a guardar.",
             "rowsFullOne": "{{count}} Pokémon no está guardado en la nube: tu lista de la nube está llena ({{cap}}). Está a salvo en este dispositivo. Libera a un Pokémon en el mostrador del equipo para hacer sitio.",
             "rowsFullMany": "{{count}} Pokémon no están guardados en la nube: tu lista de la nube está llena ({{cap}}). Están a salvo en este dispositivo. Libera a algunos Pokémon en el mostrador del equipo para hacer sitio.",

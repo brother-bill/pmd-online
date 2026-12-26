@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, provideAppInitializer, type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
-import { REGISTER_CONFIG, SaveResponseSchema, type RosterRow, type SaveRosterRows, type SaveRosterRowsMarker } from '@singularity/pmd-contracts';
+import { REGISTER_CONFIG, SaveResponseSchema, type RosterRow, type SaveRosterRows } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { trackBackgroundChunkLoad } from '../../../../shared/lib/util/background-chunk-loads';
 import { isRecord } from '../../../../shared/lib/util/is-record';
@@ -17,6 +17,7 @@ import { activeSaveSlot } from '../../save-slots/save-slot-pointer';
 import { TransferNoticeService } from '../../transfer/transfer-notice.service';
 import { AWAY_NOTICES } from '../away-notices';
 import { RUN_IN_PLAY } from '../run-in-play';
+import { SavePushedEvents } from '../save-pushed';
 import { byRosterId, pullRosterRows } from './roster-rows-read';
 import type { RosterAdoption, RosterRowsEnd, RosterRowsHost, RosterRowsReplication } from './roster-rows-replication';
 import { clearRosterRows, readRosterRows, rosterRowsKey, writeRosterRows, type RosterRowsRecord } from './roster-rows-record';
@@ -66,13 +67,13 @@ interface RosterCopy {
 const READ_TRIES = 3;
 
 /**
- * The roster as rows (doc 96 §6.1, §9 steps 6 and 7; #7237): this device's
+ * The roster as rows (doc 96 §6.1, §9 steps 6 to 8; #7237): this device's
  * changes pushed, other devices' pulled, and the whole roster read for a
  * restore (`readRoster`).
  *
  * A Pokémon caught, released or leveled goes up as one change to
- * `POST /pmd/roster/changes`, beside the save PUT, which still carries the
- * whole roster (dual write). `roster-rows-replication.ts` does the pushing,
+ * `POST /pmd/roster/changes`, before the save PUT, which then leaves the
+ * roster out. `roster-rows-replication.ts` does the pushing,
  * over RxDB's replication plugin, in a chunk fetched when it first runs.
  * This service decides WHEN it runs, on what `SyncService` tells it
  * (`RosterRowsSync`):
@@ -80,10 +81,11 @@ const READ_TRIES = 3;
  * - **Only on a server that keeps rows**, for the account signed in, once the
  *   save on the device is one both agree on. A guest, an old server and a
  *   device that never got an answer push nothing.
- * - **The PUT says so** (`rosterRows: 'push'`), and the server then leaves
- *   the rows alone. That is only true while the rows ARE up to date, so it is
- *   said only right after everything waiting went up. Any other PUT is
- *   unmarked, the server makes the rows from its roster as for an old client,
+ * - **The PUT says so** (`rosterRows: 'held'`, its roster empty), and the
+ *   server then leaves the rows alone. A PUT may leave the roster out only
+ *   while the rows ARE up to date, so `beforePut` answers true only right
+ *   after everything waiting went up. Any other PUT carries the roster,
+ *   unmarked, the server makes the rows from it as for an old client,
  *   and the push starts over from there. A row push that cannot get through
  *   therefore never costs the backup.
  * - **Never a wipe.** Replacing the local save removes every Pokémon before
@@ -106,6 +108,7 @@ export class RosterRowsService implements RosterRowsSync {
     private readonly identity = inject(RosterIdentityService);
     private readonly notices = inject(TransferNoticeService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly pushed = inject(SavePushedEvents);
     private readonly runInPlay = inject(RUN_IN_PLAY);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
@@ -238,12 +241,11 @@ export class RosterRowsService implements RosterRowsSync {
         if (writeRosterRows(next)) this.open(next, { agreement, seq: this.server.seq });
     }
 
-    beforePut(account: number, whole: boolean): Promise<SaveRosterRowsMarker | undefined> | null {
+    beforePut(account: number, whole: boolean): Promise<boolean> | null {
         if (!this.mayRun(account)) return null;
         return this.upToDate(whole).then(up => {
-            if (up) return 'push';
-            this.hold();
-            return undefined;
+            if (!up) this.hold();
+            return up;
         });
     }
 
@@ -394,6 +396,13 @@ export class RosterRowsService implements RosterRowsSync {
             clear: () => this.clear(),
             unbackedChanged: ids => this.amend(run, { unbacked: [...ids] }),
             full: count => this.tellFull(count),
+            foreign: count => {
+                for (const listener of this.listeners) listener.registeredElsewhere(count);
+            },
+            corrected: entries => {
+                for (const listener of this.listeners) listener.corrected(entries);
+            },
+            sealedPushed: () => this.pushed.emitMirror(),
             drop: rows => this.drop(run, rows),
             adopted: pairs => this.adopted(run, pairs),
             behind: since => this.server !== null && this.fits(run.record) && this.server.seq > since,

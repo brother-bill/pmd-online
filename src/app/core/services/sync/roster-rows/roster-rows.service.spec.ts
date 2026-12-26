@@ -12,6 +12,7 @@ import { RosterIdentityService } from '../../save/roster-identity.service';
 import { TransferNoticeService } from '../../transfer/transfer-notice.service';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { RUN_IN_PLAY } from '../run-in-play';
+import { SavePushedEvents } from '../save-pushed';
 import { wireEntry } from './roster-row-changes';
 import { readRosterRows, rosterRowsKey } from './roster-rows-record';
 import { ROSTER_ROWS_FULL_NOTICES, RosterRowsService } from './roster-rows.service';
@@ -81,6 +82,11 @@ describe('RosterRowsService', () => {
     const rows = () => TestBed.inject(RosterRowsService);
     const roster = async () => (await save().getRoster()).map(entry => wireEntry(entry)!);
     const named = async (species: string) => (await save().getRoster()).find(entry => entry.species === species)!;
+    /** The Guild Register minted this one. */
+    const seal = async (species: string) => {
+        const { pmdRoster } = await db.collections();
+        await (await pmdRoster.findOne((await named(species)).id).exec())!.incrementalPatch({ registered: true });
+    };
     const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
     /** The save was just PUT whole: the server's rows are this roster. */
@@ -92,9 +98,17 @@ describe('RosterRowsService', () => {
         await vi.waitFor(() => expect(readRosterRows()?.started).toBe(true));
     }
 
+    /** What `SyncService` hears. */
+    const listener = () => ({
+        superseded: vi.fn(),
+        pulling: async () => () => undefined,
+        registeredElsewhere: vi.fn(),
+        corrected: vi.fn(),
+    });
+
     /** Everything waiting is up. */
     async function flushed(): Promise<void> {
-        await vi.waitFor(async () => expect(await rows().beforePut(ACCOUNT, false)).toBe('push'));
+        await vi.waitFor(async () => expect(await rows().beforePut(ACCOUNT, false)).toBe(true));
     }
 
     it('sends nothing at a start that finds both sides alike', async () => {
@@ -274,12 +288,63 @@ describe('RosterRowsService', () => {
 
     it('never takes a Pokémon another account holds: it stays, as beside a PUT', async () => {
         await begin();
+        const heard = listener();
+        rows().listen(heard);
         const { id } = await named('Eevee');
         server.put(null, id, 'foreign');
         await save().updateRosterEntry(id, { level: 6 });
         await vi.waitFor(() => expect(readRosterRows()?.unbacked).toEqual([id]));
         await flushed();
         expect(await named('Eevee')).toMatchObject({ level: 6 });
+        expect(heard.registeredElsewhere.mock.calls).toEqual([[1]]);
+    });
+
+    it('adopts a value the server clamped, and says which Pokémon it was', async () => {
+        await begin();
+        const heard = listener();
+        rows().listen(heard);
+        const { id } = await named('Eevee');
+        server.clamp = entry => ({
+            entry: { ...entry, level: 40 },
+            clamps: [{ path: 'level', before: entry.level, after: 40 }],
+        });
+        await save().updateRosterEntry(id, { level: 50 });
+        await vi.waitFor(async () => expect(await named('Eevee')).toMatchObject({ level: 40 }));
+        expect(heard.corrected.mock.calls).toEqual([
+            [[{ path: 'roster.0.level', before: 50, after: 40, subject: 'Eevee' }]],
+        ]);
+        await flushed();
+        expect(server.batches).toHaveLength(1);
+    });
+
+    it('says the register moved when a sealed Pokémon went up, and only then', async () => {
+        await seal('Eevee');
+        await begin();
+        const mirror = vi.fn();
+        const pushed = vi.fn();
+        TestBed.inject(SavePushedEvents).listenMirror(mirror);
+        TestBed.inject(SavePushedEvents).listen(pushed);
+        await save().updateRosterEntry((await named('Pikachu')).id, { level: 6 });
+        await flushed();
+        expect(server.batches).toHaveLength(1);
+        expect(mirror).not.toHaveBeenCalled();
+
+        await save().updateRosterEntry((await named('Eevee')).id, { level: 6 });
+        await flushed();
+        expect(mirror).toHaveBeenCalledTimes(1);
+        // No save was stored by it.
+        expect(pushed).not.toHaveBeenCalled();
+    });
+
+    it('asks again about the register when the answer to a sealed change was lost', async () => {
+        await seal('Eevee');
+        await begin();
+        const mirror = vi.fn();
+        TestBed.inject(SavePushedEvents).listenMirror(mirror);
+        server.loseAnswers = 1;
+        await save().updateRosterEntry((await named('Eevee')).id, { level: 6 });
+        await vi.waitFor(() => expect(mirror).toHaveBeenCalledTimes(1));
+        expect(server.batches).toHaveLength(2);
     });
 
     it('keeps a recruit the full cloud roster has no room for, says so, and tries again with its next change', async () => {
@@ -342,7 +407,7 @@ describe('RosterRowsService', () => {
         const { id } = await save().addToRoster('Vulpix', 7);
         await pause(80);
         expect(server.batches).toEqual([]);
-        expect(await rows().beforePut(ACCOUNT, false)).toBe('push');
+        expect(await rows().beforePut(ACCOUNT, false)).toBe(true);
         expect(server.entry(id)).toBeTruthy();
     });
 
@@ -691,7 +756,7 @@ describe('RosterRowsService', () => {
 
     it('tells of a replaced slot once, however often the server says so', async () => {
         const superseded = vi.fn();
-        rows().listen({ superseded, pulling: async () => () => undefined });
+        rows().listen({ ...listener(), superseded });
         for (let round = 0; round < 2; round++) {
             server.generation = 0;
             await begin();
@@ -735,7 +800,7 @@ describe('RosterRowsService', () => {
         server.gate = new Promise<void>(resolve => (answer = resolve));
         const { id } = await save().addToRoster('Vulpix', 7);
         await vi.waitFor(() => expect(server.batches).toHaveLength(1));
-        expect(await rows().beforePut(ACCOUNT, false)).toBeUndefined();
+        expect(await rows().beforePut(ACCOUNT, false)).toBe(false);
         answer();
         await save().updateRosterEntry(id, { level: 8 });
         await pause(80);
@@ -749,7 +814,7 @@ describe('RosterRowsService', () => {
 
     it('starts over after a PUT whose answer was lost', async () => {
         await begin();
-        expect(await rows().beforePut(ACCOUNT, true)).toBeUndefined();
+        expect(await rows().beforePut(ACCOUNT, true)).toBe(false);
         rows().afterPut('unknown');
         await save().addToRoster('Vulpix', 7);
         await pause(80);
@@ -760,7 +825,7 @@ describe('RosterRowsService', () => {
     it('pushes a change made while the PUT was out, against what the PUT stored', async () => {
         await begin();
         const { id } = await named('Pikachu');
-        expect(await rows().beforePut(ACCOUNT, true)).toBeUndefined();
+        expect(await rows().beforePut(ACCOUNT, true)).toBe(false);
         const stored = await roster();
         await save().updateRosterEntry(id, { level: 6 });
         server.storeWhole(stored);

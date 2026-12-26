@@ -22484,6 +22484,7 @@
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
+            "tooLargeTeamKept": "Your save has grown too big to back up to the cloud. Your Pokémon are still backed up, and everything is safe on this device. The Guild has been told so it can make room.",
             "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "rowsFullOne": "{{count}} Pokémon isn't backed up: your cloud roster is full ({{cap}}). It is safe on this device. Set a Pokémon free at the team desk to make room.",
             "rowsFullMany": "{{count}} Pokémon aren't backed up: your cloud roster is full ({{cap}}). They are safe on this device. Set some Pokémon free at the team desk to make room.",
