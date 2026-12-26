@@ -150,6 +150,7 @@ const SETS_LISTED = 6;
 /** What is done to the room, beside it; the chosen piece's own buttons float over the piece. */
 /** What is done with changes, in the order of the panel's buttons. */
 const CHANGE_ACTS = ['save', 'undo', 'discard'] as const satisfies readonly (PackRoomDecorAct & RoomIconName)[];
+const GROUP_ACTS = ['take', 'turnRight', 'putAway'] as const satisfies readonly PackRoomDecorAct[];
 const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDecorAct[];
 
 /**
@@ -228,7 +229,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                     <div splitStage class="middle">
                         <app-room-view
                             [name]="label(selected())"
-                            [keysLabel]="t(carrying() ? 'packRooms.yard.move.down' : decor().chosen ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
+                            [keysLabel]="t(carrying() ? 'packRooms.yard.move.down' : decor().several && !decor().following ? 'packRooms.decor.several.key' : decor().chosen || grouped() ? 'packRooms.decor.hand' : decorating() ? 'packRooms.decor.view' : 'packRooms.walk')"
                             [framed]="decorating() ? (compact() ? null : 'under') : stay ? 'over' : null"
                             [card]="card()?.nativeElement ?? null"
                             [keysText]="t(carrying() ? 'packRooms.yard.move.keys' : decorating() ? 'packRooms.decor.keys' : 'packRooms.stay.keys')"
@@ -236,6 +237,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             [bare]="compact() && decorating()"
                             [quiet]="compact() && decorating() && learned()"
                             (decor)="onDecor($event)"
+                            (awayAsked)="putGroupAway()"
                             (moving)="onMoving($event)"
                             (movable)="takeUp($event)"
                             (bed)="pressBed($event)"
@@ -243,7 +245,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             (pressed)="onPress($event)">
                             @if (beds?.inHand() && !compact()) {
                                 <div roomViewFloat class="float" data-testid="bed-float"><ng-container [ngTemplateOutlet]="bedTools" /></div>
-                            } @else if (decor().chosen && !compact()) {
+                            } @else if (decor().chosen && !grouped() && !compact()) {
                                 <div roomViewFloat class="float" [class.held]="decor().following" data-testid="pack-room-float">
                                     <p class="chip named" [class.blocked]="!decor().fits">
                                         <strong>{{ chosenName() }}</strong>
@@ -278,7 +280,26 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     </div>
                                 </div>
                             }
+                            @if (decorating() && !compact()) {
+                                <button roomViewTools type="button" libGameBtn variant="secondary" libRovingToolbarItem class="several" data-testid="select-several" [attr.aria-pressed]="decor().several" [attr.aria-disabled]="!filled() || null" [libTooltip]="t('packRooms.decor.several.how')" libTooltipPosition="above" (click)="flipSeveral()"><app-room-icon name="several" />{{ t('packRooms.decor.several.label') }}</button>
+                            }
                         </app-room-view>
+                        @if (grouped()) {
+                            <div class="hold many" data-testid="pack-room-group">
+                                <p class="chip named" [class.blocked]="!decor().fits">
+                                    <strong>{{ t('packRooms.decor.several.count', { count: decor().count }) }}</strong>
+                                    @if (groupNote(); as note) {
+                                        <span>{{ note }}</span>
+                                    }
+                                </p>
+                                <div class="acts" libRovingToolbar [attr.aria-label]="t('packRooms.decor.several.acts')">
+                                    @for (act of groupActs; track act) {
+                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="above" [attr.aria-pressed]="act === 'take' ? decor().following : null" [attr.aria-disabled]="!canGroup(act) || null" (click)="performGroup(act)"><app-hud-icon [name]="icons[act]" /></button>
+                                    }
+                                    <button type="button" libGameBtn libRovingToolbarItem data-act="done" [attr.aria-label]="t(actKey('done'))" [libTooltip]="t(actKey('done'))" libTooltipPosition="above" (click)="performGroup('done')"><app-room-icon name="done" /></button>
+                                </div>
+                            </div>
+                        }
                         @if (canSleep() && stay?.night && !decorating()) {
                             <div class="bed"><button type="button" libGameBtn data-testid="home-sleep" (click)="sleep()"><app-room-icon name="night" />{{ t('packRooms.stay.sleep') }}</button></div>
                         }
@@ -294,10 +315,10 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                 }
                             </div>
                         }
-                        @if (decor().chosen && !compact()) {
+                        @if (decor().chosen && !grouped() && !compact()) {
                             <app-piece-card #card class="chosen" [class.left]="view()?.beside() === 'left'" [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" />
                         }
-                        @if (decor().chosen && compact()) {
+                        @if (decor().chosen && !grouped() && compact()) {
                             <div class="hold" data-testid="pack-room-hold">
                                 <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [slim]="true" />
                                 <div class="acts" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
@@ -339,6 +360,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             }
                             <p class="note" [class.changed]="unsaved()" [class.sr-only]="compact() || trouble()" role="status" data-testid="pack-room-unsaved">{{ t(unsaved() ? 'packRooms.decor.unsaved' : 'packRooms.decor.allSaved') }}</p>
                             <p class="note" [class.sr-only]="!trouble()" role="status" data-testid="pack-room-chosen">{{ chosenText() }}</p>
+                            @if (compact()) {
+                                <button type="button" libGameBtn variant="secondary" class="finish" data-testid="select-several" [attr.aria-pressed]="decor().several" [attr.aria-disabled]="!filled() || null" (click)="flipSeveral()"><app-room-icon name="several" />{{ t('packRooms.decor.several.label') }}</button>
+                            }
                             @if (compact() && !outside()) {
                                 <button type="button" libGameBtn variant="secondary" class="finish" data-testid="pack-room-shuffle" [attr.aria-disabled]="shuffling() || null" (click)="shuffle()">
                                     <app-room-icon name="wand" />{{ t(shuffling() ? 'packRooms.decor.shuffling' : 'packRooms.decor.shuffle') }}
@@ -533,6 +557,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             /* Along the picture's bottom edge, where a thumb is; the piece in hand stays in sight over it. */
             .hold { position: absolute; left: 0; right: 0; bottom: var(--ui-space-2); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
             .hold app-piece-card { box-sizing: border-box; width: min(100% - 2 * var(--ui-space-2), 360px); padding-inline: 8px; pointer-events: auto; }
+            .many { bottom: 64px; }
+            .many .acts { --lib-game-btn-min-height: var(--ui-target-min); }
+            .several { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
             .hold .acts, .camera { display: flex; gap: 3px; }
             .camera { width: max-content; margin-bottom: var(--ui-space-2); }
             .panel.home { padding: var(--ui-space-3); background: var(--pmd-dialog-frame-pin-bg, rgb(36 50 92)); }
@@ -726,6 +753,58 @@ export class PackRoomDialogComponent {
         return ware && waresRoom(ware.file) ? ware : undefined;
     });
 
+    /** Several are chosen, or being chosen: they have their own few buttons, and nothing that is one piece's. */
+    protected readonly grouped = computed(() => this.decor().several || this.decor().count > 1);
+    protected readonly groupActs = GROUP_ACTS;
+    /** Why the group stopped, or what to do while none is chosen. */
+    protected readonly groupNote = computed(() => {
+        const { bound, count, fits } = this.decor();
+        if (bound) return this.t('packRooms.decor.several.wall');
+        if (!fits) return this.t('packRooms.use.blocked');
+        return count ? null : this.t('packRooms.decor.several.how');
+    });
+
+    protected flipSeveral(): void {
+        if (!this.filled()) return;
+        this.view()?.stage?.setSeveral(!this.decor().several);
+        this.view()?.focusKeys();
+    }
+
+    protected canGroup(act: (typeof GROUP_ACTS)[number]): boolean {
+        const { count, turns } = this.decor();
+        return count > 0 && (act !== 'turnRight' || turns);
+    }
+
+    protected performGroup(act: (typeof GROUP_ACTS)[number] | 'done'): void {
+        if (act !== 'done' && !this.canGroup(act)) return;
+        if (act === 'putAway') {
+            void this.putGroupAway();
+            return;
+        }
+        this.view()?.stage?.decorate(act);
+        if (act !== 'turnRight') this.view()?.focusKeys();
+    }
+
+    /** Several at once are asked about, with how many. */
+    protected async putGroupAway(): Promise<void> {
+        const { count } = this.decor();
+        if (this.askingAway || !count) return;
+        this.askingAway = true;
+        const sure = count < 2 || await this.dialogs.confirm({
+            title: this.t('packRooms.decor.several.away', { count }),
+            body: this.t('packRooms.decor.several.awayBody'),
+            confirmLabel: this.t('packRooms.decor.act.putAway'),
+            cancelLabel: this.t('packRooms.leave.stay'),
+            defaultTo: 'cancel',
+        });
+        this.askingAway = false;
+        if (!sure || this.destroyed || this.decor().count !== count) return;
+        this.view()?.stage?.decorate('putAway');
+        this.view()?.focusKeys();
+    }
+
+    private askingAway = false;
+
     /** The set it is of, and its size. */
     protected readonly chosenDetails = computed(() => {
         const { piece } = this.decor();
@@ -740,7 +819,11 @@ export class PackRoomDialogComponent {
     protected readonly chosenText = computed(() => {
         const trouble = this.trouble();
         if (trouble) return trouble;
-        const { chosen, following } = this.decor();
+        const { chosen, following, cursor, several, count } = this.decor();
+        if (this.grouped()) {
+            const at = several && cursor ? `${this.t(cursor.chosen ? 'packRooms.decor.several.at' : 'packRooms.decor.several.notAt', { name: cursor.name })} ` : '';
+            return `${at}${this.t('packRooms.decor.several.count', { count })}`;
+        }
         if (!chosen) return this.t('packRooms.decor.none');
         return this.t(following ? 'packRooms.decor.holding' : 'packRooms.decor.chosen', { name: this.chosenName() });
     });
@@ -1055,12 +1138,24 @@ export class PackRoomDialogComponent {
     protected escape(event: Event): void {
         const moving = this.moving().which;
         const bed = this.beds?.inHand() ?? null;
-        if (!moving && !bed && !this.spot().wall) return;
+        const { several, count, following } = this.decor();
+        const group = several || count > 1;
+        if (!moving && !bed && !group && !this.spot().wall) return;
         event.preventDefault();
         event.stopPropagation();
         if (moving) this.onMoveAct('cancel');
         else if (bed) void this.onBedAct('cancel');
+        else if (group) this.leaveGroup(several, following);
         else this.chooseSpot({ ...this.spot(), wall: null });
+    }
+
+    /** One step back: what is in hand, then choosing several, then what is chosen. */
+    private leaveGroup(several: boolean, following: boolean): void {
+        const stage = this.view()?.stage;
+        if (following) stage?.putBack();
+        else if (several) stage?.setSeveral(false);
+        else stage?.choosePiece(null);
+        this.view()?.focusKeys();
     }
 
     protected onDecor(state: DecorState): void {

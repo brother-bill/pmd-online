@@ -191,7 +191,9 @@ export class PackSet implements Home3dDressing {
     readonly seated = new Map<string, { readonly x: number; readonly z: number }>();
     /** What the pointer is on, ringed; and the piece chosen to be moved or bought, ringed too. */
     ringed: THREE.Object3D | null = null;
-    marked: THREE.Object3D | null = null;
+    marked: THREE.Object3D | readonly THREE.Object3D[] | null = null;
+    /** Of what is in hand, the one piece that is ringed: what could not go further. */
+    stuck: ReadonlySet<string> | null = null;
     /** What is drawn over the room for whoever arranges it. Its owner frees it. */
     tools: THREE.Object3D | null = null;
     /** Drawn over the room too, its owner's to free: the prices. */
@@ -824,6 +826,7 @@ export class PackSet implements Home3dDressing {
             if (solid.moves) mesh.applyMatrix4(new THREE.Matrix4().makeTranslation(-this.offset.x, 0, -this.offset.z).multiply(solid.mesh.matrixWorld));
             mesh.castShadow = !solid.material.transparent;
             mesh.receiveShadow = true;
+            mesh.userData['piece'] = solid.id;
             group.add(mesh);
             this.geometries.add(shape);
         }
@@ -870,9 +873,10 @@ export class PackSet implements Home3dDressing {
     outlined(): readonly THREE.Object3D[] {
         const meshes: THREE.Object3D[] = [];
         // Glass is left out: its ring would show through it and fill the pane.
-        for (const ringed of [this.marked, this.ringed]) {
+        for (const ringed of [this.marked, this.ringed].flat()) {
             ringed?.traverse(object => {
                 const mesh = object as THREE.Mesh;
+                if (this.stuck && mesh.userData['piece'] !== undefined && !this.stuck.has(mesh.userData['piece'] as string)) return;
                 if (mesh.isMesh && mesh.visible && !isOutlineMesh(mesh) && !(mesh.material as THREE.Material).transparent) meshes.push(mesh);
             });
         }

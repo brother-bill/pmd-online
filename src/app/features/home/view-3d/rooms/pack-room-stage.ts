@@ -40,7 +40,8 @@ import { boundsOf, floorOf, roomById, type HomePlan } from './home-plan';
 import { HOME_KIT_URL, readLooks } from './home-looks';
 import { HomeKit } from './home-shell';
 import { arrangeRoom, boxOf, type ArrangedPiece, type FloorRect } from './pack-room-arrange';
-import { nextIn, carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
+import { inBox } from './pack-room-group';
+import { nextIn, carry, familyOf, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
@@ -95,6 +96,10 @@ export interface PackRoomStageDeps {
     readonly onSpot: (spot: RoomSpot | null, at: { readonly x: number; readonly y: number }, menu: boolean) => void;
     /** Where the chosen piece is in the view, 0 to 1 across and down, or null: its buttons go over it. */
     readonly onAnchor: (anchor: PieceAnchor | null) => void;
+    /** A box is drawn round pieces, or no longer. */
+    readonly onBox?: (box: ViewBox | null) => void;
+    /** A group is asked to be put away by a key: `decorate('putAway')` once that is sure. */
+    readonly onPutAway?: () => void;
     /** Which room of a home the Pokémon is in now. */
     readonly onRoom?: (room: number | null) => void;
     /** A room's kept arrangement, read back, and written (null forgets it). */
@@ -106,6 +111,14 @@ export interface PackRoomStageDeps {
     /** Whether the pad's own button to use things is held; the one that presses what has the focus is not it. */
     readonly using?: (pad: Gamepad | null) => boolean;
     readonly fetch?: typeof fetch;
+}
+
+/** A part of the view, 0 to 1 across and down. */
+export interface ViewBox {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
 }
 
 export interface PieceAnchor {
@@ -146,7 +159,7 @@ const IDEA = { share: 0.6, tries: 3, ownFiles: 6 } as const;
 /** As near as a pointer must come to a handle to be on it, CSS px. */
 const REACH = { mouse: 9, touch: 24 } as const;
 /** A stick at full tilt slides the chosen piece, and the view, this many meters a second. */
-const STICK = { piece: 1.4, house: 4, dead: 0.2 } as const;
+const STICK = { piece: 1.4, house: 4, dead: 0.2, /** Between two pieces, seconds. */ next: 0.35 } as const;
 const R3 = 11;
 const TURN_STEP = Math.PI / 6;
 /** How far a piece in the yard may reach over ground the house takes, meters. */
@@ -338,6 +351,7 @@ class LivePackRoomStage implements PackRoomStage {
         const { canvas, keys } = deps;
         // Heard before the camera: a drag that begins on the chosen piece moves it, and does not turn the view.
         const grab = (event: PointerEvent): void => {
+            if (this.boxes(event)) return;
             if (event.type === 'pointerdown') {
                 // One hand at a time: a second finger does not turn the view under a piece being moved.
                 if (this.drag) event.stopImmediatePropagation();
@@ -423,6 +437,7 @@ class LivePackRoomStage implements PackRoomStage {
         canvas.addEventListener('pointermove', move);
         canvas.addEventListener('pointerleave', leave);
         this.unbind = () => {
+            this.boxing = null;
             letGo();
             for (const type of grabs) canvas.removeEventListener(type, grab, true);
             orbitInput();
@@ -981,7 +996,7 @@ class LivePackRoomStage implements PackRoomStage {
             return next.isIndoors(at.x, at.z) ? at : { x: 0, z: 0 };
         });
         for (const node of spent) node.traverse(object => (object as THREE.Mesh).geometry?.dispose());
-        next.marked = this.wall ? next.wallShape(this.wall) : this.editor.current ? next.shapeOf(this.editor.current) : null;
+        next.marked = this.wall ? next.wallShape(this.wall) : this.editor.shapes(next);
         return true;
     }
 
@@ -1053,7 +1068,7 @@ class LivePackRoomStage implements PackRoomStage {
         const { set } = this;
         if (!set || (key === null && this.wall === null)) return;
         this.wall = key;
-        set.marked = key ? set.wallShape(key) : this.editor.current ? set.shapeOf(this.editor.current) : null;
+        set.marked = key ? set.wallShape(key) : this.editor.shapes(set);
     }
 
     choosePiece(id: string | null): void {
@@ -1111,7 +1126,7 @@ class LivePackRoomStage implements PackRoomStage {
             return;
         }
         switch (act) {
-            case 'take': return editor.holding ? void editor.putDown() : editor.current ? editor.take(editor.current) : undefined;
+            case 'take': return editor.holding ? void editor.putDown() : editor.all.length ? editor.take(editor.all[0]) : undefined;
             case 'next': return editor.next(this.leader);
             case 'turnLeft': return editor.turn(1);
             case 'turnRight': return editor.turn(-1);
@@ -1127,7 +1142,11 @@ class LivePackRoomStage implements PackRoomStage {
             case 'save': return editor.save();
             case 'discard': return editor.discard();
             // Put down where it is; one that does not fit there stays in hand.
-            case 'done': return editor.holding && !editor.putDown() ? undefined : editor.choose(null);
+            case 'done': {
+                if (editor.holding && !editor.putDown()) return;
+                editor.setSeveral(false);
+                return editor.choose(null);
+            }
         }
     }
 
@@ -1501,15 +1520,27 @@ class LivePackRoomStage implements PackRoomStage {
             this.decorate('undo');
             return true;
         }
-        if (key === 'escape' && this.editor.current) {
+        if (key === 'escape' && (this.editor.all.length || this.editor.choosing)) {
             if (this.editor.holding) this.editor.cancel();
+            else if (this.editor.choosing) this.editor.setSeveral(false);
             else this.editor.choose(null);
             return true;
         }
         // Shift turns a comma and a period into other signs, by the keyboard's own layout.
         const act = DECOR_KEYS[key] ?? (event.shiftKey ? SHIFTED_KEYS[event.code] : undefined);
         if (this.browsing && !(act && BROWSING_ACTS.has(act))) return false;
-        if (!act || (!this.editor.current && act !== 'next')) return false;
+        if (!act) return false;
+        // Choosing several, the arrows go from piece to piece; let go of that, and they move them all.
+        const step = this.editor.choosing && !this.browsing ? STEPS[act] : undefined;
+        if (step) {
+            this.editor.next(this.leader, step);
+            return true;
+        }
+        if (!this.editor.all.length && act !== 'next') return false;
+        if (act === 'putAway' && this.editor.grouped) {
+            this.deps.onPutAway?.();
+            return true;
+        }
         this.editor.fine = event.shiftKey;
         this.decorate(act);
         this.editor.fine = false;
@@ -1558,7 +1589,7 @@ class LivePackRoomStage implements PackRoomStage {
         const left = padStick(pad, 'left', STICK.dead);
         const tilted = left.x !== 0 || left.y !== 0;
         const { carrier } = this;
-        const walks = !carrier && (!this.decorating || this.browsing || !this.editor.current);
+        const walks = !carrier && (!this.decorating || this.browsing || (!this.editor.choosing && !this.editor.all.length));
         this.stick = walks ? left : { x: 0, y: 0 };
         if (tilted && !walks) {
             const { editor } = this;
@@ -1566,7 +1597,15 @@ class LivePackRoomStage implements PackRoomStage {
             if (carrier) {
                 const by = STICK.house * dt;
                 carrier.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
-            } else if (editor.current) {
+            } else if (editor.choosing && !editor.holding) {
+                // One piece for a tilt, and on and on while it is held.
+                this.pointer = null;
+                if (this.tilted <= 0) {
+                    editor.next(this.leader, (Math.abs(left.x) > Math.abs(left.y) ? left.x : -left.y) > 0 ? 1 : -1);
+                    this.tilted = STICK.next;
+                }
+                this.tilted -= dt;
+            } else if (editor.all.length) {
                 const by = STICK.piece * dt;
                 this.pointer = null;
                 editor.push((left.x * Math.cos(az) + left.y * Math.sin(az)) * by, 0, (-left.x * Math.sin(az) + left.y * Math.cos(az)) * by);
@@ -1575,6 +1614,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.way = [];
             this.errand = null;
         }
+        if (!tilted) this.tilted = 0;
         const r3 = padButtonPressed(pad, R3);
         if (r3 && !this.r3Was) this.reset();
         this.r3Was = r3;
@@ -1662,10 +1702,15 @@ class LivePackRoomStage implements PackRoomStage {
             this.setDown();
             return;
         }
+        if (this.furnishing && editor.choosing && !editor.holding) {
+            if (editor.pointedAt) editor.toggle(editor.pointedAt);
+            else editor.next(this.leader);
+            return;
+        }
         // A piece chosen comes first; then what the Pokémon stands at.
-        if (this.furnishing && editor.current) {
+        if (this.furnishing && editor.all.length) {
             if (editor.holding) editor.putDown();
-            else editor.take(editor.current);
+            else editor.take(editor.all[0]);
             return;
         }
         if (this.rest) {
@@ -1701,6 +1746,93 @@ class LivePackRoomStage implements PackRoomStage {
         this.deps.onSpot({ kind: 'keeper', who }, { x: rect.left + ((at.x + 1) / 2) * rect.width, y: rect.top + ((1 - at.y) / 2) * rect.height }, false);
     }
 
+    /** How long until a stick held over goes on to the next piece, seconds. */
+    private tilted = 0;
+    /** Drawing a box round pieces, or about to press one of several: by whom, and from where. */
+    private boxing: { readonly id: number; readonly x: number; readonly y: number; readonly touch: boolean; moved: boolean } | null = null;
+
+    /**
+     * Choosing several: with Ctrl (or Cmd) held, or with the button for it on,
+     * a press adds a piece or takes it out, and a drag draws a box. With the
+     * button, a drag that starts on what is chosen moves it. A second finger
+     * gives the first back to the camera. True when the event was for this.
+     */
+    private boxes(event: PointerEvent): boolean {
+        const { boxing, editor } = this;
+        const { type, clientX: x, clientY: y } = event;
+        if (type === 'pointerdown') {
+            if (boxing) {
+                if (event.pointerId === boxing.id) return false;
+                this.dropBox();
+                this.orbit.pointerDown(boxing.id, boxing.x, boxing.y);
+                return false;
+            }
+            const held = event.pointerType === 'mouse' && (event.ctrlKey || event.metaKey);
+            if (!this.decorating || this.browsing || this.drag || this.orbit.dragging || !this.set || editor.holding || event.button !== 0 || event.shiftKey) return false;
+            if (!held && (!editor.choosing || !this.aim(x, y) || editor.isOnChosen(this.ray))) return false;
+            event.stopImmediatePropagation();
+            this.press = null;
+            this.boxing = { id: event.pointerId, x, y, touch: event.pointerType !== 'mouse', moved: false };
+            this.deps.canvas.setPointerCapture?.(event.pointerId);
+            return true;
+        }
+        if (boxing?.id !== event.pointerId) return false;
+        event.stopImmediatePropagation();
+        if (type === 'pointermove') {
+            boxing.moved ||= Math.hypot(x - boxing.x, y - boxing.y) >= CLICK;
+            if (boxing.moved) this.deps.onBox?.(this.boxOnView(boxing, { x, y }));
+            return true;
+        }
+        this.dropBox();
+        if (type === 'pointercancel') return true;
+        this.letGoOfYard();
+        if (boxing.moved) editor.addAll(inBox(this.middlesOnScreen(), boxing, { x, y }));
+        else if (this.aim(x, y)) editor.toggle(editor.at(this.ray));
+        return true;
+    }
+
+    private dropBox(): void {
+        this.boxing = null;
+        this.deps.onBox?.(null);
+    }
+
+    /** What else of the room or the yard was chosen is not, once pieces are. */
+    private letGoOfYard(): void {
+        this.mover?.choose(null);
+        this.beds?.putBack();
+        this.deps.onSpot(null, { x: 0, y: 0 }, false);
+    }
+
+    /** A box between two points of the page, as shares of the view. */
+    private boxOnView(a: { readonly x: number; readonly y: number }, b: { readonly x: number; readonly y: number }): ViewBox {
+        const { left, top, width, height } = this.deps.canvas.getBoundingClientRect();
+        const share = (value: number, from: number, size: number): number => THREE.MathUtils.clamp((value - from) / Math.max(1, size), 0, 1);
+        const [x, y] = [share(Math.min(a.x, b.x), left, width), share(Math.min(a.y, b.y), top, height)];
+        return { x, y, w: share(Math.max(a.x, b.x), left, width) - x, h: share(Math.max(a.y, b.y), top, height) - y };
+    }
+
+    /** Where on the page the middle of every piece is that is before the lens. */
+    private *middlesOnScreen(): Generator<{ readonly id: string; readonly x: number; readonly y: number }> {
+        const { set } = this;
+        if (!set || !this.aim(0, 0)) return;
+        const { left, top, width, height } = this.deps.canvas.getBoundingClientRect();
+        for (const { id } of this.editor.arranged) {
+            const at = set.boxOf(id).getCenter(new THREE.Vector3()).add(set.group.position).project(this.lens);
+            if (at.z < 1) yield { id, x: left + ((at.x + 1) / 2) * width, y: top + ((1 - at.y) / 2) * height };
+        }
+    }
+
+    putBack(): void {
+        this.editor.cancel();
+    }
+
+    setSeveral(on: boolean): void {
+        if (!this.set || this.browsing || (on && !this.decorating)) return;
+        if (on) this.letGoOfYard();
+        this.pointer = null;
+        this.editor.setSeveral(on);
+    }
+
     /** Does a pointer going down take hold of the chosen piece, or of a handle on it? */
     private takesDrag(event: PointerEvent): { readonly grip: HandleGrip | null; readonly carries?: THREE.Vector3 } | null {
         if (!this.decorating || this.drag || !this.set) return null;
@@ -1733,7 +1865,8 @@ class LivePackRoomStage implements PackRoomStage {
 
     /** The chosen piece's middle, world space. */
     private middle(): THREE.Vector3 | null {
-        const box = this.editor.chosenBox();
+        // A group has no handles: it is dragged by any of its pieces.
+        const box = this.editor.grouped || this.editor.choosing ? null : this.editor.chosenBox();
         return box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()).add(this.set!.group.position) : null;
     }
 
@@ -1783,7 +1916,9 @@ class LivePackRoomStage implements PackRoomStage {
         }
         if (drag.carries) return;
         if (!drag.moved) {
-            if (drag.grip && type === 'pointerup') this.tapHandle(drag.grip.handle);
+            if (type !== 'pointerup') return;
+            if (drag.grip) this.tapHandle(drag.grip.handle);
+            else if (editor.choosing && this.aim(clientX, clientY)) editor.toggle(editor.at(this.ray));
             return;
         }
         if (type === 'pointercancel') {
@@ -1929,7 +2064,7 @@ class LivePackRoomStage implements PackRoomStage {
         // The shop's walls stay whole, or what stands before them is hard to see (owner 2026-12-26): the view goes up instead.
         const shop = this.keepers.length > 0;
         if (shop && this.follow) this.riseOverWalls(set, dt);
-        set.keepInSight(this.follow && !shop && (!this.decorating || this.browsing || !this.editor.current) ? { ...this.leader, y: seat } : null, this.lens.position, dt, this.deps.reducedMotion);
+        set.keepInSight(this.follow && !shop && (!this.decorating || this.browsing || !this.editor.all.length) ? { ...this.leader, y: seat } : null, this.lens.position, dt, this.deps.reducedMotion);
         if (this.decorating) this.lookToDecorate(set);
         this.showHandles(set, dt);
         this.showPrices(set);
@@ -1998,12 +2133,14 @@ class LivePackRoomStage implements PackRoomStage {
             } else {
                 const id = editor.at(this.ray);
                 const drags = this.browsing ? this.inspect.isHit(this.ray.ray) : editor.isOnChosen(this.ray);
-                set.ringed = id && id !== editor.current && !drags ? set.shapeOf(id) : null;
+                set.ringed = id && !editor.all.includes(id) && !drags ? set.shapeOf(id) : null;
                 this.deps.canvas.style.cursor = drags ? (this.browsing ? 'ew-resize' : 'move') : id ? 'pointer' : '';
                 this.pointHint = drags ? (this.browsing ? 'spin' : 'drag') : id ? (this.browsing ? 'look' : 'pick') : null;
             }
         }
-        set.outlineColor = (editor.holding && !editor.fitting) || this.beds?.fits === false ? BLOCKED : null;
+        if (editor.pointedAt && (!pointer || this.boxing)) set.ringed = set.shapeOf(editor.pointedAt);
+        set.stuck = editor.blocking ? familyOf(editor.arranged, editor.blocking) : null;
+        set.outlineColor = !editor.fitting && (editor.holding || editor.grouped) || this.beds?.fits === false ? BLOCKED : null;
         const bed = this.beds?.shape() ?? null;
         if (bed || this.bedRinged) set.ringed = bed;
         this.bedRinged = bed !== null;
@@ -2034,7 +2171,7 @@ class LivePackRoomStage implements PackRoomStage {
             const middle = box.getCenter(new THREE.Vector3()).add(set.group.position);
             const tips = [[0, up, 0], [wide, 0, 0], [-wide, 0, 0], [0, 0, wide], [0, 0, -wide]];
             // A bed has no handles to keep clear of.
-            for (const [x, y, z] of bed ? [] : tips) {
+            for (const [x, y, z] of bed || this.editor.grouped || this.editor.choosing ? [] : tips) {
                 at.set(x, y, z).add(middle).project(this.lens);
                 if (at.z < 1) seen.expandByPoint(new THREE.Vector2(at.x, at.y));
             }
@@ -2176,6 +2313,9 @@ const DECOR_KEYS: Readonly<Record<string, PackRoomDecorAct>> = {
     arrowleft: 'moveLeft', arrowright: 'moveRight', arrowup: 'moveAway', arrowdown: 'moveNear',
     ',': 'turnLeft', '.': 'turnRight', pageup: 'raise', pagedown: 'lower', n: 'next', m: 'take', delete: 'putAway', backspace: 'putAway',
 };
+
+/** Where the arrows go while several are chosen. */
+const STEPS: Partial<Readonly<Record<PackRoomDecorAct, -1 | 1>>> = { moveLeft: -1, moveNear: -1, moveRight: 1, moveAway: 1 };
 
 /** Where a comma and a period are. */
 const SHIFTED_KEYS: Readonly<Record<string, PackRoomDecorAct>> = { Comma: 'turnLeft', Period: 'turnRight' };

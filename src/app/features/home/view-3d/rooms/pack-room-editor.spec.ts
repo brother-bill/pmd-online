@@ -460,3 +460,173 @@ describe('decorating a room', () => {
         expect(switched).toHaveBeenCalledOnce();
     });
 });
+
+describe('moving several pieces as one', () => {
+    /** The box and the table, with the cup that stands on it. */
+    function several(...names: readonly string[]) {
+        const room = start();
+        for (const name of names) room.editor.toggle(room.id(name));
+        const now = (name: string): DecorPiece => room.editor.arranged.find(piece => piece.name === name)!;
+        const apart = (a: string, b: string): number[] => [now(a).x - now(b).x, now(a).y - now(b).y, now(a).z - now(b).z];
+        return { ...room, now, apart };
+    }
+
+    it('takes pieces in and out, rings each, and one left over is a single piece again', () => {
+        const { editor, id, state, set, ray } = several('R1_Table_1', 'R1_Box_1');
+        expect(state()).toMatchObject({ count: 2, chosen: null, piece: null, turns: true, unsaved: false });
+        expect(set().marked).toHaveLength(2);
+        editor.toggle(id('R1_Table_1'));
+        expect(state()).toMatchObject({ count: 1, chosen: 'Box' });
+        editor.addAll([id('R1_Box_1'), id('R1_Cup_1'), 'gone']);
+        expect(state().count).toBe(2);
+        editor.toggle(null);
+        expect(state().count).toBe(2);
+        // A plain press on another chooses that one alone; on the floor, none.
+        editor.press(ray(0, 0.7, 0.3));
+        expect(state()).toMatchObject({ count: 1, chosen: 'Table' });
+        editor.addAll([id('R1_Box_1')]);
+        editor.press(ray(1.2, 0, 1.2));
+        expect(state()).toMatchObject({ count: 0, chosen: null });
+    });
+
+    it('goes as one in one step and one save, and what stands on it comes along once', () => {
+        const { editor, now, apart, settle, state, kept, pack } = several('R1_Cup_1', 'R1_Table_1', 'R1_Box_1');
+        const [cup, box, x] = [apart('R1_Cup_1', 'R1_Table_1'), apart('R1_Box_1', 'R1_Table_1'), now('R1_Table_1').x];
+        for (let i = 0; i < 3; i++) editor.nudge(1, 0);
+        expect(now('R1_Table_1').x).toBeGreaterThan(x);
+        apart('R1_Cup_1', 'R1_Table_1').forEach((value, i) => expect(value).toBeCloseTo(cup[i]));
+        apart('R1_Box_1', 'R1_Table_1').forEach((value, i) => expect(value).toBeCloseTo(box[i]));
+        settle();
+        expect(state()).toMatchObject({ edits: 1, count: 3, fits: true });
+        expect(kept).toHaveLength(0);
+        editor.save();
+        expect(kept).toHaveLength(1);
+        editor.undo();
+        expect(editor.arranged).toEqual(pack.first);
+        expect(state().count).toBe(3);
+    });
+
+    it('stops whole at the last good place, and shows which piece cannot go on', () => {
+        const { editor, id, now, apart, settle, state } = several('R1_Table_1', 'R1_Box_1');
+        const box = apart('R1_Box_1', 'R1_Table_1');
+        for (let i = 0; i < 60; i++) editor.nudge(0, -1);
+        expect(editor.blocking).toBe(id('R1_Box_1'));
+        expect(state().fits).toBe(false);
+        apart('R1_Box_1', 'R1_Table_1').forEach((value, i) => expect(value).toBeCloseTo(box[i]));
+        // The other way is free, and nothing is in the way any more.
+        const z = now('R1_Box_1').z;
+        editor.nudge(0, 1);
+        expect(now('R1_Box_1').z).toBeLessThan(z);
+        expect(editor.blocking).toBeNull();
+        settle();
+        expect(state().fits).toBe(true);
+    });
+
+    it('is no hindrance to itself, and is not put into another piece\'s very place', () => {
+        const { editor, id, now } = several('R1_Table_1', 'R1_Box_1');
+        const other = now('R1_Box_1');
+        editor.tryOut([...editor.arranged, { ...other, id: 'twin', z: other.z - 1 }]);
+        editor.accept();
+        editor.addAll([id('R1_Table_1'), id('R1_Box_1')]);
+        const twin = editor.arranged.find(piece => piece.id === 'twin')!;
+        // On past it by steps, and never the two in one place.
+        for (let i = 0; i < 15; i++) {
+            editor.nudge(0, 1);
+            expect(Math.hypot(now('R1_Box_1').x - twin.x, now('R1_Box_1').z - twin.z)).toBeGreaterThan(0.08);
+        }
+        expect(now('R1_Box_1').z).toBeLessThan(twin.z);
+    });
+
+    it('follows the pointer by the piece it was taken by, and comes down where it last fitted', () => {
+        const { editor, ray, now, apart, settle, state } = several('R1_Table_1', 'R1_Box_1');
+        const box = apart('R1_Box_1', 'R1_Table_1');
+        const [x, z] = [now('R1_Box_1').x, now('R1_Box_1').z];
+        const from = ray(0.18, 0.5, 2.68);
+        expect(editor.isOnChosen(from)).toBe(true);
+        editor.grab(from);
+        editor.place(from);
+        expect(now('R1_Box_1').x).toBeCloseTo(x);
+        editor.place(ray(0.68, 0.5, 2.98));
+        expect(now('R1_Box_1').x).toBeCloseTo(x + 0.5);
+        expect(now('R1_Box_1').z).toBeCloseTo(z + 0.3);
+        // Far out through the wall: it stays.
+        editor.place(ray(0.68, 0.5, 9));
+        editor.drop();
+        settle();
+        expect(state()).toMatchObject({ following: false, fits: true, edits: 1 });
+        apart('R1_Box_1', 'R1_Table_1').forEach((value, i) => expect(value).toBeCloseTo(box[i]));
+        editor.take('');
+        editor.push(-0.5, 0, 0);
+        editor.cancel();
+        expect(now('R1_Box_1').x).toBeCloseTo(x + 0.5);
+    });
+
+    it('turns about its middle, or not at all', () => {
+        const { editor, now, settle, state } = several('R1_Table_1', 'R1_Box_1');
+        const far = (): number => Math.hypot(now('R1_Box_1').x - now('R1_Table_1').x, now('R1_Box_1').z - now('R1_Table_1').z);
+        const was = far();
+        editor.turn(1);
+        settle();
+        expect(now('R1_Table_1').turn).toBe(now('R1_Box_1').turn);
+        expect(now('R1_Table_1').turn).not.toBe(0);
+        expect(far()).toBeCloseTo(was);
+        expect(state().edits).toBe(1);
+        // Hard by the end wall the box would swing through it.
+        for (let i = 0; i < 60; i++) editor.nudge(0, -1);
+        settle();
+        for (let i = 0; i < 60; i++) editor.nudge(1, 0);
+        settle();
+        const before = editor.arranged;
+        for (let i = 0; i < 12 && !editor.blocking; i++) editor.turn(1);
+        expect(editor.blocking).not.toBeNull();
+        expect(before).toHaveLength(editor.arranged.length);
+        expect(far()).toBeCloseTo(was);
+    });
+
+    it('goes only along the wall that one of it hangs on, and says so', () => {
+        const { editor, now, state, settle } = several('R1_Painting_1', 'R1_Box_1');
+        const [x, z, high] = [now('R1_Box_1').x, now('R1_Box_1').z, now('R1_Painting_1').y];
+        expect(state().turns).toBe(false);
+        editor.nudge(1, 0);
+        expect(now('R1_Box_1').x).toBe(x);
+        expect(state()).toMatchObject({ bound: true, fits: false });
+        editor.turn(1);
+        expect(now('R1_Box_1').turn).toBe(0);
+        editor.nudge(0, 1);
+        expect(now('R1_Box_1').z).toBeLessThan(z);
+        expect(now('R1_Painting_1')).toMatchObject({ y: high });
+        expect(state()).toMatchObject({ bound: false, fits: true });
+        settle();
+        expect(state().edits).toBe(1);
+    });
+
+    it('is put away whole in one step', () => {
+        const { editor, pack, state } = several('R1_Table_1', 'R1_Box_1');
+        editor.putAway();
+        expect(editor.arranged.map(({ name }) => name).sort()).toEqual(['R1_Cabinet_1', 'R1_Painting_1']);
+        expect(state()).toMatchObject({ count: 0, edits: 1 });
+        editor.undo();
+        expect(editor.arranged).toEqual(pack.first);
+    });
+
+    it('goes from piece to piece with the keys while several are chosen, until it is left', () => {
+        const { editor, state } = several();
+        editor.setSeveral(true);
+        editor.next({ x: 0, z: 0 });
+        const first = editor.pointedAt!;
+        expect(state()).toMatchObject({ several: true, count: 0, cursor: { chosen: false } });
+        editor.toggle(first);
+        expect(state()).toMatchObject({ count: 1, cursor: { chosen: true } });
+        editor.next({ x: 0, z: 0 });
+        expect(editor.pointedAt).not.toBe(first);
+        editor.next({ x: 0, z: 0 }, -1);
+        expect(editor.pointedAt).toBe(first);
+        editor.next({ x: 0, z: 0 });
+        editor.toggle(editor.pointedAt);
+        editor.setSeveral(false);
+        expect(state()).toMatchObject({ several: false, count: 2, cursor: null });
+        editor.setSeveral(true);
+        editor.close();
+        expect(state()).toMatchObject({ several: false, count: 0 });
+    });
+});

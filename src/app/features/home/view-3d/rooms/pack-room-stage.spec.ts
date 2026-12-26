@@ -96,3 +96,100 @@ describe('the view of a furnished home', () => {
         expect(inside.leader).toEqual({ x: 4.5, z: 3 });
     });
 });
+
+describe('choosing several pieces in the view', () => {
+    function decorating() {
+        const { stage, inside } = start();
+        const deps = (stage as unknown as { deps: Record<string, unknown> & PackRoomStageDeps }).deps;
+        deps.canvas.setPointerCapture = vi.fn();
+        const onBox = vi.fn();
+        const onPutAway = vi.fn();
+        Object.assign(deps, { onBox, onPutAway, onSpot: vi.fn(), onDecor: vi.fn() });
+        const editor = {
+            all: [] as string[], choosing: false, holding: false, grouped: false, arranged: [], pointedAt: null as string | null,
+            at: vi.fn(() => 'chair'), isOnChosen: vi.fn(() => false), toggle: vi.fn(), addAll: vi.fn(), setSeveral: vi.fn(), choose: vi.fn(), press: vi.fn(), next: vi.fn(), cancel: vi.fn(), take: vi.fn(),
+        };
+        Object.assign(stage, { editor, aim: () => true, middlesOnScreen: () => [{ id: 'chair', x: 50, y: 50 }, { id: 'lamp', x: 300, y: 50 }] });
+        inside.decorating = true;
+        vi.spyOn(deps.canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 200));
+        const send = (type: string, x: number, y: number, more: PointerEventInit = {}): void => {
+            deps.canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, bubbles: true, ...more }));
+        };
+        const key = (init: KeyboardEventInit): boolean => (stage as unknown as { decorKey(event: KeyboardEvent): boolean }).decorKey(new KeyboardEvent('keydown', init));
+        const orbit = (stage as unknown as { orbit: { dragging: boolean; readonly goal: OrbitPose } }).orbit;
+        return { stage, editor, send, key, onBox, onPutAway, orbit };
+    }
+
+    it('adds a piece with Ctrl or Cmd and a click, and a plain click stays a plain click', () => {
+        const { editor, send } = decorating();
+        for (const held of [{ ctrlKey: true }, { metaKey: true }]) {
+            send('pointerdown', 50, 50, held);
+            send('pointerup', 51, 50, held);
+        }
+        expect(editor.toggle).toHaveBeenCalledTimes(2);
+        expect(editor.toggle).toHaveBeenCalledWith('chair');
+        expect(editor.press).not.toHaveBeenCalled();
+        send('pointerdown', 50, 50);
+        send('pointerup', 50, 50);
+        expect(editor.toggle).toHaveBeenCalledTimes(2);
+    });
+
+    it('draws a box with Ctrl and a drag: no turn of the view, and the pieces in it are added', () => {
+        const { editor, send, onBox, orbit } = decorating();
+        const goal = { ...orbit.goal };
+        send('pointerdown', 100, 100, { ctrlKey: true });
+        send('pointermove', 20, 20, { ctrlKey: true });
+        expect(onBox).toHaveBeenLastCalledWith({ x: 0.05, y: 0.1, w: 0.2, h: 0.4 });
+        expect(orbit.dragging).toBe(false);
+        send('pointerup', 20, 20, { ctrlKey: true });
+        expect(editor.addAll).toHaveBeenCalledWith(['chair']);
+        expect(editor.toggle).not.toHaveBeenCalled();
+        expect(onBox).toHaveBeenLastCalledWith(null);
+        expect(orbit.goal).toEqual(goal);
+    });
+
+    it('needs no key while it is on: a tap adds, a finger draws, and a second finger is the camera\'s', () => {
+        const { editor, send, onBox, orbit } = decorating();
+        editor.choosing = true;
+        const finger = { pointerType: 'touch' };
+        send('pointerdown', 50, 50, finger);
+        send('pointerup', 50, 50, finger);
+        expect(editor.toggle).toHaveBeenCalledWith('chair');
+        send('pointerdown', 100, 100, finger);
+        send('pointermove', 60, 60, finger);
+        send('pointerdown', 200, 100, { ...finger, pointerId: 2 });
+        expect(onBox).toHaveBeenLastCalledWith(null);
+        expect(orbit.dragging).toBe(true);
+        send('pointerup', 60, 60, finger);
+        send('pointerup', 200, 100, { ...finger, pointerId: 2 });
+        expect(editor.addAll).not.toHaveBeenCalled();
+        expect(orbit.dragging).toBe(false);
+        // On a chosen piece: a tap takes it out, and a drag moves them all.
+        editor.isOnChosen.mockReturnValue(true);
+        send('pointerdown', 50, 50, finger);
+        send('pointerup', 50, 50, finger);
+        expect(editor.toggle).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes from piece to piece by the arrows, and is left by Escape before anything else', () => {
+        const { stage, editor, key, onPutAway } = decorating();
+        editor.choosing = true;
+        key({ key: 'ArrowRight' });
+        key({ key: 'ArrowLeft' });
+        expect(editor.next.mock.calls.map(([, way]) => way as number)).toEqual([1, -1]);
+        editor.pointedAt = 'chair';
+        stage.use();
+        expect(editor.toggle).toHaveBeenCalledWith('chair');
+        editor.all = ['chair', 'lamp'];
+        editor.grouped = true;
+        key({ key: 'Escape' });
+        expect(editor.setSeveral).toHaveBeenCalledWith(false);
+        expect(editor.choose).not.toHaveBeenCalled();
+        editor.choosing = false;
+        key({ key: 'Escape' });
+        expect(editor.choose).toHaveBeenCalledWith(null);
+        // More than one is asked about first.
+        key({ key: 'Delete' });
+        expect(onPutAway).toHaveBeenCalledOnce();
+    });
+});
