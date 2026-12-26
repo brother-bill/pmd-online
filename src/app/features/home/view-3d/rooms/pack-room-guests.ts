@@ -89,16 +89,21 @@ export class RoomGuests {
         }
     }
 
-    /** Where on a seat there is room beside whoever sits on it: at `at`, or the nearest place along it; null when it is full. */
-    roomOn(use: Pick<PackUse, 'act' | 'box'>, at: FloorPoint): ReturnType<PackUse['act']> {
-        const sitting = [...this.bodies.values()].filter(({ guest }) => guest.seat !== null);
+    /** Where everyone is, and the piece they are on. */
+    bodiesNow(): readonly (FloorPoint & { readonly seat: string | null })[] {
+        return [...this.bodies.values()].map(({ guest: { seat }, x, z }) => ({ x, z, seat }));
+    }
+
+    /** Where on a seat there is room beside whoever sits on it, `besides` too: at `at`, or the nearest place along it; null when it is full. */
+    roomOn(use: Pick<PackUse, 'act' | 'box'>, at: FloorPoint, besides: readonly FloorPoint[] = []): ReturnType<PackUse['act']> {
+        const sitting: readonly FloorPoint[] = [...[...this.bodies.values()].filter(({ guest }) => guest.seat !== null).map(({ guest }) => guest), ...besides];
         const { min, max } = use.box;
         const along = [0.15, 0.32, 0.5, 0.68, 0.85];
         const places = [at, ...along.flatMap(u => along.map(v => ({ x: min.x + (max.x - min.x) * u, z: min.z + (max.z - min.z) * v })))
             .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))];
         for (const place of places) {
             const spot = use.act(place);
-            if (!spot || sitting.every(({ guest }) => Math.hypot(guest.x - spot.x, guest.z - spot.z) > BESIDE)) return spot;
+            if (!spot || sitting.every(({ x, z }) => Math.hypot(x - spot.x, z - spot.z) > BESIDE)) return spot;
         }
         return null;
     }
