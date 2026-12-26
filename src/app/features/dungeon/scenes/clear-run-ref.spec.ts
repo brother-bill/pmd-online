@@ -23,7 +23,9 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
+import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { useRescueShortcuts } from '../../../../testing/rescue-shortcuts-switch';
 
 // Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
 useRecruitReceipts(false);
@@ -36,8 +38,9 @@ const SOLO_REF = { dungeonId: DUNGEON.id, floor: FLOOR, seed: String(SEED) };
 interface Granted { id: string; itemId: string; qty: number; source: string }
 
 /** Clear the dungeon `run` is in on `floor`: the reference the clear was recorded with, and what it granted. */
-async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref: UnlockRunRef; granted: Granted[] }> {
+async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref: UnlockRunRef; granted: Granted[]; results: ExpeditionResultsData }> {
     const grant = vi.fn(async (_grant: Granted) => undefined);
+    const open = vi.fn((_dialog: unknown, _config: { data: ExpeditionResultsData }) => ({ closed: of(undefined) }));
     const recordClear = vi.fn((_def: { id: string }, _run?: UnlockRunRef) => Promise.resolve());
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run,
@@ -64,7 +67,7 @@ async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref
         },
         syncService: { pushSnapshot: vi.fn() },
         cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(),
-        dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
+        dialogService: { open },
     });
     Object.assign((scene as unknown as { bossFloor: object }).bossFloor, {
         bossPassedWithoutFight: true,
@@ -77,7 +80,7 @@ async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref
         resetGameplayRng();
     }
     expect(recordClear).toHaveBeenCalledExactlyOnceWith(DUNGEON, expect.anything());
-    return { ref: recordClear.mock.calls[0][1]!, granted: grant.mock.calls.map(([row]) => row) };
+    return { ref: recordClear.mock.calls[0][1]!, granted: grant.mock.calls.map(([row]) => row), results: open.mock.calls[0][1].data };
 }
 
 /** The reference that clear was recorded with. */
@@ -150,6 +153,18 @@ describe('the run reference of a dungeon clear', () => {
 
         run.startRun(DUNGEON, SEED);
         expect(await clearedRunRef(run)).toStrictEqual(SOLO_REF);
+    });
+});
+
+describe('the results of a clear after a shortcut (doc 105 §8)', () => {
+    useRescueShortcuts(true);
+
+    it.each([0, 15])('name the %i floors skipped', async skipped => {
+        TestBed.resetTestingModule();
+        const run = TestBed.inject(DungeonRunService);
+        run.startRun(DUNGEON, SEED);
+        if (skipped > 0) run.noteShortcut(5, 5 + skipped + 1);
+        expect((await settleClear(run, 25)).results).toMatchObject({ outcome: 'clear', floorsSkipped: skipped });
     });
 });
 

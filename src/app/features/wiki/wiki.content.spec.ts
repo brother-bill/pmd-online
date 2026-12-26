@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    REGISTRATION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
+    REGISTRATION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible, rescueShortcutMaxSkipped,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -28,6 +28,7 @@ import {
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
     PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitOrderBullets, pitShinyLevelWords,
+    rescueShortcutBullets, rescueShortcutSources,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -1968,6 +1969,24 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(COLLAPSE_COST_TEXT).toBe('all the Poké you carried when it fell and 50% of every stack in the bag, rounded against you. What is left of the bag goes to storage');
         // "Rounded against you": a stack of 3 keeps 1.
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
+    });
+
+    it('says who finds a shortcut, where and how far, only while they are on (doc 105 §10)', () => {
+        expect(rescueShortcutBullets(false)).toEqual([]);
+        expect(rescueShortcutSources(false)).toEqual([]);
+        const [line, ...more] = rescueShortcutBullets(true);
+        expect(more).toEqual([]);
+        expect(line).toBe('On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.');
+        // The words the table's numbers stand for, held to the rule itself.
+        expect([20, 21].map(rescueShortcutMaxSkipped)).toEqual([0, 10]);
+        for (let floor = 1; floor <= 99; floor++) expect(rescueShortcutMaxSkipped(floor), `B${floor}F`).toBeLessThan(floor / 2);
+        const [source] = rescueShortcutSources(true);
+        expect(existsSync(join(cwd(), source)), source).toBe(true);
+
+        const { enabled } = BALANCE.rescueShortcuts;
+        expect(rescues().bullets?.includes(line)).toBe(enabled);
+        expect(section('rank').sources.includes(source)).toBe(enabled);
+        expect(JSON.stringify(WIKI_SECTIONS).includes('finds a shortcut')).toBe(enabled);
     });
 
     it("gives the Pit's rest floors their range and the relearner there his limits, while they are on (doc 97)", () => {

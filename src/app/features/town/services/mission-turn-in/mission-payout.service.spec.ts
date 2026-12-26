@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { Mission } from '@singularity/pmd-contracts';
+import { RESCUE_SHORTCUTS, type Mission } from '@singularity/pmd-contracts';
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -14,6 +14,7 @@ import { EggService } from '../egg.service';
 import { TaughtRecipesNoticeService } from '../taught-recipes-notice.service';
 import { enInstant } from '../../../../../testing/en-pack';
 import { esInstant } from '../../../../../testing/es-pack';
+import { useRescueShortcuts } from '../../../../../testing/rescue-shortcuts-switch';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { FakePartyGoods } from '../../../../../testing/fake-party-goods';
 import { MissionPayoutService } from './mission-payout.service';
@@ -231,7 +232,58 @@ describe('MissionPayoutService', () => {
         expect(lines).toEqual(['story.board.rank-up.reward', 'story.board.rank-up.repeat']);
     });
 
+    describe('the shortcuts a rank finds on rescues (doc 105 §10)', () => {
+        const FIRST = 'You can now find shortcuts on rescues deeper than B20F.';
+        const MORE = 'You will find shortcuts on long rescues more often.';
+        const tierAt = (tier: number) => RANK_TIERS.find(row => row.tier === tier)!;
+        const { firstRankTier, lastRankTier } = RESCUE_SHORTCUTS;
+        /** What each crossed tier's box says of shortcuts. */
+        const said = async (...crossed: Parameters<MissionPayoutService['showRankUps']>[0]) => {
+            await setup(enInstant).showRankUps(crossed);
+            return (open.mock.calls as unknown as [unknown, { data: { lines: unknown[] } }][])
+                .map(call => call[1].data.lines.filter(line => typeof line === 'string' && /shortcut/i.test(line)));
+        };
+
+        describe('switched on', () => {
+            useRescueShortcuts(true);
+
+            it('says nothing at the tier below the first', async () => {
+                expect(tierAt(firstRankTier - 1).name).toBe('Gold');
+                expect(await said(tierAt(firstRankTier - 1))).toEqual([[]]);
+            });
+
+            it('says so at Diamond, the first tier that finds them', async () => {
+                expect(tierAt(firstRankTier).name).toBe('Diamond');
+                expect(await said(tierAt(firstRankTier))).toEqual([[FIRST]]);
+            });
+
+            it('says "more often" at every tier above, up to Guildmaster', async () => {
+                const above = RANK_TIERS.filter(row => row.tier > firstRankTier);
+                expect(above.at(-1)).toMatchObject({ tier: lastRankTier, name: 'Guildmaster' });
+                expect(await said(...above)).toEqual(above.map(() => [MORE]));
+            });
+
+            it('says each once when two are crossed together', async () => {
+                expect(await said(tierAt(firstRankTier), tierAt(firstRankTier + 1))).toEqual([[FIRST], [MORE]]);
+            });
+
+            it('does not say it again for a tier climbed back into', async () => {
+                expect(await said({ ...tierAt(firstRankTier), repeat: true }, { ...tierAt(firstRankTier + 1), repeat: true })).toEqual([[], []]);
+            });
+        });
+
+        describe('switched off', () => {
+            useRescueShortcuts(false);
+
+            it('says nothing at any tier', async () => {
+                expect(await said(...RANK_TIERS)).toEqual(RANK_TIERS.map(() => []));
+            });
+        });
+    });
+
     describe('the recipe a rank teaches (doc 53 §15)', () => {
+        // Its lines are read whole, and Super has one about shortcuts too
+        useRescueShortcuts(false);
         const [, bronze, silver] = RANK_TIERS;
         const superRank = RANK_TIERS.find(tier => tier.name === 'Super')!;
         /** Each box's lines after the congratulations, the badge and the reward. */

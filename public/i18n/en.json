@@ -13011,6 +13011,7 @@
             "sos-waiting": "🆘 Your team awaits rescue. Items stay with them until then.",
             "mission-done": "📜 {{mission}}: reward handed over in town",
             "rescues": "💖 Rescued {{count}} fallen team(s)!",
+            "floors-skipped": "Floors skipped by shortcut: {{count}}",
             "team": "The team",
             "stat": {
                 "atk": "ATK",
@@ -18879,7 +18880,9 @@
                 "bag": "Bag expanded to {{slots}} slots.",
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
                 "recipe": "📜 New recipe: {{name}}",
-                "quest": "📌 New job on the bulletin board: {{title}}"
+                "quest": "📌 New job on the bulletin board: {{title}}",
+                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F.",
+                "shortcuts-more": "You will find shortcuts on long rescues more often."
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",

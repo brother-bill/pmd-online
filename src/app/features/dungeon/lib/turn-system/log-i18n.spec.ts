@@ -27,14 +27,10 @@ import { logLine, translateLine, type LogLine } from '../../../../shared/lib/log
  * English through ngx-translate's default language until then. Named one by
  * one so the guard still bites on every other key; a key leaves this list
  * the day its es and ja rows land (dungeon moves 1/2's and 2/2's lines). The
- * 2026-12-03 translation pass filled every one it had. The line below is for
- * the shortcuts of doc 105, whose switch is off until the words are in.
+ * 2026-12-03 translation pass filled every one it had, and it is empty again
+ * since the shortcuts of doc 105 got theirs.
  */
-const AWAITING_TRANSLATION: ReadonlySet<string> = new Set<string>([
-    'dungeon.log.stairs.shortcut-landed',
-    'dungeon.log.party.shortcut-asked',
-    'dungeon.log.party.shortcut-refused',
-]);
+const AWAITING_TRANSLATION: ReadonlySet<string> = new Set<string>();
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.

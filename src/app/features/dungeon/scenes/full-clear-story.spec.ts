@@ -34,7 +34,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
     const order: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run: {
-            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, isActive: () => true,
+            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, floorsSkipped: () => 0, isActive: () => true,
             sparring: () => false, dojoBout: () => null, isDojo: () => false, isTutorial: () => false,
             isStoryRun: () => false, isRaid: () => raid, isPit: () => pit, endRun: vi.fn(),
         },

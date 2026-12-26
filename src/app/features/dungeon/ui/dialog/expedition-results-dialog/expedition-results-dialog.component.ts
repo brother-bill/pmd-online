@@ -109,6 +109,8 @@ export interface ExpeditionResultsData {
      */
     stolenValue?: number;
     rpLost?: number;
+    /** Floors the run's shortcuts skipped (doc 105 §8). Absent or 0 = no line. */
+    floorsSkipped?: number;
     /** Player-rescue completions get their own credit line. */
     rescuesCompleted: number;
     /** Labels of missions completed this run (rewards wait at the board). */
@@ -233,6 +235,9 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.rescuesCompleted > 0) {
                 <li>{{ t('story.results.rescues', { count: data.rescuesCompleted }) }}</li>
+                }
+                @if ((data.floorsSkipped ?? 0) > 0) {
+                <li>{{ t('story.results.floors-skipped', { count: data.floorsSkipped ?? 0 }) }}</li>
                 }
             </ul>
             @if (data.party && data.party.length > 0) {

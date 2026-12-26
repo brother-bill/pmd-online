@@ -65,7 +65,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         bossBackdrop: h.backdrop,
         run: {
-            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, isActive: () => true,
+            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, floorsSkipped: () => 0, isActive: () => true,
             sparring: () => false, dojoBout: () => null, isDojo: () => false,
             isRaid: () => false, isPit: () => false, endRun: vi.fn(),
         },

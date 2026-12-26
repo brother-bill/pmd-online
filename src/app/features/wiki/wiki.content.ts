@@ -1,7 +1,7 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, RESCUE_SHORTCUTS, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { bagLimitFor } from '../../shared/config/bag-limits.config';
@@ -1404,6 +1404,24 @@ export const RESCUE_CODE_STEPS = {
         { label: 'Type the all-clear in', detail: 'Your team carries on from the floor where it fell, rested, as after a board rescue.' },
     ],
 } as const;
+
+/**
+ * The shortcuts on long rescues (doc 105 §10), every number from the rule's
+ * own table. None while they are off.
+ */
+export function rescueShortcutBullets(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
+    if (!enabled) return [];
+    const { firstRankTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const rank = RANK_TIERS.find(({ tier }) => tier === firstRankTier)?.name;
+    return [
+        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team of ${rank} rank or higher sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+    ];
+}
+
+/** The file behind `rescueShortcutBullets`: the reader sees a section's sources, so it waits for the switch too. */
+export function rescueShortcutSources(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
+    return enabled ? ['src/app/features/dungeon/lib/rescue-shortcut/rescue-shortcut.ts'] : [];
+}
 
 // ─── Town features ───
 
@@ -3327,6 +3345,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            ...rescueShortcutSources(),
             'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/core/services/save/rescue-offer-escrow.service.ts',
         ],
@@ -3369,6 +3388,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
                 'If the guild cannot be reached when a rescuer gets to your team, the rescue still counts. The rescuer’s run goes on as before, and the rescue is confirmed and turned in for them once the guild answers.',
                 'Every SOS from the board you are paid for counts on your Guild’s card, rescues from before you joined included, whether or not the team thanks you. A rescue code does not count. If you leave a Guild, your rescues go with you.',
+                ...rescueShortcutBullets(),
             ] },
             { title: 'Rescue codes', paragraphs: [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
