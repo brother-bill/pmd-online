@@ -298,8 +298,8 @@ describe('the run bag', () => {
 // ─── Rank caps and storage (rank.config.ts, storage-pools.ts, doc 57) ───
 
 describe('rank caps and the storage limits', () => {
-    it('doc 04 table and wiki "The bag": the bag runs 16 slots at Normal to 56 at Guildmaster', () => {
-        expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([16, 20, 24, 28, 32, 36, 40, 44, 48, 56]);
+    it('doc 04 table and wiki "The bag": the bag runs 28 slots at Normal to 56 at Guildmaster', () => {
+        expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([28, 32, 36, 40, 42, 44, 46, 48, 52, 56]);
     });
 
     it('doc 57 §2: Kangaskhan runs 64 spaces at Normal to 320 at Guildmaster, counted as the bag counts (2026-12-09)', () => {
@@ -357,7 +357,10 @@ describe('the town bag', () => {
     it('save.service.ts addToBag: enforceCap refuses past the rank slots, a reward grant goes over them', async () => {
         const { save } = await saveHarness();
         expect(await save.getBagCap()).toBe(RANK_TIERS[0].bagSlots);
-        for (let i = 0; i < 16; i++) await save.addToBag(`tm_${['dig', 'surf', 'psychic', 'toxic', 'protect', 'reflect', 'agility', 'bulk_up', 'calm_mind', 'blizzard', 'fire_blast', 'solar_beam', 'iron_tail', 'bug_buzz', 'air_slash', 'dark_pulse'][i]}`, 1);
+        const tms = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tm' && !item.stackable);
+        const full = tms.slice(0, RANK_TIERS[0].bagSlots);
+        expect(full).toHaveLength(RANK_TIERS[0].bagSlots);
+        for (const tm of full) await save.addToBag(tm.id, 1);
         expect(await save.addToBag('power_band', 1, { enforceCap: true })).toBe(false);
         expect(await save.addToBag('power_band', 1)).toBe(true);
         expect((await save.getBag()).find(row => row.itemId === 'power_band')?.qty).toBe(1);

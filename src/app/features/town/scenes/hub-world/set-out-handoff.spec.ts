@@ -132,7 +132,9 @@ describe('a Set Out choice handed to the square', () => {
         const { hub, call } = square([...parked]);
         delete hub['launchFrozenPit'];
         delete hub['pitPartyReady'];
-        const start = Object.assign(hub['run'], { pitAdvanceTo: vi.fn(), rerollFloorContents: vi.fn(), setResume: vi.fn() })[started];
+        const start = Object.assign(hub['run'], {
+            pitAdvanceTo: vi.fn(), rerollFloorContents: vi.fn(), setResume: vi.fn(), owesTrial: () => false, returnToTrial: vi.fn(),
+        })[started];
         let answer!: (go: boolean) => void;
         Object.assign(hub, {
             settleFloorBoosts: async () => undefined,

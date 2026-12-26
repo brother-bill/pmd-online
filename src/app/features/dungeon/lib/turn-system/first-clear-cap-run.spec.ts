@@ -22,7 +22,7 @@ import { StatusEngine } from './status-engine';
 import { TurnEngine } from './turn-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { bankedLevel, firstClearEntrant, firstClearLevelCap } from '../progression/first-clear-cap';
-import { xpForLevel } from '../../../../shared/lib/xp-engine/xp-engine';
+import { xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { parseRunStart } from '../../../multiplayer/lib/parse';
 
 /**
@@ -34,7 +34,7 @@ import { parseRunStart } from '../../../multiplayer/lib/parse';
 
 const REAL_LEVEL = 30;
 const CAP = 20;
-const QUARRY = { speciesName: 'Rattata', level: 20 };
+const QUARRY = { speciesName: 'Machoke', level: 30 };
 const DUNGEON_20 = DUNGEON_REGISTRY.find(def => recommendedLevel(def.index) === CAP)!;
 
 /**
@@ -148,9 +148,9 @@ describe('a capped body earning XP', () => {
     });
 
     it('earns for the Pokémon its XP is banked to: the same award as the real, uncapped body', async () => {
-        // EoS has no receiver scaling (doc 01 "EXP"); the award is converted
-        // at the REAL total it lands in, so the cap neither inflates nor
-        // shrinks what the real Pokémon earns.
+        // The award weighs the receiver's level (doc 01 "One formula from the
+        // main games"), and that level is read off the REAL total, so the cap
+        // neither inflates nor shrinks what the real Pokémon earns.
         const capped = makeEngine(bodyStats(CAP));
         const native = makeEngine(bodyStats(null));
         const cappedBefore = capped.playerAdapter.stats.xp!;
@@ -162,6 +162,8 @@ describe('a capped body earning XP', () => {
         expect(capped.playerAdapter.stats.xp! - cappedBefore).toBe(
             native.playerAdapter.stats.xp! - nativeBefore,
         );
+        const atTheCap = xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(CAP));
+        expect(capped.playerAdapter.stats.xp! - cappedBefore).toBeLessThan(atTheCap);
     });
 
     it('an uncapped body still levels exactly as before', async () => {

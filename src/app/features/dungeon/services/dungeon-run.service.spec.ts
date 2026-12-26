@@ -75,8 +75,8 @@ describe('DungeonRunService', () => {
         }
     });
 
-    it("pays the run's dungeon's EXP share, the base share in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
-        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+    it("pays a share of EoS's EXP in the opening, the tutorial and the Pit, and the main games' formula everywhere else (owner 2026-12-09, 2026-12-19, 2026-12-26)", () => {
+        expect(service.expLadderScale()).toBeUndefined();
         for (const index of [1, 5, 9, 12, 40, 55, 104]) {
             const def = getDungeonByIndex(index)!;
             service.startRun(def);
@@ -92,7 +92,18 @@ describe('DungeonRunService', () => {
         expect(service.expLadderScale()).toBeGreaterThanOrEqual(2 * BALANCE.eosExpLadderScale);
         expect(service.expCatchUp()).toBe(BALANCE.pitExp.catchUp);
         service.startRun(getDungeonByIndex(12)!);
+        expect(service.expLadderScale()).toBeUndefined();
         expect(service.expCatchUp()).toBeUndefined();
+    });
+
+    it("pays a raid and a story descent the main games' formula, whichever dungeon they borrow (owner 2026-12-26)", async () => {
+        const raid = { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 };
+        expect(service.startRaidRun({ weekKey: '2026-W38', raid } as never, 9)).toBe(true);
+        expect(service.dungeon()?.index).toBe(1);
+        expect(service.expLadderScale()).toBeUndefined();
+        service.startRun(getDungeonById('apple-woods')!);
+        await service.applyStoryDescent('act4.calyrex');
+        expect(service.expLadderScale()).toBeUndefined();
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {
@@ -282,6 +293,55 @@ describe('floor contents salt (owner 2026-12-06 for rescues, 2026-12-10 for ever
             expect(said.contentsSalt).toBe(service.contentsSalt());
             // …and the next park writes the same coats back
             expect(service.coatRecord(3)).toEqual({ coatSalt: parkedSalt, coatsTaken: [5] });
+        });
+
+        describe('the run\'s number (doc 28 §3.1.4)', () => {
+            const NUMBER = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+
+            it('its coats roll from the number, and the party and the park hear of both', () => {
+                service.startRun(def(), 4242);
+                expect(service.numberKey()).toBeNull();
+                expect(service.describeForParty(3)).not.toHaveProperty('numberKey');
+                service.setCoatSalt(987654, NUMBER);
+                expect(service.coatSalt()).toBe(987654);
+                expect(service.contentsSalt()).not.toBe(987654);
+                expect(service.describeForParty(3)).toMatchObject({ coatSalt: 987654, numberKey: NUMBER });
+                expect(service.coatRecord(3)).toEqual({ coatSalt: 987654, numberKey: NUMBER, coatsTaken: [] });
+            });
+
+            it('a parked run resumes under it, park after park, and the next run has none', () => {
+                service.startRun(def(), 4242);
+                service.setCoatSalt(987654, NUMBER);
+                const coats = floors.map(floor => service.floorCoatSeed(floor));
+                let row = parkedRow({ ...service.coatRecord(3) });
+                for (let park = 0; park < 2; park++) {
+                    service.startRun(def(), 4242);
+                    expect(service.numberKey()).toBeNull();
+                    service.rerollFloorContents();
+                    service.setResume(parkedRunResume(row, 3));
+                    expect(service.numberKey()).toBe(NUMBER);
+                    expect(floors.map(floor => service.floorCoatSeed(floor))).toEqual(coats);
+                    row = parkedRow({ ...service.coatRecord(3) });
+                }
+                service.endRun();
+                expect(service.numberKey()).toBeNull();
+            });
+
+            it('a Pit run keeps its number too', () => {
+                service.startPitRun(77);
+                service.setCoatSalt(5, NUMBER);
+                const row = parkedRow({ id: 'the-pit', dungeonId: 'the-pit', runSeed: 77, floorNumber: 130, ...service.coatRecord(130) });
+                service.startPitRun(77);
+                service.setResume(parkedRunResume(row, 130));
+                expect(service.numberKey()).toBe(NUMBER);
+            });
+
+            it('a run parked without one has none to its end', () => {
+                service.startRun(def(), 4242);
+                service.setResume(parkedRunResume(parkedRow({ coatSalt: 0x51a7 }), 3));
+                expect(service.coatSalt()).toBe(0x51a7);
+                expect(service.numberKey()).toBeNull();
+            });
         });
 
         it('a row parked before the field resumes on the visit\'s own coats, as it always did', () => {

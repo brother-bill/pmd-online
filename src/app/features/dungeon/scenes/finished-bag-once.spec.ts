@@ -7,6 +7,10 @@ vi.mock('phaser', async () =>
 import { finishedRunStage, type RunStageHandle as Setup } from '../../../../testing/finished-run-stage';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { PAGE_DIED } from '../../../../testing/stop-at-write';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A finished run's bag comes home once, and whole, whatever write of its

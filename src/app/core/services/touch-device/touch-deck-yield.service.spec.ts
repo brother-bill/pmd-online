@@ -68,6 +68,23 @@ describe('TouchDeckYieldService', () => {
         expect(deck.stickYielded()).toBe(false);
     });
 
+    it('keeps one box a holder, the latest, and says nothing new when it has not moved', () => {
+        const deck = TestBed.inject(TouchDeckYieldService);
+        const box = { left: 12, top: 12, right: 832, bottom: 194 };
+        deck.cover('never', null);
+        expect(deck.covers()).toEqual([]);
+        deck.cover('a', box);
+        const said = deck.covers();
+        deck.cover('a', { ...box });
+        expect(deck.covers()).toBe(said);
+        deck.cover('a', { ...box, bottom: 378 });
+        deck.cover('b', box);
+        expect(deck.covers()).toEqual([{ ...box, bottom: 378 }, box]);
+        deck.cover('a', null);
+        expect(deck.covers()).toEqual([box]);
+        expect([deck.endYielded(), deck.startYielded(), deck.stickYielded()], 'a box holds no part by name').toEqual([false, false, false]);
+    });
+
     it.each([
         ['START and !', 'start-yielded', 'startYielded', '.start, .report'],
         ['the stick and L', 'stick-yielded', 'stickYielded', '.shoulder-l, .stick-base'],
