@@ -231,6 +231,7 @@ import { isTradeable } from '../../../shared/lib/items/item-trade';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
+import { seededSealBanked, seededSealBefore } from '../lib/seeded-reward-lines';
 import { seededOmenArrivalLine } from '../lib/seeded-omen';
 import { SeededAttemptsService } from '../services/seeded-attempts.service';
 import { SeededInputRecorder } from '../lib/seeded-input-log/seeded-input-recorder';
@@ -274,7 +275,7 @@ import {
     RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
 import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
-import { missionVariantOf, type Mission, type SeededModifierId } from '@singularity/pmd-contracts';
+import { missionVariantOf, type Mission, type SeededModifierId, type SeededSeal } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
     mayStageMissionItem,
@@ -473,7 +474,7 @@ import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { CARRIED_EGG } from '../../../core/services/town-ledger/carried-egg';
-import { EggWalk } from '../lib/egg-walk/egg-walk';
+import { EggWalk, eggWalkBag } from '../lib/egg-walk/egg-walk';
 import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
@@ -858,7 +859,7 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
-    /** The player's Egg, walked while the run's bag holds it (doc 91 §2.2). */
+    /** The player's Egg, walked while a bag this run answers for holds it (`eggWalkBag`). */
     private readonly carriedEgg = inject(CARRIED_EGG);
     /** This run's Egg walk: built at a fresh entry, written at each floor change and the run's end. */
     private eggWalk?: EggWalk;
@@ -923,6 +924,11 @@ export class DungeonScene extends BaseScene {
      * floors: the scene is reused for every floor, the engine is not.
      */
     private seededRecorder: SeededInputRecorder | null = null;
+    /**
+     * The deepest seal the week's rewarded attempt has been told it banked
+     * (doc 87 §10.2), and whose attempt that is. Null in any other run.
+     */
+    private seededSeals: { readonly attemptKey: string; banked: SeededSeal } | null = null;
     /** This entry picked a seeded attempt up from its record (a reload): its first floor is a resume. */
     private seededResumedEntry = false;
     private readonly musicService = inject(MusicService);
@@ -5226,7 +5232,7 @@ export class DungeonScene extends BaseScene {
             // again, which the server answers with the first receipt.
             const attemptKey = this.run.seededAttemptKey?.();
             if (attemptKey) {
-                this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
+                this.reportSeededFloor(attemptKey, this.dungeonTurnStore.floorNumber());
                 // Its input log (SR-6): the floor marked, the log kept as it
                 // stands on arrival, and every command from here heard.
                 this.turnEngine.onPlayerInput = this.recordSeededArrival(attemptKey, this.dungeonTurnStore.floorNumber());
@@ -18543,6 +18549,31 @@ export class DungeonScene extends BaseScene {
         return input => recorder.hear(input);
     }
 
+    /**
+     * Report `floor` to the server, waiting on nothing. In the week's
+     * rewarded attempt an accepted floor that reaches a seal says so in the
+     * log, with what now waits at the Post (doc 87 §10.2): the seal is kept
+     * from here on, whatever happens below. A floor the server did not take
+     * says nothing, and the next one it takes names the seal instead.
+     */
+    private reportSeededFloor(attemptKey: string, floor: number): void {
+        const accepted = this.seededAttempts.checkpoint(attemptKey, floor);
+        if (!this.run.seededRewarded?.()) return;
+        // A reload comes back with the seals above its floor already told.
+        if (this.seededSeals?.attemptKey !== attemptKey) this.seededSeals = { attemptKey, banked: seededSealBefore(floor) };
+        const seals = this.seededSeals;
+        void accepted
+            .then(held => {
+                // An answer after the run ended has no log to speak in.
+                if (!held || this.run.seededAttemptKey?.() !== attemptKey) return;
+                const reached = seededSealBanked(floor, seals.banked);
+                if (!reached) return;
+                seals.banked = reached.seal;
+                this.dungeonTurnStore.addMessage(reached.line);
+            })
+            .catch(this.crashReports.reportRejection('dungeon/seeded-seal'));
+    }
+
     private async finishSeededRun(): Promise<void> {
         const run = this.run.seededRun();
         // Everything read before the run ends: its end, the deepest floor
@@ -18561,11 +18592,13 @@ export class DungeonScene extends BaseScene {
             // (SR-5): written as pending, so a reload before the answer
             // still sends it (`SeededAttemptsService.sendPendingEnds`).
             ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
+            ...(this.run.seededRewarded?.() ? { rewarded: true as const } : {}),
         };
         // The whole input log (SR-6), kept before the end goes: the end, and
         // a resend of it after a reload, carry it (`SeededAttemptsService.end`).
         if (attemptKey && this.seededRecorder?.attemptKey === attemptKey) keepSeededLog(attemptKey, this.seededRecorder.log());
         this.seededRecorder = null;
+        this.seededSeals = null;
         this.carriedBagCustody?.release();
         this.run.endRun();
         this.cleanupTurnSystem();
@@ -18810,11 +18843,17 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A run's Egg walk (doc 91 §2.2): it counts while this run's bag holds
-     * the Egg, and its one line is the log's "Your Egg moved!" (§9).
+     * the Egg, or, in the daily and the week's rewarded attempt, while the
+     * town bag does (`eggWalkBag`). Its one line is the log's "Your Egg
+     * moved!" (§9).
      */
     private newEggWalk(): EggWalk {
         return new EggWalk(this.carriedEgg, {
-            carrying: () => this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            carrying: () => eggWalkBag({
+                seeded: this.run.seededRun?.()?.mode ?? null,
+                rewarded: this.run.seededRewarded?.() === true,
+                eggInRunBag: this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            }),
             moved: () => this.dungeonTurnStore.addMessage('dungeon.log.egg.moved'),
             failed: this.crashReports.reportRejection('dungeon/egg-walk'),
         });

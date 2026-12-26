@@ -167,6 +167,9 @@ minutes short of a day, is fine.
 - **Only with the Egg in the bag.** An Egg in the Eggs tab keeps its count
   but gains no steps; the day half runs wherever it is. The town, homes and
   camps count nothing.
+- **A seeded run leaves the bag in town**, so the Daily Descent's attempt and
+  the rewarded Weekly Trial attempt count for the Egg in the town bag. A
+  practice Weekly Trial counts nothing (doc 87 §10.2, §10.11).
 - **Your own steps.** In a party each player's Egg counts that player's own
   leader. The count lives on the player's own client and is written to
   the Egg's record when the floor changes and when the run ends, like the
