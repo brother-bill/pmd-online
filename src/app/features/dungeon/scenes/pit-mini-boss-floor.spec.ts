@@ -20,6 +20,10 @@ import type { PitMiniBossHost } from './pit-mini-boss';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A mini boss's floor through the scene (doc 103 §2.1): the real

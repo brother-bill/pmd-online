@@ -214,7 +214,7 @@ export class WardrobeDialogComponent {
         try {
             const [look, owned] = await Promise.all([
                 this.appearance.getLook(this.data.rosterId),
-                this.ownership.load(),
+                this.ownership.load({ askCard: true }),
             ]);
             this.owned.set(owned);
             this.ids.set(look.ids);
