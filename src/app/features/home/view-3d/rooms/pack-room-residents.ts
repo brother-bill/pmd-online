@@ -1,4 +1,3 @@
-import type { BALANCE } from '../../../../shared/config/balance.config';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { FloorPoint, PackRoomFloor } from './pack-room';
@@ -44,8 +43,16 @@ export interface OtherBody extends FloorPoint {
     readonly seat: string | null;
 }
 
+type Range = readonly [number, number];
+type Plan = 'turn' | 'stroll' | 'sit' | 'sleep' | 'open';
+
+/** The numbers of their day: `BALANCE.homeResidents`. */
+export type ResidentsTuning = Readonly<Record<'firstSeconds' | 'idleSeconds' | 'sitSeconds' | 'sleepSeconds' | 'openSeconds' | 'strollMeters', Range>>
+    & Readonly<Record<'seatedAtFirst' | 'walkMetersPerSecond' | 'walkersMost' | 'apartMeters' | 'nearestOf', number>>
+    & { readonly weights: Readonly<Record<Plan, number>> };
+
 export interface ResidentsHost {
-    readonly tuning: (typeof BALANCE)['homeResidents'];
+    readonly tuning: ResidentsTuning;
     /** Reduced motion: they stay where they are, and only look another way now and then. */
     readonly calm: boolean;
     /** The body's name in the room's `raised` and `seated`. */
@@ -65,9 +72,6 @@ export interface Resident extends FloorPoint {
     readonly seat: string | null;
     readonly idle: boolean;
 }
-
-type Range = readonly [number, number];
-type Plan = 'turn' | 'stroll' | 'sit' | 'sleep' | 'open';
 
 interface Life {
     x: number;
