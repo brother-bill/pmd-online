@@ -192,6 +192,10 @@
     // and always double underlined as well, never color alone.
     // ui-colours.config.spec.ts holds it to AA on the story box's panel.
     --pmd-buyer: #f2b8ff;
+    // The Guild channel's word on a chat line (doc 102 §4, idea 3): a light
+    // violet, apart from Team's green, Town's blue and Friends' gold. The word
+    // says the channel; ui-colours.config.spec.ts holds it to AA on the log.
+    --pmd-guild: #cdb4ff;
 
     // THE panel surface: every menu, notice and HUD panel the game draws
     // over its canvas paints from this one set (owner 2026-11-23, after the
@@ -974,14 +978,14 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
-// The chat's help dialog (chat-help.component.ts, opened by the chat
-// widget), lifted into an overlay pane at the end of <body> when it opens,
-// so out of reach of the widget's host font. The pane carries that one
-// magnified size instead, and the dialog sizes itself in em off it, as the
-// widget's every other text does off its host (ui-scale.config.spec.ts
+// The chat's channel menu (chat-channel-menu.component.ts, opened by the
+// chat's channel button), lifted into an overlay pane at the end of <body>
+// when it opens, so out of reach of the widget's host font. The pane carries
+// that one magnified size instead, and the menu sizes itself in em off it, as
+// the widget's every other text does off its host (ui-scale.config.spec.ts
 // audits the two for exactly one px size). Nothing zooms the pane: this is
 // screen space.
-.pmd-chat-help-pane {
+.pmd-chat-channel-pane {
     font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
 }
 

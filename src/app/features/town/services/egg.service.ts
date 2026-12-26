@@ -2,7 +2,7 @@ import { Injectable, inject, type Provider } from '@angular/core';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { CARRIED_EGG, type CarriedEgg, type EggWalk } from '../../../core/services/town-ledger/carried-egg';
+import { CARRIED_EGG, type CarriedEgg, type EggBag, type EggWalk } from '../../../core/services/town-ledger/carried-egg';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 import type { EggItemBinding } from '../../../shared/lib/items/egg-item-binding';
@@ -187,13 +187,14 @@ export class EggService implements CarriedEgg {
         await this.mutate(carriage, record => ({ next: withEggItemGiven(record, id), result: undefined }));
     }
 
-    /** `CarriedEgg.walking`: the waiting Egg, read as in the run's bag. */
-    async walking(): Promise<EggWalk | null> {
+    /** `CarriedEgg.walking`: the waiting Egg, read as in the run's bag, or looked for in the town bag. */
+    async walking(bag: EggBag): Promise<EggWalk | null> {
+        if (bag === 'town' && !(await this.carriage()).inBag) return null;
         const egg = waitingEgg(eggRecordOf((await this.save.getTownRecords()).eggs, true));
         return egg ? { id: egg.id, steps: egg.steps, goal: BALANCE.eggs.hatchSteps } : null;
     }
 
-    /** `CarriedEgg.addSteps`: the run's bag holds the Egg, which is why it asks. */
+    /** `CarriedEgg.addSteps`: the bag `walking` answered for holds the Egg, which is why it asks. */
     async addSteps(id: string, steps: number): Promise<number | null> {
         return this.mutate({ inBag: false, inRun: true }, record => {
             const next = withEggSteps(record, id, steps);

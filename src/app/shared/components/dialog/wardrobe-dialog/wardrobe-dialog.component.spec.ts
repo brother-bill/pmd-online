@@ -121,18 +121,20 @@ describe('wardrobe input and saving', () => {
     let restoreVisibility: () => void;
     /** What the ownership service reports — set before `beforeEach` opens the dialog. */
     let owned = new Set<string>();
+    let loadOwned: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         pad = new Subject();
         set = vi.fn(async (_id: string, ids: string[]) => ids);
         setLook = vi.fn(async (_id: string, ids: string[], fit: AccessoryFit) => ({ ids, fit }));
         markDirty = vi.fn();
+        loadOwned = vi.fn(async () => owned);
         const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')!;
         Object.defineProperty(HTMLElement.prototype, 'offsetParent', { configurable: true, get() { return this.parentElement; } });
         restoreVisibility = () => Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent);
         TestBed.configureTestingModule({ providers: [
             { provide: AppearanceService, useValue: { getLook: async () => saved, set, setLook } },
-            { provide: WardrobeOwnershipService, useValue: { load: async () => owned } },
+            { provide: WardrobeOwnershipService, useValue: { load: loadOwned } },
             { provide: SaveService, useValue: { getRoster: async () => ROSTER } },
             { provide: PortraitLoaderService, useValue: NO_PORTRAITS },
             { provide: SyncService, useValue: { markDirty } },
@@ -283,6 +285,14 @@ describe('wardrobe input and saving', () => {
         choices()[0].focus();
         const badge = await reveal('guild-badge');
         expect(badge.textContent).toContain('story.wardrobe.earn.craft-story story.crafting.station.anvil');
+    });
+
+    it('says how the Trial Laurel is earned, asking for the player card that owns it (doc 87 §10.2)', async () => {
+        choices()[0].focus();
+        const laurel = await reveal('trial-laurel');
+        expect(laurel.getAttribute('aria-disabled')).toBe('true');
+        expect(laurel.textContent).toContain('story.wardrobe.locked story.wardrobe.earn.weekly-trial-clear');
+        expect(loadOwned).toHaveBeenCalledExactlyOnceWith({ askCard: true });
     });
 
     it('offers the face slot between hat and neck', async () => {

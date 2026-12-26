@@ -7,6 +7,7 @@ import {
     ElementRef,
     inject,
     Injector,
+    input,
     output,
     signal,
     untracked,
@@ -40,8 +41,8 @@ import { ChatService, type ChatFriend } from '../../services/chat.service';
             [(activeIndex)]="index"
             [ariaLabel]="t('story.chat.friends.pick')"
             [autoFocus]="false"
-            [keyboardEnabled]="!dialogs.hasOpenDialogs()"
-            [gamepadEnabled]="!dialogs.hasOpenDialogs()"
+            [keyboardEnabled]="!paused() && !dialogs.hasOpenDialogs()"
+            [gamepadEnabled]="!paused() && !dialogs.hasOpenDialogs()"
             (selected)="onSelected($event)"
             (back)="back.emit()" />
         } @else {
@@ -72,6 +73,9 @@ export class ChatFriendPickerComponent {
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+    /** Another menu of the chat's is up over this one, and has the keys and the pad. */
+    readonly paused = input(false);
 
     /** The friend to talk to. */
     readonly picked = output<ChatFriend>();
