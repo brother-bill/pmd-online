@@ -924,8 +924,8 @@ describe('the player\'s own home', () => {
 
 describe('several pieces at once', () => {
     const GROUP: DecorState = { ...DECOR_IDLE, count: 3, fits: true, turns: true };
-    async function open() {
-        const room = await mount();
+    async function open(stay: HomeStay | null = null) {
+        const room = await mount(true, undefined, stay, stay ? homeSave() : undefined);
         const tell = async (state: DecorState): Promise<void> => {
             room.create.mock.calls[0][0].onDecor(state);
             await room.settle();
@@ -952,6 +952,22 @@ describe('several pieces at once', () => {
         root.querySelector('app-pack-room-dialog, .panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await settle();
         expect(stage.setSeveral).toHaveBeenCalledWith(false);
+    });
+
+    it('is left by a pad\'s B one step at a time, before the room is', async () => {
+        const { fixture, stage, tell, close } = await open({ rooms: 1, key: 'me', leader: { species: 'Eevee', variant: {} }, others: [], acts: [] } as unknown as HomeStay);
+        const back = (): boolean => fixture.componentInstance.mayClose();
+        fixture.componentInstance['decorating'].set(true);
+        await tell({ ...GROUP, several: true, following: true });
+        expect(back()).toBe(false);
+        expect(stage.putBack).toHaveBeenCalledOnce();
+        await tell({ ...GROUP, several: true });
+        expect(back()).toBe(false);
+        expect(stage.setSeveral).toHaveBeenLastCalledWith(false);
+        await tell(GROUP);
+        expect(back()).toBe(false);
+        expect(stage.choosePiece).toHaveBeenLastCalledWith(null);
+        expect(close).not.toHaveBeenCalled();
     });
 
     it('shows how many, and four buttons and no more', async () => {

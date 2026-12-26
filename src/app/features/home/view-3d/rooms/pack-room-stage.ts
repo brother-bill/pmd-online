@@ -1755,7 +1755,8 @@ class LivePackRoomStage implements PackRoomStage {
      * Choosing several: with Ctrl (or Cmd) held, or with the button for it on,
      * a press adds a piece or takes it out, and a drag draws a box. With the
      * button, a drag that starts on what is chosen moves it. A second finger
-     * gives the first back to the camera. True when the event was for this.
+     * gives the first back to the camera. True when no piece is to be dragged
+     * by it.
      */
     private boxes(event: PointerEvent): boolean {
         const { boxing, editor } = this;
@@ -1765,7 +1766,14 @@ class LivePackRoomStage implements PackRoomStage {
                 if (event.pointerId === boxing.id) return false;
                 this.dropBox();
                 this.orbit.pointerDown(boxing.id, boxing.x, boxing.y);
-                return false;
+                // This one is not stopped: the camera hears it too.
+                return true;
+            }
+            const { drag } = this;
+            if (editor.choosing && drag && !drag.moved && event.pointerType !== 'mouse') {
+                this.drag = null;
+                this.orbit.pointerDown(drag.id, drag.x, drag.y);
+                return true;
             }
             const held = event.pointerType === 'mouse' && (event.ctrlKey || event.metaKey);
             if (!this.decorating || this.browsing || this.drag || this.orbit.dragging || !this.set || editor.holding || event.button !== 0 || event.shiftKey) return false;

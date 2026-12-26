@@ -343,7 +343,7 @@ describe('decorating a room', () => {
         const { editor, at, settle, id, set } = start();
         for (const turn of [1, 2]) {
             editor.take(id('R1_Table_1'));
-            set().marked!.traverse(object => {
+            (set().marked as THREE.Object3D).traverse(object => {
                 const { geometry } = object as THREE.Mesh;
                 geometry?.setAttribute(OUTLINE_NORMAL, geometry.getAttribute('normal').clone());
             });

@@ -149,7 +149,7 @@ describe('choosing several pieces in the view', () => {
     });
 
     it('needs no key while it is on: a tap adds, a finger draws, and a second finger is the camera\'s', () => {
-        const { editor, send, onBox, orbit } = decorating();
+        const { stage, editor, send, onBox, orbit } = decorating();
         editor.choosing = true;
         const finger = { pointerType: 'touch' };
         send('pointerdown', 50, 50, finger);
@@ -169,6 +169,12 @@ describe('choosing several pieces in the view', () => {
         send('pointerdown', 50, 50, finger);
         send('pointerup', 50, 50, finger);
         expect(editor.toggle).toHaveBeenCalledTimes(2);
+        // Two fingers on chosen pieces are the camera's as well.
+        send('pointerdown', 50, 50, finger);
+        send('pointerdown', 90, 50, { ...finger, pointerId: 2 });
+        send('pointermove', 95, 50, { ...finger, pointerId: 2 });
+        expect(orbit.dragging).toBe(true);
+        expect((stage as unknown as { drag: unknown }).drag).toBeNull();
     });
 
     it('goes from piece to piece by the arrows, and is left by Escape before anything else', () => {

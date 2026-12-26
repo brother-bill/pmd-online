@@ -886,9 +886,8 @@ export class PackRoomEditor {
         const to = (times: number): GroupBy => ({ x: by.x + step.x * times, y: by.y + step.y, z: by.z + step.z * times, turn: by.turn + step.turn });
         // Another piece's very place is stepped over: it is no wall.
         const far = Math.hypot(step.x, step.z);
-        let times = 1;
-        while (far > 0 && this.stopsGroup(lift, allowed(to(times), lift.ways)) && (times + 1) * far <= OVER) times++;
-        this.goGroup(this.stopsGroup(lift, allowed(to(times), lift.ways)) ? to(1) : to(times));
+        const over = far > 0 ? [OVER / 2, OVER].map(most => Math.max(1, Math.round(most / far))) : [];
+        this.goGroup(to([1, ...over].find(times => !this.stopsGroup(lift, allowed(to(times), lift.ways))) ?? 1));
     }
 
     /** All of it there, or as far along one way of the room as all of it can go, or not at all. */
@@ -1111,6 +1110,7 @@ export class PackRoomEditor {
 
     /** The chosen piece's box as it stands or hangs now, the set's space, for what the view shows over it. */
     chosenBox(): THREE.Box3 | null {
+        if (this.cursor && !this.groupLift && !this.lift) return this.host.set().boxOf(this.cursor);
         if (this.group.length) {
             const box = this.groupLift ? this.groupLift.leaders.reduce((all, { id, points }) => {
                 const matrix = poseMatrix(this.pieces.find(each => each.id === id)!);

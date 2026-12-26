@@ -245,6 +245,8 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             (pressed)="onPress($event)">
                             @if (beds?.inHand() && !compact()) {
                                 <div roomViewFloat class="float" data-testid="bed-float"><ng-container [ngTemplateOutlet]="bedTools" /></div>
+                            } @else if (grouped() && cursorText()) {
+                                <div roomViewFloat class="float" data-testid="pack-room-cursor"><p class="chip" aria-hidden="true">{{ cursorText() }}</p></div>
                             } @else if (decor().chosen && !grouped() && !compact()) {
                                 <div roomViewFloat class="float" [class.held]="decor().following" data-testid="pack-room-float">
                                     <p class="chip named" [class.blocked]="!decor().fits">
@@ -285,7 +287,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             }
                         </app-room-view>
                         @if (grouped()) {
-                            <div class="hold many" data-testid="pack-room-group">
+                            <div class="hold" [class.over-tools]="!compact()" data-testid="pack-room-group">
                                 <p class="chip named" [class.blocked]="!decor().fits">
                                     <strong>{{ t('packRooms.decor.several.count', { count: decor().count }) }}</strong>
                                     @if (groupNote(); as note) {
@@ -557,9 +559,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             /* Along the picture's bottom edge, where a thumb is; the piece in hand stays in sight over it. */
             .hold { position: absolute; left: 0; right: 0; bottom: var(--ui-space-2); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
             .hold app-piece-card { box-sizing: border-box; width: min(100% - 2 * var(--ui-space-2), 360px); padding-inline: 8px; pointer-events: auto; }
-            .many { bottom: 64px; }
-            .many .acts { --lib-game-btn-min-height: var(--ui-target-min); }
             .several { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+            /* Clear of the row of buttons under the picture. */
+            .over-tools { bottom: calc(max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 6px + 3 * var(--ui-space-2) + var(--ui-space-1)); }
             .hold .acts, .camera { display: flex; gap: 3px; }
             .camera { width: max-content; margin-bottom: var(--ui-space-2); }
             .panel.home { padding: var(--ui-space-3); background: var(--pmd-dialog-frame-pin-bg, rgb(36 50 92)); }
@@ -755,6 +757,11 @@ export class PackRoomDialogComponent {
 
     /** Several are chosen, or being chosen: they have their own few buttons, and nothing that is one piece's. */
     protected readonly grouped = computed(() => this.decor().several || this.decor().count > 1);
+    /** The piece the keys are at, and whether it is one of them. */
+    protected readonly cursorText = computed(() => {
+        const { cursor, following } = this.decor();
+        return cursor && !following ? this.t(cursor.chosen ? 'packRooms.decor.several.at' : 'packRooms.decor.several.notAt', { name: cursor.name }) : '';
+    });
     protected readonly groupActs = GROUP_ACTS;
     /** Why the group stopped, or what to do while none is chosen. */
     protected readonly groupNote = computed(() => {
@@ -798,8 +805,8 @@ export class PackRoomDialogComponent {
             defaultTo: 'cancel',
         });
         this.askingAway = false;
-        if (!sure || this.destroyed || this.decor().count !== count) return;
-        this.view()?.stage?.decorate('putAway');
+        if (this.destroyed) return;
+        if (sure && this.decor().count === count) this.view()?.stage?.decorate('putAway');
         this.view()?.focusKeys();
     }
 
@@ -819,10 +826,9 @@ export class PackRoomDialogComponent {
     protected readonly chosenText = computed(() => {
         const trouble = this.trouble();
         if (trouble) return trouble;
-        const { chosen, following, cursor, several, count } = this.decor();
+        const { chosen, following, count } = this.decor();
         if (this.grouped()) {
-            const at = several && cursor ? `${this.t(cursor.chosen ? 'packRooms.decor.several.at' : 'packRooms.decor.several.notAt', { name: cursor.name })} ` : '';
-            return `${at}${this.t('packRooms.decor.several.count', { count })}`;
+            return `${this.cursorText()} ${this.t('packRooms.decor.several.count', { count })}`.trim();
         }
         if (!chosen) return this.t('packRooms.decor.none');
         return this.t(following ? 'packRooms.decor.holding' : 'packRooms.decor.chosen', { name: this.chosenName() });
@@ -874,6 +880,8 @@ export class PackRoomDialogComponent {
     mayClose(): boolean {
         if (this.gone) return true;
         if (this.stay) {
+            // A pad's B, wherever it is pressed: one step back first, as Escape.
+            if (this.stepBack()) return false;
             if (this.stay.start !== 'yard' && this.decorating()) void this.walk();
             else void this.goOut();
             return false;
@@ -1136,21 +1144,26 @@ export class PackRoomDialogComponent {
 
     /** Escape lets go of the chosen wall first, wherever the focus is, and shuts the dialog only after that. */
     protected escape(event: Event): void {
-        const moving = this.moving().which;
-        const bed = this.beds?.inHand() ?? null;
-        const { several, count, following } = this.decor();
-        const group = several || count > 1;
-        if (!moving && !bed && !group && !this.spot().wall) return;
+        if (!this.stepBack()) {
+            if (!this.spot().wall) return;
+            this.chooseSpot({ ...this.spot(), wall: null });
+        }
         event.preventDefault();
         event.stopPropagation();
-        if (moving) this.onMoveAct('cancel');
-        else if (bed) void this.onBedAct('cancel');
-        else if (group) this.leaveGroup(several, following);
-        else this.chooseSpot({ ...this.spot(), wall: null });
+    }
+
+    /** What of the yard is in hand goes back, or a group is left; false when there is neither. */
+    private stepBack(): boolean {
+        if (this.moving().which) this.onMoveAct('cancel');
+        else if (this.beds?.inHand()) void this.onBedAct('cancel');
+        else if (this.grouped()) this.leaveGroup();
+        else return false;
+        return true;
     }
 
     /** One step back: what is in hand, then choosing several, then what is chosen. */
-    private leaveGroup(several: boolean, following: boolean): void {
+    private leaveGroup(): void {
+        const { several, following } = this.decor();
         const stage = this.view()?.stage;
         if (following) stage?.putBack();
         else if (several) stage?.setSeveral(false);
