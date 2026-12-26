@@ -24,7 +24,7 @@ import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
-import { lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight } from './lake-layout';
+import { lakeArmsLayout, lakeArmsRect, lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight } from './lake-layout';
 import { LakesideGrass } from './lakeside-grass';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
@@ -413,7 +413,7 @@ export class LakesideScene {
     private readonly contacts: LakesideContacts;
     /** The dressing's `version` and the leader the blobs were last laid for. */
     private contactsLaid: { version: number; leader: number } | null = null;
-    /** The jetty's shade in the water's and the land's shaders: one pair of uniforms, shared. */
+    /** The jetty's and the pier's arms' shade in the water's and the land's shaders: one set of uniforms, shared. */
     private readonly deckShade = deckShadeUniforms();
 
     /** The four stops of the sky lerp (§7), by name. */
@@ -607,7 +607,7 @@ export class LakesideScene {
             this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
             this.scene.add(this.buildLand());
             const layout = lakeLayout();
-            this.dressing = new LakesideDressing(layout, this.models, this.buildPlaceholders());
+            this.dressing = new LakesideDressing([...layout, ...lakeArmsLayout()], this.models, this.buildPlaceholders());
             built.unshift(this.dressing);
             this.scene.add(this.dressing.group);
             // Under the snow there is none to see.
@@ -893,6 +893,17 @@ export class LakesideScene {
             this.skyLanterns?.dispose();
             this.skyLanterns = null;
         }
+    }
+
+    /**
+     * The shared pier's two arms (doc 108 §3), up or down: their decks, their
+     * shade, and the pads and the mooring post moved clear of them. The
+     * camera is the view's and stays where it is.
+     */
+    setPierArms(up: boolean): void {
+        if (this.disposed) return;
+        this.dressing.setArms(up);
+        this.deckShade.uArmsRect.value.set(...(up ? lakeArmsRect() : NO_ARMS));
     }
 
     /** Are the festival's sky lanterns up? (A probe's and a spec's read.) */
@@ -1368,11 +1379,15 @@ export class LakesideScene {
     }
 }
 
-/** The jetty's shade's uniforms (`DECK_SHADE_GLSL`), from `FISHING_3D.contact.deckShade`. */
-function deckShadeUniforms(): { uDeckRect: { value: THREE.Vector4 }; uDeckShade: { value: THREE.Vector2 } } {
+/** Where the arms' shade is while there are none: a point far off the lake, which shades nothing on it. */
+const NO_ARMS = [1e4, 1e4, 1e4, 1e4] as const;
+
+/** The decks' shade's uniforms (`DECK_SHADE_GLSL`), from `FISHING_3D.contact.deckShade`, the arms down. */
+function deckShadeUniforms(): { uDeckRect: { value: THREE.Vector4 }; uArmsRect: { value: THREE.Vector4 }; uDeckShade: { value: THREE.Vector2 } } {
     const { deck, margin, strength } = F.contact.deckShade;
     return {
         uDeckRect: { value: new THREE.Vector4(deck.x - deck.w / 2, deck.z - deck.d / 2, deck.x + deck.w / 2, deck.z + deck.d / 2) },
+        uArmsRect: { value: new THREE.Vector4(...NO_ARMS) },
         uDeckShade: { value: new THREE.Vector2(margin, strength) },
     };
 }
