@@ -35,7 +35,7 @@ import { PokemonLoaderService } from '../../shared/lib/pokemon-sprite/pokemon-lo
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../features/dungeon/lib/sheets/beam-renderer.service';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { dailyJobsFor } from '@singularity/pmd-contracts';
 import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
@@ -60,7 +60,7 @@ import { forgetQuizLength, quizResumeStorage } from '../../features/story/scenes
 import { StoryStateService } from '../../features/story/services/story-state.service';
 import { TutorialSkipControlsService } from '../../features/story/services/tutorial-skip-controls.service';
 import { DungeonRunService } from '../../features/dungeon/services/dungeon-run.service';
-import { getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById, getDungeonByIndex } from '../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../shared/config/dungeon-registry';
 import { sceneHasHubMenu } from '../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../shared/config/scene-registry';
@@ -273,6 +273,15 @@ interface CameraFlyOptions {
      * flight ended (a still for the flip-book).
      */
     refollow?: boolean;
+}
+
+/** A staged peer's keys at the lake (doc 108 §5), only the ones the caller gave. */
+function lakeKeysOf(peer: { fl?: number; fc?: string; fcs?: number }): { fl?: number; fc?: string; fcs?: number } {
+    return {
+        ...(peer.fl === undefined ? {} : { fl: peer.fl }),
+        ...(peer.fc === undefined ? {} : { fc: peer.fc }),
+        ...(peer.fcs === undefined ? {} : { fcs: peer.fcs }),
+    };
 }
 
 /**
@@ -2539,8 +2548,16 @@ export class TestApiService implements TestApiHookSink {
              * the state machine applies (false = refused).
              */
             completeMission: (id: string) => this.save.completeMission(id, {}),
-            /** The board for today's game day on `ServerClock`. */
-            todaysBoard: () => generateDailyBoard(this.serverClock.gameDay()),
+            /**
+             * The daily jobs of today's game day on `ServerClock`, as a team
+             * that has reached every dungeon is first shown them. Not this
+             * save's own board: that is the dialog's, from what it has reached.
+             */
+            todaysBoard: () => dailyJobsFor({
+                dateUtc: this.serverClock.gameDay(),
+                reached: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                posted: [],
+            }),
             startTutorialRun: async (seed?: number) => {
                 const scene = this.scenes.getCurrentScene();
                 if (!scene) return false;
@@ -4305,7 +4322,6 @@ export class TestApiService implements TestApiHookSink {
              */
             titleNumbers: async () => {
                 const wiki = await import('../../features/wiki/wiki.content');
-                const { DUNGEON_REGISTRY } = await import('../../shared/config/dungeon-registry');
                 const { allPokemonList } = await import('../../shared/config/pokemon.config');
                 const { REGIONS } = await import('../../shared/config/regions/regions.config');
                 return {
@@ -4576,7 +4592,7 @@ export class TestApiService implements TestApiHookSink {
                             walking: boolean;
                             direction: string;
                             label: { text: string };
-                            labelColour: string;
+                            labelView: { colour: string };
                         }
                     >;
                 };
@@ -4596,7 +4612,7 @@ export class TestApiService implements TestApiHookSink {
                         anim: g.sprite.anims?.currentAnim?.key ?? null,
                         /** The name label as drawn: pseudonym and party-tag glyph (doc 50 §7a.3). */
                         label: g.label.text,
-                        labelColour: g.labelColour,
+                        labelColour: g.labelView.colour,
                     };
                 });
             },
@@ -4618,7 +4634,9 @@ export class TestApiService implements TestApiHookSink {
              * presence sends them (`'burn,poison'`). Each defaults to what a standing ghost needs and
              * no more (1/1, floor 0, no rank, no dungeon), so a caller that
              * only wants the ghost passes none of them (the dungeon HUD
-             * captures, #3114).
+             * captures, #3114). With `location: 'south'`, `fl`, `fc` and
+             * `fcs` stand it on the shared pier (doc 108 §5): the phase at
+             * the lake, the species held up and whether it is shiny.
              */
             stagePeer: (peer: {
                 name: string;
@@ -4637,6 +4655,9 @@ export class TestApiService implements TestApiHookSink {
                 badge?: string;
                 level?: number;
                 st?: string;
+                fl?: number;
+                fc?: string;
+                fcs?: number;
             }) =>
                 this.session.stagePeer({
                     peerId: peer.peerId ?? `staged-${peer.name}`,
@@ -4649,6 +4670,7 @@ export class TestApiService implements TestApiHookSink {
                     ...(peer.dungeonId === undefined ? {} : { dungeonId: peer.dungeonId }),
                     ...(peer.level === undefined ? {} : { level: peer.level }),
                     ...(peer.st === undefined ? {} : { st: peer.st }),
+                    ...lakeKeysOf(peer),
                     hp: peer.hp ?? 1,
                     maxHp: peer.maxHp ?? 1,
                     x: peer.x,
@@ -4664,7 +4686,8 @@ export class TestApiService implements TestApiHookSink {
              * one. Drawn by the town scenes from `townPeersIn`, as a real
              * world peer would be — the pseudonym, the tag's colour and glyph,
              * and hidden while that pseudonym is muted. Nothing is connected
-             * or sent; `resetGame` drops it.
+             * or sent; `resetGame` drops it. `fl`, `fc` and `fcs` as
+             * `stagePeer`'s.
              *
              *   __pmdTestApi.stageWorldPeer({ name: 'Brave Charizard #4821', species: 'Charizard', x: 900, y: 700, pt: '3a7' })
              */
@@ -4677,6 +4700,9 @@ export class TestApiService implements TestApiHookSink {
                 location?: PresenceLocation;
                 peerId?: string;
                 pt?: string;
+                fl?: number;
+                fc?: string;
+                fcs?: number;
             }) =>
                 this.session.stageWorldPeer({
                     peerId: peer.peerId ?? `staged-world-${peer.name}`,
@@ -4692,6 +4718,7 @@ export class TestApiService implements TestApiHookSink {
                     dir: peer.dir ?? 'down',
                     mv: 0,
                     ...(peer.pt === undefined ? {} : { pt: peer.pt }),
+                    ...lakeKeysOf(peer),
                     lastSeen: Date.now(),
                 }),
 

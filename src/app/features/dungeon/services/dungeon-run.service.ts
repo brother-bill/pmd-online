@@ -2,14 +2,15 @@ import { Injectable, computed, inject, signal, type Provider } from '@angular/co
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { foldedMessages } from '../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../shared/types/turn-message';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
-import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
+import { PIT_ORDER_FIXED, type Mission, type PitRunOrder, type SeededKitItem, type SeededRun } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
-import type { PmdRunState } from '../../../core/services/database/database.service';
+import type { PmdRunShortcuts, PmdRunState } from '../../../core/services/database/database.service';
 import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
 import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
@@ -43,6 +44,8 @@ import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, typ
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
+import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
+import type { FoeStrength } from '../lib/turn-system/entity-types';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -54,7 +57,7 @@ import {
     seededSegmentDef,
 } from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
-import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
+import type { PokemonConfig, WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
     isPitMiniBossFloor,
@@ -66,7 +69,7 @@ import {
     pitFloorInBand,
     pitFoeScale,
     pitRestockStretch,
-    pitSegmentDef,
+    pitFloorDef,
     pitSegmentSlot,
     PIT_ID,
     type PitRestRule,
@@ -296,6 +299,8 @@ export interface SeededRunAttempt {
      * that is never recorded (phase 1: offline, or a guest).
      */
     readonly attemptKey?: string;
+    /** The week's one rewarded attempt (doc 87 §10.3), as its ticket marked it. */
+    readonly rewarded?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -344,6 +349,15 @@ export class DungeonRunService implements RunInPlay {
      */
     private _coatSalt: number | null = null;
     /**
+     * The key of the server's number for this run (doc 28 §3.1.4), when the
+     * coat salt above is that number: its starter was given it before the
+     * first floor, a follower took the starter's, or a resume put the parked
+     * one back. Null = a run with no number, which keeps the game's own salt.
+     */
+    private _numberKey: string | null = null;
+    /** The run has no number because whoever started it has no account (`RunStartPayload.noAccount`). */
+    private _starterSignedOut = false;
+    /**
      * What the team's exclusive items raise on this run's floors (doc 88 §8,
      * EX-6d), worked out once as the run starts and never again until the
      * next start: a floor is rebuilt from its seed (a leader's retry, a
@@ -366,6 +380,13 @@ export class DungeonRunService implements RunInPlay {
      * offers and pays that boss no second time (owner 2026-12-23).
      */
     private _bossTakenFloor: number | null = null;
+
+    /**
+     * What this run's shortcuts skipped so far, and the floor the last one
+     * came out on (doc 105, `noteShortcut`), or null before the first: a park
+     * records it, so its resume still walks at least half of the way.
+     */
+    private _shortcuts: PmdRunShortcuts | null = null;
 
     /**
      * Beaten shinies the player has not answered yet (`openRecruitAsk`): a
@@ -394,6 +415,8 @@ export class DungeonRunService implements RunInPlay {
     private _floorTaken: { floor: number; taken: FloorTaken } | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
+    /** The order this Pit run's dungeons come in, kept to its end (`pitOrder`). */
+    private _pitOrder: PitRunOrder = {};
     /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
     private readonly _seeded = signal<SeededRun | null>(null);
     /** The seeded run's floor, for its skin and its ramp (`seededAdvanceTo`); 0 outside one. */
@@ -402,6 +425,8 @@ export class DungeonRunService implements RunInPlay {
     private _seededClock: { baseMs: number; from: number | null } = { baseMs: 0, from: null };
     /** The recorded seeded attempt's key (`seededAttemptKey`), or null for one never recorded. */
     private _seededAttemptKey: string | null = null;
+    /** The recorded attempt is the week's rewarded one (`seededRewarded`). */
+    private _seededRewarded = false;
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -420,6 +445,8 @@ export class DungeonRunService implements RunInPlay {
     private readonly rest = inject(RUN_REST);
     /** This save's played beats: whether a descent's dark band is lit (`applyStoryDescent`). */
     private readonly playedBeats = inject(PLAYED_BEATS);
+    /** A raid that reaches its boss is taking part in guild night (doc 107 §2). */
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
 
     /**
      * Well rested (doc 58 §4.2, item 5) for THIS run: the max-belly bonus,
@@ -598,10 +625,11 @@ export class DungeonRunService implements RunInPlay {
         this._followingParty = false;
         this._arrivesInArena = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
-        this._coatSalt = null;
+        this.setCoatSalt(null);
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._shortcuts = null;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -863,6 +891,9 @@ export class DungeonRunService implements RunInPlay {
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         // …and the same coats, which a resume keeps apart from the items.
         if (this._coatSalt !== null && this._coatSalt !== this._contentsSalt) payload.coatSalt = this._coatSalt;
+        // …under the run's number, which every member's own run names.
+        if (this._numberKey !== null) payload.numberKey = this._numberKey;
+        if (this._starterSignedOut) payload.noAccount = true;
         // …and builds its floors with the same boosts (doc 88 §8, EX-6d).
         if (hasFloorBoosts(this._floorBoosts)) payload.floorBoosts = this._floorBoosts;
         // …and finds the resumed floor as short as the party did; what was
@@ -870,6 +901,8 @@ export class DungeonRunService implements RunInPlay {
         const taken = this.floorTakenOn(inArena ? this.floorBehindArena(floor) : floor);
         if (taken) payload.floorTaken = taken;
         if (!inArena && this.miniBossDown(floor)) payload.miniBossDown = true;
+        // …and lays the Pit's floors in the order the run began on (doc 106 §5.3).
+        Object.assign(payload, this.pitOrder());
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
         // A run set out on solo agreed no plan: its jobs, in its own order.
         else if (this._runMissions) payload.missions = [...this._runMissions];
@@ -891,9 +924,15 @@ export class DungeonRunService implements RunInPlay {
         return payload;
     }
 
-    /** Enter the Pit (endless mode): floor 1 wears the first registry dungeon. */
-    startPitRun(runSeed?: number): void {
-        this._dungeon.set(pitSegmentDef(1));
+    /**
+     * Enter the Pit (endless mode): floor 1 wears the first dungeon of `order`,
+     * which the run keeps to its end (doc 106 §5.3). Which one a run is on is
+     * the town's to say (`HubWorldScene`): a new run's, a parked one's own, or
+     * the party's. Without one it is the main quest's.
+     */
+    startPitRun(runSeed?: number, order: PitRunOrder = {}): void {
+        this._pitOrder = order;
+        this._dungeon.set(pitFloorDef(1, order));
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(1);
@@ -918,8 +957,17 @@ export class DungeonRunService implements RunInPlay {
     pitAdvanceTo(floor: number): void {
         if (!this.isPit()) return;
         this._pitFloor.set(Math.max(1, floor));
-        this._dungeon.set(pitSegmentDef(floor));
+        this._dungeon.set(pitFloorDef(floor, this._pitOrder));
         this._onBossFloor.set(false);
+    }
+
+    /**
+     * The order this Pit run's dungeons come in, as its parked team, its party
+     * and its prizes name it: nothing on the main quest's order, or outside
+     * the Pit.
+     */
+    pitOrder(): PitRunOrder {
+        return this.isPit() ? this._pitOrder : {};
     }
 
     /**
@@ -979,6 +1027,7 @@ export class DungeonRunService implements RunInPlay {
         }
         this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
         this._seededAttemptKey = attempt?.attemptKey ?? null;
+        this._seededRewarded = !!attempt?.attemptKey && attempt.rewarded === true;
         return null;
     }
 
@@ -988,6 +1037,11 @@ export class DungeonRunService implements RunInPlay {
      */
     seededAttemptKey(): string | null {
         return this._seeded() ? this._seededAttemptKey : null;
+    }
+
+    /** Whether this seeded run is the week's one rewarded Weekly Trial attempt (doc 87 §10): its seals are paid. */
+    seededRewarded(): boolean {
+        return this._seeded() !== null && this._seededRewarded;
     }
 
     /**
@@ -1063,6 +1117,7 @@ export class DungeonRunService implements RunInPlay {
         this._seededFloor.set(0);
         this._seededClock = { baseMs: 0, from: null };
         this._seededAttemptKey = null;
+        this._seededRewarded = false;
     }
 
     runSeed(): number {
@@ -1127,7 +1182,7 @@ export class DungeonRunService implements RunInPlay {
         return this._contentsSalt;
     }
 
-    /** The salt this visit's coats roll on: a resume's kept one, else the contents salt. */
+    /** The salt this visit's coats roll on: the run's number or a resume's kept one, else the contents salt. */
     coatSalt(): number | null {
         return this._coatSalt ?? this._contentsSalt;
     }
@@ -1146,9 +1201,28 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = boosts;
     }
 
-    /** A follower takes the starter's coat salt (`RunStartPayload.coatSalt`); absent is the contents salt. */
-    setCoatSalt(salt: number | null): void {
+    /**
+     * The salt the run's coats roll on, before its first floor is built, and
+     * the key it goes by when it is the server's number: the starter's own
+     * number, or a follower's word from the starter (`RunStartPayload.coatSalt`
+     * and `numberKey`). A null salt is the contents salt. The two are set
+     * together, so a key never outlives the coats it names; with them goes
+     * whether there is no key because the starter has no account.
+     */
+    setCoatSalt(salt: number | null, numberKey: string | null = null, starterSignedOut = false): void {
         this._coatSalt = salt;
+        this._numberKey = numberKey;
+        this._starterSignedOut = numberKey === null && starterSignedOut;
+    }
+
+    /** This run has no number because its starter has no account. */
+    starterSignedOut(): boolean {
+        return this._starterSignedOut;
+    }
+
+    /** The key of the server's number for this run, or null when it has none. */
+    numberKey(): string | null {
+        return this._numberKey;
     }
 
     /**
@@ -1170,6 +1244,40 @@ export class DungeonRunService implements RunInPlay {
     /** Has the boss on `floor` already joined this save, its Pit trial paid, or its mini boss fallen, on this run? */
     bossTakenOn(floor: number): boolean {
         return this._bossTakenFloor === floor;
+    }
+
+    /** Floors this run's shortcuts have skipped so far; 0 before the first (doc 105). */
+    floorsSkipped(): number {
+        return this._shortcuts?.skipped ?? 0;
+    }
+
+    /** The floor the run's last shortcut came out on, or null before the first. */
+    shortcutLanding(): number | null {
+        return this._shortcuts?.landing ?? null;
+    }
+
+    /** The floors the team walked to stand on `floor`, itself included: its number, less the ones skipped. */
+    floorsWalked(floor: number): number {
+        return floor - this.floorsSkipped();
+    }
+
+    /**
+     * The team takes a shortcut at the stairs of `stairsFloor` and comes out
+     * on `landing` (`rescueShortcutLanding`). Call it once, as the floor
+     * number changes. The café meal's last floor moves as far down as the
+     * team jumped, so its buff counts floors walked. The ordinary stairs skip
+     * nothing and record nothing.
+     */
+    noteShortcut(stairsFloor: number, landing: number): void {
+        const skipped = landing - stairsFloor - 1;
+        if (skipped < 1) return;
+        this._shortcuts = { skipped: this.floorsSkipped() + skipped, landing };
+        this._cafeMeal.update(meal => meal && { ...meal, lastFloor: meal.lastFloor + skipped });
+    }
+
+    /** What a park records of the run's shortcuts (`PmdRunState.shortcuts`): no field at all before the first. */
+    shortcutRecord(): Pick<PmdRunState, 'shortcuts'> {
+        return this._shortcuts ? { shortcuts: { ...this._shortcuts } } : {};
     }
 
     /**
@@ -1229,17 +1337,19 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * What a park of `floor` records of its coats (`PmdRunState.coatSalt`,
-     * `coatsTaken`), so its resume rolls the same ones: nothing of them on a
-     * run whose contents replay (no salt). With it, salt or none, the boss
+     * `coatsTaken`, and the run's `numberKey`), so its resume rolls the same
+     * ones under the same number: nothing of them on a run whose contents
+     * replay (no salt). With it, salt or none, the boss
      * already taken (`bossTakenFloor`), until the run is past its floor, and
      * the beaten shinies still waiting for an answer (`recruitAsks`).
      */
-    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
+    coatRecord(floor: number): Pick<PmdRunState, 'coatSalt' | 'numberKey' | 'coatsTaken' | 'bossTakenFloor' | 'recruitAsks'> {
         const asks = this._recruitAsks.length > 0 ? { recruitAsks: [...this._recruitAsks] } : {};
         const boss = this._bossTakenFloor !== null && this._bossTakenFloor >= floor ? { bossTakenFloor: this._bossTakenFloor } : {};
         const salt = this.coatSalt();
         if (salt === null) return { ...boss, ...asks };
-        return { coatSalt: salt, coatsTaken: this.coatsTakenOn(floor), ...boss, ...asks };
+        const number = this._numberKey !== null ? { numberKey: this._numberKey } : {};
+        return { coatSalt: salt, ...number, coatsTaken: this.coatsTakenOn(floor), ...boss, ...asks };
     }
 
     /**
@@ -1302,16 +1412,18 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this._pitOrder = {};
         this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._partyRun.set(false);
         this._contentsSalt = null;
-        this._coatSalt = null;
+        this.setCoatSalt(null);
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._shortcuts = null;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1335,13 +1447,14 @@ export class DungeonRunService implements RunInPlay {
     setResume(resume: RunResume): void {
         this._resume = resume;
         // The parked floors' coats (owner 2026-12-19, epic #85): the salt
-        // they were parked with, and the shinies already knocked out on the
+        // they were parked with, the number it is if it is one, and the shinies already knocked out on the
         // parked floor. A row parked before the field rolls the visit's own.
-        if (resume.coatSalt !== undefined) this._coatSalt = resume.coatSalt;
+        if (resume.coatSalt !== undefined) this.setCoatSalt(resume.coatSalt, resume.numberKey);
         this._coatsTaken = resume.coatsTaken?.length
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
+        this._shortcuts = resume.shortcuts ?? null;
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
         this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
@@ -1389,6 +1502,7 @@ export class DungeonRunService implements RunInPlay {
             ...(state.cafeMeal ? { cafeMeal: state.cafeMeal } : {}),
             ...(state.pitParty ? { pitParty: state.pitParty } : {}),
         });
+        this.returnToTrial();
     }
 
     /** Is a resume armed for the next build (`setResume`), not yet consumed? */
@@ -1696,9 +1810,11 @@ export class DungeonRunService implements RunInPlay {
      * rejoins the same run keeps the floors it already did. `firstFloor` is
      * where this client met the run: the resume floor for a resumed run,
      * floor 1 for a fresh one, and floor 1 for a cold join too (a member who
-     * walked in late did not do the floors before it).
+     * walked in late did not do the floors before it). `skippedBefore` is how
+     * many floors the run's shortcuts had skipped above `firstFloor`: those
+     * are not in the tally's stretch, the later ones are.
      */
-    private _floorTally: { runId: string; firstFloor: number; floors: Set<number> } | null = null;
+    private _floorTally: { runId: string; firstFloor: number; skippedBefore: number; floors: Set<number> } | null = null;
 
     /** The scene entered a floor of this run (`DungeonScene.beginFloorEntry`). */
     notePresentOnFloor(floor: number): void {
@@ -1706,7 +1822,8 @@ export class DungeonRunService implements RunInPlay {
         if (!runId) return;
         if (this._floorTally?.runId !== runId) {
             const firstFloor = this._joiningInProgress ? 1 : Math.min(floor, this.peekResumeFloor());
-            this._floorTally = { runId, firstFloor, floors: new Set() };
+            const skippedBefore = firstFloor === 1 ? 0 : this.floorsSkipped();
+            this._floorTally = { runId, firstFloor, skippedBefore, floors: new Set() };
         }
         this._floorTally.floors.add(floor);
     }
@@ -1715,7 +1832,7 @@ export class DungeonRunService implements RunInPlay {
     storyTally(bossFloor: number): StoryMissionTally {
         const tally = this._floorTally;
         if (!tally || tally.runId !== this._runInstanceId) return storyMissionTally(new Set(), 1, bossFloor);
-        return storyMissionTally(tally.floors, tally.firstFloor, bossFloor);
+        return storyMissionTally(tally.floors, tally.firstFloor, bossFloor, this.floorsSkipped() - tally.skippedBefore);
     }
 
     /** Mixed-build bridge; new party runs carry owner-aware missionPlan. */
@@ -1819,20 +1936,42 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * The share of EoS's EXP award a kill on this run pays
-     * (`dungeonExpLadderScale`: `BALANCE.openingExpPace`, then
-     * `BALANCE.mainQuestExpPace`). It belongs to the
-     * dungeon it names, rescues and jobs there included, as the opening ease
-     * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
-     * a raid, a seeded run and a story descent the base share,
-     * `BALANCE.eosExpLadderScale`.
+     * The share of EoS's EXP award a kill on this run pays, or undefined for
+     * the main games' formula (`BALANCE.expFormula`). An opening dungeon has
+     * a share (`dungeonExpLadderScale`), rescues and jobs there included, as
+     * the opening ease does; the Pit has its own (`BALANCE.pitExp.scale`) and
+     * so has the tutorial (`BALANCE.eosExpLadderScale`). A raid, a seeded run
+     * and a story descent pay the formula whichever dungeon they borrow.
      */
-    expLadderScale(): number {
+    expLadderScale(): number | undefined {
         if (this.isPit()) return BALANCE.pitExp.scale;
-        if (this.isTutorial() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
+        if (this.isTutorial()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
-        if (!def || this._descent()) return BALANCE.eosExpLadderScale;
+        if (!def || this.isRaid() || this.isSeeded() || this._descent()) return undefined;
         return dungeonExpLadderScale(def);
+    }
+
+    /**
+     * Does the floor, and not the dungeon it wears, say how strong this run's
+     * foes are (doc 106 §2)? Only in the Pit, and only on a run in the order
+     * of the day: the main quest's order is played with its Pokémon as they
+     * are. The run's own order says which, and never the switch: that is for
+     * new runs, and a run under way when it turns keeps its foes.
+     */
+    private floorSetsStrength(): boolean {
+        return (this.pitOrder().pitRule ?? PIT_ORDER_FIXED) !== PIT_ORDER_FIXED;
+    }
+
+    /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */
+    foeStrengthOn(floorNumber: number, pool: readonly (PokemonConfig & { weight?: number })[]): FoeStrength | undefined {
+        if (!this.floorSetsStrength()) return undefined;
+        return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })));
+    }
+
+    /** What this trial makes of its guardian, whichever forme it is in, or undefined to leave it as it is. */
+    guardianStrength(): FoeStrength | undefined {
+        const def = this._dungeon();
+        return def && this.floorSetsStrength() ? pitGuardianStrength(def.id, this._pitFloor()) : undefined;
     }
 
     /**
@@ -1877,6 +2016,7 @@ export class DungeonRunService implements RunInPlay {
 
     enterBossFloor(): void {
         this._onBossFloor.set(true);
+        if (this.isRaid()) this.guildNight.did('raid');
     }
 
     /**
@@ -1889,9 +2029,10 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * This visit's first floor is the party's boss arena (a rejoin or a late
-     * join, `RunStartPayload.arena`): the scene builds the arena there, never
-     * a generated floor of the same number.
+     * This visit's first floor is the boss arena: the party's (a rejoin or a
+     * late join, `RunStartPayload.arena`), or the one our own Pit run was
+     * parked in (`returnToTrial`). The scene builds the arena there, never a
+     * generated floor of the same number.
      */
     private _arrivesInArena = false;
 
@@ -1908,6 +2049,25 @@ export class DungeonRunService implements RunInPlay {
         if (this._coatsTaken?.floor === arena) this._coatsTaken = { ...this._coatsTaken, floor: behind };
     }
 
+    /**
+     * Does the Pit's `floor` still owe this run its trial? Not once it paid:
+     * the resume then stands on an ordinary floor of that number, whose stairs
+     * are the way on, since the arena has none.
+     */
+    owesTrial(floor: number): boolean {
+        return this.isPit() && isPitBossFloor(floor) && !this.bossTakenOn(floor);
+    }
+
+    /**
+     * Our own parked run comes back (`setResume` first): one parked on a trial
+     * it is still owed comes back to the trial, its boss at full HP, or a
+     * reload in the fight would cost the prize for good. Never for a run we
+     * follow, whose party says where it stands (`RunStartPayload.arena`).
+     */
+    returnToTrial(): void {
+        if (this.owesTrial(this.peekResumeFloor())) this.arriveInArena();
+    }
+
     arrivesInArena(): boolean {
         return this._arrivesInArena;
     }
@@ -1921,8 +2081,8 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Is `floor` the arena by its number alone? One past the last regular
-     * floor. Never in the Pit, whose resume stands on an ordinary floor of the
-     * trial's number, nor in a run with no arena.
+     * floor. Never in the Pit, where a run whose trial has paid can stand on an
+     * ordinary floor of the trial's number, nor in a run with no arena.
      */
     isArenaFloor(floor: number): boolean {
         if (!this.isActive() || this.isPit() || this.isDojo() || this.isTutorial() || this.isSeeded()) return false;

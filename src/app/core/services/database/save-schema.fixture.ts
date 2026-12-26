@@ -324,13 +324,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdTownRecords": {
-        "version": 11,
-        "fingerprint": "30ce1a6d",
+        "version": 12,
+        "fingerprint": "6ef000da",
         "previous": {
-            "version": 10,
-            "commit": "4a590ea2",
+            "version": 11,
+            "commit": "dbc5d2be",
             "schema": {
-                "version": 10,
+                "version": 11,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -393,6 +393,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "object"
                     },
                     "eggs": {
+                        "type": "object"
+                    },
+                    "bossesTaken": {
                         "type": "object"
                     },
                     "pendingRegistrations": {
@@ -639,13 +642,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 24,
-        "fingerprint": "e5a7358a",
+        "version": 26,
+        "fingerprint": "252710e2",
         "previous": {
-            "version": 23,
-            "commit": "a65c925b",
+            "version": 25,
+            "commit": "99a110d4",
             "schema": {
-                "version": 23,
+                "version": 25,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -990,6 +993,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "minimum": 1,
                         "maximum": 2147483647
                     },
+                    "numberKey": {
+                        "type": "string",
+                        "minLength": 36,
+                        "maxLength": 36
+                    },
                     "coatsTaken": {
                         "type": "array",
                         "maxItems": 256,
@@ -1003,6 +1011,69 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 100000
+                    },
+                    "recruitAsks": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                                "species": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                },
+                                "level": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100
+                                },
+                                "moves": {
+                                    "type": "array",
+                                    "maxItems": 4,
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 64
+                                    }
+                                },
+                                "floor": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 100000
+                                },
+                                "draw": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100000
+                                },
+                                "x": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000
+                                },
+                                "y": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000
+                                },
+                                "spotSeed": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 4294967295
+                                }
+                            },
+                            "required": [
+                                "species",
+                                "level",
+                                "moves",
+                                "floor",
+                                "draw",
+                                "x",
+                                "y"
+                            ]
+                        }
                     },
                     "updatedAt": {
                         "type": "string"

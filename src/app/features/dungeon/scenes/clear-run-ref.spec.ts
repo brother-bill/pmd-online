@@ -23,14 +23,21 @@ import { DungeonScene } from './dungeon.scene';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const DUNGEON = getDungeonById('frosty-forest')!;
 const SEED = 42;
 const FLOOR = 3;
 const SOLO_REF = { dungeonId: DUNGEON.id, floor: FLOOR, seed: String(SEED) };
 
-/** Clear the dungeon `run` is in, and return the reference the clear was recorded with. */
-async function clearedRunRef(run: DungeonRunService): Promise<UnlockRunRef> {
+interface Granted { id: string; itemId: string; qty: number; source: string }
+
+/** Clear the dungeon `run` is in on `floor`: the reference the clear was recorded with, and what it granted. */
+async function settleClear(run: DungeonRunService, floor = FLOOR): Promise<{ ref: UnlockRunRef; granted: Granted[] }> {
+    const grant = vi.fn(async (_grant: Granted) => undefined);
     const recordClear = vi.fn((_def: { id: string }, _run?: UnlockRunRef) => Promise.resolve());
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run,
@@ -44,10 +51,10 @@ async function clearedRunRef(run: DungeonRunService): Promise<UnlockRunRef> {
         collectPartySummary: () => [],
         crashReports: { reportRejection: () => () => undefined },
         dungeonTurnStore: {
-            endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => FLOOR, belly: () => 100,
+            endReason: () => 'clear', endCause: () => null, inventory: () => [], floorNumber: () => floor, belly: () => 100,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [],
         },
-        grants: { grant: vi.fn(async () => undefined) },
+        grants: { grant },
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
         activeMissions: [], foundMissionItems: new Set(), missionClientSprites: new Map(),
         saveService: {
@@ -70,7 +77,12 @@ async function clearedRunRef(run: DungeonRunService): Promise<UnlockRunRef> {
         resetGameplayRng();
     }
     expect(recordClear).toHaveBeenCalledExactlyOnceWith(DUNGEON, expect.anything());
-    return recordClear.mock.calls[0][1]!;
+    return { ref: recordClear.mock.calls[0][1]!, granted: grant.mock.calls.map(([row]) => row) };
+}
+
+/** The reference that clear was recorded with. */
+async function clearedRunRef(run: DungeonRunService): Promise<UnlockRunRef> {
+    return (await settleClear(run)).ref;
 }
 
 /** What the ledger's check says of that clear, on a save that only ever opened Tiny Woods. */
@@ -138,5 +150,25 @@ describe('the run reference of a dungeon clear', () => {
 
         run.startRun(DUNGEON, SEED);
         expect(await clearedRunRef(run)).toStrictEqual(SOLO_REF);
+    });
+});
+
+describe('the crafting haul of a clear after a shortcut (doc 105 §8)', () => {
+    /** The haul of a run that skipped `skipped` floors at B5F's stairs and cleared on `floor`. */
+    async function haulOf(floor: number, skipped = 0): Promise<Granted[]> {
+        TestBed.resetTestingModule();
+        const run = TestBed.inject(DungeonRunService);
+        run.startRun(DUNGEON, SEED);
+        if (skipped > 0) run.noteShortcut(5, 5 + skipped + 1);
+        const { granted } = await settleClear(run, floor);
+        return granted.filter(({ source }) => source === 'haul');
+    }
+
+    it('after 15 floors skipped, it is the haul of a team that walked as many floors', async () => {
+        const walked = await haulOf(10);
+        expect(walked.length).toBeGreaterThan(0);
+        expect(await haulOf(25, 15)).toEqual(walked);
+        // …and not the one its floor number alone would pay
+        expect(await haulOf(25)).not.toEqual(walked);
     });
 });

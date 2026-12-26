@@ -17,6 +17,10 @@ import { of } from 'rxjs';
 import { DungeonScene } from './dungeon.scene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
@@ -30,7 +34,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
     const order: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         run: {
-            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, isActive: () => true,
+            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, isActive: () => true,
             sparring: () => false, dojoBout: () => null, isDojo: () => false, isTutorial: () => false,
             isStoryRun: () => false, isRaid: () => raid, isPit: () => pit, endRun: vi.fn(),
         },

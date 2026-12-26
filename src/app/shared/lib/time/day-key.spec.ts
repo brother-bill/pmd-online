@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseDayKey } from '@singularity/pmd-contracts';
-import { dayKeyWeekday, formatDayKey } from './day-key';
+import { dayKeyText, dayKeyWeekday, formatDayKey } from './day-key';
 
 describe('day-key arithmetic', () => {
     it('formatDayKey inverts parseDayKey', () => {
@@ -21,6 +21,14 @@ describe('day-key arithmetic', () => {
             const date = new Date(start + i * 86_400_000);
             expect(dayKeyWeekday(formatDayKey(date))).toBe(date.getUTCDay());
         }
+    });
+
+    it('dayKeyText writes the date in the language, with the year only when it is another one', () => {
+        expect(dayKeyText('2027-01-04', '2027-01-06', 'en')).toBe('January 4');
+        expect(dayKeyText('2026-12-31', '2027-01-06', 'en')).toBe('December 31, 2026');
+        expect(dayKeyText('2027-01-04', '2027-01-06', 'es')).toBe('4 de enero');
+        expect(dayKeyText('2027-01-04', '2027-01-06', 'ja')).toBe('1月4日');
+        expect(dayKeyText('soon', '2027-01-06', 'en')).toBe('soon');
     });
 
     it('dayKeyWeekday is null for a key that is not a date', () => {

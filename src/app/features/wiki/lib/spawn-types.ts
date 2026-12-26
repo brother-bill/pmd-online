@@ -62,7 +62,8 @@ export interface RecruitInfo {
 export type OtherSource =
     | { readonly kind: 'boss'; readonly dungeonId: string; readonly group: boolean }
     | { readonly kind: 'raid' }
-    | { readonly kind: 'pit'; readonly floor: number }
+    /** A trial of the Pit: its first floor, or null while its dungeons come in another order every day (doc 106). */
+    | { readonly kind: 'pit'; readonly floor: number | null }
     | { readonly kind: 'fishing'; readonly tier: FishTier; readonly opensAtLevel: number }
     | { readonly kind: 'partner' }
     /**

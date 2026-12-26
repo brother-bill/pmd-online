@@ -609,5 +609,6 @@
     ["src/app/features/dev-tools/lib/story-dev/story-timeline.ts", "src/app/features/town/lib/story-stage/story-timeline.ts"],
     ["src/app/features/dev-tools/lib/story-dev/story-timeline.spec.ts", "src/app/features/town/lib/story-stage/story-timeline.spec.ts"],
     ["src/app/features/dungeon/scenes/keeper-memory.ts", "src/app/shared/lib/cutscene-stage/memory-shades.ts"],
-    ["src/app/features/dungeon/scenes/keeper-memory.spec.ts", "src/app/shared/lib/cutscene-stage/memory-shades.spec.ts"]
+    ["src/app/features/dungeon/scenes/keeper-memory.spec.ts", "src/app/shared/lib/cutscene-stage/memory-shades.spec.ts"],
+    ["src/app/features/town/scenes/district/town-peers.ts", "src/app/features/multiplayer/lib/town-peers.ts"]
 ]

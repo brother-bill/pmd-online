@@ -25,6 +25,8 @@ import { ItemGrantService, type GrantResult } from '../../../../../core/services
 import type { OwedSpareThanks } from '../../../../../shared/lib/roster/duplicate-thanks';
 import { townLookIdOf } from '../../../../../core/services/save/town-look';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
+import { OpenReceiptsService } from '../../../../../core/services/registry/open-receipts.service';
+import { registerByDate } from '../../../../../shared/lib/registry/register-by-date';
 import { RegistryService } from '../../../../../core/services/registry/registry.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -121,6 +123,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { confirmRelease } from '../release-confirm-dialog/release-confirm-dialog.component';
+import { RecruitRegisterPaneComponent } from '../recruit-register-dialog/recruit-register-pane.component';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
 import { HeldItemService, type HeldItemOutcome } from '../../../services/held-item/held-item.service';
 import { megaHoldHintForEntry, megaHoldTownLine } from '../../../lib/mega-floor-hint';
@@ -168,10 +171,12 @@ interface MemberDetails {
 type TeamTab = 'any' | 'registered' | 'unregistered' | 'favorites';
 
 /**
- * The strip's tabs: the three registration filters over the box, and the
- * travelling Pokémon, a page of its own (doc 46, owner 2026-12-06).
+ * The strip's tabs: the three registration filters over the box, and two
+ * pages of their own: the travelling Pokémon (doc 46, owner 2026-12-06), and
+ * the Pokémon that can still be registered (doc 28 §3.1.17).
  */
-type BoardTab = TeamTab | 'travel';
+type BoardPage = 'travel' | 'to-register';
+type BoardTab = TeamTab | BoardPage;
 
 /**
  * One cell of the box: a party slot (filled or open) or a resting Pokémon.
@@ -300,7 +305,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  *
  * ## Traveling Pokémon (doc 46; moved here, owner 2026-12-06)
  *
- * The fourth tab is not a filter over the box: it replaces the box with
+ * The last tab is not a filter over the box: it replaces the box with
  * `TravellingPokemonPaneComponent`, the counter where Pokémon from brobot
  * and the Minecraft server check in and out. It was Kangaskhan Storage's
  * third tab until the owner moved it here, beside the box a Pokémon brought
@@ -308,6 +313,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * opens (the pane starts from that answer), so opening the register costs
  * no request; and leaving the tab reads the roster again, because a
  * Pokémon may have come or gone while it was up.
+ *
+ * ## To register (doc 28 §3.1.17)
+ *
+ * The fifth tab, a page like Traveling Pokémon: `RecruitRegisterPaneComponent`,
+ * the Pokémon that joined on expeditions and can still be registered. Its
+ * number is how many of them this save has. Each one's own card in the box
+ * says until when.
  *
  * ## Set free (reworked, owner 2026-12-06)
  *
@@ -366,6 +378,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         RegisterOriginBadgeComponent,
         StatusSheetComponent,
         MoveReorderListComponent,
+        RecruitRegisterPaneComponent,
         TravellingPokemonPaneComponent,
         MoveRankMeterComponent,
         MoveRowComponent,
@@ -381,7 +394,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         <app-pmd-dialog-frame
             [label]="t('story.register.title')"
             size="full"
-            [scroll]="panel() === 'list' || travelOpen() ? 'none' : 'body'">
+            [fillBody]="page() === 'to-register' ? 'rest' : 'screen'"
+            [quietFooter]="page() === 'to-register' && !registryNotice() && !notice()"
+            [scroll]="panel() === 'list' || page() !== null ? 'none' : 'body'">
             <!-- TWO lines of chrome, and that is the whole budget: every line
                  up here is a row of box on a landscape phone. -->
             <div class="board-head" pmdDialogHeader>
@@ -392,7 +407,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <app-pmd-tab-strip
                         #strip="pmdTabStrip"
                         class="tabs"
-                        [tabs]="tabs"
+                        [tabs]="tabs()"
                         [selected]="stripTab()"
                         (selectedChange)="selectTab($event)"
                         [ariaLabel]="t('story.register.tabs_label')" />
@@ -431,7 +446,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          player can be looking at a filtered box without
                          seeing why. Gone while a sub-panel is open, because
                          the panel it discloses is not rendered then. -->
-                    @if (panel() === 'list' && !travelOpen()) {
+                    @if (panel() === 'list' && page() === null) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action filter-toggle"
@@ -451,7 +466,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         {{ t('story.register.town_look.note', { name: nameOf(look) }) }}
                     </p>
                     }
-                    @if (travelOpen()) {
+                    @if (page() !== null) {
                     <!-- The pane says signed out and offline in its own words. -->
                     } @else if (sealTab() && !online) {
                     <!-- The community build registers nothing: no server. -->
@@ -473,7 +488,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 role="tabpanel"
                 [id]="strip.panelId(stripTab())"
                 [attr.aria-labelledby]="strip.tabId(stripTab())">
-            @if (travelOpen()) {
+            @if (page() === 'to-register') {
+            <app-recruit-register-pane />
+            } @else if (page() === 'travel') {
             <app-travelling-pokemon-pane [minecraft]="minecraftShown()" />
             } @else {
             @switch (panel()) { @case ('details') {
@@ -1055,11 +1072,11 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                  box grid is the pane's page owner, so LT/RT and PgUp/PgDn
                  need nothing on the rail. -->
             <div class="footer" pmdDialogFooter>
-                @if (panel() === 'list' && !travelOpen()) {
+                @if (panel() === 'list' && page() === null) {
                 <app-pmd-cursor-rail [list]="rail" />
                 }
                 <div class="pager">
-                    @if (panel() === 'list' && !travelOpen()) {
+                    @if (panel() === 'list' && page() === null) {
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action select-toggle"
@@ -1149,8 +1166,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             /* A phone held upright (the frame's fill, taller than wide): the
-               five tabs have the screen's width to themselves and stand
-               three over two, each line filled evenly, never one alone on a
+               six tabs have the screen's width to themselves and stand
+               three over three, each line filled evenly, never one alone on a
                line. Where three would break a word (large text), one a line. */
             @media (orientation: portrait) and (max-width: 500px) {
                 .tabs {
@@ -1966,16 +1983,23 @@ export class TeamManagementDialogComponent {
      */
     protected readonly tabKeys = ['any', 'registered', 'unregistered', 'favorites'] as const;
 
-    /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<BoardTab>[] = [
-        ...this.tabKeys.map(key => ({ key, label: this.tabLabel(key) })),
-        { key: 'travel', label: this.t('transfer.pane.tab') },
-    ];
+    /** The Pokémon that can still be registered: the tab's number, and a line on the card of each. */
+    private readonly openReceipts = inject(OpenReceiptsService);
 
-    /** The Traveling Pokémon tab is up in place of the box. */
-    protected readonly travelOpen = signal(false);
-    /** The strip's selected tab: the travel page, or the box's filter. */
-    protected readonly stripTab = computed<BoardTab>(() => (this.travelOpen() ? 'travel' : this.tab()));
+    /** Labels resolved once: the strip prints strings, not keys. */
+    private readonly fixedTabs: readonly PmdTab<BoardTab>[] = this.tabKeys.map(key => ({ key, label: this.tabLabel(key) }));
+    private readonly registerTab: PmdTab<BoardTab> = { key: 'to-register', label: this.t('story.register.list.tab') };
+    private readonly travelTab: PmdTab<BoardTab> = { key: 'travel', label: this.t('transfer.pane.tab') };
+    protected readonly tabs = computed<readonly PmdTab<BoardTab>[]>(() => {
+        if (!BALANCE.recruitReceipts) return [...this.fixedTabs, this.travelTab];
+        const open = this.openReceipts.choices().length;
+        return [...this.fixedTabs, open > 0 ? { ...this.registerTab, badge: open } : this.registerTab, this.travelTab];
+    });
+
+    /** The page up in place of the box, or null for the box. */
+    protected readonly page = signal<BoardPage | null>(null);
+    /** The strip's selected tab: the page, or the box's filter. */
+    protected readonly stripTab = computed<BoardTab>(() => this.page() ?? this.tab());
 
     /**
      * The first answer about Minecraft travel, asked when the travel tab
@@ -2621,6 +2645,9 @@ export class TeamManagementDialogComponent {
     constructor() {
         void this.refresh();
         void this.save.getProfile().then(p => this.rank.set(rankProgress(p.rankPoints)));
+        if (BALANCE.recruitReceipts && this.online && this.signedIn()) {
+            void this.openReceipts.refreshIfStale().catch(this.crashReports.reportRejection('register open receipts'));
+        }
         // The rail renders the page description; the box is what it
         // describes. The grid is re-created with every tab and sub-panel, so
         // the link is re-made whenever there is a grid to make it on.
@@ -2661,7 +2688,8 @@ export class TeamManagementDialogComponent {
     }
 
     protected tabHint(): string {
-        if (this.travelOpen()) return this.t('story.register.hint.travel');
+        if (this.page() === 'travel') return this.t('story.register.hint.travel');
+        if (this.page() === 'to-register') return this.t('story.register.hint.to-register');
         if (this.selectMode()) {
             return this.t(
                 this.store.filters().duplicates
@@ -2820,12 +2848,12 @@ export class TeamManagementDialogComponent {
 
     /** Legacy desk callers map to the same visible filter without changing sort. */
     protected async selectTab(tab: BoardTab | 'team' | 'register'): Promise<void> {
-        if (tab === 'travel') {
-            this.openTravel();
+        if (tab === 'travel' || tab === 'to-register') {
+            this.openPage(tab);
             return;
         }
-        const leftTravel = this.travelOpen();
-        this.travelOpen.set(false);
+        const leftPage = this.page() !== null;
+        this.page.set(null);
         const next: TeamTab = tab === 'team' ? 'any' : tab === 'register' ? 'registered' : tab;
         if (this.tab() !== next) {
             // Favorites is every seal, starred; a seal tab is every star.
@@ -2836,17 +2864,17 @@ export class TeamManagementDialogComponent {
             );
             this.announceResults();
         }
-        // A Pokémon may have been brought over or sent away meanwhile.
-        if (leftTravel) await this.refresh();
+        // A Pokémon may have been brought over, sent away or registered meanwhile.
+        if (leftPage) await this.refresh();
     }
 
     /**
-     * The Traveling Pokémon page, in place of the box: any sub-panel and
-     * select mode end first (their controls are not on this page), and the
-     * Minecraft question is asked the first time only.
+     * A page in place of the box: any sub-panel and select mode end first
+     * (their controls are not on it). Traveling Pokémon asks the Minecraft
+     * question the first time only.
      */
-    private openTravel(): void {
-        if (this.travelOpen()) return;
+    private openPage(page: BoardPage): void {
+        if (this.page() === page) return;
         if (this.reordering()) {
             this.reordering.set(null);
             void this.reorderWrites.then(() => this.refresh());
@@ -2855,8 +2883,8 @@ export class TeamManagementDialogComponent {
         this.panelMemberId.set(null);
         this.panelDetails.set(null);
         if (this.selectMode()) this.toggleSelectMode();
-        this.travelOpen.set(true);
-        if (!this.minecraftAsked) {
+        this.page.set(page);
+        if (page === 'travel' && !this.minecraftAsked) {
             this.minecraftAsked = true;
             void this.minecraft.list().then(state => this.minecraftState.set(state));
         }
@@ -3214,6 +3242,10 @@ export class TeamManagementDialogComponent {
         // Only a RAID prize has a week to close out; a trial prize just goes home.
         if (entry && prize.weekKey) await this.save.markRaidClaimed(prize.weekKey);
         await this.refresh();
+        // One that can be registered is on that tab's list, now as somebody to pick.
+        if (entry && this.openReceipts.state() === 'read') {
+            await this.openReceipts.refreshIfStale().catch(this.crashReports.reportRejection('register open receipts'));
+        }
     }
 
     // ─── member cards (doc 08 §5, unchanged behaviour) ───
@@ -3248,10 +3280,10 @@ export class TeamManagementDialogComponent {
         return entryFormeSpecies(member);
     }
 
-    /** The register's own line: where it came from, and when it was sealed. */
+    /** The register's own line: where it came from, when it was sealed, and how long it still can be. */
     protected registerLine(member: PmdRosterEntry): string {
         const origin = this.t(`story.register.origin.${originOf(member)}`);
-        return member.registered === true
+        const line = member.registered === true
             ? this.t('story.register.row.sealed', {
                   origin,
                   date: (member.registeredAt ?? member.recruitedAt).slice(0, 10),
@@ -3260,6 +3292,10 @@ export class TeamManagementDialogComponent {
                   origin,
                   date: member.recruitedAt.slice(0, 10),
               });
+        const open = this.openReceipts.choices().find(({ entry }) => entry?.id === member.id);
+        if (!open) return line;
+        const date = registerByDate(open.receipt.registerBy, this.trans.getCurrentLang() || 'en');
+        return `${line} · ${this.t('story.register.list.row.until', { date })}`;
     }
 
     // ─── the two sub-panels ───
