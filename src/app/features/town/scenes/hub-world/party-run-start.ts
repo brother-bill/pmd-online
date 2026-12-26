@@ -55,6 +55,8 @@ export interface PartyRunStartDeps {
      * spec): the run start says nothing of them.
      */
     shortcutRank?: () => Promise<number | null>;
+    /** A teammate took this very run up first (`ParkedRunParty`): it is not announced a second time. */
+    overtaken?: () => boolean;
 }
 
 /**
@@ -141,6 +143,7 @@ export async function startPartyRun(
         deps.run.setShortcutWord?.({ rankTier, storyBeats: extras.storyFloors ?? [] });
         Object.assign(extras, deps.run.shortcutsTold?.());
     }
+    if (deps.overtaken?.()) return;
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
 }
 
@@ -180,6 +183,7 @@ async function startPartyStoryRun(
         extras.storyBeat = due ? beat : '';
         extras.storyFloors = [];
     }
+    if (deps.overtaken?.()) return;
     deps.session.broadcastRunStart(runId, deps.run.runSeed(), extras);
 }
 

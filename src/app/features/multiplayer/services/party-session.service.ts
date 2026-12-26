@@ -4178,6 +4178,13 @@ export class PartySessionService {
         return this.connectedPeerCount() > 0;
     }
 
+    /** Who is reachable in this room right now, whether or not their presence has come. */
+    livePeerIds(): string[] {
+        try {
+            return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id));
+        } catch { return []; }
+    }
+
     /** Every admitted live peer must advertise the actual party-choice protocol. */
     supportsPartyVotes(): boolean {
         return this.everyLivePeer(peer => peer?.partyVoteVersion === 1);
