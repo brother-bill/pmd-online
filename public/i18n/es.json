@@ -23608,6 +23608,7 @@
             "beds": {
                 "title": "Jardín",
                 "info": "Haz clic en un macizo de flores o de bayas para levantarlo, o elige aquí uno para plantar. La planta sigue creciendo cuando mueves su macizo. Cada cambio se guarda al momento.",
+                "guide": "Cómo cultivar plantas",
                 "list": "Lo que puedes plantar o poner en el patio",
                 "none": "No tienes semillas ni piezas de jardín. La Tienda Kecleon vende semillas.",
                 "seeds": "Bolsa de semillas ×{{count}}",

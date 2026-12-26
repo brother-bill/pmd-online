@@ -61,6 +61,7 @@ export type BedAct = 'down' | 'turn' | 'putAway' | 'cancel';
         } @else {
             <p class="note" data-testid="yard-beds-none">{{ t('none') }}</p>
         }
+        <button type="button" libGameBtn variant="secondary" class="guide" data-testid="yard-beds-guide" (click)="guide.emit()">{{ t('guide') }}</button>
     `,
     styles: [
         `
@@ -70,6 +71,7 @@ export type BedAct = 'down' | 'turn' | 'putAway' | 'cancel';
             .no { color: var(--pmd-warn); }
             .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); }
             .name { flex: 1 1 100%; }
+            .guide { align-self: flex-start; }
             .way { min-width: var(--ui-target-min); }
             .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 3px; --lib-game-btn-card-padding: 3px 2px; --lib-game-btn-card-border-width: 1px; }
             .bed { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; width: 100%; height: 100%; min-width: 0; font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1))); line-height: 1.25; }
@@ -84,6 +86,7 @@ export class YardBedsComponent {
     readonly taken = output<BedRow>();
     readonly nudged = output<NudgeWay>();
     readonly acted = output<BedAct>();
+    readonly guide = output<void>();
 
     protected readonly ways = MOVE_WAYS;
     private readonly translations = inject(TranslationService);

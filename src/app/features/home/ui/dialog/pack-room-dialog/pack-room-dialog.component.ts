@@ -15,6 +15,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { PLANTING_GUIDE_DIALOG } from '../../../../../core/dialogs/planting-guide.dialog';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -381,7 +382,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                         }
                                         @if (beds) {
                                             <app-panel-section icon="kind" [label]="t('packRooms.yard.beds.title')">
-                                                <app-yard-beds [beds]="beds" (taken)="takeBed($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onBedAct($event)" />
+                                                <app-yard-beds [beds]="beds" (taken)="takeBed($event)" (nudged)="view()?.stage?.nudge($event)" (acted)="onBedAct($event)" (guide)="showPlantingGuide()" />
                                             </app-panel-section>
                                         }
                                     </div>
@@ -1212,6 +1213,10 @@ export class PackRoomDialogComponent {
         const at = stage.pose();
         const taken = this.beds?.take(row, at && { x: Math.floor(at.x + yard.w / 2), y: Math.floor(at.z + yard.d / 2) });
         if (taken && !this.beds?.inHand()?.fast) this.view()?.focusKeys();
+    }
+
+    protected showPlantingGuide(): void {
+        this.dialogs.openDialog(PLANTING_GUIDE_DIALOG);
     }
 
     protected async onBedAct(act: BedAct): Promise<void> {

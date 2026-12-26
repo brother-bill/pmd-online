@@ -333,7 +333,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         'down', 'home', 'cancel', 'fits', 'trouble.outside', 'trouble.blocked', 'trouble.near', 'trouble.way', 'trouble.pieces', 'keys',
     ]),
     'packRooms.yard.beds.*': one([
-        'title', 'info', 'list', 'none', 'seeds', 'owned', 'away', 'plant', 'down', 'turn', 'putAway', 'cancel', 'fits',
+        'title', 'info', 'guide', 'list', 'none', 'seeds', 'owned', 'away', 'plant', 'down', 'turn', 'putAway', 'cancel', 'fits',
         'giveUp.title', 'giveUp.body', 'giveUp.keep',
     ]),
     'packRooms.yard.beds.trouble.*': one(['out-of-bounds', 'slots-full', 'not-your-ground']),

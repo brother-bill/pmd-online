@@ -23979,6 +23979,7 @@
             "beds": {
                 "title": "Garden",
                 "info": "Click a flower or berry bed to pick it up, or choose one here to plant. A plant keeps growing when you move its bed. Every change here is saved right away.",
+                "guide": "How to grow plants",
                 "list": "What you can plant or put in the yard",
                 "none": "You have no seeds or garden pieces. Kecleon Shop sells seeds.",
                 "seeds": "Seed bag ×{{count}}",
