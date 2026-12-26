@@ -29,8 +29,9 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
 import type { EmoteDriverLike } from '../../multiplayer/lib/chat/emote-stage';
 import type { PierAngler } from '../lib/pier/pier-anglers';
-import { pierDrawnCount } from '../lib/pier/pier-places';
+import { pierDrawnCount, type PierPlace } from '../lib/pier/pier-places';
 import { lakeArmPosts, lakeArmsLayout, lakeArmsRect, lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight, standsBefore } from './lake-layout';
+import { pierFeet } from './lake-pier';
 import { headOf, LakesideAnglers, type LakesideAnglersCounts } from './lakeside-anglers';
 import { lakeBillboardLook } from './lakeside-billboard';
 import { lakeEmoteDriver, showLakeEmote, type LakeEmote } from './lakeside-emote';
@@ -236,6 +237,8 @@ export interface LakesideLeader extends Readonly<SpriteVariant> {
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
 const LEADER_FACING = { x: 0, z: -1 } as const;
+/** What your Pokémon does for a cheer: in every sprite. */
+const CHEER_ROLE = 'Hop';
 /** A catch on the jetty faces the shore — the camera's side — so it is seen front-on. */
 const CATCH_FACING = { x: 0, z: 1 } as const;
 /** Where the rod is held when the frame's `Offsets` mark no hand: beside the body. */
@@ -245,6 +248,15 @@ const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
 export type LakesideCatch =
     | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean; readonly form?: string }
     | { readonly kind: 'item'; readonly url: string };
+
+/** Your Pokémon cheering for another angler. */
+interface LeaderCheer {
+    /** Where it turns, world XZ off its own feet; null to stay as it stands. */
+    readonly towards: { readonly x: number; readonly z: number } | null;
+    hop: LakeEmote | null;
+    /** When it faces the lake again; null until it has turned. */
+    untilMs: number | null;
+}
 
 interface LivePalette {
     zenith: THREE.Color;
@@ -452,6 +464,7 @@ export class LakesideScene {
     /** Loads one animation of the leader's, in their coat. */
     private leaderSheets: (role: string) => Promise<PmdAnimationSheet | undefined> = () => Promise.resolve(undefined);
     private leaderEmote: LakeEmote | null = null;
+    private cheer: LeaderCheer | null = null;
     private catchBillboard: PmdBillboard | null = null;
     private catchSprite: THREE.Sprite | null = null;
     /** A Lantern Festival's lanterns in the sky, while its afterglow lasts (`setSkyLanterns`). */
@@ -710,6 +723,8 @@ export class LakesideScene {
             this.clearCatch();
         }
         this.setLeaderEmote(null);
+        // One still waiting for the throw to end goes on after it.
+        if (phase !== 'wait' || this.cheer?.untilMs != null) this.endCheer();
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
         else this.playLeader('Idle', now);
     }
@@ -957,6 +972,7 @@ export class LakesideScene {
         if (this.disposed) return;
         this.disposed = true;
         this.benchFrames = null;
+        this.cheer = null;
         this.leader?.dispose();
         this.leader = null;
         for (const flyer of this.flyers) flyer.dispose();
@@ -1021,6 +1037,7 @@ export class LakesideScene {
             this.catchHopUntilMs = 0;
             this.catchBillboard.play('Idle', clock);
         }
+        this.stepCheer(clock);
         if (this.leader && this.leaderEmote && this.leaderRole === 'Idle') {
             const { leader, leaderEmote: { role } } = this;
             showLakeEmote(this.leaderEmote, leader, clock, () => leader.play(role, clock, { once: pmdRolePlaysOnce(role) }));
@@ -1080,6 +1097,52 @@ export class LakesideScene {
             return billboard && { billboard, load: this.leaderSheets, set: (emote: LakeEmote | null) => this.setLeaderEmote(emote) };
         };
         return find() && lakeEmoteDriver(find);
+    }
+
+    /**
+     * Your Pokémon cheers for the angler at `place` (doc 108 §4): it turns to
+     * them, hops once and faces the lake again; under reduced motion it only
+     * turns. It waits for a throw to end, and any other phase of your line
+     * ends it.
+     */
+    cheerFor(place: PierPlace | null): void {
+        if (this.disposed || !this.leader) return;
+        this.endCheer();
+        const feet = place && pierFeet(place);
+        const [x, , z] = F.leaderAnchor;
+        this.cheer = { towards: feet && { x: feet.x - x, z: feet.z - z }, hop: null, untilMs: null };
+    }
+
+    private stepCheer(nowMs: number): void {
+        const { cheer, leader } = this;
+        if (!cheer || !leader || this.leaderRole !== 'Idle') return;
+        if (cheer.untilMs === null) {
+            cheer.untilMs = nowMs + F.pier.cheerTurnMs;
+            if (cheer.towards) leader.facing = { ...cheer.towards };
+            if (!this.reducedMotion) void this.hopFor(cheer, leader);
+        } else if (nowMs >= cheer.untilMs) {
+            this.endCheer();
+        }
+    }
+
+    /** The first hop of a visit waits for its sheet; one that comes after the turn is over is not shown. */
+    private async hopFor(cheer: LeaderCheer, leader: PmdBillboard): Promise<void> {
+        const sheet = leader.hasRole(CHEER_ROLE) ? undefined : await this.leaderSheets(CHEER_ROLE);
+        if (this.cheer !== cheer) return;
+        if (sheet) leader.adopt(CHEER_ROLE, sheet);
+        if (!leader.hasRole(CHEER_ROLE)) return;
+        cheer.hop = { role: CHEER_ROLE, loop: false, on: null };
+        cheer.untilMs = this.clock() + F.pier.cheerTurnMs;
+        this.setLeaderEmote(cheer.hop);
+    }
+
+    private endCheer(): void {
+        const { cheer, leader } = this;
+        if (!cheer) return;
+        this.cheer = null;
+        if (leader) leader.facing = { ...LEADER_FACING };
+        // An emote of your own since then plays on.
+        if (cheer.hop && this.leaderEmote === cheer.hop) this.setLeaderEmote(null);
     }
 
     private setLeaderEmote(emote: LakeEmote | null): void {

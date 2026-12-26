@@ -64,6 +64,7 @@ export class LakeSpeechService {
     /** The last emote in words, a new entry for each, so the same one twice is said twice. */
     readonly said = this.line.asReadonly();
     private lineId = 0;
+    private wordless = false;
 
     /** Your own Pokémon, once the view has read it. */
     private self: SpriteVariantSource | null = null;
@@ -107,6 +108,16 @@ export class LakeSpeechService {
         this.self = look;
     }
 
+    /** Send an emote of your own whose words are not said: the caller says what it was for. */
+    unsaid(send: () => boolean): boolean {
+        this.wordless = true;
+        try {
+            return send();
+        } finally {
+            this.wordless = false;
+        }
+    }
+
     private hear({ speakerId, text, emoteId, announce }: EventMap[typeof AppEvents.CHAT_BUBBLE]): void {
         const id = this.speaker(speakerId);
         if (!text || id === null) return;
@@ -115,7 +126,7 @@ export class LakeSpeechService {
             this.show(id, { text }, chatBubbleLifetimeMs(text));
             return;
         }
-        if (announce) this.line.set([{ id: ++this.lineId, text: announce }]);
+        if (announce && !this.wordless) this.line.set([{ id: ++this.lineId, text: announce }]);
         const now = {};
         this.emoting.update(map => new Map(map).set(id, now));
         this.after(EMOTE_BUBBLE_MS, () => {

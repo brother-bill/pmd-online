@@ -7,6 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
@@ -36,6 +37,8 @@ import { padButtonName } from '../../../../../shared/lib/controls-labels/control
  */
 
 const STORAGE_KEY = 'pmd:input-bindings';
+/** How many actions have a row: all but the lake's Cheer while the shared pier is off. */
+const LISTED = ALL_INPUT_ACTIONS.length - (BALANCE.sharedPier ? 0 : 1);
 
 /** The real en.json, so a missing key fails here too. */
 const transStub = {
@@ -152,8 +155,8 @@ describe('ControlsDialogComponent', () => {
         h = render();
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
         // Every action, the home's "3D view" among them: it ships on (ticket #1583, step 3).
-        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
-        expect(new Set(names).size).toBe(ALL_INPUT_ACTIONS.length);
+        expect(names).toHaveLength(LISTED);
+        expect(new Set(names).size).toBe(LISTED);
         const headings = [...h.el.querySelectorAll('.group-title')].map(n => n.textContent?.trim());
         expect(headings).toEqual([
             'Walking',
@@ -622,6 +625,40 @@ describe('ControlsDialogComponent', () => {
         expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['space']);
     });
 
+    describe('the lake\'s Cheer (doc 108 §4)', () => {
+        const balance = BALANCE as { sharedPier: boolean };
+        const shipped = balance.sharedPier;
+        afterEach(() => void (balance.sharedPier = shipped));
+
+        it('is listed under Fishing with its key and button, remaps, and keeps them from Strike', () => {
+            balance.sharedPier = true;
+            h = render();
+            const row = h.row('Cheer for a rare catch').textContent ?? '';
+            expect(row).toContain('Keyboard: H');
+            expect(row).toContain('Controller: Y button');
+            startCapture(h, 'Strike');
+            h.press('h');
+            expect(h.notice()).toContain('Cheer for a rare catch');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.FISHING_STRIKE)).toEqual(['space', 'e']);
+            h.press('Escape');
+            startCapture(h, 'Cheer for a rare catch');
+            h.press('k');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.FISHING_CHEER)).toEqual(['k']);
+        });
+
+        it('is not listed while the shared pier is off, and holds no key then', () => {
+            balance.sharedPier = false;
+            h = render();
+            expect(h.el.textContent).not.toContain('Cheer for a rare catch');
+            startCapture(h, 'Strike');
+            h.press('h');
+            expect(h.bindings.keysFor(INPUT_ACTIONS.FISHING_STRIKE)).toEqual(['h']);
+            startCapture(h, 'Strike');
+            h.pad(LibGamepadButton.Y);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE)).toEqual([LibGamepadButton.Y]);
+        });
+    });
+
     it('cancels on Escape without closing the dialog or changing anything', () => {
         h = render();
         startCapture(h, 'Rotate');
@@ -753,7 +790,7 @@ describe('ControlsDialogComponent', () => {
         expect(row).toContain(`Keyboard: ${h.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0].toUpperCase()}`);
         expect(row).toContain('(L3)');
         const names = [...h.el.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        expect(names).toHaveLength(ALL_INPUT_ACTIONS.length);
+        expect(names).toHaveLength(LISTED);
     });
 
     it('"Reset" restores one action and hands focus back to its row', () => {

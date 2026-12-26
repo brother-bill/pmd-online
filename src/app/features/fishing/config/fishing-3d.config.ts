@@ -630,6 +630,12 @@ export const FISHING_3D = {
         catchGapMs: 5_000,
         /** "Landed a rare" is said at most this often, whoever landed it. */
         rareLineGapMs: 10_000,
+        /** How long that line and its Cheer button show, once they do. */
+        cheerOfferMs: 8_000,
+        /** How long the line about your own cheer shows. */
+        cheeredLineMs: 4_000,
+        /** How long your Pokémon stays turned to the angler it cheers for, from its hop on. */
+        cheerTurnMs: 1_500,
         /**
          * The names and bubbles over the anglers (`pier-label-layout.ts`), CSS
          * px of the pond's own pane: `gap` between a label and a head or
