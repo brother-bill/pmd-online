@@ -1,33 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 
-import { TestBed } from '@angular/core/testing';
-
-import { DatabaseService, type PmdProfile, type PmdRosterEntry, type PmdRunState } from '../../../core/services/database/database.service';
-import { fakeDatabaseService } from '../../../core/services/database/database.testing';
-import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
-import { SaveService } from '../../../core/services/save/save.service';
-import { SyncService } from '../../../core/services/sync/sync.service';
-import { PIT_ID } from '../../../shared/config/pit-config';
-import { AppEvents, EventBus, type EventMap } from '../../../shared/events';
-import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import { DungeonStateManager } from '../lib/dungeon-state';
-import { carriedItemCounts } from '../lib/floor-gains';
-import { pausedPitTeam } from '../lib/progression/run-copy';
-import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
-import { EntityGrid } from '../lib/turn-system/entity-grid';
-import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
-import type { DungeonEntity } from '../lib/turn-system/entity-types';
-import { TurnEngine } from '../lib/turn-system/turn-engine';
-import { DungeonRunService } from '../services/dungeon-run.service';
-import { HeldItemService } from '../services/held-item/held-item.service';
-import { PartySessionService } from '../../multiplayer/services/party-session.service';
-import { DistrictScene } from '../../town/scenes/district/district.scene';
-import { restoredRunBag } from './carry-bag';
-import { DungeonScene } from './dungeon.scene';
+import { ALLY, EMPTY, LEADER, PARTNER, holding, pit, useHeldItemsStage, type HeldItemsRun as Pit } from '../../../../testing/held-items-stage';
 
 /**
  * Save & leave in the Pit, and the items in the team's hands. A Pit body is a
@@ -39,201 +16,9 @@ import { DungeonScene } from './dungeon.scene';
  * And back again: Chansey gives, takes and swaps on the roster member while
  * the run is parked, and a reload leaves a roster ahead of the parked bag.
  * Whichever way the run is left, every item is in one place when it resumes.
- *
- * The real turn engine, bus handlers, `SUSPEND_RUN`, `quicksaveRun`, save
- * service and resumed copies, over a save in memory. Sprites are the stand-in.
  */
-type Call = (...args: unknown[]) => unknown;
-const call = (scene: object, name: string, ...args: unknown[]) =>
-    (DungeonScene.prototype as unknown as Record<string, Call>)[name].apply(scene, args);
 
-const FLOOR = 8;
-const LEADER = 'leader-1';
-const ALLY = 'ally-1';
-const PARTNER = 'ally-2';
-type Hands = Record<string, string | null>;
-
-const teardown: (() => void)[] = [];
-beforeEach(() => {
-    vi.spyOn(console, 'debug').mockImplementation(() => undefined);
-    vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockReturnValue([]);
-    vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockReturnValue({ sprite: {}, shadow: {} } as never);
-    vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
-    vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
-});
-afterEach(() => {
-    for (const stop of teardown.splice(0)) stop();
-    vi.restoreAllMocks();
-});
-
-const member = (id: string, species: string, dexNo: number, partySlot: number, heldItem: string | null): PmdRosterEntry => ({
-    id, species, dexNo, partySlot, heldItem, level: 40, xp: 0, moves: ['Tackle'],
-    isBossRecruit: false, recruitedAt: '2026-01-01T00:00:00.000Z',
-});
-
-/** The Pit, mid-run, on the arrival of floor 8 with `hands` held and `bag` carried. */
-async function pit({ hands = {}, bag = {} }: { hands?: Hands; bag?: Record<string, number> } = {}) {
-    const fake = fakeDatabaseService({
-        roster: [
-            { ...member(LEADER, 'Pikachu', 25, 0, hands[LEADER] ?? null) },
-            { ...member(ALLY, 'Munchlax', 446, 1, hands[ALLY] ?? null) },
-            { ...member(PARTNER, 'Eevee', 133, 2, hands[PARTNER] ?? null) },
-        ],
-    });
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [
-        { provide: DatabaseService, useValue: fake.service },
-        { provide: SyncService, useValue: { markDirty: () => undefined } },
-        { provide: ItemGrantService, useValue: { offerRoomFor: async () => false } },
-        { provide: PartySessionService, useValue: { reannounceIdentity: async () => undefined } },
-    ] });
-    const save = TestBed.inject(SaveService);
-    const run = TestBed.inject(DungeonRunService);
-    const store = TestBed.inject(DungeonTurnStore);
-    const row = async (id: string) => (await save.getRoster()).find(entry => entry.id === id)!;
-
-    /** Stand the team on the floor: fresh copies, or a parked row's. */
-    const stand = async (parked?: PmdRunState) => {
-        run.startPitRun(7);
-        run.pitAdvanceTo(FLOOR);
-        store.startDungeon();
-        store.setBagCap(28);
-        store.resumeRunState(FLOOR, 80, restoredRunBag(
-            parked?.inventory ?? Object.entries(bag).map(([itemKey, count]) => ({ itemKey, count })),
-        ));
-        const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
-            run, db: fake.service, saveService: save, dungeonTurnStore: store,
-            pitResumeParty: parked?.pitParty ?? null,
-            debugTools: { canUseDevTools: () => false, isOn: () => false },
-            events: { on: () => undefined, once: () => undefined },
-            input: { keyboard: undefined },
-            onBus: <K extends keyof EventMap>(event: K, fn: (data: EventMap[K]) => void) => {
-                if (event === AppEvents.SUSPEND_RUN) leave = fn as unknown as () => Promise<void>;
-                EventBus.on(event, fn);
-                teardown.push(() => EventBus.off(event, fn));
-            },
-            session: { isActive: () => false },
-            syncService: { pushSuspendedRun: async () => true },
-            pickupSfx: { pickedUp: vi.fn() }, redrawFloorItems: vi.fn(),
-            pokemonLoader: { loadPokemon: async () => ({}) },
-            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
-            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
-            allyCarry: new Map(), allyRoster: new Map(), missionItemTiles: new Map(),
-            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(),
-            dungeonState: new DungeonStateManager(), entityGrid: new EntityGrid(),
-        }) as unknown as {
-            playerAdapter: DungeonEntity; leaderEntry: PmdRosterEntry; turnEngine: TurnEngine;
-            entityGrid: EntityGrid; dungeonState: DungeonStateManager;
-        };
-        let leave: () => Promise<void> = async () => undefined;
-        const leader = await (call(scene, 'pitLeaderOf', await row(LEADER)) as Promise<PmdRosterEntry>);
-        // As `spawnPartyAllies` reads them: the scene's snapshot, once the leader is up.
-        const snapshot = (scene as unknown as { pitResumeParty: PmdRunState['pitParty'] | null }).pitResumeParty;
-        const team = snapshot ? pausedPitTeam(snapshot, await save.getRoster()) : await save.getRoster();
-        const allies = await Promise.all(team.slice(1).map(entry => call(scene, 'pitCopyOf', entry) as Promise<PmdRosterEntry>));
-        // The entry save, from before the bodies stand (`carryBagIn`)
-        if (parked) await call(scene, 'quicksaveRun', { party: [], turnsOnFloor: 0, storyGuest: null });
-        scene.leaderEntry = leader;
-        scene.playerAdapter = {
-            id: 'player', speciesName: leader.species, position: { x: 3, y: 4 }, direction: 'down', heldItem: leader.heldItem,
-            stats: createEntityStats(leader.species, leader.level), moves: [...leader.moves], isPlayer: true, isAlly: false, statuses: [],
-        } as unknown as DungeonEntity;
-        scene.entityGrid.add(scene.playerAdapter);
-        for (const [i, ally] of allies.entries()) await call(scene, 'spawnAllyEntity', ally, { x: 3 + i, y: 5 });
-        scene.turnEngine = new TurnEngine(
-            store, scene.entityGrid, { getTileAt: () => ({ type: 2 }) } as never, scene.playerAdapter as never, scene.dungeonState,
-        );
-        call(scene, 'setupEventHandlers');
-        const held = (): Hands => ({
-            [LEADER]: scene.playerAdapter.heldItem ?? null,
-            ...Object.fromEntries(scene.entityGrid.getAllAllies().map(ally => [ally.id, ally.heldItem ?? null])),
-        });
-        store.markFloorArrival(carriedItemCounts(
-            store.inventory(), Object.entries(held()).map(([rosterId, heldItem]) => ({ rosterId, heldItem })),
-        ));
-        // The floor's own save, on arrival
-        const park = () => call(scene, 'quicksaveRun') as Promise<unknown>;
-        await park();
-        return { scene, held, park, leave: () => leave() };
-    };
-
-    let now = await stand();
-    const roster = async (): Promise<Hands> =>
-        Object.fromEntries((await save.getRoster()).map(entry => [entry.id, entry.heldItem ?? null]));
-    const parkedRun = () => (fake.collections.pmdRunState.rows as unknown as PmdRunState[]).find(state => state.dungeonId === PIT_ID)!;
-    /** Into town, by the way every town map is entered. */
-    const arriveInTown = async () => {
-        for (const stop of teardown.splice(0)) stop();
-        const district = { save, crashReports: { reportRejection: () => (error: unknown) => { throw error; } } };
-        await (DistrictScene.prototype as unknown as Record<string, Call>)['settleParkedHandsAtEntry'].call(district);
-    };
-    const resume = async () => {
-        now = await stand(structuredClone(parkedRun()));
-    };
-    const engine = () => now.scene.turnEngine as unknown as {
-        giveHeldItem(itemKey: string, targetId: string): void;
-        takeHeldItem(targetId: string): void;
-        applyFloorEntryPickup(): void;
-    };
-    const carried = () => Object.fromEntries(store.inventory().map(stack => [stack.itemKey, stack.count]));
-    return {
-        save,
-        find: (itemKey: string, count = 1) => store.addToInventory(itemKey, count),
-        give: (itemKey: string, to: string) => engine().giveHeldItem(itemKey, to),
-        take: (from: string) => engine().takeHeldItem(from),
-        pickup: (itemKey: string) => {
-            now.scene.dungeonState.setItemAt(4, 4, itemKey);
-            engine().applyFloorEntryPickup();
-        },
-        /** Take the stairs: what the team carries is this floor's arrival. */
-        async arrive() {
-            store.markFloorArrival(carriedItemCounts(
-                store.inventory(), Object.entries(now.held()).map(([rosterId, heldItem]) => ({ rosterId, heldItem })),
-            ));
-            await now.park();
-        },
-        held: () => now.held(),
-        /**
-         * Save & leave, then resume. Every hand has to agree, on the roster
-         * and on the resumed team, so each held item is in one place.
-         */
-        async leaveAndResume(between: () => Promise<unknown> = async () => undefined) {
-            await now.leave();
-            const atHome = await roster();
-            await arriveInTown();
-            await between();
-            await resume();
-            return { hands: now.held(), atHome, bag: carried() };
-        },
-        /** The page reloads mid-floor, nothing saved since the last park; then town, then the run again. */
-        async reloadAndResume(between: () => Promise<unknown> = async () => undefined) {
-            await arriveInTown();
-            const atHome = await roster();
-            await between();
-            await resume();
-            return { hands: now.held(), atHome, bag: carried() };
-        },
-        /** Chansey's Give and Take. */
-        town: TestBed.inject(HeldItemService),
-        roster: async (id: string) => (await row(id)).heldItem ?? null,
-        /** Every item there is, by where it is. A resumed copy's hand and its member's slot are one place, so they have to agree. */
-        async everything() {
-            expect(await roster()).toEqual(now.held());
-            const count = (rows: readonly { itemId: string; qty: number }[]) =>
-                Object.fromEntries(rows.filter(stack => stack.qty > 0).map(stack => [stack.itemId, stack.qty]));
-            return { hands: now.held(), run: carried(), home: count(await save.getBag()), storage: count(await save.getStorage()) };
-        },
-        parkedRun,
-        arriveInTown,
-        profile: () => fake.collections.pmdProfile.rows[0] as unknown as PmdProfile,
-        fake,
-    };
-}
-
-type Pit = Awaited<ReturnType<typeof pit>>;
-
-const EMPTY: Hands = { [LEADER]: null, [ALLY]: null, [PARTNER]: null };
-const holding = (hands: Hands): Hands => ({ ...EMPTY, ...hands });
+useHeldItemsStage();
 
 describe('an item gained on the floor stays behind, out of the copy and the roster', () => {
     it.each([['an ally', ALLY, ALLY], ['the leader', 'player', LEADER]])('found and given to %s', async (_who, target, id) => {
@@ -418,5 +203,99 @@ describe('a reload without Save & leave goes back to the parked bag, and the ros
         run.give('power_band', ALLY);
         await run.reloadAndResume();
         expect(await run.everything()).toEqual({ hands: EMPTY, run: { power_band: 1 }, home: { zinc_band: 1 }, storage: {} });
+    });
+});
+
+describe('a member released while the run was paused: its copy\'s item reaches storage when the run ends', () => {
+    /** Out of the slot again, by one of the ways a run ends. */
+    const ENDINGS: readonly [string, (run: Pit) => Promise<void>][] = [
+        ['the goal', run => run.endRun('clear')],
+        ['walking out', run => run.endRun('escape')],
+        ['a defeat', run => run.endRun('defeat')],
+        ['giving up from town', run => run.giveUp()],
+    ];
+    const roster = { [LEADER]: null, [PARTNER]: null };
+    const releaseAlly = (run: Pit) => run.leaveAndResume(() => run.save.releaseFromRoster([ALLY]));
+
+    it.each(ENDINGS)('given in the resumed run, then %s', async (_ending, end) => {
+        const run = await pit({ bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        await end(run);
+        expect(await run.home()).toEqual({ roster, bag: {}, storage: { power_band: 1 } });
+    });
+
+    it.each(ENDINGS)('beside the one it was released with, then %s', async (_ending, end) => {
+        const run = await pit({ hands: { [ALLY]: 'power_band' }, bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        await end(run);
+        expect(await run.home()).toEqual({ roster, bag: {}, storage: { power_band: 2 } });
+    });
+
+    it.each(ENDINGS)('its copy fainted holding it, then %s', async (_ending, end) => {
+        const run = await pit({ bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        run.faint(ALLY);
+        await end(run);
+        expect(await run.home()).toEqual({ roster, bag: {}, storage: { power_band: 1 } });
+    });
+
+    it('fainted on an earlier floor, left, and resumed twice before the end', async () => {
+        const run = await pit({ bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        run.faint(ALLY);
+        await run.arrive();
+        expect((await run.leaveAndResume()).hands).toEqual(roster);
+        expect((await run.leaveAndResume()).hands).toEqual(roster);
+        await run.endRun('escape');
+        expect(await run.home()).toEqual({ roster, bag: {}, storage: { power_band: 1 } });
+    });
+
+    it('taken back before the end: it comes home with the bag', async () => {
+        const run = await pit({ bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        run.take(ALLY);
+        await run.endRun('escape');
+        expect(await run.home()).toEqual({ roster, bag: { power_band: 1 }, storage: {} });
+    });
+
+    it('a reload in the resumed run puts it back in the bag, and nowhere else', async () => {
+        const run = await pit({ bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        expect(await run.reloadAndResume()).toMatchObject({ hands: EMPTY, bag: { power_band: 1 } });
+        await run.endRun('escape');
+        expect(await run.home()).toEqual({ roster, bag: { power_band: 1 }, storage: {} });
+    });
+
+    it('the item of a member still on the roster stays in its slot', async () => {
+        const run = await pit({ hands: { [PARTNER]: 'zinc_band' }, bag: { power_band: 1 } });
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        await run.endRun('defeat');
+        expect(await run.home()).toEqual({ roster: { ...roster, [PARTNER]: 'zinc_band' }, bag: {}, storage: { power_band: 1 } });
+    });
+
+    it('back on the roster under its own id, it and its copy each keep what they hold', async () => {
+        const run = await pit({ bag: { power_band: 1, zinc_band: 1 } });
+        const [{ id: _id, ...ally }] = (await run.save.getRoster()).filter(entry => entry.id === ALLY);
+        await releaseAlly(run);
+        run.give('power_band', ALLY);
+        await run.leaveAndResume(async () => {
+            await run.save.addToRoster(ally.species, 40, { id: ALLY, origin: 'wild' });
+            await run.save.updateRosterEntry(ALLY, { heldItem: 'iron_thorn' });
+            await run.arriveInTown();
+        });
+        expect(run.held()[ALLY]).toBe('power_band');
+        run.give('zinc_band', ALLY);
+        expect(await run.roster(ALLY)).toBe('iron_thorn');
+        await run.endRun('escape');
+        expect(await run.home()).toEqual({
+            roster: { ...roster, [ALLY]: 'iron_thorn' }, bag: { power_band: 1 }, storage: { zinc_band: 1 },
+        });
     });
 });

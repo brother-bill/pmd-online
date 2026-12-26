@@ -80,20 +80,27 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         });
     });
 
-    describe('a Pit run\'s hands in a save (`parked-hands.ts`)', () => {
-        /** Parked holding nothing, the band in the bag. */
-        const pitRun = (rosterId: string, updatedAt = '2026-12-26T00:00:00.000Z') => ({
-            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 8, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
-            updatedAt, inventory: [{ itemKey: 'zinc_band', count: 1 }],
-            pitParty: [{ rosterId, species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'], heldItem: null, handLive: true }],
-        });
+    /** Parked holding nothing, the band in the bag. */
+    const parkedEmptyHanded = (id: string, team: (hand: object) => object) => ({
+        id, dungeonId: id, runSeed: 7, floorNumber: 2, belly: 80, status: 'active', rescueJobId: null,
+        updatedAt: '2026-12-26T00:00:00.000Z', inventory: [{ itemKey: 'zinc_band', count: 1 }], ...team({ heldItem: null, handLive: true }),
+    });
+    const RUNS: readonly [string, string, (rosterId: string) => ReturnType<typeof parkedEmptyHanded>][] = [
+        ['a Pit run', 'the-pit', rosterId => parkedEmptyHanded('the-pit', hand => ({
+            mode: 'pit', pitParty: [{ rosterId, species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'], ...hand }],
+        }))],
+        ['an ordinary run', 'tiny-woods', rosterId => parkedEmptyHanded('tiny-woods', hand => ({
+            party: [{ rosterId, hp: 20, maxHp: 20, pp: [], ...hand }],
+        }))],
+    ];
+    describe.each(RUNS)('the hands of %s in a save (`parked-hands.ts`)', (_what, activity, parkedRun) => {
         const heldBy = async (id: string) => (await save.getRoster()).find(entry => entry.id === id)?.heldItem ?? null;
         const send = async () => PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
 
         it('sent up mid-floor, comes back with the roster that goes with the parked bag', async () => {
             await seedStoriedProfile();
             const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
-            await db.store['pmdRunState'].insert(pitRun(id));
+            await db.store['pmdRunState'].insert(parkedRun(id));
             // Given to hold since the park
             await save.updateRosterEntry(id, { heldItem: 'zinc_band' });
 
@@ -115,11 +122,11 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
             await save.updateRosterEntry(id, { heldItem: 'power_band' });
             const wire = await send();
-            await db.store['pmdRunState'].insert(pitRun(id));
+            await db.store['pmdRunState'].insert(parkedRun(id));
 
             await save.importBlob(wire, { keepSuspendedRuns: true });
             await save.settleParkedHands();
-            expect(await db.store['pmdRunState'].findOne('the-pit').exec()).not.toBeNull();
+            expect(await db.store['pmdRunState'].findOne(activity).exec()).not.toBeNull();
             expect(await heldBy(id)).toBe('power_band');
         });
 
@@ -128,11 +135,30 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
             await save.updateRosterEntry(id, { heldItem: 'power_band' });
 
-            await sync['adoptCloudRuns']([pitRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set());
+            await sync['adoptCloudRuns']([parkedRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set());
             await save.settleParkedHands();
-            expect(await db.store['pmdRunState'].findOne('the-pit').exec()).not.toBeNull();
+            expect(await db.store['pmdRunState'].findOne(activity).exec()).not.toBeNull();
             expect(await heldBy(id)).toBe('power_band');
         });
+    });
+
+    it('an item only a released member\'s Pit copy holds comes to another device with the run, and ends in its storage', async () => {
+        await seedStoriedProfile();
+        await db.store['pmdRunState'].insert({
+            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 8, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
+            updatedAt: '2026-12-26T00:00:00.000Z', inventory: [],
+            pitParty: [{
+                rosterId: 'released', species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'],
+                heldItem: 'zinc_band', handLive: true, handOwn: true,
+            }],
+        });
+        await save.importBlob(PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob()))));
+        await save.settleParkedHands();
+        const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())!.toJSON() as unknown as Parameters<SaveService['returnParkedItems']>[0];
+        const stored = async () => (await save.getStorage()).find(row => row.itemId === 'zinc_band')?.qty ?? 0;
+        const before = await stored();
+        await save.returnParkedItems(parked, 'storage');
+        expect(await stored()).toBe(before + 1);
     });
 
     it('round-trips positive collapse credits and monetary flags while keeping zero recovery rows and skip receipts local', async () => {

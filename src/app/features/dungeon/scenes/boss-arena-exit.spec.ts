@@ -87,6 +87,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
             claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })), getMissions: vi.fn(async () => []),
             settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
             bankToStorage: vi.fn(async () => undefined),
+            settleParkedHands: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },
         db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn(), pushSuspendedRun: vi.fn() },

@@ -1,6 +1,6 @@
 import type { CafeMealRun } from '../../../shared/lib/cafe-meal/cafe-meal';
 import type { PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
-import type { PmdPitPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
+import type { PmdPitPartyMember, PmdRunPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 
 /** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
 export interface RunResume {
@@ -9,7 +9,7 @@ export interface RunResume {
     /** One entry per bag STACK, sticky flag included (doc 30 §1.4). */
     inventory: { itemKey: string; count: number; sticky?: boolean }[];
     /** Party vitals at the quicksave (doc 09 §1 runState). */
-    party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
+    party?: PmdRunPartyMember[];
     turnCount?: number;
     /** Turns already spent on the saved FLOOR (doc 30 §1.3 floor clock). */
     turnsOnFloor?: number;

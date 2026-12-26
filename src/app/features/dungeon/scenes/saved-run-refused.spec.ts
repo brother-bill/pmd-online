@@ -21,6 +21,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-cancelled';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
@@ -137,6 +138,7 @@ async function harness() {
     const own = Object.assign(Object.create(DungeonScene.prototype) as object, {
         db, run, sosWallet, changeScene, openAcquisitionRun,
         saveService: save,
+        rosterIdentity: new RosterIdentityService(),
         dungeonTurnStore: store,
         crashReports: { reportRejection: () => (error: unknown) => { reports.push(error); } },
         player: { destroy: vi.fn() },

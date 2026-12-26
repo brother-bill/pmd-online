@@ -1,4 +1,4 @@
-import { from, Subject } from 'rxjs';
+import { firstValueFrom, from, Subject } from 'rxjs';
 import Phaser from 'phaser';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from './tutorial-skip-controls.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -13,6 +13,7 @@ import { DatabaseService, saveCollections, tutorialSkipCompletedFlag, tutorialSk
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -625,5 +626,68 @@ describe('tutorial skip pays no completion reward, actual RxDB', { timeout: 30_0
         expect(profile.money).toBe(100);
         expect(profile.rankPoints).toBe(0);
         expect(await next.save.getBag()).toEqual([]);
+    });
+});
+
+/** The register's receipt re-keys a member while its skip is still pending. */
+describe('a pending skip follows a member to its register id, actual RxDB', { timeout: 30_000 }, () => {
+    const SERVER_ID = '00000000-0000-4000-8000-000000000001';
+    type Page = Awaited<ReturnType<typeof harness>>;
+    const register = (page: Page) => page.save.adoptRegisteredId('hero', SERVER_ID, '2026-12-26T00:00:00.000Z');
+    const pendingIds = async (page: Pick<Page, 'db'>) => (await page.db.getTutorialSkipSettlement())?.members.map(member => member.id);
+    /** The next page knows no rename (`RosterIdentityService.currentId`), only what the record says. */
+    async function reloadAndRecover(page: Page, value: TutorialSkipSettlement): Promise<void> {
+        const next = await page.reload();
+        expect(TestBed.inject(RosterIdentityService).currentId('hero')).toBe('hero');
+        expect(await pendingIds(next)).toEqual([SERVER_ID, 'partner']);
+        expect(await next.core.recoverPending()).toBe(true);
+        const roster = await next.save.getRoster();
+        expect(roster.map(row => row.id).sort()).toEqual([SERVER_ID, 'partner'].sort());
+        for (const [id, member] of [[SERVER_ID, value.members[0]], ['partner', value.members[1]]] as const) {
+            expect(roster.find(row => row.id === id)).toMatchObject({ level: member.level, xp: member.xp, moves: member.moves });
+        }
+        expect((await next.save.getProfile()).money).toBe(107);
+    }
+    const team = () => manifest({ members: [...manifest().members, { id: 'partner', level: 7, xp: 343, moves: ['ember'] }] });
+
+    it('registered while the record waits, then the page reloads', async () => {
+        const h = await harness(), value = team();
+        await h.db.beginTutorialSkipSettlement(value);
+        await register(h);
+        await reloadAndRecover(h, value);
+    });
+
+    it('registered between the capture and the record, then the page reloads', async () => {
+        const h = await harness(), value = team();
+        await register(h);
+        // The session changes as the record lands: this page recovers nothing.
+        expect(await h.core.begin(value, () => true, () => { h.auth.accountVersion++; })).toBe(false);
+        await reloadAndRecover(h, value);
+    });
+
+    it('registered as the record is written: a rejected acknowledgement still knows it for its own', async () => {
+        const h = await harness(), value = team(), admitted = vi.fn();
+        const insert = h.collections.pmdRunState.insert.bind(h.collections.pmdRunState);
+        let registering: Promise<unknown> | undefined;
+        vi.spyOn(h.collections.pmdRunState, 'insert').mockImplementationOnce(async row => {
+            await insert(row);
+            const renamed = firstValueFrom(TestBed.inject(RosterIdentityService).renames);
+            registering = register(h);
+            await renamed;
+            throw new Error('acknowledgement lost');
+        });
+        expect(await h.core.begin(value, () => true, admitted)).toBe(true);
+        await registering;
+        expect(admitted).toHaveBeenCalledOnce();
+        expect((await h.save.getRoster()).find(row => row.id === SERVER_ID)).toMatchObject({ level: 6, xp: 250 });
+    });
+
+    it('registered after an attempt nobody could confirm: the same skip again is the same record', async () => {
+        const h = await harness(), value = team();
+        await h.db.beginTutorialSkipSettlement(value);
+        await register(h);
+        expect(await h.core.begin(value)).toBe(true);
+        expect((await h.save.getProfile()).money).toBe(107);
+        expect((await h.save.getRoster()).find(row => row.id === SERVER_ID)).toMatchObject({ level: 6, xp: 250 });
     });
 });

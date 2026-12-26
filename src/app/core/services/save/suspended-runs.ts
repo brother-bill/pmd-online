@@ -632,7 +632,13 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
         const maxHp = finite(member['maxHp']);
         const pp = numbersOf(member['pp']);
         if (hp === undefined || maxHp === undefined || !pp) return undefined;
-        party.push({ rosterId: member['rosterId'], hp, maxHp, pp, ...optional('guards', readBerryGuards(member['guards'])) });
+        const held = member['heldItem'];
+        party.push({
+            rosterId: member['rosterId'], hp, maxHp, pp,
+            ...optional('guards', readBerryGuards(member['guards'])),
+            // The mark without its item would empty a hand that holds one
+            ...(member['handLive'] === true && (typeof held === 'string' || held === null) ? { heldItem: held, handLive: true } : {}),
+        });
     }
     return party;
 }
@@ -651,6 +657,7 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
         const moveLinks = Array.isArray(links) && links.every(link => typeof link === 'boolean') ? (links as boolean[]) : undefined;
         const held = copy['heldItem'];
         const tutorMoves = wholeIn(copy['tutorMoves'], 1, 999);
+        const fallen = stringsOf(copy['fallenHands'])?.filter(item => item.length > 0 && item.length <= RUN_LOADOUT_LIMITS.itemIdChars);
         // Left out, a restored run would refill from storage a second time
         const restockFloor = wholeIn(copy['restockFloor'], 1, PARKED_FLOOR_MAX);
         copies.push({
@@ -662,8 +669,10 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             moves,
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
-            // Left out, what a copy with no roster member was given is lost
             ...(copy['handLive'] === true ? { handLive: true } : {}),
+            // Left out, what a copy with no roster member was given is lost
+            ...(copy['handOwn'] === true ? { handOwn: true } : {}),
+            ...(fallen?.length ? { fallenHands: fallen } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
             ...(restockFloor ? { restockFloor } : {}),
         });

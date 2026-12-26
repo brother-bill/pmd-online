@@ -1,4 +1,5 @@
 import type { PmdRunState } from '../../../../core/services/database/database.service';
+import { ownHandItems } from '../../../../core/services/save/parked-hands';
 import { parkedRunPoke } from '../../../../core/services/save/sos-wallet';
 
 /**
@@ -108,7 +109,7 @@ export async function returnParkedGoods(
     state: PmdRunState,
     port: ParkedReturnPort,
 ): Promise<{ items: number; money: number }> {
-    const items = parkedItemCount(state);
+    const items = parkedItemCount(state) + ownHandItems(state).length;
     const money = parkedRunPoke(state);
     if (items > 0) await port.returnParkedItems(state);
     if (money > 0) await port.creditParkedRunMoney(state);

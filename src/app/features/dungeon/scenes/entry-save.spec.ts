@@ -21,6 +21,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
@@ -142,6 +143,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
     let trapUses: Record<string, number> = {};
     const scene = standIn({
         db,
+        rosterIdentity: TestBed.inject(RosterIdentityService),
         saveService: save,
         dungeonTurnStore: store,
         crashReports,
