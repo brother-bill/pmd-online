@@ -173,6 +173,8 @@ async function harness(opts: { party?: boolean; beatDue?: boolean; flagSet?: boo
         session: partly({ isActive: () => opts.party === true }),
         mayFieldLocalAllies: () => opts.party !== true,
         allyCarry,
+        // The guest is no roster member, so the team he stands with is empty
+        allyRoster: new Map(),
         heldBack: new Map(),
         storyGuestHealed: new Set<string>(),
         player: { destroy: vi.fn() },
