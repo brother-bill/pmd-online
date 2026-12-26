@@ -419,6 +419,8 @@ describe('Settings Chat Show / Hide', () => {
     it('a pick of Hide persists at once, and takes the Team Talk switch with it', async () => {
         await open(true);
         expect(document.querySelector('#team-talk-toggle')).not.toBeNull();
+        // What is kept, and what a tap on a line does: the chat's own help said it until 2026-12-26.
+        expect(document.querySelector('.chat-session-notice')?.textContent).toBe('story.chat.sessionNotice');
         choices()[1].click();
         await TestBed.inject(ApplicationRef).whenStable();
         expect(settings.chatUi()).toBe('hide');

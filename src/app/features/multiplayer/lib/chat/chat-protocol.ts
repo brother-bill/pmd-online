@@ -71,12 +71,20 @@ export type ChatPayload = ChatPayloadFields & {
  */
 export type ChatChannel = 'team' | 'town' | 'friends' | 'guild';
 
-/** The visible tag on a line, and the channel switch's words (`story.chat.channel.*`). */
+/** The visible tag on a line: one word (`story.chat.channel.*`). */
 export const CHAT_CHANNEL_KEYS: Readonly<Record<ChatChannel, string>> = {
     team: 'story.chat.channel.team',
     town: 'story.chat.channel.town',
     friends: 'story.chat.channel.friends',
     guild: 'story.chat.channel.guild',
+};
+
+/** A channel's name, as the channel button and its menu say it: a chat, not a place. */
+export const CHAT_CHANNEL_NAME_KEYS: Readonly<Record<ChatChannel, string>> = {
+    team: 'story.chat.channel.nameTeam',
+    town: 'story.chat.channel.nameTown',
+    friends: 'story.chat.channel.friends',
+    guild: 'story.chat.channel.nameGuild',
 };
 
 /** A direct message's other half (doc 84 §4): who it is with, and how it went. */

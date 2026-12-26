@@ -1606,10 +1606,10 @@ describe('UI magnification — the formulas behind the retired browser probes', 
 
     describe('the chat widget, a screen-space overlay sibling', () => {
         const widget = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
-        // The help dialog is the widget's text too, in its own component (the
+        // The channel menu is the widget's text too, in its own component (the
         // 12 kB style budget), sized off the same font through its pane.
-        const help = read('src/app/features/multiplayer/ui/chat/chat-help.component.ts');
-        const styles = widget.slice(widget.indexOf('styles: [')) + help.slice(help.indexOf('styles: ['));
+        const menu = read('src/app/features/multiplayer/ui/chat/chat-channel-menu.component.ts');
+        const styles = widget.slice(widget.indexOf('styles: [')) + menu.slice(menu.indexOf('styles: ['));
         const fontSizes = declarations(styles, 'font-size');
         const HOST_FONT =
             /^max\(var\(--pmd-hud-text-floor, 12px\),\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)$/;

@@ -5883,8 +5883,7 @@
             },
             "open": "Abrir el chat",
             "openUnread": "Abrir el chat, {{unread}} sin leer",
-            "title": "Chat del equipo",
-            "help": "Ayuda del chat",
+            "title": "Chat",
             "dungeonTitle": "Registro de mazmorra y chat",
             "close": "Cerrar el chat",
             "collapse": "Contraer el chat",
@@ -5933,23 +5932,25 @@
             "emptyWorldTalk": "Aún no hay mensajes. Todos los que están aquí ven lo que dices.",
             "emptyWorldPartyTalk": "Aún no hay mensajes. Todos los que están aquí y tu grupo ven lo que dices.",
             "openWorldTalk": "Abrir el chat: todos los que están aquí ven lo que dices",
-            "startParty": "Jugar juntos…",
             "channel": {
                 "team": "Equipo",
                 "town": "Pueblo",
-                "nowTeam": "Equipo: solo tu grupo oye lo que dices.",
-                "nowTown": "Pueblo: todos los que están aquí y tu grupo oyen lo que dices.",
+                "nowTeam": "Solo tu grupo oye lo que dices.",
+                "nowTown": "Todos los que están aquí y tu grupo oyen lo que dices.",
                 "speech": "Chat de {{channel}}, {{line}}",
                 "friends": "Amigos",
                 "label": "Quién oye lo que dices",
-                "pick": "Hablar con: {{channel}}",
-                "nowTownAlone": "Pueblo: todos los que están aquí oyen lo que dices.",
-                "nowFriends": "Amigos: solo {{name}} oye lo que dices.",
-                "nowFriendsPick": "Amigos: solo oye lo que dices la persona que elijas.",
+                "pick": "Canal: {{channel}}",
+                "nowTownAlone": "Todos los que están aquí oyen lo que dices.",
+                "nowFriends": "Solo {{name}} oye lo que dices.",
+                "nowFriendsPick": "Solo oye lo que dices la persona que elijas.",
                 "guild": "Gremio",
-                "nowGuild": "Gremio: te oyen los compañeros de Gremio que están en Zosma y tienen este canal activado."
+                "nowGuild": "Te oyen los compañeros de Gremio que están en Zosma y tienen este canal activado.",
+                "nameTeam": "Chat del equipo",
+                "nameTown": "Chat del pueblo",
+                "nameGuild": "Chat del Gremio"
             },
-            "emptyTeamChannel": "Aún no hay mensajes. En Equipo, solo tu grupo ve lo que dices.",
+            "emptyTeamChannel": "Aún no hay mensajes. En el chat del equipo, solo tu grupo ve lo que dices.",
             "ui": {
                 "label": "Chat y registro de la mazmorra",
                 "show": "Mostrar",
@@ -5969,8 +5970,7 @@
                 "resizeHint": "Cambiar el tamaño del chat: arrastra hacia arriba o a la derecha para agrandarlo, o púlsalo y usa las flechas o la cruceta",
                 "moved": "Chat movido.",
                 "resized": "Tamaño del chat cambiado.",
-                "restored": "El chat ha vuelto a donde estaba.",
-                "reset": "Restablecer posición y tamaño"
+                "restored": "El chat ha vuelto a donde estaba."
             },
             "actions": {
                 "title": "Acciones para {{name}}",
@@ -6024,7 +6024,7 @@
                 "label": "Canal del Gremio",
                 "hint": "Habla con tu Gremio desde cualquier lugar de Zosma. Mientras esté activado, los compañeros que también lo tengan activado ven dónde estás, con palabras como «En la plaza» o «Explorando», y nadie más. Desactivado, no envías ni recibes nada y no ves a nadie. Nada de lo que digas aquí se guarda.",
                 "placeholder": "Escribe a tu Gremio…",
-                "empty": "Aún no hay mensajes. En Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
+                "empty": "Aún no hay mensajes. En el chat del Gremio, tus compañeros en cualquier lugar de Zosma ven lo que dices.",
                 "unheard": "No había ningún compañero de Gremio cerca para oír esto.",
                 "lost": "El canal del Gremio no está disponible ahora. Tu línea se queda aquí y no se envía."
             }
