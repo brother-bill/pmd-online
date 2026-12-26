@@ -495,9 +495,15 @@ on the nearest ghosts is needed for a full Square on a desktop.
   - **The presence projection (#1114).** The world carries a *town*
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
     species, badge, rankTier, accessories, location, x, y, z, dir, hd, mv,
-    inCutscene, fs, vf, shiny, tm, pt, helper` (`z` and `hd` since doc 73
-    phase P, §13; `helper`, the Helper badge's 0/1, since #5812). The client sends only these to the world, and
+    inCutscene, fs, fl, fc, fcs, vf, shiny, lk, sp, tm, pt, helper, gm, zoneId,
+    placeKey` (`z` and `hd` since doc 73
+    phase P, §13; `helper`, the Helper badge's 0/1, since #5812; `fl`, `fc` and
+    `fcs`, what an angler does and holds up at the pond's lake, since doc 108
+    §5). The client sends only these to the world, and
     the server drops any other key in a `state` frame.
+    A relay or a game from before `fl`, `fc` and `fcs` drops them without a
+    strike, so its strangers are not on the shared pier and nothing else
+    changes. They are the sender's claim, and nothing gives a reward for them.
     `helper` is **owner-granted, relay-stamped from the ticket** (owner
     2026-12-08): the relay never takes it from the client, and writes the
     ticket's `helper` claim (§8) over it on every `state` frame, `1` with
@@ -645,7 +651,9 @@ reward candidates, table seats and run entrants. So:
     (`features/multiplayer/lib/town-peers.ts`), which is `townPeersIn` minus us,
     minus any stranger whose name `ChatService.isMuted`. The districts, the
     square, the café sign and the Stadium all read it. The Stadium is a
-    public room, so its ghosts are the union too. The plot keeps
+    public room, so its ghosts are the union too. So does the pond's lake
+    (`PierService`, doc 108 §3), for the anglers of the Landing's room, and the
+    count on the pond's prompt there. The plot keeps
     `peersOnPlot`, and a running kitchen still draws no ghosts.
   - "A party member" means a party-room id (`isPartyPeer`), never a matching
     `pt`. A party-mate's world copy that the dedupe has not caught yet counts
@@ -1597,6 +1605,8 @@ Checked against the code on 2026-12-15, after Zosma's launch (#557). Phase 1,
   Zosma row recommends it, counts the party on its entry and offers the move
   from another world, and a player standing in town there is asked once,
   Move or Stay (both "Shipped (#6464)" notes in §7a.2).
+- #8008: the shared pier's strangers (doc 108 §10) need `fl`, `fc` and `fcs`
+  in the contract of the running relay and of the game.
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
 - #5460: the relay half of step 2, the view contract and slower updates
