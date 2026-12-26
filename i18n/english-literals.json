@@ -659,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1593,
+            "count": 1594,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -811,7 +811,7 @@
             "reason": "data-known 29: Relic Song (moves stay English, owner 2026-12-03), the nine forme abilities' names, and their formes' names, English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
-            "count": 1514,
+            "count": 2340,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {

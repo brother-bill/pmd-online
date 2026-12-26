@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eggMoveBaseSpecies, eggMovesFor, relearnableMoves } from './move-learn';
+import { eggMoveBaseSpecies, eggMovesFor, hatchEggMovesFor, relearnableMoves } from './move-learn';
 import { isMoveImplemented } from '../turn-system/move-support';
 import { EGG_MOVE_POOL, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 
@@ -80,39 +80,67 @@ describe('eggMovesFor', () => {
         expect(eggMovesFor('Charizard')).toEqual(base);
     });
 
-    it('reads Explorers of Sky’s list, not the mainline one (doc 91 §5.1)', () => {
-        // EoS Pichu can hatch with Volt Tackle; the mainline Gen 8 list has
-        // Electric Terrain instead.
-        expect(EGG_MOVE_POOL['pichu']).toContain('Volt Tackle');
-        expect(EGG_MOVE_POOL['pichu']).not.toContain('Electric Terrain');
-        // A Pikachu is asked about Pichu, and only implemented moves come out.
-        const implemented = EGG_MOVE_POOL['pichu'].filter(move => isMoveImplemented(move));
-        expect(eggMovesFor('Pikachu')).toEqual([...implemented].sort((a, b) => a.localeCompare(b)));
+    it('teaches Eevee and its evolutions Double Kick again (Discord, 2026-12-25)', () => {
+        // Explorers of Sky's list for Eevee lacks it; the main series' has it.
+        expect(EGG_MOVE_POOL['eevee'].hatch).not.toContain('Double Kick');
+        for (const species of ['Eevee', 'Vaporeon', 'Umbreon', 'Sylveon']) {
+            expect(eggMovesFor(species), species).toContain('Double Kick');
+        }
+    });
+
+    it('is Explorers of Sky’s list and the main series’ together (doc 91 §5.1)', () => {
+        const pichu = eggMovesFor('Pikachu');
+        // Present is only on EoS's Pichu list here; Electric Terrain only on the main series'.
+        expect(EGG_MOVE_POOL['pichu'].hatch).toContain('Present');
+        expect(EGG_MOVE_POOL['pichu'].taught).toContain('Electric Terrain');
+        const both = [...EGG_MOVE_POOL['pichu'].hatch, ...EGG_MOVE_POOL['pichu'].taught];
+        expect(pichu).toEqual(both.filter(move => isMoveImplemented(move)).sort((a, b) => a.localeCompare(b)));
+    });
+
+    it('names no move twice for a species on both lists', async () => {
+        // Wish and Charm are egg moves of Eevee's in both games.
+        const mainline = (await pmdGenerations.get(9).learnsets.get('Eevee'))?.learnset ?? {};
+        for (const move of ['wish', 'charm']) expect(mainline[move]?.some(source => /^\d+E$/.test(source)), move).toBe(true);
+        expect(eggMovesFor('Eevee').filter(move => move === 'Wish' || move === 'Charm')).toEqual(['Charm', 'Wish']);
+        for (const [species, { hatch, taught }] of Object.entries(EGG_MOVE_POOL)) {
+            expect(new Set([...hatch, ...taught]).size, species).toBe(hatch.length + taught.length);
+        }
+    });
+
+    it('has every egg move the dex gives a base form in any generation', async () => {
+        const gen = pmdGenerations.get(9);
+        for (const species of gen.species) {
+            if (species.prevo) continue;
+            const learnset = (await gen.learnsets.get(species.name))?.learnset ?? {};
+            const mainline = Object.entries(learnset)
+                .filter(([, sources]) => sources.some(source => /^\d+E$/.test(source)))
+                .map(([id]) => gen.moves.get(id)?.name)
+                .filter((name): name is NonNullable<typeof name> => name !== undefined && isMoveImplemented(name));
+            const mine = new Set(eggMovesFor(species.name));
+            expect(mainline.filter(name => !mine.has(name)), species.name).toEqual([]);
+        }
     });
 
     it('spells every source name the game’s way', () => {
         // The sheet writes Hi Jump Kick, Faint Attack and GrassWhistle.
-        expect(EGG_MOVE_POOL['riolu']).toContain('High Jump Kick');
-        expect(EGG_MOVE_POOL['vulpix']).toContain('Feint Attack');
-        expect(EGG_MOVE_POOL['bulbasaur']).toContain('Grass Whistle');
+        expect(EGG_MOVE_POOL['riolu'].hatch).toContain('High Jump Kick');
+        expect(EGG_MOVE_POOL['vulpix'].hatch).toContain('Feint Attack');
+        expect(EGG_MOVE_POOL['bulbasaur'].hatch).toContain('Grass Whistle');
         const known = new Set<string>([...pmdGenerations.get(9).moves].map(move => move.name));
-        for (const [species, moves] of Object.entries(EGG_MOVE_POOL)) {
-            for (const move of moves) expect(known.has(move), `${species}: ${move}`).toBe(true);
+        for (const [species, { hatch, taught }] of Object.entries(EGG_MOVE_POOL)) {
+            for (const move of [...hatch, ...taught]) expect(known.has(move), `${species}: ${move}`).toBe(true);
         }
     });
 
     it('reads the owner’s list for species newer than EoS and regional forms', () => {
-        expect(EGG_MOVE_POOL['grookey']).toContain('Fake Out');
+        expect(EGG_MOVE_POOL['grookey'].hatch).toContain('Fake Out');
         // An Alolan Ninetales is asked about Alolan Vulpix, never plain Vulpix.
         expect(eggMoveBaseSpecies('Ninetales-Alola')).toBe('Vulpix-Alola');
-        expect(EGG_MOVE_POOL['vulpixalola']).toContain('Freeze-Dry');
-        expect(EGG_MOVE_POOL['vulpix']).not.toContain('Freeze-Dry');
-        // EoS's list wins for a species EoS has: the owner's Pichu row is not read.
-        expect(EGG_MOVE_POOL['pichu']).toContain('Volt Tackle');
+        expect(eggMovesFor('Ninetales-Alola')).toContain('Freeze-Dry');
+        expect(eggMovesFor('Ninetales')).not.toContain('Freeze-Dry');
     });
 
-    it('gives a species with no egg moves in EoS none', () => {
-        // EoS's list leaves Magikarp and Ditto off: they hatch with nothing.
+    it('gives a species with no egg moves in either game none', () => {
         expect(eggMovesFor('Magikarp')).toEqual([]);
         expect(eggMovesFor('Ditto')).toEqual([]);
     });
@@ -131,5 +159,23 @@ describe('eggMovesFor', () => {
 
     it('answers an unknown species with an empty stock, not a throw', () => {
         expect(eggMovesFor('Notamon')).toEqual([]);
+    });
+});
+
+describe('hatchEggMovesFor', () => {
+    it('hatches with Explorers of Sky’s list alone, for a species it has', () => {
+        const hatch = hatchEggMovesFor('Eevee');
+        expect(hatch).toEqual(EGG_MOVE_POOL['eevee'].hatch.filter(move => isMoveImplemented(move)).sort((a, b) => a.localeCompare(b)));
+        expect(hatch).not.toContain('Double Kick');
+    });
+
+    it('is always part of what the line can be taught', () => {
+        for (const species of ['Eevee', 'Pichu', 'Grookey', 'Vulpix-Alola']) {
+            const taught = eggMovesFor(species);
+            const hatch = hatchEggMovesFor(species);
+            expect(hatch.length, species).toBeGreaterThan(0);
+            expect(hatch.filter(move => !taught.includes(move)), species).toEqual([]);
+        }
+        expect(hatchEggMovesFor('Notamon')).toEqual([]);
     });
 });

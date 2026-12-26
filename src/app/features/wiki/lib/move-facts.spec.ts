@@ -62,7 +62,7 @@ describe('the facts of a move', () => {
         expect(why('Max Flare')).toBe('No Pokémon learns it here: it is a Max Move');
         expect(why('Inferno Overdrive')).toBe('No Pokémon learns it here: it is a Z-Move');
         expect(why('Struggle')).toBe('No Pokémon learns it here: it is what a Pokémon does with no PP left');
-        expect(why('Heart Stamp')).toBe('No Pokémon learns it here');
+        expect(why('Steamroller')).toBe('No Pokémon learns it here');
     });
 });
 
