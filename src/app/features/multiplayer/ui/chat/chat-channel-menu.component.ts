@@ -88,13 +88,11 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
                 <ng-template [libGameMenuRow]="options()" let-row let-i="index">
                     <span class="row">
                         <span class="name">{{ row.label }}</span>
-                        <span class="who">{{ row.description }}</span>
-                    </span>
-                    <!-- The check repeats aria-selected for the eye. -->
-                    <span class="check">
+                        <!-- The check repeats aria-selected for the eye. -->
                         @if (i === current()) {
-                        <app-hud-icon name="check" />
+                        <app-hud-icon class="check" name="check" />
                         }
+                        <span class="who">{{ row.description }}</span>
                     </span>
                 </ng-template>
             </lib-game-menu>
@@ -135,7 +133,6 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
                 --lib-game-menu-border-width: 0;
                 --lib-game-menu-item-line-height: 1.25;
                 --lib-game-menu-item-padding: 0.35em 0.6em 0.35em 1.6em;
-                --lib-game-menu-item-content-gap: 0.6em;
                 --lib-game-menu-cursor-offset-left: 0.5em;
             }
 
@@ -143,10 +140,13 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
                 display: none;
             }
 
+            /* The check ends the name's line, so the words under it have the
+               row's whole width. */
             .row {
-                display: flex;
-                flex-direction: column;
-                gap: 0.1em;
+                flex: 1;
+                display: grid;
+                grid-template-columns: 1fr auto;
+                row-gap: 0.1em;
                 min-width: 0;
             }
 
@@ -155,14 +155,12 @@ const BELOW_FIRST: ConnectedPosition[] = [ABOVE_FIRST[1], ABOVE_FIRST[0]];
             }
 
             .who {
+                grid-column: 1 / -1;
                 color: var(--dhud-text);
                 overflow-wrap: anywhere;
             }
 
-            /* Its room is kept on every row, so the words wrap alike. */
             .check {
-                flex: none;
-                width: 1em;
                 --hud-icon-size: 1em;
             }
 
