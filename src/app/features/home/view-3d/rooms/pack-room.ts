@@ -219,7 +219,7 @@ export type RoomSpot =
     | { readonly kind: 'floor'; readonly room: number }
     | { readonly kind: 'keeper'; readonly who: Keeper };
 
-/** Who keeps the shop: Sudowoodo at the counter, and Bonsly, who helps (owner 2026-12-24). */
+/** Who is of the shop: Sudowoodo at the counter, and Bonsly, who walks about it (owner 2026-12-26). */
 export type Keeper = 'keeper' | 'helper';
 
 /** A Pokémon as a room draws it. */
@@ -274,8 +274,10 @@ export interface PackRoomStage extends SharedRoomStage {
     dropIdea(): void;
     /** Build the home again to another plan, its furniture put where `refit` says, or as `exactly` has it; false when it could not be. */
     reshape(set: PackRoomSet, refit: (pieces: readonly DecorPiece[]) => readonly DecorPiece[], exactly?: readonly DecorPiece[]): Promise<boolean>;
-    /** Say what each piece costs, on a tag over it, or take the tags off; `keepers` are the tags of who keeps the shop. */
-    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers?: Readonly<Record<Keeper, string>>): void;
+    /** Say what each piece costs, on a tag over it, or take the tags off; `keepers` are the tags of who is of the shop. */
+    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers?: Readonly<Partial<Record<Keeper, string>>>): void;
+    /** Bonsly stops and looks at the player while they talk, and walks on after. */
+    talkWith(on: boolean): void;
     /** What stands where, now. */
     pieces(): readonly DecorPiece[];
     /** The same with whatever is in hand where it is held: only a look, it puts nothing down. */

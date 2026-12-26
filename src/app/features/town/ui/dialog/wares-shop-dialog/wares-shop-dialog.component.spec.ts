@@ -1,5 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ApplicationRef, ChangeDetectionStrategy, Component } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -27,6 +29,7 @@ import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
+import { StorySayService } from '../../../../story/services/story-say.service';
 import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
 import { WARES_COUNTER_LOADER, WaresShopDialogComponent } from './wares-shop-dialog.component';
 
@@ -57,11 +60,14 @@ const loadCounter = vi.fn(async (): Promise<unknown> => CounterComponent);
 const attach = vi.fn((_stage: unknown) => () => undefined);
 
 /** What `show` answers, for a shop that is slow or does not come. */
+const say = vi.fn();
+const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
+
 type Show = () => Promise<{ kind: string }>;
 
 async function mount(allowed = true, save = homeSave(), show: Show = async () => ({ kind: 'shown' })) {
     usePacks(allowed);
-    const stage = { show: vi.fn(show), resize: vi.fn(), dispose: vi.fn(), setBrowsing: vi.fn(), setBodies: vi.fn(), showPiece: vi.fn(() => true), setPrices: vi.fn(), setFollow: vi.fn(), setTime: vi.fn(), actionOf: vi.fn(() => null), usePiece: vi.fn(), use: vi.fn(), choosePiece: vi.fn(), reshape: vi.fn(async (_set: PackRoomSet) => true), peopled: () => true };
+    const stage = { show: vi.fn(show), resize: vi.fn(), dispose: vi.fn(), setBrowsing: vi.fn(), setBodies: vi.fn(), showPiece: vi.fn(() => true), setPrices: vi.fn(), talkWith: vi.fn(), setFollow: vi.fn(), setTime: vi.fn(), actionOf: vi.fn(() => null), usePiece: vi.fn(), use: vi.fn(), choosePiece: vi.fn(), reshape: vi.fn(async (_set: PackRoomSet) => true), peopled: () => true };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
     const close = vi.fn();
@@ -84,6 +90,8 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined } },
+            { provide: StorySayService, useValue: { say } },
+            { provide: LibGamepadService, useValue: { deviceFamily: signal('xbox'), registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });
@@ -132,8 +140,8 @@ describe('the Sudowoodo Wares preview', () => {
         for (const none of ['app-room-switcher', 'app-ware-bar']) expect(root.querySelector(none)).toBeNull();
     });
 
-    it('has today\'s list with Sudowoodo and the rest with Bonsly, and closes one step at a time', async () => {
-        const { shop, root, create, stage, settle, text, talk, close } = await mount();
+    it('has today\'s list with Sudowoodo and the rest under Showrooms, and closes one step at a time', async () => {
+        const { shop, root, create, stage, settle, text, talk, close, click } = await mount();
         const tabs = () => [...root.querySelectorAll('[role="tab"]')].map(each => each.textContent!.trim());
         await talk('keeper');
         expect(text('wares-about')).toContain('All of this is for sale');
@@ -143,7 +151,7 @@ describe('the Sudowoodo Wares preview', () => {
         await settle();
         expect(root.querySelector('.split')!.classList).toContain('shut');
 
-        await talk('helper');
+        await click('[data-entry="rooms"]');
         expect(tabs()).toEqual(['Showrooms', 'Tracked']);
         expect(shownRoom(stage)).toBe(WARES_ROOMS[0]);
         // The list first, then the showroom.
@@ -183,9 +191,68 @@ describe('the Sudowoodo Wares preview', () => {
         expect(document.activeElement).toBe(outfits);
     });
 
+    it('lets Bonsly chat, and keeps the showrooms to their button', async () => {
+        say.mockReset();
+        let end: (value: object) => void = () => undefined;
+        say.mockImplementation(() => new Promise(resolve => { end = resolve; }));
+        const { root, stage, settle, talk } = await mount();
+        expect((stage.setPrices.mock.lastCall as unknown[])[1]).toEqual({ keeper: 'Sudowoodo: today\'s furniture' });
+        const heard: string[] = [];
+        for (let i = 0; i < 12; i++) {
+            await talk('helper');
+            expect(stage.talkWith).toHaveBeenLastCalledWith(true);
+            // Pressed again while the box is up: one box.
+            await talk('helper');
+            expect(say).toHaveBeenCalledTimes(i + 1);
+            const [[{ text, speaker }]] = say.mock.lastCall as [[{ text: string; speaker: object }]];
+            expect(speaker).toMatchObject({ dexNo: 438, name: 'Bonsly' });
+            expect(text).not.toBe(heard.at(-1));
+            heard.push(text);
+            end({});
+            await settle();
+            expect(stage.talkWith).toHaveBeenLastCalledWith(false);
+        }
+        const lines = ['Papa says I talk too much', 'I like to make myself look busy when we have customers', 'Papa says if I stay quiet long enough, I\'ll evolve!', 'We live here!'];
+        for (const line of heard) expect(lines).toContain(line);
+        // No list opened.
+        expect(root.querySelector('.split')!.classList).toContain('shut');
+    }, 15_000);
+
+    it('goes to the row and along it with a pad\'s shoulder buttons, while nothing is open', async () => {
+        const { root, settle, click } = await mount();
+        const at = () => document.activeElement?.getAttribute('data-entry');
+        const next = () => pad.next({ action: 'waresRowNext', type: 'down' });
+        // Something else has the focus: not this one's.
+        (document.activeElement as HTMLElement | null)?.blur();
+        next();
+        expect(at()).toBeFalsy();
+        const room = root.querySelector<HTMLElement>('#pack-room-walk, [data-testid="pack-room-walk"]')!;
+        room.focus();
+        next();
+        expect(at()).toBe('today');
+        next();
+        expect(at()).toBe('rooms');
+        pad.next({ action: 'waresRowPrev', type: 'down' });
+        expect(at()).toBe('today');
+        next();
+        await click('[data-entry="rooms"]');
+        expect(root.querySelector('.split')!.classList).not.toContain('shut');
+        // The tabs in there have them now.
+        const was = document.activeElement;
+        next();
+        expect(document.activeElement).toBe(was);
+        expect(root.querySelector('app-pmd-tab-strip')).not.toBeNull();
+        // And not once it is put away.
+        await click('[data-entry="rooms"]');
+        await settle();
+        expect(root.querySelector('app-pmd-tab-strip')).toBeNull();
+        next();
+        expect(at()).toBeTruthy();
+    });
+
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
-        const { root, stage, click, talk, text } = await mount();
-        await talk('helper');
+        const { root, stage, click, text } = await mount();
+        await click('[data-entry="rooms"]');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[0]);
         // A room alone is seen whole.
         expect(stage.setFollow).toHaveBeenLastCalledWith(false);
@@ -198,7 +265,7 @@ describe('the Sudowoodo Wares preview', () => {
         await click('[data-testid="wares-back"]');
         expect(shownRoom(stage).id).toBe(SHOP);
         // The rooms open where they were left.
-        await talk('helper');
+        await click('[data-entry="rooms"]');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[1]);
     });
 
@@ -215,7 +282,7 @@ describe('the Sudowoodo Wares preview', () => {
         await talk('keeper');
         expect(listed(root)).toEqual([SOFA.name]);
         expect(root.querySelector('[data-piece]')!.textContent).toContain(warePrice(SOFA).toLocaleString('en'));
-        await talk('helper');
+        await click('[data-entry="rooms"]');
         await click('[data-aisle="all"]');
         const couch = root.querySelector(`[data-piece="${COUCH.name}"]`)!;
         expect(couch.textContent).toMatch(/In \d+ d/);
@@ -279,8 +346,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('is left by Exit whatever is open', async () => {
-        const { click, close, talk } = await mount();
-        await talk('helper');
+        const { click, close } = await mount();
+        await click('[data-entry="rooms"]');
         await click('[data-testid="wares-exit"]');
         expect(close).toHaveBeenCalledOnce();
     });
@@ -333,9 +400,9 @@ describe('the Sudowoodo Wares preview', () => {
 
         it('offers a showroom that did not come again, in its place', async () => {
             let works = true;
-            const { root, talk, click, stage } = await mount(true, homeSave(), async () => ({ kind: works ? 'shown' : 'unreachable' }));
+            const { root, click, stage } = await mount(true, homeSave(), async () => ({ kind: works ? 'shown' : 'unreachable' }));
             works = false;
-            await talk('helper');
+            await click('[data-entry="rooms"]');
             expect(root.querySelector('.middle app-room-cover')!.textContent).toContain('Living room 1 did not load');
             works = true;
             await click('[data-testid="wares-retry"]');
@@ -461,8 +528,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('lists its pieces by department, and nothing that is only on show', async () => {
-        const { root, stage, click, talk } = await mount();
-        await talk('helper');
+        const { root, stage, click } = await mount();
+        await click('[data-entry="rooms"]');
         await click('[data-aisle="seats"]');
         expect([...root.querySelectorAll('[data-piece]')].map(each => each.getAttribute('data-piece')).sort()).toEqual([SOFA.name, COUCH.name].sort());
         await click(`[data-piece="${COUCH.name}"]`);
@@ -470,8 +537,8 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('counts what the player tracks on its tab', async () => {
-        const { root, create, settle, click, talk } = await mount();
-        await talk('helper');
+        const { root, create, settle, click } = await mount();
+        await click('[data-entry="rooms"]');
         const tab = (name: string) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!;
         const count = (name: string) => tab(name).textContent!.replace(/\D/g, '');
         expect(count('Tracked')).toBe('');
@@ -488,9 +555,9 @@ describe('the Sudowoodo Wares preview', () => {
     });
 
     it('tracks a whole room, and says how much of it is for sale today', async () => {
-        const { root, create, settle, click, talk } = await mount();
+        const { root, create, settle, click } = await mount();
         const tab = (name: string) => [...root.querySelectorAll<HTMLElement>('[role="tab"]')].find(each => each.textContent?.includes(name))!;
-        await talk('helper');
+        await click('[data-entry="rooms"]');
         await click('[data-testid="room-all"]');
         await click(`[data-room="${waresRoom(SOFA.file)!.id}"]`);
         await click('[data-testid="wares-track-room"]');

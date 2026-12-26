@@ -61,6 +61,8 @@ describe('decorating: names', () => {
         expect(readCatalog({ pieces: [{ id: 'R2_Painting_1', room: 2, hangs: true }, { id: 'R2_Table_1', room: 2 }] }).map(({ hangs }) => hangs)).toEqual([true, undefined]);
         expect(pieceName({ label: 'Coffee Bag 2' })).toBe('Coffee Bag');
         expect(readCatalog(null)).toEqual([]);
+        // Its room has no model of it: nobody could put it down.
+        expect(readCatalog({ pieces: [{ id: 'R8_Pencil_5', room: 8 }, { id: 'R8_Pencil_4', room: 8 }] }).map(({ name }) => name)).toEqual(['R8_Pencil_4']);
     });
 });
 

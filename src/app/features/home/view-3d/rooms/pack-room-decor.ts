@@ -206,7 +206,7 @@ export function readCatalog(value: unknown): CatalogPiece[] {
     const pieces = (value as { pieces?: unknown } | null)?.pieces;
     if (!Array.isArray(pieces)) return [];
     return (pieces as readonly { id?: unknown; room?: unknown; kind?: unknown; size?: unknown; like?: unknown; hangs?: unknown }[]).flatMap(({ id, room, kind, size, like, hangs }) =>
-        typeof id === 'string' && typeof room === 'number' && !isShell(id) ? [{
+        typeof id === 'string' && typeof room === 'number' && !isShell(id) && !NO_MODEL.has(id) ? [{
             name: id, file: room, label: `${pieceLabel(id)} ${/_(\d+)$/.exec(id)?.[1] ?? ''}`.trim(),
             kind: typeof kind === 'string' ? pieceKind(kind) : pieceKind(id),
             // The list has the height second.
@@ -217,6 +217,27 @@ export function readCatalog(value: unknown): CatalogPiece[] {
         }] : [],
     ).sort((a, b) => BY_NUMBER.compare(a.label, b.label) || BY_LETTER.compare(a.name, b.name));
 }
+
+/**
+ * What the pack's list calls a few models its room files name so differently
+ * that `namesFor` does not find them, by the file's name: they could be bought
+ * and never put down. The cassettes are one number on in the file, so the
+ * green one that was bought came out red.
+ */
+export const LISTED_AS: ReadonlyMap<string, string> = new Map([
+    ['R8_Floppy_Disk_Pin__', 'R8_Floppy_Disk_Pin_1'],
+    ['R9_Mug_3', 'R9_Mug_2'],
+    ['R10l_Wall_Lamp_1', 'R10_Wall_Lamp_1'],
+    ['R11_Taco_1_Half_1', 'R11_Taco_Half_1'],
+    ['R11_Taco_1_Half_2', 'R11_Taco_Half_2'],
+    ['R13_Curtains_1', 'R13_Curtain'],
+    ['R20_Wall_Decoration_Cassette_2', 'R20_Wall_Decoration_Cassette_1'],
+    ['R20_Wall_Decoration_Cassette_3', 'R20_Wall_Decoration_Cassette_2'],
+    ['R20_Wall_Decoration_Cassette_4', 'R20_Wall_Decoration_Cassette_3'],
+    ['R20_Wall_Decoration_Cassette_5', 'R20_Wall_Decoration_Cassette_4'],
+]);
+/** Listed with a picture, and its room has no such model: nothing to put down, so nothing to sell. */
+const NO_MODEL: ReadonlySet<string> = new Set(['R8_Pencil_5']);
 
 /** The pack's list names some pieces a little otherwise than its rooms: `R13_Chair` is `R13_Chair_1` there. */
 export function namesFor(name: string): string[] {

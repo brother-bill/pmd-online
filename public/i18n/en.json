@@ -23738,8 +23738,13 @@
             "crafted": "Must be crafted",
             "back": "Back to the shop",
             "desk": {
-                "keeper": "Sudowoodo: today's furniture",
-                "helper": "Bonsly: showrooms"
+                "keeper": "Sudowoodo: today's furniture"
+            },
+            "bonsly": {
+                "talk": "Papa says I talk too much",
+                "busy": "I like to make myself look busy when we have customers",
+                "quiet": "Papa says if I stay quiet long enough, I'll evolve!",
+                "home": "We live here!"
             },
             "row": "The shop",
             "exit": "Exit",

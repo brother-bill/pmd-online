@@ -3,8 +3,10 @@ import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, Injector, type Type, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
+    LibGameGlyphComponent,
     LibGameScrollStripComponent,
     LibGameSearchComponent,
+    LibGamepadService,
     LibInfoTipComponent,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
@@ -18,6 +20,9 @@ import { map } from 'rxjs';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import type { BesideShelf, ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { provideInputGlyphDevice } from '../../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -27,6 +32,7 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/compone
 import { HudIconComponent, type HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { NO_LOOKS, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
 import { changeRoom, homePart, paint } from '../../../../home/view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_LOCAL_GAME, planOf, type Keeper, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
@@ -37,6 +43,7 @@ import { packsOn } from '../../../../../shared/config/pack-assets';
 import { PackHomeService } from '../../../../home/services/pack-home.service';
 import { WaresTodayService } from '../../../../home/services/wares-today.service';
 import { PACK_HOME_MOST, lookWare } from '../../../../home/view-3d/rooms/pack-home';
+import { StorySayService } from '../../../../story/services/story-say.service';
 import { LeftOffService } from '../../../../home/services/left-off.service';
 import { RoomSyncService } from '../../../../home/services/room-sync.service';
 import { WaresStockService } from '../../../services/wares-stock.service';
@@ -54,18 +61,21 @@ import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, RoomViewComponent, roomLab
 import { WareAislesComponent } from '../../../../home/ui/rooms/ware-aisles/ware-aisles.component';
 import { WareBarComponent, type ChosenWare } from '../../../../home/ui/rooms/ware-bar/ware-bar.component';
 import { WaresPlainListComponent, type PlainWare } from './wares-plain-list.component';
+import { BONSLY, nextBonslyLine, type BonslyLine } from './bonsly-lines';
+
+/** The pad's shoulder buttons, for the row along the top. */
+const ROW_PAD = { prev: 'waresRowPrev', next: 'waresRowNext' } as const;
 
 /** This dialog's own words. */
 type Text =
-    | 'title' | 'back' | 'desk.keeper' | 'desk.helper' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'row' | 'exit' | 'shut' | 'retry' | 'broken' | 'counterComing' | 'counterFailed' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
+    | 'title' | 'back' | 'desk.keeper' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'row' | 'exit' | 'shut' | 'retry' | 'broken' | 'counterComing' | 'counterFailed' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
     | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked' | 'shelf.emotes' | 'shelf.outfits' | 'shelf.ground' | 'shelf.more';
 const SHELF_TEXTS: Readonly<Record<Shelf, Text>> = { today: 'shelf.today', rooms: 'shelf.rooms', tracked: 'shelf.tracked' };
-const DESK_TEXTS: Readonly<Record<Keeper, Text>> = { keeper: 'desk.keeper', helper: 'desk.helper' };
 
-type Shelf = 'today' | HelperShelf;
-/** What Bonsly has; today's shop is Sudowoodo's own. */
-const HELPER_SHELVES = ['rooms', 'tracked'] as const;
-type HelperShelf = (typeof HELPER_SHELVES)[number];
+type Shelf = 'today' | RoomShelf;
+/** What Showrooms has; today's shop is Sudowoodo's own. */
+const ROOM_SHELVES = ['rooms', 'tracked'] as const;
+type RoomShelf = (typeof ROOM_SHELVES)[number];
 
 /** The counter's own dialog, fetched when its first list is opened. */
 export const WARES_COUNTER_LOADER = new InjectionToken<() => Promise<Type<unknown>>>('WARES_COUNTER_LOADER', {
@@ -123,7 +133,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
  * into it: the dialog under it only has the keys. A piece pressed is taken
  * up to be turned, with a small card that says what it is and sells it. All
  * else is one press away in the row along the top, and opens beside the
- * room; Sudowoodo has today's list too, and Bonsly the showrooms. Escape,
+ * room; Sudowoodo has today's list too, and Bonsly walks about. Escape,
  * and a click past the walls, go one step back and then out.
  *
  * A shop that is long in coming, or cannot be shown, is a plain list to buy
@@ -136,9 +146,11 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
     selector: 'app-wares-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [provideInputGlyphDevice()],
     imports: [
         HudIconComponent,
         LibGameButtonDirective,
+        LibGameGlyphComponent,
         LibGameScrollStripComponent,
         LibGameSearchComponent,
         LibInfoTipComponent,
@@ -173,6 +185,9 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                 <div class="shop" [attr.inert]="entered() ? null : ''">
                     <div class="row" libRovingToolbar [attr.aria-label]="t('row')" data-testid="wares-row">
                         <lib-game-scroll-strip class="strip" [prevLabel]="text('packRooms.decor.actsBack')" [nextLabel]="text('packRooms.decor.actsOn')">
+                            @if (rowButtons(); as buttons) {
+                                <lib-game-glyph class="act" data-testid="wares-row-pad" decorative [keys]="[]" [buttons]="buttons" />
+                            }
                             @for (entry of entries; track entry.key) {
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key, $event)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
                             }
@@ -219,7 +234,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                     }
                                 }
                             } @else {
-                            @if (shelf() !== 'today') {
+                            <!-- Put away, its tabs would still take the pad's shoulder buttons. -->
+                            @if (panel() && shelf() !== 'today') {
                             <div class="both">
                                 <app-pmd-tab-strip [tabs]="tabs()" [selected]="shelf()" [ariaLabel]="t('shelf.rooms')" (selectedChange)="open($event)" />
                                 @if (shelf() === 'rooms') {
@@ -353,6 +369,7 @@ export class WaresShopDialogComponent {
     private readonly leaving = inject(DestroyRef);
 
     private readonly injector = inject(Injector);
+    private readonly says = inject(StorySayService);
     protected readonly phone = inject(PmdPointerMediaService).phone;
 
     private readonly homes = inject(PackHomeService);
@@ -364,12 +381,18 @@ export class WaresShopDialogComponent {
     protected readonly kept = UNTOUCHED;
     protected readonly turns = TURNS;
     private readonly till = inject(WaresStockService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly inputDevice = inject(InputDeviceService);
+    /** What brings a pad to the row, shown at its start: from the room nothing else does. */
+    protected readonly rowButtons = computed(() => (this.inputDevice.device() === 'gamepad' && !this.panel() ? this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT) : null));
     protected readonly today = inject(WaresTodayService);
     protected readonly tracked = inject(WaresTrackedService);
     protected readonly tabs = computed<readonly PmdTab<Shelf>[]>(() => {
         const marked = this.wanted();
         const badges: Partial<Record<Shelf, number>> = { tracked: marked.length || undefined };
-        return HELPER_SHELVES.map(key => ({ key, label: this.t(SHELF_TEXTS[key]), badge: badges[key] }));
+        return ROOM_SHELVES.map(key => ({ key, label: this.t(SHELF_TEXTS[key]), badge: badges[key] }));
     });
     /** The rooms to look round one by one. */
     protected readonly rooms = WARES_ROOMS;
@@ -563,6 +586,30 @@ export class WaresShopDialogComponent {
         const patience = setTimeout(() => !this.entered() && void this.listInstead(), BALANCE.waresRoomPatienceMs);
         inject(DestroyRef).onDestroy(() => clearTimeout(patience));
         this.countDown();
+        this.takeShoulders();
+    }
+
+    /**
+     * A pad's stick and arrows walk while the room has the focus, so its
+     * shoulder buttons go to the row, and along it. With something open beside
+     * the room they are for the tabs in there.
+     */
+    private takeShoulders(): void {
+        const ways = [[ROW_PAD.prev, INPUT_ACTIONS.DIALOG_TAB_PREV], [ROW_PAD.next, INPUT_ACTIONS.DIALOG_TAB_NEXT]] as const;
+        for (const [name, action] of ways) this.gamepad.registerAction(name, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+        const heard = this.gamepad.buttonEvents().subscribe(({ action, type }) => {
+            if (type !== 'down' || this.panel() || (action !== ROW_PAD.prev && action !== ROW_PAD.next)) return;
+            const on = document.activeElement;
+            const entries = [...this.host.querySelectorAll<HTMLElement>('[data-entry]')];
+            const at = entries.findIndex(entry => entry === on);
+            if (at < 0 && !this.host.querySelector('app-room-view')?.contains(on)) return;
+            const next = action === ROW_PAD.next ? at + 1 : at < 0 ? entries.length - 1 : at - 1;
+            entries[(next + entries.length) % entries.length]?.focus();
+        });
+        inject(DestroyRef).onDestroy(() => {
+            heard.unsubscribe();
+            for (const [name] of ways) this.gamepad.unregisterAction(name);
+        });
     }
 
     private readCatalog(): void {
@@ -692,8 +739,8 @@ export class WaresShopDialogComponent {
         this.view()?.stage?.setPrices(this.tagOf, this.tags());
     }
 
-    private tags(): Readonly<Record<Keeper, string>> {
-        return { keeper: this.t(DESK_TEXTS.keeper), helper: this.t(DESK_TEXTS.helper) };
+    private tags(): Readonly<Partial<Record<Keeper, string>>> {
+        return { keeper: this.t('desk.keeper') };
     }
 
     private readonly tagOf = (file: number, name: string): string | null => {
@@ -721,10 +768,32 @@ export class WaresShopDialogComponent {
 
     private readonly split = viewChild(PanelSplitComponent);
 
-    /** Sudowoodo or Bonsly is talked to: their list opens beside the shop, and has the keys. */
+    /** Sudowoodo is talked to: today's list opens beside the shop, and has the keys. Bonsly only chats. */
     protected talk(who: Keeper): void {
-        this.open(who === 'keeper' ? 'today' : this.leftOff.get<HelperShelf>('shelf', 'rooms'));
+        if (who === 'helper') {
+            void this.chat();
+            return;
+        }
+        this.open('today');
         this.intoPanel();
+    }
+
+    private chatting = false;
+    /** One of Bonsly's lines, in the game's own story box; the keys go back to the room after it. */
+    private async chat(): Promise<void> {
+        if (this.chatting) return;
+        this.chatting = true;
+        const stage = this.view()?.stage;
+        stage?.talkWith(true);
+        const line = nextBonslyLine(this.leftOff.get<BonslyLine | null>('bonsly', null));
+        this.leftOff.set('bonsly', line);
+        try {
+            await this.says.say([{ text: this.text(line), speaker: { dexNo: BONSLY.dexNo, name: BONSLY.species, emotion: 'Happy' } }]);
+        } finally {
+            this.chatting = false;
+            stage?.talkWith(false);
+            if (!this.left) afterNextRender(() => this.view()?.focusKeys(), { injector: this.injector });
+        }
     }
 
     /** The focus goes to the top of what opened beside the room. */
@@ -741,7 +810,7 @@ export class WaresShopDialogComponent {
         // By keys or a pad: on into the list. From the row, Down is the room, where the arrows walk.
         if (event instanceof MouseEvent && event.detail === 0) this.intoPanel();
         if (entry === 'today') this.open('today');
-        else if (entry === 'rooms') this.open(this.leftOff.get<HelperShelf>('shelf', 'rooms'));
+        else if (entry === 'rooms') this.open(this.leftOff.get<RoomShelf>('shelf', 'rooms'));
         else {
             this.view()?.stage?.choosePiece(null);
             this.panel.set(entry);
