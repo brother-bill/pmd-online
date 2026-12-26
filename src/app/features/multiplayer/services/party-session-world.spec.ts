@@ -281,6 +281,24 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['w-eve']);
         });
 
+        it('lists everybody else in our room by the relay’s record, a party-mate included', async () => {
+            const h = harness();
+            expect(h.session.worldPeersHere()).toEqual([]);
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            expect(h.session.worldPeersHere().map(p => [p.peerId, p.name])).toEqual([
+                ['w-bob', 'Brave Charizard #4821'],
+                ['w-eve', 'Calm Oddish #0007'],
+            ]);
+            h.session.leaveWorld();
+            expect(h.session.worldPeersHere()).toEqual([]);
+        });
+
         it('tells the party our world id at once, and takes it back on leaving the world', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');

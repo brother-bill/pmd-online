@@ -5,8 +5,8 @@ the owner's (2026-12-25): "it would be nice if you get some kind of reward for
 doing a guild activity/night together, only those who took part can get the
 reward. not sure what kind of reward. maybe poke? 10,000 poke? but we'd need a
 way to detect that they achieved it which will require server changes".
-Everything else here is an automated job's proposal. Design only: nothing is
-built. The code was read at pmd-online `fac82580c`, pmd-shared `4eb1d5c` and
+Everything else here is an automated job's proposal. What is built so far is
+in §10. The code was read at pmd-online `fac82580c`, pmd-shared `4eb1d5c` and
 api-time `7d47725c`. Guild night itself is
 [doc 102 §4, idea 7](102-guild-fun.md#7-guild-night)._
 
@@ -327,6 +327,16 @@ Sizes as in doc 102: **S** is one small ticket, **M** two or three.
 | 5 | The game reports a café shift, fishing, a Colosseum run and a home visit | pmd-online | M | 4 |
 | 6 | The card's lines, collecting in the square, and the words in three languages | pmd-online | M | 1 |
 | 7 | Deploy 2 and 3, then 4 to 6, then turn the flag on. Doc 102 and the contract's "gives nothing but company" are brought up to date | all | S | 6 |
+
+**Step 4 is built** (2026-12-26). An activity calls `GUILD_NIGHT_REPORT.did`;
+`GuildNightReportService` adds it up and sends it, and
+`GuildNightMeetingsService` asks for the passes. The dungeon reports a raid;
+the other four activities have still to call it (step 5).
+
+- A report that got no answer is kept on the device and sent again while the
+  night counts. A refused one is not.
+- A raid is reported each time its boss is reached, because the server looks at
+  who was on that run. Any other activity is reported once a night.
 
 What the tests have to show: a pair is paid once however the reports arrive; a
 player is paid once a week across two Guilds and a moved night; "I'll come" with

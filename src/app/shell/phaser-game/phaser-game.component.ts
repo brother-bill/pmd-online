@@ -6,6 +6,7 @@ import { PartyStoryListener } from '../../features/player-stories/services/party
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
 import { GuildMessagesService } from '../../features/multiplayer/services/guild-messages.service';
+import { GuildNightMeetingsService } from '../../features/town/services/guild-roll/guild-night-meetings.service';
 import { GuildNightService } from '../../features/town/services/guild-roll/guild-night.service';
 import { OpenRoomConsentService } from '../../features/multiplayer/services/open-room-consent.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
@@ -369,6 +370,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // And guild night (doc 102 §4, idea 7): it can start wherever a member
         // who said they would come is playing. Inert with no night read.
         inject(GuildNightService).start();
+        // And whom the player meets on it (doc 107 §3). Inert with no Guild,
+        // or on a server with the reward off.
+        inject(GuildNightMeetingsService).start();
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();

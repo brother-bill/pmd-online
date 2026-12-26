@@ -3461,6 +3461,15 @@ export class PartySessionService {
             .map(peer => peer.peerId);
     }
 
+    /**
+     * Everybody else in our room of the world, by world id: the relay's own
+     * record of each, a party-mate's included. Empty outside a world.
+     */
+    worldPeersHere(): PeerPresence[] {
+        const self = this._worldSelfId();
+        return [...this._worldPeers().values()].filter(peer => peer.peerId !== self);
+    }
+
     /** A world peer's leader species, from their world presence; null when they have none here. */
     worldPeerSpecies(worldPeerId: string): string | null {
         const species = this._worldPeers().get(worldPeerId)?.species;

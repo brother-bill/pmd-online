@@ -9027,10 +9027,17 @@ export const BALANCE = {
      *  - `checkMs`: the longest between two looks at whether it has started,
      *    or at whether another notice has gone, while a line is due. Also how
      *    often the open card looks at the clock.
+     *  - `meetMs`: how often the room in Zosma is looked over for guildmates
+     *    not met yet (doc 107 §3, `GuildNightMeetingsService`). Whoever is
+     *    there by then goes in one report.
+     *  - `retryMs`: a report that got no answer, or a pass that did not come,
+     *    is tried again this much later at the soonest.
      */
     guildNight: {
         rereadMs: 10 * 60_000,
         checkMs: 15_000,
+        meetMs: 10_000,
+        retryMs: 60_000,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
