@@ -466,7 +466,7 @@ import { shinyRosterId, type BossMet, type RunMet, type ShinyMet } from '../../.
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
-import { withPitOrder } from '../../../shared/lib/pit-order/pit-order';
+import { pitOrderToPark, withPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
@@ -15181,7 +15181,9 @@ export class DungeonScene extends BaseScene {
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
             status: 'active',
             rescueJobId: null,
-            ...(isPit ? { mode: 'pit' as const, ...this.pitPartyToSave(entry !== undefined) } : {}),
+            ...(isPit
+                ? { mode: 'pit' as const, pitOrder: pitOrderToPark(this.run.pitOrder?.() ?? {}), ...this.pitPartyToSave(entry !== undefined) }
+                : {}),
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
@@ -15318,9 +15320,9 @@ export class DungeonScene extends BaseScene {
      * A snapshot of no bodies there would have saved an empty party, and the
      * next resume would have rebuilt everyone at level 5 again.
      *
-     * The leader's row names the order the run's dungeons come in (doc 106
-     * §5.3). A run's first floor has no row to name it on, and no floor of it
-     * stands yet either (`parkedPitOrder`).
+     * The leader's row names the order the run's dungeons come in too (doc 106
+     * §5.3), for a game that does not read the parked row's own
+     * (`PmdRunState.pitOrder`), which the entry save has from the start.
      */
     private pitPartyToSave(entrySave: boolean): { pitParty?: PmdPitPartyMember[] } {
         const order = this.run.pitOrder?.() ?? {};

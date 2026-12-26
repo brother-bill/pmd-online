@@ -94,6 +94,18 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('shortcuts');
     });
 
+    it('records the order a Pit run set out in at v27, required of no row (doc 106 §5.3)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(27);
+        const { pitOrder } = pmdRunStateSchema.properties;
+        expect(pitOrder.properties).toEqual({
+            pitDay: { type: 'string', minLength: 10, maxLength: 10 },
+            pitRule: { type: 'integer', minimum: 0, maximum: 1000 },
+        });
+        expect(pitOrder.required).toEqual(['pitRule']);
+        expect(pitOrder.additionalProperties).toBe(false);
+        expect(pmdRunStateSchema.required).not.toContain('pitOrder');
+    });
+
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(19);
         const guest = pmdRunStateSchema.properties.storyGuest;

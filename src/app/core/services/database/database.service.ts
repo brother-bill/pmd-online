@@ -54,6 +54,7 @@ import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import type { ParkedPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
@@ -510,7 +511,8 @@ export interface PmdPitPartyMember {
     /**
      * The order this run's dungeons come in (doc 106 §5.3, `pitRunOrderOf`):
      * the game day it began on and its rule, on the leader's row. Absent =
-     * the main quest's order, which every run parked before them is on.
+     * the main quest's order, which every run parked before them is on. The
+     * row's own `pitOrder` goes first; this is what older games read.
      */
     pitDay?: string;
     pitRule?: number;
@@ -719,6 +721,13 @@ export interface PmdRunState {
      * Absent = it took none.
      */
     shortcuts?: PmdRunShortcuts;
+    /**
+     * The order a Pit run's dungeons come in (v27, doc 106 §5.3): the game
+     * day it set out on and its rule, from its first save on, which comes
+     * before it has a team to say it on. The main quest's is named by its
+     * rule. Absent = a row parked before v27 (`parkedPitOrder`), or no Pit run.
+     */
+    pitOrder?: ParkedPitOrder;
     /**
      * Beaten shinies whose question to join has no answer yet (v24): a
      * resume asks again, and the answer takes the question off
@@ -1132,6 +1141,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // absent means the run has none)
             // v26 added optional shortcuts (floors a run's shortcuts skipped,
             // doc 105: absent means it took none, which no older run did)
+            // v27 added optional pitOrder (the order a Pit run set out in, doc
+            // 106 §5.3: absent means parked before it, whose order its leader's
+            // row says, `parkedPitOrder`)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1159,6 +1171,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 24: (d: unknown) => d,
                 25: (d: unknown) => d,
                 26: (d: unknown) => d,
+                27: (d: unknown) => d,
             },
         },
     };
