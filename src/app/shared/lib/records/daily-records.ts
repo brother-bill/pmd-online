@@ -1,3 +1,4 @@
+import type { DailyBoardRecord } from './daily-board';
 import type { ReceivedGoodsRecord } from './received-goods';
 import type { PmdSeededRecord } from './seeded-records';
 
@@ -76,6 +77,8 @@ export interface PmdDailyRecord {
      * list. Read through `receivedGoodsOf` (`received-goods.ts`).
      */
     received?: ReceivedGoodsRecord;
+    /** The daily jobs on this team's board today (doc 05 §2). Read through `postedJobIds` (`daily-board.ts`). */
+    board?: DailyBoardRecord;
 }
 
 /** A fresh record — every field absent, which reads as "never played". */

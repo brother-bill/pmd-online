@@ -1,12 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { gameWeekKey, type PlayerCard } from '@singularity/pmd-contracts';
+import { gameWeekKey, type PlayerCard, type GuildHome } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { guildWeekNumber, homeOfTheWeek } from '../../lib/guild-corner/guild-homes';
 import { GuildmateHomeService } from '../player-card/guildmate-home.service';
-import type { GuildHome } from '../../lib/guild-corner/guild-homes.route';
 import { GuildRollService } from './guild-roll.service';
 import { hiddenGuildmates } from './hidden-guildmates';
 

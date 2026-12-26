@@ -167,6 +167,9 @@ minutes short of a day, is fine.
 - **Only with the Egg in the bag.** An Egg in the Eggs tab keeps its count
   but gains no steps; the day half runs wherever it is. The town, homes and
   camps count nothing.
+- **A seeded run leaves the bag in town**, so the Daily Descent's attempt and
+  the rewarded Weekly Trial attempt count for the Egg in the town bag. A
+  practice Weekly Trial counts nothing (doc 87 §10.2, §10.11).
 - **Your own steps.** In a party each player's Egg counts that player's own
   leader. The count lives on the player's own client and is written to
   the Egg's record when the floor changes and when the run ends, like the
@@ -231,7 +234,9 @@ way to get a new Egg afterwards.
   daily notices, each an Egg at `EGG_BOARD_CHANCE` (5%), at any rating.
   Over the 365 boards from 2026-12-15, 189 notices on 151 days carry an
   Egg, and no stretch goes longer than 8 days without one. 19 of them are
-  1★, in the first dungeons. No other source is needed.
+  1★, in the first dungeons. No other source is needed. From 2027-01-04 the
+  board is up to 8 jobs in dungeons the team has reached (doc 05 §2), at the
+  same 5% each.
 - **A trap that scatters the bag** (the Trip trap) is the same rule: an
   Egg on the floor is an item on the floor. Picked up again, it is carried
   and walked. Left there, it is lost when the run ends, and the record

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { IQ_SKILLS_OFF_LIMIT, PmdSaveBlobSchema, SAVE_LIMITS, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
@@ -9,7 +9,7 @@ import { startPmdAuth } from '../auth/pmd-auth.providers';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
-import { readRosterRows } from './roster-rows/roster-rows-record';
+import { readRosterRows, rosterRowsKey } from './roster-rows/roster-rows-record';
 import { ROSTER_ROWS_SYNC } from './roster-rows/roster-rows-sync';
 import { RosterRowsService } from './roster-rows/roster-rows.service';
 import { FakeRosterServer, closeRosterSaves, fastRosterRows, openRosterSave } from './roster-rows/roster-rows.testing';
@@ -203,6 +203,73 @@ describe('SyncService: the roster as rows', () => {
         expect(await sync.pushSnapshot()).toBe(true);
         expect(api.entry(id)).toBeTruthy();
         expect(puts.at(-1)!.rosterRows).toBe('push');
+    });
+
+    // ─── move links and switched-off IQ skills, from a build that left them off the wire ───
+
+    const known = { moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] };
+
+    /** The Pikachu here, linked and with a skill off. */
+    async function arranged(): Promise<string> {
+        const { id } = (await save().getRoster())[0]!;
+        await save().updateRosterEntry(id, { moves: ['Growl', 'Thunder Shock', 'Quick Attack'], moveLinks: known.moveLinks });
+        await save().setIqSkillOn(id, 'Item Catcher', false);
+        return id;
+    }
+
+    /** The cloud as an older build left it: nothing says what is linked or off. */
+    function cloudFromBefore(): void {
+        const older = ({ moveLinks: _links, iqSkillsOff: _off, ...entry }: PmdSaveBlob['roster'][number]) => entry;
+        cloud = { ...cloud!, roster: cloud!.roster.map(older) };
+        for (const [id, row] of api.rows) if (row.entry) api.rows.set(id, { ...row, entry: older(row.entry) });
+    }
+
+    it('sends them with the first PUT after the update, whole, so the rows get them too', async () => {
+        const id = await arranged();
+        const sync = await boot();
+        await started();
+        TestBed.inject(RosterRowsService).pause();
+        cloudFromBefore();
+        const { wire: _wire, ...record } = readRosterRows()!;
+        localStorage.setItem(rosterRowsKey(), JSON.stringify(record));
+
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(puts.at(-1)).not.toHaveProperty('rosterRows');
+        expect(api.entry(id)).toMatchObject(known);
+        await started();
+        expect((await save().getRoster())[0]).toMatchObject(known);
+    });
+
+    it('asks nothing of a player whose cloud save only lacks them, and sends them', async () => {
+        const id = await arranged();
+        cloud = await TestBed.inject(SyncService).buildSaveBlob();
+        api.storeWhole(cloud.roster);
+        cloudFromBefore();
+        const sync = await boot();
+        expect(sync.conflict()).toBeNull();
+        expect(puts).toHaveLength(1);
+        expect(api.entry(id)).toMatchObject(known);
+        expect((await save().getRoster())[0]).toMatchObject(known);
+    });
+
+    it('sends them after a restore of a save that lacks them', async () => {
+        const id = await arranged();
+        const sync = await boot();
+        await started();
+        cloudFromBefore();
+        cloud = { ...cloud!, savedAt: '2027-01-01T00:00:00.000Z', roster: cloud!.roster.map(entry => ({ ...entry, level: 9 })) };
+        api.storeWhole(cloud.roster);
+        await sync.restoreFromServer(cloud);
+        expect((await save().getRoster())[0]).toMatchObject({ level: 9, ...known });
+        await vi.waitFor(() => expect(api.entry(id)).toMatchObject({ level: 9, ...known }));
+    });
+
+    it('imports a list of switched-off IQ skills longer than this save keeps, down to the skills it knows', async () => {
+        const blob = await TestBed.inject(SyncService).buildSaveBlob();
+        const iqSkillsOff = Array.from({ length: IQ_SKILLS_OFF_LIMIT - 1 }, (_, i) => `Skill ${i} `.padEnd(SAVE_LIMITS.nameMax, 'x'));
+        const incoming = PmdSaveBlobSchema.parse({ ...blob, roster: [{ ...blob.roster[0]!, iqSkillsOff: [...iqSkillsOff, 'Item Catcher'] }] });
+        await save().importBlob(incoming);
+        expect((await save().getRoster())[0]).toMatchObject({ iqSkillsOff: ['Item Catcher'] });
     });
 
     // ─── the pull (doc 96 §13) ───

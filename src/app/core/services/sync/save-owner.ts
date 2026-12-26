@@ -169,6 +169,11 @@ export function readPendingRestore(slot: SaveSlotId = activeSaveSlot()): Pending
     return { userId: record.restoringFor === GUEST_RESTORE ? null : record.restoringFor, from: record.userId };
 }
 
+/** The account the save on this device is known to belong to; null for a guest's, or while a restore is unfinished. */
+export function settledSaveOwner(): number | null {
+    return readPendingRestore() ? null : readSaveOwner();
+}
+
 /**
  * Mark a restore for `userId` as begun, BEFORE its import, keeping `from` as
  * the recorded owner beside it. True only when the marker reads back: the
