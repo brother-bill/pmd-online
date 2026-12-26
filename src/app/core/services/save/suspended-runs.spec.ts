@@ -299,6 +299,24 @@ describe('a suspended run on the wire', () => {
             }
         });
 
+        it('the order a Pit run set out in rides both copies, also when the floor\'s own parts and the team are dropped (doc 106 §5.3)', () => {
+            const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+            const row: PmdRunState = { ...SKY_TOWER, id: 'the-pit', dungeonId: 'the-pit', mode: 'pit', pitOrder };
+            expect(parkedRunOf(record(row))?.pitOrder).toEqual(pitOrder);
+            expect(carriedRunOf(row)).toEqual(row);
+            // The main quest's order is a word of its own; a row from before the field says none
+            expect(carriedRunOf({ ...row, pitOrder: { pitRule: 0 } })?.pitOrder).toEqual({ pitRule: 0 });
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('pitOrder');
+            const copy = { rosterId: 'r1', species: 'Riolu', dexNo: 447, level: 5, xp: 0, moves: Array.from({ length: 4000 }, () => 'Quick Attack') };
+            const bare = suspendedRunState({ ...row, pitParty: [copy] })!.detail as Record<string, unknown>;
+            expect(bare).not.toHaveProperty('pitParty');
+            expect(bare['pitOrder']).toEqual(pitOrder);
+            for (const bad of [null, 1, {}, { pitRule: 1 }, { pitDay: '2027-01-04' }, { pitDay: 'today', pitRule: 1 }, { ...pitOrder, pitRule: 1.5 }]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, pitOrder: bad } }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
+                expect(carriedRunOf({ ...row, pitOrder: bad }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
+            }
+        });
+
         it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
             const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 9, draw: 4, x: 5, y: 6 }];
             const row: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [4], recruitAsks };

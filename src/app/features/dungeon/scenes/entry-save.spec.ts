@@ -7,6 +7,7 @@ vi.mock('phaser', async () =>
 );
 
 import { signal } from '@angular/core';
+import type { PitRunOrder } from '@singularity/pmd-contracts';
 import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
@@ -74,7 +75,7 @@ function standIn(own: Record<string, unknown>): DungeonScene {
 const method = (name: string) =>
     (DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)[name];
 
-async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) {
+async function harness(opts: { pit?: boolean; pitOrder?: PitRunOrder; resume?: RunResume | null } = {}) {
     opened = await createRxDatabase({
         name: `entry_save_${randomToken(10)}`,
         storage: validatedSaveStorage(getRxStorageMemory()),
@@ -112,6 +113,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
     const run = {
         isActive: () => true,
         isPit: () => opts.pit === true,
+        pitOrder: () => opts.pitOrder ?? {},
         isDojo: () => false,
         isTutorial: () => false,
         isRaid: () => false,
@@ -416,6 +418,26 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
             { itemKey: 'heal_seed', count: 1, sticky: false },
             { itemKey: 'oran_berry', count: 2, sticky: false },
         ]);
+    });
+
+    it.each([
+        ['the order of the day', { pitDay: '2027-01-04', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: 1 }],
+        ['the main quest\'s', {}, { pitRule: 0 }],
+    ])('(d) a Pit run saved at entry says which order it set out in, before it has a team: %s', async (_name, pitOrder, says) => {
+        const h = await harness({ pit: true, pitOrder });
+        await h.save.addToBag('oran_berry', 1);
+        await h.enter();
+        const parked = await h.parked();
+        expect(parked?.pitParty).toBeUndefined();
+        expect(parked?.pitOrder).toEqual(says);
+        expect(h.reports).toEqual([]);
+    });
+
+    it('an ordinary run\'s entry save says nothing of the Pit\'s order', async () => {
+        const h = await harness();
+        await h.save.addToBag('oran_berry', 1);
+        await h.enter();
+        expect(await h.parked()).not.toHaveProperty('pitOrder');
     });
 
     it('(d) a Pit floor\'s quicksave keeps the copies as they stand, levels earned in the run included', async () => {

@@ -276,6 +276,19 @@ describe('run-state quicksave (doc 05 §4)', () => {
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', shortcuts: { skipped: 0, landing: 25 } })).rejects.toThrow();
     });
 
+    it('the order a Pit run set out in survives a reload, and a run without one has no field (v27, doc 106 §5.3)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const park = { runSeed: 3, floorNumber: 1, belly: 100, inventory: [], status: 'active' as const, rescueJobId: null };
+        const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+        await db.saveRunState({ ...park, dungeonId: 'the-pit', mode: 'pit', pitOrder });
+        await db.saveRunState({ ...park, dungeonId: 'mt-blaze' });
+        db = await h.reload();
+        expect((await db.getRunState('the-pit'))?.pitOrder).toEqual(pitOrder);
+        expect(await db.getRunState('mt-blaze')).not.toHaveProperty('pitOrder');
+        await expect(db.saveRunState({ ...park, dungeonId: 'the-pit', pitOrder: { pitRule: -1 } })).rejects.toThrow();
+    });
+
     it('a beaten shiny\'s question goes down with its mark, survives a reload, and comes off once answered (v24)', async () => {
         const h = harness();
         let db = await h.boot();

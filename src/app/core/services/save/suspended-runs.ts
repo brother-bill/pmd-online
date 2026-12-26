@@ -11,7 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
-import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
+import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
@@ -407,6 +407,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(value['pitOrder'])),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -508,6 +509,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
         shortcuts: row.shortcuts,
+        pitOrder: row.pitOrder,
         recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
@@ -546,6 +548,7 @@ type ParkedRunDetail = Partial<
         | 'coatsTaken'
         | 'bossTakenFloor'
         | 'shortcuts'
+        | 'pitOrder'
         | 'recruitAsks'
     >
 >;
@@ -605,6 +608,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
         // Floors not walked stay not walked, also where a record with no seed rebuilds others
         ...optional('shortcuts', shortcutsOf(detail['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(detail['pitOrder'])),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
@@ -711,6 +715,13 @@ function shortcutsOf(value: unknown): PmdRunState['shortcuts'] | undefined {
     if (skipped === undefined) return undefined;
     const landing = wholeIn(value['landing'], skipped + 2, PARKED_FLOOR_MAX);
     return landing === undefined ? undefined : { skipped, landing };
+}
+
+/** Left out, a run saved on its way in would take the order of the day it is resumed on. */
+function parkedPitOrderOf(value: unknown): PmdRunState['pitOrder'] | undefined {
+    if (!isRecord(value) || value['pitRule'] === undefined) return undefined;
+    const order = pitRunOrderOf(value);
+    return order ? pitOrderToPark(order) : undefined;
 }
 
 function cafeMealOf(value: unknown): PmdRunState['cafeMeal'] | undefined {

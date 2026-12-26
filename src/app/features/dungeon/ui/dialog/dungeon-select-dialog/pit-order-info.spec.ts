@@ -43,7 +43,13 @@ describe('the Pit’s panel with the order of the day on', () => {
         expect(orderWords({ parked: { floorNumber: 37 } })).toEqual([OLD_WORDS]);
     });
 
-    it('tells a run saved only on its way in as a new one: it takes its order when it is entered', () => {
+    it('says the day a run saved only on its way in set out on, too', () => {
+        const parked = { floorNumber: 1, pitOrder: { pitDay: '2027-01-04', pitRule: PIT_ORDER_DAILY } };
+        expect(orderWords({ parked })).toEqual([DAILY, STRENGTH, GUARDIANS, 'Your run keeps the order of January 4.']);
+        expect(orderWords({ parked: { floorNumber: 1, pitOrder: { pitRule: 0 } } })).toEqual([OLD_WORDS]);
+    });
+
+    it('tells an older row of a run saved only on its way in as a new one: it takes its order when it is entered', () => {
         expect(orderWords({ parked: { floorNumber: 1 } })).toEqual([DAILY, STRENGTH, GUARDIANS]);
     });
 
