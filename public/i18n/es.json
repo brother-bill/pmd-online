@@ -5798,6 +5798,21 @@
                     "release": "Dejarlo ir",
                     "kept": "Te lo quedas. Descansa en el almacén del equipo.",
                     "released": "Lo dejaste ir. Volvió nadando al estanque."
+                },
+                "pier": {
+                    "button": "Pescando ahora: {{n}}",
+                    "title": "Pescando ahora",
+                    "empty": "Ahora mismo no hay nadie más pescando.",
+                    "more": "Hay {{n}} más pescando por la orilla.",
+                    "moreOne": "Hay 1 más pescando por la orilla.",
+                    "doing": {
+                        "rest": "Con la caña lista",
+                        "lineOut": "Esperando una picada",
+                        "bite": "¡Algo está picando!",
+                        "reeling": "Recogiendo el sedal",
+                        "landed": "Ha pescado un {{species}}",
+                        "missed": "Se le ha escapado"
+                    }
                 }
             }
         },
