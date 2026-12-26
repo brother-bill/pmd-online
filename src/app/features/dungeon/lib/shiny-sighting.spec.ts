@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAnnouncedShiny, ShinySightings, sightKey, type ShinySightCandidate } from './shiny-sighting';
+import { isAnnouncedShiny, isHeardShiny, ShinySightings, sightKey, type ShinySightCandidate } from './shiny-sighting';
 
 /**
  * A shiny foe's first sight on a floor (owner 2026-12-06, bosses since
@@ -8,7 +8,7 @@ import { isAnnouncedShiny, ShinySightings, sightKey, type ShinySightCandidate } 
  * see (the scene hands in Z-targeting's list; `shiny-sighting-wiring.spec.ts`).
  */
 
-type Foe = ShinySightCandidate & { readonly isBoss?: boolean };
+type Foe = ShinySightCandidate;
 
 function foe(id: string, extra: Partial<Foe> = {}): Foe {
     return { id, isShiny: false, isAlly: false, stats: { hp: 20 }, ...extra };
@@ -26,6 +26,32 @@ describe('isAnnouncedShiny — who the cue is about', () => {
         // The purple Kecleon wears its coat by design
         expect(isAnnouncedShiny(foe('e', { isShiny: true, isPassive: true }))).toBe(false);
         expect(isAnnouncedShiny(foe('f', { isShiny: true, stats: { hp: 0 } }))).toBe(false);
+    });
+});
+
+describe('isHeardShiny — who is heard before it is seen', () => {
+    it('a live wild shiny; never a boss, nor a Kecleon once robbed', () => {
+        expect(isHeardShiny(foe('enemy-1', { isShiny: true }))).toBe(true);
+        expect(isHeardShiny(foe('enemy-2'))).toBe(false);
+        expect(isHeardShiny(foe('enemy-3', { isShiny: true, stats: { hp: 0 } }))).toBe(false);
+        expect(isHeardShiny(foe('boss-0', { isShiny: true, isBoss: true }))).toBe(false);
+        expect(isHeardShiny(foe('kecleon-shopkeeper', { isShiny: true }))).toBe(false);
+        expect(isHeardShiny(foe('kecleon-thief-hunter-1-40', { isShiny: true }))).toBe(false);
+    });
+});
+
+describe('ShinySightings — heard once per floor', () => {
+    it('returns each wild shiny once, a later spawn when it comes, and all again on a new floor', () => {
+        const sightings = new ShinySightings();
+        const a = foe('a', { isShiny: true });
+        const b = foe('b', { isShiny: true });
+        expect(sightings.hear([foe('plain'), a])).toEqual([a]);
+        expect(sightings.hear([a])).toEqual([]);
+        expect(sightings.hear([a, b])).toEqual([b]);
+        // Hearing one is not seeing it
+        expect(sightings.anyUnseen([a])).toBe(true);
+        sightings.reset();
+        expect(sightings.hear([a, b])).toEqual([a, b]);
     });
 });
 

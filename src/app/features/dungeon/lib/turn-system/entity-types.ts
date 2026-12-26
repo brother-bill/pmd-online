@@ -3,6 +3,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
 import type { ExclusiveType } from '../../../../shared/config/exclusive-items/exclusive-effects';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
+import type { MoveHeldItemEffect } from '../../../../shared/lib/pokemon-data/move-rules/mechanics-types';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
@@ -244,6 +245,12 @@ export interface EntityAction {
      * are laid on solo floors only.
      */
     sprungTrap?: boolean;
+    /**
+     * A sleeper's Snore (doc 83 §3.18): used out of its turn on the foe that
+     * struck it (`TurnEngine.answerTraps`). Never sent, for `sprungTrap`'s
+     * reason.
+     */
+    asleep?: boolean;
     /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
@@ -546,6 +553,15 @@ export interface EntityStats {
      * contract, like everything else on stats.
      */
     lastMoveUsed?: string;
+    /**
+     * The moves this body has cast on this floor, by name, each once
+     * (`noteMoveUsed`, the one writer): what Last Resort asks for (doc 83
+     * §3.18, the main series' "each other move has been used"). Kept as
+     * `hitsTaken` is: the stairs clear it (`statsAfterRebuild`), as does a new
+     * spar game, a leader switch keeps it, and the combat sheet carries it to
+     * the floor host. Absent before the first cast.
+     */
+    movesUsed?: string[];
     /**
      * The last move this entity cast FAILED: it missed every target, or did
      * nothing (`move-outcome.ts` says exactly what counts). Stomping Tantrum
@@ -871,7 +887,9 @@ export interface TurnEngineContext {
      * down by it (0 or below when the share felled it). The strike may never
      * have hit that body, so no `CombatResult` names it: a host resolving a
      * teammate's strike sends it on as a hit of its own
-     * (`resolvePartyStrike`). Nobody else sets it.
+     * (`resolvePartyStrike`), and the Colosseum logs it (`ColosseumSim`).
+     * Nobody else sets it. The foe a Vital Throw's attacker is thrown into
+     * comes through here too, for the same reason.
      */
     noteBondShare?(body: DungeonEntity, damage: number): void;
     /**
@@ -1007,6 +1025,13 @@ export interface TurnEngineContext {
      * strike that sprang it has resolved (`TurnEngine.answerTraps`).
      */
     springTrap?(holder: DungeonEntity, state: StatusType): void;
+    /**
+     * `attacker` just hurt `sleeper`, which may use a move of its own on it
+     * once the strike has resolved, if it is still asleep then (Snore, doc 83
+     * §3.18, `TurnEngine.answerTraps`). Absent where nothing can strike out
+     * of its turn.
+     */
+    answerAsleep?(sleeper: DungeonEntity, attacker: DungeonEntity): void;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).
@@ -1220,6 +1245,14 @@ export interface TurnEngineContext {
      * Hold).
      */
     takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Thief, Covet, Knock Off, Bug Bite, Pluck (`MoveMechanicFields.heldItem`):
+     * the one door for a move that reaches for its target's item, printing
+     * its line. True when the item left the target, or will on its owner's
+     * game (a teammate player's Knocked Off item). Absent where no item can
+     * move (the Colosseum's pit).
+     */
+    moveHeldItem?(effect: MoveHeldItemEffect, user: DungeonEntity, target: DungeonEntity): boolean;
     /**
      * Ability swaps (#6486, part 17): give each body in `changes` its new
      * ability for the rest of the floor (`EntityStats.abilityOverride`).

@@ -9,6 +9,7 @@ import { floorEncounterDef } from '../config/story-floor-encounters.config';
 import { STORY_RUNS, type WaitingStoryRun } from '../config/story-runs.config';
 import type { StoryBeatDef, StoryCampaign, StoryClockGate, StoryClockReading, StoryMoment, StorySnapshot } from '../lib/campaign';
 import { duskKey } from '../lib/story-dusk';
+import { clockOpensAt } from '../lib/story-clock-opens';
 import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campaign-registry';
 import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
@@ -41,6 +42,18 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 export interface StoryMomentAnswer {
     due: DueStoryBeat | null;
     nudgeKeys: readonly string[];
+}
+
+/** A beat that waits for real time, as the Dungeon Gate tells it (`clockNudge`). */
+export interface StoryClockNudge {
+    /** The line while the clock holds it; takes `{{time}}`. */
+    readonly heldKey: string;
+    /** The line once it has opened, or null for none. */
+    readonly openKey: string | null;
+    /** When it opens, or null when it is open already. */
+    readonly opensAt: Date | null;
+    /** It plays on ENTERING the square, so a player standing there has to step out and back. */
+    readonly inSquare: boolean;
 }
 
 /**
@@ -290,25 +303,29 @@ export class StoryDirectorService {
     }
 
     /**
-     * The nudge of a beat its real-time clock is holding (doc 70 §15.3: the
-     * Long Walk waits for the next dusk), or null. The beat is built, its
-     * gate passes and only the clock says not yet, so `moment` never hands
-     * it out and never nudges it; the Dungeon Gate shows this instead, so
-     * the wait is on screen, offline too (the snapshot's clock falls back to
-     * the device's dusk). Read only.
+     * What the Dungeon Gate says about a beat that waits for real time (doc
+     * 70 §15.3: the Long Walk and the next dusk), or null. The beat is built,
+     * unplayed and its gate passes; its clock either still holds it
+     * (`opensAt`, when it will not) or has let it in. One that is open comes
+     * before one still held, since it can be played now. Offline too: the
+     * snapshot's clock falls back to the device's. Read only.
      */
-    async clockHeldNudge(): Promise<string | null> {
+    async clockNudge(): Promise<StoryClockNudge | null> {
         const snapshot = await this.snapshot();
+        let held: StoryClockNudge | null = null;
         for (const campaign of this.playableCampaigns()) {
             if (!isCampaignActive(campaign, snapshot) || isCampaignComplete(campaign, snapshot)) continue;
             for (const beat of campaign.beats) {
-                if (!beat.clock || !beat.nudgeKey || !isBeatBuilt(beat) || snapshot.beats.has(beat.id)) continue;
+                if (!beat.clock || !beat.heldNudgeKey || !isBeatBuilt(beat) || snapshot.beats.has(beat.id)) continue;
                 if (isBeatExcluded(beat, snapshot)) continue;
                 if (beat.requires !== undefined && !evaluateGate(beat.requires, snapshot)) continue;
-                if (!clockAllows(beat, snapshot)) return beat.nudgeKey;
+                const nudge = { heldKey: beat.heldNudgeKey, openKey: beat.nudgeKey ?? null, inSquare: beat.home.kind === 'hub' };
+                if (clockAllows(beat, snapshot)) return { ...nudge, opensAt: null };
+                const opensAt = clockOpensAt(beat.clock, snapshot.clock?.playedOn[beat.clock.after] ?? '');
+                if (opensAt) held ??= { ...nudge, opensAt };
             }
         }
-        return null;
+        return held;
     }
 
     /**

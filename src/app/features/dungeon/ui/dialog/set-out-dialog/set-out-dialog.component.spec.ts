@@ -17,7 +17,7 @@ import { DUNGEON_SPAWN_TABLES } from '../../../config/dungeon-spawn-tables.gener
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
-import { StoryDirectorService } from '../../../../story/services/story-director.service';
+import { StoryDirectorService, type StoryClockNudge } from '../../../../story/services/story-director.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -36,6 +36,8 @@ import { WORLD_MAP, WORLD_MAP_NODES } from '../../../../../shared/config/town/wo
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { SceneService } from '../../../../../core/services/scene/scene.service';
+import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
@@ -115,7 +117,7 @@ describe('SetOutDialogComponent', () => {
     let arrivedRegions = new Set<string>();
     let missions: { id?: string; status: string; missionJson: unknown }[] = [];
     let storyBeats: Record<string, boolean> = {};
-    let heldNudge: string | null = null;
+    let clockNudge: StoryClockNudge | null = null;
     /** Beats this save has NOT played (every other beat reads as played). */
     let unplayed = new Set<string>();
     let jirachiWeek: JirachiWeekState | null = null;
@@ -159,7 +161,7 @@ describe('SetOutDialogComponent', () => {
         arrivedRegions = new Set(['the-hometown-wilds']);
         missions = [];
         storyBeats = {};
-        heldNudge = null;
+        clockNudge = null;
         unplayed = new Set();
         jirachiWeek = null;
         litDungeons = new Set();
@@ -255,7 +257,7 @@ describe('SetOutDialogComponent', () => {
                     provide: StoryDirectorService,
                     useValue: {
                         bossBeatAt: async () => null,
-                        clockHeldNudge: async () => heldNudge,
+                        clockNudge: async () => clockNudge,
                         jirachiWeek: async () => jirachiWeek,
                         storyDungeons: async () => litDungeons,
                         waitingStoryRuns: async () => waitingRuns,
@@ -1332,15 +1334,65 @@ describe('SetOutDialogComponent', () => {
     describe('the clock-held nudge (doc 70 §15.3)', () => {
         const live = () => pane().querySelector<HTMLElement>('[data-set-out-nudge-live]')!;
 
-        it('shows the Long Walk line, with the Partner named, in a polite live region', async () => {
-            heldNudge = 'story.campaign.nudge.long-walk';
+        /** 19:00 New York on 5 Nov 2026 (EST), the evening after `now` below. */
+        const DUSK = new Date('2026-11-06T00:00:00Z');
+        const LONG_WALK: StoryClockNudge = {
+            heldKey: 'story.campaign.nudge.long-walk',
+            openKey: 'story.campaign.nudge.long-walk-open',
+            opensAt: DUSK,
+            inSquare: true,
+        };
+        const banner = () => live().querySelector('[data-set-out-nudge]')?.textContent?.trim();
+        const serverTime = (iso: string) => vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date(iso));
+        const standIn = (key: Scenes) =>
+            vi.spyOn(TestBed.inject(SceneService), 'currentScene').mockReturnValue({ scene: { key } } as never);
+
+        it('shows the Long Walk line, with the Partner and the opening time in the player’s zone, in a polite live region', async () => {
+            serverTime('2026-11-05T15:30:00Z');
+            clockNudge = LONG_WALK;
             await open();
             expect(live().getAttribute('role')).toBe('status');
-            const banner = live().querySelector('[data-set-out-nudge]');
-            expect(banner?.textContent?.trim()).toBe(
-                enInstant('story.campaign.nudge.long-walk', { partner: 'Turtwig' }),
+            expect(banner()).toBe(
+                enInstant('story.campaign.nudge.long-walk', { partner: 'Turtwig', time: formatLocalDateTime(DUSK) }),
             );
-            expect(banner?.textContent).toContain('Turtwig');
+            expect(banner()).toContain('Turtwig');
+            expect(banner()).not.toContain('{{');
+        });
+
+        it('once the clock has opened it says so instead, by the server’s clock', async () => {
+            clockNudge = LONG_WALK;
+            serverTime('2026-11-05T23:59:59Z');
+            await open();
+            expect(banner()).toContain('(your time)');
+            service.closeAll();
+            await settle();
+            serverTime('2026-11-06T00:00:00Z');
+            await open();
+            expect(banner()).toBe(enInstant('story.campaign.nudge.long-walk-open', { partner: 'Turtwig' }));
+        });
+
+        it('dusk arriving while the gate stands open turns the line over', async () => {
+            clockNudge = LONG_WALK;
+            serverTime('2026-11-05T23:59:59Z');
+            await open();
+            expect(banner()).toContain('(your time)');
+            serverTime('2026-11-06T00:00:00Z');
+            await vi.waitFor(
+                () => expect(banner()).toBe(enInstant('story.campaign.nudge.long-walk-open', { partner: 'Turtwig' })),
+                { timeout: 5000 },
+            );
+        });
+
+        it('open already, away from the square: go there; standing in it: step out and back', async () => {
+            clockNudge = { ...LONG_WALK, opensAt: null };
+            standIn(Scenes.DistrictNorth);
+            await open();
+            expect(banner()).toBe(enInstant('story.campaign.nudge.long-walk-open', { partner: 'Turtwig' }));
+            service.closeAll();
+            await settle();
+            standIn(Scenes.HubWorld);
+            await open();
+            expect(banner()).toBe(enText('story.campaign.nudge.square-reenter'));
         });
 
         it('no held beat: the live region stays, empty', async () => {
@@ -1361,7 +1413,7 @@ describe('SetOutDialogComponent', () => {
         });
 
         it('the festival due wins over another held beat: the banner holds one line', async () => {
-            heldNudge = 'story.campaign.nudge.long-walk';
+            clockNudge = LONG_WALK;
             jirachiWeek = { played: 3, next: 4, waiting: null, clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             await open();
             const lines = live().querySelectorAll('[data-set-out-nudge]');
@@ -1371,13 +1423,21 @@ describe('SetOutDialogComponent', () => {
         });
 
         it('before day 4 is due: the clock-held festival nudge as before, and no festival line', async () => {
-            heldNudge = 'story.campaign.nudge.festival';
+            clockNudge = {
+                heldKey: 'story.campaign.nudge.festival-wait',
+                openKey: 'story.campaign.nudge.festival',
+                opensAt: new Date('2026-11-06T07:00:00Z'),
+                inSquare: false,
+            };
+            serverTime('2026-11-05T15:30:00Z');
             jirachiWeek = { played: 3, next: 4, waiting: 'tomorrow', clearBringsForward: false, finished: false, asleepOnStone: true, daysAway: 0 };
             await open();
             const lines = live().querySelectorAll('[data-set-out-nudge]');
             expect(lines.length).toBe(1);
             expect(lines[0].hasAttribute('data-set-out-festival')).toBe(false);
-            expect(lines[0].textContent!.trim()).toBe(enText('story.campaign.nudge.festival'));
+            expect(lines[0].textContent!.trim()).toBe(
+                enInstant('story.campaign.nudge.festival-wait', { time: formatLocalDateTime(new Date('2026-11-06T07:00:00Z')) }),
+            );
         });
 
         it('any other day of the week: nothing extra in the banner', async () => {

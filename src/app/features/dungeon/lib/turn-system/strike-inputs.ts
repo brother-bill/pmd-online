@@ -71,6 +71,7 @@ import {
 import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 import { liveTypes, retypedContext } from './live-types';
+import { chargingStages, conditionContext } from './move-conditions';
 
 /** What one use of a move settled before it reached any target. */
 export interface StrikeUse {
@@ -556,12 +557,14 @@ export function strikeDamageContext(
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
         attackerIq: attacker.stats.iq ?? 0,
         movePpFraction: rule === 'pp' ? context.movePpFraction?.(attacker, moveName) : undefined,
+        // Facade, Wake-Up Slap, Smelling Salts (doc 83 §3.18).
+        ...(typeless ? {} : conditionContext(rule, attacker, target)),
         hitsOverride: hits ? 1 : undefined,
         attackerLevel: attacker.stats.level,
         defenderLevel: target.stats.level,
         // Cheerleader IQ: an adjacent ally raises the attacker's offenses.
         attackerStatStages: cheerleaderAdjustedStages(attacker, context),
-        defenderStatStages: target.stats.statStages,
+        defenderStatStages: chargingStages(target),
         // Gastro Acid (dungeon moves 2/2): a suppressed ability is
         // no ability to the calc either.
         attackerAbility: activeAbility(attacker),
