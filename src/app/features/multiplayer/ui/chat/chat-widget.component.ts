@@ -392,7 +392,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      hears it. A press moves no focus by itself, as the
                      fold arrow's does not, so the menu can give focus back
                      to a half-typed line. A tab stop at rest as well (owner
-                     2026-12-09: the whole HUD can be tabbed through). -->
+                     2026-12-09: the whole HUD can be tabbed through). It is
+                     its name and no icon: a chevron here read as a second
+                     fold arrow. -->
                 <button
                     #channelButton
                     type="button"
@@ -403,10 +405,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.aria-controls]="channelMenuId"
                     [libTooltip]="channelSays(chat.channel())" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
-                    (click)="toggleChannelMenu()">
-                    {{ t(channelNameKeys[chat.channel()]) }}
-                    <app-hud-icon name="caret-down" />
-                </button>
+                    (click)="toggleChannelMenu()">{{ t(channelNameKeys[chat.channel()]) }}</button>
                 <app-chat-channel-menu
                     [covered]="covered()"
                     [rows]="channelRows()"
@@ -1231,19 +1230,17 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 text-transform: uppercase;
             }
 
-            /* The channel in use (doc 84), beside the fold arrow: its name and
-               a caret, on one line. The hit area is the 24 CSS px floor
+            /* The channel in use (doc 84), beside the fold arrow: its name, on
+               one line. The hit area is the 24 CSS px floor
                (2.5.8) at the least, 44 on a touch screen (below). */
             .channel-btn {
                 display: inline-flex;
                 align-items: center;
-                gap: 0.4em;
                 margin-left: auto;
                 min-height: max(24px, 1.1em);
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 line-height: 1;
                 white-space: nowrap;
-                --hud-icon-size: 0.7em;
             }
 
             .chat-panel .channel-btn.lib-game-btn {

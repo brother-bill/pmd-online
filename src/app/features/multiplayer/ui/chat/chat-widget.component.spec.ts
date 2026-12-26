@@ -737,6 +737,26 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.session.sent).toEqual([expect.objectContaining({ k: 't', t: 'just us', c: 'p' })]);
     });
 
+    it('the channel button is its name alone: the fold arrow beside it is the head\'s one chevron', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        for (const open of [false, true]) {
+            if (open) {
+                ui.channelBtn()!.click();
+                ui.detect();
+            }
+            const button = ui.channelBtn()!;
+            expect(button.childElementCount, 'no icon, the menu shut or open').toBe(0);
+            // Its words are its whole accessible name (2.5.3), and it still says it opens a list.
+            expect(button.textContent?.trim()).toBe('story.chat.channel.nameTown');
+            expect(button.hasAttribute('aria-label')).toBe(false);
+            expect(button.getAttribute('aria-haspopup')).toBe('listbox');
+            expect(button.getAttribute('aria-expanded')).toBe(String(open));
+            expect(ui.channelRows()).toHaveLength(open ? 2 : 0);
+            expect(ui.root.querySelectorAll('.log-head .log-fold app-hud-icon')).toHaveLength(1);
+        }
+    });
+
     it('names the channels as chats, but a line keeps its one word', () => {
         expect(['nameTeam', 'nameTown', 'friends', 'nameGuild'].map(key => enText(`story.chat.channel.${key}`))).toEqual([
             'Team chat',
