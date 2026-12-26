@@ -30,7 +30,7 @@ export type BedAct = 'down' | 'turn' | 'putAway' | 'cancel';
             </div>
             <div class="row">
                 @if (!held.fast) {
-                    <button type="button" libGameBtn data-bed-act="down" [attr.aria-disabled]="!!held.trouble || beds().busy() || null" (click)="acted.emit('down')">{{ t(held.fresh ? 'plant' : 'down') }}</button>
+                    <button type="button" libGameBtn data-bed-act="down" [attr.aria-disabled]="!!held.trouble || beds().busy() || null" (click)="acted.emit('down')">{{ t(held.plant ? 'plant' : 'down') }}</button>
                 }
                 @if (held.turns) {
                     <button type="button" libGameBtn variant="secondary" data-bed-act="turn" (click)="acted.emit('turn')">{{ t('turn') }}</button>

@@ -613,12 +613,12 @@ describe('the player\'s own home', () => {
     function garden() {
         const held = signal<BedHeld | null>(null);
         const canUndo = signal(false);
-        const flower: BedHeld = { name: 'Red rose', turns: false, fresh: false, fast: null, trouble: null, grown: true };
+        const flower: BedHeld = { name: 'Red rose', turns: false, fresh: false, plant: false, fast: null, trouble: null, grown: true };
         const seed: BedRow = { kind: 'seed', key: 'seed/rose:111', furnitureId: 'flowers_rose_1', name: 'Red rose seeds', count: 2, flower: null, from: { bag: 0 } };
         const letGo = vi.fn(() => held.set(null));
         const beds = {
             inHand: held.asReadonly(), canUndo: canUndo.asReadonly(), busy: signal(false).asReadonly(), refused: signal(null).asReadonly(), rows: signal([seed]).asReadonly(),
-            takeUp: vi.fn(() => { held.set(flower); return true; }), take: vi.fn(() => { held.set({ ...flower, fresh: true }); return true; }),
+            takeUp: vi.fn(() => { held.set(flower); return true; }), take: vi.fn(() => { held.set({ ...flower, fresh: true, plant: true }); return true; }),
             setDown: vi.fn(async () => { held.set(null); canUndo.set(true); return true; }), putBack: letGo, close: vi.fn(),
             putAway: vi.fn(async () => { held.set(null); return true; }), turn: vi.fn(), undo: vi.fn(async () => true),
         };

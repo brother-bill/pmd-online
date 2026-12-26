@@ -11,6 +11,7 @@ import { firstRowControl, padRoutesHeld, stepRowControl } from '../../lib/camp-h
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../services/camp-3d-walk.service';
+import { HomeEditorStore } from '../../services/home-editor.store';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Camp3dViewComponent } from '../../view-3d/camp/camp-3d-view.component';
@@ -61,7 +62,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
  * through a self-driven `DialogService.claimInput`: the d-pad and the arrows
  * walk its buttons (this host, wrapping at the ends), A presses the focused
  * one, the strip slides each into view, and the ring is the library's. B, Escape or the same key again hands focus back to where it
- * was. Focus leaving the row any other way (Tab out, a click on the game,
+ * was; Decorate's own key or button does too, and then opens Decorate. Focus leaving the row any other way (Tab out, a click on the game,
  * Decorate's editor) ends the mode too, and so does the view going away.
  * Off touch the dock says so, "[F6] On-screen buttons" or "[R↑] …" by the
  * device last used, and a press of it does the same.
@@ -88,7 +89,7 @@ const PAD_ROW_BUTTONS: readonly number[] = [
         @if (walk.isOpen() || walk.coming()) {
             @defer (when walk.isOpen(); prefetch when walk.coming()) {
                 @if (walk.isOpen()) {
-                    <app-camp-3d-view (ready)="mounted()" (lostContext)="walk.contextLost()" />
+                    <app-camp-3d-view (ready)="mounted()" (decorating)="leaveFocus(true)" (lostContext)="walk.contextLost()" />
                 }
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
@@ -133,6 +134,7 @@ const PAD_ROW_BUTTONS: readonly number[] = [
 })
 export class Camp3dWalkHostComponent {
     protected readonly walk = inject(Camp3dWalkService);
+    private readonly editor = inject(HomeEditorStore);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
@@ -226,6 +228,11 @@ export class Camp3dWalkHostComponent {
             this.leaveFocus(true);
             return;
         }
+        if (this.releaseFocus && this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_EDITOR]) === INPUT_ACTIONS.HOME_EDITOR) {
+            event.preventDefault();
+            if (!event.repeat) this.decorate();
+            return;
+        }
         // The row's own walk: the arrows step its buttons, wrapping, as the
         // d-pad does (`readRowPad`). Enter and Space are the button's own.
         const step = this.releaseFocus ? ROW_ARROWS[event.key] : undefined;
@@ -263,9 +270,15 @@ export class Camp3dWalkHostComponent {
         // Self-driven: the row reads its own arrows, d-pad, A and B (below),
         // so the dialog bridges stand down while still scoping the pane.
         this.releaseFocus = this.dialogs.claimInput({ element: row, cancel: () => this.leaveFocus(true), selfDriven: true });
-        this.padHeld = PAD_ROW_BUTTONS.filter(button => padButtonPressed(activeGamepad(), button));
+        this.padHeld = this.rowButtons().filter(button => padButtonPressed(activeGamepad(), button));
         this.walk.setHudFocus(true);
         first.focus();
+    }
+
+    /** Decorate, asked for from inside the mode: its claim would refuse the press, so it ends first. */
+    private decorate(): void {
+        this.leaveFocus(true);
+        this.editor.pressDecorate();
     }
 
     /** Focus to the row's next (1) or previous (-1) button, wrapping. */
@@ -274,13 +287,22 @@ export class Camp3dWalkHostComponent {
         next?.focus();
     }
 
+    private rowButtons(): readonly number[] {
+        return [...PAD_ROW_BUTTONS, ...this.bindings.buttonsFor(INPUT_ACTIONS.HOME_EDITOR)];
+    }
+
     /** The pad's half of the row's walk, once a frame: the d-pad steps, A presses, B hands focus back. */
     private readRowPad(pad: Gamepad | null): void {
-        const held = PAD_ROW_BUTTONS.filter(button => padButtonPressed(pad, button));
+        const held = this.rowButtons().filter(button => padButtonPressed(pad, button));
         const fresh = held.filter(button => !this.padHeld.includes(button));
         this.padHeld = held;
         if (!this.releaseFocus || this.dialogs.hasOpenDialogs()) return;
+        const decorate = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_EDITOR);
         for (const button of fresh) {
+            if (!PAD_ROW_BUTTONS.includes(button)) {
+                if (decorate.includes(button)) this.decorate();
+                return;
+            }
             if (button === LibGamepadButton.B) {
                 this.leaveFocus(true);
                 return;
@@ -300,7 +322,7 @@ export class Camp3dWalkHostComponent {
     }
 
     /** End the mode; `restore` puts focus back where it was before it. */
-    private leaveFocus(restore: boolean): void {
+    protected leaveFocus(restore: boolean): void {
         const release = this.releaseFocus;
         if (!release) return;
         this.releaseFocus = null;

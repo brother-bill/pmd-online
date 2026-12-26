@@ -1239,7 +1239,7 @@ export class PackRoomDialogComponent {
         const held = this.beds?.inHand();
         if (!held) return [];
         const acts: readonly (BedAct | false)[] = [!held.fast && 'down', held.turns && 'turn', !held.fresh && 'putAway', 'cancel'];
-        return acts.filter(act => act !== false).map(act => ({ act, label: `packRooms.yard.beds.${act === 'down' && held.fresh ? 'plant' : act}` }));
+        return acts.filter(act => act !== false).map(act => ({ act, label: `packRooms.yard.beds.${act === 'down' && held.plant ? 'plant' : act}` }));
     });
     /** The furniture as it stood when a bed was last kept: untouched since, Undo is the bed's. */
     private bedStep = '';

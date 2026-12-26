@@ -294,6 +294,8 @@ export const FURNITURE_REFUNDS: readonly (readonly [id: string, kind: 'money' | 
     ['chart_inkstand', 'money', 50],
     ['chess_table', 'yard', 30],
     ['chimecho_bell_stand', 'money', 260],
+    ['diary_green', 'money', 260],
+    ['diary_purple', 'money', 260],
     ['doll_bulbasaur', 'money', 260],
     ['doll_charmander', 'money', 260],
     ['doll_eevee', 'money', 260],

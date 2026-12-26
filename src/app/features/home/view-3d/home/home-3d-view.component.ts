@@ -97,7 +97,7 @@ import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTo
 import { PANEL_DECORATE, PANEL_RESIDENTS, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
 import { View3dHudPanelService } from '../../services/view-3d-hud-panel.service';
 import { View3dPhoneService } from '../../services/view-3d-phone.service';
-import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { promptChipFootY } from '../../../../shared/lib/prompt-chip/prompt-chip';
 import { View3dLabelComponent } from '../../ui/view-3d-hint/view-3d-label.component';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from './home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';

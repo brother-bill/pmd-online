@@ -12,20 +12,19 @@ import {
 } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
-import { asFlower } from '../../../shared/lib/garden/garden';
+import { asCrop, asFlower } from '../../../shared/lib/garden/garden';
 import { seedBagPlacement, seedBagToken } from '../../../shared/lib/garden/garden-tools';
 import {
     EXTERIOR_ID,
     footprintCells,
     footprintSize,
-    refusalKey,
     type Cell,
     type PlacedItem,
     type PlacementReason,
     type RoomLayout,
 } from '../../../shared/lib/home-layout/placement';
 import type { GardenSeedBag } from '../../../shared/types/records/garden';
-import { gardenRefusalKey } from '../lib/garden-verbs';
+import { yardRefusalKey } from '../lib/garden-verbs';
 import type { BedNews, YardBeds } from '../view-3d/rooms/pack-yard-plot';
 import { GardenService } from './garden.service';
 import { HomeEditorStore } from './home-editor.store';
@@ -49,6 +48,8 @@ export interface BedHeld {
     readonly turns: boolean;
     /** It has not been planted or put down yet. */
     readonly fresh: boolean;
+    /** It is planted rather than set down. */
+    readonly plant: boolean;
     /** Why it may not be moved at all; it can still be put away. */
     readonly fast: string | null;
     /** Why it may not stand where it is held. */
@@ -64,8 +65,6 @@ interface Ground {
     readonly shown: (room: RoomLayout) => RoomLayout;
 }
 
-/** Said about the yard in its own words; the rest as the house's editor says it. */
-const YARD_WORDS: ReadonlySet<PlacementReason> = new Set<PlacementReason>(['out-of-bounds', 'slots-full', 'not-your-ground']);
 const BAG_ID = 'seed-bag';
 
 /**
@@ -127,8 +126,9 @@ export class YardBedsService implements YardBeds {
             name: this.nameOf(item),
             turns: !this.bag() && !this.fast() && def.rotations > 1,
             fresh,
+            plant: fresh && !!(asFlower(item) ?? asCrop(item)),
             fast: this.fast()?.why ?? null,
-            trouble: reason && this.t(YARD_WORDS.has(reason) ? `packRooms.yard.beds.trouble.${reason}` : refusalKey(reason)),
+            trouble: reason && this.t(yardRefusalKey(reason)),
             grown: !fresh && this.hasGrown(item),
         };
     });
@@ -229,7 +229,7 @@ export class YardBedsService implements YardBeds {
         if (bag) {
             const planted = await this.garden.plantSeedBag(bag.index, EXTERIOR_ID, bag.cell);
             if (!planted.ok) {
-                this.refusal.set(this.t(gardenRefusalKey(planted.reason)));
+                this.refusal.set(this.t(yardRefusalKey(planted.reason)));
                 return false;
             }
             this.bag.set(null);
