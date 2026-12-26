@@ -575,6 +575,13 @@ export interface CombatSheet {
      */
     hitsTaken?: number;
     /**
+     * Which of `moves` the body has cast on this floor before this strike
+     * (`EntityStats.movesUsed`): Last Resort works once every other one is
+     * here. Sent only when there is one. A sheet without it is a body that
+     * has used none, which is also what every build from before it sends.
+     */
+    movesUsed?: string[];
+    /**
      * One of the body's stats rose this turn on its owner's game (an item, a
      * trap, a hit it took there): the floor host notes it on the mirror, so
      * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83

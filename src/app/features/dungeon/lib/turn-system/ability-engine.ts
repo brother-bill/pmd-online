@@ -1716,7 +1716,11 @@ function reactToHit(
             }
             break;
         case 'contactRecoil': {
-            // Rough Skin: attacker loses a fraction of the damage it dealt.
+            // Rough Skin, Iron Barbs: the attacker loses a fraction of the
+            // damage it dealt. A PHYSICAL hit only, contact or ranged, the
+            // regular attack included (it reaches here as Tackle): Static's
+            // rule (owner 2026-12-21, #7240), so a special move costs nothing.
+            if (move?.category !== 'Physical') break;
             // Magic Guard on the attacker: nothing but a direct hit hurts it.
             if (abilityBlocksIndirectDamage(attacker)) break;
             const amount = Math.max(1, Math.floor(damageDealt * mechanic.fraction));

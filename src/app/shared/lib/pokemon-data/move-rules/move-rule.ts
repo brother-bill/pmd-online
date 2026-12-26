@@ -8,6 +8,7 @@ import type {
     MoveBoosts,
     MoveExplosion,
     MoveGuard,
+    MoveHeldItemEffect,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -24,6 +25,7 @@ export type {
     MoveBoosts,
     MoveExplosion,
     MoveGuard,
+    MoveHeldItemEffect,
     MoveHitCount,
     MoveHpCost,
     MoveMechanicsOverride,
@@ -275,6 +277,12 @@ export interface MoveMechanicFields {
     readonly guard: MoveGuard | null;
     /** `protection.ts`: a landed hit takes the target's Reflect and Light Screen off first (Brick Break). */
     readonly breaksScreens: boolean;
+    /** `protection.ts`: the move passes the target's guard, and a hit takes that guard off (Feint, Shadow Force). */
+    readonly breaksGuard: boolean;
+    /** `trapping.ts`: the holds a landed hit takes off its own user (Rapid Spin). `null` for none. */
+    readonly freesUser: readonly StatusType[] | null;
+    /** `held-item.ts`: what the move does with the item its target holds. `null` for nothing. */
+    readonly heldItem: MoveHeldItemEffect | null;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
     readonly swapsBehind: boolean;
     /** `ally-heal.ts`: the share of max HP a teammate it reaches is healed instead of hit, `null` for none. */

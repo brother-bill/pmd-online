@@ -36,6 +36,7 @@ import {
     requiredBeats,
 } from './campaign';
 import { JIRACHI_FESTIVAL_DAY, jirachiDayOf } from './jirachi-week';
+import { clockOpensAt } from './story-clock-opens';
 
 export type StoryJournalStatus = 'complete' | 'in-progress' | 'locked' | 'coming-soon';
 
@@ -63,6 +64,8 @@ export interface StoryJournalLine {
     dungeonId?: string;
     campaignNameKey?: string;
     params?: Readonly<Record<string, number>>;
+    /** When the clock that holds the scene opens: `{{time}}`, which the page writes in the player's own time. */
+    opensAt?: Date;
 }
 
 export function storyJournalRows(
@@ -112,7 +115,7 @@ export function nextStep(campaign: StoryCampaign, snapshot: StorySnapshot): Stor
     const due = reachable.filter(beat => clockAllows(beat, snapshot)).sort(byPriority);
     if (due.length > 0) return whereBeatWaits(due[0], snapshot);
     const held = reachable.find(beat => beat.clock !== undefined);
-    if (held) return clockWait(held);
+    if (held) return clockWait(held, snapshot);
     const other = campaign.beats
         .filter(beat => beat.required === false && waiting(beat) && gateOpen(beat) && clockAllows(beat, snapshot))
         .sort(byPriority);
@@ -120,7 +123,7 @@ export function nextStep(campaign: StoryCampaign, snapshot: StorySnapshot): Stor
     // An optional scene only its clock holds, while the act still has
     // required ones (Act 4's walk: trimmable, but the Chasm waits on it).
     const otherHeld = campaign.beats.find(beat => beat.required === false && beat.clock !== undefined && waiting(beat) && gateOpen(beat));
-    if (required.length > 0 && otherHeld) return clockWait(otherHeld);
+    if (required.length > 0 && otherHeld) return clockWait(otherHeld, snapshot);
     if (required.length === 0 && campaign.completionRequires && !evaluateGate(campaign.completionRequires, snapshot)) {
         return { key: 'story.square.log.story.next.clears' };
     }
@@ -155,16 +158,22 @@ function whereBeatWaits(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJourn
     }
 }
 
-/** A required scene whose gate is open and only its clock holds it. */
-function clockWait(beat: StoryBeatDef): StoryJournalLine {
+/**
+ * A scene whose gate is open and only its clock holds it: what comes, and
+ * when. Undefined on a stored day that is no day at all.
+ */
+function clockWait(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJournalLine | undefined {
+    const clock = beat.clock;
+    const opensAt = clock && clockOpensAt(clock, snapshot.clock?.playedOn[clock.after] ?? '');
+    if (!opensAt) return undefined;
     const day = jirachiDayOf(beat.id);
-    if (day === JIRACHI_FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival-tomorrow' };
-    if (day !== null) {
-        return beat.clock?.orAfterClear
-            ? { key: 'story.square.log.story.next.jirachi-tomorrow', params: { day } }
-            : { key: 'story.square.log.story.next.tomorrow' };
+    if (day === JIRACHI_FESTIVAL_DAY) return { key: 'story.square.log.story.next.festival-tomorrow', opensAt };
+    if (day !== null && clock.orAfterClear) {
+        return { key: 'story.square.log.story.next.jirachi-tomorrow', params: { day }, opensAt };
     }
-    return beat.clock?.kind === 'next-dusk' ? { key: 'story.square.log.story.next.dusk' } : { key: 'story.square.log.story.next.tomorrow' };
+    return clock.kind === 'next-dusk'
+        ? { key: 'story.square.log.story.next.dusk', opensAt }
+        : { key: 'story.square.log.story.next.tomorrow', opensAt };
 }
 
 /**
