@@ -3,6 +3,7 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
+import { favoriteItemsOf, withFavoriteItem } from './favorite-items';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -1439,6 +1440,24 @@ export class SaveService {
         await this.mutateProfile(current => {
             const settings = withFavoriteDungeon(current, dungeonId, favorite);
             return { patch: settings ? { settings } : {}, result: null };
+        });
+    }
+
+    /** The items starred in storage (`./favorite-items.ts`). */
+    async getFavoriteItems(): Promise<ReadonlySet<string>> {
+        return favoriteItemsOf(await this.findProfile());
+    }
+
+    /**
+     * Star an item, or take its star off. False when the list has no room
+     * for another star; nothing is written then, nor when it already is as
+     * asked. The caller marks the save dirty for sync.
+     */
+    async setFavoriteItem(itemId: string, favorite: boolean): Promise<boolean> {
+        return this.mutateProfile(current => {
+            const settings = withFavoriteItem(current, itemId, favorite);
+            if (settings === 'full') return { patch: {}, result: false };
+            return { patch: settings ? { settings } : {}, result: true };
         });
     }
 
