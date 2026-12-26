@@ -485,7 +485,7 @@
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
-            "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda para ti y el juego seguirá preguntando. No ocupa sitio entre tus trabajos, así que puedes aceptar otros mientras tanto.",
+            "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda y el juego seguirá preguntando.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
             "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se entregará por ti en cuanto se confirme, así que no tienes que hacer nada más.",
