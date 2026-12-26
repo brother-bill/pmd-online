@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { openApp } from '../helpers/boot';
 import { openHubMenu } from '../helpers/hub-menu';
+import { installVirtualPad, pressPadButton, restoreVirtualPad } from '../helpers/kitchen-input';
 
 /**
  * Enter AND Space press every button-like control (WCAG 2.1.1 Keyboard, the
@@ -267,6 +268,40 @@ test.describe('Enter and Space press every button-like control', () => {
         await expect(title).not.toHaveText('Team');
         await page.keyboard.press('Enter');
         await expect(title).toHaveText('Team');
+    });
+
+    /**
+     * The way back out, in the browser for the two halves jsdom has not got:
+     * the pad service's own polling, and the focus the grid takes back in
+     * its render. Storage stands for every counter on the shared item shelf.
+     */
+    test('B and Escape step from an item\'s details to the item, then out of the window', async ({ game }) => {
+        const { page } = game;
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(() => api.seedBag([['oran_berry', 5], ['apple', 3]]));
+        });
+        const pane = page.locator('.pmd-dialog-pane');
+        const item = pane.locator('.grid [role="gridcell"] button').nth(1);
+        await installVirtualPad(page);
+        try {
+            for (const back of [() => pressPadButton(page, 1), () => page.keyboard.press('Escape')]) {
+                await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
+                await item.focus();
+                const name = await item.locator('.name').innerText();
+                await pressPadButton(page, 0);
+                await expect(pane.locator('.panel-actions button.action').first()).toBeFocused();
+                await back();
+                await expect(item).toBeFocused();
+                await expect(pane.locator('.panel-title')).toHaveText(name);
+                // The focus ring is drawn on it, not only the grid's cursor.
+                await expect(item).toHaveCSS('outline-style', 'solid');
+                await back();
+                await expect(pane).toHaveCount(0);
+            }
+        } finally {
+            await restoreVirtualPad(page);
+        }
     });
 
     // ONE RELOAD of the shared page: the main menu is behind Play, and its
