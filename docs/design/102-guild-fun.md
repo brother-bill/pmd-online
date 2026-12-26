@@ -118,6 +118,9 @@ pictures in #3637):**
 
 - **No power.** Nothing here gives an item, Poké, rank points, a stat or a
   shop. A player with no guild misses company and decoration, never strength.
+  The owner has since asked for a reward for taking part in guild night
+  (2026-12-25): [doc 107](107-guild-night-reward.md) proposes one and waits for
+  the owner's answers.
 - **No contest.** No idea ranks guilds, or members inside one.
 - **No blame.** The game never says who did not take part, or how long
   somebody has been away. One exception (owner, 2026-12-24, asked for by a
