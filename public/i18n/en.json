@@ -9570,6 +9570,14 @@
                 "body": "A staircase that was not on any map leads somewhere else. Go down?",
                 "confirm": "Go down"
             },
+            "shortcut": {
+                "title": "A shortcut!",
+                "body": "A tunnel opens beside the stairs. It comes out on B{{floor}}F and skips {{count}} floors. You will miss everything on them.",
+                "target": "The team you are looking for is on B{{target}}F.",
+                "take": "Shortcut to B{{floor}}F",
+                "stairs": "Take the stairs",
+                "stay": "Stay here"
+            },
             "sealedStairs": {
                 "title": "A sealed staircase!",
                 "body": "A padlock the size of your head, and a {{item}} in your bag that fits it. Use the {{item}}?",
@@ -21754,7 +21762,8 @@
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
                 "mission-stayed": "You stayed on this floor to finish the job.",
                 "shut": "The stairs are shut until {{name}} is beaten.",
-                "stayed": "You stayed on this floor."
+                "stayed": "You stayed on this floor.",
+                "shortcut-landed": "You come out on B{{floor}}F. You skipped {{count}} floors."
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",

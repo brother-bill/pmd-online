@@ -7,7 +7,7 @@
  * Pure: no scene, no clock and no draw. In co-op every member asks the same
  * questions of the same plan, so every member gets the same answers.
  */
-import type { Mission } from '@singularity/pmd-contracts';
+import { rescueShortcutLanding, rescueShortcutLength, rescueShortcuts, type Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { missionFloorFor } from '../../../../shared/config/dungeon-registry';
 import { storyBeat } from '../../../story/lib/campaign-registry';
@@ -107,4 +107,43 @@ export function firstBlockedFloor(run: {
         .map(({ mission }) => missionFloorFor(mission.targetFloor, run.dungeonFloors));
     const below = [...jobFloors, ...run.storyFloors].filter(floor => floor > run.stairsFloor);
     return below.length > 0 ? Math.min(...below) : null;
+}
+
+/** The shortcut a team finds at the stairs of `stairsFloor`. */
+export interface ShortcutOffer {
+    stairsFloor: number;
+    /** The floor it comes out on. */
+    landing: number;
+    /** The floors it skips. */
+    skipped: number;
+    /** The floor the rescue waits on. */
+    targetFloor: number;
+}
+
+/**
+ * The shortcut at the stairs of `stairsFloor`, or null (doc 105 §4). Asked of
+ * a run that may have them (`runMayHaveShortcuts`). The same run on the same
+ * floor always gets the same answer, also after a reload.
+ */
+export function shortcutAtStairs(run: {
+    stairsFloor: number;
+    /** The rank tier of the player who set out. */
+    rankTier: number;
+    jobs: readonly ShortcutJob[];
+    storyFloors: readonly number[];
+    dungeonFloors: number;
+    skippedFloors: number;
+    lastLandingFloor: number | null;
+}): ShortcutOffer | null {
+    const { stairsFloor, rankTier, jobs, storyFloors, dungeonFloors, skippedFloors, lastLandingFloor } = run;
+    const rescue = rescueUnderWay(jobs, stairsFloor, dungeonFloors);
+    const shortcut = rescue && rescueShortcuts({ ...rescue, rankTier }).find(at => at.stairsFloor === stairsFloor);
+    if (!shortcut) return null;
+    const skipped = rescueShortcutLength(rescue.targetFloor, shortcut, {
+        skippedFloors,
+        lastLandingFloor,
+        firstBlockedFloor: firstBlockedFloor({ stairsFloor, rescue, jobs, storyFloors, dungeonFloors }),
+    });
+    if (skipped === 0) return null;
+    return { stairsFloor, landing: rescueShortcutLanding(stairsFloor, skipped), skipped, targetFloor: rescue.targetFloor };
 }
