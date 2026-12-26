@@ -234,7 +234,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                     }
                                 }
                             } @else {
-                            @if (shelf() !== 'today') {
+                            <!-- Put away, its tabs would still take the pad's shoulder buttons. -->
+                            @if (panel() && shelf() !== 'today') {
                             <div class="both">
                                 <app-pmd-tab-strip [tabs]="tabs()" [selected]="shelf()" [ariaLabel]="t('shelf.rooms')" (selectedChange)="open($event)" />
                                 @if (shelf() === 'rooms') {

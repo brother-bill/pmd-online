@@ -241,7 +241,13 @@ describe('the Sudowoodo Wares preview', () => {
         const was = document.activeElement;
         next();
         expect(document.activeElement).toBe(was);
+        expect(root.querySelector('app-pmd-tab-strip')).not.toBeNull();
+        // And not once it is put away.
+        await click('[data-entry="rooms"]');
         await settle();
+        expect(root.querySelector('app-pmd-tab-strip')).toBeNull();
+        next();
+        expect(at()).toBeTruthy();
     });
 
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
