@@ -119,7 +119,7 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
         const scene = plot();
         await scene.call('standSpots');
         const { w, h } = scene.call<{ w: number; h: number }>('yardSize');
-        const moves = scene.call<YardMoves>('yardMoves', new Set<string>());
+        const moves = scene.call<YardMoves>('yardMoves', () => new Set<string>());
         const here = { x: 0, y: 0 };
         expect(moves.now()).toEqual({ house: here, shop: here });
         const to = { house: { x: 2, y: 2 }, shop: here };
@@ -130,7 +130,7 @@ describe('a house and a shop that were moved, on the plot (owner 2026-12-25)', (
         // Its own ground, in meters from the yard's middle: the step in front of the door is below it.
         const step = moves.needs(to).find(box => Math.abs(box.minZ - 2) < 1 && box.maxX - box.minX <= 1.01);
         expect(step).toBeDefined();
-        const bed = new Set([`${(w - 1) / 2 + 2},${(h - 1) / 2 + 2}`]);
+        const bed = (): Set<string> => new Set([`${(w - 1) / 2 + 2},${(h - 1) / 2 + 2}`]);
         expect(scene.call<YardMoves>('yardMoves', bed).trouble(to)).toBe('blocked');
     });
 });

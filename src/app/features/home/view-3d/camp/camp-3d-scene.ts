@@ -4,6 +4,7 @@ import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../servi
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
 import type { CampSeasonSet } from './camp-3d-season';
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campBiome, type CampBiomeDrop, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -1455,6 +1456,16 @@ export class Camp3dScene {
      */
     private restageYard(next: Camp3dGardenRestage): void {
         void this.props.restage(next.facts, next.gardenDay);
+        castShadows(this.props);
+    }
+
+    /** The yard as its editor has it, which is not what is saved yet (`CampStage`); the camp's next frame shows the saved one again. */
+    async showYard(yard: RoomLayout): Promise<void> {
+        const next = this.disposed ? null : this.garden.sync({ yard, day: null });
+        if (!next) return;
+        const stood = this.props.restage(next.facts, next.gardenDay);
+        castShadows(this.props);
+        await stood;
         castShadows(this.props);
     }
 

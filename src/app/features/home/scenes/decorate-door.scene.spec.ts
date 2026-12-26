@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { Scenes } from '../../../shared/enums/scenes';
+import { usePacks, useYardPieces } from '../../../shared/config/pack-assets';
 import type { YardSpot } from '../lib/decorate-return';
 import { CELL_PX } from './interior-set';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+    vi.restoreAllMocks();
+    usePacks(false);
+    useYardPieces(false);
+});
 
 /**
  * The plot scene's half of the Decorate entry (decorate-entry.ts): which
@@ -98,6 +103,24 @@ describe('the yard\'s Decorate walks in through the house\'s door', () => {
         });
         // Walked in: the yard's door is not put back up behind the player.
         expect(subject.editor.setHouseDoor).not.toHaveBeenCalled();
+    });
+
+    it('with packs, the yard\'s own editor opens from the camp on screen, and nothing opens while that is still loading', async () => {
+        usePacks();
+        useYardPieces();
+        const enterPackHome = vi.fn(async () => undefined);
+        const stage = vi.fn<() => unknown>(() => null);
+        const subject = pressable({
+            livesInPacks: () => true,
+            camp3dWalk: { framing: () => null, stage },
+            enterPackHome,
+        });
+        await scene.decorateFromYard.call(subject);
+        expect(enterPackHome).not.toHaveBeenCalled();
+        stage.mockReturnValue({});
+        await scene.decorateFromYard.call(subject);
+        expect(enterPackHome).toHaveBeenCalledExactlyOnceWith('yard');
+        expect(subject.enterInterior).not.toHaveBeenCalled();
     });
 
     it('a walk called off puts the yard\'s door back', async () => {

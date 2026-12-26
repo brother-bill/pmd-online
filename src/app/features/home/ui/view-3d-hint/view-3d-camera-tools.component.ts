@@ -1,7 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input, model, output } from '@angular/core';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, type LibIconName, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+
+import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 
 let nextToolsId = 0;
 
@@ -9,6 +11,8 @@ let nextToolsId = 0;
 export interface View3dCameraTool {
     readonly command: string;
     readonly icon: LibIconName;
+    /** The furnishing screens' drawing of it, where the row is one of theirs (`drawn`). */
+    readonly drawn?: HudIconName;
     /** The accessible name; the visible label too when `labelled`. */
     readonly name: string;
     /** `aria-keyshortcuts`, or null with no key bound. */
@@ -152,13 +156,14 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
 @Component({
     selector: 'app-view-3d-camera-tools',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibToolTipDirective, NgTemplateOutlet, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent],
+    imports: [HudIconComponent, LibToolTipDirective, NgTemplateOutlet, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent],
     host: {
         class: 'pmd-hud-panel',
         role: 'group',
         '[attr.aria-label]': 'label()',
         '[class.compact]': 'collapsible()',
         '[class.touch-panel]': 'panel()',
+        '[class.drawn]': 'drawn()',
         '[style.--view3d-row-tools]': 'panel() ? tools().length : null',
         '[style.--view3d-row-segments]': 'panel() ? segments().length : null',
     },
@@ -175,7 +180,11 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
                 [attr.aria-disabled]="tool.refused ? 'true' : null"
                 [attr.aria-describedby]="tool.refused ? (tool.reason ? reasonId(tool) : (tool.describedBy || null)) : null"
                 (click)="pressed.emit(tool.command)">
-                <lib-icon [name]="tool.icon" />
+                @if (drawn() && tool.drawn) {
+                    <app-hud-icon [name]="tool.drawn" />
+                } @else {
+                    <lib-icon [name]="tool.icon" />
+                }
                 @if (tool.labelled && !panel()) {
                     <span class="label">{{ tool.name }}</span>
                 }
@@ -282,6 +291,8 @@ export function view3dPhoneRowSize(count: number, segments: number = count): { r
             justify-content: center;
         }
         .tool lib-icon { font-size: 1.2em; color: var(--pmd-gold, #ffd76a); }
+        .tool app-hud-icon { font-size: 1.2em; }
+        :host(.drawn) .tool lib-icon { color: inherit; }
         .label { white-space: nowrap; }
         /* A phone's screen (owner 2026-12-01, an iPhone 13 Pro: "showing 6
            icons horizontally blocks a lot of the top of the screen, maybe we
@@ -325,6 +336,8 @@ export class View3dCameraToolsComponent {
     readonly scrollOnLabel = input(this.word('scroll_strip.on', 'Scroll on'));
     /** The phone row's runs: zoom in and out as one. */
     protected readonly segments = computed(() => view3dToolSegments(this.tools()));
+    /** Draw the icons of the home and the shop (the camp's row), white, not the gold ones of the lake's. */
+    readonly drawn = input(false, { transform: booleanAttribute });
     /** Folded to the toggle alone; only read while `collapsible`. */
     readonly collapsed = model(false);
     /** The folded region's id, for the toggle's `aria-controls`. */

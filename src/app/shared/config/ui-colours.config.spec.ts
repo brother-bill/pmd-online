@@ -260,6 +260,27 @@ describe('game button text contrast', () => {
         }
     });
 
+    it('gives the camp the near-black of the home and the shop, one copy, only while the camp is up (owner 2026-12-26)', () => {
+        const css = withoutComments(STYLES);
+        const panel = /--pmd-place-panel: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\);/.exec(css)!.slice(1).map(Number);
+        for (const scene of [0, 255]) {
+            const fill = panel.slice(0, 3).map(channel => channel * panel[3] + scene * (1 - panel[3])) as Rgb;
+            for (const ink of [TEXT, rgb(GOLD!), rgb(token('pmd-warn'))]) expect(contrast(ink, fill), `over ${scene}`).toBeGreaterThanOrEqual(4.5);
+        }
+        const rules = [...css.matchAll(/^(\[data-pmd-place\][^{]*)\{([^}]*)\}/gm)];
+        expect(rules).toHaveLength(3);
+        const buttons = rules.find(([, selector]) => selector.includes('.pmd-hud-btn'))![2];
+        for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
+            expect(contrast(TEXT, rgb(fillOf(buttons, name)!)), name).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(rgb(GOLD!), rgb(fillOf(buttons, name)!)), `the ring on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        expect(CAMP_HOST).toContain("setAttribute('data-pmd-place'");
+        expect(CAMP_HOST).toContain("removeAttribute('data-pmd-place')");
+        for (const file of ['ui/rooms/room-view/room-view', 'ui/rooms/room-switcher/room-switcher', 'ui/dialog/pack-room-dialog/pack-room-dialog', 'ui/dialog/pack-visit-dialog/pack-visit-dialog']) {
+            expect(source(`app/features/home/${file}.component.ts`), file).not.toMatch(/rgb\(8 14 34/);
+        }
+    });
+
     it('backs the chat / dungeon log head controls with the solid HUD fills wherever the panel renders (owner 2026-12-10)', () => {
         // Move, the fold arrow, Resize and Team/Town ride the panel's top
         // edge, half over the game. On the lib's 10% wash their white icons

@@ -39,6 +39,7 @@ export const ROOM_ICONS = {
     discard: [{ d: 'M5.5 7h13l-1.2 14H6.7Z', fill: CORAL }, { d: 'M4 4.5h5L10 3h4l1 1.5h5V7H4Z', fill: CREAM }, { d: 'M10 10v8m4-8v8', line: '#8c3b30', wide: 1.6 }],
     size: [{ d: 'M2.5 8.5h19v7h-19z', fill: GOLD }, { d: 'M6 8.5v3m3-3v4.5m3-4.5v3m3-3v4.5m3-4.5v3', line: '#7a5a14', wide: 1.4 }],
     kind: [{ d: 'M12 2.5 22 11h-3v10H5V11H2Z', fill: CORAL }, { d: 'M9.5 14h5v7h-5z', fill: CREAM }],
+    plant: [{ d: 'M12 20v-9', line: MINT, wide: 2.4 }, { d: 'M12 12.5C5.5 12.5 3 9 3 4.5c6 0 9 3 9 8Zm0 0c0-4.6 3-7 9-7 0 4.5-2.5 7-9 7Z', fill: MINT }, { d: 'M4.5 18.5h15V22h-15z', fill: WOOD }],
     walls: [WALL, { d: 'M2.5 9.5h19m-19 5h19M9 4.5v5m6 0v5M9 14.5v5', line: '#c9a78a', wide: 1.3 }],
     floor: [{ d: 'm12 5 10 6-10 6L2 11Z', fill: WOOD }, { d: 'm7 8 10 6M12 5l10 6-10 6L2 11Zm5 3L7 14', line: '#8a5b30', wide: 1.1 }],
     whole: [WALL],

@@ -1,5 +1,5 @@
 import { MediaMatcher } from '@angular/cdk/layout';
-import { ApplicationRef, type WritableSignal } from '@angular/core';
+import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -25,6 +25,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { HomeService } from '../../../services/home.service';
 import { PackHomeService } from '../../../services/pack-home.service';
+import type { BedHeld, BedRow } from '../../../services/yard-beds.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { usePacks } from '../../../../../shared/config/pack-assets';
@@ -72,7 +73,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
-        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null),
+        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null), pose: vi.fn(() => ({ x: 0, z: 0, facing: 0 })),
     };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
@@ -532,9 +533,9 @@ describe('the player\'s own home', () => {
         expect(root.textContent).toContain('could not be read');
     });
 
-    it('furnishes the yard with what is left of theirs, nature pieces too, and leaves its beds to the garden editor', async () => {
+    it('furnishes the yard with what is left of theirs, nature pieces too', async () => {
         const save = saved({ owned: { '1/R1_Chair_1': 2, 'nature/fence-1': 3 }, rooms: { [BIG_HOME.id]: { pieces: [CHAIR] } } });
-        const { root, stage, create, settle, tab, click, close, frame } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), save);
+        const { root, stage, create, settle, click, frame } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] } }), save);
         expect((stage.show.mock.calls[0] as unknown as [PackRoomSet])[0].id).toBe(YARD_ID);
         expect(frame().label()).toBe('Your yard');
         const text = () => root.querySelector('app-ware-aisles')?.textContent ?? '';
@@ -550,9 +551,65 @@ describe('the player\'s own home', () => {
         create.mock.calls[0][0].kept.write(YARD_ID, [CHAIR]);
         await settle();
         expect(save.state.placed[0]).toMatchObject({ rooms: { [BIG_HOME.id]: { pieces: [{ id: 'a' }] }, [YARD_ID]: { pieces: [{ id: 'a' }] } } });
+    });
+
+    /** The yard's beds as the dialog drives them; the rules are `YardBedsService`'s own spec's. */
+    function garden() {
+        const held = signal<BedHeld | null>(null);
+        const canUndo = signal(false);
+        const flower: BedHeld = { name: 'Red rose', turns: false, fresh: false, fast: null, trouble: null, grown: true };
+        const seed: BedRow = { kind: 'seed', key: 'seed/rose:111', furnitureId: 'flowers_rose_1', name: 'Red rose seeds', count: 2, flower: null, from: { bag: 0 } };
+        const letGo = vi.fn(() => held.set(null));
+        const beds = {
+            inHand: held.asReadonly(), canUndo: canUndo.asReadonly(), busy: signal(false).asReadonly(), refused: signal(null).asReadonly(), rows: signal([seed]).asReadonly(),
+            takeUp: vi.fn(() => { held.set(flower); return true; }), take: vi.fn(() => { held.set({ ...flower, fresh: true }); return true; }),
+            setDown: vi.fn(async () => { held.set(null); canUndo.set(true); return true; }), putBack: letGo, close: vi.fn(),
+            putAway: vi.fn(async () => { held.set(null); return true; }), turn: vi.fn(), undo: vi.fn(async () => true),
+        };
+        return { beds, held, flower };
+    }
+
+    it('takes a pressed bed up, puts it down for a press beside it, and takes that back with Undo', async () => {
+        const { beds } = garden();
+        const { root, create, settle, click } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] }, beds: beds as never }), saved());
+        const deps = create.mock.calls[0][0];
+        deps.onBed!('rose-1');
+        await settle();
+        expect(beds.takeUp).toHaveBeenCalledExactlyOnceWith('rose-1');
+        expect(root.querySelector('[data-testid="bed-float"]')?.textContent).toContain('Red rose');
+        deps.onBed!(null);
+        await settle();
+        expect(beds.setDown).toHaveBeenCalledOnce();
+        expect(root.querySelector('[data-testid="bed-float"]')).toBeNull();
+        await click('[data-act="undo"]');
+        expect(beds.undo).toHaveBeenCalledOnce();
+    });
+
+    it('asks before a grown plant is put away, not before a new one goes back, and lets go on Escape', async () => {
+        const { beds, held, flower } = garden();
+        const { root, stage, create, settle, tab, click } = await mount(true, SHOWN, stay({ start: 'yard', yard: { w: 7, d: 7, taken: [] }, beds: beds as never }), saved());
+        const deps = create.mock.calls[0][0];
+        confirm.mockClear();
+        deps.onBed!('rose-1');
+        await settle();
+        confirm.mockResolvedValueOnce(false);
+        await click('[data-testid="bed-float"] [data-bed-act="putAway"]');
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(beds.putAway).not.toHaveBeenCalled();
+        await click('[data-testid="bed-float"] [data-bed-act="putAway"]');
+        expect(beds.putAway).toHaveBeenCalledOnce();
         await tab('House and garden');
-        await click('[data-stay="garden"]');
-        await vi.waitFor(() => expect(close).toHaveBeenCalledWith('garden'));
+        await click('[data-bed="seed/rose:111"]');
+        expect(beds.take).toHaveBeenCalledOnce();
+        expect(root.querySelector('app-yard-beds [data-bed-act="down"]')?.textContent).toContain('Plant it here');
+        await click('app-yard-beds [data-way="up"]');
+        expect(stage.nudge).toHaveBeenLastCalledWith('up');
+        held.set({ ...flower, trouble: 'Nothing can stand here.' });
+        await settle();
+        expect(root.querySelector('[data-testid="yard-beds-status"]')?.textContent).toBe('Nothing can stand here.');
+        root.querySelector('app-yard-beds')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await settle();
+        expect(beds.putBack).toHaveBeenCalled();
     });
 
     it('moves the house and the shop from the yard\'s garden tab, and lets go of one on Escape', async () => {

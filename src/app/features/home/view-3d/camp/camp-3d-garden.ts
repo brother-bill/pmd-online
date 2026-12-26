@@ -104,6 +104,9 @@ export interface Camp3dSparkleSource {
  */
 export type Camp3dGardenGround = Pick<CampHeightfield, 'toWorld' | 'worldPerPx'>;
 
+/** Under this in a mark's `userData`: which bed each of its instances is of. */
+export const BED_IDS = 'bedIds';
+
 /** The radiant ring's gold, and how much wider than one cell it is. */
 const RADIANT_COLOUR = 0xffd76b;
 const RADIANT_SCALE = 1.3;
@@ -424,6 +427,7 @@ export class Camp3dGardenMarks {
         if (beds.length === 0) return;
         const mesh = new THREE.InstancedMesh(this.soilGeometry, this.soilMaterial, beds.length);
         mesh.name = 'camp-3d-soil';
+        mesh.userData[BED_IDS] = beds.map(bed => bed.instanceId);
         // Before the contact shadows (0) and the rings (2): it lies under both.
         mesh.renderOrder = -1;
         mesh.receiveShadow = true;
@@ -449,6 +453,7 @@ export class Camp3dGardenMarks {
         if (rings.length === 0) return;
         const mesh = new THREE.InstancedMesh(this.ringGeometry, this.ringMaterial, rings.length);
         mesh.name = 'camp-3d-radiant';
+        mesh.userData[BED_IDS] = rings.map(ring => ring.instanceId);
         mesh.renderOrder = 2;
         const matrix = new THREE.Matrix4();
         const position = new THREE.Vector3();

@@ -45,7 +45,7 @@ export interface PackVisit {
         :host { display: block; }
         .whole { position: relative; display: flex; height: 100%; }
         .ways { position: absolute; z-index: 3; top: var(--ui-space-3); left: var(--ui-space-3); }
-        .ways button { display: flex; align-items: center; gap: 6px; background-color: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; --room-icon-size: 15px; --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
+        .ways button { display: flex; align-items: center; gap: 6px; background-color: var(--pmd-place-panel); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; --room-icon-size: 15px; --lib-game-btn-padding: 4px 8px; --lib-game-btn-min-height: var(--ui-target-min); }
     `,
 })
 export class PackVisitDialogComponent {

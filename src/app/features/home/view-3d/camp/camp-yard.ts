@@ -11,6 +11,7 @@ import { seatKind, SeatTop } from '../rooms/pack-room-parts';
 import { alongSurface, plainGeometry } from '../rooms/pack-room-set';
 import type { YardPiece, YardScenery } from '../rooms/pack-yard-plot';
 import type { Camp3dLampSource } from './camp-3d-lights';
+import { BED_IDS } from './camp-3d-garden';
 import { camp3dYardOffset } from './camp-3d-props';
 import type { CampStage } from '../rooms/yard-camp-stage';
 
@@ -195,8 +196,10 @@ function free(pack: PackPieces, drawn: ReadonlySet<THREE.Material>): void {
 
 /** What of the camp stands round the yard while it is furnished; no lawn, no sky, nobody. */
 const AROUND: readonly string[] = ['camp-3d-ground', 'camp-3d-foliage', 'camp-3d-scenery', 'camp-3d-wild-flowers', 'camp-3d-props', 'camp-3d-garden'];
+/** Where its garden beds are. */
+const BEDS_IN: readonly string[] = ['camp-3d-props', 'camp-3d-garden'];
 /** Its own shadows lie on the ground there already. */
-const LEFT_OUT = /shadow|smoke|glow|flame|ember/;
+const LEFT_OUT = /shadow|smoke|glow|flame|ember|sparkle/;
 
 /** The one that can be moved a mesh is part of. */
 function partOf(mesh: THREE.Object3D, root: THREE.Object3D, { house, shop }: { readonly house: THREE.Group; readonly shop: THREE.Group }): THREE.Group | null {
@@ -207,12 +210,39 @@ function partOf(mesh: THREE.Object3D, root: THREE.Object3D, { house, shop }: { r
     return null;
 }
 
+/** The one of these beds a mesh is part of. */
+function bedOf(mesh: THREE.Object3D, root: THREE.Object3D, beds: ReadonlySet<string>): string | null {
+    for (let at: THREE.Object3D | null = mesh; at && at !== root; at = at.parent) {
+        const id: unknown = at.userData['instanceId'];
+        if (typeof id === 'string' && beds.has(id)) return id;
+    }
+    return null;
+}
+
+/** One of a mark's instances, alone. */
+function oneOf(marks: THREE.InstancedMesh, index: number): THREE.InstancedMesh {
+    const one = new THREE.InstancedMesh(marks.geometry, marks.material, 1);
+    const matrix = new THREE.Matrix4();
+    marks.getMatrixAt(index, matrix);
+    one.setMatrixAt(0, matrix);
+    if (marks.instanceColor) {
+        const color = new THREE.Color();
+        marks.getColorAt(index, color);
+        one.setColorAt(0, color);
+    }
+    one.name = marks.name;
+    one.renderOrder = marks.renderOrder;
+    one.receiveShadow = marks.receiveShadow;
+    return one;
+}
+
 /**
  * The camp as it stands now, to see round the yard in another picture:
  * copies that share its shapes' numbers and its pictures' files, the yard's
  * middle at 0, 0 and a cell a meter.
  */
-export function campAround({ scene, field, props }: CampStage): YardScenery | null {
+export function campAround(stage: CampStage): YardScenery | null {
+    const { scene, field, props } = stage;
     const { layout, origin } = props.editorYard();
     if (!layout) return null;
     const { at, meter } = yardSpot(field, layout, origin);
@@ -256,29 +286,73 @@ export function campAround({ scene, field, props }: CampStage): YardScenery | nu
         }
         return paint;
     };
-    for (const root of scene.children) {
-        if (!AROUND.includes(root.name)) continue;
+    const beds = new Map<string, THREE.Group>();
+    const bedFar = new Set<THREE.Object3D>();
+    let bedIds: ReadonlySet<string> = new Set(layout.placed.map(({ instanceId }) => instanceId));
+    const partsOfBed = (id: string): THREE.Group => {
+        let bed = beds.get(id);
+        if (!bed) {
+            beds.set(id, bed = new THREE.Group());
+            group.add(bed);
+        }
+        return bed;
+    };
+    /** Copy what is seen of a root: all of it, or its beds alone. */
+    const copyOf = (root: THREE.Object3D, bedsOnly: boolean): void => {
         root.updateWorldMatrix(true, true);
         root.traverseVisible(object => {
             const mesh = object as THREE.Mesh;
             if (!mesh.isMesh || LEFT_OUT.test(mesh.name)) return;
-            const copy = mesh.clone(false);
-            copy.geometry = shapeOf(mesh.geometry);
-            copy.material = Array.isArray(mesh.material) ? mesh.material.map(paintOf) : paintOf(mesh.material);
-            copy.matrixAutoUpdate = false;
-            copy.matrix.copy(mesh.matrixWorld);
-            (partOf(mesh, root, movable) ?? group).add(copy);
-            if (root.name !== 'camp-3d-ground') far.push(copy);
+            const place = (copy: THREE.Mesh, into: THREE.Object3D, bed: boolean): void => {
+                copy.geometry = shapeOf(mesh.geometry);
+                copy.material = Array.isArray(mesh.material) ? mesh.material.map(paintOf) : paintOf(mesh.material);
+                copy.matrixAutoUpdate = false;
+                copy.matrix.copy(mesh.matrixWorld);
+                into.add(copy);
+                if (root.name === 'camp-3d-ground') return;
+                far.push(copy);
+                if (bed) bedFar.add(copy);
+            };
+            const marks = mesh.userData[BED_IDS] as readonly string[] | undefined;
+            if (marks) {
+                marks.forEach((id, index) => place(oneOf(mesh as THREE.InstancedMesh, index), partsOfBed(id), true));
+                return;
+            }
+            const bed = bedOf(mesh, root, bedIds);
+            if (bed) place(mesh.clone(false), partsOfBed(bed), true);
+            else if (!bedsOnly) place(mesh.clone(false), partOf(mesh, root, movable) ?? group, false);
         });
-    }
+    };
+    const freeCopies = (root: THREE.Object3D): void => root.traverse(child => { if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose(); });
+    for (const root of scene.children) if (AROUND.includes(root.name)) copyOf(root, false);
+    let gone = false;
+    let asked = 0;
+    const redraw = async (yard: Parameters<CampStage['showYard']>[0]): Promise<boolean> => {
+        const ask = ++asked;
+        await stage.showYard(yard);
+        if (gone || ask !== asked) return false;
+        for (const bed of beds.values()) {
+            freeCopies(bed);
+            bed.removeFromParent();
+        }
+        beds.clear();
+        far.splice(0, far.length, ...far.filter(each => !bedFar.has(each)));
+        bedFar.clear();
+        bedIds = new Set(yard.placed.map(({ instanceId }) => instanceId));
+        for (const root of scene.children) if (BEDS_IN.includes(root.name)) copyOf(root, true);
+        group.updateMatrixWorld(true);
+        return true;
+    };
     return {
         group,
         far,
         movable,
         cell: meter,
+        beds: { parts: () => beds, redraw },
         dispose: () => {
+            gone = true;
             group.removeFromParent();
-            group.traverse(child => { if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose(); });
+            freeCopies(group);
             for (const each of [...geometries.values(), ...materials.values(), ...pictures.values()]) each.dispose();
         },
     };

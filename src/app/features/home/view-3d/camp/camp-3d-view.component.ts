@@ -291,7 +291,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     template: `
         <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()" data-screen-notice-avoid>
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-                [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phoneRow()"
+                [tools]="cameraButtons()" drawn (pressed)="pressTool($event)" [panel]="phoneRow()"
                 [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
                 [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
             @if (touchDevice()) {
@@ -559,7 +559,7 @@ export class Camp3dViewComponent implements OnInit {
         const panel = this.touchPanel();
         const camera = camp3dCameraTools({
             turnsOnly: this.touchEditing(),
-            iconOnly: this.phoneRow(),
+            iconOnly: true,
             name: key => this.t(key),
             keysFor: action => this.bindings.keysFor(action),
         });

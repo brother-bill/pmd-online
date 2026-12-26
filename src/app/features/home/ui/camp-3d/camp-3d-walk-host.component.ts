@@ -175,7 +175,13 @@ export class Camp3dWalkHostComponent {
             frame = view.requestAnimationFrame(tick);
             onCleanup(() => view.cancelAnimationFrame(frame));
         });
-        inject(DestroyRef).onDestroy(() => this.leaveFocus(false));
+        // The camp's HUD, chat and story box wear the home's near-black while it is up (styles.scss).
+        const page = this.document.documentElement;
+        page.setAttribute('data-pmd-place', '');
+        inject(DestroyRef).onDestroy(() => {
+            page.removeAttribute('data-pmd-place');
+            this.leaveFocus(false);
+        });
         effect(() => {
             if (!this.walk.offered() || this.walk.isOpen()) return;
             const tier = this.graphics.settings().modelTier;

@@ -121,6 +121,7 @@ import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from 
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
 import { PackHomeService } from '../services/pack-home.service';
 import { YardPiecesService } from '../services/yard-pieces.service';
+import { YardBedsService } from '../services/yard-beds.service';
 import { readSpots, type CellsAway } from '../lib/camp-spots';
 import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardBox, YardMoves, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
@@ -581,6 +582,7 @@ export class PlotScene extends DistrictScene {
     private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
+    private readonly yardBeds = inject(YardBedsService);
     private readonly packHomes = inject(PackHomeService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
@@ -1973,11 +1975,12 @@ export class PlotScene extends DistrictScene {
     private async decorateFromYard(): Promise<void> {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
-        if (this.livesInPacks() && yardPiecesOn() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
-        else await this.decorateGarden();
+        if (!this.livesInPacks() || !yardPiecesOn()) await this.decorateGarden();
+        // A camp that is still coming up has no yard to show yet: never the old editor in its place.
+        else if (this.camp3dWalk.stage()) await this.enterPackHome('yard');
     }
 
-    /** The old editor, on the Yard: where its beds and the pieces from before the packs are moved. */
+    /** The old editor, on the Yard: only where there are no packs. */
     private async decorateGarden(): Promise<void> {
         if (!this.player?.sprite) return;
         // Where the player is, so the editor's close puts them back here.
@@ -4880,17 +4883,22 @@ export class PlotScene extends DistrictScene {
         if (!around || !room) return null;
         const { w, h: d } = this.yardSize();
         // A path or a rug is stood on; the rest of the old pieces, and every bed, keep their ground.
-        const solid = room.placed.filter(item => !liesFlat(item.furnitureId));
-        const old = footprintYardCells(solid);
+        const old = (): Set<string> => new Set(footprintYardCells((this.yardRoom()?.placed ?? []).filter(item => !liesFlat(item.furnitureId))));
         const moves = this.yardMoves(old);
+        const spots = () => this.wantedSpots() ?? { house: { x: 0, y: 0 }, stall: { x: 0, y: 0 } };
+        const blocked = (): Set<string> => {
+            const { house, stall } = spots();
+            return this.blockedGround(this.awayFrom(this.yardMiddle(), house), this.viewStructure(), this.stallAt(stall));
+        };
         const ground = (): YardBox[] => {
-            const { house, stall } = this.wantedSpots() ?? { house: { x: 0, y: 0 }, stall: { x: 0, y: 0 } };
-            const cells = this.blockedGround(this.awayFrom(this.yardMiddle(), house), this.viewStructure(), this.stallAt(stall));
+            const { house } = spots();
             // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
             const { x, y } = yardDoorCell(this.yardSize());
-            return takenGround([...cells, ...old, cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d });
+            return takenGround([...blocked(), ...old(), cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d });
         };
-        return { w, d, get taken() { return ground(); }, around, ...(moves && { moves }) };
+        const limit = campYardLimit(this.viewTerrain().id);
+        await this.yardBeds.open({ blocked, shown: yard => yardWithinLimit(yard, limit) });
+        return { w, d, get taken() { return ground(); }, around, beds: this.yardBeds, ...(moves && { moves }) };
     }
 
     private awayFrom(point: MapPoint, cells: CellsAway): MapPoint {
@@ -4902,8 +4910,8 @@ export class PlotScene extends DistrictScene {
         return stall ? this.awayFrom(stall, cells) : null;
     }
 
-    /** What the yard's editor moves the house and the shop with; `old` are the cells of what else stands there. */
-    private yardMoves(old: ReadonlySet<string>): YardMoves | null {
+    /** What the yard's editor moves the house and the shop with; `old` answers the cells of what else stands there. */
+    private yardMoves(old: () => ReadonlySet<string>): YardMoves | null {
         const { spots } = this;
         const check = this.checkOfSpots();
         if (!spots || !check) return null;
@@ -4925,7 +4933,7 @@ export class PlotScene extends DistrictScene {
                 return now ? { house: now.house, shop: now.stall } : drawn;
             },
             needs,
-            trouble: at => check.trouble(at.house, at.shop) ?? ([...coveredCells(needs(at), this.yardSize())].some(cell => old.has(cell)) ? 'blocked' : null),
+            trouble: at => check.trouble(at.house, at.shop) ?? ([...coveredCells(needs(at), this.yardSize())].some(cell => old().has(cell)) ? 'blocked' : null),
             keep: ({ house, shop }) => this.packHomes.keepSpots(readSpots({ camp: this.terrain.id, house, shop })),
         };
     }
@@ -4940,7 +4948,6 @@ export class PlotScene extends DistrictScene {
             if (!this.scene.isActive()) return;
             this.dialogBusy = false;
             if (left === 'old') await this.enterInterior();
-            else if (left === 'garden') await this.decorateGarden();
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
         } finally {
@@ -4959,7 +4966,7 @@ export class PlotScene extends DistrictScene {
             key: this.visits.plotKey(),
             leader,
             others: housemates,
-            ...(yard && { yard }),
+            ...(yard && { yard, beds: this.yardBeds }),
             start,
             night: {
                 ask: () => this.asksToSleep(),
