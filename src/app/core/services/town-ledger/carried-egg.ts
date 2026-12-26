@@ -12,6 +12,13 @@ export interface EggWalk {
 }
 
 /**
+ * The bag the Egg waits in while a run walks it: the run's own, which took
+ * the town bag's items with it, or the town bag a seeded run left behind
+ * (doc 87 §10.2).
+ */
+export type EggBag = 'run' | 'town';
+
+/**
  * What the dungeon sees of the player's Egg (doc 91 §2.2, §8): the steps a
  * run walks with it in the bag.
  *
@@ -22,10 +29,12 @@ export interface EggWalk {
  */
 export interface CarriedEgg {
     /**
-     * The waiting Egg, read as being in the bag. Ask only while the run's bag
-     * holds an `egg` item: that item is what says the Egg is there.
+     * The waiting Egg in `bag`. `'run'` reads it as being there: ask only
+     * while the run's bag holds an `egg` item, since that item is what says
+     * so. `'town'` looks in the town bag itself, and answers null for an Egg
+     * in the Eggs tab or in a parked run's bag.
      */
-    walking(): Promise<EggWalk | null>;
+    walking(bag: EggBag): Promise<EggWalk | null>;
     /**
      * Add `steps` dungeon steps to the waiting Egg named `id`, kept at or
      * under its goal. The count after, or null when that Egg is not waiting

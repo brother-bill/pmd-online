@@ -7,6 +7,10 @@ import type { LeaderSwitchHost } from '../lib/turn-system/leader-switch';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * Links survive every leader switch (Discord 12-08/12-09, after #5792

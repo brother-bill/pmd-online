@@ -47,6 +47,15 @@ const manifest = {
             metadata: { id: '0001', name: 'Shiny', path: 'shiny', is_shiny: true },
             animations: { Idle: anim('Idle') },
         },
+        // A recolor picked at Chansey, drawn with only some of the animations, as many are.
+        '0003': {
+            metadata: { id: '0003', name: 'Altcolor', path: 'alt', is_shiny: false },
+            animations: { Idle: anim('Idle') },
+        },
+        '0004': {
+            metadata: { id: '0004', name: 'Mega', path: 'mega', is_shiny: true },
+            animations: { Idle: anim('Idle'), Attack: anim('Attack') },
+        },
         // A form, never a coat: only an arrived `form` asks for it.
         '0006': {
             metadata: { id: '0006', name: 'Libre', path: 'libre', is_shiny: false },
@@ -160,6 +169,20 @@ describe('PmdSpriteSheets', () => {
         // Its own cache entry: the plain Pikachu beside it is not drawn Libre.
         expect((await sheets.load('0025', ['Idle'])).variantId).toBe('0000');
         expect((await sheets.load('0025', ['Idle'], { form: '0009' })).variantId).toBe('0000');
+    });
+
+    it('draws a look in its own colors, each animation it lacks in the usual ones, and a Mega as its Mega', async () => {
+        const { sheets, requested } = fakeCdn();
+        const look = await sheets.load('0025', FISHING_ANIMATIONS, { look: '0003' });
+        expect(look.variantId).toBe('0003');
+        expect([...look.animations.keys()]).toEqual(['Idle', 'Throw']);
+        const atlases = () => requested.filter(url => url.endsWith('-Anim.png')).map(url => url.slice(`${CDN}/sprites/0025/`.length));
+        expect(atlases()).toEqual(['alt/Idle-Anim.png', 'normal/Attack-Anim.png']);
+        requested.length = 0;
+        // Its own cache entry, beside the plain one's.
+        expect((await sheets.load('0025', FISHING_ANIMATIONS)).variantId).toBe('0000');
+        expect((await sheets.load('0025', FISHING_ANIMATIONS, { mega: 'Mega' })).variantId).toBe('0004');
+        expect(atlases()).toEqual(['normal/Idle-Anim.png', 'normal/Attack-Anim.png', 'mega/Idle-Anim.png', 'mega/Attack-Anim.png']);
     });
 
     it('caches per registry: the same ask is one fetch', async () => {

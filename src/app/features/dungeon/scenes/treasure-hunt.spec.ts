@@ -14,6 +14,10 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { BossFloorHost } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The treasure hunt job (#7152): a find-item whose target is the client's

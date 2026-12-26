@@ -9,9 +9,9 @@ import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { EntityGrid } from './entity-grid';
 import { EnemyEntity } from './enemy-entity';
-import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
+import type { DungeonEntity, EntityStats, EntityStatus, FoeStrength } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { createEntityStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
+import { createEntityStats, createFoeStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
 import { wildMovesetRng } from '../wild-moveset';
 import { drawsWildSleep } from '../wild-sleep';
 import { layWildSleep } from './status-engine';
@@ -96,6 +96,12 @@ export interface SpawnOptions {
      * nobody sleeps, exactly as before.
      */
     sleepPercent?: number;
+    /**
+     * What the floor makes of every wild body (`DungeonRunService.foeStrengthOn`,
+     * doc 106 §3.1), on whichever path it comes in. Absent (everywhere but a
+     * Pit in the order of the day) → as strong as its species, as before.
+     */
+    strength?: FoeStrength;
 }
 
 /**
@@ -555,7 +561,7 @@ export class EnemySpawner {
             const { pos, species, level, shiny, coatDraw, index, manager, moves, guise, spotSeed } = result.value;
             if (!manager) continue;
 
-            const stats = createEntityStats(species.name, level);
+            const stats = createFoeStats(species.name, level, options?.strength);
             if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
@@ -729,7 +735,7 @@ export class EnemySpawner {
             if (result.status !== 'fulfilled') continue;
             const { pos, species, level, shiny, coatDraw, id, manager, moves, guise, spotSeed } = result.value;
             if (!manager) continue;
-            const stats = createEntityStats(species.name, level);
+            const stats = createFoeStats(species.name, level, options?.strength);
             if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
@@ -899,7 +905,7 @@ export class EnemySpawner {
             // A scene that shut down cancels its loads: nobody to stand in for.
             if (!manager && !sceneStillLive(scene)) return null;
 
-            const stats = createEntityStats(species.name, level);
+            const stats = createFoeStats(species.name, level, options?.strength);
             if (look.guise) stats.illusion = look.guise;
 
             const driver = manager

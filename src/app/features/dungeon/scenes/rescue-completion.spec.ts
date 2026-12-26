@@ -9,6 +9,10 @@ import { RescueService } from '../services/rescue.service';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { rescueJobToMission } from '../services/rescue.service';
 import type { RescueCompletionResult } from '../services/rescue.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const job = { id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 1, seed: '123',
     teamName: 'Fallen', leaderSpecies: 'Pikachu', status: 'rescued' as const, createdAt: '2026-10-14' };
@@ -230,7 +234,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         Object.assign(h.scene, {
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
@@ -267,7 +271,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             rescue: TestBed.inject(RescueService),
             rescueConfirm: TestBed.inject(RescueConfirmService),
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn(), unstickAll: async () => 0 },

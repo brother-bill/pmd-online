@@ -41,7 +41,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDev
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
-import { CAFE_ROOM, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import { CAFE_ROOM, WORLD_PRESENCE_KEYS, WORLD_GUILD_MARK_KEY, type TownGuildMark } from '@singularity/pmd-contracts';
 import type {
     Mission,
     TurnCredentials,
@@ -50,6 +50,7 @@ import type {
     WorldRefuseReason,
     WorldPayload,
     WorldRosterEntry,
+    WorldGuildMate,
 } from '@singularity/pmd-contracts';
 import { getRelaySockets, type TurnServerConfig } from 'trystero';
 import { joinRoom, type DataPayload, type JoinRoomConfig, type MessageAction, type Room } from '../lib/room-transport';
@@ -286,7 +287,7 @@ import type {
     RunStartPayload,
     ExclusiveSetPayload,
 } from '../lib/protocol';
-import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PIT_ORDER_VERSION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
@@ -305,6 +306,7 @@ import {
     parseGardenWater,
     parseExclusiveSetMessage,
     parsePresence,
+    parseWorldGuildMark,
     parseRunStart,
     parseRhythmMessage,
     parsePartyEscape,
@@ -626,15 +628,23 @@ export interface PeerPresence {
     /**
      * 1 = this build can take a shortcut with its party (doc 105 §7): it
      * asks the everybody-or-no question and lands on `PartyExit.landing`. A
-     * CAPABILITY, sent whatever we are doing. One member without it and
+     * CAPABILITY, sent whatever we are doing, with the shortcuts' switch off
+     * too: such a build answers no at once. One member without it and
      * nothing is offered (`supportsShortcuts`). 0 = it reads the messages,
-     * but its dungeon scene does not act on them yet: the change that makes
-     * the scene land there raises it to 1, and no earlier one may, because a
-     * page left open on such a build would go down one floor while the
-     * others jump. A number of its own because older builds test
+     * but its dungeon scene does not act on them: it would go down one floor
+     * while the others jump. A number of its own because older builds test
      * `partyVoteVersion` for exactly 1. Party-only.
      */
     scv?: number;
+    /**
+     * Which orders of the Pit's dungeons this build lays, and how strong it
+     * makes their floors (doc 106 §5.3): its `PIT_ORDER_VERSION`. A
+     * CAPABILITY, sent whatever we are doing and whether or not the order of
+     * the day is on here. Only the very same number lays the same floors: one
+     * member with another, or with none, and a new run is on the main quest's
+     * order for the whole party (`supportsPitOrder`). Party-only.
+     */
+    pov?: number;
     /**
      * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
      * the picker open", 2 "I set out for the Pit and am waiting for the ones
@@ -657,8 +667,20 @@ export interface PeerPresence {
      * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
      * — party ghosts show the pose; nothing a peer asserts here writes any
      * local state (MP-1). Absent on older peers reads as not fishing.
+     * Never give it more values: an older build refuses the whole record.
      */
     fs?: number;
+    /**
+     * The angler's phase at the pond's lake (doc 108 §5): 0 or absent = not
+     * at the lake, then 1 to 6 (`lake-phase.ts`: at rest, line out, bite,
+     * reeling, landed, missed). Sent beside `fs`. With `fc` and `fcs` it is
+     * a claim, drawn and never trusted: no reward reads any of the three.
+     */
+    fl?: number;
+    /** The species held up after a catch, only while `fl` is 5; '' for an item, or nothing. */
+    fc?: string;
+    /** 1 while the Pokémon in `fc` is shiny. */
+    fcs?: number;
     /**
      * The sender's world peer id (doc 50 §7.2), '' or absent outside a world.
      * Party presence only: it is how `townPeersIn` knows a stranger in the
@@ -697,6 +719,12 @@ export interface PeerPresence {
      * never trusted for anything.
      */
     helper?: number;
+    /**
+     * The Guild they wear by their name (doc 102 §4 idea 5), as the RELAY
+     * stamped it on a world record. Never read off a party record: ask
+     * `guildMarkOf`, which finds a party-mate's on their world copy.
+     */
+    guildMark?: TownGuildMark;
     lastSeen: number;
 }
 
@@ -792,8 +820,10 @@ interface PresencePayload {
     ssv: number;
     /** 1 = this build speaks a Hiding floor's `hiding` phase (see PeerPresence.hsv). */
     hsv: number;
-    /** 1 = this build can take a shortcut with its party, 0 = not yet (see PeerPresence.scv). */
+    /** 1 = this build can take a shortcut with its party (see PeerPresence.scv). */
     scv: number;
+    /** The Pit orders this build lays (see PeerPresence.pov). */
+    pov: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
@@ -801,6 +831,12 @@ interface PresencePayload {
     ml: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
+    /** The phase at the lake, 0 = not there (see PeerPresence.fl). */
+    fl: number;
+    /** The species held up after a catch ('' = none) — see PeerPresence.fc. */
+    fc: string;
+    /** 1 = the held Pokémon is shiny (see PeerPresence.fcs). */
+    fcs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
     wid: string;
     /** The world we are seated in ('' = none) — see PeerPresence.wld. Never sent to the world. */
@@ -1118,7 +1154,7 @@ export class PartySessionService {
     private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
     /** The party's report tag to one teammate (`diagTag`, `party-report-tag.ts`). */
     private sendDiagTagAction?: (to: string) => void;
-    private sendRunStartAction?: (payload: RunStartPayload) => void;
+    private sendRunStartAction?: (payload: RunStartPayload, to?: string) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
     private rttTimer?: ReturnType<typeof setInterval>;
@@ -1209,11 +1245,15 @@ export class PartySessionService {
         dsv: 1,
         ssv: 1,
         hsv: 1,
-        scv: 0,
+        scv: 1,
+        pov: PIT_ORDER_VERSION,
         md: 0,
         mn: 0,
         ml: 0,
         fs: 0,
+        fl: 0,
+        fc: '',
+        fcs: 0,
         wid: '',
         wld: '',
         cs: '',
@@ -1421,6 +1461,7 @@ export class PartySessionService {
     private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
     private readonly _worldCafe = signal<WorldCafeServerFrame | null>(null);
     private readonly _worldFriendsOnline = signal<readonly string[]>([]);
+    private readonly _worldGuildAround = signal<readonly WorldGuildMate[] | null>(null);
     private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
     private sendWorldChatAction?: (payload: ChatPayload) => void;
     private sendWorldEmoteAction?: (payload: { move: string }) => void;
@@ -1532,6 +1573,18 @@ export class PartySessionService {
     onWorldDm?: (fromUserId: string, payload: unknown) => void;
     /** A direct message to `toUserId` was not delivered (the relay's `dmRe`). One listener, as above. */
     onWorldDmUnreachable?: (toUserId: string) => void;
+    /**
+     * The guildmates a Guild line would reach right now and the word for
+     * where each is (doc 102 §4, idea 3, `WorldRoom.guildAround`), by account
+     * id as the wire carries it. `null` with no world, after every drop of
+     * its socket, and until the relay has said: only then may a line be sent.
+     * `GuildMessagesService` is its reader.
+     */
+    readonly worldGuildAround = this._worldGuildAround.asReadonly();
+    /** A guildmate's line in the Guild channel, still unparsed. One listener: `GuildMessagesService`. */
+    onWorldGuild?: (fromUserId: string, payload: unknown) => void;
+    /** The last Guild line we sent reached nobody (the relay's `guildRe`). One listener, as above. */
+    onWorldGuildUnheard?: () => void;
     /**
      * The relay restarts in `ms` (its restart notice, `WorldRoom.onNotice`),
      * heard only while we stand in town: in a public room, not away in a
@@ -1991,7 +2044,7 @@ export class PartySessionService {
             void rttProbe.send(payload, { target: to });
         this.sendRttReplyAction = (payload, to) =>
             void rttReply.send(payload, { target: to });
-        this.sendRunStartAction = payload => void runStart.send(payload);
+        this.sendRunStartAction = (payload, to) => void (to === undefined ? runStart.send(payload) : runStart.send(payload, { target: to }));
 
         // The party's report tag (owner 2026-12-02): sent once to each
         // teammate as it is admitted, by whoever holds one, so two players'
@@ -3172,11 +3225,13 @@ export class PartySessionService {
                 this.eventLog.recv('world', 'presence', record, peerId);
                 const parsed = parsePresence(fromWorldPresence(record));
                 if (!parsed) continue;
+                const guildMark = parseWorldGuildMark(record[WORLD_GUILD_MARK_KEY]);
                 const before = (next ?? current).get(peerId)?.location;
                 next ??= new Map(current);
                 next.set(peerId, {
                     ...parsed,
                     accessories: normalizeAccessoryLook(parsed.accessories),
+                    ...(guildMark ? { guildMark } : {}),
                     peerId,
                     // The relay tick's place on its grid, not our receive time.
                     lastSeen: at,
@@ -3253,6 +3308,17 @@ export class PartySessionService {
         room.onDmUnreachable = to => {
             if (isCurrentWorld()) this.onWorldDmUnreachable?.(to);
         };
+        // The Guild channel (doc 102): the same, by Guild.
+        this._worldGuildAround.set(null);
+        room.onGuildAround = mates => {
+            if (isCurrentWorld()) this._worldGuildAround.set(mates);
+        };
+        room.onGuild = (from, payload) => {
+            if (isCurrentWorld()) this.onWorldGuild?.(from, payload);
+        };
+        room.onGuildUnheard = () => {
+            if (isCurrentWorld()) this.onWorldGuildUnheard?.();
+        };
         room.onRecent = lines => {
             if (!isCurrentWorld()) return;
             const carried = lines.filter(line => worldCarriesChatKind((line.d as { k?: unknown }).k));
@@ -3295,8 +3361,9 @@ export class PartySessionService {
     }
 
     /**
-     * The display name changed (`PlayerAliasService.nameChanged$`): open a
-     * new session on the world we are in, so everyone in Zosma sees it.
+     * The display name changed (`PlayerAliasService.nameChanged$`), or the
+     * Guild mark did (`GuildMarkService`), which the same ticket carries: open
+     * a new session on the world we are in, so everyone in Zosma sees it.
      *
      * The name others see (the roster, chat, a ghost's nameplate) is the
      * relay's: it writes the world ticket's `alias` claim over every presence
@@ -3403,6 +3470,16 @@ export class PartySessionService {
     }
 
     /**
+     * The Guild this peer wears by their name, on the relay's word: a
+     * stranger's off their own record, a party-mate's off their world copy.
+     * Null with no world between us.
+     */
+    guildMarkOf(peer: PeerPresence): TownGuildMark | null {
+        const world = this.isPartyPeer(peer.peerId) ? this._worldPeers().get(peer.wid ?? '') : peer;
+        return world?.guildMark ?? null;
+    }
+
+    /**
      * The world peers on the Stadium floor with us (§7.1), by world id: every
      * world peer whose presence stands in `club`, never ourselves. Null unless
      * WE stand there in a world that has welcomed us — which is also when our
@@ -3414,6 +3491,15 @@ export class PartySessionService {
         return [...this._worldPeers().values()]
             .filter(peer => peer.location === 'club' && peer.peerId !== self)
             .map(peer => peer.peerId);
+    }
+
+    /**
+     * Everybody else in our room of the world, by world id: the relay's own
+     * record of each, a party-mate's included. Empty outside a world.
+     */
+    worldPeersHere(): PeerPresence[] {
+        const self = this._worldSelfId();
+        return [...this._worldPeers().values()].filter(peer => peer.peerId !== self);
     }
 
     /** A world peer's leader species, from their world presence; null when they have none here. */
@@ -3468,13 +3554,14 @@ export class PartySessionService {
     }
 
     /**
-     * Hand the world relay the player's friends token and their "Friends can
-     * message me" switch (doc 84 §4.1, `WorldRoom.sendFriends`). False when
+     * Hand the world relay the player's friends token, their "Friends can
+     * message me" switch (doc 84 §4.1) and their Guild channel switch (doc
+     * 102), `WorldRoom.sendFriends`. False when
      * there is no world, or the frame did not leave (not welcomed yet: the
      * next `onWorldWelcome` is the moment to send it).
      */
-    sendWorldFriends(token: string, open: boolean): boolean {
-        return this.worldRoom?.sendFriends(token, open) ?? false;
+    sendWorldFriends(token: string, open: boolean, guild: boolean): boolean {
+        return this.worldRoom?.sendFriends(token, open, guild) ?? false;
     }
 
     /**
@@ -3488,11 +3575,22 @@ export class PartySessionService {
     }
 
     /**
-     * Report a free-text line a friend sent in a direct message (doc 84 §4.2,
-     * `report { from }`): `fromUserId` is the account id their `dm` carried.
-     * False as `reportWorldLine`.
+     * A line to the player's Guild (doc 102 §4, idea 3, `WorldRoom.sendGuild`).
+     * False when there is no world, before its relay's first `guildAround`, or
+     * when the frame did not leave; one nobody heard comes back through
+     * `onWorldGuildUnheard`.
      */
-    reportWorldDm(fromUserId: string, line: string): boolean {
+    sendWorldGuild(payload: ChatPayload): boolean {
+        return this.worldRoom?.sendGuild(payload) ?? false;
+    }
+
+    /**
+     * Report a free-text line a friend sent in a direct message (doc 84 §4.2,
+     * `report { from }`) or a guildmate said in the Guild channel (doc 102):
+     * `fromUserId` is the account id their `dm` or `guild` carried. False as
+     * `reportWorldLine`.
+     */
+    reportWorldAccount(fromUserId: string, line: string): boolean {
         return this.worldRoom?.report({ from: fromUserId }, line) ?? false;
     }
 
@@ -3647,6 +3745,7 @@ export class PartySessionService {
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
         room.onCafe = room.onNotice = room.onPresenceBatch = room.onRecent = null;
         room.onFriendsOnline = room.onDm = room.onDmUnreachable = null;
+        room.onGuildAround = room.onGuild = room.onGuildUnheard = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -3671,6 +3770,7 @@ export class PartySessionService {
         this._worldRoster.set([]);
         this.setWorldCafe(null);
         this._worldFriendsOnline.set([]);
+        this._worldGuildAround.set(null);
         this.setWorldInPresence('', '');
     }
 
@@ -3747,11 +3847,13 @@ export class PartySessionService {
     /**
      * Our presence as the world may see it (§6): `WORLD_PRESENCE_KEYS` only,
      * plus the party tag while we are in a party. Never `floor`, HP, stats,
-     * statuses, the raid claim, a plot or `wid`.
+     * statuses, the raid claim, a plot or `wid`, and never a Guild mark: only
+     * the relay puts one on anybody.
      */
     private worldPresence(): Record<string, string | number> {
         const out: Record<string, string | number> = {};
         for (const key of WORLD_PRESENCE_KEYS) {
+            if (key === WORLD_GUILD_MARK_KEY) continue;
             const value = this.localStatus[key];
             if (value !== undefined) out[key] = value;
         }
@@ -3812,6 +3914,9 @@ export class PartySessionService {
                 | 'rc'
                 | 'vf'
                 | 'fs'
+                | 'fl'
+                | 'fc'
+                | 'fcs'
                 | 'cs'
                 | 'md'
                 | 'mn'
@@ -4087,6 +4192,20 @@ export class PartySessionService {
         return this.everyLivePeer(peer => (peer?.scv ?? 0) >= 1);
     }
 
+    /**
+     * Would the whole party lay the same floors in the Pit's order of the day
+     * (doc 106 §5.3)? One member who would not, or whose presence has not
+     * come yet, and a new run is on the main quest's order for everybody.
+     */
+    supportsPitOrder(): boolean {
+        return this.everyLivePeer(laysOurPitOrder);
+    }
+
+    /** The same of one member, who may be told of a run that names an order. */
+    peerLaysPitOrder(peerId: string): boolean {
+        return laysOurPitOrder(this._peers().get(peerId));
+    }
+
     /** Does it hold for every admitted live peer, one whose presence has not come yet included? True alone. */
     private everyLivePeer(holds: (peer: PeerPresence | undefined) => boolean): boolean {
         if (!this.isActive()) return true;
@@ -4260,13 +4379,26 @@ export class PartySessionService {
         this.sendKitchenAction?.(message, toPeerId);
     }
 
-    /** Broadcast a shared-seed run start so the party generates identical floors. */
+    /**
+     * Broadcast a shared-seed run start so the party generates identical floors.
+     *
+     * A resumed Pit run keeps its order whoever is in the party now (doc 106
+     * §5.3). A member whose game would lay other floors for it is not told:
+     * it stays in town rather than stand in another dungeon on our seed.
+     */
     broadcastRunStart(
         dungeonId: string,
         runSeed: number,
         extras?: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>,
     ): void {
-        this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
+        const payload: RunStartPayload = { dungeonId, runSeed, ...extras };
+        if (payload.pitRule === undefined || this.supportsPitOrder()) {
+            this.sendRunStartAction?.(payload);
+            return;
+        }
+        for (const peerId of this._peers().keys()) {
+            if (this.peerLaysPitOrder(peerId)) this.sendRunStartAction?.(payload, peerId);
+        }
     }
 
     /**
@@ -4877,6 +5009,11 @@ export class PartySessionService {
 
 /** The presence fields that draw a body: who, and in which coat. */
 type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
+
+/** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
+function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
+    return peer?.pov === PIT_ORDER_VERSION;
+}
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {

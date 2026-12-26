@@ -3615,11 +3615,12 @@ export class DungeonGroundMenuComponent {
         }
         // A seeded run never parks (doc 87 §4.1): the row gives the attempt
         // up, so it asks first, and opens on the answer that keeps playing.
+        // The week's rewarded attempt keeps the seals it banked (§10.2).
         if (this.runService.isSeeded?.()) {
             void this.dialogService
                 .confirm({
                     title: this.t('dungeon.seeded.give-up.title'),
-                    body: this.t('dungeon.seeded.give-up.body'),
+                    body: this.t(this.runService.seededRewarded?.() ? 'dungeon.seeded.give-up.body_rewarded' : 'dungeon.seeded.give-up.body'),
                     confirmLabel: this.t('dungeon.seeded.give-up.yes'),
                     cancelLabel: this.t('dungeon.seeded.give-up.no'),
                     defaultTo: 'cancel',

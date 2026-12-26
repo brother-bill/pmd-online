@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -11,6 +11,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import { FishingService } from './fishing.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -61,6 +62,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     const markBeat = vi.fn(async () => undefined);
     const earnMoney = vi.fn(async () => undefined);
     const grant = vi.fn(async () => 'bag' as const);
+    const did = vi.fn();
     let fishingRecord: PmdFishingRecord;
     let crashReports: ReturnType<typeof fakeCrashReports>;
 
@@ -75,6 +77,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         markBeat.mockClear();
         earnMoney.mockClear();
         grant.mockClear();
+        did.mockClear();
         TestBed.configureTestingModule({
             providers: [
                 { provide: CrashReportService, useValue: crashReports },
@@ -138,6 +141,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 { provide: PartySessionService, useValue: { updateLocalStatus: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: RegistryService, useValue: { release: registryRelease } },
+                { provide: GUILD_NIGHT_REPORT, useValue: { did } },
             ],
         });
         service = TestBed.inject(FishingService);
@@ -242,6 +246,36 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     });
 
     // ─── Keep or let it go (Discord 2026-12-08) ───
+
+    describe('what guild night hears (doc 107 §2)', () => {
+        const land = (caught: FishingCatch | null) => {
+            seams.pendingCatch = caught;
+            return seams.resolveLanding();
+        };
+
+        it('one catch for a Pokémon, let go or not', async () => {
+            await land(pokemonCatch());
+            expect(did.mock.calls).toEqual([['fishing']]);
+            await service.releaseCatch();
+            await land(pokemonCatch());
+            expect(did.mock.calls).toEqual([['fishing'], ['fishing']]);
+        });
+
+        it.each(FISHING_JUNK.map(junk => [junk.id, junk] as const))('one catch for an item: %s', async (_, junk) => {
+            await land({ kind: 'junk', junk, berryItemId: null });
+            expect(did.mock.calls).toEqual([['fishing']]);
+        });
+
+        it('nothing for a Pokémon the full storage sent back, a landing the save refused, or an empty line', async () => {
+            rosterEntries = Array.from({ length: BALANCE.rosterStorageCap }, () => ({ partySlot: -1 }));
+            await land(pokemonCatch());
+            grant.mockRejectedValueOnce(new Error('closed'));
+            await land({ kind: 'junk', junk: FISHING_JUNK.find(j => j.kind === 'berry')!, berryItemId: 'oran_berry' });
+            expect(crashReports.reported.map(({ where }) => where)).toEqual(['fishing/landing']);
+            await land(null);
+            expect(did).not.toHaveBeenCalled();
+        });
+    });
 
     describe('keep or let it go', () => {
         const land = async () => {
@@ -708,6 +742,110 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
                 service.setReelHold(false);
             }
             expect(service.snapshot3d()!.reel!.zonePos).toBeLessThan(lifted.zonePos);
+        });
+
+        describe('what the others are told (doc 108 §5)', () => {
+            const balance = BALANCE as { sharedPier: boolean };
+            const shipped = balance.sharedPier;
+            const berry: FishingCatch = { kind: 'junk', junk: FISHING_JUNK.find(j => j.kind === 'berry')!, berryItemId: 'oran_berry' };
+            /** The lake's keys with nothing held up. */
+            const bare = (fl: number) => ({ fl, fc: '', fcs: 0 });
+            let sent: Mock<PartySessionService['updateLocalStatus']>;
+            /** The patches since the last look. */
+            const news = () => sent.mock.calls.splice(0).map(([patch]) => patch as unknown);
+
+            beforeEach(() => {
+                balance.sharedPier = true;
+                sent = vi.fn<PartySessionService['updateLocalStatus']>();
+                vi.spyOn(TestBed.inject(PartySessionService), 'updateLocalStatus').mockImplementation(sent);
+            });
+            afterEach(() => {
+                balance.sharedPier = shipped;
+            });
+
+            async function land(caught: FishingCatch): Promise<void> {
+                const clock = await cast3d(caught);
+                service.press();
+                service.autoReelForTest(true);
+                reelOut(clock, null);
+                expect(service.phase()).toBe('landed');
+                await service.settled();
+            }
+
+            it('sends one patch at every phase, `fs` as before and the lake beside it', async () => {
+                service.lakeOpened();
+                expect(news()).toEqual([bare(1)]);
+                await land(pokemonCatch({ shiny: true }));
+                expect(news()).toEqual([
+                    { fs: 1, ...bare(2) },
+                    // The bite says nothing about what bit, and neither does the reel.
+                    { fs: 2, ...bare(3) },
+                    bare(4),
+                    { fs: 2, fl: 5, fc: 'Magikarp', fcs: 1 },
+                ]);
+            });
+
+            it('puts the last catch away with a new cast, and stays at the lake in between', async () => {
+                service.lakeOpened();
+                await land(pokemonCatch());
+                news();
+                await service.cast();
+                expect(news()).toEqual([{ fs: 0, ...bare(1) }, { fs: 1, ...bare(2) }]);
+            });
+
+            it('names no item, and never says whether a catch was kept or let go', async () => {
+                service.lakeOpened();
+                await land(berry);
+                expect(news().at(-1)).toEqual({ fs: 2, ...bare(5) });
+                for (const decide of [() => service.keepCatch(), () => service.releaseCatch()]) {
+                    service.end();
+                    await land(pokemonCatch());
+                    news();
+                    expect(await decide()).toBe(true);
+                    expect(news()).toEqual([]);
+                }
+            });
+
+            it('says a fish got away', async () => {
+                service.lakeOpened();
+                const clock = await cast3d(pokemonCatch());
+                service.press();
+                news();
+                reelOut(clock, false);
+                expect(news()).toEqual([{ fs: 1, ...bare(6) }]);
+            });
+
+            it('is off the pier the moment the lake closes, mid-cast or holding a catch, and stays off', async () => {
+                service.lakeOpened();
+                await cast3d(pokemonCatch());
+                news();
+                service.lakeClosed();
+                await service.leave();
+                service.lakeClosed();
+                expect(news()).toEqual([bare(0), { fs: 0, ...bare(0) }]);
+
+                service.lakeOpened();
+                await land(pokemonCatch());
+                news();
+                service.lakeClosed();
+                expect(news()).toEqual([bare(0)]);
+            });
+
+            it('says nothing of a lake that is not open', async () => {
+                service.lakeClosed();
+                expect(news()).toEqual([]);
+                await land(pokemonCatch({ shiny: true }));
+                expect(news()).toEqual([{ fs: 1, ...bare(0) }, { fs: 2, ...bare(0) }, bare(0), { fs: 2, ...bare(0) }]);
+            });
+
+            it('sends none of the three keys with the switch off, only `fs`', async () => {
+                balance.sharedPier = false;
+                service.lakeOpened();
+                await land(pokemonCatch({ shiny: true }));
+                service.lakeClosed();
+                service.end();
+                expect(news()).toEqual([{ fs: 1 }, { fs: 2 }, { fs: 2 }, { fs: 0 }]);
+            });
         });
 
         it('clears the 3D state when the lake session ends', async () => {

@@ -10,6 +10,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../shared/config/input-bindings.config';
+import { HudDockService, type HudDockView } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -37,9 +38,11 @@ class FakePad {
     readonly events = new Subject<{ type: string; action: string }>();
     readonly analog$ = new Subject<{ leftStick: { x: number; y: number } }>();
     readonly registered = new Map<string, number[]>();
+    readonly repeats = new Map<string, unknown>();
 
-    registerAction(action: string, mapping: { gamepad?: { buttons?: number[] } }): void {
+    registerAction(action: string, mapping: { gamepad?: { buttons?: number[] }; repeat?: unknown }): void {
         this.registered.set(action, mapping.gamepad?.buttons ?? []);
+        this.repeats.set(action, mapping.repeat);
     }
     unregisterAction(action: string): void {
         this.registered.delete(action);
@@ -52,10 +55,24 @@ class FakePad {
     }
 }
 
+/** `DialogService` as the wheel reads it, and the claim it takes over a full view. */
+class FakeDialogs {
+    readonly fullViewCovered = signal(false);
+    readonly ignoreHeldCancel = vi.fn();
+    readonly ignoreHeldDirections = vi.fn();
+    readonly claims: { element: HTMLElement; selfDriven?: boolean }[] = [];
+    constructor(readonly hasOpenDialogs: () => boolean) {}
+    claimInput(claim: { element: HTMLElement; selfDriven?: boolean }): () => void {
+        this.claims.push(claim);
+        return () => void this.claims.splice(this.claims.indexOf(claim), 1);
+    }
+}
+
 /** Only the surface the component touches — the service itself is specced. */
 class FakeEmotes {
     readonly enabled = signal(true);
     readonly wheelOpen = signal(false);
+    readonly composing = signal(false);
     readonly slotCount = EMOTE_SLOT_COUNT;
     readonly owned = signal<ReadonlySet<string>>(new Set(starterEmoteIds()));
     readonly slots = signal(defaultSlots(new Set(starterEmoteIds())));
@@ -94,6 +111,7 @@ function setup(
 ) {
     const emotes = new FakeEmotes();
     const pad = new FakePad();
+    const dialogs = new FakeDialogs(() => !!options.dialogs);
 
     TestBed.configureTestingModule({
         imports: [EmoteWheelComponent],
@@ -110,7 +128,7 @@ function setup(
                     }),
                 },
             },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => !!options.dialogs } },
+            { provide: DialogService, useValue: dialogs },
             {
                 provide: DungeonTurnStore,
                 useValue: {
@@ -145,6 +163,7 @@ function setup(
     return {
         fixture,
         emotes,
+        dialogs,
         pad,
         root,
         press,
@@ -718,5 +737,154 @@ describe('EmoteWheelComponent — arranging the slots (doc 23 §11.2)', () => {
         h.fixture.detectChanges();
         expect(h.emotes.played).toEqual([]);
         expect(h.picker()).not.toBeNull();
+    });
+});
+
+describe('EmoteWheelComponent — over a full view that allows it (Whiscash Pond, doc 108 §4)', () => {
+    /** The pond as the wheel knows it: a view in the dock, and its Cast button. */
+    function overPond(options: { emotes?: boolean; offered?: boolean; touch?: boolean } = {}) {
+        // The pond's own full view is what counts as an open dialog here.
+        const h = setup({ dialogs: true, touch: options.touch });
+        const cast = document.createElement('button');
+        const log = document.createElement('button');
+        document.body.append(h.root, cast, log);
+        onTestFinished(() => [h.root, cast, log].forEach(el => el.remove()));
+        cast.focus();
+        const allowed = signal(options.emotes ?? true);
+        const view: HudDockView = {
+            compact: signal(false),
+            focusBack: vi.fn(() => cast.focus()),
+            ...(options.offered === false ? {} : { emotes: allowed }),
+        };
+        const closeView = TestBed.inject(HudDockService).openView(view);
+        h.fixture.detectChanges();
+        return { ...h, cast, log, allowed, view, closeView };
+    }
+
+    const backdrop = (root: HTMLElement) => root.querySelector<HTMLElement>('.wheel-backdrop')!;
+
+    it('opens on V, above the view, as a modal of its own that takes focus and the pad', () => {
+        const h = overPond();
+        h.holdV();
+        expect(document.activeElement).toBe(h.box());
+        expect(backdrop(h.root).classList).toContain('over-view');
+        expect(backdrop(h.root).getAttribute('role')).toBe('dialog');
+        expect(backdrop(h.root).getAttribute('aria-modal')).toBe('true');
+        expect(h.dialogs.claims).toEqual([expect.objectContaining({ element: h.root, selfDriven: true })]);
+    });
+
+    it('is not a dialog and claims nothing over a map', () => {
+        const h = setup();
+        h.holdV();
+        expect(backdrop(h.root).classList).not.toContain('over-view');
+        expect(backdrop(h.root).hasAttribute('role')).toBe(false);
+        expect(h.dialogs.claims).toEqual([]);
+        h.releaseV();
+        expect(h.dialogs.ignoreHeldCancel).not.toHaveBeenCalled();
+    });
+
+    it('plays on the release, then gives the pad and focus back to the view', () => {
+        const h = overPond();
+        h.holdV();
+        h.press('ArrowRight');
+        h.releaseV();
+        expect(h.emotes.played).toEqual([1]);
+        expect(h.box()).toBeNull();
+        expect(h.dialogs.claims).toEqual([]);
+        expect(document.activeElement).toBe(h.cast);
+    });
+
+    it('does the same on the pad: LB holds, the d-pad picks, A plays, B cancels', () => {
+        const h = overPond();
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.DPAD_RIGHT);
+        h.pressPad(LibGamepadButton.A);
+        h.pressPad(LibGamepadButton.LB, 'up');
+        expect(h.emotes.played).toEqual([1]);
+        expect(document.activeElement).toBe(h.cast);
+
+        h.pressPad(LibGamepadButton.LB);
+        h.pressPad(LibGamepadButton.B);
+        expect(h.box()).toBeNull();
+        expect(h.emotes.played).toEqual([1]);
+        // A held B or d-pad is the wheel's press, not the pond's next one.
+        expect(h.dialogs.ignoreHeldCancel).toHaveBeenCalledTimes(2);
+        expect(h.dialogs.ignoreHeldDirections).toHaveBeenCalledTimes(2);
+        // And a held LB does not come round again and reopen it.
+        expect(h.pad.repeats.get('emoteWheelHold')).toBe(false);
+    });
+
+    it.each([
+        ['the view does not allow it now', (h: ReturnType<typeof overPond>) => h.allowed.set(false)],
+        ['something else is open over the view', (h: ReturnType<typeof overPond>) => h.dialogs.fullViewCovered.set(true)],
+        ['the chat there is being written in', (h: ReturnType<typeof overPond>) => h.emotes.composing.set(true)],
+        ['the view has gone from the dock', (h: ReturnType<typeof overPond>) => h.closeView()],
+    ])('stays shut, and closes without sending, when %s', (_, stop) => {
+        const open = overPond();
+        open.holdV();
+        expect(open.box()).not.toBeNull();
+        stop(open);
+        open.fixture.detectChanges();
+        expect(open.box()).toBeNull();
+        open.releaseV();
+        expect(open.emotes.played).toEqual([]);
+        expect(open.dialogs.claims).toEqual([]);
+
+        open.holdV();
+        open.pressPad(LibGamepadButton.LB);
+        expect(open.box()).toBeNull();
+    });
+
+    it('stays shut over a view that never offers it', () => {
+        const h = overPond({ offered: false });
+        h.holdV();
+        h.pressPad(LibGamepadButton.LB);
+        expect(h.box()).toBeNull();
+    });
+
+    it('sends nothing when the view stops allowing it and the key comes up in the same moment', () => {
+        const h = overPond();
+        h.holdV();
+        h.allowed.set(false);
+        // No change detection between the two: the effect has not run yet.
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'v', bubbles: true }));
+        expect(h.emotes.played).toEqual([]);
+        expect(document.activeElement).toBe(h.cast);
+    });
+
+    it('goes, sends nothing and leaves focus alone when the player clicks back into the view', () => {
+        const h = overPond();
+        h.holdV();
+        h.log.focus();
+        h.fixture.detectChanges();
+        expect(h.box()).toBeNull();
+        expect(document.activeElement).toBe(h.log);
+        expect(h.view.focusBack).not.toHaveBeenCalled();
+        h.releaseV();
+        expect(h.emotes.played).toEqual([]);
+    });
+
+    it('keeps the arrange list inside it: focus moving between the two closes nothing', () => {
+        const h = overPond();
+        h.holdV();
+        h.press('e');
+        expect(document.activeElement).toBe(h.picker());
+        h.pressPicker('Escape');
+        expect(document.activeElement).toBe(h.box());
+        h.press('Escape');
+        expect(document.activeElement).toBe(h.cast);
+    });
+
+    it('never takes focus off a dialog that opened over it', () => {
+        const h = overPond();
+        h.holdV();
+        const prompt = document.createElement('button');
+        document.body.append(prompt);
+        onTestFinished(() => prompt.remove());
+        prompt.focus();
+        h.dialogs.fullViewCovered.set(true);
+        h.fixture.detectChanges();
+        expect(h.box()).toBeNull();
+        expect(document.activeElement).toBe(prompt);
     });
 });

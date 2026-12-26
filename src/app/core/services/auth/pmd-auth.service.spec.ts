@@ -227,6 +227,8 @@ describe('PmdAuthService — what "signed in" means', () => {
         current = boot({ hint: 7 });
         const { auth } = current;
         expect(auth.isSignedIn(), 'signed in from the last-known-user hint').toBe(true);
+        expect(auth.user()).toBeNull();
+        expect(auth.accountId(), 'and by that account, before the server names it').toEqual(expect.any(Number));
         expect(auth.user(), 'the profile has not arrived yet').toBeNull();
         expect(auth.resolving()).toBe(true);
 
@@ -263,6 +265,7 @@ describe('PmdAuthService — what "signed in" means', () => {
             expect(auth.status()).toBe('unreachable');
             expect(auth.isSignedIn(), 'an outage is not evidence of anything').toBe(true);
             expect(auth.user()).toBeNull();
+            expect(auth.accountId(), 'whose device state this is').toBe(7);
             expect(auth.resolving()).toBe(false);
             expect(auth.accountVersion, 'no account switch').toBe(version);
             // The account-bound state on this device is left alone.
@@ -365,6 +368,7 @@ describe('PmdAuthService — what "signed in" means', () => {
         expect(elsewhere).toHaveBeenCalledTimes(2);
         await nobody(current, true);
         await vi.waitFor(() => expect(current?.auth.isSignedIn()).toBe(false));
+        expect(current?.auth.accountId()).toBeNull();
     });
 
     it('never builds the session in a spec that does not start it', () => {

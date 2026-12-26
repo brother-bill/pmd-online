@@ -1,10 +1,10 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import { isLegendarySpecies } from '../../../shared/lib/pokemon-data/legendary';
 import { bossDropItem } from '../../../shared/lib/rank/rank-engine';
 import { mixSeed } from '../../../shared/lib/util/rng';
 import { storyBossShiny } from './boss/boss-variant';
+import { baseStatTotal } from './pit-strength';
 import { bossRecruitChance, bossRecruitRoll, type RecruitModifiers } from './progression/recruitment';
 
 /**
@@ -34,11 +34,6 @@ export function pitMiniBossId(floor: number): string {
 
 export function isPitMiniBossId(entityId: string): boolean {
     return entityId.startsWith(ID_PREFIX);
-}
-
-function baseStatTotal(species: string): number {
-    const stats = getPMDSpecies(species)?.baseStats;
-    return stats ? Object.values(stats).reduce((sum, value) => sum + value, 0) : 0;
 }
 
 /**
