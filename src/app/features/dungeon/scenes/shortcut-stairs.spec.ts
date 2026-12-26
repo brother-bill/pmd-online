@@ -42,7 +42,8 @@ import { useRescueShortcuts } from '../../../../testing/rescue-shortcuts-switch'
  * comes out on B30F, past the change of tileset on B29F.
  */
 const DEF = getDungeonById('dusk-forest')!;
-const SEED = 7919;
+/** No floor built here has a Kecleon Shop on it: the scene below cannot draw a carpet. Pick another if one moves in. */
+const SEED = 7920;
 const STAIRS = 18;
 const LANDING = 30;
 const DIAMOND = 2_000;

@@ -5182,17 +5182,62 @@ export const BALANCE = {
          * (owner 2026-12-09: ABSENT below, not rarer). Boss drops and
          * first-clear items are their own tables and unchanged. Deep is
          * where the request's "special dungeons" land (§7, choice 3).
+         * Late and Deep also trade the basics for better items (owner
+         * 2026-12-23, docs/audit/spawn-variety.md §3.1, #7680): until then
+         * a level 100 floor laid nearly what a level 15 one did.
          */
         bandMultipliers: {
             beginner: { golden_seed: 0, joy_seed: 0 },
             middle: { golden_seed: 0, joy_seed: 1 },
-            late: { golden_seed: 1, joy_seed: 1 },
-            deep: { golden_seed: 2, joy_seed: 1.5 },
+            late: {
+                golden_seed: 1,
+                joy_seed: 1,
+                max_elixir: 2,
+                sitrus_berry: 1.5,
+                elixir: 0.75,
+                oran_berry: 0.75,
+                gravelerock: 0.75,
+                geo_pebble: 0.75,
+            },
+            deep: {
+                golden_seed: 2,
+                joy_seed: 1.5,
+                max_elixir: 3,
+                sitrus_berry: 2,
+                protein: 1.5,
+                iron: 1.5,
+                calcium: 1.5,
+                zinc: 1.5,
+                normal_gummi: 1.5,
+                fire_gummi: 1.5,
+                water_gummi: 1.5,
+                electric_gummi: 1.5,
+                grass_gummi: 1.5,
+                ice_gummi: 1.5,
+                fighting_gummi: 1.5,
+                poison_gummi: 1.5,
+                ground_gummi: 1.5,
+                flying_gummi: 1.5,
+                psychic_gummi: 1.5,
+                bug_gummi: 1.5,
+                rock_gummi: 1.5,
+                ghost_gummi: 1.5,
+                dragon_gummi: 1.5,
+                dark_gummi: 1.5,
+                steel_gummi: 1.5,
+                fairy_gummi: 1.5,
+                elixir: 0.5,
+                oran_berry: 0.5,
+                gravelerock: 0.5,
+                geo_pebble: 0.5,
+            },
         } as Readonly<Record<'beginner' | 'middle' | 'late' | 'deep', Readonly<Record<string, number>>>>,
         /**
-         * The multiplier an EoS signature item gets on its namesake's floor
-         * range (`EOS_SIGNATURE_LOOT`, from #6021). A flavor touch, never a
-         * copied table (§8).
+         * The multiplier a signature item gets on its floors: an EoS one on
+         * its namesake's floor range (`EOS_SIGNATURE_LOOT`, from #6021), and
+         * our own three on every floor of the 30 late dungeons EoS has no
+         * list for (`LATE_SIGNATURE_LOOT`). A flavor touch, never a copied
+         * table (§8).
          */
         signatureBoost: 3,
         /**
@@ -5660,11 +5705,11 @@ export const BALANCE = {
     evolutionItems: {
         /**
          * Share of a designated dungeon's Kecleon stalls that are evolution
-         * stalls instead. A floor builds a stall 20% of the time
-         * (`kecleon_shop_chance` in `dungeon-generator.ts`), so 0.4 puts an
-         * evolution stall on about 8% of that dungeon's floors: EoS's 8–9%
-         * per eligible floor, and better than even odds over a twenty-floor
-         * trip.
+         * stalls instead. A floor builds a stall 10% of the time
+         * (`kecleonShopFloorChance`), so 0.4 puts an evolution stall on
+         * about 4% of that dungeon's floors, a little better than even odds
+         * over a twenty-floor trip. It was chosen when a stall was on 20% of
+         * floors, for EoS's 8–9% per eligible floor.
          */
         stallShare: 0.4,
         /** Distinct items on an evolution stall (inclusive, seeded per floor). */
@@ -6196,6 +6241,15 @@ export const BALANCE = {
         reducedFadeMs: 140,
     },
 
+    /**
+     * The chance, in percent, that a dungeon floor builds a Kecleon Shop
+     * (owner, 2026-12-22; 20 until generator 22). Every floor of every
+     * dungeon and mode, the tutorial's hand-set floor excepted; the team's
+     * `kecleonShopUp` item scales it (`exclusiveItems.kecleonShopChanceScale`).
+     * Explorers of Sky's own floors mostly carry 5 to 10.
+     */
+    kecleonShopFloorChance: 10,
+
     // ─── Floor hazards by dungeon level (floor-generation-profile.ts) ───
     /**
      * The floor generator's `trap_density` and `monster_house_chance` by
@@ -6212,10 +6266,13 @@ export const BALANCE = {
      * Once generator 18 built houses at all, a player met one on about 18%
      * of floors from DL 15 (about 20,000 registry floors measured; a floor
      * with a Kecleon Shop never has one), so one run in twenty met four or
-     * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
-     * gets the same chance: no registry row or override moves it, and
-     * `floor-generation-profile.spec.ts` measures each band's rate on real
-     * floors.
+     * more in its first eight floors. They were 5/8/10/12 in generators 20
+     * and 21. Since generator 22 (owner, 2026-12-22: "original Monster House
+     * rates") a dungeon Explorers of Sky has too plays its own chance on each
+     * floor (`EOS_MONSTER_HOUSE_CHANCES`), and this column is the rule for
+     * everything else (our own dungeons, the Pit, a raid, a seeded run): 5,
+     * the original's common figure, and still none to DL 5.
+     * `floor-generation-profile.spec.ts` measures the rate on real floors.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
@@ -6240,16 +6297,17 @@ export const BALANCE = {
      * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
      * `floorGenerationProps` lays into every floor at a dungeon level: an
      * expedition, a job, a rescue, a party run, a story descent, the Pit
-     * and a raid alike. A mode or dungeon that wants a set of its own adds
-     * a row to `floorPropertyOverrides`, never a branch here. Enemy density
-     * stays flat (4) on purpose.
+     * and a raid alike (a dungeon's own house chance is laid over the
+     * column, `floorGenerationProfile`). A mode or dungeon that wants a set
+     * of its own adds a row to `floorPropertyOverrides`, never a branch
+     * here. Enemy density stays flat (4) on purpose.
      */
     floorHazardsByDL: [
         { maxDL: 5, trapDensity: 0, monsterHouseChance: 0, houseTrapMax: 0 },
         { maxDL: 8, trapDensity: 0, monsterHouseChance: 5, houseTrapMax: 0 },
-        { maxDL: 11, trapDensity: 2, monsterHouseChance: 8, houseTrapMax: 0 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10, houseTrapMax: 1 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12, houseTrapMax: 2 },
+        { maxDL: 11, trapDensity: 2, monsterHouseChance: 5, houseTrapMax: 0 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 5, houseTrapMax: 1 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 5, houseTrapMax: 2 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
@@ -10123,9 +10181,9 @@ export const BALANCE = {
         minDungeonLevel: { 1: 10, 2: 20, 3: 40 },
         /**
          * Share of an expedition's Kecleon stalls that are TM stalls once the
-         * dungeon is deep enough for tier 1. A floor builds a stall 20% of
-         * the time, so 0.25 puts one on about 5% of floors: one every couple
-         * of mid-length trips. An evolution stall's roll comes first, so a
+         * dungeon is deep enough for tier 1. A floor builds a stall 10% of
+         * the time (`kecleonShopFloorChance`), so 0.25 puts one on about
+         * 2.5% of floors: one in forty. An evolution stall's roll comes first, so a
          * dungeon with those keeps its share of them.
          */
         stallShare: 0.25,

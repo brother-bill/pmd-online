@@ -22,11 +22,14 @@ import {
     FLOOR_GENERATION_SECTION_ID,
     FLOOR_GENERATION_TEXT,
     dungeonNameText,
+    dungeonFloorCell,
     floorGenerationBandFor,
+    hasOwnMonsterHouseChances,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
 import {
     dungeonFloorLoot,
     floorTileOdds,
+    hasOwnSignatures,
     type DungeonFloorLoot,
     type FloorTileSource,
 } from '../../../../src/app/features/wiki/lib/floor-loot.ts';
@@ -147,7 +150,8 @@ ${dungeon.spawns.map(
 /**
  * How the dungeon's floors are built: the settings of the band its dungeon
  * level falls in, the rows the wiki's "How floors are generated" table has,
- * which the section links to.
+ * which the section links to, with the dungeon's own Monster House chances
+ * floor by floor (`dungeonFloorCell`).
  */
 export function floorGenerationSection(dungeon: DungeonFacts, site: SiteContext): Html {
     const dl = dungeonLevel(dungeon.def.index);
@@ -156,11 +160,11 @@ export function floorGenerationSection(dungeon: DungeonFacts, site: SiteContext)
     const copy = FLOOR_GENERATION_TEXT;
     return html`<section aria-labelledby="floor-generation">
 <h2 id="floor-generation">${englishWords(copy.dungeonHeading)}</h2>
-<p>${englishWords(copy.dungeonIntro(name, dl, band))}</p>
+<p>${englishWords(copy.dungeonIntro(name, dl, band))}${hasOwnMonsterHouseChances(dungeon.def) ? ` ${englishWords(copy.dungeonHouses)}` : ''}</p>
 <table>
 <caption>${englishWords(copy.dungeonCaption(name, dl))}</caption>
 <tbody>
-${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th><td>${renderLines(row.cell(band))}</td></tr>
+${DUNGEON_FLOOR_ROWS.map(row => html`<tr><th scope="row">${englishWords(row.label)}</th><td>${renderLines(dungeonFloorCell(row, dungeon.def, band))}</td></tr>
 `)}</tbody>
 </table>
 <p>${site.link(sectionPath(FLOOR_GENERATION_SECTION_ID), englishWords(copy.pageLink))}</p>
@@ -237,7 +241,9 @@ export function floorLootSection(dungeon: DungeonFacts, site: SiteContext): Html
     return html`<section aria-labelledby="floor-items">
 <h2 id="floor-items">Items on the floors</h2>
 <p>${dungeon.name} draws its floor items from the ${pool}: ${why}.${
-        signatures.length > 0 && ` It is named after an Explorers of Sky dungeon, so its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`
+        signatures.length > 0 && (hasOwnSignatures(dungeon.def.id)
+            ? ` Its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`
+            : ` It is named after an Explorers of Sky dungeon, so its signature items, ${listWords(signatures.map(lootItemName))}, are more common here.`)
     }${lookalikes.length > 0 && ` Lookalike items lie on its floors too: ${listWords(lookalikes.map(lootItemName))}.`}${
         split && ' The chances change partway down, so each run of floors has its own column.'
     }</p>

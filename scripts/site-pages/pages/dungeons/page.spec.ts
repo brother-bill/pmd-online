@@ -5,6 +5,7 @@ import { DUNGEON_REGISTRY, dungeonLevel, rankBand, recommendedLevel } from '../.
 import {
     DUNGEON_FLOOR_ROWS,
     FLOOR_GENERATION_SECTION_ID,
+    dungeonFloorCell,
     floorGenerationBandFor,
     floorGenerationBands,
 } from '../../../../src/app/features/wiki/lib/floor-generation.ts';
@@ -14,7 +15,7 @@ import { spaLinkTargets } from '../../core/site.ts';
 import { pages as itemPages } from '../items/page.ts';
 import { pages as pokemonPages } from '../pokemon/page.ts';
 import { englishWords, pages as wikiSectionPages, sectionPath } from '../wiki-sections/page.ts';
-import { dungeonFloorLoot } from '../../../../src/app/features/wiki/lib/floor-loot.ts';
+import { dungeonFloorLoot, hasOwnSignatures } from '../../../../src/app/features/wiki/lib/floor-loot.ts';
 import { lootChance, lootItemName } from '../../../../src/app/features/wiki/wiki-floor-loot.content.ts';
 import { floorItemTileOdds } from '../../../../src/app/shared/lib/items/treasure-rates.ts';
 import { POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
@@ -109,7 +110,7 @@ test('a dungeon page shows the floor settings of the band its dungeon level fall
         assert.deepEqual(rows.map(tr => text(tr.children[0])), DUNGEON_FLOOR_ROWS.map(row => englishWords(row.label)));
         rows.forEach((tr, r) => {
             assert.equal(tr.children[0].getAttribute('scope'), 'row');
-            assert.equal(text(tr.children[1]), DUNGEON_FLOOR_ROWS[r].cell(band).map(englishWords).join(' '), `${dungeon.def.id} ${DUNGEON_FLOOR_ROWS[r].id}`);
+            assert.equal(text(tr.children[1]), dungeonFloorCell(DUNGEON_FLOOR_ROWS[r], dungeon.def, band).map(englishWords).join(' '), `${dungeon.def.id} ${DUNGEON_FLOOR_ROWS[r].id}`);
         });
         assert.ok(text(section).includes(`dungeon level ${dl}`), dungeon.path);
         assert.ok(section.querySelector(`a[href="${sectionPath(FLOOR_GENERATION_SECTION_ID)}"]`), `${dungeon.path} links the table`);
@@ -154,6 +155,10 @@ test('a dungeon page lists what its floors lay, with the floor builder’s odds,
             for (const row of range.lookalikes) assert.ok(text(section).includes(lootItemName(row.itemId)), `${dungeon.path} ${row.itemId}`);
         }
         assert.ok(section.querySelector(`a[href="${FLOOR_LOOT_PATH}"]`), `${dungeon.path} links the loot page`);
+        // Our own signature items are never put down to an Explorers of Sky namesake.
+        const signed = loot.ranges.some(range => range.signatures.length > 0);
+        assert.equal(text(section).includes('named after an Explorers of Sky dungeon'), signed && !hasOwnSignatures(dungeon.def.id), dungeon.path);
+        assert.equal(text(section).includes('signature items'), signed, dungeon.path);
     }
     assert.ok(split > 0, 'some dungeon changes its loot partway down, so its table has a column per run of floors');
 });

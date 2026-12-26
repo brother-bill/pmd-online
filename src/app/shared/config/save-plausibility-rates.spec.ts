@@ -22,7 +22,7 @@ import { RANK_TIERS } from './rank.config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, RAID_SCHEDULE, raidBossLevel, raidDungeonDef } from './raid-config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import { bossStoryRewardMoney } from '../../features/dungeon/lib/boss-story-reward';
-import { floorGenerationProfile } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
+import { floorGenerationProfile, monsterHouseChances } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
 import { moneyPileCenter } from '../../features/dungeon/lib/money-curve';
 import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { iqXpMultiplier } from '../../features/dungeon/lib/turn-system/iq-skills';
@@ -80,7 +80,7 @@ interface FloorPiles {
 /**
  * Poké piles one floor can be expected to hold, at the generator's MOST item
  * tiles: the ground's top count (`floorItemCount`) and a Monster House's
- * item tiles at the floor's house chance (at most
+ * item tiles at the floor's house chance, the dungeon's likeliest floor's (at most
  * `max_number_monster_house_item_spawns`, half of them items rather than
  * traps), each tile a pile at `moneyPileChance`; and the walls' top buried
  * count (`buriedItemCount`) at the buried table's Poké share. The pile
@@ -91,7 +91,8 @@ interface FloorPiles {
 function pilesPerFloor(dungeonLevelOrUndefined: number, profileId?: string, dungeon?: DungeonDef): FloorPiles {
     const props = floorGenerationProfile(dungeonLevelOrUndefined, profileId, dungeon).floor;
     // `monster_house_chance` is a percent (dungeon-mystery's `GenerateMonsterHouse`).
-    const houseItemTiles = (monsterHouseChance(props) / 100) * new GenerationConstants().max_number_monster_house_item_spawns * 0.5;
+    const houseChance = profileId === undefined && dungeon ? Math.max(monsterHouseChance(props), ...monsterHouseChances(dungeon)) : monsterHouseChance(props);
+    const houseItemTiles = (houseChance / 100) * new GenerationConstants().max_number_monster_house_item_spawns * 0.5;
     return {
         ground: (floorItemCount(props).max + houseItemTiles) * BALANCE.moneyPileChance,
         buried: buriedItemCount(props).max * buriedMoneyShare(),
