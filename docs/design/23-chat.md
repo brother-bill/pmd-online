@@ -769,6 +769,12 @@ the wheel is a hold-and-release gesture over the world.
   `Q`, chat `T`, `Y` and `/`), release on a slot to play it. **Hold LB**
   on a pad; d-pad/stick/face buttons pick, as the move wheel's diamond does.
   Touch taps a spoke, and taps the backdrop to cancel.
+- **Never over a dialog, with one exception.** Whiscash Pond's full view
+  counts as an open dialog, and says when the wheel may open over it
+  (`HudDockView.emotes`, doc 108 §4): with `BALANCE.sharedPier` on, no side
+  panel up and no fish on the reel. The wheel then claims the pad and holds
+  focus, closes without sending when a reel starts, and gives focus back to the
+  lake's action button.
 - **It is a listbox, not a pointer toy** (the ask is explicit). `role="listbox"`
   with `aria-activedescendant` roving focus over eight `role="option"`
   children, arrows/Home/End move, Enter/Space commit, Esc cancels. The radial

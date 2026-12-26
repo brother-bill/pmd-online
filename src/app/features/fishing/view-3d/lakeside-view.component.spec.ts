@@ -31,6 +31,10 @@ import { UiSettingsService } from '../../../core/services/ui-settings/ui-setting
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { Scenes } from '../../../shared/enums/scenes';
+import { EmoteService } from '../../multiplayer/services/emote.service';
+import { EmoteWheelComponent } from '../../multiplayer/ui/emote-wheel/emote-wheel.component';
 import { LakesideViewComponent } from './lakeside-view.component';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import type { FestivalId } from '../../story/lib/festival-afterglow';
@@ -900,6 +904,193 @@ describe('LakesideViewComponent — the chat over the lake (owner 2026-12-26)', 
         press(true);
         expect(fishing.press).toHaveBeenCalledOnce();
         release();
+    });
+});
+
+describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)', () => {
+    const balance = BALANCE as { sharedPier: boolean };
+    const shipped = balance.sharedPier;
+
+    afterEach(() => {
+        balance.sharedPier = shipped;
+        setVirtualPadEnabled(false);
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /**
+     * The real lake and the real wheel beside it, as the shell mounts them,
+     * over the real dialog layer: the pond's full view holds the modal flag
+     * and the pad (`FullViewComponent`), and the wheel is outside it.
+     */
+    function open(opts: { sharedPier?: boolean } = {}) {
+        balance.sharedPier = opts.sharedPier ?? true;
+        const playSlot = vi.fn((_index: number) => true);
+        const slots = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id => ({ id, nameKey: id, glyph: id }));
+        TestBed.overrideProvider(SceneService, {
+            useValue: { getCurrentScene: () => ({ scene: { key: Scenes.DistrictSouth }, game: { loop: { sleep: vi.fn(), wake: vi.fn() } } }) },
+        });
+        TestBed.overrideProvider(EmoteService, {
+            useValue: {
+                enabled: signal(true), wheelOpen: signal(false), composing: signal(false), slotCount: slots.length,
+                spokes: signal(slots), slots: signal(slots.map(slot => slot.id)), ownedDefs: signal(slots), speakerName: signal(''),
+                canPlay: () => true, syncSpeaker: async () => undefined, setSlot: async () => undefined, playSlot,
+            },
+        });
+        const { fixture, el } = render();
+        const lake = fixture.componentInstance;
+        const inner = lake as unknown as { interrupted: { set(v: boolean): void }; frame(dt: number): unknown };
+        inner.interrupted.set(false);
+        const dialogs = TestBed.inject(DialogService);
+        const leave = vi.fn();
+        const releases = [dialogs.holdModal(), dialogs.claimInput({ element: el, cancel: leave, guardConfirm: true })];
+        fixture.detectChanges();
+        const wheel = TestBed.createComponent(EmoteWheelComponent);
+        const root = wheel.nativeElement as HTMLElement;
+        // TestBed takes the first component off the page for the second.
+        document.body.append(el, root);
+        onTestFinished(() => {
+            releases.forEach(release => release());
+            el.remove();
+            root.remove();
+        });
+        const detect = () => {
+            fixture.detectChanges();
+            wheel.detectChanges();
+        };
+        detect();
+        action(el).focus();
+
+        const key = (type: 'keydown' | 'keyup', name: string, repeat = false) => {
+            const event = new KeyboardEvent(type, { key: name, code: name === 'v' ? 'KeyV' : name, repeat, bubbles: true, cancelable: true });
+            (document.activeElement ?? document.body).dispatchEvent(event);
+            detect();
+        };
+        const bridge = TestBed.inject(LibGamepadService);
+        setVirtualPadEnabled(true);
+        inner.frame(1 / 60);
+        /** A pad button as the app hears it: the bridge's event and the lake's own poll. */
+        const pad = (button: number, down: boolean) => {
+            setVirtualButton(button, down);
+            bridge.setVirtualButton(button, down);
+            detect();
+            inner.frame(1 / 60);
+            detect();
+        };
+        const goal = { ...lake.camera.goal };
+        const untouched = () => {
+            expect(fishing.cast).not.toHaveBeenCalled();
+            expect(fishing.press).not.toHaveBeenCalled();
+            expect(fishing.setReelHold).not.toHaveBeenCalled();
+            expect(lake.camera.goal).toEqual(goal);
+            expect(leave).not.toHaveBeenCalled();
+        };
+        return { fixture, el, dialogs, detect, key, pad, playSlot, untouched, up: () => root.querySelector('.wheel') !== null };
+    }
+
+    it.each<FishingUiPhase>(['idle', 'wait', 'bite', 'landed', 'missed'])('opens while the lake is at "%s", on V and on LB', phase => {
+        const t = open();
+        fishing.phase.set(phase);
+        t.detect();
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(true);
+        t.key('keydown', 'Escape');
+        t.key('keyup', 'v');
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(true);
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.up()).toBe(false);
+        t.untouched();
+    });
+
+    it.each<[string, (t: ReturnType<typeof open>) => void]>([
+        ['on the reel', () => fishing.phase.set('reel')],
+        ['with a side panel open', t => t.fixture.componentRef.setInput('covered', true)],
+        ['under a dialog', t => void t.dialogs.confirm({ title: 'a', message: 'b' } as never)],
+        ['under the Dev tools hub', t => void t.dialogs.holdModal()],
+    ])('refuses %s', (_, arrange) => {
+        const t = open();
+        arrange(t);
+        t.detect();
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(false);
+        t.key('keyup', 'v');
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the shared pier is switched off', () => {
+        const t = open({ sharedPier: false });
+        t.key('keydown', 'v');
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+    });
+
+    it('closes without sending when a fish takes the line to the reel, and does not come back for the same hold', () => {
+        const t = open();
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(true);
+        fishing.phase.set('reel');
+        t.detect();
+        expect(t.up()).toBe(false);
+        expect(document.activeElement).toBe(action(t.el));
+        fishing.phase.set('landed');
+        t.detect();
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.up()).toBe(false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
+
+    it('keeps every key pressed in it off the reel and the camera, then hands focus back to the action button', () => {
+        const t = open();
+        fishing.phase.set('bite');
+        t.detect();
+        t.key('keydown', 'v');
+        t.key('keydown', 'v', true);
+        for (const name of ['ArrowRight', ',', '.', '=', '-', 'c', ' ', 'Enter']) {
+            t.key('keydown', name);
+            t.key('keyup', name);
+        }
+        expect(t.playSlot).toHaveBeenCalledExactlyOnceWith(1);
+        // Enter still down as V comes up: its repeat on the button is not a strike.
+        t.key('keydown', 'Enter');
+        t.key('keyup', 'v');
+        expect(document.activeElement).toBe(action(t.el));
+        t.key('keydown', 'Enter', true);
+        t.key('keydown', ' ', true);
+        t.untouched();
+        // The bite is still there for a press of its own.
+        t.key('keydown', ' ');
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it('keeps every pad press made in it off the reel, the camera and the way out', () => {
+        const t = open();
+        fishing.phase.set('bite');
+        t.detect();
+        t.pad(LibGamepadButton.LB, true);
+        for (const button of [LibGamepadButton.DPAD_RIGHT, LibGamepadButton.R3, LibGamepadButton.LT, LibGamepadButton.RT]) {
+            t.pad(button, true);
+            t.pad(button, false);
+        }
+        // A plays, and is still down as LB comes up.
+        t.pad(LibGamepadButton.A, true);
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.playSlot).toHaveBeenCalledExactlyOnceWith(1);
+        expect(document.activeElement).toBe(action(t.el));
+        t.untouched();
+        t.pad(LibGamepadButton.A, false);
+        // B cancels the wheel and is not the pond's Leave.
+        t.pad(LibGamepadButton.LB, true);
+        t.pad(LibGamepadButton.B, true);
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.B, false);
+        t.pad(LibGamepadButton.LB, false);
+        t.untouched();
+        t.pad(LibGamepadButton.A, true);
+        expect(fishing.press).toHaveBeenCalledOnce();
     });
 });
 

@@ -73,6 +73,7 @@ import { pondRegistry } from '../../home/config/season-models.config';
 import { campSeasonFor } from '../../../shared/config/pack-seasons.config';
 import { FISHING_3D } from '../config/fishing-3d.config';
 import type { FishTier } from '../../../shared/config/fishing/fishing.config';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { UI_SFX_VOLUME, type UiSfxKey } from '../../../shared/config/ui-sfx.config';
 import { keyName, padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
@@ -267,6 +268,10 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   composing it claims the pad and the arrow keys, so nothing typed casts or
  *   reels. The line stays out meanwhile: a bite waits, and closing the chat
  *   puts focus back on the action button.
+ * - **The emote wheel** (doc 108 §4) opens over the lake while
+ *   `emotesAllowed`. It claims the pad and holds focus while it is up, so no
+ *   press made in it reaches the reel or the camera, and closing it puts focus
+ *   back on the action button too.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
@@ -961,6 +966,11 @@ export class LakesideViewComponent {
     private readonly phoneLayout = inject(PhoneLayoutService);
     /** A phone, or any touch screen: the reel, the result and Cast leave no room for a resting panel. */
     protected readonly chatCompact = computed(() => this.touchDevice() || this.phoneLayout.phone());
+    /**
+     * May the emote wheel open over the lake (doc 108 §4)? With no side
+     * panel up, and never on the reel, whose button is a hold.
+     */
+    private readonly emotesAllowed = computed(() => BALANCE.sharedPier && !this.covered() && this.phase() !== 'reel');
     /** The composer stands beside the scene. */
     protected readonly chatBeside = computed(() => this.dock.items().some(item => item.side() === 'beside'));
 
@@ -1086,6 +1096,7 @@ export class LakesideViewComponent {
                 this.dock.openView({
                     compact: this.chatCompact,
                     focusBack: () => this.actionButton().nativeElement.focus(),
+                    emotes: this.emotesAllowed,
                 }),
             );
         });
