@@ -391,6 +391,33 @@ describe('Camp3dScene — build and dispose', () => {
         expect(HeadlessCamp3dScene.gpu.forceContextLoss).toHaveBeenCalledTimes(1);
     });
 
+    it('draws nothing while the player is indoors, frees its pictures and the shadow map, and draws again after', async () => {
+        const { scene } = build();
+        scene.resize(640, 360, 1);
+        scene.start();
+        tick!(16);
+        const three = (scene as unknown as { scene: THREE.Scene }).scene;
+        const picture = new THREE.Texture();
+        const freed = vi.fn();
+        picture.addEventListener('dispose', freed);
+        three.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: picture })));
+        const drawn = scene.frameCount();
+        scene.rest(true);
+        tick!(500);
+        expect(scene.frameCount()).toBe(drawn);
+        await vi.waitFor(() => expect(freed).toHaveBeenCalledOnce());
+        const asked = raf.mock.calls.length;
+        // Neither a start nor a new size wakes it.
+        scene.start();
+        scene.resize(800, 600, 1);
+        expect(raf.mock.calls.length).toBe(asked);
+        scene.rest(false);
+        expect(raf.mock.calls.length).toBe(asked + 1);
+        tick!(1000);
+        expect(scene.frameCount()).toBeGreaterThan(drawn);
+        scene.dispose();
+    });
+
     it('is one of the live renderers the performance overlay reads while it is up, and none once a build has thrown', () => {
         const before = LIVE_RENDERERS.size;
         const { scene } = build();

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-import type { RoomAmbience } from '../../../../shared/config/room-effects.config';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import type { GraphicsLimits, GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
@@ -10,7 +9,6 @@ import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../../../shared/lib/lighting/lighting.types';
 import { bindOrbitInput } from '../../../../shared/lib/three/orbit-input';
-import type { ParticleFlipbookSheet, ParticleFlipbookSpot } from '../../../../shared/lib/three/particle-flipbook';
 import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -42,7 +40,7 @@ import { boundsOf, floorOf, roomById, type HomePlan } from './home-plan';
 import { HOME_KIT_URL, readLooks } from './home-looks';
 import { HomeKit } from './home-shell';
 import { arrangeRoom, boxOf, type ArrangedPiece, type FloorRect } from './pack-room-arrange';
-import { carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
+import { nextIn, carry, normalTurn, parseDecor, type DecorPiece, type DecorState } from './pack-room-decor';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
@@ -51,8 +49,8 @@ import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
 import { NOT_MOVING, type MoveState, type YardBox, type YardMoves, type YardScenery } from './pack-yard-plot';
 import { YardMover } from './yard-mover';
+import { sleepsOn } from './pack-room-parts';
 import { PackSet, type PackUse } from './pack-room-set';
-import type { RoomEffect } from './pack-set-effect';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
 import { besideView, clearestView, type ViewAngle } from './pack-room-view';
@@ -81,6 +79,8 @@ export interface PackRoomStageDeps {
     readonly onNear?: (action: PackRoomAction | null) => void;
     /** Where in the view, 0 to 1 across and down, the words for that go: over the thing. Null with nothing there. */
     readonly onPrompt?: (at: { readonly x: number; readonly y: number } | null) => void;
+    /** The Pokémon lies or sits where a night can be slept, or no longer does. */
+    readonly onRest?: (canSleep: boolean) => void;
     readonly onDecor: (state: DecorState) => void;
     /** The house or the shop of the yard is being moved, or neither. */
     readonly onMove?: (state: MoveState) => void;
@@ -100,8 +100,6 @@ export interface PackRoomStageDeps {
     readonly pad?: () => Gamepad | null;
     /** Whether the pad's own button to use things is held; the one that presses what has the focus is not it. */
     readonly using?: (pad: Gamepad | null) => boolean;
-    /** The game's own particle sheets, for what a finished set brings. */
-    readonly particleSheet?: (shortKey: string) => ParticleFlipbookSheet | null;
     readonly fetch?: typeof fetch;
 }
 
@@ -126,6 +124,12 @@ const APART = 2.2;
 const AT_HAND = 0.95;
 /** The words for what the Use key does go no higher than this over a tall thing, m. */
 const PROMPT_HIGH = 1.9;
+/**
+ * How long a home whose walls stand waits for its furniture to be shown with
+ * it, ms; then how often it is looked for, in how many goes it comes in, and
+ * how long a go waits to be a full one. Few, for each builds the room again.
+ */
+const FILL = { wait: 400, every: 110, goes: 3, most: 900 } as const;
 /** The ring of a piece that does not fit where it is held. */
 const BLOCKED = '#ff3b30';
 /** A press that moves less than this is a click, CSS px. */
@@ -152,8 +156,6 @@ const KEEPERS: Readonly<Record<Keeper, { readonly body: RoomBody; readonly reach
 };
 /** Shares of the room, from its middle, that whoever lives there stands near. */
 const PLACES = [[0.3, -0.25], [-0.3, 0.4], [-0.35, -0.3], [0.35, 0.35], [0, -0.35], [0.1, 0.1], [-0.4, 0.05], [0.4, 0.05]] as const;
-/** Where a finished set's petals or sparkles hang in its room, shares of its floor. */
-const DRIFTS = [[0.2, 0.25], [0.75, 0.2], [0.5, 0.5], [0.25, 0.8], [0.8, 0.75]] as const;
 /** How a shop's room is looked at. */
 const SHOP_VIEW = { polar: 0.72, dist: 12.5 } as const;
 /** Behind a wall of the shop the view goes up, by these steps and no higher, radians, this fast a second; `high` is what must be seen of whoever walks, m. */
@@ -194,6 +196,8 @@ class LivePackRoomStage implements PackRoomStage {
     private set: PackSet | null = null;
     private pack: PackPieces | null = null;
     private shown = '';
+    /** Its furniture is still coming in: nothing of it is used or moved yet. */
+    private filling = false;
     private decorating = false;
     private browsing = false;
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
@@ -247,7 +251,7 @@ class LivePackRoomStage implements PackRoomStage {
     private body: RoomBody = { species: PACK_ROOM_SPECIES[0], variant: {} };
     private housemates: readonly RoomBody[] | null = null;
     private stock: RoomStock | null = null;
-    private effects: readonly RoomEffect[] = [];
+    private bedrooms: readonly number[] = [];
     private home: HomePlan | null = null;
     /** Everyone's places are the set's own: its middle is 0, 0. */
     private leader: FloorPoint = { x: 0, z: 0 };
@@ -415,13 +419,18 @@ class LivePackRoomStage implements PackRoomStage {
         const [{ home, stock, keeper, placed, yard }] = set.parts;
         const files = [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].map(file => ({ file, name: '' }));
         // A piece whose file does not answer is left out below.
-        await this.files.into(pack, [...(kept ?? placed ?? []), ...files]);
+        let landed = false;
+        const bringing = this.files.into(pack, [...(kept ?? placed ?? []), ...files]).then(() => { landed = true; });
+        // A home is walked into once its walls stand; seen again after a change, it is changed whole.
+        const alone = !!home && !stock && !this.decorating && this.shown !== set.id;
+        await (alone ? Promise.race([bringing, pause(FILL.wait)]) : bringing);
         if (stale()) {
             pack.roots().forEach(freeTree);
             return { kind: 'stale' };
         }
         const counter = home && keeper ? counterOf(pack, home, keeper) : null;
-        const pieces = (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
+        const bare = !landed;
+        const pieces = bare ? [] : (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
         const next = new PackSet(pack.build(pieces));
         const around = yard?.around?.() ?? null;
         next.surround(around);
@@ -439,7 +448,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.pointed = null;
         this.drag = null;
         // A buyer looks at the furniture: nobody else stands in front of it.
-        this.others = this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed ? [] : this.places(next);
+        this.others = this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed || bare ? [] : this.places(next);
         try {
             this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
         } catch (error) {
@@ -456,6 +465,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.set = next;
         this.pack = pack;
         this.shown = set.id;
+        this.filling = bare;
         this.wall = null;
         this.tried.clear();
         next.setHour(this.light);
@@ -465,9 +475,45 @@ class LivePackRoomStage implements PackRoomStage {
         this.editor.open(pieces);
         this.standMover(yard?.moves, around);
         this.reset();
+        await Promise.race([this.scene?.postReady(), pause(POST_WAIT)]);
+        if (stale()) return { kind: 'stale' };
         this.scene?.start();
+        if (bare) return { kind: 'shown', filled: this.fill(pack, kept ?? [], () => landed, stale) };
         this.sharing?.room(set.id);
         return { kind: 'shown' };
+    }
+
+    /** Stand a home's furniture in it as its files come, the large pieces first, and then who lives there. */
+    private async fill(pack: PackPieces, wanted: readonly DecorPiece[], landed: () => boolean, stale: () => boolean): Promise<void> {
+        const most = Math.ceil(wanted.length / FILL.goes);
+        const inside = new Set<string>();
+        let last = performance.now();
+        for (;;) {
+            const all = landed();
+            const ready = nextIn(wanted, inside, pack, all);
+            if (ready.length && (all || ready.length >= most || performance.now() - last > FILL.most)) {
+                last = performance.now();
+                for (const { id } of ready.slice(0, most)) inside.add(id);
+                this.bringIn(wanted.filter(({ id }) => inside.has(id)));
+            } else if (all && !ready.length) break;
+            await pause(FILL.every);
+            if (stale()) return;
+        }
+        this.filling = false;
+        this.editor.open(this.built);
+        if (this.set) this.others = this.places(this.set);
+        this.sharing?.room(this.shown);
+    }
+
+    /** The room again with more in it. Whoever walks goes on, and steps out from under what came to stand on them. */
+    private bringIn(pieces: readonly DecorPiece[]): void {
+        const { leader, way } = this;
+        this.rebuild(pieces);
+        const free = this.leader;
+        if (this.held.size) return;
+        this.leader = leader;
+        if (free !== leader) this.way = [free];
+        else if (way.length) this.head(way.at(-1)!);
     }
 
     private standMover(moves: YardMoves | undefined, around: YardScenery | null): void {
@@ -518,7 +564,7 @@ class LivePackRoomStage implements PackRoomStage {
 
     share(hooks: RoomShareHooks | null): void {
         this.sharing = hooks;
-        if (this.set) hooks?.room(this.shown);
+        if (this.set && !this.filling) hooks?.room(this.shown);
     }
 
     pose(): RoomPose | null {
@@ -587,37 +633,22 @@ class LivePackRoomStage implements PackRoomStage {
     setBodies(leader: RoomBody, others: readonly RoomBody[]): void {
         this.body = leader;
         this.housemates = others;
-        if (this.set) this.others = this.places(this.set).slice(0, others.length);
+        if (this.set && !this.filling) this.others = this.places(this.set).slice(0, others.length);
     }
 
     peopled(): boolean {
         return !!this.scene && this.scene.counts().residentsShown >= this.others.length;
     }
 
-    setEffects(effects: readonly RoomEffect[]): void {
-        this.effects = effects;
-        this.playEffects();
-    }
-
-    private playEffects(): void {
-        const wanted = new Map<RoomAmbience, ParticleFlipbookSpot[]>();
-        const { home } = this;
-        for (const { room, ambience } of this.effects) {
-            const at = home && ambience && roomById(home, room);
-            if (!at) continue;
-            const { minX, maxX, minZ, maxZ } = floorOf(home, at);
-            wanted.set(ambience, [...(wanted.get(ambience) ?? []), ...DRIFTS.map(([x, z], i) => ({
-                x: this.origin.x + minX + (maxX - minX) * x, z: this.origin.z + minZ + (maxZ - minZ) * z, y: HOME_3D.effects.ambienceRise, startedMs: -270 * i,
-            }))]);
-        }
-        this.scene?.playAt(wanted);
+    setBedrooms(rooms: readonly number[]): void {
+        this.bedrooms = rooms;
     }
 
     /** Whether a finished set lets whoever stands here sleep. */
     private dozes({ x, z }: FloorPoint): boolean {
         const { home } = this;
-        return !!home && this.effects.some(({ room, sleep }) => {
-            const at = sleep && roomById(home, room);
+        return !!home && this.bedrooms.some(room => {
+            const at = roomById(home, room);
             return !!at && within({ x, z }, floorOf(home, at));
         });
     }
@@ -1152,7 +1183,6 @@ class LivePackRoomStage implements PackRoomStage {
         const { centre } = home3dShell(this.layout);
         this.origin = centre;
         next.stand(centre.x, centre.z);
-        this.playEffects();
     }
 
     private homeKit(): Promise<HomeKit> {
@@ -1241,7 +1271,6 @@ class LivePackRoomStage implements PackRoomStage {
             outdoorLight: () => this.light,
             graphics: deps.graphics,
             limits: deps.limits,
-            particleSheet: deps.particleSheet,
             reducedMotion: deps.reducedMotion,
             onFrameError: deps.onFrameError,
             onContextLost: deps.onContextLost,
@@ -1443,7 +1472,7 @@ class LivePackRoomStage implements PackRoomStage {
 
     use(): void {
         const { editor, set } = this;
-        if (!set) return;
+        if (!set || this.filling) return;
         if (this.mover?.chosen) {
             this.setDown();
             return;
@@ -1651,7 +1680,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.headToFloor();
             return;
         }
-        const on = set.pointedAt(this.ray);
+        const on = this.filling ? null : set.pointedAt(this.ray);
         this.stop();
         if (on && this.rest && !this.rest.lying && on.use === this.rest.on) {
             const { x, z } = this.face;
@@ -1710,6 +1739,8 @@ class LivePackRoomStage implements PackRoomStage {
         this.showHandles(set, dt);
         this.showPrices(set);
         this.tellAnchor(set);
+        this.tellRest(set);
+        if (this.filling) return;
         this.tellPrompt(set);
         if (this.decorating) {
             this.tellHint(this.pointHint);
@@ -1820,6 +1851,15 @@ class LivePackRoomStage implements PackRoomStage {
         this.deps.onHint(hint);
     }
 
+    private sleepy = false;
+    private tellRest(set: PackSet): void {
+        const seat = this.rest && !this.decorating ? set.pieceOf(this.rest.on) : null;
+        const sleepy = this.built.some(({ id, name }) => id === seat && sleepsOn(name));
+        if (sleepy === this.sleepy) return;
+        this.sleepy = sleepy;
+        this.deps.onRest?.(sleepy);
+    }
+
     private near: PackRoomAction | null = null;
     private tellNear(near: PackRoomAction | null): void {
         if (near === this.near) return;
@@ -1904,6 +1944,10 @@ class LivePackRoomStage implements PackRoomStage {
         };
     }
 }
+
+/** The longest a room's first picture waits for what finishes it, ms. */
+const POST_WAIT = 1500;
+const pause = (ms: number): Promise<void> => new Promise(done => setTimeout(done, ms));
 
 /** As a turn is told to the others. */
 function wholeTurn(turn: number): number {

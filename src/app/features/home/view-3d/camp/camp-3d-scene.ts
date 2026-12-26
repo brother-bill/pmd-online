@@ -701,7 +701,7 @@ export class Camp3dScene {
      * and the rest of what is drawn is queued for once the reveal is drawn.
      */
     start(): void {
-        if (this.raf || this.disposed) return;
+        if (this.raf || this.disposed || this.resting) return;
         if (!this.staging.isOpen) {
             this.staging.backstop();
             // Once the reveal is drawn: the rest of what is drawn, one program a
@@ -850,11 +850,34 @@ export class Camp3dScene {
         if (this.grow.growing) this.uniforms.uGrow.value.z = this.grow.step(nowMs, this.reducedMotion) ?? LAWN_GROWN;
     }
 
+    private resting = false;
+
+    /**
+     * The player is indoors: nothing is drawn, and the pictures, the shadow
+     * map and the buffers of the draw leave the graphics card, which the room
+     * needs. The shaders and the models stay, for linking and building them
+     * again is most of what coming back into a new view took (2.7 s of black).
+     */
+    rest(on: boolean): void {
+        const { lastSize } = this;
+        if (on === this.resting) return;
+        if (on) {
+            this.resize(1, 1, 1);
+            this.lastSize = lastSize;
+            // Late or never, no harm: a camp drawn again is only given its pictures once more.
+            import('./camp-3d-rest').then(chunk => chunk.freePictures(this.scene, this.shadows), () => null);
+        }
+        this.resting = on;
+        if (!on && lastSize) this.resize(...lastSize);
+        this.start();
+    }
+
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
         const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
         this.lastSize = [width, height, devicePixelRatio];
+        if (this.resting) return;
         const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);
@@ -1828,8 +1851,8 @@ export class Camp3dScene {
      * (the home scene's rule: a silent throw froze the view).
      */
     private readonly frame = (nowMs: number): void => {
-        if (this.disposed) return;
         this.raf = 0;
+        if (this.disposed || this.resting) return;
         // A tick the fps cap says is early draws nothing and waits for the next.
         if (!this.frameCap.due(nowMs)) {
             this.raf = requestAnimationFrame(this.frame);

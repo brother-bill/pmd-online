@@ -23252,7 +23252,7 @@
             "notAdded": "{{name}} no se cargó",
             "full": "En esta casa caben {{most}} piezas. Guarda una para añadir otra.",
             "fine": "Pasos finos",
-            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con el botón de la esquina elegido: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
+            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
             "act": {
                 "next": "Siguiente pieza",
                 "turnLeft": "Girar pieza a la izquierda",
@@ -23285,7 +23285,7 @@
             "actsBack": "Botones anteriores",
             "actsOn": "Más botones",
             "fineInfo": "Pasos finos: cada movimiento y giro es mucho menor",
-            "choose": "Elige un mueble de la sala para verlo aquí."
+            "view": "Vista de la habitación"
         },
         "leave": {
             "title": "¿Guardar los cambios?",
@@ -23554,7 +23554,7 @@
                 },
                 "turnView": {
                     "does": "Girar la vista",
-                    "press": "Arrastrar, o Q y E"
+                    "press": "Arrastrar, o Z y X"
                 },
                 "slideView": {
                     "does": "Deslizar la vista",
@@ -23608,7 +23608,6 @@
             "garden": "Mover los arriates",
             "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
             "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
-            "choose": "Elige un mueble de tu patio para verlo aquí.",
             "whole": "Todo el patio",
             "track": "Seguir este patio",
             "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día.",
@@ -23648,29 +23647,23 @@
             "title": "Tu casa",
             "tab": "En casa",
             "sleep": "Dormir",
-            "storage": "Almacén",
-            "log": "Diario del equipo",
             "residents": "Quién vive aquí",
             "old": "Las salas antiguas",
             "left": "Quedan {{count}}",
             "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
             "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
             "decorate": "Decorar",
-            "finish": "Terminar de decorar",
-            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor."
+            "finish": "Listo",
+            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
+            "out": "Salir"
         },
         "sets": {
             "title": "Conjuntos de muebles",
             "info": "Cada habitación amueblada de la tienda de Sudowoodo es un conjunto. Pon suficientes piezas distintas de uno en la misma habitación de tu casa para completarlo.",
             "none": "Aún no has empezado ningún conjunto. Junta algunas piezas de la misma habitación de la tienda.",
             "progress": "{{placed}} de {{needed}}",
-            "does": {
-                "sleep": "Completo: tu equipo duerme aquí",
-                "petals": "Completo: aquí flotan pétalos",
-                "fireflies": "Completo: aquí flotan luciérnagas",
-                "sparkles": "Completo: aquí flotan destellos",
-                "music": "Completo: aquí flotan notas musicales"
-            }
+            "sleep": "Completo: tu equipo duerme aquí",
+            "finished": "Completo"
         },
         "split": {
             "grip": "Cambiar el tamaño de la lista"
@@ -23681,7 +23674,7 @@
         },
         "visit": {
             "title": "La casa de {{team}}",
-            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan."
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan. Escape sale de la casa."
         },
         "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
         "discard": {

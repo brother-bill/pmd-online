@@ -14,7 +14,6 @@ import {
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { ParticleLoaderService } from '../../../../dungeon/lib/particle/particle-loader.service';
 import { AssetService } from '../../../../../core/services/asset.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -144,12 +143,12 @@ const PAD_BACK = 1;
                     <app-view-3d-label inPane [kind]="touch() ? 'name' : 'prompt'" [text]="promptText()" [x]="at.x" [y]="at.y" />
                 </button>
             }
-            <div class="corner" [class.high]="bare()">
+            <div class="corner" [class.high]="bare()" [class.over]="framed() === 'over'">
                 <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
                 <p class="hint" [class.sr-only]="(quiet() && hint() !== 'blocked') || (hanging() && prompt() !== null && hint() === near())" [class.no]="bare() && hint() === 'blocked'" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
-        <div class="foot" [class.bare]="bare()">
+        <div class="foot" [class.bare]="bare()" [class.framed]="framed()" [class.over]="framed() === 'over'">
             <button
                 #keys
                 type="button"
@@ -199,10 +198,17 @@ const PAD_BACK = 1;
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
             /* Clear of what stands along the bottom edge. */
             .corner.high { bottom: auto; top: calc(var(--room-view-top, 0px) + var(--ui-space-3)); }
+            @media (max-aspect-ratio: 1/1) { .corner.over { bottom: calc(max(var(--ui-target-min), 25px) + 6px + 2 * var(--ui-space-2)); } }
             .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
             /* Its button takes no space: it is the picture's own frame, which shows its ring when it has the focus. */
             .foot.bare { position: absolute; inset: 0; padding: 0; background: none; pointer-events: none; }
             .bare .keys { flex: 1 1 auto; max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; }
+            /* The same with the camera's buttons under it, or over its corner. */
+            .foot.over { position: absolute; inset: 0; align-items: flex-end; justify-content: flex-end; background: none; pointer-events: none; }
+            .framed .keys { position: absolute; inset: 0 0 calc(max(var(--ui-target-min), 25px) + 8px); max-width: none; color: transparent; --lib-game-btn-secondary-bg: transparent; background: transparent; border-color: transparent; box-shadow: none; pointer-events: none; }
+            .over .keys { inset: 0; }
+            /* As wide as its buttons and no wider: a press beside them is on the room. */
+            .over .tools { flex: 0 1 calc(6 * (max(var(--ui-target-min), var(--ui-icon-md) + 10px) + 3px) + 6px); box-sizing: border-box; margin: var(--ui-space-2); padding: 3px; border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
             .tools { flex: 1 1 0; min-width: 0; --hud-icon-size: var(--ui-icon-md); --room-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 4px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; }
             .keys { flex: 0 1 auto; max-width: 45%; --lib-game-btn-padding: 4px 10px; --lib-game-btn-min-height: var(--ui-target-min); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .status, .hint { margin: 0; padding: 2px 6px; border-radius: var(--ui-radius-sm); background: rgb(8 14 34 / 0.88); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
@@ -218,6 +224,8 @@ export class RoomViewComponent {
     readonly keysText = input.required<string>();
     /** On a phone the picture has nothing under it or in its way: whoever shows it has the camera's buttons elsewhere. */
     readonly bare = input(false);
+    /** The button that takes the keys is the picture's own frame, not one more button; the camera's are then under the picture or over its corner. */
+    readonly framed = input<'under' | 'over' | null>(null);
     /** Who knows what a press does is told only that a piece does not fit. */
     readonly quiet = input(false);
     readonly kept = input.required<PackRoomStageDeps['kept']>();
@@ -225,6 +233,10 @@ export class RoomViewComponent {
     readonly pressed = output<RoomPress>();
     readonly moving = output<MoveState>();
     readonly movable = output<CampMovable>();
+    /** The Pokémon lies or sits where a night can be slept, or got up again. */
+    readonly rested = output<boolean>();
+    /** All its furniture is in the room on show, not only its walls. */
+    readonly filled = signal(false);
     /** Which room of a home the Pokémon is in now. */
     readonly entered = output<number | null>();
 
@@ -238,6 +250,10 @@ export class RoomViewComponent {
         return near ? this.t(`packRooms.menu.act.${near}`) : '';
     });
     protected readonly anchored = signal(false);
+    /** The side of the picture with room for a card: the one the chosen piece is not on. */
+    readonly beside = signal<'left' | 'right'>('right');
+    /** What tells about the chosen piece, in the picture's corner on that side. */
+    readonly card = input<HTMLElement | null>(null);
     private readonly device = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     /** Where the words for that hang, CSS px of the view: over the thing (owner 2026-12-26: "say press the input youre using to interact"). */
@@ -270,7 +286,6 @@ export class RoomViewComponent {
     private readonly assets = inject(AssetService);
     private readonly graphics = inject(GraphicsSettingsService);
     private readonly holds = inject(HeldInputService);
-    private readonly particles = inject(ParticleLoaderService);
     private readonly ui = inject(UiSettingsService);
     protected readonly still = this.ui.reduceMotion();
     private readonly dialogs = inject(DialogService);
@@ -286,6 +301,7 @@ export class RoomViewComponent {
     private boot: Promise<PackRoomStage | null> | null = null;
     private resizes: ResizeObserver | null = null;
     private destroyed = false;
+    private pick = 0;
 
     /** What can be done under the pointer or in front, in the words of the device in hand. */
     private hintFor(name: (button: number) => string): string {
@@ -359,6 +375,7 @@ export class RoomViewComponent {
     /** Show a room; answers whether it is now the one on show. `begun` hears the stage before its first room. */
     async show(set: PackRoomSet, begun?: (stage: PackRoomStage) => void): Promise<boolean> {
         this.status.set({ kind: 'loading' });
+        this.filled.set(false);
         try {
             const first = !this.boot;
             const stage = await (this.boot ??= this.build());
@@ -370,11 +387,22 @@ export class RoomViewComponent {
             const result = await stage.show(set);
             if (this.destroyed || result.kind === 'stale') return false;
             this.status.set(result);
+            if (result.kind === 'shown') {
+                // A room asked for meanwhile says so for itself.
+                const pick = ++this.pick;
+                if (result.filled) void result.filled.then(() => pick === this.pick && !this.destroyed && this.filled.set(true), error => this.fail(error));
+                else this.filled.set(true);
+            }
             return result.kind === 'shown';
         } catch (error) {
             this.fail(error);
             return false;
         }
+    }
+
+    /** The room on show is on the screen: its first frame, which links every shader, takes a second or so, and black is lifted after that. */
+    drawn(): Promise<void> {
+        return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     }
 
     private async build(): Promise<PackRoomStage | null> {
@@ -392,12 +420,12 @@ export class RoomViewComponent {
             },
             limits: this.graphics.limits(),
             reducedMotion: this.ui.reduceMotion(),
-            particleSheet: key => this.particles.sheet(key),
             onFrameError: error => this.fail(error),
             onContextLost: () => this.status.set({ kind: 'lost' }),
             onHint: action => this.hint.set(action),
             onNear: action => this.near.set(action),
             onPrompt: at => this.hangPrompt(at),
+            onRest: canSleep => this.rested.emit(canSleep),
             onDecor: state => this.decor.emit(state),
             onMove: state => this.moving.emit(state),
             onMovable: which => this.movable.emit(which),
@@ -443,6 +471,9 @@ export class RoomViewComponent {
         const was = this.anchored();
         this.anchored.set(anchor !== null);
         if (!anchor) return;
+        // Past the middle by some, or a piece slid along it would send the card to and fro.
+        if (anchor.x > 0.53) this.beside.set('left');
+        else if (anchor.x < 0.47) this.beside.set('right');
         const place = (): void => {
             const host = this.stageHost().nativeElement;
             const float = this.float().nativeElement;
@@ -455,7 +486,13 @@ export class RoomViewComponent {
             // The light and view buttons keep the bottom: under the piece only when that ends over
             // them. With no room either way it lies over the piece's own top, below the bar.
             const y = above >= clear || under + tall > h - clear ? Math.max(clear, above) : under;
-            float.style.transform = `translate(${Math.round(within(anchor.x * w - wide / 2, w - wide))}px, ${Math.round(within(y, h - tall))}px)`;
+            const top = within(y, h - tall);
+            const left = within(anchor.x * w - wide / 2, w - wide);
+            // Its details have a corner: their buttons move over rather than under them.
+            const card = this.card();
+            const meets = card && top + tall > h - card.offsetHeight - clear;
+            const beside = !meets ? left : this.beside() === 'right' ? Math.min(left, w - card.offsetWidth - wide - 2 * EDGE) : Math.max(left, card.offsetWidth + 2 * EDGE);
+            float.style.transform = `translate(${Math.round(within(beside, w - wide))}px, ${Math.round(top)}px)`;
         };
         place();
         // Hidden until now, it had no size to be placed by.

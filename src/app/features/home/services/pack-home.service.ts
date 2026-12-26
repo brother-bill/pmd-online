@@ -44,9 +44,7 @@ export class PackHomeService {
     private readonly every = signal<Readonly<Record<string, number>> | null>(null);
 
     async load(): Promise<PackHome> {
-        const { placed } = await this.save.getHome();
-        const home = readPackHome(placed);
-        if (!this.writing) this.show(home);
+        const home = await this.read();
         if (isDevMode() && !this.every() && this.storage.getItem(EVERY_PIECE_KEY)) {
             try {
                 await this.useEveryPiece(true);
@@ -54,6 +52,14 @@ export class PackHomeService {
                 this.crashes.reportRejection('PackHomeService.everyPiece')(error);
             }
         }
+        return home;
+    }
+
+    /** The save's home alone, for the camp: no list of the packs is fetched for it. */
+    async read(): Promise<PackHome> {
+        const { placed } = await this.save.getHome();
+        const home = readPackHome(placed);
+        if (!this.writing) this.show(home);
         return home;
     }
 

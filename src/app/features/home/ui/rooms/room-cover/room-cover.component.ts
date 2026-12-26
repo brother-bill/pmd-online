@@ -20,7 +20,7 @@ const SAY_AFTER = 700;
     imports: [LibSpinnerComponent],
     host: { '[class.up]': 'up()', '[style.transition-duration.ms]': 'fadeMs', '[attr.data-covering]': "up() ? null : ''" },
     template: `
-        @if (!up() && late()) {
+        @if (!up() && late() && text()) {
             @if (waiting()) {
                 <lib-spinner [diameter]="24" aria-hidden="true" />
             }
@@ -38,7 +38,7 @@ const SAY_AFTER = 700;
 export class RoomCoverComponent {
     /** The room behind can be seen. */
     readonly open = input.required<boolean>();
-    /** What is being waited for, in words. */
+    /** What is being waited for, in words; without them it is only dark. */
     readonly text = input('');
 
     /** Something is on its way still: it is not once it failed. */

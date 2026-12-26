@@ -104,9 +104,10 @@ import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
+import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
-import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
 import { RoomCurtain } from '../services/room-curtain.service';
+import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
 import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
 import type { RoomTap } from '../services/plot-scene-source';
@@ -578,12 +579,12 @@ export class PlotScene extends DistrictScene {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
     private readonly packHomes = inject(PackHomeService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
-    private readonly curtain = inject(RoomCurtain);
     private readonly handover = inject(View3dHandoverService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
@@ -2476,7 +2477,7 @@ export class PlotScene extends DistrictScene {
      * the camp puts them.
      */
     private async standSpots(): Promise<void> {
-        if (yardPiecesOn() && !this.visits.readOnly()) await this.packHomes.load().catch(this.crashReports.reportRejection('PlotScene.standSpots'));
+        if (yardPiecesOn() && !this.visits.readOnly()) await this.packHomes.read().catch(this.crashReports.reportRejection('PlotScene.standSpots'));
         if (!this.scene.isActive()) return;
         this.spots = this.wantedSpots();
         if (!this.spots) return;
@@ -4743,30 +4744,44 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         this.player.inputLocked = true;
         try {
-            const ok = await this.dialogService.confirm({
-                title: this.storyText('story.home.interact.sleep.title'),
-                body: this.storyText('story.home.interact.sleep.confirm'),
-                confirmLabel: this.storyText('story.home.interact.sleep.yes'),
-                cancelLabel: this.storyText('story.home.interact.sleep.no'),
-            });
-            if (!ok || !this.scene.isActive()) return;
+            if (!(await this.asksToSleep()) || !this.scene.isActive()) return;
             await this.fadeOut(600);
-            const { advanced } = await this.records.recordHomeSleep();
-            // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
-            // the day → the flower timer ticks"), and only on a real advance:
-            // `recordHomeSleep` is idempotent within a game day, so a second
-            // nap reports `advanced: false` and the garden does not age twice.
-            let report: GardenRollReport | undefined;
-            if (advanced) {
-                report = await this.garden.rollForSleep();
-                this.gardenDay = report.dayKey;
-                this.lastRoll = report;
-                this.refreshInterior();
-                await this.refreshYard();
-                await this.refreshPickups();
-            }
+            const tell = await this.passNight();
             if (!this.scene.isActive()) return;
             this.cameras.main.fadeIn(600, 0, 0, 0);
+            await tell();
+        } finally {
+            this.dialogBusy = false;
+            this.player.inputLocked = false;
+        }
+    }
+
+    private asksToSleep(): Promise<boolean> {
+        return this.dialogService.confirm({
+            title: this.storyText('story.home.interact.sleep.title'),
+            body: this.storyText('story.home.interact.sleep.confirm'),
+            confirmLabel: this.storyText('story.home.interact.sleep.yes'),
+            cancelLabel: this.storyText('story.home.interact.sleep.no'),
+        });
+    }
+
+    /** The night itself, wherever it is slept; answers what tells of it once there is light again. */
+    private async passNight(): Promise<() => Promise<void>> {
+        const { advanced } = await this.records.recordHomeSleep();
+        // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
+        // the day → the flower timer ticks"), and only on a real advance:
+        // `recordHomeSleep` is idempotent within a game day, so a second
+        // nap reports `advanced: false` and the garden does not age twice.
+        let report: GardenRollReport | undefined;
+        if (advanced) {
+            report = await this.garden.rollForSleep();
+            this.gardenDay = report.dayKey;
+            this.lastRoll = report;
+            this.refreshInterior();
+            await this.refreshYard();
+            await this.refreshPickups();
+        }
+        return async () => {
             // A real night also marked Well rested (doc 58 §4.2, item 5) —
             // `recordHomeSleep` wrote it in the same mutation — so say so.
             await this.sayLines(
@@ -4775,9 +4790,26 @@ export class PlotScene extends DistrictScene {
                     : ['story.home.interact.slept-already'],
             );
             if (report?.rolled) await this.narrateRoll(report);
+        };
+    }
+
+    /**
+     * Through a door into a room of the packs: black over the camp before any
+     * of the room is fetched, and until the camp is drawn again. Nothing of
+     * the camp is drawn meanwhile; its scene goes on unseen.
+     */
+    private async throughDoor(indoors: () => Promise<void>): Promise<void> {
+        await this.roomCurtain.drop();
+        // In 2D it is Phaser that would go on drawing.
+        const park = new PhaserLoopPark();
+        park.simulate(this.game, { hideCanvas: true });
+        const wake = this.camp3dWalk.rest();
+        try {
+            await indoors();
         } finally {
-            this.dialogBusy = false;
-            this.player.inputLocked = false;
+            park.wake();
+            await wake(HOME_3D_WALK.campDoorHoldMs).catch(this.crashReports.reportRejection('PlotScene.throughDoor'));
+            await this.roomCurtain.lift();
         }
     }
 
@@ -4798,9 +4830,14 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         try {
             const visit = this.visits.operation();
-            const [{ PackVisitDialogComponent }, look] = await Promise.all([import('../ui/dialog/pack-visit-dialog/pack-visit-dialog.component'), this.packLook()]);
-            if (!look || !this.scene.isActive() || visit !== this.visits.operation()) return;
-            await firstValueFrom(this.dialogService.open(PackVisitDialogComponent, { data: { leader: look } }).closed, { defaultValue: undefined });
+            await this.throughDoor(async () => {
+                const [{ PackVisitDialogComponent }, look] = await Promise.all([import('../ui/dialog/pack-visit-dialog/pack-visit-dialog.component'), this.packLook()]);
+                if (!look || !this.scene.isActive() || visit !== this.visits.operation()) return;
+                await firstValueFrom(this.dialogService.open(PackVisitDialogComponent, {
+                    data: { leader: look },
+                    closePredicate: (_result, _config, instance) => !(instance instanceof PackVisitDialogComponent) || instance.mayClose(),
+                }).closed, { defaultValue: undefined });
+            });
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.visitPackHome')(error);
         } finally {
@@ -4818,18 +4855,20 @@ export class PlotScene extends DistrictScene {
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
-            // Black before anything is fetched: the shop is a room the player walks into (owner 2026-12-26).
-            const packs = this.livesInPacks();
-            if (packs) await this.curtain.drop();
-            const shop = packs ? await this.waresShop() : null;
-            if (packs && !shop) await this.curtain.lift();
-            const ref = shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } });
-            this.busyUntilClosed(ref);
-            if (shop) void firstValueFrom(ref.closed, { defaultValue: undefined }).then(() => this.curtain.lift());
+            let walkedIn = false;
+            if (this.livesInPacks()) {
+                await this.throughDoor(async () => {
+                    const shop = await this.waresShop();
+                    if (!shop) return;
+                    walkedIn = true;
+                    await firstValueFrom(shop.closed, { defaultValue: undefined });
+                });
+            }
+            if (walkedIn) this.dialogBusy = false;
+            else this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
         } catch (error) {
             // The shop's own files did not come: the walker is let go, to try again.
             this.dialogBusy = false;
-            void this.curtain.lift();
             throw error;
         }
     }
@@ -4891,45 +4930,55 @@ export class PlotScene extends DistrictScene {
         };
     }
 
-    /** The home of the packs' furniture, over the camp; what it is left for is done out here. */
+    /** Into the home of the packs' furniture; what it is left for is done out here. */
     private async enterPackHome(start: 'home' | 'yard' = 'home'): Promise<void> {
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         this.dialogBusy = true;
         try {
-            const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
-            const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
-            const [{ PackRoomDialogComponent }, leader, housemates, yard] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others(), this.packYard()]);
-            if (!leader || !this.scene.isActive()) return;
-            const stay: HomeStay = {
-                rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
-                key: this.visits.plotKey(),
-                leader,
-                others: housemates,
-                ...(yard && { yard }),
-                start,
-                acts: [
-                    { key: 'sleep', label: this.storyText('packRooms.stay.sleep'), icon: 'night' },
-                    { key: 'storage', label: this.storyText('packRooms.stay.storage'), icon: 'save', run: async () => { await over(this.dialogService.openDialog(STORAGE_DIALOG, { data: { scope: 'home' } })); } },
-                    { key: 'log', label: this.storyText('packRooms.stay.log'), icon: 'track', run: async () => { await over(this.dialogService.open(TeamLogDialogComponent)); } },
-                    { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
-                    // Nothing is left in them once the old furniture is turned into the packs'.
-                    ...(furnitureConverts() ? [] : [{ key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' as const }]),
-                ],
-            };
-            const left = await over(this.dialogService.open(PackRoomDialogComponent, {
-                data: stay,
-                closePredicate: (_result, _config, instance) => !(instance instanceof PackRoomDialogComponent) || instance.mayClose(),
-            }));
+            let left: unknown;
+            await this.throughDoor(async () => { left = await this.stayInPackHome(start); });
             if (!this.scene.isActive()) return;
             this.dialogBusy = false;
-            if (left === 'sleep') await this.sleepHere();
-            else if (left === 'old') await this.enterInterior();
+            if (left === 'old') await this.enterInterior();
             else if (left === 'garden') await this.decorateGarden();
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
         } finally {
             this.dialogBusy = false;
         }
+    }
+
+    /** Until the player goes out again; answers what for. */
+    private async stayInPackHome(start: 'home' | 'yard'): Promise<unknown> {
+        const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
+        const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
+        const [{ PackRoomDialogComponent }, leader, housemates, yard] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others(), this.packYard()]);
+        if (!leader || !this.scene.isActive()) return undefined;
+        const stay: HomeStay = {
+            rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
+            key: this.visits.plotKey(),
+            leader,
+            others: housemates,
+            ...(yard && { yard }),
+            start,
+            night: {
+                ask: () => this.asksToSleep(),
+                pass: async () => {
+                    const tell = await this.passNight();
+                    // Saying it lets the camp's walker go, who is still indoors.
+                    return () => tell().finally(() => { this.dialogBusy = true; });
+                },
+            },
+            acts: [
+                { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+                // Nothing is left in them once the old furniture is turned into the packs'.
+                ...(furnitureConverts() ? [] : [{ key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' as const }]),
+            ],
+        };
+        return over(this.dialogService.open(PackRoomDialogComponent, {
+            data: stay,
+            closePredicate: (_result, _config, instance) => !(instance instanceof PackRoomDialogComponent) || instance.mayClose(),
+        }));
     }
 
     /**

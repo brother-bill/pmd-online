@@ -117,6 +117,9 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly _stage = signal<CampStage | null>(null);
     /** The mounted walk view's scene, for the yard of the packs' pieces (`YardPiecesService`); null with none. */
     readonly stage = this._stage.asReadonly();
+    private readonly _resting = signal(false);
+    /** The player is indoors: the mounted view draws nothing, and gives up what it can have again at once (`Camp3dScene.rest`). */
+    readonly resting = this._resting.asReadonly();
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -215,6 +218,23 @@ export class Camp3dWalkService extends FullViewHost {
         return untracked(() => this.shows());
     }
 
+    /**
+     * The player went in at a door, under a curtain. The returned function
+     * brings the camp back: it answers once the camp is drawn again, at once
+     * where no 3D view is up, and after `maxMs` at the latest.
+     */
+    rest(): (maxMs: number) => Promise<void> {
+        this._resting.set(true);
+        return async maxMs => {
+            if (!untracked(this._resting)) return;
+            this._resting.set(false);
+            if (!untracked(this.isOpen)) return;
+            // The view takes it up at the first of these frames, and has drawn by the last.
+            const drawn = (async () => { for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame); })();
+            await Promise.race([drawn, new Promise(done => setTimeout(done, maxMs))]);
+        };
+    }
+
     private shows(): boolean {
         return this.offered() && this.preference.renderer() === '3d' && !this._held();
     }
@@ -267,6 +287,7 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(null);
         this._coming.set(false);
         this.resumeAt = null;
+        this._resting.set(false);
         this.interrupted.set(false);
         this.noticed = false;
         // Once the leaving view is gone nobody draws under that cover: the
