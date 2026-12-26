@@ -70,6 +70,15 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         expect(daily(OLD_DAY).generatorVersion).not.toBe(GENERATOR_VERSION);
     });
 
+    it("pays the main games' EXP formula on every floor, whichever dungeon the floor copies (owner 2026-12-26)", () => {
+        run.startSeededRun(daily());
+        for (const floor of [1, 6, 42]) {
+            run.seededAdvanceTo(floor);
+            expect(run.expLadderScale(), `floor ${floor}`).toBeUndefined();
+            expect(run.expCatchUp(), `floor ${floor}`).toBeUndefined();
+        }
+    });
+
     it('lays the same floors on two attempts at the daily, with a fresh contents seed each', () => {
         const day = daily();
         const floors = [1, 6, 42];

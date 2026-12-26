@@ -8640,9 +8640,8 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * The share of EoS's award this floor's kills pay
-     * (`dungeonExpLadderScale` of the run's dungeon, through
-     * `DungeonRunService.expLadderScale`). Unset is the base share,
-     * `BALANCE.eosExpLadderScale`.
+     * (`DungeonRunService.expLadderScale`: the opening, the tutorial and the
+     * Pit). Unset pays the main games' formula (`BALANCE.expFormula`).
      */
     private experienceLadderScale?: number;
 
@@ -12820,7 +12819,7 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * XP on OUR kill, EoS's share rule: every member of the team takes the
+     * XP on OUR kill, EoS's share rule: every member of the team takes its
      * whole award, whoever landed the blow (doc 01 "EXP", doc 03 §5) —
      * `BALANCE.regularOnlyExpScale` of it for a foe regular attacks alone
      * felled. Level-ups recompute stats and learn level-up moves.
@@ -12886,10 +12885,10 @@ export class TurnEngine implements TurnEngineContext {
             // declines to spend it).
             if (member.stats.hp <= 0) continue;
             if (member.isRemotePeer) continue; // teammates earn XP on their own client
-            // EoS's award, the whole of it to every member (doc 01 "EXP"),
-            // converted at the member's own REAL total (a capped body's
-            // banked one), so a kill moves each as far through its level as
-            // it would in EoS.
+            // Every member its own whole award (doc 01 "EXP"), read at its
+            // REAL total (a capped body's banked one): the main games'
+            // formula weighs that level against the foe's, and a share of
+            // EoS's award is converted at it.
             const foeLevel = this.experienceYieldLevel ?? defeated.level;
             const levelBefore = bankedLevel(member.stats);
             const heldXp = xpTotal(member.stats.level, member.stats.xp);
@@ -12905,7 +12904,7 @@ export class TurnEngine implements TurnEngineContext {
                 defeated.speciesName,
                 foeLevel,
                 heldXp,
-                (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
+                this.experienceLadderScale === undefined ? undefined : this.experienceLadderScale * catchUp,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
