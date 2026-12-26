@@ -20,6 +20,7 @@ import {
     type FishingSnapshot3d,
     fishingMachine3dConfig,
 } from '../lib/fishing-machine-3d';
+import { type AnglerPhase, lakePhaseKey } from '../lib/pier/lake-phase';
 import {
     type FishingCatch,
     fishingProgressLevel,
@@ -133,7 +134,8 @@ export function catchTier(caught: FishingCatch): Fish3dTier {
  * Whiscash Pond session orchestration (doc 27, T3). Owns the lake's
  * wait, strike and reel machine, resolves the bite roll into save-side effects (roster, records,
  * tickets, junk), narrates every outcome through story.fishing.* keys, and
- * mirrors the pose into presence `fs` (0 none / 1 line in water / 2 splash).
+ * mirrors the pose into presence: `fs` (0 none / 1 line in water / 2 splash)
+ * and, behind `BALANCE.sharedPier`, the lake's own `fl`, `fc` and `fcs`.
  *
  * Owner-authoritative, doc 10 bucket 2: everything a catch changes is OUR
  * save; peers only ever see the cosmetic pose (MP-1).
@@ -186,6 +188,8 @@ export class FishingService {
     private choosable: { view: FishingCatchView; rosterId: string; species: string } | null = null;
     /** Test seam (`__pmdTestApi.fishingAutoReel`, specs): the reference controller reels. */
     private autoReel = false;
+    /** The lake's view is up (`lakeOpened`): between casts we still stand at the lake. */
+    private lakeOpen = false;
 
     private readonly _phase = signal<FishingUiPhase>('idle');
     private readonly _snapshot3d = signal<FishingSnapshot3d | null>(null);
@@ -214,6 +218,41 @@ export class FishingService {
 
     gateContext(): Promise<RodGateContext> {
         return this.landing.gateContext();
+    }
+
+    // ─── The shared pier's presence (doc 108 §5) ───
+
+    /** The lake's view has built its scene: we are on the pier, at rest. */
+    lakeOpened(): void {
+        this.lakeOpen = true;
+        this.sendPose({}, 'rest');
+    }
+
+    /** The lake's view is gone or lost its scene: we are off the pier, whatever the line was doing. */
+    lakeClosed(): void {
+        if (!this.lakeOpen) return;
+        this.lakeOpen = false;
+        this.sendPose({}, 'rest');
+    }
+
+    /**
+     * One presence patch: the town's pose `fs` and the lake's three keys, so
+     * no peer ever sees one without the other. All three are always named,
+     * because the relay merges a record and never deletes a key: any phase
+     * but a landing puts the last catch away. `held` is a landed Pokémon and
+     * nothing else; an item, and keep or let go, are never sent.
+     */
+    private sendPose(fs: { fs?: number }, phase: AnglerPhase, held: FishingCatch | null = null): void {
+        const pokemon = held?.kind === 'pokemon' ? held : null;
+        const lake = BALANCE.sharedPier
+            ? {
+                  fl: this.lakeOpen ? lakePhaseKey(phase) : 0,
+                  fc: this.lakeOpen && pokemon ? pokemon.entry.species : '',
+                  fcs: this.lakeOpen && pokemon?.shiny ? 1 : 0,
+              }
+            : {};
+        const patch = { ...fs, ...lake };
+        if (Object.keys(patch).length > 0) this.session.updateLocalStatus(patch);
     }
 
     // ─── Session ───
@@ -277,7 +316,7 @@ export class FishingService {
         this.machine3d.setAutoReel(this.autoReel);
         this._snapshot3d.set(this.machine3d.snapshot());
         this._phase.set('wait');
-        this.session.updateLocalStatus({ fs: 1 });
+        this.sendPose({ fs: 1 }, 'line-out');
         this.timer = setInterval(() => this.step(), TICK_MS);
     }
 
@@ -358,7 +397,7 @@ export class FishingService {
         this._lastCatch.set(null);
         this._phase.set('idle');
         this._snapshot3d.set(null);
-        this.session.updateLocalStatus({ fs: 0 });
+        this.sendPose({ fs: 0 }, 'rest');
     }
 
     private stopTimer(): void {
@@ -392,10 +431,11 @@ export class FishingService {
                 // Rarity is decided NOW, independent of the player's reaction.
                 void this.rollAtBite();
                 this.pushMessage(this.t('story.fishing.msg.bite'));
-                this.session.updateLocalStatus({ fs: 2 });
+                this.sendPose({ fs: 2 }, 'bite');
                 break;
             case 'reel':
                 this.pushMessage(this.t('story.fishing.msg.hooked'));
+                this.sendPose({}, 'reeling');
                 break;
             case 'missed':
                 this.stopTimer();
@@ -403,11 +443,11 @@ export class FishingService {
                 this.pushMessage(
                     this.t(this.machine3d.snapshot().escaped ? 'story.fishing.msg.escaped' : 'story.fishing.msg.missed'),
                 );
-                this.session.updateLocalStatus({ fs: 1 });
+                this.sendPose({ fs: 1 }, 'missed');
                 break;
             case 'landed':
                 this.stopTimer();
-                this.session.updateLocalStatus({ fs: 2 });
+                this.sendPose({ fs: 2 }, 'landed', this.pendingCatch);
                 void this.resolveLanding();
                 break;
             default:

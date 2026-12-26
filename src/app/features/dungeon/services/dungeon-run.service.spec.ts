@@ -19,6 +19,7 @@ import { offlineSeeds, saltedSeeds } from '../../../shared/lib/run-seeds/run-see
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import type { joinRoom } from '../../multiplayer/lib/room-transport';
 import { JOIN_ROOM, PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -113,6 +114,22 @@ describe('DungeonRunService', () => {
         expect(service.onBossFloor()).toBe(false);
         service.enterBossFloor();
         expect(service.onBossFloor()).toBe(true);
+    });
+
+    it('says that a raid reached its boss, and nothing of an ordinary boss (doc 107 §2)', () => {
+        const did = vi.fn();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: GUILD_NIGHT_REPORT, useValue: { did } }] });
+        const run = TestBed.inject(DungeonRunService);
+        run.startRun(getDungeonByIndex(1)!);
+        run.enterBossFloor();
+        run.startPitRun(7);
+        run.enterBossFloor();
+        expect(did).not.toHaveBeenCalled();
+        run.startRaidRun({ weekKey: '2026-W38', raid: { sourceDungeonId: 'tiny-woods', boss: 'Mew', dexNo: 151 } } as never);
+        expect(did).not.toHaveBeenCalled();
+        run.enterBossFloor();
+        expect(did).toHaveBeenCalledExactlyOnceWith('raid');
     });
 
     it('builds a weighted loader-ready pool from the generated spawn table', async () => {

@@ -1,4 +1,4 @@
-import type { RunEntryKind, RunLoadout } from '@singularity/pmd-contracts';
+import type { PitRunOrder, RunEntryKind, RunLoadout } from '@singularity/pmd-contracts';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
 import type { CapRunKind } from './progression/first-clear-cap';
 
@@ -52,7 +52,7 @@ const PARTY_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * - signed out, or offline past the retries: no account, or no answer, to
  *   keep it with. A signed-out run uploads nothing at all.
  */
-export interface RunGrantAsk {
+export interface RunGrantAsk extends PitRunOrder {
     readonly dungeonId: string;
     readonly partyRunId?: string;
     readonly loadout: RunLoadout;
@@ -82,6 +82,8 @@ export interface RunGrantEntry {
     readonly bag: readonly { itemKey: string; count: number }[];
     /** The key of the run's number (`DungeonRunService.numberKey`), or null. */
     readonly numberKey?: string | null;
+    /** The order the Pit's dungeons come in (`DungeonRunService.pitOrder`); nothing on the main quest's, or anywhere else. */
+    readonly pitOrder?: PitRunOrder;
     /** Minted once for this run instance: the Idempotency-Key of every try. */
     readonly requestKey: string;
 }
@@ -99,6 +101,7 @@ export function runGrantAsk(entry: RunGrantEntry): { ask: RunGrantAsk } | { skip
             loadout: runItemRows(entry.bag),
             ...(entry.kind === 'expedition' ? {} : { entryKind: entry.kind }),
             ...(entry.numberKey ? { numberKey: entry.numberKey } : {}),
+            ...entry.pitOrder,
             requestKey: entry.requestKey,
         },
     };

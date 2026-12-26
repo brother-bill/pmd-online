@@ -16,7 +16,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { traversalFor } from './terrain-traversal';
 import { isMoveImplemented } from './move-support';
-import type { EntityStats } from './entity-types';
+import type { EntityStats, FoeStrength } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 import { addCombatBonus } from './combat-bonus';
 
@@ -126,6 +126,25 @@ export function createEntityStats(speciesName: string, level: number, genNum = 9
     };
 }
 
+/**
+ * Give a fresh body its floor's strength (doc 106 §3.1): what its species
+ * gives each stat is multiplied, and what every body gets for its level (the
+ * level and 10 HP, 5 of each other stat) is not. Shedinja's one HP stays one.
+ */
+export function applyFoeStrength(stats: EntityStats, strength: FoeStrength): void {
+    const scaled = (value: number, ofLevel: number) => Math.max(1, Math.round((value - ofLevel) * strength.stats) + ofLevel);
+    if (stats.maxHp > 1) stats.maxHp = stats.hp = scaled(stats.maxHp, stats.level + 10);
+    for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) stats[key] = scaled(stats[key], 5);
+    stats.strength = strength;
+}
+
+/** A foe's body at its floor's `strength`, or `createEntityStats` as it is where the floor gives none. */
+export function createFoeStats(speciesName: string, level: number, strength?: FoeStrength): EntityStats {
+    const stats = createEntityStats(speciesName, level);
+    if (strength) applyFoeStrength(stats, strength);
+    return stats;
+}
+
 /** The terrain flags a forme can be given on top of its species (All-Terrain Hiker, Absolute Mover). */
 const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as const;
 
@@ -134,7 +153,7 @@ const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as c
  * player report: a Mega kept its form after its stone came off).
  *
  * Only the species' share of each stat changes, measured at the body's own
- * level. Whatever the body has on top of that share stays: vitamins, IQ
+ * level and, on a Pit floor's foe, at the strength its floor gave it. Whatever the body has on top of that share stays: vitamins, IQ
  * stat skills, a held item's flat bonus, the growth of a level gained in
  * the run. So does everything that is not a species number: XP, the level
  * cap, IQ, gender, stat stages, `combatBonuses`. HP keeps its fraction of
@@ -147,8 +166,8 @@ const EARNED_TRAVERSAL = ['walls', 'breaksWalls', 'water', 'lava', 'chasm'] as c
  * that has one the species share moves by the unscaled amount.
  */
 export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: string): EntityStats {
-    const from = createEntityStats(fromSpecies, stats.level);
-    const to = createEntityStats(toSpecies, stats.level);
+    const from = createFoeStats(fromSpecies, stats.level, stats.strength);
+    const to = createFoeStats(toSpecies, stats.level, stats.strength);
     const shift = (key: 'maxHp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed'): number =>
         Math.max(1, stats[key] - from[key] + to[key]);
     const maxHp = shift('maxHp');

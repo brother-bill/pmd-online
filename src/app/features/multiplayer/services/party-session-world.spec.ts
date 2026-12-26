@@ -281,6 +281,24 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(h.session.townPeersIn('hub').map(p => p.peerId)).toEqual(['w-eve']);
         });
 
+        it('lists everybody else in our room by the relay’s record, a party-mate included', async () => {
+            const h = harness();
+            expect(h.session.worldPeersHere()).toEqual([]);
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld([
+                { id: 'w-me', d: worldRecord('Shy Eevee #1200') },
+                { id: 'w-bob', d: worldRecord('Brave Charizard #4821') },
+                { id: 'w-eve', d: worldRecord('Calm Oddish #0007') },
+            ]);
+            h.deliver('presence', { ...MATE, wid: 'w-bob' }, 'p-bob');
+            expect(h.session.worldPeersHere().map(p => [p.peerId, p.name])).toEqual([
+                ['w-bob', 'Brave Charizard #4821'],
+                ['w-eve', 'Calm Oddish #0007'],
+            ]);
+            h.session.leaveWorld();
+            expect(h.session.worldPeersHere()).toEqual([]);
+        });
+
         it('tells the party our world id at once, and takes it back on leaving the world', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
@@ -438,7 +456,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'scv', 'dungeonId', 'gm']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'scv', 'pov', 'dungeonId', 'gm']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }
@@ -565,6 +583,17 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
                     if ('placeKey' in d) expect((d as Record<string, unknown>)['placeKey']).toBe('');
                 }
             }
+        });
+
+        it('tells the party at once what it lands at the lake, in one record, and rests at 0 before (doc 108 §5)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const last = () => h.party.sent.filter(s => s.name === 'presence').at(-1)?.payload;
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(last()).toMatchObject({ fl: 0, fc: '', fcs: 0 });
+            h.session.updateLocalStatus({ location: 'south', fs: 2, fl: 5, fc: 'Feebas', fcs: 1 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceMinGapMs);
+            expect(last()).toMatchObject({ location: 'south', fs: 2, fl: 5, fc: 'Feebas', fcs: 1 });
         });
 
         it('wears a stable three-hex-digit party tag in a party, and none outside one', async () => {

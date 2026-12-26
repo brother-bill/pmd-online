@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
@@ -685,6 +686,8 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             ...(fallen?.length ? { fallenHands: fallen } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
             ...(restockFloor ? { restockFloor } : {}),
+            // Left out, the rest of the run would be laid in the main quest's order
+            ...pitRunOrderOf(copy),
         });
     }
     return copies;

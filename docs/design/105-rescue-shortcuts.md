@@ -391,12 +391,13 @@ Yes to every recommendation (2026-12-25).
 
 - #8010 done: `shortcut-rule`, the rule of §4 in `pmd-contracts`.
 - #8018: `shortcut-server`, live before the switch (§9).
-- none (`shortcut-run` is built with this line; its ticket is on the
-  maintainers' board): the skipped floors on the run and its parked row, §3's
-  runs and §5's floors in `lib/rescue-shortcut/`, the haul and the café meal.
-- none (its ticket is on the maintainers' board): `shortcut-stairs`.
-- #8014: `shortcut-party`. Its messages are built. The rest is not: the scene
-  that sends them, and the floors skipped for a member who has no copy of the
-  run (our own parked copy keeps them).
-- none (its ticket is on the maintainers' board): `shortcut-words`.
-- none (its ticket is on the maintainers' board): `shortcut-on`.
+- none (`shortcut-run` is built with this line): the skipped floors on the run
+  and its parked row, §3's runs and §5's floors in `lib/rescue-shortcut/`, the
+  haul and the café meal.
+- #8013: `shortcut-stairs`, the shortcut for a player alone.
+- #8014 done: the party messages of `shortcut-party` (§7).
+- #8015: the rest of `shortcut-party`: the scene that sends them, and the
+  floors skipped for a member who has no copy of the run (our own parked copy
+  keeps them).
+- #8016: `shortcut-words`.
+- #8017: `shortcut-on`, the playtest and the switch.

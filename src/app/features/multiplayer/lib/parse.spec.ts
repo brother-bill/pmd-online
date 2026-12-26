@@ -1009,6 +1009,21 @@ describe('parse gate — runStart', () => {
         ]) expect(parse(bad), JSON.stringify(bad)).toBeNull();
     });
 
+    it('passes the order the Pit\'s dungeons come in, and refuses one no run can have (doc 106 §5.3)', () => {
+        const start = { dungeonId: 'the-pit', runSeed: 1, floor: 12 };
+        const day = { pitDay: '2027-01-04', pitRule: 1 };
+        // A newer build's rule goes through: the follow says it cannot go
+        for (const order of [day, { ...day, pitRule: 2 }]) {
+            expect(parseRunStart({ ...start, ...order })).toEqual({ ...start, ...order });
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, ...order } })?.run).toEqual({ ...start, ...order });
+        }
+        // The main quest's order reads as an older build's silence
+        for (const old of [{}, { pitRule: 0 }]) expect(parseRunStart({ ...start, ...old })).toEqual(start);
+        for (const bad of [{ pitRule: 1 }, { ...day, pitDay: '2027-02-29' }, { ...day, pitDay: 5 }, { ...day, pitRule: '1' }, { ...day, pitRule: null }, { ...day, pitRule: -1 }]) {
+            expect(parseRunStart({ ...start, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
+    });
+
     it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
         const parse = (floorTaken: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 3, floorTaken });
         const taken = { lootedTiles: ['4,7', 'shelf:0', 'room@3,3'], trapUses: { '9,3': 2 } };
@@ -1547,6 +1562,12 @@ describe('parse gate — presence', () => {
         for (const scv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, scv }), String(scv)).toBeNull();
     });
 
+    it('reads which Pit orders a peer lays, a later number included, and assumes none (doc 106 §5.3)', () => {
+        for (const pov of [0, 1, 2]) expect(parsePresence({ ...minimal, pov })?.pov).toBe(pov);
+        expect(parsePresence(minimal)).not.toHaveProperty('pov');
+        for (const pov of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, pov }), String(pov)).toBeNull();
+    });
+
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
     });
@@ -1685,6 +1706,25 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, il: 'join my discord' })?.il).toBe('');
         expect(parsePresence({ ...minimal, il: 7 })).toBeNull();
         expect(parsePresence(minimal)).not.toHaveProperty('il');
+    });
+
+    it('carries the lake: the phase fl, the held species fc and its coat fcs (doc 108 §5)', () => {
+        for (let fl = 0; fl <= 6; fl++) expect(parsePresence({ ...minimal, fl })?.fl, String(fl)).toBe(fl);
+        for (const fcs of [0, 1]) expect(parsePresence({ ...minimal, fcs })?.fcs, String(fcs)).toBe(fcs);
+        for (const fl of [-1, 7, 1.5, Number.NaN, '1', true, null]) expect(parsePresence({ ...minimal, fl }), String(fl)).toBeNull();
+        for (const fcs of [-1, 2, 0.5, '1', true, null]) expect(parsePresence({ ...minimal, fcs }), String(fcs)).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'magikarp' })?.fc).toBe('Magikarp');
+        expect(parsePresence({ ...minimal, fc: '' })?.fc).toBe('');
+        // Not a Pokémon: nothing held, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, fl: 5, fc: 'join my discord' })).toMatchObject({ fl: 5, fc: '' });
+        expect(parsePresence({ ...minimal, fc: 7 })).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'x'.repeat(65) })).toBeNull();
+    });
+
+    it('reads an older build\'s record, which has no lake keys, and adds none', () => {
+        const old = parsePresence(presence);
+        expect(old).toEqual(presence);
+        for (const key of ['fl', 'fc', 'fcs']) expect(old, key).not.toHaveProperty(key);
     });
 
     it('keeps hi, the held item, only as an id the item registry knows (doc 06 §3.12)', () => {

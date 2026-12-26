@@ -89,7 +89,7 @@ import {
     EnemyEntity,
     EnemySpawner,
     spawnArtDeadline,
-    createEntityStats,
+    createFoeStats,
     getBossMoveset,
     getDefaultMoveset,
 } from '../lib/turn-system';
@@ -1579,7 +1579,7 @@ export class BossFloor {
         );
         if (!manager || !opts.alive()) return null;
 
-        const stats = createEntityStats(species, opts.level);
+        const stats = createFoeStats(species, opts.level, this.host.run.guardianStrength());
         stats.maxHp = scaledBossMaxHp(stats.maxHp, opts.hpScale);
         stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
 
@@ -3955,13 +3955,16 @@ export class BossFloor {
      * shiny boss prize has to come off a floor that can hold a boss arena — a
      * multiple of `PIT_BOSS_INTERVAL` in the Pit, past `RAID_FLOORS` in a
      * raid. The seed is the PARTY's shared run seed, so four players reporting
-     * the same raid legendary name the same run rather than four of them.
+     * the same raid legendary name the same run rather than four of them. A
+     * Pit run names its order too (doc 106 §5.4): whose trial a floor is
+     * depends on the day the run began.
      */
     private prizeRun(dungeonId: string): UnlockRunRef {
         return {
             dungeonId,
             floor: this.host.dungeonTurnStore.floorNumber(),
             seed: String(this.host.run.runSeed()),
+            ...this.host.run.pitOrder?.(),
         };
     }
 

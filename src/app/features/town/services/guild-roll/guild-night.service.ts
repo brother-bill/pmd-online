@@ -10,6 +10,7 @@ import { isRecord } from '../../../../shared/lib/util/is-record';
 import { daysUntil, nightPhase, timeWords } from '../../lib/guild-night/guild-night';
 import { NIGHT_ACTIVITY_KEYS } from '../../lib/guild-night/guild-night-keys';
 import type { GuildOutcome } from './guild-roll.model';
+import { GuildNightCollectService } from './guild-night-collect.service';
 import { GuildRollService } from './guild-roll.service';
 
 /** The night this account last heard each line about, on this device: `{ day, started }`, each a `startsAt`. */
@@ -19,8 +20,8 @@ type NightLine = 'day' | 'started';
 type Told = Partial<Record<NightLine, string>>;
 
 /**
- * The guild night's two lines over the game (doc 102 §4 idea 7), each once a
- * night, by the night's own `startsAt`:
+ * The guild night's lines over the game. Two are about the night (doc 102 §4
+ * idea 7), each once a night, by the night's own `startsAt`:
  *
  *  - **On its day**, on entering the square, for every member: what and when.
  *  - **Once it has started**, for a member who said "I'll come": wherever
@@ -28,6 +29,10 @@ type Told = Partial<Record<NightLine, string>>;
  *
  * Nothing is said to or about a member who has not answered. A guild with no
  * night, a server that sends none and a guest hear nothing.
+ *
+ * The third is the thank-you for a reward collected in the square (doc 107
+ * §8). `GuildNightCollectService` has added the Poké by then; the line only
+ * waits for a square with no other notice up.
  *
  * What was told is a note for this player alone, per account and device, in
  * localStorage. Losing it repeats a line and no more.
@@ -37,6 +42,7 @@ export class GuildNightService {
     private readonly guilds = inject(GuildRollService);
     private readonly auth = inject(PmdAuthService);
     private readonly clock = inject(GAME_CLOCK);
+    private readonly rewards = inject(GuildNightCollectService);
     private readonly notices = inject(ScreenNoticeService);
     private readonly trans = inject(TranslationService);
     private readonly document = inject(DOCUMENT);
@@ -50,6 +56,10 @@ export class GuildNightService {
     private timer: ReturnType<typeof setTimeout> | undefined;
     /** Is the player still in the square they entered? Asked while that entry's line waits for its turn. */
     private inSquare: (() => boolean) | null = null;
+    /** The last visit to the square, for the thank-you, which waits for one. */
+    private visit: (() => boolean) | null = null;
+    /** Poké this account was given and not yet told about. */
+    private thanks: { userId: number; poke: number } | null = null;
     /** This account's guild was last read here at this time. */
     private read: { userId: number; at: number } | null = null;
     /** The night that was read again when it started. */
@@ -73,18 +83,28 @@ export class GuildNightService {
 
     /**
      * The player entered the square: read the guild again unless that was
-     * just done, and say the line that is due. `alive` is this visit's.
+     * just done, say the line that is due, and collect a reward that is
+     * ready. Somebody waiting for a guildmate is read every time, since the
+     * reward is theirs from then on. `alive` is this visit's.
      * Never rejects, and nothing should wait for it.
      */
     async enteredSquare(alive: () => boolean): Promise<void> {
         const userId = this.userId();
         if (userId === null) return;
         const now = this.clock.now().getTime();
-        if (this.read?.userId !== userId || now - this.read.at >= BALANCE.guildNight.rereadMs) {
+        const waiting = this.guilds.mine()?.nightReward?.state === 'waiting';
+        if (waiting || this.read?.userId !== userId || now - this.read.at >= BALANCE.guildNight.rereadMs) {
             if ((await this.guilds.loadMine()).ok) this.read = { userId, at: now };
         }
         if (!alive()) return;
         this.inSquare = alive;
+        this.visit = alive;
+        this.sayWhatIsDue();
+        this.arm();
+        const poke = await this.rewards.collect();
+        if (poke === 0) return;
+        const untold = this.thanks?.userId === userId ? this.thanks.poke : 0;
+        this.thanks = { userId, poke: untold + poke };
         this.sayWhatIsDue();
         this.arm();
     }
@@ -100,14 +120,15 @@ export class GuildNightService {
     private arm(): void {
         clearTimeout(this.timer);
         this.timer = undefined;
+        const thanking = this.thanks !== null && this.visit?.() === true;
         const night = this.next();
-        if (!night) return;
+        if (!night && !thanking) return;
         const now = this.clock.now();
-        const awaited = this.isComing(night) && nightPhase(night, now) !== 'over' && !this.wasTold('started', night);
-        if (!awaited && this.inSquare === null) return;
+        const awaited = night !== null && this.isComing(night) && nightPhase(night, now) !== 'over' && !this.wasTold('started', night);
+        if (!awaited && !thanking && this.inSquare === null) return;
         // Never one long timer: a device that sleeps stops counting it.
-        const left = Date.parse(night.startsAt) - now.getTime();
-        const wait = awaited && left > 0 ? Math.min(left, BALANCE.guildNight.checkMs) : BALANCE.guildNight.checkMs;
+        const left = awaited ? Date.parse(night.startsAt) - now.getTime() : 0;
+        const wait = left > 0 ? Math.min(left, BALANCE.guildNight.checkMs) : BALANCE.guildNight.checkMs;
         this.timer = setTimeout(() => void this.check(), wait);
     }
 
@@ -125,6 +146,7 @@ export class GuildNightService {
     /** One line at most, and none over somebody else's notice or in a tab nobody is looking at: `arm` looks again. */
     private sayWhatIsDue(): void {
         if (this.document.hidden || (this.notices.shown() && this.notices.current()?.id !== this.noticeId)) return;
+        if (this.sayThanks()) return;
         const here = this.inSquare?.() ?? false;
         this.inSquare = null;
         const night = this.next();
@@ -141,6 +163,18 @@ export class GuildNightService {
                 time: timeWords(new Date(night.startsAt), documentLocale(this.document)),
             }));
         }
+    }
+
+    /** The thank-you, in the square and over no notice at all, the night's own included. True when it was said. */
+    private sayThanks(): boolean {
+        if (this.thanks !== null && this.thanks.userId !== this.userId()) this.thanks = null;
+        if (this.thanks === null || this.notices.shown() || this.visit?.() !== true) return false;
+        const amount = new Intl.NumberFormat(documentLocale(this.document)).format(this.thanks.poke);
+        this.thanks = null;
+        this.show(this.t('story.guild_roll.night.reward.thanks', { amount }));
+        // Not one a later line of this service may replace: it is said once.
+        this.noticeId = null;
+        return true;
     }
 
     private show(text: string): void {

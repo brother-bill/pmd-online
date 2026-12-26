@@ -1,13 +1,24 @@
 import { signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { GuildMembership, GuildNightBoard, GuildRole, MyGuildResponse, SetGuildNightRequest } from '@singularity/pmd-contracts';
+import {
+    GUILD_NIGHT,
+    GUILD_NIGHT_REWARD,
+    type GuildMembership,
+    type GuildNightBoard,
+    type GuildNightReward,
+    type GuildRole,
+    type MyGuildResponse,
+    type SetGuildNightRequest,
+} from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK } from '../../../../../core/services/clock/game-clock';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
+import { GuildNightCollectService } from '../../../services/guild-roll/guild-night-collect.service';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { GuildNightFormComponent } from './guild-night-form.component';
 import { GuildNightComponent } from './guild-night.component';
@@ -34,8 +45,9 @@ const membership = (night: GuildNightBoard | undefined, role: GuildRole = 'membe
 const board = (coming: number[] = [], startsAt = FRIDAY, changeAvailableAt: string | null = null): GuildNightBoard =>
     ({ next: { startsAt, activity: 'fishing', coming }, changeAvailableAt });
 
-async function setup<T>(component: Type<T>, inputs: (mine: MyGuildResponse) => Record<string, unknown>, start: GuildMembership, now = NOW) {
-    const mine = signal<MyGuildResponse>({ membership: start, invites: [], applications: [], rejoinAvailableAt: null });
+async function setup<T>(component: Type<T>, inputs: (mine: MyGuildResponse) => Record<string, unknown>, start: GuildMembership, now = NOW, nightReward?: GuildNightReward) {
+    const clock = { now };
+    const mine = signal<MyGuildResponse>({ membership: start, invites: [], applications: [], rejoinAvailableAt: null, ...(nightReward ? { nightReward } : {}) });
     /** A route's answer: what `mine` holds after it, and how it ended. */
     const reply: { night: GuildNightBoard; outcome: GuildOutcome } = { night: board(), outcome: 'ok' };
     const call = () => {
@@ -55,7 +67,8 @@ async function setup<T>(component: Type<T>, inputs: (mine: MyGuildResponse) => R
         providers: [
             { provide: GuildRollService, useValue: guilds },
             { provide: PmdAuthService, useValue: { user: signal({ id: ME }), isSignedIn: signal(true) } },
-            { provide: GAME_CLOCK, useValue: { now: () => now } },
+            { provide: GAME_CLOCK, useValue: { now: () => clock.now } },
+            { provide: GuildNightCollectService, useValue: { collect: async () => 0 } },
             { provide: DialogService, useValue: { confirm } },
             { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             { provide: TranslationService, useValue: { instant: enInstant } },
@@ -74,7 +87,7 @@ async function setup<T>(component: Type<T>, inputs: (mine: MyGuildResponse) => R
     await settle();
     const button = (label: string) => [...el.querySelectorAll('button')].find(candidate => flat(candidate.textContent) === label) ?? null;
     return {
-        fixture, el, guilds, confirm, reply, settle, button,
+        fixture, el, clock, guilds, confirm, reply, settle, button,
         words: () => flat(el.textContent),
         press: async (label: string) => {
             const found = button(label)!;
@@ -178,6 +191,97 @@ describe('GuildNightComponent', () => {
         const passed = await card(board([], FRIDAY, new Date(2026, 11, 23, 11).toISOString()), 'leader');
         expect(passed.button(text('night.pick'))!.hasAttribute('aria-disabled')).toBe(false);
         expect(passed.el.querySelector('.wait')).toBeNull();
+    });
+});
+
+describe("guild night's reward on the card (doc 107 §8)", () => {
+    const START = Date.parse(FRIDAY);
+    const MINUTE = 60_000;
+    const at = (minutes: number) => new Date(START + minutes * MINUTE);
+    const amount = '10,000';
+    const offer = text('night.reward.offer', { amount });
+    const waiting = text('night.reward.waiting', { amount });
+    const earned = text('night.reward.earned', { amount });
+    const joined = text('outcome.joined-too-late');
+    const reward = (state: GuildNightReward['state']): GuildNightReward => ({ poke: GUILD_NIGHT_REWARD.poke, state, ready: null });
+    const rewardCard = (state: GuildNightReward['state'] | null, now = NOW, joinedAt?: string, role: GuildRole = 'member', night = board()) =>
+        setup(GuildNightComponent, mine => ({ membership: mine.membership }), { ...membership(night, role), ...(joinedAt ? { joinedAt } : {}) },
+            now, state ? reward(state) : undefined);
+    const words = (h: { el: HTMLElement }) => flat(h.el.querySelector('app-guild-night-reward')?.textContent);
+
+    it('offers it with the five ways to earn it, in the numbers of the contract', async () => {
+        const h = await rewardCard('open');
+        expect(words(h)).toContain(offer);
+        expect([...h.el.querySelectorAll('app-guild-night-reward li')].map(item => flat(item.textContent))).toEqual([
+            text('night.reward.raid'),
+            text('night.reward.cafe'),
+            text('night.reward.fishing', { count: String(GUILD_NIGHT_REWARD.needs.fishing) }),
+            text('night.reward.colosseum'),
+            text('night.reward.home-visit', { count: String(GUILD_NIGHT_REWARD.needs['home-visit']) }),
+        ]);
+        expect(words(h)).toContain(text('night.reward.meet'));
+        expect(words(h)).not.toContain('{{');
+        // The words of these three say "one": a change of the number is a change of the words.
+        const { raid, cafe, colosseum } = GUILD_NIGHT_REWARD.needs;
+        expect([raid, cafe, colosseum]).toEqual([1, 1, 1]);
+        expect(h.el.querySelectorAll('app-guild-night-reward :is(button, a, input)')).toHaveLength(0);
+    });
+
+    it('is the card of today from a server that sends no reward', async () => {
+        const h = await rewardCard(null);
+        const box = h.el.querySelector('app-guild-night-reward')!;
+        expect(box.children).toHaveLength(0);
+        expect(box.matches(':empty')).toBe(true);
+        expect(h.words()).toContain('Friday at 8:00 PM');
+        expect(h.words()).not.toContain('Poké');
+    });
+
+    it("says this week's is theirs, and nothing else", async () => {
+        expect(words(await rewardCard('earned'))).toBe(earned);
+        // Earned in another Guild before joining this one.
+        expect(words(await rewardCard('earned', at(60), at(30).toISOString()))).toBe(earned);
+    });
+
+    it('says who is done and waits only on the night itself', async () => {
+        for (const now of [at(-GUILD_NIGHT_REWARD.opensBeforeMinutes), at(0), at(GUILD_NIGHT.hours * 60 - 1)]) {
+            expect(words(await rewardCard('waiting', now))).toBe(waiting);
+        }
+        expect(words(await rewardCard('waiting', at(-GUILD_NIGHT_REWARD.opensBeforeMinutes - 1)))).toContain(offer);
+        const nextWeek = board([], at(7 * 24 * 60).toISOString());
+        expect(words(await rewardCard('waiting', at(GUILD_NIGHT.hours * 60), undefined, 'member', nextWeek))).toContain(offer);
+    });
+
+    it('stops saying it when the night ends with the card open', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            for (const role of ['member', 'leader'] as const) {
+                const h = await rewardCard('waiting', at(GUILD_NIGHT.hours * 60 - 1), undefined, role);
+                expect(words(h)).toBe(waiting);
+                h.clock.now = at(GUILD_NIGHT.hours * 60);
+                vi.advanceTimersByTime(BALANCE.guildNight.checkMs);
+                await h.settle();
+                expect(h.words()).not.toContain(waiting);
+                // A member's card has no night to show until the Guild is read again.
+                if (role === 'leader') expect(words(h)).toContain(offer);
+                else expect(h.words()).toBe('');
+            }
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('tells a member who joined after the night began that the next one is their first', async () => {
+        expect(words(await rewardCard('open', at(60), at(30).toISOString()))).toBe(joined);
+        expect(words(await rewardCard('open', at(60), at(0).toISOString()))).toContain(offer);
+        // The next night is ahead of them, as anybody's.
+        const nextWeek = board([], at(7 * 24 * 60).toISOString());
+        expect(words(await rewardCard('open', at(300), at(30).toISOString(), 'member', nextWeek))).toContain(offer);
+    });
+
+    it('shows a leader what a night can bring before one is picked, and a member with no night nothing', async () => {
+        const none = { next: null, changeAvailableAt: null };
+        expect(words(await rewardCard('open', NOW, undefined, 'leader', none))).toContain(offer);
+        expect((await rewardCard('open', NOW, undefined, 'member', none)).words()).toBe('');
     });
 });
 

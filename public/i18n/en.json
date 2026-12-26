@@ -2595,6 +2595,9 @@
                     "practice": "Practice",
                     "practice_offline": "Practice offline"
                 }
+            },
+            "pit": {
+                "newer": "This run was saved in a newer version of the game, and this one doesn't know its floors. Reload for the update. Your team and bag are safe."
             }
         },
         "act1": {
@@ -8957,6 +8960,12 @@
             "accepted": "{{name}} joined your team! It's waiting at Kangaskhan Storage.",
             "declined": "Declined for now. It will wait in the mailbox in the square, and you can accept it there any time.",
             "finalNote": "Accepting is final. A declined gift stays in the mailbox until you accept it.",
+            "answers": {
+                "ticket": "About your report #{{number}}",
+                "youWrote": "You wrote:",
+                "playerReport": "About the player report you sent on {{date}}",
+                "reasonStory": "A story they shared"
+            },
             "letter": {
                 "from": "A message from the developer",
                 "gotIt": "Got it",
@@ -9656,6 +9665,7 @@
                     "pond": "Whiscash Pond",
                     "courier": "Courier"
                 },
+                "pondFishing": "Whiscash Pond · {{n}} fishing",
                 "sign": {
                     "title": "↓ The Landing",
                     "body": "Fishing · Trade Post · Spring",
@@ -11278,6 +11288,7 @@
                     "explorationTeamTheme": "Pokémon Exploration Team Theme",
                     "sacredShrine": "Sacred Shrine",
                     "nightTown": "Night Town",
+                    "sovereignGrimoire": "Realm of Sovereign Grimoire",
                     "friendAreaSwampDx": "Friend Area: Swamp (Rescue Team DX)",
                     "dangerTrouble": "Danger! There's Trouble!",
                     "mtThunderDx": "Mt. Thunder (Rescue Team DX)",
@@ -19917,6 +19928,18 @@
                     "day": "Day",
                     "time": "Time",
                     "activity": "What to do"
+                },
+                "reward": {
+                    "offer": "Do one of these with a guildmate on guild night, and you each get {{amount}} Poké. Once a week.",
+                    "raid": "The raid: reach the boss together, win or lose.",
+                    "cafe": "Spinda's Café: work a whole shift together.",
+                    "fishing": "Fishing: land {{count}} catches each.",
+                    "colosseum": "The Colosseum: finish a run each, win or lose.",
+                    "home-visit": "A home visit: spend {{count}} minutes in the same home.",
+                    "meet": "Meet up in Zosma first, so we know you came together.",
+                    "waiting": "You're done! You get your {{amount}} Poké once a guildmate you met tonight has done it too.",
+                    "earned": "You have this week's {{amount}} Poké.",
+                    "thanks": "Thanks for coming to guild night! You got {{amount}} Poké."
                 }
             }
         },

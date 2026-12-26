@@ -231,12 +231,12 @@ way to get a new Egg afterwards.
   and the next Egg notice the player turns in pays out (`EggService.receive`,
   "takes a new Egg once the last one was lost to a collapse"). That notice
   is the daily board's "???" (§3.1): every day's board is 8 to 12 new
-  daily notices, each an Egg at `EGG_BOARD_CHANCE` (5%), at any rating.
-  Over the 365 boards from 2026-12-15, 189 notices on 151 days carry an
-  Egg, and no stretch goes longer than 8 days without one. 19 of them are
+  daily notices, each an Egg at `EGG_BOARD_CHANCE` (8%), at any rating.
+  Over the 365 boards from 2026-12-15, 308 notices on 210 days carry an
+  Egg, and no stretch goes longer than 8 days without one. 33 of them are
   1★, in the first dungeons. No other source is needed. From 2027-01-04 the
   board is up to 8 jobs in dungeons the team has reached (doc 05 §2), at the
-  same 5% each.
+  same 8% each.
 - **A trap that scatters the bag** (the Trip trap) is the same rule: an
   Egg on the floor is an item on the floor. Picked up again, it is carried
   and walked. Left there, it is lost when the run ends, and the record
@@ -256,9 +256,10 @@ way to get a new Egg afterwards.
   (`mission:<id>:egg`), so a second turn-in cannot pay twice.
 - **Any rating** (decided). The first plan limited eggs to 5★ notices, but
   no source limits EoS's "???" to a rank, so this plan does not.
-- **The chance** (decided, tunable): `EGG_BOARD_CHANCE = 0.05` in
-  pmd-contracts (EG-1), a placeholder for the owner to tune. A change ships
-  with api-time's next build, like any shared rule.
+- **The chance**: `EGG_BOARD_CHANCE = 0.08` in pmd-contracts (owner,
+  2026-12-26; 5% before). Every notice that carried an Egg at 5% still does,
+  so api-time takes the change first: a server at 8% accepts an older
+  client's Eggs, and a server at 5% would refuse some of a newer one's.
 - **Daily notices only.** Story jobs and player rescues keep their own
   rewards.
 - **One "???" per notice.** EX-3 also plans the type Dusts for the "???"

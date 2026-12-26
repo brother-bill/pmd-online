@@ -342,6 +342,20 @@ describe('a suspended run on the wire', () => {
         for (const bad of [0, -1, 107.5, '107']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
     });
 
+    it("a Pit run's order rides both copies, a newer build's rule too, so a resume elsewhere lays its floors (doc 106 §5.3)", () => {
+        const copy = { rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 24, xp: 1, moves: ['Ember'], heldItem: null };
+        const row = (order: object) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, ...order }] }) as PmdRunState;
+        for (const order of [{ pitDay: '2027-01-04', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: 2 }]) {
+            const record: SuspendedRunRecord = { ...suspendedRunState(row(order))!, slot: 1, storedAt: '2027-01-08T13:40:01.000Z' };
+            expect(parkedRunOf(record)?.pitParty).toEqual([{ ...copy, ...order }]);
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([row(order)]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)![0].pitParty).toEqual([{ ...copy, ...order }]);
+        }
+        for (const bad of [{ pitRule: 1 }, { pitDay: 'today', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: '1' }]) {
+            expect(carriedRunOf(row(bad))?.pitParty, JSON.stringify(bad)).toEqual([copy]);
+        }
+    });
+
     it('a hand only the parked row knows stays marked in both copies (`parked-hands.ts`)', () => {
         const copy = { rosterId: 'released', species: 'Charmander', dexNo: 4, level: 9, xp: 1, moves: ['Ember'], heldItem: 'zinc_band' };
         const row = (handLive: unknown) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, handLive }] }) as PmdRunState;

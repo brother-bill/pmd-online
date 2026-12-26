@@ -36,6 +36,7 @@ import type { FestivalId } from '../../story/lib/festival-afterglow';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import type { LakesideGrass } from './lakeside-grass';
 import type { LakeTextures } from './lakeside-textures';
+import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -54,6 +55,8 @@ function fakeFishing() {
             phase.set('idle');
         }),
         leave: vi.fn(async () => undefined),
+        lakeOpened: vi.fn(),
+        lakeClosed: vi.fn(),
         advance: vi.fn(),
         keepCatch: vi.fn(() => true),
         releaseCatch: vi.fn(async () => true),
@@ -696,6 +699,59 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.detectChanges();
         fixture.destroy();
         expect(fishing.leave).toHaveBeenCalledOnce();
+    });
+});
+
+describe('LakesideViewComponent — whether we stand on the shared pier (doc 108 §5)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** A lake whose scene builds: the renderer is a stand-in, and no frame ever runs. */
+    async function openLake() {
+        const createRenderer = vi.spyOn(ThreeStage.prototype as unknown as { createRenderer(): unknown }, 'createRenderer');
+        createRenderer.mockImplementation(() => ({
+            outputColorSpace: '',
+            render: vi.fn(),
+            setPixelRatio: vi.fn(),
+            setSize: vi.fn(),
+            getDrawingBufferSize: (target: { set(x: number, y: number): unknown }) => target.set(1, 1),
+            info: { render: { calls: 0, triangles: 0 } },
+            getContext: () => ({ getExtension: () => null, getParameter: () => '' }),
+            dispose: vi.fn(),
+            forceContextLoss: vi.fn(),
+        }));
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this spec'));
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = render();
+        await view.fixture.whenStable();
+        return { ...view, lake: view.fixture.componentInstance as unknown as { scene: unknown; interrupt(): void } };
+    }
+
+    it('says the lake is open once its scene stands, and closed when the view goes', async () => {
+        const { fixture, lake } = await openLake();
+        expect(lake.scene).not.toBeNull();
+        expect(fishing.lakeOpened).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed).not.toHaveBeenCalled();
+        fixture.destroy();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+    });
+
+    it('says it is closed when a standing lake is lost, before the line comes in', async () => {
+        const { lake } = await openLake();
+        fishing.phase.set('wait');
+        lake.interrupt();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+        expect(fishing.leave).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed.mock.invocationCallOrder[0]).toBeLessThan(fishing.leave.mock.invocationCallOrder[0]);
+    });
+
+    it('never says a lake that could not draw is open', async () => {
+        const { fixture } = render();
+        await fixture.whenStable();
+        expect(fishing.lakeOpened).not.toHaveBeenCalled();
     });
 });
 

@@ -15,12 +15,14 @@ import { canManage, type GuildOutcome } from '../../../services/guild-roll/guild
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { GuildFaceComponent } from './guild-face.component';
 import { GuildNightActivityComponent } from './guild-night-activity.component';
+import { GuildNightRewardComponent } from './guild-night-reward.component';
 import { GuildSectionComponent } from './guild-section.component';
 
 /**
  * Guild night on the player's own Guild's card (doc 102 §4 idea 7): the next
  * one in the player's own time, what they will do, who is coming, and "I'll
- * come". Its leader and officers also pick it and stop it.
+ * come". Its leader and officers also pick it and stop it. Under it stands its
+ * reward (doc 107), where there is one.
  *
  * It names who is coming and nobody else, and counts nothing. With no night
  * a member sees no section at all, and neither does anybody from a server
@@ -34,7 +36,7 @@ import { GuildSectionComponent } from './guild-section.component';
     selector: 'app-guild-night',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, GuildFaceComponent, GuildNightActivityComponent, GuildSectionComponent],
+    imports: [LibGameButtonDirective, GuildFaceComponent, GuildNightActivityComponent, GuildNightRewardComponent, GuildSectionComponent],
     template: `
         @if (shown()) {
         <app-guild-section icon="dark_mode" [heading]="t('story.guild_roll.night.heading')">
@@ -80,6 +82,9 @@ import { GuildSectionComponent } from './guild-section.component';
             </div>
             @if (manages() && wait(); as why) {
             <p class="line wait" [id]="ids.wait">{{ why }}</p>
+            }
+            @if (night() || manages()) {
+            <app-guild-night-reward [night]="night()" [joinedAt]="membership().joinedAt" [now]="now()" />
             }
         </app-guild-section>
         }
@@ -196,7 +201,7 @@ export class GuildNightComponent {
     /** What the last press came to, when the section does not show it by itself. */
     protected readonly line = signal('');
     /** The clock as last looked at: a night starts, ends and may be changed again while the card is open. */
-    private readonly now = signal(this.clock.now());
+    protected readonly now = signal(this.clock.now());
 
     private readonly board = computed(() => this.membership().night ?? null);
     protected readonly manages = computed(() => canManage(this.membership().role));

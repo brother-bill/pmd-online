@@ -1589,6 +1589,42 @@ export const BALANCE = {
         enabled: false as boolean,
     },
     /**
+     * The Pit's dungeons in another order every day (doc 106).
+     *
+     * - `enabled`: the launch switch, off until the operator turns it on. It
+     *   says which order a NEW run is on (`HubWorldScene.newPitOrder`): off,
+     *   the main quest's, whose floors hold the Pokémon they always did, as
+     *   strong as they always were. A run under way keeps its own.
+     * - `floorStrength`: what an average wild Pokémon of a floor has in base
+     *   stats (`wild`) and is worth in base EXP (`exp`), straight lines
+     *   between the rows (`pitFloorStrength`). It follows the main quest's
+     *   order with its bumps smoothed out, so a dungeon's Pokémon are brought
+     *   to it wherever the dungeon stands (`pitWildStrength`). A trial's
+     *   guardian has a measured number of its own
+     *   (`pit-guardian-strength.config.ts`). A change to either table raises
+     *   `PIT_ORDER_VERSION` (`protocol.ts`), or a mixed party's floors differ.
+     *
+     * `pitExp` still sets what a kill pays. `exp` only says how much of a
+     * kill's worth is the floor's: without it, strong dungeons that come early
+     * would level a team faster (doc 106 §3.1). `pnpm sim:pit-order` plays
+     * the same teams in both orders: run it before changing a row.
+     */
+    pitOrder: {
+        enabled: false as boolean,
+        floorStrength: [
+            { floor: 1, wild: 295, exp: 42 },
+            { floor: 15, wild: 316, exp: 45 },
+            { floor: 40, wild: 318, exp: 50 },
+            { floor: 50, wild: 322, exp: 54 },
+            { floor: 75, wild: 322, exp: 58 },
+            { floor: 100, wild: 342, exp: 65 },
+            { floor: 130, wild: 400, exp: 74 },
+            { floor: 175, wild: 440, exp: 82 },
+            { floor: 300, wild: 460, exp: 86 },
+            { floor: 520, wild: 490, exp: 93 },
+        ],
+    },
+    /**
      * What every boss of the Pit shouts as the party arrives, a mini boss and
      * a trial's alike (doc 103 §2.4, `pit-boss-shout.ts`), while
      * `pitMiniBoss.enabled` is on.
@@ -3107,6 +3143,14 @@ export const BALANCE = {
          * at -38 dB, so the opening's attack is kept and nothing dips.
          */
         sacredShrine: { leadMs: 2500, fadeInMs: 0 },
+        /**
+         * Realm of Sovereign Grimoire stops mid-phrase, 157.503 s after its
+         * opening theme comes back. The file is cut so that the return runs
+         * into the opening in the near-silence before a downbeat, and then
+         * goes on for five seconds: from 29.5 s and from 187 s it holds the
+         * same samples. These two points (`loopPoint`) sit inside that copy.
+         */
+        sovereignGrimoire: { startS: 31.283, endS: 188.786 },
         /** The next pass is warmed (a second element buffering the file) this long before its seam. */
         warmMs: 10_000,
         /**
@@ -7927,6 +7971,12 @@ export const BALANCE = {
      */
     fish3dEnabled: true,
     /**
+     * The shared pier (doc 108): the other players who are fishing stand
+     * round you at the pond's lake (`PierService`). Off until everything that
+     * draws them, names them and lets you mute them is in (doc 108 §10).
+     */
+    sharedPier: false as boolean,
+    /**
      * The home's 3D view (ticket #1583): a three.js view of the
      * room being decorated, edited in place since step 3 (the editor docks
      * inside it). Off leaves 2D alone; on still needs the device
@@ -9040,10 +9090,17 @@ export const BALANCE = {
      *  - `checkMs`: the longest between two looks at whether it has started,
      *    or at whether another notice has gone, while a line is due. Also how
      *    often the open card looks at the clock.
+     *  - `meetMs`: how often the room in Zosma is looked over for guildmates
+     *    not met yet (doc 107 §3, `GuildNightMeetingsService`). Whoever is
+     *    there by then goes in one report.
+     *  - `retryMs`: a report that got no answer, or a pass that did not come,
+     *    is tried again this much later at the soonest.
      */
     guildNight: {
         rereadMs: 10 * 60_000,
         checkMs: 15_000,
+        meetMs: 10_000,
+        retryMs: 60_000,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
@@ -10008,12 +10065,12 @@ export const BALANCE = {
     eggs: {
         /**
          * The share of daily notices whose "???" is an Egg (doc 91 §3.1,
-         * decided, a placeholder for the owner to tune). A MIRROR of
+         * 8% since the owner's call of 2026-12-26, 5% before). A MIRROR of
          * pmd-contracts' `EGG_BOARD_CHANCE`, which `boardEgg` reads, because
          * api-time re-runs that rule and the two must agree: tuning it is a
          * pmd-contracts change. `board-egg.spec.ts` holds this equal to it.
          */
-        boardChance: 0.05,
+        boardChance: 0.08,
         /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
         hatchSteps: 250,
         /** The level a hatchling starts at (doc 91 §4, EoS's level 1; not `starterLevel`). */

@@ -287,7 +287,7 @@ import type {
     RunStartPayload,
     ExclusiveSetPayload,
 } from '../lib/protocol';
-import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PIT_ORDER_VERSION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
@@ -638,6 +638,15 @@ export interface PeerPresence {
      */
     scv?: number;
     /**
+     * Which orders of the Pit's dungeons this build lays, and how strong it
+     * makes their floors (doc 106 §5.3): its `PIT_ORDER_VERSION`. A
+     * CAPABILITY, sent whatever we are doing and whether or not the order of
+     * the day is on here. Only the very same number lays the same floors: one
+     * member with another, or with none, and a new run is on the main quest's
+     * order for the whole party (`supportsPitOrder`). Party-only.
+     */
+    pov?: number;
+    /**
      * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
      * the picker open", 2 "I set out for the Pit and am waiting for the ones
      * who do". Sent whatever we are doing, so its PRESENCE is also the
@@ -659,8 +668,20 @@ export interface PeerPresence {
      * water (cast/wait/reel), 2 = splash (bite or landing). Purely cosmetic
      * — party ghosts show the pose; nothing a peer asserts here writes any
      * local state (MP-1). Absent on older peers reads as not fishing.
+     * Never give it more values: an older build refuses the whole record.
      */
     fs?: number;
+    /**
+     * The angler's phase at the pond's lake (doc 108 §5): 0 or absent = not
+     * at the lake, then 1 to 6 (`lake-phase.ts`: at rest, line out, bite,
+     * reeling, landed, missed). Sent beside `fs`. With `fc` and `fcs` it is
+     * a claim, drawn and never trusted: no reward reads any of the three.
+     */
+    fl?: number;
+    /** The species held up after a catch, only while `fl` is 5; '' for an item, or nothing. */
+    fc?: string;
+    /** 1 while the Pokémon in `fc` is shiny. */
+    fcs?: number;
     /**
      * The sender's world peer id (doc 50 §7.2), '' or absent outside a world.
      * Party presence only: it is how `townPeersIn` knows a stranger in the
@@ -802,6 +823,8 @@ interface PresencePayload {
     hsv: number;
     /** 1 = this build can take a shortcut with its party, 0 = not yet (see PeerPresence.scv). */
     scv: number;
+    /** The Pit orders this build lays (see PeerPresence.pov). */
+    pov: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
@@ -809,6 +832,12 @@ interface PresencePayload {
     ml: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
+    /** The phase at the lake, 0 = not there (see PeerPresence.fl). */
+    fl: number;
+    /** The species held up after a catch ('' = none) — see PeerPresence.fc. */
+    fc: string;
+    /** 1 = the held Pokémon is shiny (see PeerPresence.fcs). */
+    fcs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
     wid: string;
     /** The world we are seated in ('' = none) — see PeerPresence.wld. Never sent to the world. */
@@ -1126,7 +1155,7 @@ export class PartySessionService {
     private sendRttReplyAction?: (payload: RttProbePayload, to: string) => void;
     /** The party's report tag to one teammate (`diagTag`, `party-report-tag.ts`). */
     private sendDiagTagAction?: (to: string) => void;
-    private sendRunStartAction?: (payload: RunStartPayload) => void;
+    private sendRunStartAction?: (payload: RunStartPayload, to?: string) => void;
     private heartbeat?: ReturnType<typeof setInterval>;
     /** The ping tick (`BALANCE.partyPingProbeMs`): one probe per connected peer. */
     private rttTimer?: ReturnType<typeof setInterval>;
@@ -1218,10 +1247,14 @@ export class PartySessionService {
         ssv: 1,
         hsv: 1,
         scv: 0,
+        pov: PIT_ORDER_VERSION,
         md: 0,
         mn: 0,
         ml: 0,
         fs: 0,
+        fl: 0,
+        fc: '',
+        fcs: 0,
         wid: '',
         wld: '',
         cs: '',
@@ -2012,7 +2045,7 @@ export class PartySessionService {
             void rttProbe.send(payload, { target: to });
         this.sendRttReplyAction = (payload, to) =>
             void rttReply.send(payload, { target: to });
-        this.sendRunStartAction = payload => void runStart.send(payload);
+        this.sendRunStartAction = (payload, to) => void (to === undefined ? runStart.send(payload) : runStart.send(payload, { target: to }));
 
         // The party's report tag (owner 2026-12-02): sent once to each
         // teammate as it is admitted, by whoever holds one, so two players'
@@ -3461,6 +3494,15 @@ export class PartySessionService {
             .map(peer => peer.peerId);
     }
 
+    /**
+     * Everybody else in our room of the world, by world id: the relay's own
+     * record of each, a party-mate's included. Empty outside a world.
+     */
+    worldPeersHere(): PeerPresence[] {
+        const self = this._worldSelfId();
+        return [...this._worldPeers().values()].filter(peer => peer.peerId !== self);
+    }
+
     /** A world peer's leader species, from their world presence; null when they have none here. */
     worldPeerSpecies(worldPeerId: string): string | null {
         const species = this._worldPeers().get(worldPeerId)?.species;
@@ -3873,6 +3915,9 @@ export class PartySessionService {
                 | 'rc'
                 | 'vf'
                 | 'fs'
+                | 'fl'
+                | 'fc'
+                | 'fcs'
                 | 'cs'
                 | 'md'
                 | 'mn'
@@ -4148,6 +4193,20 @@ export class PartySessionService {
         return this.everyLivePeer(peer => (peer?.scv ?? 0) >= 1);
     }
 
+    /**
+     * Would the whole party lay the same floors in the Pit's order of the day
+     * (doc 106 §5.3)? One member who would not, or whose presence has not
+     * come yet, and a new run is on the main quest's order for everybody.
+     */
+    supportsPitOrder(): boolean {
+        return this.everyLivePeer(laysOurPitOrder);
+    }
+
+    /** The same of one member, who may be told of a run that names an order. */
+    peerLaysPitOrder(peerId: string): boolean {
+        return laysOurPitOrder(this._peers().get(peerId));
+    }
+
     /** Does it hold for every admitted live peer, one whose presence has not come yet included? True alone. */
     private everyLivePeer(holds: (peer: PeerPresence | undefined) => boolean): boolean {
         if (!this.isActive()) return true;
@@ -4321,13 +4380,26 @@ export class PartySessionService {
         this.sendKitchenAction?.(message, toPeerId);
     }
 
-    /** Broadcast a shared-seed run start so the party generates identical floors. */
+    /**
+     * Broadcast a shared-seed run start so the party generates identical floors.
+     *
+     * A resumed Pit run keeps its order whoever is in the party now (doc 106
+     * §5.3). A member whose game would lay other floors for it is not told:
+     * it stays in town rather than stand in another dungeon on our seed.
+     */
     broadcastRunStart(
         dungeonId: string,
         runSeed: number,
         extras?: Omit<RunStartPayload, 'dungeonId' | 'runSeed'>,
     ): void {
-        this.sendRunStartAction?.({ dungeonId, runSeed, ...extras });
+        const payload: RunStartPayload = { dungeonId, runSeed, ...extras };
+        if (payload.pitRule === undefined || this.supportsPitOrder()) {
+            this.sendRunStartAction?.(payload);
+            return;
+        }
+        for (const peerId of this._peers().keys()) {
+            if (this.peerLaysPitOrder(peerId)) this.sendRunStartAction?.(payload, peerId);
+        }
     }
 
     /**
@@ -4938,6 +5010,11 @@ export class PartySessionService {
 
 /** The presence fields that draw a body: who, and in which coat. */
 type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
+
+/** Does this member's game lay the Pit's orders as ours does (`PeerPresence.pov`)? */
+function laysOurPitOrder(peer: PeerPresence | undefined): boolean {
+    return peer?.pov === PIT_ORDER_VERSION;
+}
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {

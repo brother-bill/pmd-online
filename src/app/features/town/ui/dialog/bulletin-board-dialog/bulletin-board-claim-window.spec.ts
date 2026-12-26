@@ -614,9 +614,11 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
         });
 
         it('shows no "???" until the floor tables are in, and fetches none for a board without an Egg', async () => {
+            const instance = await board();
+            // The day's real board, opened just now, may carry an Egg of its own.
+            spawnTables.set(null);
             const load = vi.fn(loadTables);
             loadTables = load;
-            const instance = await board();
             instance['missions'].set([missionOf(eggJob(false))]);
             await instance['readEggs']();
             expect(load).not.toHaveBeenCalled();

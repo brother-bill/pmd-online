@@ -3038,6 +3038,27 @@
       }
     },
     {
+      "path": "sound/custom/realm-of-sovereign-grimoire.mp3",
+      "title": "Realm of Sovereign Grimoire",
+      "kind": "music",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "kamikazeC300"
+        }
+      ],
+      "missingRoles": [
+        "ripper"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "8e7ef8e55ffb210f75ee430202ddad0715f70a99882a71d5ad7e6a17b9d77ea9",
+        "use": "The night's music: Pokémon Square, the base camp and Evensong after dark, and the café radio's shelf (src/app/shared/config/music-registry.ts, NIGHT_BGM)",
+        "note": "\"Realm of Sovereign Grimoire\" by kamikazeC300, credited at the owner's request (2026-12-26); the name is from the file the owner supplied, whose tags name nobody. Trimmed, leveled to -14.5 LUFS and cut to loop for this game. 192.05 s, VBR, no embedded tags. sha256 of the file prepared for upload. A credit is not a license."
+      }
+    },
+    {
       "path": "sound/explorers_of_sky/1-1-pokemon-exploration-team-theme.mp3",
       "title": "Pokémon Exploration Team Theme",
       "kind": "music",
