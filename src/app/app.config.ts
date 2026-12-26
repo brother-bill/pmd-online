@@ -64,6 +64,7 @@ import { providePlayerStoryShelf } from './features/player-stories/services/play
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
 import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
+import { provideGuildNightReport } from './features/town/services/guild-roll/guild-night-report.service';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -226,6 +227,8 @@ export const appConfig: ApplicationConfig = {
         provideFloorChat(),
         // The Guild channel names guildmates from the Guild Roll's roster (`GUILD_ROSTER`).
         provideGuildRoster(),
+        // What a dungeon, a café or a home says was done on guild night is told to the server (`GUILD_NIGHT_REPORT`).
+        provideGuildNightReport(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

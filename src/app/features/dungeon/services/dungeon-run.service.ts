@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal, type Provider } from '@angular/co
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import { foldedMessages } from '../../../shared/lib/log-line/fold-ticks';
 import type { TurnMessage } from '../../../shared/types/turn-message';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
 import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
@@ -435,6 +436,8 @@ export class DungeonRunService implements RunInPlay {
     private readonly rest = inject(RUN_REST);
     /** This save's played beats: whether a descent's dark band is lit (`applyStoryDescent`). */
     private readonly playedBeats = inject(PLAYED_BEATS);
+    /** A raid that reaches its boss is taking part in guild night (doc 107 §2). */
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
 
     /**
      * Well rested (doc 58 §4.2, item 5) for THIS run: the max-belly bonus,
@@ -1944,6 +1947,7 @@ export class DungeonRunService implements RunInPlay {
 
     enterBossFloor(): void {
         this._onBossFloor.set(true);
+        if (this.isRaid()) this.guildNight.did('raid');
     }
 
     /**
