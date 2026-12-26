@@ -9995,12 +9995,12 @@ export const BALANCE = {
     eggs: {
         /**
          * The share of daily notices whose "???" is an Egg (doc 91 §3.1,
-         * decided, a placeholder for the owner to tune). A MIRROR of
+         * 8% since the owner's call of 2026-12-26, 5% before). A MIRROR of
          * pmd-contracts' `EGG_BOARD_CHANCE`, which `boardEgg` reads, because
          * api-time re-runs that rule and the two must agree: tuning it is a
          * pmd-contracts change. `board-egg.spec.ts` holds this equal to it.
          */
-        boardChance: 0.05,
+        boardChance: 0.08,
         /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
         hatchSteps: 250,
         /** The level a hatchling starts at (doc 91 §4, EoS's level 1; not `starterLevel`). */
