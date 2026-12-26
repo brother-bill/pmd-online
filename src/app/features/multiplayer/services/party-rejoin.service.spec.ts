@@ -89,6 +89,9 @@ class FakeSession {
     /** The members whose game lays the Pit's orders as ours does. */
     readonly pitAlike = new Set<string>();
     peerLaysPitOrder = (peerId: string) => this.pitAlike.has(peerId);
+    /** The run whose start this member has told the party. */
+    announced: string | null = null;
+    announcedRun = (runId: string | undefined) => runId !== undefined && runId === this.announced;
 
     /** A full party refused us (`MAX_PEERS`): the real session leaves too. */
     refusedAsFull(): void {
@@ -655,6 +658,25 @@ describe('PartyRejoinService', () => {
                     layoutSource: 'offline',
                 },
             });
+        });
+
+        it('keeps a run still being put together in town to itself until its start is out', () => {
+            session.location = 'hub';
+            run.startRun({ id: 'tiny-woods', index: 0, floors: 5 } as never, 4242);
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers).toEqual([{ payload: { location: 'hub' }, to: FRIEND }]);
+            session.announced = run.runInstanceId();
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[1].payload.run).toMatchObject({ dungeonId: 'tiny-woods', runId: run.runInstanceId() });
+        });
+
+        it('a member on the way in behind the party says where it is going', () => {
+            session.location = 'hub';
+            run.notePartyPresence(true);
+            run.startRun({ id: 'tiny-woods', index: 0, floors: 5 } as never, 4242);
+            run.markFollowingParty();
+            session.onWhereRequest?.(FRIEND);
+            expect(session.answers[0].payload.run).toMatchObject({ dungeonId: 'tiny-woods', runSeed: 4242 });
         });
 
         it('never drags a stranger into a spar', () => {

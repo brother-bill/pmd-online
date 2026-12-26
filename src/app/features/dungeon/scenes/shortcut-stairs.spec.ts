@@ -243,7 +243,9 @@ afterEach(() => {
     resetGameplayRng();
 });
 
-describe('with the switch off, as shipped', () => {
+describe('with the switch off', () => {
+    useRescueShortcuts(false);
+
     it('the stairs ask exactly today\'s question, at once, and lead one floor down', async () => {
         const at = visit(STAIRS);
         const standing = at.standing();

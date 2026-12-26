@@ -624,11 +624,17 @@ export class PartyRejoinService {
      * order the asker's game does not lay is not offered (doc 106 §5.3): it
      * would build other floors on our seed. One whose presence has not come
      * yet is not offered it either, and asks again (`partyWhereaboutsRetryMs`).
+     *
+     * Nor is a run still being put together in town: its jobs, its votes and
+     * its shortcuts are agreed between `startRun` and the run start, so one
+     * described in between sent a rejoiner in without them, and it missed the
+     * run start that had them (2026-12-26, `rescue-shortcut-party.spec.ts`).
      */
     private answerWhereabouts(toPeerId: string): void {
         const here = this.session.localWhereabouts();
         const ours = this.run.describeForParty(here.floor);
-        const run = ours?.pitRule === undefined || this.session.peerLaysPitOrder(toPeerId) ? ours : null;
+        const setOut = here.location === 'dungeon' || this.run.isFollowingParty() || this.session.announcedRun(ours?.runId);
+        const run = setOut && (ours?.pitRule === undefined || this.session.peerLaysPitOrder(toPeerId)) ? ours : null;
         mplog(
             'host',
             `whereReq from ${sid(toPeerId)} → ${here.location}`,

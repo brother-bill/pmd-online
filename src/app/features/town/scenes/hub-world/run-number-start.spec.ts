@@ -56,6 +56,8 @@ describe('a run\'s number, from the square', () => {
             scene: { isActive: () => true },
             run,
             guildRegistry: { requestRunNumber },
+            // The starter's rank goes out with a party's start (doc 105 §7)
+            save: { getProfile: async () => ({ rankPoints: 0 }) },
             gatheringLine: new GatheringLineService(),
             db: { listRunStates: async () => opts.states ?? [] },
             crashReports: { reportRejection: (where: string) => () => reported.push(where) },

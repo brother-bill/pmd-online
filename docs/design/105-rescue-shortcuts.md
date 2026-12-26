@@ -1,10 +1,10 @@
 # 105. Shortcuts on long rescues
 
 _Provenance: **approved by the owner on 2026-12-25, all five recommendations
-(§12); the rule, the party messages of §7, what a run remembers (`shortcut-run`) and
-the question to a player alone (`shortcut-stairs`) and to a party
-(`shortcut-party`), and the words around them (`shortcut-words`) are built, all
-behind a switch that is off.** Written by an automated job (fleet job 11947). The
+(§12); every step of §10 is built, and the switch
+(`BALANCE.rescueShortcuts.enabled`) is on since 2026-12-26.** Played that day in
+real browsers, alone and by two players in one party (§10, "What was played").
+Written by an automated job (fleet job 11947). The
 owner's rules are in §1, and the owner's answers are in §12. The details
 around them are this job's, and the words in §10 are this job's too. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
@@ -243,6 +243,12 @@ floor of a dungeon to the last, so a team that can walk on can also land.
   too, and that is not an error.
 - **If the word to leave never comes:** everybody holds the same yes, so after
   8 seconds each goes by itself, to the same floor.
+- **A party that used Save & leave:** whoever set out again is the one whose rank
+  and story count. A member who comes back on a new page goes with them, as the
+  same run. A member still on the page they left on is never pulled back into it
+  (`leftThisSession`) and has to resume from their own board. That is a run of
+  its own to the vote, so the question never reaches them: it runs out, and the
+  party takes the stairs together.
 - **A run set out on alone that somebody joins:** the rank and the story are
   those of the player who set out, and the joiner is told them, the floors
   skipped and the run's open jobs.
@@ -320,7 +326,7 @@ has no time limit.
 
 ### Steps
 
-Seven steps, in this order. All of it waits behind one switch, off by default.
+Seven steps, in this order, behind one switch, on since the last of them.
 
 | Key | What | Size | Needs |
 |---|---|---|---|
@@ -339,6 +345,24 @@ the one to split in two if it grows.
 is skipped and nothing lands on a floor of §5. A reload meets the same offer.
 A party of three lands on one floor after a yes, after a no and after silence.
 `combat-replay.golden.spec.ts` stays as it is.
+
+### What was played
+
+On 2026-12-26, in Chromium, against the built game:
+
+- **Two players in one party** (`e2e/tests/rescue-shortcut-party.spec.ts`, kept): a
+  no, no answer, a yes, a member who is down, a reload on the landing floor,
+  Save & leave and back, and the rescue turned in and paid. After each, both
+  stood on the same floor with the same map and the same floors skipped.
+- **Alone, at Diamond, to B30F** (a throwaway probe): all three answers, the same
+  offer from the door and after a reload on its floor, the landing, Save & leave
+  and back, the rescue, the boss, and the results' line.
+- **Found and fixed:** a member who reloaded just as a teammate was setting out
+  again could be told of the run before its jobs were agreed. They went in
+  without the party's rescue, so their own rule said no for everybody
+  (`PartyRejoinService.answerWhereabouts`).
+- **Not played by a person yet:** a controller and touch on the two questions,
+  three or more players, two real networks, and an SOS between two accounts.
 
 ## §11 Three examples
 
@@ -416,4 +440,7 @@ Yes to every recommendation (2026-12-25).
   (`shortcut-party.ts`), and the rank and the floors skipped on the run's start.
 - #8016 done: `shortcut-words`, the results line, the rank-up lines, the wiki,
   Spanish and Japanese.
-- #8017: `shortcut-on`, the playtest and the switch.
+- #8017 done: `shortcut-on`, the playtest (§10) and the switch.
+- none (a limit of every party vote, not only this one): two members who both
+  use Save & leave and both resume from their own boards, on the pages they left
+  on, are in one dungeon under two run ids, so no vote reaches the other (§7).

@@ -274,10 +274,14 @@ describe('the party\'s shortcuts (doc 105 §7)', () => {
         });
     });
 
-    it('with the switch off, as shipped, the run start and the answer say nothing', async () => {
-        const host = member();
-        expect(await host.resume(parked())).not.toHaveProperty('shortcuts');
-        expect(host.run.describeForParty(33)).not.toHaveProperty('shortcuts');
+    describe('with the switch off', () => {
+        useRescueShortcuts(false);
+
+        it('the run start and the answer say nothing', async () => {
+            const host = member();
+            expect(await host.resume(parked())).not.toHaveProperty('shortcuts');
+            expect(host.run.describeForParty(33)).not.toHaveProperty('shortcuts');
+        });
     });
 });
 
