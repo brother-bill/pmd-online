@@ -15,6 +15,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { favoritesFirst } from '../../../../../core/services/save/favorite-items';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
@@ -278,6 +279,13 @@ function cellKey(cell: StorageCell): string {
  * naming the kind when one is chosen. On a pad, A on the field brings up
  * Team Talk's on-screen keys under an input claim, so B puts the keys away
  * rather than closing the dialog (the team name's pattern).
+ *
+ * ## Favorites (owner, 2026-12-26)
+ *
+ * A star after the pane's moves marks the item a favorite, the dungeon
+ * gate's star (`favorite-items.ts`, in the save). Both item tabs list the
+ * starred items first, within the kind and the search, and the make-room
+ * panel does not offer to throw them away.
  */
 /**
  * The rows of tiles the shelf keeps on a short screen however little height
@@ -527,6 +535,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                                 [qty]="item.qty"
                                 [detail]="tileNote(item)"
                                 [mark]="item.locked || item.stickyQty > 0 ? '🔒' : ''"
+                                [favorite]="isFavorite(item.itemId)"
                                 [tone]="item.locked ? 'locked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
@@ -649,6 +658,21 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                         [attr.aria-label]="t(giveable(cell) ? 'story.town_use.give-aria' : 'story.town_use.use-aria', { item: cell.name })"
                         (click)="useOn(cell)">
                         {{ t(giveable(cell) ? 'story.town_use.give' : 'story.town_use.use') }}
+                    </button>
+                    }
+                    <!-- The favorite star, the dungeon gate's: filled or
+                         hollow, so the shape says it too (1.4.1); the name
+                         never changes, aria-pressed does. Last, so the
+                         first press on a pile still lands on a move. -->
+                    @if (starrable(cell)) {
+                    <button
+                        type="button"
+                        libGameBtn variant="ghost" class="star"
+                        [attr.aria-pressed]="isFavorite(cell.itemId)"
+                        [attr.aria-label]="t('set_out.row.favorite', { place: cell.name })"
+                        [attr.aria-disabled]="favorites() ? null : 'true'"
+                        (click)="toggleFavorite(cell)">
+                        <span aria-hidden="true">{{ isFavorite(cell.itemId) ? '★' : '☆' }}</span>
                     </button>
                     }
                     }
@@ -986,6 +1010,21 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                    24px target (2.5.8) rather than left to the padding to
                    add up to it. */
                 min-height: var(--ui-target-min, 24px);
+            }
+
+            /* The favorite star, the dungeon gate's look (set-out-dialog):
+               a square target, the glyph on a fallback face's line box. */
+            .star {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                min-width: max(var(--ui-target-min, 24px), calc(28px * var(--ui-chrome, 1)));
+                min-height: var(--ui-target-min, 24px);
+                padding: calc(5px * var(--ui-chrome, 1));
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+                color: var(--pmd-gold-bright);
             }
 
             .footer {
@@ -1478,6 +1517,8 @@ export class StorageDialogComponent {
         for (const pool of STORAGE_POOLS) caps[pool] = usage[pool].cap;
         return caps;
     });
+    /** The items starred in this save; null until it has been read (a star pressed before then does nothing). */
+    protected readonly favorites = signal<ReadonlySet<string> | null>(null);
     protected readonly notice = signal('');
     /** The bag's slot cap, which bounds how many a withdrawal can pick. */
     private readonly bagCap = signal(0);
@@ -1577,7 +1618,7 @@ export class StorageDialogComponent {
         })),
     ]);
 
-    /** What the active tab's grid renders, after the kind filter and the search. */
+    /** What the active tab's grid renders, after the kind filter and the search: the starred items first. */
     protected readonly cells = computed<StorageCell[]>(() => {
         if (this.side() === 'eggs') return [];
         const all =
@@ -1586,12 +1627,13 @@ export class StorageDialogComponent {
                 : this.vaultCells();
         // Searched by the name on the tile and by the English one, so a
         // player who learned "Oran" still finds the Baya Aranja.
-        return filterStorageList(
+        const listed = filterStorageList(
             all,
             { kind: this.kind(), query: this.query() },
             itemId => this.accepts(itemId),
             cell => `${cell.name} ${getItemDef(cell.itemId)?.name ?? ''}`,
         );
+        return favoritesFirst(listed, this.favorites() ?? new Set());
     });
 
     /** The bag's slots in use against its cap, the `capacity.bag` numbers. */
@@ -1766,7 +1808,8 @@ export class StorageDialogComponent {
      * 99 is storage's.
      */
     protected cellDetail(cell: StorageCell): string {
-        return [`×${cell.qty}`, ...this.cellNotes(cell), this.limitNote(cell) || this.stackNote(cell.itemId)].join(' · ');
+        const starred = this.isFavorite(cell.itemId) ? [this.t('story.register.cell.favorite')] : [];
+        return [`×${cell.qty}`, ...starred, ...this.cellNotes(cell), this.limitNote(cell) || this.stackNote(cell.itemId)].join(' · ');
     }
 
     /** "10 a stack" on the bag's side; '' in storage and for an item that does not stack. */
@@ -1832,9 +1875,9 @@ export class StorageDialogComponent {
     /**
      * A cell was pressed (a click, a tap, Enter, Space or the pad's A):
      * select it, and put focus on the pane's first move so the next press
-     * moves. A pile whose move is refused (every copy stuck) keeps focus on
-     * its cell, because a disabled control cannot hold it; the pane says
-     * why. The same as the Kecleon counter's Buy panel.
+     * moves. A pile whose moves are all refused (every copy stuck) puts it
+     * on the favorite star, the one thing left to press; the pane says why.
+     * With no star either, focus stays on the cell.
      */
     protected openPanel(index: number): void {
         this.point(index);
@@ -1845,11 +1888,65 @@ export class StorageDialogComponent {
         afterNextRender({ read: () => this.focusMoves() }, { injector: this.injector });
     }
 
-    /** Focus on the pane's first enabled move, if it has one. */
+    /** Focus on the pane's first enabled move, or on the star when it has none. */
     private focusMoves(): void {
-        this.host.nativeElement
-            .querySelector<HTMLElement>('.panel-actions button.action:not([disabled])')
-            ?.focus();
+        const el = this.host.nativeElement;
+        const move = el.querySelector<HTMLElement>('.panel-actions button.action:not([disabled])');
+        (move ?? this.starButton())?.focus();
+    }
+
+    private starButton(): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>('.panel-actions button.star');
+    }
+
+    protected isFavorite(itemId: string): boolean {
+        return this.favorites()?.has(itemId) ?? false;
+    }
+
+    /** Every pile has a star but the Egg: there is one at most, and it has a tab of its own. */
+    protected starrable(cell: StorageCell): boolean {
+        return !isEggItem(cell.itemId);
+    }
+
+    /**
+     * Star the pane's item, or take its star off: drawn at once and written
+     * behind it. A write that fails, or a list with no room for another star,
+     * puts it back as it was.
+     */
+    protected async toggleFavorite(cell: StorageCell): Promise<void> {
+        const favorites = this.favorites();
+        if (!favorites) return;
+        const on = !favorites.has(cell.itemId);
+        this.notice.set('');
+        this.showFavorite(cell.itemId, on);
+        try {
+            if (await this.save.setFavoriteItem(cell.itemId, on)) {
+                this.sync.markDirty();
+                return;
+            }
+            this.notice.set(this.t('story.storage.favorite.full'));
+        } catch (error) {
+            this.crashReports.reportRejection('storage/favorite')(error);
+        }
+        this.showFavorite(cell.itemId, !on);
+    }
+
+    /**
+     * The list sorts again, so the cursor goes where its pile went: the pane
+     * keeps showing the same item, and focus stays on its star.
+     */
+    private showFavorite(itemId: string, on: boolean): void {
+        const shown = this.selected();
+        const starHeldFocus = this.starButton() === this.host.nativeElement.ownerDocument.activeElement;
+        const next = new Set(this.favorites());
+        if (on) next.add(itemId);
+        else next.delete(itemId);
+        this.favorites.set(next);
+        if (!shown) return;
+        const index = this.cells().findIndex(cell => cellKey(cell) === cellKey(shown));
+        if (index >= 0) this.point(index);
+        // The read phase, for the reason `openPanel` gives.
+        if (starHeldFocus) afterNextRender({ read: () => this.starButton()?.focus() }, { injector: this.injector });
     }
 
     /**
@@ -2265,6 +2362,8 @@ export class StorageDialogComponent {
         // Rebalance the locked bin first: pre-v1 over-cap saves demote their
         // excess, and freed vault space promotes waiting deliveries.
         await this.save.normalizeStorageOverflow();
+        // Once, before the lists, so they do not re-sort under the cursor.
+        if (!this.favorites()) await this.loadFavorites();
         const toRow = (entry: { itemId: string; qty: number }) => ({
             itemId: entry.itemId,
             qty: entry.qty,
@@ -2294,6 +2393,15 @@ export class StorageDialogComponent {
         this.usage.set(await this.save.getStorageUsage());
         this.bagCap.set(await this.save.getBagCap());
         await this.refreshEgg();
+    }
+
+    /** A failed read leaves the stars unread, and the lists come up without them. */
+    private async loadFavorites(): Promise<void> {
+        try {
+            this.favorites.set(await this.save.getFavoriteItems());
+        } catch (error) {
+            this.crashReports.reportRejection('storage/favorites')(error);
+        }
     }
 
     /**

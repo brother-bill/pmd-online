@@ -258,6 +258,36 @@ row's `qty + lockedQty` is kept.
 **Keys** (en, es, ja): `capacity.materials`, `capacity.aria.materials` ("{{used}}
 of {{max}} materials shelf stacks used"), `story.storage.filter.materials`.
 
+## §8 Favorites (2026-12-26)
+
+**Owner:** an item can be starred in storage, the way a dungeon is at the
+gate (doc 69 §4).
+
+- **The star** is a toggle after the moves in the storage dialog's detail
+  pane, on the bag tab and the storage tab, at Kangaskhan's and at the home
+  chest. The Egg has none. A starred tile has a gold ★ on its art's corner,
+  and its accessible name and the pane's facts say "favorite".
+- **Order:** the starred items come first in both tabs, within the kind filter
+  and the search. The rest keep their order. Starring a pile moves it at once;
+  the cursor, the pane and focus go with it.
+- **Discarding several at once:** the make-room panel's Throw away takes a
+  whole pile, so a starred item is listed there with its star and no button.
+  Continue still works with everything starred, and the arrival stays owed.
+  Kecleon buys one copy at a time, so selling is unchanged, and "Deposit whole
+  bag" only moves items, so it still takes starred ones. A new screen that
+  sells or discards several at once has to leave the starred items out
+  (`SaveService.getFavoriteItems`).
+- **In the save:** item ids in one comma-separated string of the profile's
+  synced settings bag (`FAVORITE_ITEMS_SETTING`,
+  `core/services/save/favorite-items.ts`), so there is no schema bump, and an
+  older save reads as nothing starred. An id this build does not know is kept.
+- **The bound:** the string stops at 2,048 characters, half of
+  `SAVE_LIMITS.settingValueMax`: about 150 items of the usual id length, and
+  72 of the longest. The next star is refused in words
+  (`story.storage.favorite.full`). `save-list-keepers.spec.ts` holds it.
+
+Pictures: `docs/design/previews/storage-favorites/`.
+
 ## Open items
 
 - none (nothing left undone: #1580's rules, numbers, library, balancer and

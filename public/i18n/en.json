@@ -9130,6 +9130,9 @@
                 "count": "Matches: {{count}}",
                 "done": "Done"
             },
+            "favorite": {
+                "full": "No room for more favorites. Take a star off another item first."
+            },
             "eggs": {
                 "tab": "Eggs",
                 "note": "Steps only count in your bag.",

@@ -9,6 +9,7 @@ import {
     gameDayKey,
     generateDailyBoard,
 } from '@singularity/pmd-contracts';
+import { FAVORITE_ITEMS_MAX_LENGTH, FAVORITE_ITEMS_SETTING, withFavoriteItem } from '../../../core/services/save/favorite-items';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
@@ -81,6 +82,32 @@ describe('save list keepers (PMD-ONLINE-CV)', () => {
     });
 
     describe('(a) gameplay refuses first', () => {
+        it('starred items: starring every item stops at half of one setting’s value, with room for 64 of the longest ids', () => {
+            // One comma-separated string (`favorite-items.ts`); the whole
+            // registry would not fit it, so the list refuses the next star.
+            const star = (ids: readonly string[]) => {
+                let settings: Record<string, string | number | boolean> = {};
+                let starred = 0;
+                for (const id of ids) {
+                    const next = withFavoriteItem({ settings }, id, true);
+                    if (next === 'full' || !next) continue;
+                    settings = next;
+                    starred++;
+                }
+                return { starred, length: String(settings[FAVORITE_ITEMS_SETTING]).length };
+            };
+            const ids = Object.keys(ITEM_REGISTRY);
+            expect(ids.join(',').length).toBeGreaterThan(SAVE_LIMITS.settingValueMax);
+            const longestFirst = [...ids].sort((a, b) => b.length - a.length);
+            for (const order of [ids, longestFirst]) {
+                const { starred, length } = star(order);
+                expect(starred).toBeGreaterThanOrEqual(64);
+                expect(starred).toBeLessThan(ids.length);
+                expect(length).toBeLessThanOrEqual(FAVORITE_ITEMS_MAX_LENGTH);
+                expect(length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.settingValueMax);
+            }
+        });
+
         it('roster: the client caps it at the contract’s rosterCap, one number', () => {
             expect(BALANCE.rosterCap).toBe(REGISTER_CONFIG.rosterCap);
         });

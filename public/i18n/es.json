@@ -7244,6 +7244,9 @@
                 "count": "Coincidencias: {{count}}",
                 "done": "Listo"
             },
+            "favorite": {
+                "full": "No caben más favoritos. Quita antes la estrella de otro objeto."
+            },
             "eggs": {
                 "tab": "Huevos",
                 "note": "Los pasos solo cuentan en tu bolsa.",

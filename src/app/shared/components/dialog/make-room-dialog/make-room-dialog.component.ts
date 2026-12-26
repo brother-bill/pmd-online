@@ -133,6 +133,11 @@ const SOURCE_KEYS: Record<string, string> = {
  *    dismissing the panel resolves, so nothing waits on space that cannot
  *    be made.
  *
+ * A starred item (`favorite-items.ts`, owner 2026-12-26) is listed with its
+ * star and no Throw away: that button takes a whole pile, and a favorite is
+ * left out of everything that discards several at once. Leaving the arrival
+ * behind, or owed, is still there when every pile is starred.
+ *
  * Discards are two-press (Throw away → Sure?) rather than a nested confirm
  * dialog: this panel is already the interruption, and stacking another
  * modal on top of it inside a cutscene is how the frozen-run Resume bug
@@ -200,7 +205,9 @@ const SOURCE_KEYS: Record<string, string> = {
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
-                        @if (confirming() === 'bag:' + row.itemId) {
+                        @if (isFavorite(row.itemId)) {
+                        <span class="kept"><span aria-hidden="true">★ </span>{{ t('story.register.menu.favorite') }}</span>
+                        } @else if (confirming() === 'bag:' + row.itemId) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action danger"
@@ -252,7 +259,9 @@ const SOURCE_KEYS: Record<string, string> = {
                         </span>
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
-                        @if (confirming() === 'vault:' + row.itemId) {
+                        @if (isFavorite(row.itemId)) {
+                        <span class="kept"><span aria-hidden="true">★ </span>{{ t('story.register.menu.favorite') }}</span>
+                        } @else if (confirming() === 'vault:' + row.itemId) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action danger"
@@ -416,6 +425,18 @@ const SOURCE_KEYS: Record<string, string> = {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
+            /* In the Throw away button's place, and as tall as it. */
+            .kept {
+                flex: 0 0 auto;
+                display: inline-flex;
+                align-items: center;
+                min-height: var(--ui-target-min, 24px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-gold-bright);
+                white-space: pre;
+            }
+
             .action {
                 flex: 0 0 auto;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -467,6 +488,7 @@ export class MakeRoomDialogComponent {
     private readonly kept = signal<MakeRoomIncoming[]>([...this.data.incoming]);
     private readonly declined = signal<string[]>([]);
     private readonly bagPiles = signal<OwnedPile[]>([]);
+    private readonly favorites = signal<ReadonlySet<string>>(new Set());
     private readonly storagePiles = signal<OwnedPile[]>([]);
     protected readonly bag = computed<OwnedRow[]>(() => this.named(this.bagPiles()));
     protected readonly storage = computed<OwnedRow[]>(() => this.named(this.storagePiles()));
@@ -589,6 +611,11 @@ export class MakeRoomDialogComponent {
         if (removed) this.sync.markDirty();
     }
 
+    /** Starred in storage: no Throw away for it. */
+    protected isFavorite(itemId: string): boolean {
+        return this.favorites().has(itemId);
+    }
+
     private itemLabel(itemId: string): string {
         return itemNameText(itemId, (key, params) => this.t(key, params));
     }
@@ -608,6 +635,7 @@ export class MakeRoomDialogComponent {
     private async refresh(): Promise<void> {
         const space = await readGrantSpace(this.save);
         this.space.set(space);
+        this.favorites.set(await this.save.getFavoriteItems());
         this.bagPiles.set(
             (await this.save.getBag()).map(entry => ({
                 itemId: entry.itemId,
