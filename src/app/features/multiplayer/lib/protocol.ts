@@ -1024,11 +1024,19 @@ export type FloorIntent =
      * as the regular attack (no `moveName`), which is how the host resolves
      * it, but for EXP it is a move (owner 2026-12-07), so the host must not
      * call it `regular`. An older peer leaves it off.
+     *
+     * `paidMoves`: `moveName` heads a linked chain, and these are the moves of
+     * it the attacker had PP for and paid, in cast order. The host casts
+     * exactly those. The sheet cannot say it: its `pp` is what was left after
+     * paying, so 0 is a dry move or a last point just spent. At most
+     * `BALANCE.maxLinkedMoves`, each on the sheet's `moves`. An older peer
+     * leaves it off, and the host casts every link; an older host ignores it.
      */
     | {
           kind: 'strike';
           moveName?: string;
           struggle?: true;
+          paidMoves?: string[];
           direction: string;
           spd?: number;
           sheet: CombatSheet;
