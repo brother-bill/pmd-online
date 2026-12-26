@@ -119,7 +119,7 @@ describe('the treasure hunt job', () => {
             maybePostRescue: vi.fn(async () => opts.frozen === true),
             session: { isActive: () => party, selfId: SELF, peers: () => [] },
             floorSync: { reportMissionCompleted, adoptMissionItem, claimItem, hostCarryEscorts: vi.fn(), takeUnsentItems: () => [] },
-            dungeonState: { setItemAt, getLootedTiles: () => [], getTrapUses: () => ({}) },
+            dungeonState: { setItemAt, markRequestItem: vi.fn(), getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
             spawnEscortClients: async () => undefined, spawnStoryGuest: async () => undefined,
             redrawFloorItems: vi.fn(), findFreeMissionTile,
