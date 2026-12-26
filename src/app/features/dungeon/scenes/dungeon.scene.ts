@@ -3196,11 +3196,11 @@ export class DungeonScene extends BaseScene {
         }
         if (this.floorSync.isCatchingUp()) return;
         this.reconcileGhosts();
-        // The down markers track the bodies from here (doc 10 §5): the notice
-        // publishes them the instant the faint is ordered, and this keeps the
-        // list honest afterwards — a revive, a disconnect, or a body whose
-        // last reported tile arrives a sample late.
-        this.publishDownedTeammates();
+        // The minimap's teammate markers track them from here (doc 10 §5): the
+        // notice publishes a fall the instant the faint is ordered, and this
+        // keeps both lists honest afterwards — a step, a revive, a disconnect,
+        // or a body whose last reported tile arrives a sample late.
+        this.publishTeammates();
         this.reconcileReplicatedEnemies();
         void this.reconcileReplicatedEscorts();
         this.reconcileSelfPosition();
@@ -3759,28 +3759,45 @@ export class DungeonScene extends BaseScene {
             peerName ? 'story.party.peer-down-banner' : 'story.party.peer-down-banner-unnamed',
             peerName ? { name: peerName, floor } : { floor },
         );
-        this.publishDownedTeammates();
+        this.publishTeammates();
     }
 
     /**
-     * Publish this floor's fallen teammates for the HUD (doc 10 §5): the
-     * minimap marker and the bag's revive picker both read the store.
+     * Publish this floor's teammates for the HUD (doc 10 §5): the fallen, for
+     * the minimap marker and the bag's revive picker, and the ones on their
+     * feet, for the minimap alone.
      *
      * Host-ordered `downed` decides WHO (presence alone shows hp<=0 a beat
      * early, and a seed spent on that beat is refused); presence decides
      * WHERE, because the tile a body lies on is its owner's last reported
      * position and nothing else in shared state carries it.
+     *
+     * Standing is everybody else in the party who is in this dungeon. In an
+     * arena it is the fighters on our own side still in the match: where an
+     * opponent stands is not ours to be told.
      */
-    private publishDownedTeammates(): void {
+    private publishTeammates(): void {
         if (!this.session.isActive() || !this.floorSync.isSyncing()) {
             this.dungeonTurnStore.setDownedTeammates([]);
+            this.dungeonTurnStore.setStandingTeammates([]);
             return;
         }
+        const onFloor = this.session.peersOnFloor(this.dungeonTurnStore.floorNumber());
+        const here = this.partyDungeonId();
+        const match = this.floorSync.match();
+        const onOurSide = (peerId: string) =>
+            !match ||
+            (match.seats.includes(peerId) && this.floorSync.isTeammate(peerId) && !this.floorSync.isEliminated(peerId));
         this.dungeonTurnStore.setDownedTeammates(
-            this.session
-                .peersOnFloor(this.dungeonTurnStore.floorNumber())
+            onFloor
                 .filter(p => this.floorSync.isDownedShared(p.peerId))
                 .map(p => ({ peerId: p.peerId, name: p.name, x: p.x, y: p.y })),
+        );
+        this.dungeonTurnStore.setStandingTeammates(
+            onFloor
+                .filter(p => !this.floorSync.isDownedShared(p.peerId) && onOurSide(p.peerId))
+                .filter(p => !p.dungeonId || p.dungeonId === here)
+                .map(p => ({ peerId: p.peerId, x: p.x, y: p.y })),
         );
     }
 
@@ -5531,7 +5548,7 @@ export class DungeonScene extends BaseScene {
             // it.
             this.floorSync.onPeerRevived = (peerId, byPeerId) => {
                 if (byPeerId === this.session.selfId) this.pendingRevives.delete(peerId);
-                this.publishDownedTeammates();
+                this.publishTeammates();
             };
             this.floorSync.onReviveRejected = peerId => this.refundRevive(peerId);
             // A snapshot covered our revive's seq without its verdict: the

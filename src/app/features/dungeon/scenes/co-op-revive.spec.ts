@@ -30,8 +30,11 @@ describe('co-op revive — the teammate-down notice', () => {
     /** Peers as presence reports them, plus what the HOST has ordered down. */
     function makeScene(options: {
         downed?: string[];
-        peers?: { peerId: string; name: string; hp: number; maxHp: number; x: number; y: number }[];
+        peers?: { peerId: string; name: string; hp: number; maxHp: number; x: number; y: number; dungeonId?: string }[];
         sparring?: boolean;
+        /** In a match: our own side, and who is out of it. */
+        side?: string[];
+        out?: string[];
         active?: boolean;
     } = {}) {
         const peers = options.peers ?? [
@@ -55,9 +58,12 @@ describe('co-op revive — the teammate-down notice', () => {
                 isSyncing: () => true,
                 isDownedShared: (peerId: string) => downed.has(peerId),
                 isSelfDowned: () => downed.has(SELF),
-                match: () => (options.sparring ? { seats: [SELF, FRIEND] } : null),
+                match: () => (options.sparring ? { seats: peers.map(peer => peer.peerId) } : null),
+                isTeammate: (peerId: string) => options.side?.includes(peerId) ?? false,
+                isEliminated: (peerId: string) => options.out?.includes(peerId) ?? false,
                 reviveTeammate: (peerId: string) => revives.push(peerId) > 0,
             },
+            run: { describeForParty: () => ({ dungeonId: 'tiny-woods' }), dungeon: () => undefined },
             revivesSent: new Set<string>(),
             fallenHinted: new Set<string>(),
             pendingRevives: new Map<string, string>(),
@@ -117,22 +123,78 @@ describe('co-op revive — the teammate-down notice', () => {
         });
         // Presence can show hp<=0 a beat before the host orders it — a marker
         // there would promise a revive the host would refuse
-        call(scene, 'publishDownedTeammates');
+        call(scene, 'publishTeammates');
         expect(store.downedTeammates()).toEqual([]);
 
         downed.add(FRIEND);
-        call(scene, 'publishDownedTeammates');
+        call(scene, 'publishTeammates');
         expect(store.downedTeammates().map(p => p.peerId)).toEqual([FRIEND]);
 
         downed.delete(FRIEND);
-        call(scene, 'publishDownedTeammates');
+        call(scene, 'publishTeammates');
         expect(store.downedTeammates()).toEqual([]);
     });
 
     it('publishes nothing at all in a solo run', () => {
         const { scene } = makeScene({ downed: [FRIEND], active: false });
-        call(scene, 'publishDownedTeammates');
+        call(scene, 'publishTeammates');
         expect(store.downedTeammates()).toEqual([]);
+        expect(store.standingTeammates()).toEqual([]);
+    });
+
+    const body = (peerId: string, x: number, more: object = {}) =>
+        ({ peerId, name: peerId, hp: 20, maxHp: 40, x, y: 5, ...more });
+    const standing = () => store.standingTeammates().map(mate => mate.peerId);
+
+    it('a teammate is standing or down, one or the other, as the host has it', () => {
+        const { scene, downed } = makeScene({ peers: [body(FRIEND, 8), body('ccc-third', 3)] });
+        call(scene, 'publishTeammates');
+        expect(store.standingTeammates()).toEqual([
+            { peerId: FRIEND, x: 8, y: 5 },
+            { peerId: 'ccc-third', x: 3, y: 5 },
+        ]);
+        downed.add(FRIEND);
+        call(scene, 'announceTeammateDown', FRIEND);
+        expect(standing()).toEqual(['ccc-third']);
+        expect(store.downedTeammates().map(mate => mate.peerId)).toEqual([FRIEND]);
+    });
+
+    it('leaves the list alone while nobody moves, so the map is not redrawn every tick', () => {
+        const { scene } = makeScene({ peers: [body(FRIEND, 8)] });
+        call(scene, 'publishTeammates');
+        const before = store.standingTeammates();
+        call(scene, 'publishTeammates');
+        expect(store.standingTeammates()).toBe(before);
+    });
+
+    it('skips a teammate on the same floor number of another dungeon', () => {
+        const { scene } = makeScene({
+            peers: [
+                body(FRIEND, 8, { dungeonId: 'thunderwave-cave' }),
+                body('ccc-third', 3, { dungeonId: 'tiny-woods' }),
+                body('ddd-older-build', 4),
+            ],
+        });
+        call(scene, 'publishTeammates');
+        expect(standing()).toEqual(['ccc-third', 'ddd-older-build']);
+    });
+
+    it('in a match, marks our own side still fighting and never an opponent', () => {
+        const { scene } = makeScene({
+            sparring: true,
+            peers: [body(FRIEND, 8), body('ccc-foe', 3), body('ddd-mate-out', 4)],
+            side: [FRIEND, 'ddd-mate-out'],
+            out: ['ddd-mate-out'],
+        });
+        call(scene, 'publishTeammates');
+        expect(standing()).toEqual([FRIEND]);
+    });
+
+    it('a new floor starts with nobody marked', () => {
+        const { scene } = makeScene({ peers: [body(FRIEND, 8)] });
+        call(scene, 'publishTeammates');
+        store.resetForNewFloor();
+        expect(standing()).toEqual([]);
     });
 });
 
