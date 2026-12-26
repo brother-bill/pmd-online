@@ -122,7 +122,7 @@ describe('real rescue marker acknowledgment boundary', () => {
 
     it.each([
         ['declines', 'claimable', false, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-expired'],
-        ['finds the job taken', 'gone', true, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-taken'],
+        ['finds the job taken', 'gone', true, { kind: 'gone' }, 'dungeon.log.rescue.claim-taken'],
         ['loses the claim race', 'claimable', true, { kind: 'gone' }, 'dungeon.log.rescue.claim-taken'],
     ] as const)('abandons a lapsed claim when the rescuer %s', async (_case, state, agree, claim, line) => {
         const h = setup();
@@ -142,7 +142,7 @@ describe('real rescue marker acknowledgment boundary', () => {
     it.each([
         ['the board cannot be read', 'unreachable', { kind: 'gone' }],
         ['the claim cannot be sent', 'claimable', { kind: 'unavailable' }],
-    ] as const)('keeps a lapsed claim accepted when %s', async (_case, state, claim) => {
+    ] as const)('records the reached team, for the board to claim again, when %s', async (_case, state, claim) => {
         const h = setup();
         h.lapsedClaimState.mockResolvedValue(state);
         h.claimOutcome.mockResolvedValue(claim);
@@ -151,9 +151,11 @@ describe('real rescue marker acknowledgment boundary', () => {
         h.resolve({ kind: 'refused', code: 'claim-expired' });
         await h.pending();
         expect(h.abandonMission).not.toHaveBeenCalled();
-        expect(h.completeMission).not.toHaveBeenCalled();
-        expect(h.entry.doc.status).toBe('accepted');
-        expect(log.mock.calls.map(([key]) => key)).toEqual(['dungeon.log.rescue.reclaim-unavailable']);
+        expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
+        expect(h.entry.doc.status).toBe('completed');
+        expect(log.mock.calls.map(([key]) => key)).toEqual([
+            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.reclaim-unavailable',
+        ]);
     });
 
     it('never asks about a withdrawn SOS', async () => {

@@ -161,7 +161,7 @@ import {
     claimedHistoryOverflow,
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
-import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
+import { countActiveRescues, holdsJobPlace, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
@@ -4744,7 +4744,8 @@ export class SaveService {
     /**
      * Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active
      * (doc 05 §1), and of those `BOARD.maxAcceptedRescues` player rescues
-     * (`rescues-full`, which only a player rescue can get).
+     * (`rescues-full`, which only a player rescue can get). A finished
+     * player rescue counts toward neither (`holdsJobPlace`).
      */
     async acceptMission(mission: Mission): Promise<MissionAcceptance> {
         // A parked expedition freezes the mission ledger (2026-07-15):
@@ -4757,7 +4758,7 @@ export class SaveService {
             const collections = await this.db.collections();
             const missions = await this.readMissions();
             if (missions.some(m => m.id === mission.id)) return 'duplicate';
-            const active = missions.filter(m => m.status !== 'claimed');
+            const active = missions.filter(holdsJobPlace);
             if (active.length >= BOARD.maxAcceptedMissions) return 'full';
             if (isPlayerRescueMissionId(mission.id) && countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
                 return 'rescues-full';

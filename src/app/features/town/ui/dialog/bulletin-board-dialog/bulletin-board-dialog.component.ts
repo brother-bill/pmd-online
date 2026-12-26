@@ -108,7 +108,7 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../../../shared/lib/mission-ledger/mission-status';
-import { countActiveRescues } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
+import { countActiveRescues, holdsJobPlace, isPlayerRescueMissionId } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -1480,7 +1480,9 @@ export class BulletinBoardDialogComponent {
                         return {
                             id: doc.id,
                             title,
+                            // First, because the reward chips follow the detail.
                             detail:
+                                (done && isPlayerRescueMissionId(doc.id) ? `${this.t('story.rescue.finished-waiting')} · ` : '') +
                                 this.t('story.board.detail.reward', {
                                     dungeon: this.dungeonName(mission.dungeonId),
                                     floor: this.jobFloor(mission),
@@ -2218,7 +2220,7 @@ export class BulletinBoardDialogComponent {
             this.notice.set(this.expeditionNotice());
             return;
         }
-        const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
+        const active = (await this.save.getMissions()).filter(holdsJobPlace);
         if (active.length >= BOARD.maxAcceptedMissions) {
             this.notice.set(this.fullNotice());
             return;
@@ -2299,6 +2301,11 @@ export class BulletinBoardDialogComponent {
         this.claiming.update(ids => new Set(ids).add(doc.id));
         try {
             await this.settleClaim(doc);
+        } catch (error) {
+            // Said, not only reported: the job is still on the list, and a
+            // button that did nothing gives the player nothing to go on.
+            this.crashReports.reportRejection('board/turn-in')(error);
+            this.notice.set(this.t('story.turn-in-summary.failed'));
         } finally {
             this.claiming.update(ids => {
                 const next = new Set(ids);
@@ -2315,8 +2322,11 @@ export class BulletinBoardDialogComponent {
      * A rescue turn-in the server refused. Only a rescue lost for good is
      * abandoned: a withdrawn SOS, a lapsed claim on a job no longer open, or
      * one the rescuer chose to let go. `rescue-too-soon` keeps the claim, and
-     * a lapsed claim on a job still open is offered again (`offerRescueReclaim`);
-     * both leave the job completed here, to turn in again in a minute.
+     * a lapsed claim the server gives again (`offerRescueReclaim`) is too new
+     * to confirm; both leave the job completed here while the confirmer asks
+     * on, and the square turns it in. A new claim lapses after 20 minutes, so
+     * without that asking a rescuer who came back later had to claim the same
+     * rescue again every time (reported 2026-12-26).
      */
     private async settleRescueRefusal(
         doc: PmdMissionDoc,
@@ -2324,7 +2334,7 @@ export class BulletinBoardDialogComponent {
         result: Exclude<RescueCompletionResult, { kind: 'success' }>,
     ): Promise<void> {
         const say = (key: string): void => { this.notice.set(String(this.trans.instant(key))); };
-        if (result.kind === 'unavailable') { say('story.rescue.unavailable'); return; }
+        if (result.kind === 'unavailable') { say(result.signedOut ? 'story.rescue.turn-in-signed-out' : 'story.rescue.unavailable'); return; }
         if (result.code === 'rescue-too-soon') { say('story.rescue.too-soon'); return; }
         const outcome = result.code === 'claim-expired'
             ? await offerRescueReclaim({
@@ -2336,9 +2346,12 @@ export class BulletinBoardDialogComponent {
                 alive: () => !this.closed(),
             })
             : 'gone';
+        if (outcome === 'reclaimed') {
+            void this.rescueConfirm.confirm(jobId).catch(this.crashReports.reportRejection('board/rescue-reconfirm'));
+        }
         if (outcome === 'stale') return;
         if (outcome === 'reclaimed' || outcome === 'unavailable') {
-            say(outcome === 'reclaimed' ? 'story.rescue.reclaimed' : 'story.rescue.unavailable');
+            say(outcome === 'reclaimed' ? 'story.rescue.reclaimed' : 'story.rescue.reclaim-unavailable');
             return;
         }
         say(result.code === 'rescue-withdrawn' ? 'story.rescue.rescue-withdrawn'

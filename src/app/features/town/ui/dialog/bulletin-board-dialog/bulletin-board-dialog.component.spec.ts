@@ -35,6 +35,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../dungeon/services/rescue.service';
+import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
@@ -1101,10 +1102,68 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 
+    // The new claim lapses 20 minutes after it is made (api-time's
+    // `RESCUE_CLAIM_START_WINDOW_MS`), so somebody has to ask again before
+    // that. Nobody did: a rescuer who came back later was asked to claim the
+    // same rescue again, every time, and it never turned in.
+    it('keeps asking for the confirmation of a rescue claimed again, as its notice promises', async () => {
+        const h = await turnInRefused(h => {
+            h.complete.mockResolvedValueOnce({ kind: 'refused', code: 'claim-expired' })
+                .mockResolvedValue({ kind: 'refused', code: 'rescue-too-soon' });
+            h.lapsedClaimState.mockResolvedValue('claimable');
+            h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob() });
+        });
+        expect(h.notice).toBe('story.rescue.reclaimed');
+        expect(h.complete).toHaveBeenCalledTimes(2);
+        expect(TestBed.inject(RescueConfirmService).retrying(42)).toBe(true);
+    });
+
+    it('says so when a turn-in breaks, and leaves the job on the list', async () => {
+        const h = await turnInRefused(h => h.complete.mockRejectedValue(new Error('broken')));
+        expect(h.notice).toBe('story.turn-in-summary.failed');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.setMissionStatus).not.toHaveBeenCalled();
+    });
+
+    it('says a finished rescue needs a sign-in, and keeps it', async () => {
+        const h = await turnInRefused(h => h.complete.mockResolvedValue({ kind: 'unavailable', signedOut: true }));
+        expect(h.notice).toBe('story.rescue.turn-in-signed-out');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+    });
+
+    it('says on the row that a finished rescue waits, and that it holds no place', async () => {
+        rescueProviders([]);
+        missionDocs = [
+            { id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob()), progress: {} },
+            { id: 'player-rescue-43', status: 'accepted', missionJson: rescueJobToMission(rescueJob({ id: 43 })), progress: {} },
+        ];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        const rows = [...el.querySelectorAll<HTMLElement>('.missions .mission')];
+        expect(rows.map(row => row.textContent?.includes('story.rescue.finished-waiting'))).toEqual([true, false]);
+    });
+
+    it('takes a new rescue while finished ones still wait for the guild', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'gone' });
+        missionDocs = Array.from({ length: BOARD.maxAcceptedMissions }, (_, i) => ({
+            id: `player-rescue-${100 + i}`, boardDate: '', status: 'completed', progress: { reached: true },
+            missionJson: rescueJobToMission(rescueJob({ id: 100 + i })), acceptedAt: '2026-12-26T08:00:00.000Z',
+        }));
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
+    });
+
     it.each([
         ['declined', 'claimable', false, 'story.rescue.claim-expired', true],
         ['no longer open', 'gone', true, 'story.rescue.claim-taken', true],
-        ['unreachable', 'unreachable', true, 'story.rescue.unavailable', false],
+        ['unreachable', 'unreachable', true, 'story.rescue.reclaim-unavailable', false],
     ] as const)('settles a lapsed claim that is %s', async (_case, state, agree, notice, abandons) => {
         const h = await turnInRefused(h => {
             h.complete.mockResolvedValue({ kind: 'refused', code: 'claim-expired' });
@@ -1113,7 +1172,8 @@ describe('BulletinBoardDialogComponent', () => {
         });
         expect(h.notice).toBe(notice);
         expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
-        expect(h.claimOutcome).not.toHaveBeenCalled();
+        // A job the list leaves out is still asked for: the claim is the last word.
+        expect(h.claimOutcome).toHaveBeenCalledTimes(state === 'gone' ? 1 : 0);
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 

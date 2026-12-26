@@ -16417,10 +16417,12 @@ export class DungeonScene extends BaseScene {
                     : 'gone';
                 if (outcome === 'stale' || !live()) return;
                 if (outcome === 'unavailable') {
-                    this.dungeonTurnStore.addMessage('dungeon.log.rescue.reclaim-unavailable');
-                    return;
-                }
-                if (outcome === 'reclaimed') {
+                    // Nothing is decided, and the team WAS reached: recorded
+                    // like any other unconfirmed rescue, for the board's Turn
+                    // in to claim again. It used to stay accepted with the
+                    // marker gone, so the whole run had to be made again.
+                    pendingNote = 'dungeon.log.rescue.reclaim-unavailable';
+                } else if (outcome === 'reclaimed') {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
                     // A fresh claim is too new to confirm: this starts the
                     // confirmer's background retry for it.
