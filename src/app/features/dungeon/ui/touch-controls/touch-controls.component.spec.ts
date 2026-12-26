@@ -286,6 +286,33 @@ describe('TouchControlsComponent floating stick', () => {
             expect(base.classList.contains('planted')).toBe(false);
         });
 
+        it('hides what a box drawn over the deck reaches, and only that, until it goes', () => {
+            const at: Record<string, [number, number, number, number]> = {
+                '.shoulder-l': [43, 174, 72, 44], '.shoulder-r': [710, 174, 72, 44], '.stick-base': [24, 268, 110, 110],
+                '.diamond': [672, 230, 148, 148], '.report': [328, 338, 44, 44], '.start': [380, 338, 84, 44],
+            };
+            for (const [selector, box] of Object.entries(at)) {
+                vi.spyOn(root.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(...box));
+            }
+            screen(844, 390);
+            const cover = (bottom: number | null) => {
+                TestBed.inject(TouchDeckYieldService).cover('test', bottom === null ? null : { left: 12, top: 12, right: 832, bottom });
+                fixture.detectChanges();
+                return Object.keys(at).filter(selector => root.querySelector(selector)!.classList.contains('covered'));
+            };
+            const bar = () => document.documentElement.style.getPropertyValue('--pmd-touch-bar-left');
+            const band = bar();
+            expect(cover(194)).toEqual(['.shoulder-l', '.shoulder-r']);
+            // The stick is still there to walk away with.
+            expect(canvasHears().prevented).toBe(true);
+            expect(cover(378)).toEqual(Object.keys(at));
+            expect(canvasHears()).toEqual({ heard: ['pointerdown', 'touchstart'], prevented: false });
+            expect(bar(), 'the HUD under the box keeps its place').toBe(band);
+            expect(cover(null)).toEqual([]);
+            screen(390, 844);
+            expect(cover(378), 'upright, the deck has a band of its own').toEqual([]);
+        });
+
         it('changes nothing upright, where the stick is still drawn', () => {
             screen(390, 844);
             hold(true);

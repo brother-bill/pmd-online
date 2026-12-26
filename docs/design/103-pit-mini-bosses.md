@@ -1,7 +1,8 @@
 # 103. The Pit: a mini boss every 10 floors, and which prizes are registered
 
 _Provenance: **approved by the owner on 2026-12-24.** The mini bosses are built
-behind `BALANCE.pitMiniBoss.enabled`, which is off. The owner then changed where
+behind `BALANCE.pitMiniBoss.enabled`, which is off. The prizes of §4 can be
+registered since 2026-12-25 (doc 28 §3.1.16). The owner then changed where
 one stands: an arena of its own, not an ordinary floor (§2.1, §8 Q6). The
 direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
 register a shiny legendary every 100F". §8 has the answers. One of them changed
@@ -260,6 +261,7 @@ the raid's legendaries without a seal, which gives a party a reason to go.
 | Someone joins after it fell | The stairs are open, and they get nothing from it |
 | A reload during the fight | The floor starts over, mini boss included, as any Pit floor does |
 | A reload after it fell | The run is saved the moment it falls: it stays gone, the stairs stay open, and nothing is given twice |
+| A reload on a trial's floor (50, 100, ...) | Back to the trial, its boss at full HP, alone or with the party. Once it has paid, the run resumes on an ordinary floor of that number, whose stairs lead on |
 | The registered prize | Each player's own, one of their own 8 that day |
 
 **The Daily Descent and the Weekly Trial do not change.** They borrow the Pit's
@@ -292,6 +294,16 @@ the build):
 | Walking onto shut stairs | "The stairs are shut until {{name}} is beaten." |
 | Prize, registered | "{{name}} is registered." |
 | Prize, not registered | "{{name}} is not registered. The one on floor {{floor}} can be." |
+
+**As built, the lines about registering say "can be registered"** (2026-12-25).
+Since this was written the player picks who to register after the run (doc 28
+§3.1.17), so winning the prize does not register it yet:
+
+| Where | Line |
+|---|---|
+| The Pit's panel | "The shiny legendary on every 100th floor can be registered with the Guild. The others can't." |
+| Prize, can be registered | "You can register {{name}} with the Guild after this run." |
+| Prize, can't be | "{{name}} can't be registered. The one on floor {{floor}} can." |
 
 The Poké and the item use lines the game already has: "{{name}} dropped {{amount}}
 Poké!" and "Put in your bag: ...". The line for shut stairs also shows as a

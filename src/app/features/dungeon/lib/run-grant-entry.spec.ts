@@ -62,6 +62,24 @@ describe('runGrantAsk: the loadout on every entry', () => {
         });
     });
 
+    it('a run with a number names it, an expedition and the Pit alike; one without says nothing (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        expect(runGrantAsk(entry({ numberKey }))).toEqual({ ask: { dungeonId: 'sky-tower', loadout, numberKey, requestKey: 'key-1' } });
+        expect(runGrantAsk(entry({ kind: 'pit', dungeonId: 'the-pit', numberKey }))).toEqual({
+            ask: { dungeonId: 'the-pit', loadout, entryKind: 'pit', numberKey, requestKey: 'key-1' },
+        });
+        expect(runGrantAsk(entry({ numberKey: null }))).toEqual({ ask: { dungeonId: 'sky-tower', loadout, requestKey: 'key-1' } });
+    });
+
+    it("the Pit's run says which order its dungeons come in (doc 106 §5.4)", () => {
+        const pit = { kind: 'pit', dungeonId: 'the-pit' } as const;
+        const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+        expect(runGrantAsk(entry({ ...pit, pitOrder }))).toEqual({
+            ask: { dungeonId: 'the-pit', loadout, entryKind: 'pit', ...pitOrder, requestKey: 'key-1' },
+        });
+        expect(runGrantAsk(entry({ ...pit, pitOrder: {} }))).toEqual({ ask: { dungeonId: 'the-pit', loadout, entryKind: 'pit', requestKey: 'key-1' } });
+    });
+
     it('only the tutorial, whose bag is not the save\'s, and a run with no dungeon ask none', () => {
         expect(runGrantAsk(entry({ kind: 'tutorial' }))).toEqual({ skip: 'tutorial' });
         expect(runGrantAsk(entry({ dungeonId: undefined }))).toEqual({ skip: 'no-dungeon' });

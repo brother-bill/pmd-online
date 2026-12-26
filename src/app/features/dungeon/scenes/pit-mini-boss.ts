@@ -23,8 +23,8 @@ import {
 } from '../lib/pit-mini-boss';
 import { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { loadSpawnSprite, spawnArtDeadline } from '../lib/turn-system/enemy-spawner';
-import { createEntityStats, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
-import type { DungeonEntity, EntityStats } from '../lib/turn-system/entity-types';
+import { createFoeStats, getDefaultMoveset } from '../lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, EntityStats, FoeStrength } from '../lib/turn-system/entity-types';
 import type { GridPosition } from '../../../shared/types/grid';
 import type { TurnEngine } from '../lib/turn-system/turn-engine';
 
@@ -42,6 +42,8 @@ export interface PitMiniBossHost {
     coatSalt(): number;
     /** Every body beyond one player alone (`bossCrowd`). */
     crowd(): number;
+    /** What the floor makes of its wild Pokémon, which the mini boss is one of. */
+    strength(): FoeStrength | undefined;
     /** The party's word on who stands on this floor and who fell, or null solo. */
     partyRoster(): SharedEnemyRoster | null;
     /** Its tile in the arena, before the stairs, or null when this floor is none. */
@@ -197,7 +199,7 @@ export class PitMiniBoss {
      */
     statsFor(enemyId: string, species: string, level: number): EntityStats | null {
         if (!isPitMiniBossId(enemyId)) return null;
-        const stats = createEntityStats(species, level);
+        const stats = createFoeStats(species, level, this.host.strength());
         stats.maxHp = scaledBossMaxHp(stats.maxHp, pitMiniBossHpScale(this.host.crowd()));
         stats.hp = stats.maxHp;
         return stats;

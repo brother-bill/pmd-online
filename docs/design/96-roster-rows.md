@@ -714,6 +714,14 @@ build says more than §6, or something else:
 - **Adopted rows can break the party's slots** (each row brings its own
   `partySlot`), so `SaveService.settlePartySlots` leaves one Pokémon a slot
   and always a leader.
+- **A field the contract learns later starts the push over** (`ROSTER_WIRE` in
+  the record), since the device has it, the rows do not, and no Pokémon
+  changed to say so. Move links and switched-off IQ skills were the first.
+  A server entry without one of them says nothing about it, so the device
+  keeps its own (`withRosterLocal`) and writes it over the server's row
+  (`fillChange`); an entry that has it wins, all links off and an empty list
+  included. An older build's change to a row leaves both out, and the next
+  pull here puts them back.
 - **Nothing is sent during floor play** or from a hidden page, except with a
   PUT. Otherwise a batch waits `settleMs` for company, and `gapMs` after the
   one before it.
