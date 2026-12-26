@@ -79,7 +79,7 @@ export class RegisterListService {
         if (places.left === 0) return this.t('story.register.ask.tomorrow');
         // A Pit mini boss is told an ordinary boss's places, as its receipt comes back a boss's.
         const kind = receipt.kind === 'pit-mini' ? 'boss' as const : receipt.kind;
-        const joins = { kind, shiny: receipt.kind !== 'wild' && receipt.shiny };
+        const joins = { kind, shiny: (receipt.kind === 'boss' || receipt.kind === 'pit-mini') && receipt.shiny };
         const left = placesFor(joins, places);
         if (isOrdinaryBoss(joins)) {
             if (left === 0) return this.t('story.register.ask.boss_tomorrow');
