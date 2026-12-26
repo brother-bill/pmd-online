@@ -43,6 +43,8 @@ import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, typ
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
 import { hasLiveHands } from '../../../core/services/save/parked-hands';
+import { pitGuardianStrength, pitWildStrength } from '../lib/pit-strength';
+import type { FoeStrength } from '../lib/turn-system/entity-types';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -54,7 +56,7 @@ import {
     seededSegmentDef,
 } from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
-import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
+import type { PokemonConfig, WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
     isPitMiniBossFloor,
@@ -1877,6 +1879,27 @@ export class DungeonRunService implements RunInPlay {
         const def = this._dungeon();
         if (!def || this.isRaid() || this.isSeeded() || this._descent()) return undefined;
         return dungeonExpLadderScale(def);
+    }
+
+    /**
+     * Does the floor, and not the dungeon it wears, say how strong this run's
+     * foes are (doc 106 §2)? Only in the Pit, and only in the order of the
+     * day: the main quest's order is played with its Pokémon as they are.
+     */
+    private floorSetsStrength(): boolean {
+        return this.isPit() && BALANCE.pitOrder.enabled;
+    }
+
+    /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */
+    foeStrengthOn(floorNumber: number, pool: readonly (PokemonConfig & { weight?: number })[]): FoeStrength | undefined {
+        if (!this.floorSetsStrength()) return undefined;
+        return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })));
+    }
+
+    /** What this trial makes of its guardian, whichever forme it is in, or undefined to leave it as it is. */
+    guardianStrength(): FoeStrength | undefined {
+        const def = this._dungeon();
+        return def && this.floorSetsStrength() ? pitGuardianStrength(def.id, this._pitFloor()) : undefined;
     }
 
     /**

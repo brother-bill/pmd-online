@@ -20,6 +20,7 @@ import type { PitMiniBossHost } from './pit-mini-boss';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
+import { usePitOrder } from '../../../../testing/pit-order-switch';
 import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 
 // Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
@@ -164,6 +165,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
             boss: engine.getAllEnemies()[0] as EnemyEntity | undefined,
             generated: generate.mock.calls.length,
             wild: wild.mock.calls.length,
+            spawnOptions: wild.mock.lastCall?.[5],
             weather: (scene['rollFloorWeather'] as ReturnType<typeof vi.fn>).mock.calls.length,
             turnLimit: turnLimit.mock.lastCall![0],
             foes: method('floorFoes').call(scene) as { species: string }[],
@@ -237,6 +239,26 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
             expect(built.engine.stairsGuard).toBeUndefined();
             expect([built.arena, built.generated, built.wild]).toEqual([undefined, 1, 1]);
         }
+    });
+
+    describe('in the order of the day (doc 106 §3)', () => {
+        usePitOrder(true);
+
+        it('an ordinary floor hands its strength to everything that spawns on it', async () => {
+            const { spawnOptions } = await arrive(9);
+            expect(spawnOptions?.strength).toEqual(run.foeStrengthOn(9, await run.buildEnemyPool(9)));
+            expect(spawnOptions!.strength!.stats).not.toBe(1);
+        });
+
+        it('and to its mini boss', async () => {
+            const { boss } = await arrive(10);
+            expect(boss!.stats.strength).toEqual(run.foeStrengthOn(10, await run.buildEnemyPool(10)));
+        });
+    });
+
+    it('gives nobody a strength with the order of the day off', async () => {
+        expect((await arrive(9)).spawnOptions?.strength).toBeUndefined();
+        expect((await arrive(10)).boss!.stats).not.toHaveProperty('strength');
     });
 
     it('its fall is one save: the item and the Poké stay, the floor is marked, and a resume finds it down (§6)', async () => {

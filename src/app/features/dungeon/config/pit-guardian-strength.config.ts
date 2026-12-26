@@ -1,15 +1,17 @@
 /**
- * What a trial's guardian's base stats are multiplied by, by its dungeon, so
- * that each is as hard as the one that stands there in today's order (doc 106
- * §3.2): on floor 50, on floor 100, and from floor 150 on. The columns are
- * apart because a guardian's moves change with the level it stands at.
+ * What a trial's guardian's own share of its stats is multiplied by, by its
+ * dungeon (`pitGuardianStrength`), so that each is as hard as the one that
+ * stands there in the main quest's order (doc 106 §3.2): on floor 50, on floor
+ * 100, and from floor 150 on. The columns are apart because a guardian's moves
+ * change with the level it stands at.
  *
- * Measured with `PitRunSim.toll` (2026-12-26): twelve strong teams of two at
- * the level they have on that floor, the factor read off the line through
- * three tries. Bidoof's and Meltan's dungeons have no row: a pack never stands
- * on a trial.
+ * Measured with `PitRunSim.toll` (2026-12-26; `PIT_ORDER_TOLL=boss pnpm
+ * sim:pit-order`): twelve strong teams of two at the level they have on that
+ * floor, the factor read off the line through three tries. Measure again after
+ * a change to moves or combat. Bidoof's and Meltan's dungeons have no row: a
+ * pack never stands on a trial.
  */
-export const GUARDIAN_FIT: Readonly<Record<string, readonly [floor50: number, floor100: number, from150: number]>> = {
+export const PIT_GUARDIAN_STRENGTH: Readonly<Record<string, readonly [floor50: number, floor100: number, from150: number]>> = {
     'frosty-forest': [1.06, 0.91, 0.97], // Articuno
     'mt-thunder': [0.9, 1, 1.04], // Zapdos
     'mt-blaze': [1.07, 1.06, 1.17], // Moltres

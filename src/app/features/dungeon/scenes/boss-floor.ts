@@ -89,7 +89,7 @@ import {
     EnemyEntity,
     EnemySpawner,
     spawnArtDeadline,
-    createEntityStats,
+    createFoeStats,
     getBossMoveset,
     getDefaultMoveset,
 } from '../lib/turn-system';
@@ -1579,7 +1579,7 @@ export class BossFloor {
         );
         if (!manager || !opts.alive()) return null;
 
-        const stats = createEntityStats(species, opts.level);
+        const stats = createFoeStats(species, opts.level, this.host.run.guardianStrength());
         stats.maxHp = scaledBossMaxHp(stats.maxHp, opts.hpScale);
         stats.hp = opts.hp !== undefined ? Math.min(stats.maxHp, Math.max(1, opts.hp)) : stats.maxHp;
 

@@ -58,6 +58,7 @@ async function chancesSet({ kind = 'expedition', active = true }: { kind?: CapRu
             floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
+            foeStrengthOn: () => undefined,
             restedBellyBonus: () => 0,
             expLadderScale: () => 1,
             expCatchUp: () => undefined,
