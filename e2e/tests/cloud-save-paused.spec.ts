@@ -130,7 +130,9 @@ test('a save refused 401 pauses the cloud save, says so, and goes through after 
     const visit = server.doc + 1;
     server.deadFrom = visit;
     const calls = () => server.saves.filter(call => call.doc === visit);
-    const refusedPut = page.waitForResponse(res => res.url().includes('/api/pmd/save') && res.request().method() === 'PUT');
+    // This visit's own: the first visit's save may still be waiting for its answer.
+    const refusedPut = page.waitForResponse(res =>
+        server.doc === visit && res.url().includes('/api/pmd/save') && res.request().method() === 'PUT');
     await openApp(page);
     expect((await refusedPut).status()).toBe(401);
 
