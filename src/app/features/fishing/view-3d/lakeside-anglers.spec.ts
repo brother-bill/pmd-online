@@ -82,7 +82,7 @@ function cdn() {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function angler(index: number, phase: AnglerPhase = 'rest', extra: Partial<PierAngler> & { peer?: Partial<PierPeer> } = {}): PierAngler {
+function angler(index: number, phase: AnglerPhase = 'rest', extra: Partial<Omit<PierAngler, 'peer'>> & { peer?: Partial<PierPeer> } = {}): PierAngler {
     const { peer, ...rest } = extra;
     return {
         arrival: index,
