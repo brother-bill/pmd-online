@@ -355,6 +355,39 @@ export interface ItemShelfDetail {
                 align-self: end;
             }
 
+            /* A narrow panel (its line is dragged): a column beside the
+               picture is too thin to read in, so only the name and the
+               buttons stay there, and the words go under both. */
+            :host(.stacked.under) {
+                container-type: inline-size;
+            }
+
+            @container (max-width: 400px) {
+                :host(.stacked.under) .panel.pictured .panel-body {
+                    grid-template-rows: auto 1fr;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > * {
+                    grid-column: 1 / -1;
+                    grid-row: auto;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-preview {
+                    grid-column: 1;
+                    grid-row: 1 / span 2;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-head {
+                    grid-column: 2;
+                    grid-row: 1;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-foot {
+                    grid-column: 2;
+                    grid-row: 2;
+                }
+            }
+
             /* A phone held sideways: the pane is a column beside the shelf,
                and the picture has what the words and the button leave. */
             :host(.under:not(.stacked)) .panel.pictured {
