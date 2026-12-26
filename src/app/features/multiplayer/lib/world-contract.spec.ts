@@ -661,6 +661,34 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             }
         });
 
+        // Skipped until the pinned contract carries the lake's keys (doc 108 §5).
+        it.skipIf(!(WORLD_PRESENCE_KEYS as readonly string[]).includes('fl'))('carries the lake (fl, fc, fcs) on exactly the values parsePresence reads', () => {
+            const town = { name: 'Team', species: 'Eevee', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+            const read = (key: string, value: unknown) => (parsePresence({ ...town, [key]: value }) as Record<string, unknown> | null)?.[key];
+            const taken: [string, unknown[]][] = [
+                ['fl', [0, 1, 2, 3, 4, 5, 6]],
+                ['fcs', [0, 1]],
+                ['fc', ['', 'Magikarp', 'Feebas']],
+            ];
+            for (const [key, values] of taken) {
+                for (const value of values) {
+                    expect(isWorldPresenceValue(key, value), `${key}=${String(value)}`).toBe(true);
+                    expect(read(key, value), `${key}=${String(value)}`).toBe(value);
+                }
+            }
+            const refused: [string, unknown[]][] = [
+                ['fl', [-1, 7, 1.5, Number.NaN, '1', null]],
+                ['fcs', [-1, 2, 0.5, '1', null]],
+                ['fc', [7, null, 'x'.repeat(65)]],
+            ];
+            for (const [key, values] of refused) {
+                for (const value of values) {
+                    expect(isWorldPresenceValue(key, value), `${key}=${String(value)}`).toBe(false);
+                    expect(parsePresence({ ...town, [key]: value }), `${key}=${String(value)}`).toBeNull();
+                }
+            }
+        });
+
         it('accepts every dungeon id as an away marker', () => {
             expect(DUNGEON_REGISTRY.length).toBeGreaterThan(0);
             for (const dungeon of DUNGEON_REGISTRY) expect(dungeon.id).toMatch(WORLD_AWAY_RE);

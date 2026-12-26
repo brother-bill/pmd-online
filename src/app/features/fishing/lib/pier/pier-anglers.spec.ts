@@ -1,5 +1,8 @@
 import { FISHING_3D } from '../../config/fishing-3d.config';
 import { FISHING_POOLS } from '../../config/fishing-pools.generated';
+import { FISH_TIERS } from '../../../../shared/config/fishing/fishing.config';
+import { parsePresence } from '../../../multiplayer/lib/parse';
+import { lakePhaseKey, lakePhaseOf } from './lake-phase';
 import { EMPTY_WATCH, isLakeOpen, isRareCatch, nextPutAway, pierCatch, watchPier, type PierPeer, type PierWatch } from './pier-anglers';
 
 /** Who is fishing beside you and what they hold up (doc 108 §3-§5), step by step on a clock the test holds. */
@@ -69,6 +72,22 @@ describe('who is an angler', () => {
         h.see(0, peer('w-eve', 1));
         const w = h.see(10, peer('w-bob', 1, { wid: 'w-eve' }));
         expect(w.anglers.map(a => a.arrival)).toEqual([1]);
+    });
+});
+
+describe('the lake keys on the wire', () => {
+    it('brings every Pokémon the pond holds through the receive gate as itself', () => {
+        const record = { name: 'Team', species: 'Pikachu', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+        for (const { species } of FISH_TIERS.flatMap(tier => FISHING_POOLS[tier])) {
+            const read = parsePresence({ ...record, fl: 5, fc: species, fcs: 1 });
+            expect(pierCatch(read?.fc, read?.fcs), species).toMatchObject({ species, shiny: true });
+        }
+    });
+
+    it('names each phase by the number the sender sends', () => {
+        const phases = ['rest', 'line-out', 'bite', 'reeling', 'landed', 'missed'] as const;
+        expect(phases.map(lakePhaseKey)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(phases.map(phase => lakePhaseOf(lakePhaseKey(phase)))).toEqual(phases);
     });
 });
 

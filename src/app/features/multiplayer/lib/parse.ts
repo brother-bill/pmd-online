@@ -3191,6 +3191,16 @@ const PRESENCE_OPTIONAL: {
     mn: v => int(v, 0, 0xffff),
     ml: moveWaitNote,
     fs: v => int(v, 0, 2),
+    // The lake (`PeerPresence.fl`, doc 108 §5). The held species is one the
+    // dex knows, in its spelling; an unknown one reads as nothing held rather
+    // than costing the heartbeat, as `il` does. Whether the pond holds it is
+    // the pier's own check (`pierCatch`).
+    fl: v => int(v, 0, 6),
+    fc: v => {
+        const raw = text(v);
+        return raw === null ? null : (getPMDSpecies(raw)?.name ?? '');
+    },
+    fcs: bit,
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).
     cs: v => text(v, MAX_PRESENCE_TEXT),

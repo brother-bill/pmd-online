@@ -1154,6 +1154,7 @@ export class LakesideViewComponent {
                 this.interrupt();
                 return;
             }
+            this.fishing.lakeOpened();
             this.scene.setSkyLanterns(this.skyLanterns());
             this.phaser.park(this.scenes.getCurrentScene()?.game);
             this.fit(canvas);
@@ -1178,6 +1179,7 @@ export class LakesideViewComponent {
         this.bindReel();
 
         destroyRef.onDestroy(() => {
+            this.fishing.lakeClosed();
             // A cast never outlives the view drawing it.
             if (this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
@@ -1662,6 +1664,7 @@ export class LakesideViewComponent {
     }
 
     private interrupt(): void {
+        this.fishing.lakeClosed();
         if (this.fishing.active()) void this.fishing.leave();
         this.autoRun.stop();
         this.scene?.dispose();

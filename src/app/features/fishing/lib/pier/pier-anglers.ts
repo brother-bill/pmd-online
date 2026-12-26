@@ -2,6 +2,7 @@ import { FISH_TIERS, type FishTier } from '../../../../shared/config/fishing/fis
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { FISHING_3D } from '../../config/fishing-3d.config';
 import { FISHING_POOLS } from '../../config/fishing-pools.generated';
+import { type AnglerPhase, lakePhaseOf } from './lake-phase';
 import type { PierPlace, PierStander } from './pier-places';
 
 /**
@@ -12,20 +13,8 @@ import type { PierPlace, PierStander } from './pier-places';
 
 const P = FISHING_3D.pier;
 
-/** The lake's presence keys (doc 108 §5), all absent from an older game's record. */
-export type PierPeer = PeerPresence & {
-    /** 0 not at the lake, then `PHASES` from 1. */
-    readonly fl?: number;
-    /** The species held up, '' for an item or nothing. A claim: checked against the pond's pools. */
-    readonly fc?: string;
-    /** 1 when that one is shiny. A claim too. */
-    readonly fcs?: number;
-};
-
-export type AnglerPhase = 'rest' | 'line-out' | 'bite' | 'reeling' | 'landed' | 'missed';
-
-/** `fl` 1 to 6. */
-const PHASES: readonly AnglerPhase[] = ['rest', 'line-out', 'bite', 'reeling', 'landed', 'missed'];
+/** Anybody in the Landing's room; `fl`, `fc` and `fcs` say what they do at the lake (doc 108 §5). */
+export type PierPeer = PeerPresence;
 
 /** Is this player's lake open? The Landing's sign counts by it too. */
 export function isLakeOpen(peer: PierPeer): boolean {
@@ -199,5 +188,5 @@ function idsOf(peer: PierPeer, party: boolean): string[] {
 }
 
 function phaseOf(peer: PierPeer): AnglerPhase {
-    return PHASES[(peer.fl ?? 0) - 1] ?? 'rest';
+    return lakePhaseOf(peer.fl ?? 0);
 }
