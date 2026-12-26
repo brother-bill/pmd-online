@@ -31,8 +31,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     imports: [ItemIconComponent, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
-            <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <div pmdDialogHeader>
+                <p class="cafe-name">{{ cafeName() }}</p>
+                <h2 class="title">{{ title() }}</h2>
+            </div>
             <div class="body">
                 <ol class="days" [attr.aria-label]="t('story.restaurant.summary.daysLabel')">
                     @for (tile of d.days; track tile.day) {

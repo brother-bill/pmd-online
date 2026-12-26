@@ -13,6 +13,7 @@ import {
     type PlayerProfileStats,
     type WorldPlayerRelation,
     type WorldPlayerWalker,
+    type GuildMark,
 } from '@singularity/pmd-contracts';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
@@ -36,6 +37,9 @@ import {
     type WorldPeerProfile,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
+import { GUILD_ROLL_DIALOG } from '../../../../core/dialogs/guild-roll.dialog';
+import { GuildMarkService } from '../../services/guild-roll/guild-mark.service';
+import type { GuildOutcome } from '../../services/guild-roll/guild-roll.model';
 import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
 import { GuildmateHomeService } from '../../services/player-card/guildmate-home.service';
 import { OwnLookService } from '../../services/player-card/own-look.service';
@@ -110,6 +114,8 @@ interface Setup {
     mine?: { badges?: string[]; helper?: boolean };
     /** My player Guild, as the Guild Roll reads it (`GET /pmd/guilds/mine`); none by default. */
     guild?: GuildSummary;
+    /** Whether others see my Guild, as the server has it; it does not say by default. */
+    markShown?: boolean;
     /** My friends list, and who on it a direct message would reach. */
     friends?: readonly Friend[];
     online?: readonly number[];
@@ -195,6 +201,14 @@ async function setup(options: Setup = {}) {
         guildStanding.set(data);
         return { ok: true, data };
     });
+    const markShown = signal<boolean | null>(options.markShown ?? null);
+    const markOutcomes: GuildOutcome[] = [];
+    const showMark = vi.fn(async (shown: boolean): Promise<GuildOutcome> => {
+        const outcome = markOutcomes.shift() ?? 'ok';
+        if (outcome === 'ok') markShown.set(shown);
+        return outcome;
+    });
+    const openKeyed = vi.fn();
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
@@ -216,7 +230,7 @@ async function setup(options: Setup = {}) {
                     getCurrentLang: () => 'en',
                 },
             },
-            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput, confirm, open: openDialog } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen, claimInput, confirm, open: openDialog, openDialog: openKeyed } },
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
             { provide: OwnLookService, useValue: { owned: ownedRead, wear, settled } },
@@ -229,6 +243,10 @@ async function setup(options: Setup = {}) {
                     signedIn: () => true,
                     loadMine: loadMyGuild,
                 },
+            },
+            {
+                provide: GuildMarkService,
+                useValue: { shown: markShown, show: showMark, isMine: (id: number) => guildStanding()?.membership?.guild.id === id },
             },
             { provide: PlayerReportService, useValue: { report, isReported: (peer: string) => reportedPeers().has(peer) } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
@@ -299,6 +317,7 @@ async function setup(options: Setup = {}) {
     /** The badges strip's badge ids, in order. */
     const badgeIds = () => [...(popover()?.querySelectorAll('app-player-badges .player-badge') ?? [])].map(b => b.getAttribute('data-badge'));
     return {
+        showMark, markOutcomes, openKeyed,
         badgeIds, loadOnce, loadMyGuild,
         fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
@@ -528,14 +547,65 @@ describe('PlayerCardComponent', () => {
             expect(h.popover()!.querySelector('.guild')).toBeNull();
         });
 
-        it("names no Guild on a peer's card: the server card carries none, and presence is never trusted for one", async () => {
+        it("names no Guild on a peer's card while the server's card says none", async () => {
             const h = await setup({ guild: LAMPS, profile: profile() });
             await h.open(target());
             expect(h.popover()!.querySelector('.guild')).toBeNull();
             expect(h.loadMyGuild).not.toHaveBeenCalled();
-            expect(playerCardGuild(target(), LAMPS)).toBeNull();
-            expect(playerCardGuild(own(), LAMPS)).toBe(LAMPS);
-            expect(playerCardGuild(own(), null)).toBeNull();
+            expect(playerCardGuild(target(), LAMPS, null)).toBeNull();
+            expect(playerCardGuild(own(), LAMPS, null)).toBe(LAMPS);
+            expect(playerCardGuild(own(), null, LAMPS)).toBeNull();
+        });
+
+        const wearing = (guild: GuildMark) => profile({ card: { ...profile().card, guild } });
+        const TIDE: GuildMark = { id: 9, name: 'Tidepool Rescue', tag: 'TIDE', emblem: { shape: 'circle', symbol: 'drop', primary: 'sky', secondary: 'ivory' } };
+        const markSwitch = (h: Awaited<ReturnType<typeof setup>>) => h.popover()!.querySelector<HTMLInputElement>('.mark-switch input');
+
+        it("names the Guild a peer's card says they wear, and opens that Guild's own card in its place", async () => {
+            const h = await setup({ guild: LAMPS, profile: wearing(TIDE) });
+            await h.loadMyGuild();
+            await h.open(target());
+            const line = h.popover()!.querySelector<HTMLButtonElement>('button.guild')!;
+            expect(line.textContent!.trim()).toBe('story.player-card.guild story.guild_roll.guild-label Tidepool Rescue TIDE');
+            expect(line.getAttribute('aria-haspopup')).toBe('dialog');
+            expect(h.popover()!.querySelector('.guildmate')).toBeNull();
+            expect(markSwitch(h)).toBeNull();
+            line.click();
+            await h.settle();
+            expect(h.popover()).toBeNull();
+            expect(h.openKeyed).toHaveBeenCalledWith(GUILD_ROLL_DIALOG, { data: { guildId: 9 } });
+        });
+
+        it('says so in words when it is my Guild too', async () => {
+            const h = await setup({ guild: LAMPS, profile: wearing(LAMPS) });
+            await h.loadMyGuild();
+            await h.open(target());
+            expect(h.popover()!.querySelector('.guildmate')!.textContent).toBe('story.player-card.guildmate');
+        });
+
+        it('offers no switch on my card while the server does not say whether my Guild shows', async () => {
+            const h = await setup({ guild: LAMPS });
+            await h.open(own());
+            expect(h.popover()!.querySelector('.guild')).not.toBeNull();
+            expect(markSwitch(h)).toBeNull();
+        });
+
+        it('hides my Guild from others with the switch, and a save that fails puts it back and says why', async () => {
+            const h = await setup({ guild: LAMPS, markShown: true });
+            await h.open(own());
+            expect(markSwitch(h)!.checked).toBe(true);
+            expect(document.activeElement).not.toBe(markSwitch(h));
+            markSwitch(h)!.click();
+            await h.settle();
+            expect(h.showMark).toHaveBeenLastCalledWith(false);
+            expect(markSwitch(h)!.checked).toBe(false);
+            expect(h.notice()).toBe('');
+
+            h.markOutcomes.push('offline');
+            markSwitch(h)!.click();
+            await h.settle();
+            expect(markSwitch(h)!.checked).toBe(false);
+            expect(h.notice()).toBe('story.guild_roll.outcome.offline');
         });
     });
 

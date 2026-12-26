@@ -655,6 +655,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['a foe (--dhud-log-foe)', 'dhud-log-foe'],
         ['a hurt or danger line (--dhud-log-danger)', 'dhud-log-danger'],
         ['a status line (--pmd-warn)', 'pmd-warn'],
+        ['the Guild channel (--pmd-guild)', 'pmd-guild'],
     ];
     it.each(LOG_COLOURS)('%s holds 4.5:1 on the log scrim and the panel, both ends', (_name, token) => {
         expect(contrast(solid(token), LOG)).toBeGreaterThanOrEqual(4.5);

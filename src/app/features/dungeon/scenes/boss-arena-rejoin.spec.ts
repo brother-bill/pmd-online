@@ -25,9 +25,13 @@ import { HubWorldScene } from '../../town/scenes/hub-world/hub-world.scene';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { PIT_BOSS_INTERVAL } from '../../../shared/config/pit-config';
+import { PIT_BOSS_INTERVAL, PIT_ID, pitBossLevel, pitSegmentDef } from '../../../shared/config/pit-config';
 import { RAID_FLOORS } from '../../../shared/config/raid-config';
+import { bossWasTaken, withBossTaken, type BossMet, type PmdBossesTakenRecord } from '../../../shared/lib/boss-taken/boss-taken';
+import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import { resetGameplayRng } from '../../../shared/lib/util/rng';
+import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 
 /**
  * A reload in a party's boss fight (player report 2026-12-24, a party of five
@@ -41,6 +45,10 @@ import { resetGameplayRng } from '../../../shared/lib/util/rng';
  * opened the stairs vote for a number the arena shares, so the arena's members
  * followed it, onto a generated floor whose run still said "boss floor": the
  * boss spawned in the maze, and its stairs led to another such floor.
+ *
+ * A Pit run parked on a trial's floor takes the same way back in, alone or for
+ * its party: the resume built an ordinary floor of that number, and the trial
+ * and its shiny were gone.
  *
  * The town's own `followPartyRun`, the answer through `parseRunStart` as JSON,
  * the real run service, the scene's own `onCreate`, stairs and floor builds,
@@ -230,13 +238,194 @@ describe('a member who reloads in the boss arena comes back to the arena', () =>
         }
     });
 
-    it('a Pit resumed on the trial\'s number stands on an ordinary floor, and so does who joins it', async () => {
+    it('a Pit party on an ordinary floor of the trial\'s number (it paid, or an older build resumed it) is joined there', async () => {
         const host = newRun();
         host.startPitRun(SEED);
         host.pitAdvanceTo(PIT_BOSS_INTERVAL);
         const { scene, built } = sceneOf(await rejoin(host.describeForParty(PIT_BOSS_INTERVAL)!));
         await call(scene, 'onCreate');
         expect(built[0]).toMatchObject({ floor: PIT_BOSS_INTERVAL, arena: false });
+    });
+});
+
+// ─── A Pit run parked on a trial's floor (owner 2026-12-24: every 100th floor's shiny is guaranteed) ───
+
+describe.each([PIT_BOSS_INTERVAL, PIT_BOSS_INTERVAL * 2])('a Pit run parked on trial floor %i', FLOOR => {
+    // Not about registering: `recruit-yes-reload.spec.ts` is
+    useRecruitReceipts(false);
+    const COATS = 4242;
+    const met: BossMet = { dungeonId: PIT_ID, runSeed: SEED, coatSalt: COATS, floor: FLOOR };
+    const pitRow = (over: Partial<PmdRunState> = {}) =>
+        row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: FLOOR, mode: 'pit', coatSalt: COATS, lootedTiles: [], trapUses: {}, ...over });
+
+    /** One player's save: the parked rows, the marks and the roster, across reloads. */
+    function save(over: Partial<PmdRunState> = {}, taken?: PmdBossesTakenRecord) {
+        const db = new FakeDatabaseService();
+        const roster: { species: string; shiny?: boolean }[] = [];
+        let marks = taken;
+        const parked = db.saveRunState(pitRow(over));
+        const saveService = {
+            wasBossTaken: async (boss: BossMet) => bossWasTaken(marks, boss),
+            noteBossTaken: async (boss: BossMet, on: boolean) => { marks = withBossTaken(marks, boss, on); },
+            canAddToRoster: async () => true,
+            addToRoster: async (species: string, _level: number, o: { shiny?: boolean }) => void roster.push({ species, shiny: o.shiny }),
+        };
+        const hubOf = (run: DungeonRunService, session: object) => Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            run, session, db, save: saveService,
+            pitPartyReady: async () => true,
+            settleFloorBoosts: async () => undefined,
+            runDisplayName: () => 'the Pit',
+            closeGateUi: () => undefined,
+            changeScene: async () => undefined,
+        });
+        const town = (name: string, hub: object, ...args: unknown[]) =>
+            (HubWorldScene.prototype as unknown as Record<string, Call>)[name].call(hub, ...args);
+        return {
+            roster, saveService,
+            row: async () => (await parked, (await db.getRunState(PIT_ID)) as PmdRunState),
+            /** The board's Resume, alone or for a party; `start` is what the party hears. */
+            async resume(party = false) {
+                await parked;
+                const run = newRun();
+                const sent: RunStartPayload[] = [];
+                const session = {
+                    isActive: () => party,
+                    broadcastRunStart: (dungeonId: string, runSeed: number, extras: object) => void sent.push(wire({ dungeonId, runSeed, ...extras })),
+                };
+                await town('launchFrozenPit', hubOf(run, session), await db.getRunState(PIT_ID));
+                return { run, start: sent[0] };
+            },
+            async follow(start: RunStartPayload, inProgress = false) {
+                await parked;
+                const run = newRun();
+                expect(await town('followPartyRun', hubOf(run, { isActive: () => true }), start, inProgress)).toBeNull();
+                return run;
+            },
+            /** The real win of this floor's fight, up to the next floor. */
+            async win(run: DungeonRunService) {
+                const advanceFloor = vi.fn(async () => undefined);
+                const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
+                    run, db, saveService, auth: { isSignedIn: () => true },
+                    crashReports: { reportRejection: () => () => undefined },
+                    session: { isActive: () => false, peers: () => [] },
+                    dungeonTurnStore: { addMessage: vi.fn(), floorNumber: () => FLOOR, resumeDungeon: vi.fn() },
+                });
+                Object.defineProperty(scene, 'advanceFloor', { value: advanceFloor });
+                expect(await (scene as unknown as Fields).bossFloor.handlePitBossVictory()).toBe('continue');
+                expect(advanceFloor).toHaveBeenCalledOnce();
+            },
+        };
+    }
+
+    /** The visit's first floor, built by the scene. */
+    async function stand(run: DungeonRunService, alone = false) {
+        const h = sceneOf(run, alone ? { session: orInert({ isActive: () => false, selfId: 'me', peers: () => [], peersOnFloor: () => [] }) } : {});
+        await call(h.scene, 'onCreate');
+        expect(h.built).toHaveLength(1);
+        return h.built[0];
+    }
+    const onOrdinary = (built: Built) => {
+        expect(built).toMatchObject({ floor: FLOOR, arena: false });
+        expect(built.stairs).toBeGreaterThan(0);
+    };
+
+    beforeEach(() => {
+        vi.spyOn(CutsceneDirector.prototype, 'flashWhite').mockResolvedValue(undefined);
+    });
+
+    it.each<[string, Partial<PmdRunState>]>([
+        ['before the fight', {}],
+        ['during it', { party: [{ rosterId: 'r1', hp: 3, maxHp: 90, pp: [1] }], turnsOnFloor: 40 }],
+        ['by a build that put it on an ordinary floor', { lootedTiles: ['2,2'], shopHostile: true }],
+        ['after an earlier trial paid', { bossTakenFloor: FLOOR - PIT_BOSS_INTERVAL }],
+    ])('%s: comes back to the arena and its boss', async (_when, over) => {
+        const { run } = await save(over).resume();
+        expect(await stand(run, true)).toEqual(arenaAt(FLOOR));
+        expect(run.dungeon()).toBe(pitSegmentDef(FLOOR));
+        expect(run.bossLevel()).toBe(pitBossLevel(FLOOR));
+        expect(run.onBossFloor()).toBe(true);
+    });
+
+    it('pays once: won after the reload, and a reload before the next floor is saved finds an ordinary floor', async () => {
+        const s = save();
+        const first = await s.resume();
+        expect(await stand(first.run, true)).toEqual(arenaAt(FLOOR));
+        await s.win(first.run);
+        expect(s.roster).toEqual([{ species: pitSegmentDef(FLOOR).boss.species, shiny: true }]);
+        expect((await s.row()).bossTakenFloor).toBe(FLOOR);
+
+        const again = await s.resume();
+        onOrdinary(await stand(again.run, true));
+        // Whatever would still win a fight there pays nothing
+        await s.win(again.run);
+        expect(s.roster).toHaveLength(1);
+    });
+
+    it('is not fought again when only the save says it paid, and is when the save cannot be read', async () => {
+        const paid = save({}, withBossTaken(undefined, met, true));
+        onOrdinary(await stand((await paid.resume()).run, true));
+
+        const unread = save();
+        vi.spyOn(unread.saveService, 'wasBossTaken').mockRejectedValue(new Error('the save is closed'));
+        const reported = vi.fn();
+        const run = newRun();
+        run.startPitRun(SEED);
+        run.pitAdvanceTo(FLOOR);
+        run.setCoatSalt(COATS);
+        await (HubWorldScene.prototype as unknown as Record<string, Call>)['settleTrialPaid'].call(
+            { run, save: unread.saveService, crashReports: { reportRejection: () => reported } }, FLOOR);
+        expect(reported).toHaveBeenCalledOnce();
+        expect(run.owesTrial(FLOOR)).toBe(true);
+    });
+
+    it('Try again on a build that failed comes back the same way', async () => {
+        for (const over of [{}, { bossTakenFloor: FLOOR }]) {
+            const run = newRun();
+            run.startPitRun(SEED);
+            run.pitAdvanceTo(FLOOR);
+            run.resumeSaved(pitRow(over));
+            const built = await stand(run, true);
+            if ('bossTakenFloor' in over) onOrdinary(built);
+            else expect(built).toEqual(arenaAt(FLOOR));
+        }
+    });
+
+    it('the floors around it are ordinary ones, as they were', async () => {
+        for (const floorNumber of [FLOOR - 1, FLOOR + 1]) {
+            const { run, start } = await save({ floorNumber }).resume(true);
+            expect(start).not.toHaveProperty('arena');
+            expect(await stand(run)).toMatchObject({ floor: floorNumber, arena: false });
+        }
+    });
+
+    it('in a party: everybody the resume brings stands in the arena, and so does who joins late', async () => {
+        const host = await save().resume(true);
+        expect(host.start).toMatchObject({ floor: FLOOR, arena: true });
+        expect(await stand(host.run)).toEqual(arenaAt(FLOOR));
+        // With no copy of the run, its own, one from the floor before, and one whose trial paid
+        const guests = [save({ runSeed: SEED + 1, dungeonId: DEF.id, id: DEF.id }), save(), save({ floorNumber: FLOOR - 1 }), save({ bossTakenFloor: FLOOR })];
+        const runs: DungeonRunService[] = [];
+        for (const guest of guests) {
+            const run = await guest.follow(host.start);
+            expect(await stand(run)).toEqual(arenaAt(FLOOR));
+            runs.push(run);
+        }
+        // Told by the host, or by a guest
+        for (const teller of [host.run, runs[0]]) {
+            const late = await save().follow(wire(teller.describeForParty(FLOOR)!), true);
+            expect(await stand(late)).toEqual(arenaAt(FLOOR));
+        }
+        // Each is paid by their own record
+        for (const [i, guest] of guests.entries()) await guest.win(runs[i]);
+        expect(guests.map(guest => guest.roster.length)).toEqual([1, 1, 1, 0]);
+    });
+
+    it('in a party whose starter\'s trial paid, or whose starter\'s build does not say: everybody on the ordinary floor', async () => {
+        const paid = await save({ bossTakenFloor: FLOOR }).resume(true);
+        expect(paid.start).not.toHaveProperty('arena');
+        onOrdinary(await stand(paid.run));
+        const { arena: _arena, ...older } = (await save().resume(true)).start;
+        for (const start of [paid.start, older]) onOrdinary(await stand(await save().follow(start)));
     });
 });
 
@@ -280,48 +469,66 @@ describe('what a member who joined in the arena parks', () => {
     });
 });
 
-describe('the floor entry of a member who joined in the arena', () => {
-    /** The real `initTurnSystem`, whole, with the boss floor's own scenes as doubles. */
-    async function enter(joined: boolean) {
-        vi.spyOn(TurnEngine.prototype, 'run').mockResolvedValue(undefined);
-        const said: string[] = [];
-        const { scene, fields } = sceneOf(await rejoin(inArena().describeForParty(ARENA)!), {
-            initTurnSystem: (DungeonScene.prototype as unknown as Record<string, Call>)['initTurnSystem'],
-            carryBagIn: async () => undefined, guardSavedRun: async () => null, runDungeonName: () => 'Mt. Thunder',
-            loadActiveMissions: async () => void said.push('missions'),
-            spawnStoryGuest: async () => undefined, spawnPartyAllies: async () => undefined, openAcquisitionRun: () => undefined,
-            quicksaveRun: async () => true, revealFloor: async () => true, applySavedVitals: () => undefined,
-            wakeDownedOnNewFloor: () => undefined, registerTutorialSkip: () => undefined, matchLeaderCoat: () => undefined,
-            resolveLeaderMega: () => undefined, resolveLeaderForme: () => undefined, applyHeldBonuses: () => undefined,
-            maybeArmGraypatch: async () => undefined, bossIntroDone: false, carryOver: undefined, bossCarry: null, enemyCarry: null,
-            allyCarry: new Map(), storyGuestHealed: new Set(), megaHintsShown: new Set(), enemies: [],
-            currentPokemonId: '0025', carriedEgg: { itemBindings: async () => [] },
-            leaderEntry: { id: 'r1', species: 'Pikachu', dexNo: 25, level: 30, xp: 0, moves: ['Tackle'], heldItem: null },
-        });
-        fields.dungeonState = new DungeonStateManager();
-        await call(scene, 'buildDungeon', DEF.tileset, ARENA, true);
-        Object.assign(scene, { player: inert });
-        const floor = Object.assign(fields.bossFloor, {
-            joinFight: vi.fn(async () => { said.push('join'); return joined; }),
-            runBossIntroCinematic: vi.fn(async () => void said.push('intro')),
-            hidingFloorDue: async () => false, askStoryBeat: () => undefined, prewarmBossIntro: () => undefined,
-        });
-        await call(scene, 'initTurnSystem', 1, 1, true);
-        return { said, floor, introDone: (scene as { bossIntroDone?: boolean }).bossIntroDone, ran: vi.mocked(TurnEngine.prototype.run) };
-    }
+/** The real `initTurnSystem`, whole, with the boss floor's own scenes as doubles. `joined` null: the real `joinFight`, alone. */
+async function enterArena(joined: boolean | null, run?: DungeonRunService) {
+    vi.spyOn(TurnEngine.prototype, 'run').mockResolvedValue(undefined);
+    const said: string[] = [];
+    const visit = run ?? await rejoin(inArena().describeForParty(ARENA)!);
+    const turnShopHostile = vi.fn(async () => undefined);
+    const { scene, fields } = sceneOf(visit, {
+        ...(joined === null ? { session: orInert({ isActive: () => false, selfId: 'me', peers: () => [] }) } : {}),
+        turnShopHostile,
+        initTurnSystem: (DungeonScene.prototype as unknown as Record<string, Call>)['initTurnSystem'],
+        carryBagIn: async () => undefined, guardSavedRun: async () => null, runDungeonName: () => 'Mt. Thunder',
+        loadActiveMissions: async () => void said.push('missions'),
+        spawnStoryGuest: async () => undefined, spawnPartyAllies: async () => undefined, openAcquisitionRun: () => undefined,
+        quicksaveRun: async () => true, revealFloor: async () => true, applySavedVitals: () => undefined,
+        wakeDownedOnNewFloor: () => undefined, registerTutorialSkip: () => undefined, matchLeaderCoat: () => undefined,
+        resolveLeaderMega: () => undefined, resolveLeaderForme: () => undefined, applyHeldBonuses: () => undefined,
+        maybeArmGraypatch: async () => undefined, bossIntroDone: false, carryOver: undefined, bossCarry: null, enemyCarry: null,
+        allyCarry: new Map(), storyGuestHealed: new Set(), megaHintsShown: new Set(), enemies: [],
+        currentPokemonId: '0025', carriedEgg: { itemBindings: async () => [] },
+        leaderEntry: { id: 'r1', species: 'Pikachu', dexNo: 25, level: 30, xp: 0, moves: ['Tackle'], heldItem: null },
+    });
+    fields.dungeonState = new DungeonStateManager();
+    await call(scene, 'buildDungeon', DEF.tileset, visit.peekResumeFloor(), true);
+    Object.assign(scene, { player: inert });
+    const floor = Object.assign(fields.bossFloor, {
+        ...(joined === null ? {} : { joinFight: vi.fn(async () => { said.push('join'); return joined; }) }),
+        runBossIntroCinematic: vi.fn(async () => void said.push('intro')),
+        hidingFloorDue: async () => false, askStoryBeat: () => undefined, prewarmBossIntro: () => undefined,
+    });
+    await call(scene, 'initTurnSystem', 1, 1, true);
+    return { said, floor, turnShopHostile, introDone: (scene as { bossIntroDone?: boolean }).bossIntroDone, ran: vi.mocked(TurnEngine.prototype.run) };
+}
 
+describe('the floor entry of a member who joined in the arena', () => {
     it('goes into a fight that is on without the intro, its jobs read first, and its turns start', async () => {
-        const { said, introDone, ran } = await enter(true);
+        const { said, introDone, ran } = await enterArena(true);
         expect(said).toEqual(['missions', 'join']);
         expect(introDone).toBe(true);
         expect(ran).toHaveBeenCalledOnce();
     });
 
     it('plays the intro when the party is not at the fight yet', async () => {
-        const { said, introDone, ran } = await enter(false);
+        const { said, introDone, ran } = await enterArena(false);
         expect(said).toEqual(['missions', 'join', 'intro']);
         expect(introDone).toBe(true);
         expect(ran).toHaveBeenCalledOnce();
+    });
+});
+
+describe('the floor entry of a Pit run that comes back to its trial alone', () => {
+    it('plays the boss\'s intro, which stands it up, and starts the turns; a shop robbed on that number is not there', async () => {
+        const run = newRun();
+        run.startPitRun(SEED);
+        run.pitAdvanceTo(PIT_BOSS_INTERVAL);
+        run.resumeSaved(row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: PIT_BOSS_INTERVAL, shopHostile: true }));
+        const { said, introDone, ran, turnShopHostile } = await enterArena(null, run);
+        expect(said).toEqual(['intro']);
+        expect(introDone).toBe(true);
+        expect(ran).toHaveBeenCalledOnce();
+        expect(turnShopHostile).not.toHaveBeenCalled();
     });
 });
 

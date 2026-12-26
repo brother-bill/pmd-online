@@ -48,6 +48,7 @@ import { provideSceneLedgerStage } from './features/town/services/story-stage/sc
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideWaresShop } from './features/town/ui/dialog/wares-shop-dialog/provide-wares-shop';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
+import { provideStadiumGuildMarks } from './features/town/services/guild-roll/stadium-guild-marks';
 import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
@@ -62,6 +63,7 @@ import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/sc
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
+import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -189,6 +191,8 @@ export const appConfig: ApplicationConfig = {
         provideSceneLedgerStage(),
         // The board notices staged on the square (doc 70 §10.1, #6490).
         provideSquareBoardScenes(),
+        // The Guild by a dancer's name in the Stadium, which the town knows.
+        provideStadiumGuildMarks(),
         // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
@@ -220,6 +224,8 @@ export const appConfig: ApplicationConfig = {
         providePartyRoster(),
         // The dungeon Menu's Chat row opens the live chat (`FLOOR_CHAT`).
         provideFloorChat(),
+        // The Guild channel names guildmates from the Guild Roll's roster (`GUILD_ROSTER`).
+        provideGuildRoster(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).
