@@ -7684,6 +7684,21 @@
                     "release": "Let it go",
                     "kept": "Kept. It rests in the team storage.",
                     "released": "Let go. It swam back into the pond."
+                },
+                "pier": {
+                    "button": "Fishing now: {{n}}",
+                    "title": "Fishing now",
+                    "empty": "Nobody else is fishing right now.",
+                    "more": "{{n}} more are fishing along the shore.",
+                    "moreOne": "1 more is fishing along the shore.",
+                    "doing": {
+                        "rest": "Ready to cast",
+                        "lineOut": "Waiting for a bite",
+                        "bite": "Something is biting!",
+                        "reeling": "Reeling one in",
+                        "landed": "Caught a {{species}}",
+                        "missed": "It got away"
+                    }
                 }
             }
         },
