@@ -8212,7 +8212,8 @@
                 "member": "¿De los movimientos de quién hablamos?",
                 "page": "¿Qué puedo hacer por {{name}}?",
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
-                "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
+                "egg": "Movimientos huevo de {{base}}. Nunca los aprende por sí solo.",
+                "egg-hatched": "{{name}} nació de un Huevo, así que cada uno cuesta {{cost}} Poké en vez de {{full}}.",
                 "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
                 "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace.",
                 "tm": "Cualquier movimiento MT que pueda aprender, sin disco. Acepto materiales fabricados, no Poké.",
@@ -8223,6 +8224,7 @@
                 "egg": "Movimientos huevo",
                 "relearn-row": "Recordar un movimiento: {{cost}} Poké",
                 "egg-row": "Movimiento huevo: {{cost}} Poké",
+                "egg-row-hatched": "Movimiento huevo: {{cost}} Poké en vez de {{full}} (nació de un Huevo)",
                 "egg-locked": "Movimientos huevo: solo equipos de rango Plata",
                 "tm-row": "Movimientos MT: se pagan con materiales fabricados"
             },
