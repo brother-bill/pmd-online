@@ -463,6 +463,7 @@ import { shinyRosterId, type BossMet, type RunMet, type ShinyMet } from '../../.
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { bazaarRowsSold, sharedFloorTaken, takenInRoom, withBazaarRowsSold, withTakenInRoom } from '../../../shared/lib/floor-taken/floor-taken';
 import type { FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
+import { withPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
 import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall, bazaarWares } from '../config/secret-bazaar.config';
@@ -11719,6 +11720,7 @@ export class DungeonScene extends BaseScene {
             partyRun: !this.mayFieldLocalAllies(),
             bag,
             numberKey: this.run.numberKey?.() ?? null,
+            pitOrder: this.run.pitOrder?.(),
             requestKey: newIdempotencyKey(),
         });
         if ('skip' in planned) return;
@@ -15055,8 +15057,13 @@ export class DungeonScene extends BaseScene {
      * run's first floor none, so every member comes back as a fresh copy.
      * A snapshot of no bodies there would have saved an empty party, and the
      * next resume would have rebuilt everyone at level 5 again.
+     *
+     * The leader's row names the order the run's dungeons come in (doc 106
+     * §5.3). A run's first floor has no row to name it on, and no floor of it
+     * stands yet either (`parkedPitOrder`).
      */
     private pitPartyToSave(entrySave: boolean): { pitParty?: PmdPitPartyMember[] } {
+        const order = this.run.pitOrder?.() ?? {};
         if (!entrySave) {
             const pitParty = this.snapshotPitParty();
             // What the run has bought of the relearner, on the leader's row
@@ -15065,9 +15072,9 @@ export class DungeonScene extends BaseScene {
             // …and its last refill from storage, beside the bag it went into
             const restockFloor = this.run.restockedFloor?.() ?? 0;
             if (pitParty[0] && restockFloor > 0) pitParty[0].restockFloor = restockFloor;
-            return { pitParty: withLiveHands(withOwnHands(pitParty, this.pitResumeParty)) };
+            return { pitParty: withPitOrder(withLiveHands(withOwnHands(pitParty, this.pitResumeParty)), order) };
         }
-        return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
+        return this.pitResumeParty ? { pitParty: withPitOrder(this.pitResumeParty, order) } : {};
     }
 
     /**

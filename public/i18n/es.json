@@ -1288,6 +1288,9 @@
                     "practice": "Práctica",
                     "practice_offline": "Practicar sin conexión"
                 }
+            },
+            "pit": {
+                "newer": "Esta partida se guardó en una versión más reciente del juego, y esta no conoce sus pisos. Recarga para actualizar. Tu equipo y tu bolsa están a salvo."
             }
         },
         "act1": {

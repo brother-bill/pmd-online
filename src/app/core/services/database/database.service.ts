@@ -507,6 +507,13 @@ export interface PmdPitPartyMember {
      * Absent = none.
      */
     restockFloor?: number;
+    /**
+     * The order this run's dungeons come in (doc 106 §5.3, `pitRunOrderOf`):
+     * the game day it began on and its rule, on the leader's row. Absent =
+     * the main quest's order, which every run parked before them is on.
+     */
+    pitDay?: string;
+    pitRule?: number;
 }
 
 /**

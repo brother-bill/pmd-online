@@ -85,6 +85,15 @@ export interface GridPos {
 }
 
 /**
+ * Which orders of the Pit's dungeons this build lays, and how strong it makes
+ * their floors (doc 106 §5.3), as presence says it (`PeerPresence.pov`). Two
+ * members whose numbers differ would stand on different floors, so it goes up
+ * with every new rule and with every change to `BALANCE.pitOrder.floorStrength`
+ * or `PIT_GUARDIAN_STRENGTH`.
+ */
+export const PIT_ORDER_VERSION = 1;
+
+/**
  * Shared-seed run start (doc 10 §2): the starter broadcasts it, every
  * follower generates the identical dungeon from it. Lives here with the
  * other wire payloads rather than inside `PartySessionService` because the
@@ -218,6 +227,15 @@ export interface RunStartPayload {
      * takes it away again.
      */
     miniBossDown?: true;
+    /**
+     * The Pit only: the order its dungeons come in (doc 106 §5.3), the rule
+     * and the game day the run began on, so nobody looks at their own clock.
+     * Absent means the main quest's order, as from a starter on an older
+     * build. A run that names one is told only to members who lay the same
+     * floors (`PeerPresence.pov`).
+     */
+    pitDay?: string;
+    pitRule?: number;
     /**
      * What every member works the run's shortcuts out from (doc 105 §7).
      * Absent means a starter on an older build, and then the run has no

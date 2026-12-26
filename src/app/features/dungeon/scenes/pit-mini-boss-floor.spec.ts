@@ -8,6 +8,7 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { TurnEngine } from '../lib/turn-system/turn-engine';
 import { EnemySpawner, isReplicatedEnemyId, type EnemyEntity } from '../lib/turn-system';
 import { DungeonGenerator } from '../lib/dungeon-generator/dungeon-generator';
+import type { PitRunOrder } from '@singularity/pmd-contracts';
 import type { PitMiniArena } from '../lib/boss/pit-mini-arena';
 import { pitMiniBossId } from '../lib/pit-mini-boss';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -20,7 +21,6 @@ import type { PitMiniBossHost } from './pit-mini-boss';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
-import { usePitOrder } from '../../../../testing/pit-order-switch';
 import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 
 // Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
@@ -62,9 +62,9 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     });
 
     /** Floor `floor` of a Pit run, built as the scene builds it and stopped once its foes stand. */
-    async function arrive(floor: number, opts: { down?: boolean; seed?: number; whole?: { freshEntry: boolean } } = {}) {
+    async function arrive(floor: number, opts: { down?: boolean; seed?: number; order?: PitRunOrder; whole?: { freshEntry: boolean } } = {}) {
         store.startDungeon();
-        run.startPitRun(opts.seed ?? RUN_SEED);
+        run.startPitRun(opts.seed ?? RUN_SEED, opts.order);
         run.pitAdvanceTo(floor);
         while (store.floorNumber() < floor) store.advanceFloor();
         if (opts.down) run.noteBossTaken(floor);
@@ -242,21 +242,21 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     });
 
     describe('in the order of the day (doc 106 §3)', () => {
-        usePitOrder(true);
+        const order = { pitDay: '2027-01-04', pitRule: 1 };
 
         it('an ordinary floor hands its strength to everything that spawns on it', async () => {
-            const { spawnOptions } = await arrive(9);
+            const { spawnOptions } = await arrive(9, { order });
             expect(spawnOptions?.strength).toEqual(run.foeStrengthOn(9, await run.buildEnemyPool(9)));
             expect(spawnOptions!.strength!.stats).not.toBe(1);
         });
 
         it('and to its mini boss', async () => {
-            const { boss } = await arrive(10);
+            const { boss } = await arrive(10, { order });
             expect(boss!.stats.strength).toEqual(run.foeStrengthOn(10, await run.buildEnemyPool(10)));
         });
     });
 
-    it('gives nobody a strength with the order of the day off', async () => {
+    it("gives nobody a strength in the main quest's order", async () => {
         expect((await arrive(9)).spawnOptions?.strength).toBeUndefined();
         expect((await arrive(10)).boss!.stats).not.toHaveProperty('strength');
     });

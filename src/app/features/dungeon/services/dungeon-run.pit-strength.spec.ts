@@ -7,7 +7,9 @@ import { PIT_SEGMENT_FLOORS, isPitBossFloor } from '../../../shared/config/pit-c
 import { pitFloorStrength } from '../lib/pit-strength';
 import { DungeonRunService } from './dungeon-run.service';
 
-/** Which runs' foes are as strong as their floor (doc 106 §2 and §8, PD-3). */
+const DAY = { pitDay: '2027-01-04', pitRule: 1 };
+
+/** Which runs' foes are as strong as their floor (doc 106 §2 and §8, PD-3 and PD-4). */
 describe("a run's word on how strong its foes are", () => {
     let run: DungeonRunService;
     beforeEach(() => {
@@ -15,7 +17,9 @@ describe("a run's word on how strong its foes are", () => {
         run = TestBed.inject(DungeonRunService);
     });
 
-    describe('with the order of the day off, as shipped', () => {
+    describe.each([false, true])("on a run in the main quest's order, the switch %s", enabled => {
+        usePitOrder(enabled);
+
         it('leaves the foes of every Pit floor as their species make them', async () => {
             run.startPitRun(7);
             const touched: number[] = [];
@@ -27,11 +31,9 @@ describe("a run's word on how strong its foes are", () => {
         });
     });
 
-    describe('with it on', () => {
-        usePitOrder(true);
-
+    describe('on a run in the order of a day, the switch off or on', () => {
         it('brings every Pit floor to its strength, and gives each trial its guardian\'s number', async () => {
-            run.startPitRun(7);
+            run.startPitRun(7, DAY);
             for (let floor = 1; floor <= 300; floor++) {
                 run.pitAdvanceTo(floor);
                 const strength = run.foeStrengthOn(floor, await run.buildEnemyPool(floor))!;
@@ -42,7 +44,7 @@ describe("a run's word on how strong its foes are", () => {
         });
 
         it('reads the floor it is asked about and the pool it is given', () => {
-            run.startPitRun(7);
+            run.startPitRun(7, DAY);
             const pool = [{ id: '0129', name: 'Magikarp' }];
             expect(run.foeStrengthOn(1, pool)!.stats).toBeCloseTo(pitFloorStrength(1).wild / 200);
             expect(run.foeStrengthOn(520, pool)!.stats).toBeCloseTo(pitFloorStrength(520).wild / 200);
@@ -52,12 +54,22 @@ describe("a run's word on how strong its foes are", () => {
             run.startRun(getDungeonById('surrounded-sea')!, 7);
             expect([run.foeStrengthOn(3, await run.buildEnemyPool(3)), run.guardianStrength()]).toEqual([undefined, undefined]);
             // After a Pit run, so anything left standing would show
-            run.startPitRun(7);
+            run.startPitRun(7, DAY);
             run.pitAdvanceTo(50);
             expect(run.guardianStrength()).toBeDefined();
             expect(run.startSeededRun(seededRunFor('2026-12-28')!)).toBeNull();
             run.seededAdvanceTo(50);
             expect([run.foeStrengthOn(50, await run.buildEnemyPool(50)), run.guardianStrength()]).toEqual([undefined, undefined]);
+        });
+
+        it('ends with the run: nothing of it is left on the next one', () => {
+            run.startPitRun(7, DAY);
+            expect(run.describeForParty(3)).toMatchObject(DAY);
+            run.endRun();
+            expect(run.pitOrder()).toEqual({});
+            run.startPitRun(8);
+            expect(run.pitOrder()).toEqual({});
+            for (const field of ['pitDay', 'pitRule']) expect(run.describeForParty(3)).not.toHaveProperty(field);
         });
     });
 });

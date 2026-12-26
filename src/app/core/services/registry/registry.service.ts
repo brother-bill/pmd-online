@@ -280,6 +280,9 @@ export interface RunGrantRequest {
     readonly loadout?: RunLoadout;
     readonly entryKind?: RunEntryKind;
     readonly numberKey?: string;
+    /** A Pit run's order (doc 106 §5.4): the game day it began on and its rule. Absent on the main quest's. */
+    readonly pitDay?: string;
+    readonly pitRule?: number;
     readonly requestKey: string;
 }
 
@@ -1027,6 +1030,8 @@ export class RegistryService {
             ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
             ...((ask.entryKind ?? 'expedition') === 'expedition' ? {} : { entryKind: ask.entryKind }),
             ...(ask.numberKey ? { numberKey: ask.numberKey } : {}),
+            ...(ask.pitDay === undefined ? {} : { pitDay: ask.pitDay }),
+            ...(ask.pitRule === undefined ? {} : { pitRule: ask.pitRule }),
         };
     }
 
