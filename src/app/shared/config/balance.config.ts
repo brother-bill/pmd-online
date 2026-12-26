@@ -1440,20 +1440,43 @@ export const BALANCE = {
      * EoS's full pace every first clear ran four to nine levels past the
      * dungeons that follow by dungeon 20.
      *
-     * This is the main quest's share. The first dungeons pay more
-     * (`openingExpPace`), and the share a run pays is
+     * This is the base share: what the tutorial, raids, seeded runs and
+     * story descents pay, and the main quest's deepest dungeons. Every
+     * dungeon before those pays more (`openingExpPace`, then
+     * `mainQuestExpPace`), so the share a dungeon run pays is
      * `dungeonExpLadderScale` of its dungeon, never this field read bare.
-     * The tutorial, raids, seeded runs and story descents pay this; the
-     * Pit pays its own (`pitExp`).
+     * The Pit pays its own (`pitExp`).
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The main quest's EXP pace past the opening (owner 2026-12-26): from
+     * `openingExpPace.mainQuestFromIndex` through `fullThroughIndex`
+     * (registry `index`) a dungeon pays EoS's award at `scale`, and the
+     * share slides linearly from there to `eosExpLadderScale` at
+     * `baseFromIndex`, which holds to the last dungeon. Read only through
+     * `dungeonExpLadderScale` (dungeon-registry.ts).
+     *
+     * Why: at 0.4 from dungeon 10 a team that fights three foes a floor fell
+     * behind the ladder for good: level 26 on arrival at dungeon 27, 35 at
+     * 40, 48 at 60. At these numbers it arrives at 32, 43 and 59, and at 78
+     * at dungeon 80. The slide down is for the long late dungeons: at
+     * four foes a floor a team already runs up to 12 levels over their
+     * bosses with it.
+     * `progression.spec.ts` pins the level after every dungeon at two, three
+     * and four foes a floor.
+     */
+    mainQuestExpPace: {
+        scale: 0.8,
+        fullThroughIndex: 40,
+        baseFromIndex: 70,
+    },
     /**
      * The Pit of 104 Trials' EXP (Discord 2026-12-11, megaw4tt: level 13
      * against a level-47 boss on floor 50, "the xp gain rate in the dungeon
      * should be at least doubled"; owner 2026-12-19: raise the Pit's EXP,
      * leave `pitEnemyLevel`'s ramp). Its foes climb 0.8 levels a floor,
      * against 0.08 for the main quest's ladder, and an entrant starts at
-     * level 5, so at the main quest's 0.4 a team that fought four foes a
+     * level 5, so at `eosExpLadderScale`'s 0.4 a team that fought four foes a
      * floor stood at level 14 on floor 49, among level-41 foes. Doubling
      * alone only reached level 17 there: a kill's EoS award grows with the
      * foe's level linearly, the curve cubically, so no flat share keeps up.
@@ -1461,7 +1484,7 @@ export const BALANCE = {
      * and `expCatchUp`):
      *
      * - `scale`: EoS's whole award, as the opening pays
-     *   (`openingExpPace`), 2.5 times the main quest's.
+     *   (`openingExpPace`), 2.5 times `eosExpLadderScale`.
      * - `catchUp`: a receiver below the foe's level is paid more, doubling
      *   for every `levelsPerDoubling` levels it trails, up to
      *   `maxMultiplier` (`experienceCatchUp`, xp-engine.ts). At the foe's
@@ -1591,8 +1614,8 @@ export const BALANCE = {
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
-     * `scale`, and the share slides linearly from there to
-     * `eosExpLadderScale` at `mainQuestFromIndex`. Read through
+     * `scale`, and the share slides linearly from there to the main quest's
+     * (`mainQuestExpPace.scale`) at `mainQuestFromIndex`. Read through
      * `dungeonExpLadderScale` (dungeon-registry.ts), which a run hands
      * the engine (`TurnEngine.setExperienceLadderScale`).
      *
@@ -1600,14 +1623,20 @@ export const BALANCE = {
      * against 1.1-1.7 in EoS's matching dungeons, so a team that fainted on a
      * boss came back barely stronger (players on the wiki, 2026-12-09: "faint,
      * repeat"). At 1.0 a Frosty Forest attempt is worth about 1.6 levels
-     * in the opening sim. By dungeon 10 the pace is the main quest's again,
-     * and `progression.spec.ts` holds a first-clear team within three levels
-     * of each next boss (doc 02 §3).
+     * in the opening sim. `progression.spec.ts` holds a first-clear team
+     * within three levels of each next boss through dungeon 20 (doc 02 §3).
+     *
+     * The slide ran from dungeon 5 to 10 until 2026-12-26. Dungeons 8 and 9
+     * have poor spawn tables (an average base EXP of about 35, against 50 in
+     * the two before and 86 in dungeon 10), so it cut the award just where
+     * it was already lowest: 7 EXP a kill at three foes a floor. Full
+     * pace through 7 pays 11 to 12 there, and full pace all the way would
+     * pay 12 to 13: what is left of the dip is the tables', not the share's.
      */
     openingExpPace: {
         scale: 1,
-        fullThroughIndex: 5,
-        mainQuestFromIndex: 10,
+        fullThroughIndex: 7,
+        mainQuestFromIndex: 12,
     },
     /**
      * The share of a defeat's EXP paid for a foe felled by REGULAR ATTACKS

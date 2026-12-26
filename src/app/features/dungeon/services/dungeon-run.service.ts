@@ -1865,10 +1865,11 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * The share of EoS's EXP award a kill on this run pays
-     * (`dungeonExpLadderScale`, `BALANCE.openingExpPace`). It belongs to the
+     * (`dungeonExpLadderScale`: `BALANCE.openingExpPace`, then
+     * `BALANCE.mainQuestExpPace`). It belongs to the
      * dungeon it names, rescues and jobs there included, as the opening ease
      * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
-     * a raid, a seeded run and a story descent the main quest's
+     * a raid, a seeded run and a story descent the base share,
      * `BALANCE.eosExpLadderScale`.
      */
     expLadderScale(): number {

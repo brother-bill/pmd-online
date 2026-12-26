@@ -100,7 +100,7 @@ Per field:
 | Field | 1. Override | 2. EoS row | 3. Category rule | 4. Dex fallback |
 |---|---|---|---|---|
 | Power | `pmdPower` | none, §6(a) | the fixed, level, HP and OHKO rules give `fixedDamage` or a scalar (`resolveMovePower`) | `basePower` |
-| Accuracy | `pmdAccuracy` | `pmdAccuracy: 0` (sure hit) | OHKO floor and cap (§4.5); multi-hit is one check per strike | `accuracy` |
+| Accuracy | `pmdAccuracy` | `pmdAccuracy: 0` (sure hit) | OHKO floor and cap (§4.5); multi-hit is one check per strike | `accuracy`; `true` is a sure hit for a move EoS never had (§4.6) |
 | PP | `pmdPp` | `pmdPp` (all 465) | none | `pp` |
 | Hit count | `hits` (new) | `EOS_MOVE_FACTS.hits` | the hit cap (§4.4) | `multihit` |
 | Effect chance | `effectChance` (new) | `EOS_MOVE_FACTS.effects` | flinch and status caps (§4.1) | `secondaries[].chance` |
@@ -1909,7 +1909,11 @@ help the user's own team.
 
 A non-EoS move keeps its dex power and accuracy (doc 16's decision, the
 generator's, and §6(a)'s default). The one rewrite is accuracy over 100 or
-`true` (sure hit), which stays a sure hit, the same as `pmdAccuracy: 0`.
+`true` (sure hit), which stays a sure hit, the same as `pmdAccuracy: 0`
+(`dexMoveAccuracy` in `pmd-move-adapter.ts`). Until 2026-12-26 the adapter
+stored `true` as 100, which still rolls against evasion and accuracy stages.
+An EoS move the dex marks `true` keeps 100 unless its EoS row says "Always
+Hit": Roar and Mean Look can miss in Explorers.
 
 ### 4.7 The per-move override escape hatch
 

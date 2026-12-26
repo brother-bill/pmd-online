@@ -77,6 +77,8 @@ describe('canon PMD move ranges', () => {
             ['Solar Beam', 'front-1', true],
             ['Roar', 'front-1', false],
             ['Whirlwind', 'front-1', false],
+            // Throws the foe in front (`resolveFling`), not the later games' fan
+            ['Fling', 'front-1', false],
             // EoS moves the wiki's range list leaves out (its default row),
             // which the classifier used to send down a line or round the room
             ['Air Slash', 'front-1', false],

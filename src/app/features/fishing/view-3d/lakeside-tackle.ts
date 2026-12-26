@@ -168,7 +168,7 @@ export class LakesideTackle {
         this.phaseAtMs = nowMs;
         this.tackle = tackleOnPhase(this.tackle, phase, nowMs, this.reducedMotion);
         this.reelFromSag = phase === 'missed' ? R.slackSag : R.lineSag;
-        if (phase === 'starting' || phase === 'idle') this.clearCatch();
+        if (phase !== 'landed') this.clearCatch();
         if (phase === 'bite') {
             this.emoteUntilMs = nowMs + R.emoteMs;
             this.ring(this.restPoint(nowMs), nowMs, 0.6);

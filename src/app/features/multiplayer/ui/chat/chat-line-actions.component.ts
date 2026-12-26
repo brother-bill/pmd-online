@@ -46,8 +46,8 @@ import { chatLineActionOptions, type ChatLineAction } from './chat-line-actions'
             [options]="options()"
             [(activeIndex)]="activeIndex"
             [ariaLabel]="t('story.chat.actions.title', { name: entry().name })"
-            [keyboardEnabled]="!dialogs.hasOpenDialogs()"
-            [gamepadEnabled]="!dialogs.hasOpenDialogs()"
+            [keyboardEnabled]="!covered()"
+            [gamepadEnabled]="!covered()"
             (selected)="onSelected($event)"
             (back)="back.emit()" />
         <button type="button" libGameBtn variant="secondary" class="actions-back" (click)="back.emit()">
@@ -84,10 +84,12 @@ export class ChatLineActionsComponent {
     private readonly friends = inject(FriendsService);
     private readonly trans = inject(TranslationService);
     private readonly announcer = inject(LiveAnnouncer);
-    protected readonly dialogs = inject(DialogService);
+    private readonly dialogs = inject(DialogService);
 
     /** The line the menu is about: another player's, never our own. */
     readonly entry = input.required<ChatEntry>();
+    /** Something over the chat has the keys and the pad (the widget's `covered`). */
+    readonly covered = input(false);
     /** Back to the transcript, focus on this line. */
     readonly back = output<void>();
     /** What a choice did, for the widget's polite live region. */

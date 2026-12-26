@@ -988,6 +988,27 @@ describe('parse gate — runStart', () => {
         for (const bad of ['yes', 1, null]) expect(parse(bad)).toBeNull();
     });
 
+    it('passes what the party works its shortcuts out from, whole or not at all (doc 105 §7)', () => {
+        const start = { dungeonId: 'tiny-woods', runSeed: 1, floor: 30 };
+        const parse = (shortcuts: unknown) => parseRunStart({ ...start, shortcuts });
+        for (const good of [
+            { rankTier: 5, skipped: 0, landing: 0 }, { rankTier: 10, skipped: 11, landing: 26 }, { rankTier: 1, skipped: 10, landing: 12 },
+        ]) {
+            expect(parse({ ...good, extra: 1 })).toEqual({ ...start, shortcuts: good });
+            // A rejoiner is told in the whereabouts answer.
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, shortcuts: good } })?.run?.shortcuts).toEqual(good);
+        }
+        // An older build says nothing, and the run has none
+        expect(parseRunStart(start)).toEqual(start);
+        const good = { rankTier: 5, skipped: 11, landing: 26 };
+        for (const bad of [
+            null, 5, [], {}, { rankTier: 5 }, { ...good, rankTier: 0 }, { ...good, rankTier: 11 }, { ...good, rankTier: '5' },
+            { ...good, skipped: -1 }, { ...good, skipped: 1.5 }, { ...good, landing: null }, { ...good, landing: 1e9 },
+            // Skipped floors and a landing come together, below what was skipped
+            { ...good, skipped: 0 }, { ...good, landing: 0 }, { ...good, landing: 12 },
+        ]) expect(parse(bad), JSON.stringify(bad)).toBeNull();
+    });
+
     it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
         const parse = (floorTaken: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floor: 3, floorTaken });
         const taken = { lootedTiles: ['4,7', 'shelf:0', 'room@3,3'], trapUses: { '9,3': 2 } };
@@ -1518,6 +1539,12 @@ describe('parse gate — presence', () => {
         for (const value of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, partyVoteVersion: value })).toBeNull();
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42, runId: 'shared-run', partyVoteVersion: 1 })?.partyVoteVersion).toBe(1);
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42 })?.partyVoteVersion).toBeUndefined();
+    });
+
+    it('reads the advertised shortcuts, a later version included, and assumes none', () => {
+        for (const scv of [0, 1, 2]) expect(parsePresence({ ...minimal, scv })?.scv).toBe(scv);
+        expect(parsePresence(minimal)).not.toHaveProperty('scv');
+        for (const scv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, scv }), String(scv)).toBeNull();
     });
 
     it('lets an older peer leave out every optional field', () => {

@@ -4799,7 +4799,7 @@ export class DungeonScene extends BaseScene {
         // …and so is the max belly the run's apples raised (owner 2026-12-06)
         this.turnEngine.setMaxBellyRaise(this.dungeonTurnStore.maxBellyRaise());
         // What a kill pays belongs to the run's dungeon: the opening pays
-        // EoS's pace (`BALANCE.openingExpPace`, owner 2026-12-09)
+        // EoS's pace and the main quest less (`dungeonExpLadderScale`)
         this.turnEngine.setExperienceLadderScale(this.run.expLadderScale());
         // …and the Pit pays an entrant below its foes' level more
         // (`BALANCE.pitExp`, owner 2026-12-19)
@@ -13149,6 +13149,7 @@ export class DungeonScene extends BaseScene {
             kind: 'strike',
             ...(action.moveName ? { moveName: action.moveName } : {}),
             ...(request.struggle ? { struggle: true as const } : {}),
+            ...(request.paidMoves ? { paidMoves: request.paidMoves } : {}),
             direction: action.direction ?? adapter.direction,
             spd: adapter.stats.travelSpeed ?? 1,
             sheet: request.sheet,

@@ -20,9 +20,11 @@
  *   EoS's award moves a Pokémon through the same level of EoS's curve. Kills
  *   per level follow EoS's at every level; only the number in the log differs.
  * - **One departure**: the award is scaled to this game's dungeon ladder,
- *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`),
- *   except in the opening, which pays EoS's pace and slides down to it
- *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`). The Pit of 104
+ *   which climbs half as fast as EoS's story. The share is the dungeon's
+ *   (`dungeonExpLadderScale`): EoS's pace in the opening
+ *   (`BALANCE.openingExpPace`), 0.8 through the main quest
+ *   (`BALANCE.mainQuestExpPace`), and `BALANCE.eosExpLadderScale` in the
+ *   last dungeons and outside a dungeon run. The Pit of 104
  *   Trials pays EoS's whole award and a catch-up on top for a receiver
  *   below the foe's level (`BALANCE.pitExp`, `experienceCatchUp`).
  */
@@ -110,7 +112,7 @@ export function eosExpToGame(receiverXp: number, eosExp: number): number {
  * one departure, and why: `BALANCE.eosExpLadderScale`), converted for a
  * receiver holding `receiverXp` (its REAL total — a first-clear-capped
  * body's banked one, doc 02 §3.1). A run passes its dungeon's share
- * (`dungeonExpLadderScale`); anywhere else pays the main quest's.
+ * (`dungeonExpLadderScale`); anywhere else pays the base share.
  */
 export function xpYield(
     speciesName: string,

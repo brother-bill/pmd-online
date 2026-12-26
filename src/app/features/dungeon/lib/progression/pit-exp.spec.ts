@@ -77,12 +77,12 @@ describe("the Pit's EXP (BALANCE.pitExp, owner 2026-12-19)", () => {
     const KILLS_PER_FLOOR = 4;
     const LAST_FLOOR = 124;
 
-    it('pays at least double the main quest\'s share, as the report asked', () => {
+    it('pays at least double what it did, as the report asked', () => {
         expect(BALANCE.pitExp.scale).toBeGreaterThanOrEqual(2 * BALANCE.eosExpLadderScale);
     });
 
     it('reproduces the report at the old pay: about level 14 among level-41 foes on floor 49', () => {
-        // The old Pit paid the main quest's share and no catch-up.
+        // The old Pit paid the base share and no catch-up.
         const old = pitLevels(KILLS_PER_FLOOR, 49, BALANCE.eosExpLadderScale, undefined);
         expect(old[49]).toBeLessThanOrEqual(16);
         expect(pitEnemyLevel(49) - old[49]).toBeGreaterThan(20);

@@ -7,6 +7,7 @@ import {
     computed,
     effect,
     inject,
+    input,
     isDevMode,
     linkedSignal,
     output,
@@ -46,6 +47,10 @@ import { SceneService } from '../../../core/services/scene/scene.service';
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
 import { View3dTouchService } from '../../../core/services/touch-device/view-3d-touch.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
+import { PhoneLayoutService } from '../../dungeon/services/phone-layout/phone-layout.service';
+import { PageOwnerService } from '../../../core/services/input/page-owner.service';
+import { HudDockLaneComponent } from '../../../shared/components/overlays/hud-dock/hud-dock-lane.component';
+import { HudDockService } from '../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { View3dCameraToolsComponent } from '../../home/ui/view-3d-hint/view-3d-camera-tools.component';
 import { View3dPinchHintComponent } from '../../home/ui/view-3d-hint/view-3d-pinch-hint.component';
 import {
@@ -254,6 +259,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  * - The action button supports the configured keyboard/gamepad binding,
  *   native keyboard activation, and touch pointerdown.
  * - Every frame advances the shared fishing session while a line is out.
+ * - **The chat** (owner 2026-12-26) is the town's own widget, drawn here
+ *   through the HUD dock (`HudDockView`) while no side panel is open
+ *   (`covered`). At rest it leaves every key to the lake but its own (T, Y, /);
+ *   composing it claims the pad and the arrow keys, so nothing typed casts or
+ *   reels. The line stays out meanwhile: a bite waits, and closing the chat
+ *   puts focus back on the action button.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
@@ -262,7 +273,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  *   the old Easy reel option (`BALANCE.fishReel.calm`), one button held.
  */
 @Component({
-    imports: [LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
+    imports: [HudDockLaneComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -307,136 +318,147 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             <!-- What the canvas is described by: the reel and the camera, in
                  the keys or buttons of the device in hand. -->
             <p id="lake-controls-hint" hidden>{{ controlsText() }}</p>
-            <!-- The session log (§3.4): the service's lines, newest last.
-                 Tracked by an id, not an index, so a full log dropping its
-                 oldest line does not re-announce the ones still on show. -->
-            <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
-                @for (line of logLines(); track line.id) {
-                    <p class="log-line pmd-hud-panel" data-screen-notice-avoid>{{ line.text }}</p>
+            <!-- Everything drawn over the scene but the camera strip. The left
+                 edge is one column, so nothing on it can cover anything else
+                 on it: the log at the top, the result card and the chat at the
+                 bottom. The reel and the action button hold the right edge. -->
+            <div class="stage-hud">
+                <!-- The session log (§3.4): the service's lines, newest last.
+                     Tracked by an id, not an index, so a full log dropping its
+                     oldest line does not re-announce the ones still on show. -->
+                <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
+                    @for (line of logLines(); track line.id) {
+                        <p class="log-line pmd-hud-panel" data-screen-notice-avoid>{{ line.text }}</p>
+                    }
+                </div>
+                <!-- The one time-critical moment, said at once (§3.4). -->
+                <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
+                @if (reel(); as reel) {
+                    <!-- The reel (owner ask 2026-10-21, FriendSlop's band): the
+                         water column with the catch band and the fish, the catch
+                         meter beside it, and what to hold. Positions are the
+                         game itself, so they move under reduced motion too; only
+                         the fish's wiggle stops. -->
+                    <div
+                        class="reel pmd-hud-panel"
+                        data-screen-notice-avoid
+                        role="group"
+                        [class.reel--still]="reduceMotion()"
+                        [attr.aria-label]="t('story.fishing.ui.lake.reel.label')"
+                        (pointerdown)="holdPointerDown($event)"
+                        (pointerup)="holdPointerUp($event)"
+                        (pointercancel)="holdPointerUp($event)"
+                        (lostpointercapture)="holdPointerUp($event)"
+                        (mousedown)="$event.preventDefault()"
+                        (contextmenu)="$event.preventDefault()">
+                        <p class="reel-title">{{ reelTitle() }}</p>
+                        <div class="reel-body">
+                            <div class="reel-column" aria-hidden="true">
+                                <div
+                                    class="reel-band"
+                                    [class.reel-band--on]="reel.inZone"
+                                    [style.bottom.%]="reel.zonePos * 100"
+                                    [style.height.%]="reel.zoneSize * 100"></div>
+                                <div class="reel-fish" [style.bottom.%]="reel.fish * 100">
+                                    <svg viewBox="0 0 32 20" width="30" height="19" focusable="false">
+                                        <path d="M2 10 C8 1 20 1 25 10 C20 19 8 19 2 10 Z M25 10 L31 3 L31 17 Z" />
+                                        <circle cx="8" cy="8.5" r="1.6" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <lib-progress-bar
+                                class="reel-meter"
+                                mode="determinate"
+                                orientation="vertical"
+                                [value]="reelMeterFill()"
+                                [ariaValueText]="reelMeterValueText()"
+                                [ariaLabel]="t('story.fishing.ui.lake.reel.meter')"
+                                [style.--lib-pb-color]="reelMeterColour()" />
+                        </div>
+                        <p class="reel-state" [class.reel-state--on]="reel.inZone">
+                            <span aria-hidden="true">{{ reel.inZone ? '●' : '○' }}</span>
+                            {{ t(reel.inZone ? 'story.fishing.ui.lake.reel.on' : 'story.fishing.ui.lake.reel.off') }}
+                        </p>
+                        <p class="reel-prompt">{{ reelPrompt() }}</p>
+                    </div>
                 }
-            </div>
-            <!-- The one time-critical moment, said at once (§3.4). -->
-            <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
-            @if (reel(); as reel) {
-                <!-- The reel (owner ask 2026-10-21, FriendSlop's band): the
-                     water column with the catch band and the fish, the catch
-                     meter beside it, and what to hold. Positions are the
-                     game itself, so they move under reduced motion too; only
-                     the fish's wiggle stops. -->
-                <div
-                    class="reel pmd-hud-panel"
+                @if (shownResult(); as result) {
+                    <!-- In the bottom-left corner, clear of the catch: it lands
+                         beside the leader, in the middle of the lower third
+                         (Discord 2026-12-12). The player can hide it, and the
+                         next result brings it back (owner 2026-12-19). -->
+                    <div class="result pmd-hud-panel" data-screen-notice-avoid [attr.data-phase]="phase()">
+                        <div class="result-top">
+                            <p class="result-head">
+                                <span aria-hidden="true">{{ result.glyph }}</span>
+                                {{ t(result.key) }}
+                            </p>
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="stage-button pmd-hud-btn result-hide"
+                                [attr.aria-label]="t('story.fishing.ui.lake.hideResult')"
+                                (click)="hideResult()">
+                                <span aria-hidden="true">✕</span>
+                            </button>
+                        </div>
+                        @if (phase() === 'landed' && fishing.lastCatch(); as caught) {
+                            <p class="result-name">
+                                {{ caught.label }}
+                                @if (caught.sizeCm) {
+                                    {{ t('story.fishing.ui.sizeCm', { n: caught.sizeCm }) }}
+                                }
+                                @if (caught.tier) {
+                                    · {{ t(tierKeys[caught.tier]) }}
+                                }
+                                @if (caught.shiny) {
+                                    · ✦ {{ t('story.fishing.ui.shinyBadge') }}
+                                }
+                            </p>
+                            @if (caught.landedIn) {
+                                <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
+                            }
+                            <!-- Keep or let it go (Discord 2026-12-08): a catch
+                                 not chosen for is kept, so Cast stays the
+                                 everyday path and these are the choice beside it. -->
+                            @if (caught.choice === 'open') {
+                                <p class="result-where" id="lake-choice-prompt">{{ t('story.fishing.ui.choice.prompt', { species: caught.label }) }}</p>
+                                <div class="result-choice" role="group" aria-labelledby="lake-choice-prompt">
+                                    <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="keepCatch()">
+                                        {{ t('story.fishing.ui.choice.keep') }}
+                                    </button>
+                                    <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="releaseCatch()">
+                                        {{ t('story.fishing.ui.choice.release') }}
+                                    </button>
+                                </div>
+                            } @else if (caught.choice === 'kept' || caught.choice === 'released') {
+                                <p class="result-where">{{ t(choiceKeys[caught.choice]) }}</p>
+                            }
+                        }
+                    </div>
+                }
+                <button
+                    #actionButton
+                    type="button"
+                    libGameBtn variant="secondary" class="lake-action pmd-hud-btn"
                     data-screen-notice-avoid
-                    role="group"
-                    [class.reel--still]="reduceMotion()"
-                    [attr.aria-label]="t('story.fishing.ui.lake.reel.label')"
-                    (pointerdown)="holdPointerDown($event)"
+                    [class.lake-action--reel]="action() === 'reel'"
+                    [attr.aria-disabled]="actionIdle() ? 'true' : null"
+                    [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
+                    (pointerdown)="actionPointer($event)"
                     (pointerup)="holdPointerUp($event)"
                     (pointercancel)="holdPointerUp($event)"
                     (lostpointercapture)="holdPointerUp($event)"
-                    (mousedown)="$event.preventDefault()"
-                    (contextmenu)="$event.preventDefault()">
-                    <p class="reel-title">{{ reelTitle() }}</p>
-                    <div class="reel-body">
-                        <div class="reel-column" aria-hidden="true">
-                            <div
-                                class="reel-band"
-                                [class.reel-band--on]="reel.inZone"
-                                [style.bottom.%]="reel.zonePos * 100"
-                                [style.height.%]="reel.zoneSize * 100"></div>
-                            <div class="reel-fish" [style.bottom.%]="reel.fish * 100">
-                                <svg viewBox="0 0 32 20" width="30" height="19" focusable="false">
-                                    <path d="M2 10 C8 1 20 1 25 10 C20 19 8 19 2 10 Z M25 10 L31 3 L31 17 Z" />
-                                    <circle cx="8" cy="8.5" r="1.6" />
-                                </svg>
-                            </div>
-                        </div>
-                        <lib-progress-bar
-                            class="reel-meter"
-                            mode="determinate"
-                            orientation="vertical"
-                            [value]="reelMeterFill()"
-                            [ariaValueText]="reelMeterValueText()"
-                            [ariaLabel]="t('story.fishing.ui.lake.reel.meter')"
-                            [style.--lib-pb-color]="reelMeterColour()" />
-                    </div>
-                    <p class="reel-state" [class.reel-state--on]="reel.inZone">
-                        <span aria-hidden="true">{{ reel.inZone ? '●' : '○' }}</span>
-                        {{ t(reel.inZone ? 'story.fishing.ui.lake.reel.on' : 'story.fishing.ui.lake.reel.off') }}
-                    </p>
-                    <p class="reel-prompt">{{ reelPrompt() }}</p>
-                </div>
-            }
-            @if (shownResult(); as result) {
-                <!-- In the bottom-left corner, clear of the catch: it lands
-                     beside the leader, in the middle of the lower third
-                     (Discord 2026-12-12). The player can hide it, and the
-                     next result brings it back (owner 2026-12-19). -->
-                <div class="result pmd-hud-panel" data-screen-notice-avoid [attr.data-phase]="phase()">
-                    <div class="result-top">
-                        <p class="result-head">
-                            <span aria-hidden="true">{{ result.glyph }}</span>
-                            {{ t(result.key) }}
-                        </p>
-                        <button
-                            type="button"
-                            libGameBtn variant="secondary" class="stage-button pmd-hud-btn result-hide"
-                            [attr.aria-label]="t('story.fishing.ui.lake.hideResult')"
-                            (click)="hideResult()">
-                            <span aria-hidden="true">✕</span>
-                        </button>
-                    </div>
-                    @if (phase() === 'landed' && fishing.lastCatch(); as caught) {
-                        <p class="result-name">
-                            {{ caught.label }}
-                            @if (caught.sizeCm) {
-                                {{ t('story.fishing.ui.sizeCm', { n: caught.sizeCm }) }}
-                            }
-                            @if (caught.tier) {
-                                · {{ t(tierKeys[caught.tier]) }}
-                            }
-                            @if (caught.shiny) {
-                                · ✦ {{ t('story.fishing.ui.shinyBadge') }}
-                            }
-                        </p>
-                        @if (caught.landedIn) {
-                            <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
-                        }
-                        <!-- Keep or let it go (Discord 2026-12-08): a catch
-                             not chosen for is kept, so Cast stays the
-                             everyday path and these are the choice beside it. -->
-                        @if (caught.choice === 'open') {
-                            <p class="result-where" id="lake-choice-prompt">{{ t('story.fishing.ui.choice.prompt', { species: caught.label }) }}</p>
-                            <div class="result-choice" role="group" aria-labelledby="lake-choice-prompt">
-                                <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="keepCatch()">
-                                    {{ t('story.fishing.ui.choice.keep') }}
-                                </button>
-                                <button type="button" libGameBtn variant="secondary" class="stage-button pmd-hud-btn" (click)="releaseCatch()">
-                                    {{ t('story.fishing.ui.choice.release') }}
-                                </button>
-                            </div>
-                        } @else if (caught.choice === 'kept' || caught.choice === 'released') {
-                            <p class="result-where">{{ t(choiceKeys[caught.choice]) }}</p>
-                        }
-                    }
-                </div>
-            }
-            <button
-                #actionButton
-                type="button"
-                libGameBtn variant="secondary" class="lake-action pmd-hud-btn"
-                data-screen-notice-avoid
-                [class.lake-action--reel]="action() === 'reel'"
-                [attr.aria-disabled]="actionIdle() ? 'true' : null"
-                [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
-                (pointerdown)="actionPointer($event)"
-                (pointerup)="holdPointerUp($event)"
-                (pointercancel)="holdPointerUp($event)"
-                (lostpointercapture)="holdPointerUp($event)"
-                (contextmenu)="$event.preventDefault()"
-                (keydown)="actionKey($event)"
-                (click)="actionClick($event)">
-                {{ t(actionKeys[action()]) }}
-            </button>
+                    (contextmenu)="$event.preventDefault()"
+                    (keydown)="actionKey($event)"
+                    (click)="actionClick($event)">
+                    {{ t(actionKeys[action()]) }}
+                </button>
+                <!-- The town's own chat (owner 2026-12-26), after Cast in the
+                     Tab order, so Shift+Tab from Cast still reaches Keep and
+                     Let it go: its resting panel on a computer, its icon on a
+                     touch screen, whose composer is the lane beside the stage. -->
+                <app-hud-dock-lane class="chat-lane" [class.chat-lane--panel]="!chatCompact()" side="view" />
+            </div>
             @if (interrupted()) {
                 <!-- A scrim over the dead scene, and the pond's HUD card on it. -->
                 <div class="interrupted" role="alert">
@@ -449,6 +471,9 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 </div>
             }
         </div>
+        @if (chatBeside()) {
+            <app-hud-dock-lane class="chat-beside" side="beside" />
+        }
     `,
     styles: [
         `
@@ -465,15 +490,37 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                aria-pressed) and disabled are ngx-ui's. */
             :host {
                 display: flex;
-                flex-direction: column;
                 height: 100%;
                 min-height: 0;
+            }
+            /* The chat's composer on a phone or any touch screen: beside the
+               scene, which gives up the room, so the bar, the reel and Cast
+               are never under it. Upright it is a band over the scene, clear
+               of the device's own keyboard; on its side a column to the left. */
+            .chat-beside {
+                order: -1;
+                box-sizing: border-box;
+                flex: 0 0 auto;
+                width: max(44%, min(352px, 60vw));
+                max-height: 100%;
+                padding: 6px 0 6px 8px;
+            }
+            @media (orientation: portrait) {
+                :host {
+                    flex-direction: column;
+                }
+                .chat-beside {
+                    width: auto;
+                    max-height: 46%;
+                    padding: 6px 8px;
+                }
             }
             /* The scene IS the view: it takes the whole overlay under the
                pond's bar, down to a floor it stays playable at. */
             .stage {
                 position: relative;
-                flex: 1 1 auto;
+                flex: 1 1 0;
+                min-width: 0;
                 min-height: 132px;
                 background: #0b1422;
                 /* The camera strip's font: the camp's on screen, restated
@@ -559,10 +606,34 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
-            .log {
+            .stage-hud {
                 position: absolute;
-                top: 6px;
-                left: 6px;
+                inset: 0;
+                box-sizing: border-box;
+                padding: 6px 8px 8px;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+                pointer-events: none;
+            }
+            .stage-hud > :is(.reel, .result, .lake-action) {
+                pointer-events: auto;
+            }
+            /* The chat gives way before the log or the result does. */
+            .chat-lane {
+                flex: 0 1 auto;
+                max-width: 100%;
+            }
+            /* No wider than the result card, for its reason; the headroom is
+               the panel's name and buttons, which ride its top edge. */
+            .chat-lane--panel {
+                width: 40%;
+                padding-top: 0.6em;
+            }
+            .log {
+                flex: none;
+                margin-bottom: auto;
                 max-width: 55%;
                 display: flex;
                 flex-direction: column;
@@ -584,14 +655,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 clip: rect(0 0 0 0);
                 white-space: nowrap;
             }
-            /* Bottom left, level with the action button on the right, and
-               no wider than 40%: the leader and the catch stand at the
-               middle of the scene (right of it on a portrait phone), so
-               the card never covers what was caught. */
+            /* Bottom left, over the chat's place, and no wider than 40%:
+               the leader and the catch stand at the middle of the scene
+               (right of it on a portrait phone), so the card never covers
+               what was caught. */
             .result {
-                position: absolute;
-                left: 8px;
-                bottom: 8px;
+                flex: none;
                 max-width: 40%;
                 box-sizing: border-box;
                 padding: 6px 10px;
@@ -778,6 +847,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
     ],
 })
 export class LakesideViewComponent {
+    /** A side panel of the pond's stands over the lake's left edge, where the chat is: the chat stands down. */
+    readonly covered = input(false);
     /** The renderer failed; the only fallback is to leave the pond. */
     readonly leave = output<void>();
 
@@ -880,6 +951,16 @@ export class LakesideViewComponent {
     /** A phone or tablet: the compact camera strip and the pinch hint. */
     protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
     protected readonly touchPrefs = inject(View3dTouchService);
+
+    // ─── the chat over the lake ───
+
+    private readonly dock = inject(HudDockService);
+    private readonly phoneLayout = inject(PhoneLayoutService);
+    /** A phone, or any touch screen: the reel, the result and Cast leave no room for a resting panel. */
+    protected readonly chatCompact = computed(() => this.touchDevice() || this.phoneLayout.phone());
+    /** The composer stands beside the scene. */
+    protected readonly chatBeside = computed(() => this.dock.items().some(item => item.side() === 'beside'));
+
     /** The lake's camera: presentation only, the rod is not player-steered. Its pivot is the leader, held. */
     readonly camera = new StageSetCamera({
         reducedMotion: this.uiSettings.reduceMotion(),
@@ -989,6 +1070,21 @@ export class LakesideViewComponent {
         });
         this.readAfterglow();
 
+        // The chat's place over the lake, while there is a lake to fish in
+        // and no side panel over it.
+        effect(onCleanup => {
+            if (this.covered() || this.interrupted()) return;
+            onCleanup(
+                this.dock.openView({
+                    compact: this.chatCompact,
+                    focusBack: () => this.actionButton().nativeElement.focus(),
+                }),
+            );
+        });
+        // The camera reads the triggers itself, so it is the page owner a
+        // pull goes to; only focus in the chat's log pages that instead.
+        const unpage = inject(PageOwnerService).register({ element: this.host.nativeElement, pageBy: () => undefined });
+
         // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
             const settings = this.graphics.settings();
@@ -1086,6 +1182,7 @@ export class LakesideViewComponent {
             if (this.fishing.active()) void this.fishing.leave();
             clearInterval(clock);
             unsync();
+            unpage();
             unbindInput();
             uninstallProbe();
             observer?.disconnect();
@@ -1130,7 +1227,11 @@ export class LakesideViewComponent {
                 // Held, not pressed: the caller records what is holding it.
                 break;
             case 'cast':
-                if (!this.interrupted()) void this.fishing.cast();
+                if (this.interrupted()) break;
+                void this.fishing.cast();
+                // The new cast's own edge too, now: the last catch goes on
+                // the press, not when the next frame hears of the line.
+                this.syncPhase();
                 break;
             default:
                 break;
@@ -1270,7 +1371,7 @@ export class LakesideViewComponent {
         this.autoRun.frame(performance.now());
         const raw = activeGamepad();
         const drives = this.dialogs.drivesInput(this.host.nativeElement);
-        const triggersFree = drives && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
+        const triggersFree = drives && !this.chatFocused() && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
         this.controls.step(dtSec, drives ? raw : null, triggersFree);
         const pose = this.camera.step(dtSec, null);
         this.checkStrikeButtons(raw, drives && this.focusOnLake());
@@ -1331,11 +1432,17 @@ export class LakesideViewComponent {
      * press must not open the Log and cast too.
      */
     private focusOnLake(): boolean {
+        if (this.chatFocused()) return false;
         const active = this.host.nativeElement.ownerDocument.activeElement as HTMLElement | null;
         if (!active || active === this.canvas().nativeElement || active === this.actionButton().nativeElement) {
             return true;
         }
         return !active.matches('button, input, select, textarea, a[href], [role="button"], [role="checkbox"]');
+    }
+
+    /** Is focus in the chat over the lake? What is pressed there is the chat's. */
+    private chatFocused(): boolean {
+        return !!this.host.nativeElement.ownerDocument.activeElement?.closest('app-hud-dock-lane');
     }
 
     /** Phase edges, stop results, the log and the catch — each once, as they change. */
@@ -1489,6 +1596,7 @@ export class LakesideViewComponent {
             event.target instanceof Node &&
             host.contains(event.target) &&
             !acceptsTypedText(event.target) &&
+            !this.chatFocused() &&
             !this.isReelKey(event, canvas) &&
             this.bindings.actionFor(event, LAKE_RESERVED_KEYS) === null;
     }
