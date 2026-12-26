@@ -9,7 +9,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { partyTag } from '../lib/party-tag';
 import { partyTagMark } from '../config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
-import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
+import { townGhostLabel, visibleTownPeers } from '../lib/town-peers';
 import { WorldRoom, WorldTicketRefusal } from '../lib/world-room';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';

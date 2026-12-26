@@ -18,7 +18,7 @@ import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
 import { SHADOW_DEPTH_GAP } from '../../../core/scenes/district-kit/district-plumbing';
 import type { GhostSprite, PeerGhostOptions } from '../../town/scenes/district/peer-ghosts';
-import type { GhostLabelView } from '../../town/scenes/district/town-peers';
+import type { GhostLabelView } from '../../multiplayer/lib/town-peers';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 
