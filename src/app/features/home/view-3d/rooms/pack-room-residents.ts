@@ -100,9 +100,9 @@ const PATIENCE = 1.5;
 /** A door swings shut in this, seconds: they stay before it as long. */
 const SHUTS = 0.6;
 /** How far off a doorway's middle they stand, and what is narrow, meters. */
-const DOORWAY = 1.2;
+const DOORWAY = 0.9;
 const NARROW = 0.7;
-const TRIES = 6;
+const TRIES = 24;
 
 const far = (a: FloorPoint, b: FloorPoint): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -137,7 +137,7 @@ export class RoomResidents {
     /** Everyone stands still, clear of the ways through, and nothing is left open. */
     rest(): void {
         for (const [i, life] of this.lives.entries()) {
-            if (life.moving && life.goal && this.room && !this.isClear(life)) Object.assign(life, { x: life.goal.x, z: life.goal.z });
+            if (life.moving && life.goal && this.room && (!this.offDoorways(life) || this.fills(life))) Object.assign(life, { x: life.goal.x, z: life.goal.z });
             this.stand(i, life);
         }
     }
@@ -209,9 +209,11 @@ export class RoomResidents {
         const [least, most] = tuning.strollMeters;
         for (let i = 0; i < TRIES; i++) {
             const angle = this.random() * Math.PI * 2;
-            const by = this.within([least, most]);
+            // In a home full of furniture there may only be gaps: then nearer by, and in one of those.
+            const roomy = i < TRIES / 2;
+            const by = roomy ? this.within([least, most]) : this.within([least / 2, least]);
             const to = { x: life.x + Math.cos(angle) * by, z: life.z + Math.sin(angle) * by };
-            if (!room!.floor.isOpen(to.x, to.z) || !this.isClear(to)) continue;
+            if (!room!.floor.isOpen(to.x, to.z) || !this.offDoorways(to) || (roomy && this.fills(to))) continue;
             if (this.setOff(life, to, others)) return;
         }
     }
@@ -314,11 +316,14 @@ export class RoomResidents {
         return this.room!.things().filter(({ id }) => !taken.has(id));
     }
 
-    /** Neither in a doorway nor in a gap that they would fill. */
-    private isClear({ x, z }: FloorPoint): boolean {
-        const { floor } = this.room!;
-        const shut = (dx: number, dz: number): boolean => !floor.isOpen(x + dx, z + dz);
-        return this.room!.doorways().every(way => far(way, { x, z }) > DOORWAY) && !(shut(NARROW, 0) && shut(-NARROW, 0)) && !(shut(0, NARROW) && shut(0, -NARROW));
+    private offDoorways(at: FloorPoint): boolean {
+        return this.room!.doorways().every(way => far(way, at) > DOORWAY);
+    }
+
+    /** Is it a gap that they would fill? */
+    private fills({ x, z }: FloorPoint): boolean {
+        const shut = (dx: number, dz: number): boolean => !this.room!.floor.isOpen(x + dx, z + dz);
+        return (shut(NARROW, 0) && shut(-NARROW, 0)) || (shut(0, NARROW) && shut(0, -NARROW));
     }
 
     private face(life: Life, x: number, z: number): void {

@@ -59,7 +59,7 @@ describe('who lives in the home', () => {
                 if (body.moving) seen.add('walk');
                 else if (body.seat) seen.add(body.lying ? 'sleep' : 'sit');
                 if (!body.seat) expect(room.floor.isOpen(body.x, body.z)).toBe(true);
-                if (body.idle) expect(Math.hypot(body.x - DOOR.x, body.z - DOOR.z)).toBeGreaterThan(1);
+                if (body.idle) expect(Math.hypot(body.x - DOOR.x, body.z - DOOR.z)).toBeGreaterThan(0.8);
             }
             if (isOpen()) seen.add('open');
         });
@@ -140,5 +140,22 @@ describe('who lives in the home', () => {
         expect(residents.bodies.map(({ seat }) => seat).sort()).toEqual(['bed', 'sofa']);
         run(1);
         expect(residents.bodies.every(({ seat }) => seat)).toBe(true);
+    });
+
+    it('still finds somewhere to go in a home full of furniture', () => {
+        // Lanes of a body's width between rows of things.
+        const residents = new RoomResidents({
+            tuning: { ...BALANCE.homeResidents, weights: { turn: 0, stroll: 1, sit: 0, sleep: 0, open: 0 } },
+            calm: false, idOf: String, random: dice(), spotOn: () => null,
+        });
+        const floor = new PackRoomFloor(-5, -5, 10, 10, (_x, z) => Math.abs(z % 1.4) > 0.5);
+        const from = floor.nearest(0, 0)!;
+        residents.place([from], { floor, width: 10, depth: 10, raised: new Map(), seated: new Map(), things: () => [], doorways: () => [] });
+        let walked = 0;
+        for (let t = 0; t < 120; t += 1 / 30) {
+            residents.step(1 / 30, []);
+            if (residents.bodies[0].moving) walked++;
+        }
+        expect(walked).toBeGreaterThan(30);
     });
 });
