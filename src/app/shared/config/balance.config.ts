@@ -8077,7 +8077,8 @@ export const BALANCE = {
         seatedAtFirst: 0,
         walkMetersPerSecond: 1.2,
         walkersMost: 1,
-        strollMeters: [1.2, 3],
+        /** Far enough to come back to the hall from the rooms round it. */
+        strollMeters: [1.2, 4.5],
         apartMeters: 1.1,
         nearestOf: 4,
     },

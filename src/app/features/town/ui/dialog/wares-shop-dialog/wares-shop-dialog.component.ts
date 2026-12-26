@@ -3,8 +3,10 @@ import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, Injector, type Type, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
+    LibGameGlyphComponent,
     LibGameScrollStripComponent,
     LibGameSearchComponent,
+    LibGamepadService,
     LibInfoTipComponent,
     LibRovingToolbarDirective,
     LibRovingToolbarItemDirective,
@@ -18,6 +20,9 @@ import { map } from 'rxjs';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import type { BesideShelf, ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { provideInputGlyphDevice } from '../../../../../core/services/input/input-glyph-device';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -27,6 +32,7 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/compone
 import { HudIconComponent, type HudIconName } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
 import { NO_LOOKS, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
 import { changeRoom, homePart, paint } from '../../../../home/view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_LOCAL_GAME, planOf, type Keeper, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
@@ -56,6 +62,9 @@ import { WareAislesComponent } from '../../../../home/ui/rooms/ware-aisles/ware-
 import { WareBarComponent, type ChosenWare } from '../../../../home/ui/rooms/ware-bar/ware-bar.component';
 import { WaresPlainListComponent, type PlainWare } from './wares-plain-list.component';
 import { BONSLY, nextBonslyLine, type BonslyLine } from './bonsly-lines';
+
+/** The pad's shoulder buttons, for the row along the top. */
+const ROW_PAD = { prev: 'waresRowPrev', next: 'waresRowNext' } as const;
 
 /** This dialog's own words. */
 type Text =
@@ -137,9 +146,11 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
     selector: 'app-wares-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [provideInputGlyphDevice()],
     imports: [
         HudIconComponent,
         LibGameButtonDirective,
+        LibGameGlyphComponent,
         LibGameScrollStripComponent,
         LibGameSearchComponent,
         LibInfoTipComponent,
@@ -174,6 +185,9 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                 <div class="shop" [attr.inert]="entered() ? null : ''">
                     <div class="row" libRovingToolbar [attr.aria-label]="t('row')" data-testid="wares-row">
                         <lib-game-scroll-strip class="strip" [prevLabel]="text('packRooms.decor.actsBack')" [nextLabel]="text('packRooms.decor.actsOn')">
+                            @if (rowButtons(); as buttons) {
+                                <lib-game-glyph class="act" data-testid="wares-row-pad" decorative [keys]="[]" [buttons]="buttons" />
+                            }
                             @for (entry of entries; track entry.key) {
                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key, $event)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
                             }
@@ -366,6 +380,12 @@ export class WaresShopDialogComponent {
     protected readonly kept = UNTOUCHED;
     protected readonly turns = TURNS;
     private readonly till = inject(WaresStockService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly inputDevice = inject(InputDeviceService);
+    /** What brings a pad to the row, shown at its start: from the room nothing else does. */
+    protected readonly rowButtons = computed(() => (this.inputDevice.device() === 'gamepad' && !this.panel() ? this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT) : null));
     protected readonly today = inject(WaresTodayService);
     protected readonly tracked = inject(WaresTrackedService);
     protected readonly tabs = computed<readonly PmdTab<Shelf>[]>(() => {
@@ -565,6 +585,30 @@ export class WaresShopDialogComponent {
         const patience = setTimeout(() => !this.entered() && void this.listInstead(), BALANCE.waresRoomPatienceMs);
         inject(DestroyRef).onDestroy(() => clearTimeout(patience));
         this.countDown();
+        this.takeShoulders();
+    }
+
+    /**
+     * A pad's stick and arrows walk while the room has the focus, so its
+     * shoulder buttons go to the row, and along it. With something open beside
+     * the room they are for the tabs in there.
+     */
+    private takeShoulders(): void {
+        const ways = [[ROW_PAD.prev, INPUT_ACTIONS.DIALOG_TAB_PREV], [ROW_PAD.next, INPUT_ACTIONS.DIALOG_TAB_NEXT]] as const;
+        for (const [name, action] of ways) this.gamepad.registerAction(name, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+        const heard = this.gamepad.buttonEvents().subscribe(({ action, type }) => {
+            if (type !== 'down' || this.panel() || (action !== ROW_PAD.prev && action !== ROW_PAD.next)) return;
+            const on = document.activeElement;
+            const entries = [...this.host.querySelectorAll<HTMLElement>('[data-entry]')];
+            const at = entries.findIndex(entry => entry === on);
+            if (at < 0 && !this.host.querySelector('app-room-view')?.contains(on)) return;
+            const next = action === ROW_PAD.next ? at + 1 : at < 0 ? entries.length - 1 : at - 1;
+            entries[(next + entries.length) % entries.length]?.focus();
+        });
+        inject(DestroyRef).onDestroy(() => {
+            heard.unsubscribe();
+            for (const [name] of ways) this.gamepad.unregisterAction(name);
+        });
     }
 
     private readCatalog(): void {

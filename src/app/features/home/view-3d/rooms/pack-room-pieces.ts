@@ -4,7 +4,7 @@ import { matteModel } from '../../../../shared/lib/three/model-finish';
 import { floorLevel } from './floor-level';
 import { ROOM_PLOT, ROOM_PLOT_D, ROOM_PLOT_W, type PackRoomPart } from './pack-room';
 import type { ArrangedPiece, FloorRect } from './pack-room-arrange';
-import { isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
+import { LISTED_AS, isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
 import { NATURE_FILE } from './pack-yard';
 import type { YardPlot } from './pack-yard-plot';
 
@@ -312,6 +312,7 @@ export class PackPieces {
         const flat = new THREE.Group();
         for (const node of nodes) {
             node.matrixWorld.clone().decompose(node.position, node.quaternion, node.scale);
+            node.name = LISTED_AS.get(node.name) ?? node.name;
             flat.add(node);
         }
         flat.updateMatrixWorld(true);

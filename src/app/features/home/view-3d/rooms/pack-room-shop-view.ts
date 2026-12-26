@@ -40,11 +40,19 @@ export function keptClear(floor: FloorRect): readonly FloorPoint[] {
 /** As near as that to one of those, m. */
 const CLEAR = 0.9;
 
-/** The shop as Bonsly goes about it: things are only looked at, never opened or sat on, for they are for sale. */
+/**
+ * The shop as Bonsly goes about it: a walk ends in the hall, where buyers
+ * come in, and only something to look at takes them to the rooms round it.
+ * Nothing is opened or sat on, for it is for sale.
+ */
 export function shopToWalk(room: LivedRoom, floor: FloorRect): LivedRoom {
     const clear = keptClear(floor);
     return {
-        floor: room.floor, width: room.width, depth: room.depth, raised: room.raised, seated: room.seated,
+        floor: {
+            nearest: (...at) => room.floor.nearest(...at), path: (...ends) => room.floor.path(...ends),
+            isOpen: (x, z) => x > floor.minX && x < floor.maxX && z > floor.minZ && z < floor.maxZ && room.floor.isOpen(x, z),
+        },
+        width: room.width, depth: room.depth, raised: room.raised, seated: room.seated,
         doorways: () => [...room.doorways(), ...clear],
         things: () => {
             const ways = [...room.doorways(), ...clear];

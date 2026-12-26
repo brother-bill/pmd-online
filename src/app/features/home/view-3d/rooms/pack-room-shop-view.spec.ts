@@ -38,7 +38,13 @@ function arrival(day: string) {
         const hole = stretch.way.kind === 'window' ? null : holeOf(stretch, null);
         return hole ? [box(from, hole.from, 0), box(hole.to, to, 0), ...(hole.high < WALL_HIGH ? [box(hole.from, hole.to, hole.high)] : [])] : [box(from, to, 0)];
     }).map(box => box.translate(offset));
-    return { floor, spots, eye, walls, target: new THREE.Vector3(x, HOME_3D.pivotRise, z) };
+    const doorways = stretches(home!).flatMap(({ way, side, from, to, line }) => {
+        if (way.kind !== 'door' && way.kind !== 'arch') return [];
+        const along = (from + to) / 2 + way.at;
+        const [x, z] = side === 'left' ? [line, along] : [along, line];
+        return [{ x: x + offset.x, z: z + offset.z }];
+    });
+    return { floor, spots, eye, walls, doorways, target: new THREE.Vector3(x, HOME_3D.pivotRise, z) };
 }
 
 /** The edges of a body, which is drawn turned to the lens. */
@@ -106,19 +112,20 @@ describe('the shop as it is walked into', () => {
 });
 
 describe('Bonsly about the shop', () => {
-    const { floor, spots } = arrival(DAYS[0]);
-    /** The hall alone, with the counter in it and a cupboard by its right wall. */
+    const { floor, spots, doorways } = arrival(DAYS[0]);
+    /** The hall with the counter in it, and as much again to its right with a cupboard at the far end. */
     function shop(calm = false) {
         const counter = (x: number, z: number): boolean => Math.abs(x - spots.counter.x) < 1 && Math.abs(z - spots.counter.z) < 0.4;
+        const wall = (x: number, z: number): boolean => Math.abs(x - floor.maxX) < 0.15 && !doorways.some(way => Math.abs(way.x - floor.maxX) < 0.5 && Math.abs(way.z - z) < 0.6);
         const ajar = vi.fn();
-        const shelf = { x: floor.maxX - 0.6, z: (floor.minZ + floor.maxZ) / 2 };
+        const shelf = { x: floor.maxX + 2, z: floor.maxZ - 1 };
         const things: HomeThing[] = [
-            { id: 'cupboard', at: { x: floor.maxX, z: shelf.z }, from: shelf, seat: null, ajar },
+            { id: 'cupboard', at: { x: shelf.x + 0.6, z: shelf.z }, from: shelf, seat: null, ajar },
             { id: 'stool', at: spots.counter, from: { x: spots.counter.x, z: spots.counter.z + 0.8 }, seat: 'sit' },
         ];
         const room: LivedRoom = {
-            floor: new PackRoomFloor(floor.minX, floor.minZ, floor.maxX - floor.minX, floor.maxZ - floor.minZ, counter),
-            width: 5, depth: 5, raised: new Map(), seated: new Map(), things: () => things, doorways: () => [],
+            floor: new PackRoomFloor(floor.minX, floor.minZ, (floor.maxX - floor.minX) * 2, floor.maxZ - floor.minZ, (x, z) => counter(x, z) || wall(x, z)),
+            width: 5, depth: 5, raised: new Map(), seated: new Map(), things: () => things, doorways: () => doorways,
         };
         let seed = 7;
         const residents = new RoomResidents({
@@ -132,16 +139,20 @@ describe('Bonsly about the shop', () => {
     it('walks round, looks at a cupboard and opens nothing, and stops neither in the way in nor at the counter', () => {
         const { residents, room, shelf, ajar } = shop();
         const [sudowoodo, bonsly] = residents.bodies;
-        let [moved, looked] = [0, 0];
+        let [moved, looked, stood, home] = [0, 0, 0, 0];
         for (let t = 0; t < 1200; t += 1 / 30) {
             residents.step(1 / 30, [{ ...spots.buyer, seat: null }]);
             expect(room.floor.isOpen(bonsly.x, bonsly.z)).toBe(true);
             if (bonsly.moving) moved++;
-            else for (const { x, z } of keptClear(floor)) expect(Math.hypot(bonsly.x - x, bonsly.z - z)).toBeGreaterThan(0.85);
+            else for (const { x, z } of [...keptClear(floor), ...doorways]) expect(Math.hypot(bonsly.x - x, bonsly.z - z)).toBeGreaterThan(0.85);
+            if (!bonsly.moving) stood++;
+            if (!bonsly.moving && bonsly.x < floor.maxX) home++;
             if (!bonsly.moving && !bonsly.idle && Math.hypot(bonsly.x - shelf.x, bonsly.z - shelf.z) < 0.3) looked++;
         }
         expect(moved).toBeGreaterThan(300);
         expect(looked).toBeGreaterThan(0);
+        // Mostly where buyers come in.
+        expect(home / stood).toBeGreaterThan(0.6);
         expect(ajar).not.toHaveBeenCalled();
         expect(sudowoodo).toMatchObject({ ...spots.keeper, moving: false, dir: 'down' });
     });

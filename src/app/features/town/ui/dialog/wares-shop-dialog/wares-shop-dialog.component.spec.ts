@@ -1,5 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ApplicationRef, ChangeDetectionStrategy, Component } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -59,6 +61,7 @@ const attach = vi.fn((_stage: unknown) => () => undefined);
 
 /** What `show` answers, for a shop that is slow or does not come. */
 const say = vi.fn();
+const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
 
 type Show = () => Promise<{ kind: string }>;
 
@@ -88,6 +91,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined } },
             { provide: StorySayService, useValue: { say } },
+            { provide: LibGamepadService, useValue: { deviceFamily: signal('xbox'), registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
     });
@@ -213,6 +217,32 @@ describe('the Sudowoodo Wares preview', () => {
         // No list opened.
         expect(root.querySelector('.split')!.classList).toContain('shut');
     }, 15_000);
+
+    it('goes to the row and along it with a pad\'s shoulder buttons, while nothing is open', async () => {
+        const { root, settle, click } = await mount();
+        const at = () => document.activeElement?.getAttribute('data-entry');
+        const next = () => pad.next({ action: 'waresRowNext', type: 'down' });
+        // Something else has the focus: not this one's.
+        (document.activeElement as HTMLElement | null)?.blur();
+        next();
+        expect(at()).toBeFalsy();
+        const room = root.querySelector<HTMLElement>('#pack-room-walk, [data-testid="pack-room-walk"]')!;
+        room.focus();
+        next();
+        expect(at()).toBe('today');
+        next();
+        expect(at()).toBe('rooms');
+        pad.next({ action: 'waresRowPrev', type: 'down' });
+        expect(at()).toBe('today');
+        next();
+        await click('[data-entry="rooms"]');
+        expect(root.querySelector('.split')!.classList).not.toContain('shut');
+        // The tabs in there have them now.
+        const was = document.activeElement;
+        next();
+        expect(document.activeElement).toBe(was);
+        await settle();
+    });
 
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
         const { root, stage, click, text } = await mount();

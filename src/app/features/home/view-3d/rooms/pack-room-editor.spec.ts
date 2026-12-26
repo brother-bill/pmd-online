@@ -439,3 +439,17 @@ describe('decorating a room', () => {
         expect(switched).toHaveBeenCalledOnce();
     });
 });
+
+describe('a room file and the list of pieces', () => {
+    it('call every piece the same, so that whatever was bought can be put down', () => {
+        const root = room();
+        const top = root.children[0];
+        const grey = new THREE.MeshStandardMaterial();
+        for (const [i, name] of ['R20_Wall_Decoration_Cassette_2', 'R20_Wall_Decoration_Cassette_3', 'R11_Taco_1_Half_1'].entries()) top.add(block(name, [0.1, 0.1, 0.1], [i * 0.2, 0, 1.5], grey));
+        const pack = new PackPieces([{ part: PART, root }]);
+        expect(pack.nameIn(PART.file, 'R11_Taco_Half_1')).toBe('R11_Taco_Half_1');
+        // The first one of the file is the first one of the list.
+        const x = (name: string) => pack.first.find(piece => piece.name === name)!.x;
+        expect(x('R20_Wall_Decoration_Cassette_2') - x('R20_Wall_Decoration_Cassette_1')).toBeCloseTo(0.2);
+    });
+});
