@@ -253,6 +253,17 @@ describe('run-state quicksave (doc 05 §4)', () => {
         await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', coatSalt: 0 })).rejects.toThrow();
     });
 
+    it('the run\'s number survives a reload (v25, doc 28 §3.1.4)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const park = { runSeed: 3, floorNumber: 4, belly: 60, inventory: [], status: 'active' as const, rescueJobId: null, coatSalt: 5 };
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods', numberKey });
+        db = await h.reload();
+        expect(await db.getRunState('tiny-woods')).toMatchObject({ coatSalt: 5, numberKey });
+        await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', numberKey: 'number-1' })).rejects.toThrow();
+    });
+
     it('a beaten shiny\'s question goes down with its mark, survives a reload, and comes off once answered (v24)', async () => {
         const h = harness();
         let db = await h.boot();

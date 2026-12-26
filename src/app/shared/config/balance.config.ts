@@ -1080,6 +1080,12 @@ export const BALANCE = {
      */
     playerNameTimeoutMs: 10_000,
     /**
+     * How long the wardrobe waits, as it opens, for the player card that owns
+     * the Trial Laurel (`WardrobeOwnershipService.load`). A slow server never
+     * holds the wardrobe shut: past this it goes by the last known card.
+     */
+    wardrobeCardWaitMs: 1_500,
+    /**
      * Salted layout seeds (`LayoutSeedService`, doc 87 §9.2.3): how long an
      * expedition start waits for `GET /pmd/seeds/layout`. The Set Out gate
      * asks as it opens, so a run start usually finds the answer there and
@@ -1105,6 +1111,13 @@ export const BALANCE = {
     seededSaveTimeoutMs: 6_000,
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
+    /**
+     * The café's Weekly Shift (`CafeWeeklyService`, doc 45 §20.4): how long
+     * sending a best, or reading the friends board, waits for api-time. No
+     * results dialog waits on a send, and one with no answer goes again
+     * later. A timeout is reported to `ConnectionHealthService.record`.
+     */
+    cafeWeeklyTimeoutMs: 8_000,
     /**
      * How long a recorded seeded attempt's input log (doc 87 §5.3, SR-6) is
      * kept on the device without its end being answered, in ms. A log is
@@ -7525,6 +7538,11 @@ export const BALANCE = {
      */
     acquisitionSlotWaitMs: 1_500,
     /**
+     * How long a fresh run waits in town for its number (doc 28 §3.1.4,
+     * `RegistryService.requestRunNumber`) before it sets out without one.
+     */
+    runNumberWaitMs: 3_000,
+    /**
      * A run's acquisition run that got no answer (offline, a timeout, a 5xx,
      * a 429) is asked again after each of these waits (`askRunGrant`), under
      * the same Idempotency-Key, while the run lasts. Every dungeon entry must
@@ -7532,6 +7550,20 @@ export const BALANCE = {
      * at most, and only for an entry whose ask failed.
      */
     acquisitionRunRetryMs: [5_000, 30_000, 120_000],
+    /**
+     * The switch of doc 28 §3.1.16 and §3.1.17: a yes to a Pokémon is kept
+     * before the Pokémon is written, a receipt is asked for it instead of a
+     * slot, and the player picks which to register, after the run or at
+     * Chansey's desk. What an earlier page kept is finished either way
+     * (`KeptRecruitsStore.settle`).
+     */
+    recruitReceipts: true as boolean,
+    /** How long a receipt the register put off waits before it is asked for again. */
+    receiptRetryMs: 10 * 60_000,
+    /** Pages of open receipts one reading of the list asks for (`OpenReceiptsService`), newest first, at the contract's largest page. */
+    openReceiptPagesMax: 10,
+    /** How long the way home from a run waits for that list once the results are closed; the next town visit opens it otherwise. */
+    registerListWaitMs: 3_000,
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` under `pageSize="auto"` renders before its
@@ -8927,6 +8959,23 @@ export const BALANCE = {
         historyMaxConversations: 30,
     },
     /**
+     * The Guild channel (doc 102 §4, idea 3, `GuildMessagesService`). Its
+     * token is `friendMessages`' above.
+     *
+     *  - `parkedLines`: how many lines from guildmates the roster does not
+     *    name yet wait for it to be read again.
+     *  - `lookUpAgainMs`: one account the roster does not have is looked up
+     *    again no sooner than this. Somebody who has left the Guild may still
+     *    be on the relay's list until their token ends.
+     *  - `rosterRetryMs`: after a first read of the roster that got no
+     *    answer, the next try.
+     */
+    guildChat: {
+        parkedLines: 20,
+        lookUpAgainMs: 60_000,
+        rosterRetryMs: 60_000,
+    },
+    /**
      * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
      * hall (`GuildRollService`, `/pmd/guilds/*`).
      *
@@ -8944,6 +8993,20 @@ export const BALANCE = {
         requestTimeoutMs: 6_000,
         pageSize: 8,
         foundMinRankTier: 3,
+    },
+    /**
+     * Guild night (doc 102 §4 idea 7), on this side of the wire
+     * (`GuildNightService`); its hours and its wait are the contract's
+     * `GUILD_NIGHT`.
+     *  - `rereadMs`: entering the square reads the guild again when it was last
+     *    read there this long ago.
+     *  - `checkMs`: the longest between two looks at whether it has started,
+     *    or at whether another notice has gone, while a line is due. Also how
+     *    often the open card looks at the clock.
+     */
+    guildNight: {
+        rereadMs: 10 * 60_000,
+        checkMs: 15_000,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the

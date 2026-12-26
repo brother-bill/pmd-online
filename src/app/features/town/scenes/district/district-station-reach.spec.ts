@@ -10,7 +10,7 @@ import { rosterBodies } from '../../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
-import { GUILD_CORNER_BANNER, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
+import { GUILD_CORNER_BANNER, GUILD_CORNER_BOOK, GUILD_CORNER_SPOTS, GUILD_HALL_DESCRIPTOR, GUILD_HALL_STATIONS } from './guild-hall-stations';
 import {
     PIER_DECK,
     SOUTH_DESCRIPTOR,
@@ -633,14 +633,18 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
     });
 
-    it("the Guild corner's four spots and its banner are walked up to, and take no station's prompt (doc 102 §4)", () => {
+    it("the Guild corner's four spots, its banner and its book are walked up to, and take no station's prompt (doc 102 §4)", () => {
         const spots = GUILD_CORNER_SPOTS.map((spot, i) => ({ key: `guildmate-${i}`, x: spot.x, y: spot.y }));
         const banner = { key: 'banner', ...GUILD_CORNER_BANNER.foot };
+        const book = { key: 'book', ...GUILD_CORNER_BOOK.foot };
         const targets: PromptTarget[] = [
             ...GUILD_HALL_STATIONS.map(station => ({ key: station.key, ...hallMarker(station.anchor) })),
             ...spots,
             banner,
+            book,
         ];
+        // The rug is off the walkable floor, so nobody walks over the book.
+        expect(reach.standable(book)).toBe(false);
         for (const target of targets) expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
         for (const spot of spots) expect(reach.standable(spot), spot.key).toBe(true);
         for (const [i, a] of spots.entries()) {

@@ -9,6 +9,10 @@ import { RescueService } from '../services/rescue.service';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { rescueJobToMission } from '../services/rescue.service';
 import type { RescueCompletionResult } from '../services/rescue.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const job = { id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 1, seed: '123',
     teamName: 'Fallen', leaderSpecies: 'Pikachu', status: 'rescued' as const, createdAt: '2026-10-14' };

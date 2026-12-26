@@ -56,6 +56,8 @@ export interface RunResume {
      * rolls the visit's own.
      */
     coatSalt?: number;
+    /** The key of the run's number (doc 28 §3.1.4), when `coatSalt` is one. Absent = the run has none, to its end. */
+    numberKey?: string;
     /** Coat draws on the resumed floor whose shiny was knocked out: they come back plain. */
     coatsTaken?: number[];
     /** The boss floor whose boss already joined, or whose Pit trial already paid: neither happens again. Absent = none. */
@@ -96,6 +98,8 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         // The floors' coats as they were (owner 2026-12-19): a resume that
         // rerolled them was a shiny farm.
         ...(state.coatSalt !== undefined ? { coatSalt: state.coatSalt } : {}),
+        // …under the number they were rolled from.
+        ...(state.numberKey !== undefined ? { numberKey: state.numberKey } : {}),
         ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
         ...(state.bossTakenFloor !== undefined ? { bossTakenFloor: state.bossTakenFloor } : {}),
         ...(state.recruitAsks?.length ? { recruitAsks: state.recruitAsks } : {}),

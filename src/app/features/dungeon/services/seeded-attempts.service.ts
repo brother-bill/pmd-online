@@ -1,8 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { ConnectionHealthService } from '@singularity/ngx-ui';
 import type {
-    SEEDED_ATTEMPT_ERRORS,
     SeededAttemptMode,
     SeededAttemptTicket,
     SeededBoardResponse,
@@ -10,8 +9,11 @@ import type {
     SeededPublicBoardMode,
     SeededPublicBoardResponse,
     SeededRelease,
+    SeededSeal,
     SeededTeamVerdict,
     SeededTodayResponse,
+    SeededWeeklyReward,
+    SeededWeeklyRewardResponse,
 } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -19,10 +21,11 @@ import { SyncService } from '../../../core/services/sync/sync.service';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
-import type { SeededEnd, SeededResult, SeededResultRecording } from '../../../shared/lib/records/seeded-records';
+import type { SeededEnd, SeededGrant, SeededResult, SeededResultRecording } from '../../../shared/lib/records/seeded-records';
 import { seededPendingEnds } from '../../../shared/lib/records/seeded-records';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { dropSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
+import { dropRewardOpen, keepRewardOpen, keptRewardOpen } from '../lib/seeded-reward-open';
 import type * as SeededFetch from './seeded-attempt-fetch';
 import { SeededReleaseStore } from './seeded-release.store';
 
@@ -44,16 +47,43 @@ export type SeededReportOutcome = SeededFetch.SeededReportOutcome;
  *   (`seededRunFor`), never recorded, and never submitted later, because an
  *   attempt submitted later has no server times.
  * - `refused`: the server's definite no to a signed-in open. Today's daily
- *   is already spent on this account (another device), or this build plays
- *   another generator than the day's (reload for the update). Nothing starts.
+ *   is already spent on this account (another device), this week's rewarded
+ *   attempt is, or this build plays another generator than the day's (reload
+ *   for the update). Nothing starts.
+ * - `no-answer`: only for a rewarded ask (doc 87 §10.3). The server did not
+ *   say it opened the week's rewarded attempt, so nothing starts: a run the
+ *   player believes is rewarded is never played unrecorded, nor as practice.
  */
 export type SeededSource =
     | { readonly kind: 'recorded'; readonly ticket: SeededAttemptTicket }
     | { readonly kind: 'released'; readonly release: SeededRelease }
     | { readonly kind: 'public' }
+    | { readonly kind: 'refused'; readonly code: SeededFetch.SeededOpenRefusal }
+    | { readonly kind: 'no-answer' };
+
+/**
+ * Where this week's one rewarded Weekly Trial attempt stands for the player
+ * at the gate (doc 87 §10.3):
+ *
+ * - `guest`: no account, so no reward. The gate says to sign in.
+ * - `off`: a build with no server, or an api-time from before the reward.
+ *   The gate says nothing of one.
+ * - `asking`: not read yet. `unanswered`: asked, and no answer came.
+ * - `unspent`: the gate offers it. Also an attempt this device opened and
+ *   never got to start (`seeded-reward-open.ts`): asking again gets it back.
+ * - `spent`: opened, on this device or another. `seal` and `vaultPoke` say
+ *   what it paid once it is settled; null while it is in play.
+ */
+export type SeededRewardStand =
+    | { readonly kind: 'guest' }
+    | { readonly kind: 'off' }
+    | { readonly kind: 'asking' }
+    | { readonly kind: 'unanswered' }
+    | { readonly kind: 'unspent'; readonly weekKey: string }
     | {
-          readonly kind: 'refused';
-          readonly code: typeof SEEDED_ATTEMPT_ERRORS.dailySpent | typeof SEEDED_ATTEMPT_ERRORS.generatorMismatch;
+          readonly kind: 'spent';
+          readonly weekKey: string;
+          readonly paid: { readonly seal: SeededSeal; readonly vaultPoke: number } | null;
       };
 
 /** A friends board read: the board, or why there is none to show. */
@@ -98,19 +128,27 @@ export type SeededPublicBoardAnswer =
  * - **The end** (`end`): the result screen waits on it once. With no answer
  *   the result is kept `pending` in the save and sent again later
  *   (`sendPendingEnds`: the gate's opening, the board's), which is safe
- *   because a repeat of the same end answers with the stored result. It
+ *   because a repeat of the same end answers with the stored result. The
+ *   week's rewarded attempt's answer carries what it paid (`SeededGrant`). It
  *   carries the attempt's input log (doc 87 §5.3, SR-6) as this device
  *   kept it (`seeded-log-store.ts`), and the kept log is dropped once the
  *   server has answered.
  * - **The board** (`board`): the caller's and their friends' ended attempts
  *   at one day or week (§7 Q7: friends only), ranked by api-time by depth,
- *   then by the server's time.
+ *   then by the server's time. The weekly's rows are rewarded attempts only,
+ *   each with its seal (§10.5).
  * - **The public board** (`publicBoard`, doc 87 §5.3, SR-7): every
- *   account's best ended Weekly Trial, or its Daily Descent when the server
+ *   account's rewarded Weekly Trial, or its Daily Descent when the server
  *   holds its team (SR-8), its top rows held for review. A guest reads it
  *   too, and the player's own verdict comes from the save
  *   (`SeededOwnTeam`). **Report** (`reportEntry`) files one of its rows
  *   for an admin; signed in only.
+ *
+ * **The week's one rewarded attempt** (doc 87 §10, #7234): `weeklyReward`
+ * is where it stands, read as the gate opens (`readWeeklyReward`), and
+ * `source('weekly', { rewarded: week })` opens it. The reward is spent by
+ * the open, so its key is kept until `rewardedAttemptSaved` and every retry
+ * goes under it, and an ask with no answer never becomes another kind of run.
  *
  * The requests are their own chunk (`seeded-attempt-fetch.ts`), loaded on
  * the first one, and nothing here imports a value from pmd-contracts: the
@@ -133,6 +171,13 @@ export class SeededAttemptsService {
     private todayAsk: Promise<SeededTodayResponse | null> | null = null;
     private sending: Promise<void> | null = null;
 
+    /** This week's rewarded attempt, as last read (`readWeeklyReward`). */
+    private readonly _weeklyReward = signal<SeededRewardStand>({ kind: 'asking' });
+    readonly weeklyReward = this._weeklyReward.asReadonly();
+    private rewardAsk: Promise<SeededRewardStand> | null = null;
+    /** The rewarded open's key, for a device whose storage keeps nothing (`seeded-reward-open.ts`). */
+    private rewardOpen: { readonly user: number; readonly week: string; readonly key: string } | null = null;
+
     /**
      * Read today's released seeds now, while the player is still choosing
      * (the Set Out gate's opening), so a guest's start finds them there and
@@ -154,8 +199,13 @@ export class SeededAttemptsService {
      * Never rejects. For a signed-in player this OPENS the attempt on the
      * server, which spends the daily's one attempt there, so call it only
      * when the run is about to start.
+     *
+     * `rewarded` names the game week whose one rewarded attempt this is (the
+     * weekly only, doc 87 §10.3). It answers `recorded`, `refused` or
+     * `no-answer`, never an unrecorded kind.
      */
-    async source(mode: SeededAttemptMode): Promise<SeededSource> {
+    async source(mode: SeededAttemptMode, ask: { readonly rewarded?: string } = {}): Promise<SeededSource> {
+        if (mode === 'weekly' && ask.rewarded !== undefined) return this.rewardedSource(ask.rewarded);
         if (!this.online) return { kind: 'public' };
         if (!this.auth.isSignedIn()) {
             const release = await this.release(mode);
@@ -174,15 +224,118 @@ export class SeededAttemptsService {
     }
 
     /**
-     * Report that a recorded attempt reached `floor`. Fire and forget: a
-     * checkpoint that gets no answer, or is refused (the pace rule), is
-     * simply not on the server, and the next floor's (or the end's) report
-     * carries the depth on. Never rejects.
+     * An unrecorded practice with nothing asked of the server: the released
+     * seed when the gate has read it, so the floors are the week's own, else
+     * the public one. For the player who chose to play on after an ask got
+     * no answer, and should not wait out another.
      */
-    checkpoint(attemptKey: string, floor: number): void {
-        void this.fetch()
-            .then(fetch => fetch?.reportSeededCheckpoint(this.http, this.auth, attemptKey, floor, BALANCE.seededReportTimeoutMs))
-            .catch(this.crashReports.reportRejection('seeded/checkpoint'));
+    unrecordedSource(mode: SeededAttemptMode, now: Date = new Date()): SeededSource {
+        const today = this._today();
+        return today && Date.parse(today.nextDayAt) > now.getTime() ? { kind: 'released', release: today[mode] } : { kind: 'public' };
+    }
+
+    /** Open `week`'s one rewarded attempt, or ask again for the one a lost answer opened. */
+    private async rewardedSource(week: string): Promise<SeededSource> {
+        // The key belongs to an account, so an account the server has not
+        // named yet (offline since boot) has nothing to open it under.
+        const user = this.auth.user()?.id;
+        if (!this.online || !this.auth.isSignedIn() || user === undefined) return { kind: 'no-answer' };
+        const fetch = await this.fetch();
+        if (!fetch) return { kind: 'no-answer' };
+        const key = this.keptRewardKey(user, week) ?? mintId();
+        this.rewardOpen = { user, week, key };
+        keepRewardOpen(user, week, key);
+        const startedAt = Date.now();
+        const reply = await fetch.openSeededAttempt(this.http, this.auth, 'weekly', key, BALANCE.seededOpenTimeoutMs, null, true);
+        if (reply.kind === 'refused') {
+            this.dropRewardKey();
+            return { kind: 'refused', code: reply.code };
+        }
+        if (reply.kind === 'opened') {
+            if (reply.ticket.rewarded === true) return { kind: 'recorded', ticket: reply.ticket };
+            // An api-time from before the reward opened a practice attempt
+            // and marked nothing. Not what was asked for, and not a key to
+            // ask with again once that server is updated.
+            this.dropRewardKey();
+            return { kind: 'no-answer' };
+        }
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return { kind: 'no-answer' };
+    }
+
+    /** The rewarded attempt is in the save, so a reload resumes it there and its open is never asked for again. */
+    rewardedAttemptSaved(): void {
+        this.dropRewardKey();
+    }
+
+    private keptRewardKey(user: number, week: string): string | null {
+        const open = this.rewardOpen;
+        return open?.user === user && open.week === week ? open.key : keptRewardOpen(user, week);
+    }
+
+    private dropRewardKey(): void {
+        this.rewardOpen = null;
+        dropRewardOpen();
+    }
+
+    /**
+     * Read where this week's rewarded attempt stands into `weeklyReward`,
+     * and answer with it. An end the save still owes goes first, so an
+     * attempt that ended offline is settled in the answer. One read at a
+     * time: a second caller waits on the first. Never rejects.
+     */
+    readWeeklyReward(): Promise<SeededRewardStand> {
+        this.rewardAsk ??= this.askWeeklyReward()
+            .catch((error: unknown): SeededRewardStand => {
+                this.crashReports.reportRejection('seeded/weekly-reward')(error);
+                return { kind: 'unanswered' };
+            })
+            .then(stand => {
+                this._weeklyReward.set(stand);
+                return stand;
+            })
+            .finally(() => (this.rewardAsk = null));
+        return this.rewardAsk;
+    }
+
+    private async askWeeklyReward(): Promise<SeededRewardStand> {
+        if (!this.online) return { kind: 'off' };
+        if (!this.auth.isSignedIn()) return { kind: 'guest' };
+        this._weeklyReward.set({ kind: 'asking' });
+        await this.sendPendingEnds();
+        const fetch = await this.fetch();
+        if (!fetch) return { kind: 'unanswered' };
+        const startedAt = Date.now();
+        const reply = await fetch.fetchSeededWeeklyReward(this.http, this.auth, BALANCE.seededOpenTimeoutMs);
+        if (reply.kind === 'reward') return this.standOf(reply.reward);
+        if (reply.kind === 'missing') return { kind: 'off' };
+        if (reply.kind === 'signed-out') return { kind: 'guest' };
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return { kind: 'unanswered' };
+    }
+
+    private standOf(answer: SeededWeeklyRewardResponse): SeededRewardStand {
+        const { weekKey, state, reward } = answer;
+        if (state === 'unspent') return { kind: 'unspent', weekKey };
+        const user = this.auth.user()?.id;
+        if (state === 'in-play' && user !== undefined && this.keptRewardKey(user, weekKey) !== null) return { kind: 'unspent', weekKey };
+        return { kind: 'spent', weekKey, paid: reward ? { seal: reward.seal as SeededSeal, vaultPoke: reward.vaultPoke } : null };
+    }
+
+    /**
+     * Report that a recorded attempt reached `floor`: true once the server
+     * holds it. The run never waits on it: a checkpoint that gets no answer,
+     * or is refused (the pace rule), is simply not on the server, and the
+     * next floor's (or the end's) report carries the depth on. Never rejects.
+     */
+    async checkpoint(attemptKey: string, floor: number): Promise<boolean> {
+        try {
+            const fetch = await this.fetch();
+            return (await fetch?.reportSeededCheckpoint(this.http, this.auth, attemptKey, floor, BALANCE.seededReportTimeoutMs)) ?? false;
+        } catch (error) {
+            this.crashReports.reportRejection('seeded/checkpoint')(error);
+            return false;
+        }
     }
 
     /**
@@ -214,7 +367,14 @@ export class SeededAttemptsService {
         if (reply.kind === 'recorded') {
             const timeMs = Math.max(0, Date.parse(reply.result.floorAt) - Date.parse(reply.result.startedAt));
             const team = reply.result.team;
-            return { attemptKey, state: 'recorded', timeMs: Number.isFinite(timeMs) ? timeMs : 0, ...(team ? { team } : {}) };
+            const reward = reply.result.reward;
+            return {
+                attemptKey,
+                state: 'recorded',
+                timeMs: Number.isFinite(timeMs) ? timeMs : 0,
+                ...(team ? { team } : {}),
+                ...(reward ? { reward: grantOf(reward) } : {}),
+            };
         }
         if (reply.kind === 'refused') return { attemptKey, state: 'refused', code: reply.code };
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
@@ -372,6 +532,11 @@ export class SeededAttemptsService {
             return null;
         }
     }
+}
+
+/** The grant as the save keeps it. */
+function grantOf(reward: SeededWeeklyReward): SeededGrant {
+    return { seal: reward.seal as SeededSeal, vaultPoke: reward.vaultPoke, items: reward.items.map(item => ({ ...item })), badges: [...reward.badges] };
 }
 
 /** Whether a public board lists the caller: among its rows, or as their own below them. */

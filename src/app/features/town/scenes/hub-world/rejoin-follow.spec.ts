@@ -1,4 +1,4 @@
-import { classifyRejoinFollow, ownRunResume, squareRunStartWay } from './rejoin-follow';
+import { classifyRejoinFollow, followedNumberKey, ownRunResume, squareRunStartWay } from './rejoin-follow';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
@@ -216,6 +216,22 @@ describe('ownRunResume', () => {
         expect(ownRunResume(row, 2).coatsTaken).toEqual([3]);
         expect(ownRunResume(row, 4)).not.toHaveProperty('coatsTaken');
         expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
+    });
+
+    it('goes by the party\'s run number, or by our own parked one when the party rolls the coats it names (doc 28 §3.1.4)', () => {
+        const THEIRS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const OURS = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e03'; // gitleaks:allow (a fixture run number, not a secret)
+        const mine = parked({ coatSalt: 0x51a7, numberKey: OURS });
+        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS }, mine)).toBe(THEIRS);
+        expect(followedNumberKey({ coatSalt: 0x51a7, numberKey: THEIRS })).toBe(THEIRS);
+        // A member whose build says nothing of numbers brings our own run back
+        expect(followedNumberKey({ contentsSalt: 9, coatSalt: 0x51a7 }, mine)).toBe(OURS);
+        // Other coats are not the ones our number stands for
+        expect(followedNumberKey({ contentsSalt: 9 }, mine)).toBeNull();
+        expect(followedNumberKey({}, mine)).toBeNull();
+        expect(followedNumberKey({ coatSalt: 0x51a7 }, parked({ coatSalt: 0x51a7 }))).toBeNull();
+        expect(followedNumberKey({ coatSalt: 0x51a7 })).toBeNull();
+        expect(ownRunResume(mine, 2)).not.toHaveProperty('numberKey');
     });
 
     it('a beaten shiny still waiting for our answer comes back on whatever floor the party is', () => {

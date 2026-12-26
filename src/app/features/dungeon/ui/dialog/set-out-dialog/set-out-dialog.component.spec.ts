@@ -24,6 +24,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../../../shared/config/pit-config';
+import { DAILY_POOLS_FROM_DAY, dailyJobsFor, generateDailyBoard } from '@singularity/pmd-contracts';
 import { raidDungeonDef } from '../../../../../shared/config/raid-config';
 import { haulPool } from '../../../../../shared/lib/material-haul/material-haul';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
@@ -37,16 +38,17 @@ import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-boar
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
-import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
+import { CAMPAIGN_ROUTE, routeActOf } from '../../../../story/lib/campaigns/campaign-route';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
 import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
-import { SEEDED_DAILY_ID } from '../../../lib/seeded-run';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID } from '../../../lib/seeded-run';
+import { SeededAttemptsService, type SeededRewardStand } from '../../../services/seeded-attempts.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../lib/seeded-entry';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
@@ -134,6 +136,14 @@ describe('SetOutDialogComponent', () => {
      */
     const SPEC_DAY_GENERATOR = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
     let seededGenerator = SPEC_DAY_GENERATOR;
+    /** Where the week's rewarded attempt stands (doc 87 §10.3): none on offer unless a test says so, and each read's answer in turn. */
+    const reward = signal<SeededRewardStand>({ kind: 'off' });
+    let rewardReads: SeededRewardStand[] = [];
+    const readWeeklyReward = vi.fn(async () => {
+        const answer = rewardReads.shift();
+        if (answer) reward.set(answer);
+        return reward();
+    });
     /** The dungeons this save has starred; none unless a test says so. */
     let starred = new Set<string>();
     /** Every star write waits for this: a test can fail it. */
@@ -167,6 +177,9 @@ describe('SetOutDialogComponent', () => {
         journalRows = [];
         seeded = {};
         seededGenerator = SPEC_DAY_GENERATOR;
+        reward.set({ kind: 'off' });
+        rewardReads = [];
+        readWeeklyReward.mockClear();
         starred = new Set();
         starWrite = async () => undefined;
         markDirty.mockClear();
@@ -293,7 +306,8 @@ describe('SetOutDialogComponent', () => {
                     useValue: { tables: spawnTables.asReadonly(), load: () => loadSpawnTables() },
                 },
                 { provide: HANDBOOK, useValue: { openJournal } },
-                { provide: TownRecordsService, useValue: { seeded: async () => seeded } },
+                { provide: SeededAttemptsService, useValue: { weeklyReward: reward.asReadonly(), readWeeklyReward } },
+                fakeTownRecords(() => seeded),
                 { provide: SEEDED_BUILD_GENERATOR, useFactory: () => seededGenerator },
             ],
         });
@@ -585,6 +599,78 @@ describe('SetOutDialogComponent', () => {
             const panel = pane().querySelector<HTMLElement>('[data-set-out-event="seeded-daily"]')!;
             expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain(why!);
             expect(panel.textContent).not.toMatch(/reload/i);
+        });
+
+        describe('the Weekly Trial\'s one rewarded attempt (doc 87 §10.3)', () => {
+            const WEEK = '2026-W45';
+            const UNSPENT: SeededRewardStand = { kind: 'unspent', weekKey: WEEK };
+            const choice = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="seeded-choice-${id}"]`);
+            const confirmButton = (key: string) =>
+                [...document.querySelectorAll<HTMLButtonElement>('app-confirm-dialog button')].find(b => b.textContent!.trim() === enText(key));
+            const press = async (button: HTMLButtonElement | null | undefined) => {
+                button!.click();
+                await settle();
+            };
+
+            async function enterWeekly(...answers: SeededRewardStand[]) {
+                onServerDay('2026-11-05T15:30:00Z', '2026-11-05', WEEK);
+                rewardReads = answers;
+                const { closed } = await open();
+                tab('set_out.tab.events.name').click();
+                await settle();
+                await press(row(/weekly trial/i));
+                await press(enterButton());
+                return closed;
+            }
+
+            it('is read as the gate opens, and Enter offers it beside Practice while it is unspent', async () => {
+                const closed = await enterWeekly(UNSPENT);
+                expect(readWeeklyReward).toHaveBeenCalledOnce();
+                expect(row(/weekly trial/i).textContent).toContain(enText('set_out.seeded.reward.status.unspent'));
+                expect(closed).not.toHaveBeenCalled();
+                for (const id of ['rewarded', 'practice']) expect(choice(id)!.hasAttribute('libgamebtn')).toBe(true);
+                await press(choice('practice'));
+                expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_ID }));
+            });
+
+            it('confirms before it is spent, focus on the answer that spends nothing', async () => {
+                const closed = await enterWeekly(UNSPENT);
+                await press(choice('rewarded'));
+                expect(document.querySelector('app-confirm-dialog')!.textContent).toContain(
+                    'This is your one rewarded attempt this week. It counts however it ends.',
+                );
+                expect(confirmButton('set_out.seeded.reward.confirm.back')!.hasAttribute('cdkFocusInitial')).toBe(true);
+                await press(confirmButton('set_out.seeded.reward.confirm.back'));
+                // Back at the gate, nothing chosen; Enter asks again.
+                expect(closed).not.toHaveBeenCalled();
+                await press(enterButton());
+                await press(choice('rewarded'));
+                await press(confirmButton('set_out.seeded.reward.confirm.go'));
+                expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_REWARDED_ID }));
+            });
+
+            it('asks nothing once it is spent, for a guest, or of an attempt in play', async () => {
+                const closed = await enterWeekly({ kind: 'spent', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } });
+                expect(choice('practice')).toBeNull();
+                expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_ID }));
+            });
+
+            it('an attempt in play is resumed, not asked about', async () => {
+                seeded = { weekly: { attempt: { key: WEEK, salt: null, startedAt: '', floor: 12, turns: 0, elapsedMs: 0, team: [] } } };
+                const closed = await enterWeekly(UNSPENT);
+                expect(choice('rewarded')).toBeNull();
+                expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_WEEKLY_ID }));
+            });
+
+            it('with no answer from the server it says so, and Try again reads once more', async () => {
+                const closed = await enterWeekly({ kind: 'unanswered' }, UNSPENT);
+                expect(document.querySelector('app-seeded-choice-dialog')!.textContent).toContain(enText('set_out.seeded.reward.ask.unreachable_title'));
+                expect(choice('rewarded')).toBeNull();
+                await press(choice('retry'));
+                expect(readWeeklyReward).toHaveBeenCalledTimes(2);
+                expect(choice('rewarded')).not.toBeNull();
+                expect(closed).not.toHaveBeenCalled();
+            });
         });
 
         it('opened for the Daily Descent (the board\'s notice), it starts on Events with that row under the cursor', async () => {
@@ -2815,6 +2901,44 @@ describe('SetOutDialogComponent', () => {
             await settle();
             const node = pane().querySelector('app-gate-map button.node[data-node="the-hometown-wilds"]')!;
             expect(node.querySelector('.sr-only')!.textContent).toContain(spoken);
+        });
+
+        it('counts only the notices the board shows this team: none past its story, however many doors are open', async () => {
+            unlockAll = true;
+            cleared = false;
+            const { ref } = await openFree();
+            await settle();
+            const counted = () => ref.componentInstance!['board']().map(notice => notice.dungeonId);
+            // Nothing cleared: Tiny Woods is the only place on the story's route so far.
+            expect(counted().filter(id => id !== TINY_WOODS.id && routeActOf(id))).toEqual([]);
+        });
+
+        it("counts the day's whole board for a team that has cleared everything", async () => {
+            unlockAll = true;
+            cleared = true;
+            const { ref } = await openFree();
+            await settle();
+            const counted = ref.componentInstance!['board']().map(notice => notice.id);
+            const today = generateDailyBoard(counted[0].slice('daily-'.length, 'daily-YYYY-MM-DD'.length));
+            expect(counted).toEqual(today.map(notice => notice.id));
+        });
+
+        it('a gate left open over the daily rollover asks for the new day’s jobs', async () => {
+            unlockAll = true;
+            cleared = true;
+            const day = signal('2027-01-03');
+            vi.spyOn(TestBed.inject(ServerClock), 'gameDay').mockImplementation(() => day());
+            const { ref } = await openFree();
+            await settle();
+            const counted = () => ref.componentInstance!['board']().map(job => job.id);
+            expect(counted()).toEqual(generateDailyBoard('2027-01-03').map(job => job.id));
+
+            day.set(DAILY_POOLS_FROM_DAY);
+            await settle();
+            const reached = DUNGEON_REGISTRY.map(dungeon => dungeon.id);
+            const jobs = dailyJobsFor({ dateUtc: DAILY_POOLS_FROM_DAY, reached, posted: [] });
+            expect(jobs).toHaveLength(8);
+            expect(counted()).toEqual(jobs.map(job => job.id));
         });
 
         it("never offers Kirlia's quests: they are posted on Lastlight's own board (doc 71 §15 item 16)", async () => {
