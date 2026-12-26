@@ -1,6 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, type Type, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, InjectionToken, Injector, type Type, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
     LibGameButtonDirective,
     LibGameScrollStripComponent,
@@ -66,6 +66,11 @@ type Shelf = 'today' | HelperShelf;
 /** What Bonsly has; today's shop is Sudowoodo's own. */
 const HELPER_SHELVES = ['rooms', 'tracked'] as const;
 type HelperShelf = (typeof HELPER_SHELVES)[number];
+
+/** The counter's own dialog, fetched when its first list is opened. */
+export const WARES_COUNTER_LOADER = new InjectionToken<() => Promise<Type<unknown>>>('WARES_COUNTER_LOADER', {
+    factory: () => async () => (await import('../kecleon-shop-dialog/kecleon-shop-dialog.component')).KecleonShopDialogComponent,
+});
 
 /** What is no furniture, from the counter that sold it all along, and which of its shelves each is. */
 const COUNTERS = {
@@ -379,6 +384,7 @@ export class WaresShopDialogComponent {
         return panel && panel in COUNTERS ? (panel as Counter) : null;
     });
     /** The counter's own component, fetched when it is first asked for. */
+    private readonly loadCounter = inject(WARES_COUNTER_LOADER);
     protected readonly counter = signal<Type<unknown> | null>(null);
     protected readonly counterFailed = signal(false);
     /** What tells the counter which shelves to show; another one for each, so each opens anew. */
@@ -730,8 +736,7 @@ export class WaresShopDialogComponent {
         if (this.counter()) return;
         this.counterFailed.set(false);
         try {
-            const { KecleonShopDialogComponent } = await import('../kecleon-shop-dialog/kecleon-shop-dialog.component');
-            this.counter.set(KecleonShopDialogComponent);
+            this.counter.set(await this.loadCounter());
         } catch (error) {
             this.crashes.reportRejection('WaresShop.counter')(error);
             this.counterFailed.set(true);

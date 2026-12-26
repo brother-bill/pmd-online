@@ -1,5 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { wareRoomsForDayKey, type WaresPurchaseCheckRequest } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -28,7 +28,7 @@ import { usePacks } from '../../../../../shared/config/pack-assets';
 import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
 import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
-import { WaresShopDialogComponent } from './wares-shop-dialog.component';
+import { WARES_COUNTER_LOADER, WaresShopDialogComponent } from './wares-shop-dialog.component';
 
 /** The server's word on a sale. */
 const check = vi.fn<(request: WaresPurchaseCheckRequest) => Promise<WaresCheckResult>>();
@@ -51,6 +51,9 @@ const SOFA: CatalogPiece = { name: 'RA_Sofa_1', file: FIRST, label: 'Sofa 1', ki
 const COUCH: CatalogPiece = { name: 'RB_Couch_1', file: OTHER, label: 'Couch 1', kind: 'couch', size: [2.7, 1.4, 0.8], picture: 'RB_Couch_1', repeat: false };
 const BUOY: CatalogPiece = { ...COUCH, name: 'R1001_Couch_1', file: 1001, picture: 'R1001_Couch_1' };
 
+@Component({ selector: 'app-test-counter', changeDetection: ChangeDetectionStrategy.OnPush, template: 'counter' })
+class CounterComponent {}
+const loadCounter = vi.fn(async (): Promise<unknown> => CounterComponent);
 const attach = vi.fn((_stage: unknown) => () => undefined);
 
 /** What `show` answers, for a shop that is slow or does not come. */
@@ -67,6 +70,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
         providers: [
             { provide: DialogRef, useValue: { close } },
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
+            { provide: WARES_COUNTER_LOADER, useValue: loadCounter },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => [SOFA, COUCH, BUOY] },
             { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: 4, kind: 'paint' }], floors: [{ file: 7, kind: 'wood' }], windows: [] }) },
             { provide: ServerClock, useValue: { gameDay: () => DAY, now: () => new Date(`${DAY}T12:00:00Z`), ensureSynced: async () => undefined } },
@@ -233,6 +237,15 @@ describe('the Sudowoodo Wares preview', () => {
         const { counterOutlet } = shop as unknown as { counterOutlet(): { get(token: unknown, none: null): unknown } };
         expect(counterOutlet().get(DIALOG_DATA, null)).toEqual({ kind: 'wares', beside });
         expect(counterOutlet().get(DialogRef, null)).toBeNull();
+    });
+
+    it('says that the counter did not load, and brings it once it does', async () => {
+        loadCounter.mockRejectedValueOnce(new Error('no chunk'));
+        const { root, click } = await mount();
+        await click('[data-entry="emotes"]');
+        expect(root.querySelector('.panel.counter')!.textContent).toContain('This did not load.');
+        await click('.panel.counter .note + button');
+        expect(root.querySelector('app-test-counter')).not.toBeNull();
     });
 
     it('is left by a press past its walls, once nothing is open', async () => {
