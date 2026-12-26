@@ -94,6 +94,7 @@ import type {
     PartyInvitePayload,
     PartyInviteReplyPayload,
     PartyWhereabouts,
+    PeerHit,
     PeerSelfEffect,
     PeerDisplacement,
     PeerItemFlight,
@@ -121,6 +122,7 @@ import {
     PARTY_INVITE_REPLIES,
     PEER_CUES,
     PEER_ITEM_ACTIONS,
+    peerHitOf,
     STRIKE_REFUSALS,
 } from './protocol';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
@@ -961,24 +963,17 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'attackHitPeer': {
             const targetPeerId = id(raw['targetPeerId']);
-            const damage = amount(raw['damage']);
+            const hit = peerHit(raw);
             const moveName = optional(raw['moveName'], v => id(v));
-            const status = optional(raw['status'], statuses);
-            const crit = optional(raw['crit'], flag);
-            const eff = optional(raw['eff'], num);
             const hitVfx = optional(raw['vfx'], vfx);
             const speed = optional(raw['speed'], num);
-            if (!targetPeerId || damage === null) return null;
-            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
-            if (bad(speed)) return null;
+            if (!targetPeerId || !hit) return null;
+            if (bad(moveName) || bad(hitVfx) || bad(speed)) return null;
             return {
                 kind: 'attackHitPeer',
                 targetPeerId,
-                damage,
+                ...hit,
                 moveName: moveName ?? undefined,
-                status: status ?? undefined,
-                crit: crit ?? undefined,
-                eff: eff ?? undefined,
                 vfx: hitVfx ?? undefined,
                 speed: speed ?? undefined,
             };
@@ -1239,6 +1234,10 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // The type its bag item turned it into (doc 88 §8 EX-6g), by the same
         // rule: one of the 18, and only for a player.
         const typeShift = typeof targetPeerId === 'string' ? pokemonType(entry['typeShift']) : undefined;
+        // Its stocks and its Grudge (EX-6h), only a player's and by the same
+        // rule: anything else drops the field, never the hit.
+        const stockpile = typeof targetPeerId === 'string' ? optional(entry['stockpile'], stockpileCount) : undefined;
+        const grudge = entry['grudge'] === true && typeof targetPeerId === 'string';
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1247,9 +1246,11 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift' | 'stockpile' | 'grudge'> = {};
         if (warp) outcome.warp = true;
         if (typeShift) outcome.typeShift = typeShift;
+        if (typeof stockpile === 'number') outcome.stockpile = stockpile;
+        if (grudge) outcome.grudge = true;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
@@ -1273,6 +1274,15 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
             ...outcome,
         };
     });
+}
+
+/**
+ * The one hit a message carries by itself (`PeerHit`): the same row an
+ * event's hit is, by the same rules, so a malformed field refuses it.
+ */
+function peerHit(raw: Record<string, unknown>): PeerHit | null {
+    const [hit] = replicatedHits([raw]) ?? [];
+    return hit ? peerHitOf(hit) : null;
 }
 
 /**
@@ -1509,23 +1519,17 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
         case 'peerAttackApplied': {
             const targetPeerId = id(raw['targetPeerId']);
             const byPeerId = id(raw['byPeerId']);
-            const damage = amount(raw['damage']);
+            const hit = peerHit(raw);
             const moveName = optional(raw['moveName'], v => id(v));
-            const status = optional(raw['status'], statuses);
-            const crit = optional(raw['crit'], flag);
-            const eff = optional(raw['eff'], num);
             const hitVfx = optional(raw['vfx'], vfx);
-            if (!targetPeerId || !byPeerId || damage === null) return null;
-            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
+            if (!targetPeerId || !byPeerId || !hit) return null;
+            if (bad(moveName) || bad(hitVfx)) return null;
             return {
                 kind: 'peerAttackApplied',
                 targetPeerId,
                 byPeerId,
-                damage,
+                ...hit,
                 moveName: moveName ?? undefined,
-                status: status ?? undefined,
-                crit: crit ?? undefined,
-                eff: eff ?? undefined,
                 vfx: hitVfx ?? undefined,
             };
         }

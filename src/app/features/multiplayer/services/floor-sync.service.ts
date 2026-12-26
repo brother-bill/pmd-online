@@ -82,6 +82,7 @@ import type {
     GridPos,
     MoveWaitNote,
     PartyLeave,
+    PeerHit,
     PeerItemFlight,
     ReplicatedHit,
     PeerStrikeTiming,
@@ -96,6 +97,7 @@ import {
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
     isExitWord,
+    peerHitOf,
     SPAR_SWEEP_STRIKES_FORFEIT,
     SWEEP_STRIKES_GONE,
     SWEEP_STRIKES_HUB,
@@ -1155,16 +1157,12 @@ export class FloorSyncService {
     /** A thrown supportive item landed on a peer (everyone hears; the
      *  target owner applies the effect, others just narrate). */
     onPeerItemApplied?: (targetPeerId: string, byPeerId: string, itemKey: string) => void | Promise<void>;
-    /** A teammate's attack hit a teammate (confusion / room-wide move). Only
-     *  the target's own client turns the reported numbers into real HP. */
+    /** A player's move landed on another player (`attackHitPeer`). Only the
+     *  target's own client makes the reported hit real. */
     onPeerAttackApplied?: (
         targetPeerId: string,
         byPeerId: string,
-        hit: {
-            damage: number;
-            status?: string[];
-            crit?: boolean;
-            eff?: number;
+        hit: PeerHit & {
             /** Attacker's move VFX — a spar's hits ARE the show (doc 25 §6). */
             vfx?: PeerVfxHit[];
         },
@@ -2468,30 +2466,26 @@ export class FloorSyncService {
         return true;
     }
 
-    /** My attack struck another player — a teammate (confusion / room-wide
-     *  move) or a sparring opponent. Either way I resolved it against my
-     *  cosmetic mirror of them and only their client can make it real. */
+    /** My move landed on another player: a sparring opponent, or the seat
+     *  beside me. I resolved it against my cosmetic mirror of them and only
+     *  their client can make it real, so the whole hit goes to them. */
     reportAttackHitPeer(
         targetPeerId: string,
-        hit: {
-            damage: number;
-            status?: string[];
-            crit?: boolean;
-            eff?: number;
+        hit: PeerHit & {
             vfx?: PeerVfxHit[];
             /** Attacker's SPEED stat — the sparring hit order (doc 25 §6). */
             speed?: number;
         },
         moveName?: string,
     ): void {
+        // Raised inside one of our strikes on a host-combat floor: that
+        // strike's `strikeResolved` hits carry it to its owner, once.
+        if (this.strikeReports && this.hostResolvesCombat()) return;
         this.submitIntent({
             kind: 'attackHitPeer',
             targetPeerId,
-            damage: hit.damage,
+            ...peerHitOf(hit),
             moveName,
-            status: hit.status,
-            crit: hit.crit,
-            eff: hit.eff,
             vfx: hit.vfx,
             speed: hit.speed,
         });
@@ -4170,13 +4164,7 @@ export class FloorSyncService {
             this.waitForEffect(this.onPeerAttackApplied?.(
                 body.targetPeerId,
                 body.byPeerId,
-                {
-                    damage: body.damage,
-                    status: body.status,
-                    crit: body.crit,
-                    eff: body.eff,
-                    vfx: body.vfx,
-                },
+                { ...peerHitOf(body), vfx: body.vfx },
                 body.moveName,
             ));
         }

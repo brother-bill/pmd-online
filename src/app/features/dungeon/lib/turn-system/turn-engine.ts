@@ -22,7 +22,7 @@ import type { Scene } from 'phaser';
 import { emitMoveVfx, emitStrikeSfx, strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import type { MoveVfxHit, StrikeSfx } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
-import { replicatedHitsFromResults } from './replicated-hits';
+import { hitDoesAnything, replicatedHitsFromResults } from './replicated-hits';
 import { emitColumn, emitStatusBeam } from '../sheets/column-vfx';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
@@ -9139,11 +9139,22 @@ export class TurnEngine implements TurnEngineContext {
             );
             tell(target, landed);
         }
-        // Commander (#6486, part 21): a Dondozo near a holder on its side,
-        // once a floor, when either of the two is among the arrivals.
+        this.applyCommander(arrivals, owned, tell);
+    }
+
+    /**
+     * Commander (#6486, part 21): a Dondozo near a holder on its side, once a
+     * floor, when either of the two is among the arrivals. The holder is
+     * looked for among the teammates' mirrors too (`teammateArrived`).
+     */
+    private applyCommander(
+        arrivals: readonly DungeonEntity[],
+        owned: (body: DungeonEntity) => boolean,
+        tell: (body: DungeonEntity, landed: Record<string, number>) => void,
+    ): void {
         const arrived = new Set(arrivals.map(body => body.id));
-        const bodies = this.everyoneOnFloor();
-        for (const partner of bodies) {
+        const bodies = this.getFloorBodies();
+        for (const partner of this.everyoneOnFloor()) {
             if (!owned(partner) || partner.stats.commanded) continue;
             const command = abilityCommandedPartner(partner, bodies);
             if (!command || !(arrived.has(partner.id) || arrived.has(command.holder.id))) continue;
@@ -9229,8 +9240,11 @@ export class TurnEngine implements TurnEngineContext {
      * stops it. No draws.
      */
     private applyHospitality(): void {
-        const bodies = this.getFloorBodies();
-        const guests = [this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())];
+        this.hostGuests([this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())]);
+    }
+
+    /** Hospitality for each of `guests`, all bodies this client owns, from a holder among `bodies`. */
+    private hostGuests(guests: readonly DungeonEntity[], bodies: readonly DungeonEntity[] = this.getFloorBodies()): void {
         let healed = false;
         for (const guest of guests) {
             if (guest.stats.hp <= 0 || guest.stats.hp >= guest.stats.maxHp || isHealBlocked(guest)) continue;
@@ -9250,6 +9264,33 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (healed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /** The teammate players whose arrival on this floor was answered (`teammateArrived`). */
+    private readonly teammatesMet = new Set<string>();
+    /** Our leader had its one Hospitality of this floor. */
+    private leaderHosted = false;
+
+    /**
+     * MP: a teammate player's mirror stands on this floor. Mirrors are built
+     * from presence, after `run` has gone through the floor-entry abilities,
+     * so what a teammate's Pokémon does to ours as it arrives happens here,
+     * the first time each is seen: its Hospitality heals our leader, once a
+     * floor, and its Commander orders our Dondozo. Only our own leader
+     * changes, and only this screen says so, as with Healer: every other
+     * body is its owner's, who sees the same arrival. The reach is the
+     * abilities' own, from where the two stand. No draws.
+     */
+    teammateArrived(mirror: DungeonEntity): void {
+        if (this.teammatesMet.has(mirror.id) || isEnemy(mirror)) return;
+        this.teammatesMet.add(mirror.id);
+        const leader = this.playerAdapter;
+        if (!this.leaderHosted) {
+            const before = leader.stats.hp;
+            this.hostGuests([leader], [leader, mirror]);
+            this.leaderHosted = leader.stats.hp > before;
+        }
+        this.applyCommander([mirror], body => body === leader && leader.stats.hp > 0, () => undefined);
     }
 
     /**
@@ -10224,11 +10265,13 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * MP friendly fire (doc 10 §2): our own swing landed on a remote
-     * teammate's mirror. Locally that mirror is cosmetic — presence
-     * re-clamps its HP a tick later — so the hit only becomes real if the
-     * OWNING client applies it. Report it and let them, exactly like a
-     * thrown supportive item (PEER_ITEM_HIT).
+     * MP (doc 10 §2): our own move landed on another player's mirror.
+     * Locally that mirror is cosmetic — presence re-clamps it a tick later —
+     * so what it did only becomes real if the OWNING client applies it.
+     * Report the whole hit, serialized as a strike's hits are, and let them,
+     * exactly like a thrown supportive item (PEER_ITEM_HIT). On a co-op
+     * floor the strike itself carries it (`submitHostStrike`), and the
+     * report ends in `FloorSyncService.reportAttackHitPeer`.
      *
      * Enemy-side attackers are skipped: an enemy hitting a peer is already
      * host-resolved and replicated through `enemyActed.hits`, and reporting
@@ -10242,18 +10285,11 @@ export class TurnEngine implements TurnEngineContext {
         if (attacker.isRemotePeer || isEnemy(attacker)) return;
         for (const result of results) {
             if (!result.hit || !result.targetId) continue;
-            const status = result.statusApplied ?? [];
-            if (result.damage <= 0 && status.length === 0) continue;
             const target = this.getEntitiesById(result.targetId);
             if (!target?.isRemotePeer) continue;
-            EventBus.emit(AppEvents.PEER_ATTACK_HIT, {
-                peerEntityId: target.id,
-                damage: result.damage,
-                moveName,
-                status,
-                crit: result.isCritical,
-                eff: result.typeEffectiveness,
-            });
+            const [hit] = this.buildReplicatedHits([result]);
+            if (!hit || !hitDoesAnything(hit)) continue;
+            EventBus.emit(AppEvents.PEER_ATTACK_HIT, { peerEntityId: target.id, moveName, hit });
         }
     }
 

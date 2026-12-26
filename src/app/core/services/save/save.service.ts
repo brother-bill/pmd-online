@@ -197,6 +197,7 @@ import {
     withoutBagReturn,
     type BagWayHome,
 } from './suspended-runs';
+import { liveHands, settledSave, withHand, withSettledHands } from './parked-hands';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -2330,6 +2331,54 @@ export class SaveService {
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
         await doc.incrementalPatch(patch);
+    }
+
+    /**
+     * Put the held slots of a parked Pit run's members back as the run was
+     * parked, once, and leave them to the roster from then on
+     * (`parked-hands.ts`). After a Save & leave they already are; after a
+     * reload they can be a give or a take ahead of the parked bag. Called on
+     * the way into town, before anything there reads or changes a held item,
+     * and before a run is built again from its own row. Never with that run
+     * in play. The slots go first and the row's mark after, so a page that
+     * dies in between does the same again.
+     */
+    async settleParkedHands(): Promise<void> {
+        await this.storageMutation(async () => {
+            const rows = (await this.db.listRunStates()).filter(row => row.pitParty?.some(member => member.handLive));
+            if (rows.length === 0) return;
+            const { storyFlags } = await this.getProfile();
+            const { pmdRoster, pmdRunState } = await this.db.collections();
+            for (const row of rows) {
+                const settled = new Set<string>();
+                for (const { rosterId, heldItem } of liveHands(row, storyFlags)) {
+                    const doc = await pmdRoster.findOne(rosterId).exec();
+                    if (!doc) continue;
+                    if ((doc.heldItem ?? null) !== (heldItem ?? null)) {
+                        await doc.incrementalModify(entry => withHand(entry, heldItem ?? null));
+                    }
+                    settled.add(rosterId);
+                }
+                if (settled.size === 0) continue;
+                const parked = await pmdRunState.findOne(row.id).exec();
+                // Not a new save of the run: its `updatedAt` names it (`suspendedRunKey`)
+                await parked?.incrementalModify(current => (current.updatedAt === row.updatedAt
+                    ? { ...current, pitParty: withSettledHands(current.pitParty ?? [], settled) }
+                    : current));
+            }
+        });
+    }
+
+    /**
+     * Empty a roster member's held slot if it still holds `itemId`, and leave
+     * any other item where it is. Checked inside the write, so a give still
+     * on its way to the row is seen.
+     */
+    async emptyHeldSlot(id: string, itemId: string): Promise<void> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        await doc?.incrementalModify(current =>
+            current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
     }
 
     /**
@@ -5112,19 +5161,22 @@ export class SaveService {
         // writes the blob's beside them (`mergeSuspendedRuns`). Any other
         // import replaces them with the blob's.
         const blobRuns = blobSuspendedRuns(blob);
+        // Sent up mid-floor, its roster can be a give or a take ahead of the bag its Pit run is parked with
+        const settled = settledSave(blobRuns ?? [], blob.roster, blob.profile.storyFlags);
         let runsKept = 0;
         if (options.keepSuspendedRuns) {
-            runsKept = await this.mergeRunStates(collections, blobRuns, options.acceptedRuns ?? new Set());
+            runsKept = await this.mergeRunStates(
+                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set(), new Set(blob.roster.map(entry => entry.id)));
         } else {
             await this.db.clearRunState(undefined, true);
-            await this.writeCarriedRuns(collections, blobRuns ?? []);
+            await this.writeCarriedRuns(collections, settled.runs);
         }
         await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
+        await this.replaceRoster(collections.pmdRoster, settled.roster, options.rosterLocal ?? []);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
@@ -5229,6 +5281,7 @@ export class SaveService {
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
         blobRuns: readonly PmdRunState[] | null,
         accepted: ReadonlySet<string>,
+        rosterIds: ReadonlySet<string>,
     ): Promise<number> {
         const docs = await collections.pmdRunState.find().exec();
         const { keep, adopt } = mergeSuspendedRuns(docs.map(doc => doc.toJSON() as PmdRunState), blobRuns, accepted);
@@ -5240,6 +5293,9 @@ export class SaveService {
             // in: a run kept beside it holds none, or it would pay it twice.
             else if (doc.walletAtCollapse) {
                 await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => row);
+            } else if (doc.pitParty?.some(member => member.handLive && rosterIds.has(member.rosterId))) {
+                // The roster coming in was never in that run: what it holds stays (`parked-hands.ts`)
+                await doc.incrementalModify(row => ({ ...row, pitParty: withSettledHands(row.pitParty ?? [], rosterIds) }));
             }
         }
         await this.writeCarriedRuns(collections, adopt);

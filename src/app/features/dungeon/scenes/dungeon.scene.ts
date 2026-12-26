@@ -21,7 +21,7 @@ import { DANGER_RANGE_TILES } from '../../multiplayer/lib/floor-state';
 import { partyStrikeSeed } from '../lib/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../lib/turn-system/combat-sheet';
 import { applyCombatSheet } from '../lib/turn-system/remote-peer-entity';
-import { hitLogGroups } from '../lib/turn-system/replicated-hits';
+import { hitLogGroups, isSupportHit } from '../lib/turn-system/replicated-hits';
 import { DecoyEntity } from '../lib/turn-system/decoy-entity';
 import { shieldedBlast } from '../lib/turn-system/explosion-blast';
 import { reconcileDecoys, standingDecoys } from './decoy-sync';
@@ -189,6 +189,7 @@ import type {
     FloorIntent,
     PeerDisplacement,
     PeerItemFlight,
+    PeerHit,
     PeerSelfEffect,
     PeerStrikeTiming,
     ReplicatedHit,
@@ -475,6 +476,7 @@ import type { DojoResultsData } from '../ui/dialog/dojo-results-dialog/dojo-resu
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
+import { handsAtResume, withLiveHands } from '../../../core/services/save/parked-hands';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { entityRef } from '../../../shared/lib/log-line/log-line';
@@ -1970,6 +1972,15 @@ export class DungeonScene extends BaseScene {
         // Not awaited: only the boss floor needs the answer.
         this.bossFloor.beginRun();
 
+        // A run built again from its own row without passing town (Try again):
+        // the roster goes back to the row's hands before anyone reads them.
+        // From town they are back already (`DistrictScene`).
+        if (this.run.isPit() && this.pitResumeParty?.some(member => member.handLive)) {
+            await this.saveService.settleParkedHands()
+                .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
+            if (this.sceneVisit !== visit) return;
+        }
+
         // The saved leader decides which sprite/species the player runs as
         try {
             const leader = await this.saveService.getLeader();
@@ -2692,13 +2703,15 @@ export class DungeonScene extends BaseScene {
      * FLOOR HOST, host-combat floor (doc 55 ticket 6): our strike goes out
      * as the same ONE ordered outcome a teammate's does — `strikeResolved`,
      * then its KOs — in place of the `peerActed` and per-enemy HP we used
-     * to send. Its hits name enemies and escorts only: a hit on a teammate
-     * still reaches them as friendly fire (`attackHitPeer`), and theirs to
-     * apply, so it is left off rather than carried twice.
+     * to send. Its hits on teammates ride it too, whole (a heal, a cure, a
+     * stat change, a shield, friendly fire), and each one's owner applies
+     * them (`renderResolvedStrike`), as they do from a guest's strike:
+     * `reportAttackHitPeer` sends nothing beside it. What it did to our own
+     * leader is already on this body, and stays off.
      */
     private submitHostStrike(strike: PlayerStrike, spd: number): void {
         const adapter = this.playerAdapter!;
-        const hits = strike.hits.filter(hit => hit.targetPeerId === undefined);
+        const hits = strike.hits.filter(hit => hit.targetPeerId === undefined || hit.targetPeerId !== this.session.selfId);
         for (const hit of hits) {
             const id = hit.targetEnemyId ?? hit.targetEscortId;
             if (id !== undefined && hit.hpAfter !== undefined) this.lastEnemyHpSync.set(id, hit.hpAfter);
@@ -2724,6 +2737,40 @@ export class DungeonScene extends BaseScene {
             followUp: strike.followUp,
             ...(strike.swapWith !== undefined ? { swapWith: strike.swapWith } : {}),
         });
+    }
+
+    /**
+     * Our own move landed on another player's mirror. The mirror is
+     * cosmetic, so the owner applies the hit: from our strike's own
+     * `strikeResolved` on a co-op floor (`submitHostStrike`), from this
+     * report on a spar.
+     */
+    private reportPeerHit({ peerEntityId, moveName, hit }: EventMap[typeof AppEvents.PEER_ATTACK_HIT]): void {
+        if (!this.session.isActive()) return;
+        this.floorSync.reportAttackHitPeer(
+            peerEntityId.replace(/^peer-/, ''),
+            // Sparring (doc 25 §6): our SPEED stat decides where this hit
+            // lands in the round's flush order.
+            { ...hit, speed: this.playerAdapter?.stats.speed },
+            moveName,
+        );
+    }
+
+    /**
+     * Another player's move on us, reported by itself (a spar's): resolved on
+     * their client against their cosmetic mirror of us, so only WE can make
+     * it real (doc 10 §2 owner authority). A heal, a cure or a raise caught
+     * nobody in a blast: the hit's own lines say what it did.
+     */
+    private takePeerHit(targetPeerId: string, byPeerId: string, hit: PeerHit, moveName?: string): Promise<void> | void {
+        if (targetPeerId !== this.session.selfId) return;
+        if (!isSupportHit({ ...hit, targetPeerId })) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.peer-friendly-fire', {
+                name: this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE,
+                move: moveName ?? logLine('dungeon.log.party.plain-attack'),
+            });
+        }
+        return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
     }
 
     private submitAttack(
@@ -3866,6 +3913,7 @@ export class DungeonScene extends BaseScene {
                     : undefined,
                 this.floorSync.isSparringFloor() ? this.floorSync.myTeam() : undefined,
             );
+            this.turnEngine?.teammateArrived(mirror);
         }
     }
 
@@ -5435,19 +5483,8 @@ export class DungeonScene extends BaseScene {
                 return undefined;
             };
 
-            // Teammate friendly fire (confusion, room-wide moves): the hit was
-            // resolved on the attacker's client against their cosmetic mirror
-            // of us — only WE can make it real (doc 10 §2 owner authority).
-            this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) => {
-                if (targetPeerId !== this.session.selfId) return;
-                const by =
-                    this.session.peers().find(p => p.peerId === byPeerId)?.name ?? A_TEAMMATE;
-                this.dungeonTurnStore.addMessage('dungeon.log.party.peer-friendly-fire', {
-                    name: by,
-                    move: moveName ?? logLine('dungeon.log.party.plain-attack'),
-                });
-                return this.turnEngine?.applyPeerAttackOnSelf(byPeerId, hit, moveName);
-            };
+            this.floorSync.onPeerAttackApplied = (targetPeerId, byPeerId, hit, moveName) =>
+                this.takePeerHit(targetPeerId, byPeerId, hit, moveName);
             // Enemy lifecycle replication (doc 10 §2): the host announces
             // reinforcements; every peer mirrors ordered kills. Who spawns is
             // `puppetEnemyPhase` below, read live every turn, so a mid-floor
@@ -7541,6 +7578,7 @@ export class DungeonScene extends BaseScene {
                 const body = rosterId === this.leaderEntry?.id
                     ? this.playerAdapter
                     : this.entityGrid?.getAllAllies().find(ally => ally.id === rosterId);
+                const dropped = body?.heldItem;
                 if (body) {
                     body.heldItem = null;
                     body.heldItemSticky = false;
@@ -7549,10 +7587,10 @@ export class DungeonScene extends BaseScene {
                     // RxDB docs are frozen — clone, never mutate in place
                     this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
                 }
-                // A Pit copy's slot is parked with the copy (`snapshotPitParty`);
-                // the roster's real member never held it.
-                if (!this.run.isPit()) {
-                    await this.saveService.updateRosterEntry(rosterId, { heldItem: null, heldItemSticky: false })
+                // The roster's slot too, the Pit's included: its bodies are
+                // copies, but `ITEM_GIVEN` wrote the find to the real member.
+                if (dropped) {
+                    await this.saveService.emptyHeldSlot(rosterId, dropped)
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
             }
@@ -7560,6 +7598,12 @@ export class DungeonScene extends BaseScene {
             // `cleanupTurnSystem` below would refund it after the park.
             this.refundUnsentItems();
             const parked = await this.quicksaveRun();
+            // From here on the roster says what the Pit's team holds, in the
+            // copy of the run sent up below too (`parked-hands.ts`).
+            if (this.run.isPit()) {
+                await this.saveService.settleParkedHands()
+                    .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
+            }
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             // The one full save upload a Rest adds, and it is this exit's
@@ -7775,26 +7819,7 @@ export class DungeonScene extends BaseScene {
         // player's reduced-motion preference here.
         this.onBus(AppEvents.SCREEN_FLASH, data => this.flashCamera(data.preset));
 
-        this.onBus(AppEvents.PEER_ATTACK_HIT, data => {
-            // Our attack landed on a teammate mirror (confusion / room-wide
-            // move) — the mirror is cosmetic, so the owner applies it
-            if (!this.session.isActive()) return;
-            const peerId = data.peerEntityId.replace(/^peer-/, '');
-            this.floorSync.reportAttackHitPeer(
-                peerId,
-                {
-                    damage: data.damage,
-                    status: data.status,
-                    crit: data.crit,
-                    eff: data.eff,
-                    // Sparring (doc 25 §6): our SPEED stat decides where this
-                    // hit lands in the round's flush order. Harmless in co-op
-                    // — friendly fire is applied the moment it is reported.
-                    speed: this.playerAdapter?.stats.speed,
-                },
-                data.moveName,
-            );
-        });
+        this.onBus(AppEvents.PEER_ATTACK_HIT, data => this.reportPeerHit(data));
 
         this.onBus(AppEvents.PEER_ITEM_HIT, data => this.onPeerItemHit(data));
 
@@ -14722,7 +14747,7 @@ export class DungeonScene extends BaseScene {
             // …and its last refill from storage, beside the bag it went into
             const restockFloor = this.run.restockedFloor?.() ?? 0;
             if (pitParty[0] && restockFloor > 0) pitParty[0].restockFloor = restockFloor;
-            return { pitParty };
+            return { pitParty: withLiveHands(pitParty) };
         }
         return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }
@@ -16923,12 +16948,18 @@ export class DungeonScene extends BaseScene {
     /**
      * The Pit's leader: a resumed run's own, first in its snapshot, even
      * when another leads in town now (`pausedPitTeam`); on a fresh run a
-     * copy of `entry`, the town's leader.
+     * copy of `entry`, the town's leader. A resumed team holds what its
+     * members hold in town now (`handsAtResume`), and it is read here for
+     * all of them.
      */
     private async pitLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty;
-        const own = parked?.length ? pausedPitTeam(parked, await this.saveService.getRoster())[0] : entry;
-        return this.pitCopyOf(own);
+        if (!parked?.length) return this.pitCopyOf(entry);
+        const roster = await this.saveService.getRoster();
+        const team = handsAtResume(parked, roster);
+        // The partners and the entry save read it from here (not once another visit has its own)
+        if (this.pitResumeParty === parked) this.pitResumeParty = team;
+        return this.pitCopyOf(pausedPitTeam(team, roster)[0]);
     }
 
     /**
