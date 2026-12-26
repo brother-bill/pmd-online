@@ -17,6 +17,14 @@
  * missing from the live manifest, so the table cannot rot silently, and
  * the same for the trap springs' bursts (`trap-spring-vfx.config.ts`).
  *
+ * It then downloads every sheet and looks for what draws as a BOX instead of
+ * an effect (`move-vfx-sheets.ts`): a frame with no transparency, or a
+ * picture or atlas that disagrees with the manifest's frame size. Any of
+ * those fails the run. A strip wider than a phone's GPU takes (4096 px) is
+ * listed with the moves that draw it: such a phone drew it as black squares
+ * until the loader folded it (`shared/lib/rendering/fold-sheet.ts`), and it
+ * fails only when it cannot be folded.
+ *
  * The resolution rules are NOT reimplemented here — `getPMDMove` and the
  * loader's own suffix/prefix matching are imported, so this measures the
  * shipped behaviour rather than a scraper's opinion of it. (That is why
@@ -31,13 +39,21 @@ import { PMD_MOVE_OVERRIDES } from '../src/app/shared/lib/pokemon-data/pmd-move-
 import { getPMDMove } from '../src/app/shared/lib/pokemon-data/pmd-move-adapter';
 import { TYPE_PARTICLE_FALLBACK } from '../src/app/shared/config/type-particle-fallback';
 import { TRAP_SPRING_FALLBACK_KEY, TRAP_SPRING_VFX } from '../src/app/features/dungeon/config/trap-spring-vfx.config';
+import pngjs from 'pngjs';
 import { assetBase } from './assets/asset-base.ts';
+import { boxFaults, needsFolding, PHONE_TEXTURE_PX, type AtlasFrames } from './move-vfx-sheets.ts';
 
 const ASSET_BASE = assetBase();
 
 interface ParticleSheet {
     key: string;
     name: string;
+    image: string;
+    json: string;
+    rows: number;
+    frames_per_row: number;
+    frame_width: number;
+    frame_height: number;
 }
 interface ParticleManifest {
     count?: number;
@@ -45,18 +61,19 @@ interface ParticleManifest {
 }
 
 /** GET with retries — one CDN blip must not fail the audit. */
-async function fetchJson<T>(url: string): Promise<T | null> {
+async function fetchWith<T>(url: string, read: (res: Response) => Promise<T>): Promise<T | null> {
     for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
         try {
             const res = await fetch(url);
-            if (res.ok) return (await res.json()) as T;
+            if (res.ok) return await read(res);
         } catch {
             // network throw → retry
         }
     }
     return null;
 }
+const fetchJson = <T>(url: string) => fetchWith(url, async res => (await res.json()) as T);
 
 const manifest = await fetchJson<ParticleManifest>(`${ASSET_BASE}/particle/manifest.json`);
 const sheets = manifest?.particles ?? [];
@@ -124,6 +141,11 @@ const fallback: { name: string; type: string; key: string }[] = [];
 const invisible: string[] = [];
 /** Fallback counts per type — where the override table pays back most. */
 const byType = new Map<string, number>();
+/** The moves that draw each sheet, by the sheet's key. */
+const movesBySheet = new Map<string, string[]>();
+const draws = (name: string, keys: string[]) => {
+    for (const key of keys) movesBySheet.set(key, [...(movesBySheet.get(key) ?? []), name]);
+};
 
 for (const id of moveIds) {
     const move = getPMDMove(id);
@@ -131,9 +153,11 @@ for (const id of moveIds) {
     if (layers.length > 0) {
         if (PMD_MOVE_OVERRIDES[id]?.particleKey) authored.push(move.name);
         else inferred.push(move.name);
+        draws(move.name, layers);
         continue;
     }
     if (move.particleFallbackKey && resolve(move.particleFallbackKey).length > 0) {
+        draws(move.name, resolve(move.particleFallbackKey));
         fallback.push({ name: move.name, type: move.type, key: move.particleFallbackKey });
         byType.set(move.type, (byType.get(move.type) ?? 0) + 1);
         continue;
@@ -162,6 +186,37 @@ if (process.argv.includes('--list') && fallback.length > 0) {
     for (const row of fallback) console.log(`  ${row.name.padEnd(24)} ${row.type.padEnd(9)} → ${row.key}`);
 }
 
+// The pictures themselves: whatever would draw as a box.
+const boxes: string[] = [];
+const queue = [...sheets];
+await Promise.all(Array.from({ length: 16 }, async () => {
+    for (let sheet = queue.shift(); sheet; sheet = queue.shift()) {
+        const base = `${ASSET_BASE}/particle/`;
+        const [atlas, picture] = await Promise.all([
+            fetchJson<{ frames: AtlasFrames }>(base + encodeURIComponent(sheet.json)),
+            fetchWith(base + encodeURIComponent(sheet.image), async res => Buffer.from(await res.arrayBuffer())),
+        ]);
+        const faults = atlas && picture
+            ? boxFaults(sheet, atlas.frames, pngjs.PNG.sync.read(picture))
+            : ['its picture or atlas did not load'];
+        for (const fault of faults) boxes.push(`${sheet.key}: ${fault}`);
+    }
+}));
+
+const wide = sheets.filter(needsFolding).sort((a, b) => a.key.localeCompare(b.key));
+console.log(`\n${wide.length} sheet(s) over ${PHONE_TEXTURE_PX}px, folded by the loader on a GPU that stops there:`);
+for (const sheet of wide) {
+    const size = `${sheet.frame_width * sheet.frames_per_row}x${sheet.frame_height * sheet.rows}`;
+    const types = Object.entries(TYPE_PARTICLE_FALLBACK).filter(([, key]) => resolve(key).includes(sheet.key));
+    const users = [...(movesBySheet.get(sheet.key) ?? []), ...types.map(([type]) => `the ${type} type burst`)];
+    console.log(`  ${sheet.key.padEnd(30)} ${size.padEnd(9)} ${users.join(', ') || '(no move)'}`);
+}
+
+if (boxes.length > 0) {
+    console.error(`\n✗ ${boxes.length} fault(s) that draw a box instead of an effect:`);
+    for (const row of boxes.sort()) console.error(`  - ${row}`);
+    process.exit(1);
+}
 if (rottenOverrides.length > 0) {
     console.error(
         `\n✗ ${rottenOverrides.length} authored particleKey(s) name no sheet on the CDN ` +
@@ -176,5 +231,6 @@ if (invisible.length > 0) {
     process.exit(1);
 }
 console.log('\n✓ every PMD move resolves to something that renders');
+console.log(`✓ none of the ${sheets.length} sheets draws a box, and every wide one folds`);
 console.log(`✓ all ${Object.keys(TRAP_SPRING_VFX).length} trap spring bursts name a real sheet`);
 console.log(`✓ all ${Object.values(PMD_MOVE_OVERRIDES).filter(o => o.particleKey).length} authored particleKeys still name a real sheet`);
