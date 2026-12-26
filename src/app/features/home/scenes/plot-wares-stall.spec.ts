@@ -27,6 +27,7 @@ function subject(fields: Record<string, unknown> = {}) {
         storyText: (key: string) => key,
         dialogService: { openDialog: vi.fn(() => ({ closed })) },
         dialogBusy: false,
+        curtain: { drop: vi.fn(async () => undefined), lift: vi.fn(async () => undefined) },
         view2d: { camp: () => false },
         visits: { readOnly: () => false },
         crashReports: { reportRejection: () => () => undefined },
@@ -67,6 +68,32 @@ describe("Sudowoodo's stall on the plot scene", () => {
         expect(call(scene, 'openAnchor', 'wares')).toBe(true);
         await Promise.resolve();
         expect(scene.dialogBusy).toBe(false);
+    });
+
+    it('goes black before the shop to walk into is fetched, and lifts it once the player is out', async () => {
+        const steps: string[] = [];
+        const { scene, closed } = subject({
+            livesInPacks: () => true,
+            waresShop: async () => { steps.push('shop'); return { closed }; },
+            curtain: { drop: async () => { steps.push('black'); }, lift: async () => { steps.push('camp'); } },
+        });
+        call(scene, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(steps).toEqual(['black', 'shop']));
+        expect(scene.dialogBusy).toBe(true);
+        closed.next(undefined);
+        await vi.waitFor(() => expect(steps).toEqual(['black', 'shop', 'camp']));
+        expect(scene.dialogBusy).toBe(false);
+    });
+
+    it('never leaves the camp black: not when the shop fails, nor when there is only the counter', async () => {
+        const failed = subject({ livesInPacks: () => true, waresShop: async () => { throw new Error('no chunk'); } }).scene;
+        call(failed, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(failed.curtain.lift).toHaveBeenCalled());
+        expect(failed.dialogBusy).toBe(false);
+        const counter = subject({ livesInPacks: () => true, waresShop: async () => null }).scene;
+        call(counter, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(counter.dialogService.openDialog).toHaveBeenCalled());
+        expect(counter.curtain.lift).toHaveBeenCalled();
     });
 
     it('opens nothing where no stall stands (a visit, a home zone)', () => {

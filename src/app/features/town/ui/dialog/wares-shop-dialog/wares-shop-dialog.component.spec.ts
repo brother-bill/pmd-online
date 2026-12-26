@@ -78,7 +78,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: RoomSyncService, useValue: { attach } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
-            { provide: UiSettingsService, useValue: { reduceMotion: () => true } },
+            { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined } },
             { provide: TranslationService, useValue: enTranslation() },
         ],

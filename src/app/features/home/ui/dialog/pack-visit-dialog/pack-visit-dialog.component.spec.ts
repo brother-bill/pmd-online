@@ -43,7 +43,7 @@ async function mount() {
             { provide: PACK_ROOM_STAGE_LOADER, useValue: async () => create },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
-            { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
+            { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true } },
             { provide: DIALOG_DATA, useValue: { leader: LEADER } },
             { provide: DialogRef, useValue: { close } },

@@ -338,8 +338,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.pad.*': one(PACK_ROOM_ACTIONS),
     'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
     'packRooms.wares.*': one([
-        'title', 'talk', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'shelves', 'choose',
-        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked',
+        'title', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'choose', 'row', 'exit', 'shut', 'retry', 'broken', 'counterComing', 'counterFailed', 'goIn', 'ready', 'plainInfo',
+        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked', 'shelf.emotes', 'shelf.outfits', 'shelf.seeds', 'shelf.more',
     ]),
     'packRooms.home.*': one([
         'label', 'hint', 'roomIs', 'kindInfo', 'size', 'sizeInfo', 'wallsInfo', 'slide', 'wide', 'deep', 'meters', 'walls', 'floor', 'kind', 'toRoom', 'remove', 'kept', 'has', 'slideBack', 'slideOn', 'move', 'out', 'in', 'windows', 'looks', 'everywhere',

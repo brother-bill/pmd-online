@@ -160,7 +160,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
         WaresPlainListComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t('title')" size="place" scroll="none">
+        <app-pmd-dialog-frame [label]="t('title')" [closable]="false" size="place" scroll="child">
             @if (!allowed) {
                 <p class="note" role="status" data-testid="wares-locked">{{ text('packRooms.locked') }}</p>
                 <button type="button" libGameBtn variant="secondary" data-testid="wares-exit" (click)="leave()">{{ t('exit') }}</button>

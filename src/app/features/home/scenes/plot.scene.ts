@@ -4819,9 +4819,10 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         try {
             // Black before anything is fetched: the shop is a room the player walks into (owner 2026-12-26).
-            if (this.livesInPacks()) await this.curtain.drop();
-            const shop = this.livesInPacks() ? await this.waresShop() : null;
-            if (!shop) await this.curtain.lift();
+            const packs = this.livesInPacks();
+            if (packs) await this.curtain.drop();
+            const shop = packs ? await this.waresShop() : null;
+            if (packs && !shop) await this.curtain.lift();
             const ref = shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } });
             this.busyUntilClosed(ref);
             if (shop) void firstValueFrom(ref.closed, { defaultValue: undefined }).then(() => this.curtain.lift());
