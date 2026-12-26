@@ -22,7 +22,6 @@ import {
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
-import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
@@ -47,10 +46,9 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
-import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import type { CampWalkEffects } from './camp-3d-walk-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
-import type { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
@@ -427,7 +425,7 @@ export class Camp3dScene {
      * ride in the editor's chunk, which the camp asks for after its first
      * drawn frame, so they stand from then on; null until it lands.
      */
-    private walkEffects: { readonly dig: Camp3dDigOutline; readonly water: Camp3dWater; readonly emotes: EmoteParticles } | null = null;
+    private walkEffects: CampWalkEffects | null = null;
     /**
      * The yard editor's layer (doc 77 §2.2, A2): the cursor, pick and
      * see-through, built on the editor's first call. Null for the walk,
@@ -1574,7 +1572,7 @@ export class Camp3dScene {
             this.ensureEditor();
             return null;
         }
-        this.outline = new chunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
+        this.outline = chunk.campOutline();
         return this.outline;
     }
 
@@ -1591,13 +1589,7 @@ export class Camp3dScene {
             if (wanted) this.ensureEditor();
             return null;
         }
-        const sheet = (key: string) => this.options.particleSheet?.(key) ?? null;
-        const texture = (art: ParticleFlipbookSheet) => this.textures.image(particleSheetPath(art));
-        const dig = new chunk.Camp3dDigOutline(this.field);
-        const water = new chunk.Camp3dWater(this.field, { sheet, texture });
-        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y) });
-        this.scene.add(dig.mesh, water.group, emotes.group);
-        this.walkEffects = { dig, water, emotes };
+        this.walkEffects = chunk.campWalkEffects(this.scene, this.field, this.textures, this.options.particleSheet);
         return this.walkEffects;
     }
 

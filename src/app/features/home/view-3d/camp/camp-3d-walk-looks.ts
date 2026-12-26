@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 
-import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+import { HOME_3D } from '../../../../shared/config/home-3d.config';
+import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
+import { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import type { Camp3dProps } from './camp-3d-props';
+
+/** The hover outline, in the room's gold. */
+export function campOutline(): ObjectOutline {
+    return new ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
+}
 
 /**
  * Ask ahead for the two looks a walk puts on that the camp does not stand

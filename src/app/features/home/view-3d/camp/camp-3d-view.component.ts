@@ -384,6 +384,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - The stage ring's frame is exactly the canvas's box; the ring's width is
      *   3 real px through the zoom (ngx-ui's token).
      */
+    // .chat-chip hangs from the head point by its bottom, the bubble's tail included (said here: a comment in the template ships).
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
@@ -391,7 +392,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
         .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
         .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
-        /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
         .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
         .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
         .chat-chip .ink-shift { position: relative; }
