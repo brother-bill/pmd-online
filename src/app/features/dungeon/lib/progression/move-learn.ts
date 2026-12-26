@@ -175,15 +175,12 @@ export function ppAfterTm(
 }
 
 /**
- * The egg moves this Pokémon can hatch with or be taught (doc 30 §1.5,
- * doc 91 §5.1).
+ * Every egg move this Pokémon can be taught (doc 30 §1.5, doc 91 §5.1):
+ * Explorers of Sky's list and the main series' together, no move twice
+ * (owner, 2026-12-25). Electivire's egg page and the wiki read it.
  *
- * Explorers of Sky has egg moves, and its lists are its own, not the
- * mainline games' (EoS Pichu can hatch with Volt Tackle). `EGG_MOVE_POOL`
- * (`egg-moves.generated.ts`) carries EoS's list for every species EoS has
- * and the owner's list for newer species and regional forms. One table
- * serves the hatch and the relearner's egg page, so the two cannot disagree.
- * A species on neither list has no egg moves.
+ * `EGG_MOVE_POOL` (`egg-moves.generated.ts`) is the one table behind this and
+ * `hatchEggMovesFor`. A species on neither list has no egg moves.
  *
  * The rule is the one EoS's Eggs follow: egg moves belong to the BASE form
  * of a line, so an evolved Pokémon is looked up through its `prevo` chain
@@ -194,10 +191,28 @@ export function ppAfterTm(
  * and sorted by name: an egg-move list has no order of its own.
  */
 export function eggMovesFor(speciesName: string, genNum = 9): string[] {
+    const row = eggMoveRow(speciesName, genNum);
+    return row ? teachableEggMoves([...row.hatch, ...row.taught], genNum) : [];
+}
+
+/**
+ * The egg moves this Pokémon can HATCH with (doc 91 §5.1): Explorers of
+ * Sky's list for a species it has, the owner's for a newer one or a regional
+ * form. The main series' other egg moves are only taught (`eggMovesFor`).
+ * The hatch draws from it, and so does the rule for which newer species an
+ * Egg can hold, so growing the taught list changes no Egg.
+ */
+export function hatchEggMovesFor(speciesName: string, genNum = 9): string[] {
+    return teachableEggMoves(eggMoveRow(speciesName, genNum)?.hatch ?? [], genNum);
+}
+
+function eggMoveRow(speciesName: string, genNum: number): (typeof EGG_MOVE_POOL)[string] | undefined {
     const id = pmdGenerations.get(genNum).species.get(eggMoveBaseSpecies(speciesName, genNum))?.id;
-    const names = [...((id && EGG_MOVE_POOL[id]) || [])];
-    names.sort((a, b) => a.localeCompare(b));
-    return filterImplementedMoves(names, genNum);
+    return id ? EGG_MOVE_POOL[id] : undefined;
+}
+
+function teachableEggMoves(names: readonly string[], genNum: number): string[] {
+    return filterImplementedMoves([...names].sort((a, b) => a.localeCompare(b)), genNum);
 }
 
 /**

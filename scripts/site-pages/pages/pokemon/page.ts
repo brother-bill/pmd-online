@@ -270,7 +270,7 @@ function eggMovesPart(species: SpeciesFacts, moves: readonly SpeciesMove[], site
 ${bred.length === 0
         ? html`<p>${species.name} has no egg moves.</p>
 `
-        : html`<p>${species.name} has ${bred.length === 1 ? '1 egg move' : `${bred.length} egg moves`}. Only the first Pokémon of a line can hatch knowing one. Electivire, on the Guild Grounds, can teach them to the whole line.</p>
+        : html`<p>${species.name} has ${bred.length === 1 ? '1 egg move' : `${bred.length} egg moves`}. Only the first Pokémon of a line can hatch, and it does not hatch with every egg move on its list. Electivire, on the Guild Grounds, can teach them all to the whole line.</p>
 ${movesByType(`Egg moves of ${species.name}, by type`, bred, site)}`}`;
 }
 

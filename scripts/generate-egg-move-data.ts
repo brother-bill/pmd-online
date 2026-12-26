@@ -1,6 +1,10 @@
 /**
  * Generates `src/app/shared/lib/pokemon-data/egg-moves.generated.ts`, the egg
- * moves each species can hatch with (doc 91 §5.1), from two sources:
+ * moves each line has (doc 91 §5.1). A row holds two lists: `hatch`, what an
+ * Egg can hatch with, and `taught`, the main series' egg moves `hatch` lacks,
+ * which only Electivire teaches (owner, 2026-12-25). No move is on both.
+ *
+ * `hatch` comes from two sources:
  *
  * - `docs/faq/eos-egg-moves.csv` (third-party, not committed; see
  *   docs/faq/README.md): ShinxHijinx's PMD Info Spreadsheet, tab "[EoX]
@@ -14,10 +18,17 @@
  *   species newer than EoS (Dex past 493) and regional forms; EoS's list
  *   wins for every species EoS has.
  *
- *   pnpm run generate:egg-moves             write the table
- *   pnpm run generate:egg-moves -- --check  fail when it would change
+ * `taught` comes from `@pkmn/dex`: every move a base form has as an egg move
+ * in any generation the dex carries.
  *
- * Every move name is spelled the game's way (@pkmn's: GrassWhistle → Grass
+ *   pnpm run generate:egg-moves                write the table
+ *   pnpm run generate:egg-moves -- --check     fail when it would change
+ *   pnpm run generate:egg-moves -- --mainline  rebuild only `taught`, keeping the
+ *                                              committed `hatch` lists: needs no CSV,
+ *                                              so it is the one to run after a
+ *                                              @pkmn/dex bump (works with --check)
+ *
+ * Every move name in the two lists is spelled the game's way (@pkmn's: GrassWhistle → Grass
  * Whistle, Faint Attack → Feint Attack, Hi Jump Kick → High Jump Kick), and a
  * name or species that matches nothing fails the run, so a typo in a source
  * never becomes a silent gap. Species are keyed by @pkmn id, as @pkmn's own
@@ -30,6 +41,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Dex } from '@pkmn/dex';
 
+import { EGG_MOVE_POOL } from '../src/app/shared/lib/pokemon-data/egg-moves.generated.ts';
 import { faqSourcePath } from './faq-source.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,6 +61,12 @@ const REGIONAL: Readonly<Record<string, string>> = {
     Alolan: 'Alola', Galarian: 'Galar', Hisuian: 'Hisui', Paldean: 'Paldea',
 };
 
+/** One row of the committed table: what an Egg hatches with, and what is only taught. */
+export interface EggMoveLists {
+    readonly hatch: readonly string[];
+    readonly taught: readonly string[];
+}
+
 /** One species' list as a source gives it, before the two are merged. */
 export interface EggMoveRow {
     /** @pkmn species id. */
@@ -63,8 +81,12 @@ export interface EggMoveRow {
  * so a move it drops could never be taught.
  */
 function inGameDex(name: string): boolean {
-    const move = gen.moves.get(name);
-    return move.exists && (move.isNonstandard === null || move.isNonstandard === 'Past');
+    return isReal(gen.moves.get(name));
+}
+
+/** `pmdExists`' rule for one dex entry. */
+function isReal(entry: { readonly exists: boolean; readonly isNonstandard: string | null }): boolean {
+    return entry.exists && (entry.isNonstandard === null || entry.isNonstandard === 'Past');
 }
 
 /** A source line that names something @pkmn does not know. */
@@ -170,7 +192,7 @@ export function parseOwnerEggMoves(text: string): EggMoveRow[] {
 }
 
 /**
- * The merged pool: EoS's list for every species EoS has, the owner's for a
+ * What an Egg hatches with: EoS's list for every species EoS has, the owner's for a
  * species newer than EoS or a regional form. A row from the wrong source is
  * dropped and counted, never merged. Duplicates inside a list keep their
  * first place. A move the game's dex does not carry is left out and listed
@@ -204,34 +226,85 @@ export function buildEggMovePool(
     return { pool, ownerSkipped, notInGame };
 }
 
-export function renderEggMovePool(pool: Readonly<Record<string, readonly string[]>>, notInGame: readonly string[] = []): string {
-    const ids = Object.keys(pool).sort();
-    const total = ids.reduce((n, id) => n + pool[id]!.length, 0);
-    const body = ids.map(id => `    ${id}: [${pool[id]!.map(move => JSON.stringify(move)).join(', ')}],`).join('\n');
+/**
+ * The main series' egg moves of every base form, by @pkmn id, sorted by name.
+ * A learnset source like `8E` is "an egg move in Gen 8"; any generation
+ * counts. Evolved forms are left out: `eggMovesFor` never reads their rows.
+ */
+export async function mainlineEggMoves(): Promise<Record<string, string[]>> {
+    const lists: Record<string, string[]> = {};
+    for (const species of gen.species.all()) {
+        if (species.num <= 0 || species.prevo || !isReal(species)) continue;
+        const learnset = (await gen.learnsets.get(species.id))?.learnset ?? {};
+        const moves = Object.entries(learnset)
+            .filter(([id, sources]) => sources.some(source => /^\d+E$/.test(source)) && inGameDex(id))
+            .map(([id]) => gen.moves.get(id).name)
+            .sort((a, b) => a.localeCompare(b, 'en'));
+        if (moves.length > 0) lists[species.id] = moves;
+    }
+    return lists;
+}
+
+/** The two halves as one table, a move on both kept only in `hatch`. */
+export function withMainline(
+    hatch: Readonly<Record<string, readonly string[]>>,
+    mainline: Readonly<Record<string, readonly string[]>>,
+): Record<string, EggMoveLists> {
+    const table: Record<string, EggMoveLists> = {};
+    for (const id of new Set([...Object.keys(hatch), ...Object.keys(mainline)])) {
+        const hatches = hatch[id] ?? [];
+        table[id] = { hatch: hatches, taught: (mainline[id] ?? []).filter(move => !hatches.includes(move)) };
+    }
+    return table;
+}
+
+export function renderEggMovePool(table: Readonly<Record<string, EggMoveLists>>, notInGame: readonly string[] = []): string {
+    const ids = Object.keys(table).sort();
+    const total = (half: keyof EggMoveLists) => ids.reduce((n, id) => n + table[id]![half].length, 0);
+    const hatching = ids.filter(id => table[id]!.hatch.length > 0).length;
+    const list = (moves: readonly string[]) => `[${moves.map(move => JSON.stringify(move)).join(', ')}]`;
+    const body = ids.map(id => `    ${id}: { hatch: ${list(table[id]!.hatch)}, taught: ${list(table[id]!.taught)} },`).join('\n');
     return `// GENERATED by scripts/generate-egg-move-data.ts (pnpm run generate:egg-moves). Do not hand-edit.
-// Doc 91 §5.1. EoS species (Dex 1 to ${EOS_LAST_DEX}): ShinxHijinx's PMD Info Spreadsheet,
-// tab "[EoX] Eggs/Egg Moves" (docs/faq/eos-egg-moves.csv).
-// Newer species and regional forms: the owner's list (${OWNER_LIST_PATH}).
-// ${ids.length} species, ${total} moves, each list in its source's order. Keyed by @pkmn
-// species id as the source files it; \`eggMovesFor\` reads the row of a line's BASE form
-// (\`eggMoveBaseSpecies\`) and filters out moves the engine does not implement.
-${notInGame.length ? `// Left out, not in the game's move data: ${notInGame.join(', ')}.\n` : ''}
-export const EGG_MOVE_POOL: Readonly<Record<string, readonly string[]>> = {
+// Doc 91 §5.1. \`hatch\`: what an Egg can hatch with, each list in its source's order.
+//   EoS species (Dex 1 to ${EOS_LAST_DEX}): ShinxHijinx's PMD Info Spreadsheet,
+//   tab "[EoX] Eggs/Egg Moves" (docs/faq/eos-egg-moves.csv).
+//   Newer species and regional forms: the owner's list (${OWNER_LIST_PATH}).
+// \`taught\`: the main series' egg moves (@pkmn/dex, every generation) not in \`hatch\`, by name.
+// ${ids.length} species: ${hatching} hatch with ${total('hatch')} moves, and ${total('taught')} more are only taught. Keyed by @pkmn
+// species id; \`eggMovesFor\` and \`hatchEggMovesFor\` read the row of a line's BASE form
+// (\`eggMoveBaseSpecies\`) and filter out moves the engine does not implement.
+${notInGame.length ? `${NOT_IN_GAME}${notInGame.join(', ')}.\n` : ''}
+export const EGG_MOVE_POOL: Readonly<Record<string, { readonly hatch: readonly string[]; readonly taught: readonly string[] }>> = {
 ${body}
 };
 `;
 }
 
+const NOT_IN_GAME = "// Left out, not in the game's move data: ";
+
 /** The table from the local sources, and what was left out. */
-export function generate(): { text: string; ownerSkipped: string[] } {
+export async function generate(): Promise<{ text: string; ownerSkipped: string[] }> {
     const eos = parseEosEggMoves(readFileSync(faqSourcePath('eos-egg-moves.csv'), 'utf8'));
     const owner = parseOwnerEggMoves(readFileSync(join(APP, OWNER_LIST_PATH), 'utf8'));
     const { pool, ownerSkipped, notInGame } = buildEggMovePool(eos, owner);
-    return { text: renderEggMovePool(pool, notInGame), ownerSkipped };
+    return { text: renderEggMovePool(withMainline(pool, await mainlineEggMoves()), notInGame), ownerSkipped };
 }
 
-function main(args: readonly string[]): number {
-    const { text, ownerSkipped } = generate();
+/** The table with today's dex and the committed `hatch` lists: no local source needed. */
+export async function generateMainline(): Promise<string> {
+    const committed = readFileSync(join(APP, GENERATED_PATH), 'utf8');
+    const left = committed.split('\n').find(line => line.startsWith(NOT_IN_GAME));
+    const notInGame = left ? left.slice(NOT_IN_GAME.length).replace(/\.$/, '').split(', ') : [];
+    const hatch = Object.fromEntries(
+        Object.entries(EGG_MOVE_POOL).filter(([, row]) => row.hatch.length > 0).map(([id, row]) => [id, row.hatch]),
+    );
+    return renderEggMovePool(withMainline(hatch, await mainlineEggMoves()), notInGame);
+}
+
+async function main(args: readonly string[]): Promise<number> {
+    const { text, ownerSkipped } = args.includes('--mainline')
+        ? { text: await generateMainline(), ownerSkipped: [] }
+        : await generate();
     const out = join(APP, GENERATED_PATH);
     if (args.includes('--check')) {
         const current = existsSync(out) ? readFileSync(out, 'utf8') : '';
@@ -248,5 +321,5 @@ function main(args: readonly string[]): number {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-    process.exitCode = main(process.argv.slice(2));
+    process.exitCode = await main(process.argv.slice(2));
 }

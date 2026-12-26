@@ -48,6 +48,7 @@ import {
     tmTutorMoves,
     type TmMaterialSource,
 } from '../../../lib/tm-tutor';
+import { hatchedHere } from '../../../lib/eggs/hatched-here';
 import { tmLearners, tmOtherLearnersLine, withoutMember, type TmLearners } from '../../../lib/tm-learners';
 
 /**
@@ -105,9 +106,11 @@ let nextDetailsId = 0;
  * (`BALANCE.relearnCost`) because it undoes a mistake rather than granting
  * anything new.
  *
- * *Egg moves* are not in Explorers of Sky at all. They are read off the
- * mainline egg learnset of the line's BASE form, they cost more
- * (`BALANCE.eggMoveCost`), and they are gated on rank
+ * *Egg moves* are never taught in Explorers of Sky. The page lists its egg
+ * moves for the line's BASE form and the main series' together
+ * (`eggMovesFor`). They cost more (`BALANCE.eggMoveCost`), less for a
+ * Pokémon the player hatched (`BALANCE.eggMoveHatchedCost`, `hatchedHere`),
+ * which the page row and the stock's hint say, and they are gated on rank
  * (`BALANCE.eggMoveRankTier`, doc 04's ladder — Silver by default), because
  * a move a line cannot reach at any level is a real power spike and the rank
  * ladder is where this game puts those.
@@ -444,6 +447,8 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /** The save's Eggs, as stored: which older hatchlings are the player's own (`hatchedHere`). */
+    private readonly eggs = signal<unknown>(null);
     /**
      * The whole roster, party and Friend Areas alike: the TM page names
      * who ELSE could be taught the move under the cursor (`tm-learners.ts`,
@@ -466,6 +471,12 @@ export class MoveRelearnerDialogComponent {
     protected readonly member = computed(
         () => this.party().find(entry => entry.id === this.memberId()) ?? null,
     );
+
+    /** The player hatched the chosen Pokémon, so its egg moves cost less. */
+    private readonly hatched = computed(() => {
+        const member = this.member();
+        return member !== null && hatchedHere(member, this.eggs());
+    });
 
     /** The TM page's stock, confirm or keep-4 page is up: its purse is materials. */
     protected readonly onTmPage = computed(() => this.page() === 'tm' && this.step() !== 'member' && this.step() !== 'page');
@@ -511,12 +522,14 @@ export class MoveRelearnerDialogComponent {
 
     /** Profile, roster and materials, re-read after every purchase so each purse is live. */
     private async reload(): Promise<void> {
-        const [profile, roster, bag, storage] = await Promise.all([
+        const [profile, roster, bag, storage, records] = await Promise.all([
             this.save.getProfile(),
             this.save.getRoster(),
             this.save.getBag(),
             this.save.getStorage(),
+            this.save.getTownRecords(),
         ]);
+        this.eggs.set(records.eggs);
         this.money.set(profile.money);
         this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
@@ -622,7 +635,10 @@ export class MoveRelearnerDialogComponent {
             rows.push({
                 label: locked
                     ? this.t('story.relearner.page.egg-locked')
-                    : this.t('story.relearner.page.egg-row', { cost: BALANCE.eggMoveCost }),
+                    : this.t(this.hatched() ? 'story.relearner.page.egg-row-hatched' : 'story.relearner.page.egg-row', {
+                          cost: this.eggMoveCost(),
+                          full: BALANCE.eggMoveCost,
+                      }),
                 value: 'egg',
                 disabled: locked,
             });
@@ -778,11 +794,7 @@ export class MoveRelearnerDialogComponent {
             }
             case 'move':
                 if (this.page() === 'tm') return this.tmHint();
-                return this.page() === 'egg'
-                    ? this.t('story.relearner.hint.egg', {
-                          base: eggMoveBaseSpecies(this.member()?.species ?? ''),
-                      })
-                    : this.t('story.relearner.hint.relearn');
+                return this.page() === 'egg' ? this.eggHint() : this.t('story.relearner.hint.relearn');
             case 'confirm': {
                 const member = this.member();
                 if (this.page() === 'tm') {
@@ -801,6 +813,15 @@ export class MoveRelearnerDialogComponent {
             case 'forget':
                 return this.t('story.relearner.hint.forget', { move: this.pending() });
         }
+    }
+
+    /** The egg stock's hint: whose egg moves these are and, for a hatched Pokémon, its lower price. */
+    private eggHint(): string {
+        const member = this.member();
+        const hint = this.t('story.relearner.hint.egg', { base: eggMoveBaseSpecies(member?.species ?? '') });
+        if (!member || !this.hatched()) return hint;
+        const price = { name: pokemonName(member), cost: this.eggMoveCost(), full: BALANCE.eggMoveCost };
+        return `${hint} ${this.t('story.relearner.hint.egg-hatched', price)}`;
     }
 
     /**
@@ -839,7 +860,11 @@ export class MoveRelearnerDialogComponent {
 
     /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */
     private cost(): number {
-        return this.page() === 'egg' ? BALANCE.eggMoveCost : BALANCE.relearnCost;
+        return this.page() === 'egg' ? this.eggMoveCost() : BALANCE.relearnCost;
+    }
+
+    private eggMoveCost(): number {
+        return this.hatched() ? BALANCE.eggMoveHatchedCost : BALANCE.eggMoveCost;
     }
 
     // ─── moving between them ───

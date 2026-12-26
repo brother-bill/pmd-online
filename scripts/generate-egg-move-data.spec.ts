@@ -11,9 +11,11 @@ import {
     buildEggMovePool,
     gameSpecies,
     generate,
+    generateMainline,
     parseCsv,
     parseEosEggMoves,
     parseOwnerEggMoves,
+    withMainline,
 } from './generate-egg-move-data.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -120,10 +122,26 @@ test('the owner\'s committed list reads whole: every species and move matches', 
     assert.ok(rows.every(row => row.moves.length > 0));
 });
 
-test('the committed table is the one the sources give', (t) => {
+test('a move on both lists is kept once, where an Egg hatches with it', () => {
+    const table = withMainline(
+        { eevee: ['Wish', 'Charm'], grookey: ['Fake Out'] },
+        { eevee: ['Charm', 'Double Kick', 'Wish'], basculinwhitestriped: ['Endeavor'] },
+    );
+    assert.deepEqual(table, {
+        eevee: { hatch: ['Wish', 'Charm'], taught: ['Double Kick'] },
+        grookey: { hatch: ['Fake Out'], taught: [] },
+        basculinwhitestriped: { hatch: [], taught: ['Endeavor'] },
+    });
+});
+
+test('the committed main-series half is the one the dex gives today', async () => {
+    assert.equal(await generateMainline(), readFileSync(join(APP, GENERATED_PATH), 'utf8'), 'run pnpm run generate:egg-moves -- --mainline');
+});
+
+test('the committed table is the one the sources give', async (t) => {
     if (!existsSync(join(FAQ, 'eos-egg-moves.csv'))) {
         t.skip('docs/faq/eos-egg-moves.csv is not here (it is not committed; docs/faq/README.md)');
         return;
     }
-    assert.equal(generate().text, readFileSync(join(APP, GENERATED_PATH), 'utf8'), 'run pnpm run generate:egg-moves');
+    assert.equal((await generate()).text, readFileSync(join(APP, GENERATED_PATH), 'utf8'), 'run pnpm run generate:egg-moves');
 });

@@ -67,6 +67,7 @@ function makeSave(
         roster?: PmdRosterEntry[];
         bag?: { itemId: string; qty: number; stickyQty?: number }[];
         storage?: { itemId: string; qty: number; lockedQty?: number }[];
+        eggs?: unknown;
     } = {},
 ) {
     const state = {
@@ -83,6 +84,7 @@ function makeSave(
         getRoster: () => Promise.resolve(state.roster.map(entry => ({ ...entry }))),
         getBag: () => Promise.resolve(state.bag.map(row => ({ ...row }))),
         getStorage: () => Promise.resolve(state.storage.map(row => ({ ...row }))),
+        getTownRecords: () => Promise.resolve({ eggs: opts.eggs }),
         /**
          * The real rule in miniature: every step must fit, then the record
          * runs, and only a true from it takes the copies.
@@ -380,7 +382,7 @@ describe('the egg page', () => {
 
     it('opens at the gated rank and charges the higher price', async () => {
         // 300 RP is Silver (rank.config), which is `eggMoveRankTier` 3.
-        const save = makeSave({ rankPoints: 300, money: 10_000 });
+        const save = makeSave({ rankPoints: 300, money: 20_000 });
         const ui = await open(save);
         await ui.pick('roster-1');
 
@@ -393,8 +395,53 @@ describe('the egg page', () => {
         expect(stock.length).toBeGreaterThan(0);
         await ui.buy(stock[0]!);
 
-        expect(save.state.money).toBe(10_000 - BALANCE.eggMoveCost);
+        expect(save.state.money).toBe(20_000 - BALANCE.eggMoveCost);
         expect(save.patches[0].patch.moves).toContain(stock[0]);
+    });
+
+    it('teaches Eevee Double Kick for the full price, with no word of a discount', async () => {
+        const save = makeSave({ rankPoints: 300, money: 20_000, roster: [member({ species: 'Eevee', moves: ['Tackle'], origin: 'wild' })] });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        expect(ui.component.options().find(option => option.value === 'egg')!.label)
+            .toBe(enInstant('story.relearner.page.egg-row', { cost: BALANCE.eggMoveCost }));
+        await ui.pick('egg');
+        expect(ui.component.hint()).not.toContain('hatched');
+        await ui.buy('Double Kick');
+        expect(save.state.money).toBe(20_000 - BALANCE.eggMoveCost);
+        expect(save.state.roster[0].moves).toEqual(['Tackle', 'Double Kick']);
+    });
+
+    it('charges a hatched Pokémon less, and says so before anything is bought', async () => {
+        expect(BALANCE.eggMoveHatchedCost).toBeLessThan(BALANCE.eggMoveCost);
+        const prices = { cost: BALANCE.eggMoveHatchedCost, full: BALANCE.eggMoveCost };
+        // Enough for the hatched price, not for the full one.
+        const save = makeSave({
+            rankPoints: 300,
+            money: BALANCE.eggMoveHatchedCost,
+            roster: [member({ species: 'Eevee', moves: ['Tackle'], origin: 'egg' })],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        expect(ui.component.options().find(option => option.value === 'egg')!.label)
+            .toBe(enInstant('story.relearner.page.egg-row-hatched', prices));
+        await ui.pick('egg');
+        expect(ui.component.hint()).toContain(enInstant('story.relearner.hint.egg-hatched', { name: 'Eevee', ...prices }));
+        const row = ui.component.options().find(option => option.value === 'Double Kick')!;
+        expect(row.disabled).toBe(false);
+        expect(row.label).toContain(String(BALANCE.eggMoveHatchedCost));
+        await ui.buy('Double Kick');
+        expect(save.state.money).toBe(0);
+        expect(save.state.roster[0].moves).toContain('Double Kick');
+    });
+
+    it('charges a hatched Pokémon the ordinary price to relearn', async () => {
+        const save = makeSave({ rankPoints: 300, roster: [member({ origin: 'egg' })] });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.buy('Ember');
+        expect(save.state.money).toBe(10_000 - BALANCE.relearnCost);
     });
 
     it('teaches an evolved Pokémon its base form’s egg moves', async () => {
