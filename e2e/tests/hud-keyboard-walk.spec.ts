@@ -124,6 +124,10 @@ async function walk(page: Page, key: 'Tab' | 'Shift+Tab', limit = 40): Promise<S
     for (let i = 0; i < limit; i++) {
         await page.keyboard.press(key);
         const stop = await focused(page);
+        // Focus that left the page is read a task later (`onPanelFocusOut`), as
+        // no hand is quicker than: on a busy runner the next press was, and
+        // brought focus back into the chat before it had been seen to leave.
+        if (stop.name === 'body') await page.evaluate(() => new Promise<void>(resolve => setTimeout(resolve)));
         if (stops.length > 1 && stop.name === stops[0].name) return stops;
         stops.push(stop);
     }
