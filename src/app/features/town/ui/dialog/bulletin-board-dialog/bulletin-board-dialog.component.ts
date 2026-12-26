@@ -52,6 +52,7 @@ import {
     storyBeatIds,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
+import { noticesInReach, type NoticeProgress } from '../../../../story/lib/notice-reach';
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
@@ -994,6 +995,21 @@ export class BulletinBoardDialogComponent {
      * on the game day the server's clock says it is.
      */
     protected readonly missions = signal<Mission[]>(generateDailyBoard(this.serverClock.gameDay()));
+    /** Where this save stands in the story; null until `refresh` has read it. */
+    private readonly noticeProgress = signal<NoticeProgress | null>(null);
+    /**
+     * The notices this team is shown: those within its story so far
+     * (`notice-reach.ts`), and any it already took. None until the save is
+     * read, so a place it has not come to is never named even for a moment.
+     */
+    private readonly dailyNotices = computed<readonly Mission[]>(() => {
+        const progress = this.noticeProgress();
+        if (!progress) return [];
+        const inReach = new Set(noticesInReach(this.missions(), progress).map(mission => mission.id));
+        return this.missions().filter(
+            ({ id }) => inReach.has(id) || this.acceptedIds().has(id) || this.claimedIds().has(id),
+        );
+    });
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
     /** Daily postings with a live (accepted/completed) doc — see `missionBoardView`. */
@@ -1372,7 +1388,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
+                return scopeToRegion(this.dailyNotices(), this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1622,6 +1638,8 @@ export class BulletinBoardDialogComponent {
         // A place's own board says it in its own words: the empty board's
         // line (the prop's, before it was a board), or nothing taken from it.
         if (this.placeBoard) return this.t(this.tab() === 'accepted' ? this.placeBoard.emptyAccepted : this.placeBoard.emptyStory);
+        // The save is still being read: not "bare", only not answered yet.
+        if (this.tab() === 'daily' && this.noticeProgress() === null) return '';
         // A region board says the region has nothing posted, in one keyed
         // line, unless the reason is the rescue board's own (signed out, or
         // a build with no server).
@@ -2524,6 +2542,8 @@ export class BulletinBoardDialogComponent {
             missions
                 .filter(m => m.id.startsWith('story-') && prefixStatus(m))
                 .map(m => m.id.replace(/^story-/, ''));
+        const beats = storyBeatIds(profile.story);
+        this.noticeProgress.set({ beats, clearedIds: progress.clearedIds, unlockedIds });
         this.storyQuests.set(
             availableStoryQuests({
                 tutorialSettled: tutorialSettled(profile.story),
@@ -2531,7 +2551,7 @@ export class BulletinBoardDialogComponent {
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
-                beats: storyBeatIds(profile.story),
+                beats,
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
                 acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
                 board: this.home,

@@ -109,6 +109,24 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
     at B5F, 19 at B98F), so a deep job is never the quicker way to rank up.
     Player rescues read the same bonus. The vault Post credit is a quarter of
     the Poké, so it grows too.
+- **What a team is shown** (owner 2026-12-23). The seed is one board for
+  everybody, and each client leaves out the notices its team has not come to
+  (`noticesInReach`, `features/story/lib/notice-reach.ts`): nothing is rolled
+  again. A notice is shown when its dungeon is open AND the story has reached
+  its boss, or when the dungeon is cleared. Open alone is not enough, because
+  Tiny Woods opens five doors at once and a rank opens whole regions.
+  - Act 1 goes by the guild's leads (`Act1Lead.follows`): down the road to
+    Lugia, with the three beasts one after another off Mt. Blaze. After Lugia
+    every Act 1 dungeon is shown.
+  - Acts 2 to 4 go by the movement the dungeon is in and its boss scene's own
+    gate. A dungeon no act holds needs only its open door.
+  - The Set Out gate counts the same notices. A job already taken stays on
+    both tabs and can be finished. Rescue requests are not filtered by story.
+  - The side quests that lead to a boss say the same with
+    `requires.dungeonCleared`: Magnemite's outlaw waits for Frosty Forest,
+    Torchic's walk for Mt. Thunder, Growlithe's relic for Mt. Blaze.
+  - A new team's board is often bare: few of a day's 8 to 12 notices are for
+    the first dungeons.
 - Completion: client marks done → syncs `POST /api/pmd/board/complete`
   (idempotent, one completion per mission per user per day).
 - **Claim window** (api-time #549, 2026-11-10): the server accepts a
