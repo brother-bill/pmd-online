@@ -42,6 +42,7 @@ import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
+import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -1791,6 +1792,11 @@ export class DungeonRunService implements RunInPlay {
      */
     peekPitParty(): RunResume['pitParty'] | null {
         return this._resume?.pitParty ?? null;
+    }
+
+    /** Does the armed resume say what the roster's members hold (`save/parked-hands.ts`)? */
+    resumesLiveHands(): boolean {
+        return this._resume !== null && hasLiveHands(this._resume);
     }
 
     /**

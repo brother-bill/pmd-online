@@ -1252,8 +1252,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
-     * A Pit run left by a reload has its members' held slots put back as it
-     * was parked, before this map lets anyone give, take or release, or ends
+     * A run left by a reload has its members' held slots put back as it was
+     * parked, before this map lets anyone give, take or release, or ends
      * or resumes the run (`parked-hands.ts`). After the bag returns: a run
      * that is over keeps the hands it ended with.
      */

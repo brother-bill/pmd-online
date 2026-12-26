@@ -36,6 +36,7 @@ import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump'
 import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import { clearVerifiedBase } from '../sync/verified-base';
+import { withSkipMemberIds } from '../save/member-ids';
 import { closeAllRestocksOf, closeRestocksOf, runHoldsRestock } from '../save/pit-restock';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
@@ -368,6 +369,12 @@ export const TutorialSkipSettlementSchema = z.object({
 }).strict().refine(value => new Set(value.goods.map(row => row.itemId)).size === value.goods.length &&
     new Set(value.members.map(row => row.id)).size === value.members.length);
 export type TutorialSkipSettlement = z.infer<typeof TutorialSkipSettlementSchema>;
+/** The same skip, whatever destinations recovery has chosen and whichever of its members the register has named anew since. */
+export function sameTutorialSkip(a: TutorialSkipSettlement, b: TutorialSkipSettlement, idOf: (id: string) => string): boolean {
+    const captured = (skip: TutorialSkipSettlement) => JSON.stringify({ ...withSkipMemberIds(skip, idOf),
+        goods: skip.goods.map(({ destination: _destination, ...row }) => row) });
+    return captured(a) === captured(b);
+}
 export function tutorialSkipCompletedFlag(id: string): string { return `tutorial.skip.completed.${id}`; }
 export function tutorialSkipInstanceFlag(id: string): string { return `tutorial.skip.instance.${id}`; }
 export function tutorialSkipGrantId(id: string, itemId: string): string { return `loot:tutorial-skip:${id}:${itemId}`; }
@@ -445,6 +452,14 @@ export interface PmdRunPartyMember {
     pp: number[];
     /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
     guards?: BerryGuardTurns;
+    /** What it holds, while `handLive`. The Pit says it on its copies (`PmdPitPartyMember`). */
+    heldItem?: string | null;
+    /**
+     * This row, not the roster member's slot, says what it holds: it was
+     * saved with the run in play (`save/parked-hands.ts`). Absent = the
+     * roster does.
+     */
+    handLive?: boolean;
 }
 
 /** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */
@@ -469,6 +484,16 @@ export interface PmdPitPartyMember {
      * roster does, whatever `heldItem` says here.
      */
     handLive?: boolean;
+    /**
+     * Its member had left the roster when the run resumed, so what it holds is
+     * the copy's own, in no slot, and goes to storage when the run ends.
+     */
+    handOwn?: boolean;
+    /**
+     * What such copies held as they fainted, on the leader's row, because a
+     * copy that faints leaves the snapshot. Absent = nothing.
+     */
+    fallenHands?: string[];
     /**
      * Moves this run has bought from the Pit's relearner (doc 97 §3), on the
      * LEADER's row: the limit is the player's, not the copy's, and a partner
@@ -2048,6 +2073,22 @@ export class DatabaseService {
     }
 
     /**
+     * One joined the team of this run since the row was saved (a wild
+     * recruit): it stands on the row with the others from now on. The row
+     * keeps everything else: it still holds the run's bag.
+     */
+    async noteRunTeammate(dungeonId: string, runSeed: number, member: PmdRunPartyMember): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed) return;
+            await doc.incrementalModify(row => (row.party?.some(({ rosterId }) => rosterId === member.rosterId)
+                ? row : { ...row, party: [...(row.party ?? []), member] }));
+        });
+    }
+
+    /**
      * Write parked runs another device parked, as they were carried in the
      * cloud save (`SyncService`, before it asks restore-or-keep): each keeps
      * its own `updatedAt`, so it names the same run here as there
@@ -2150,17 +2191,22 @@ export class DatabaseService {
         return TutorialSkipSettlementSchema.parse(doc.tutorialSkipSettlement);
     }
 
-    /** Caller holds the save mutation barrier; never admit a second manifest. */
-    async beginTutorialSkipSettlement(settlement: TutorialSkipSettlement, owned: () => boolean = () => true): Promise<boolean> {
-        const value = TutorialSkipSettlementSchema.parse(settlement);
+    /**
+     * Caller holds the save mutation barrier; never admit a second manifest.
+     * `idOf` is a member's present roster id: one the register renamed after
+     * the capture is written by its new id, for the rename has already been
+     * through the saved rows (`SaveService.adoptRegisteredId`).
+     */
+    async beginTutorialSkipSettlement(settlement: TutorialSkipSettlement, owned: () => boolean = () => true,
+        idOf: (id: string) => string = id => id): Promise<boolean> {
+        const captured = TutorialSkipSettlementSchema.parse(settlement);
         const collections = await this.collections();
         const prior = await this.getTutorialSkipSettlement();
         if (!owned()) return false;
-        if (prior) return JSON.stringify({ ...prior, goods: prior.goods.map(({ destination: _destination, ...row }) => row) }) ===
-            JSON.stringify({ ...value, goods: value.goods.map(({ destination: _destination, ...row }) => row) });
+        if (prior) return sameTutorialSkip(prior, captured, idOf);
         await collections.pmdRunState.insert({ id: TUTORIAL_SKIP_ACTIVITY, dungeonId: TUTORIAL_SKIP_ACTIVITY,
             runSeed: 0, floorNumber: 0, belly: 0, inventory: [], status: 'active',
-            updatedAt: new Date().toISOString(), tutorialSkipSettlement: value });
+            updatedAt: new Date().toISOString(), tutorialSkipSettlement: withSkipMemberIds(captured, idOf) });
         return true;
     }
 
