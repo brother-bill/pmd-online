@@ -1394,6 +1394,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Realm of Sovereign Grimoire (sound/custom/realm-of-sovereign-grimoire.mp3), the music at night"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "kamikazeC300. Changed for this game: trimmed at both ends, made louder, and cut to loop"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License or terms",
+                                    "value": [
+                                        {
+                                            "text": "Used with credit by the owner's decision (2026-12-26). No license is recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "public/asset-attribution/audio.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "“Pokemon Mystery Dungeon” font (public/fonts/pokemon-mystery-dungeon/pokemon-mystery-dungeon.otf), the game's main face"
                                 }
                             ],
@@ -3271,6 +3304,7 @@ export const CREDITS: CreditsData = {
                 "Arata Iiyoshi",
                 "Atsuhiro Ishizuna",
                 "Hideki Sakamoto",
+                "kamikazeC300",
                 "Keisuke Ito",
                 "Ken-ichi Saito",
                 "Mark Governor",
