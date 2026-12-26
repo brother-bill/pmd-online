@@ -240,7 +240,7 @@ interface KillRow {
  * Every run that pays EXP, at its own ladder share and its highest foe:
  * a registry dungeon at `dungeonExpLadderScale` (its jobs and rescues too),
  * its foes up to the top of its floor ramp plus an outlaw's bonus, or its
- * boss. The tutorial, a raid and a story descent pay the main quest's share
+ * boss. The tutorial, a raid and a story descent pay the base share
  * (`eosExpLadderScale`); the tutorial at its authored yield level, the raid
  * up to its boss, and a descent is taken at MAX_LEVEL. The Pit writes no
  * progression back (`persistLeader`), so it pays no EXP at all.

@@ -8603,7 +8603,7 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * The share of EoS's award this floor's kills pay
      * (`dungeonExpLadderScale` of the run's dungeon, through
-     * `DungeonRunService.expLadderScale`). Unset is the main quest's,
+     * `DungeonRunService.expLadderScale`). Unset is the base share,
      * `BALANCE.eosExpLadderScale`.
      */
     private experienceLadderScale?: number;

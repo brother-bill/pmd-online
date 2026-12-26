@@ -634,7 +634,7 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         expect(baseExpOf('Fomantis')).toBe(DERIVED_BASE_EXP['Fomantis']);
     });
 
-    it('the award is scaled to the dungeon ladder, 0.4 (BALANCE.eosExpLadderScale), and nothing about the receiver but its total enters it', () => {
+    it('the award is scaled to the dungeon ladder, 0.4 unless a dungeon passes its own share (BALANCE.eosExpLadderScale), and nothing about the receiver but its total enters it', () => {
         expect(BALANCE.eosExpLadderScale).toBe(0.4);
         const xp = xpForLevel(30);
         expect(xpYield('Charizard', 30, xp)).toBe(eosExpToGame(xp, eosKillExp(baseExpOf('Charizard'), 30) * 0.4));
@@ -646,7 +646,7 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         // Lv 1 since the EoS opening (BALANCE.openingFloorLevelEase, 2026-12-06): Beach Cave's
         const level = dungeonEnemyLevel(woods, 1);
         expect(level).toBe(1);
-        // EoS's full pace in the opening (BALANCE.openingExpPace, 2026-12-09); 4–28 at the main quest's 0.4.
+        // EoS's full pace in the opening (BALANCE.openingExpPace, 2026-12-09); 4–28 at the base share, 0.4.
         const scale = dungeonExpLadderScale(woods);
         expect(scale).toBe(1);
         const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(e.species, level, xpForLevel(5), scale));

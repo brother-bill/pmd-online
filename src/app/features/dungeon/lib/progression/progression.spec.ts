@@ -138,19 +138,34 @@ describe('xpToNextLevel', () => {
 });
 
 describe('first-clear progression simulation', () => {
-    const DUNGEONS_TO_SIMULATE = 20;
-    const KILLS_PER_FLOOR = 4;
+    /** The dungeons doc 02 §3's band is held over, at four kills a floor. */
+    const GUARDED_DUNGEONS = 20;
     const STARTING_LEVEL = 5;
 
-    function simulateFirstClears(): { levels: number[]; xpPerClear: number[] } {
+    interface FirstClears {
+        /** The team's level after each dungeon's first clear, by registry order. */
+        readonly levels: readonly number[];
+        /** The average award of a floor kill in each dungeon, to a tenth. */
+        readonly expPerKill: readonly number[];
+    }
+
+    /**
+     * Every dungeon cleared once, in order, at `killsPerFloor` foes a floor,
+     * each the floor's spawn-table average, then its boss. No seeds, no
+     * boards, no repeats, and no kill by regular attacks alone, which pays
+     * half (`BALANCE.regularOnlyExpScale`). The first-clear cap (doc 02 §3.1)
+     * is left out: it banks what it holds back.
+     */
+    function simulateFirstClears(killsPerFloor: number): FirstClears {
         let xp = xpForLevel(STARTING_LEVEL);
         const levels: number[] = [];
-        const xpPerClear: number[] = [];
+        const expPerKill: number[] = [];
 
-        for (const dungeon of DUNGEON_REGISTRY.slice(0, DUNGEONS_TO_SIMULATE)) {
+        for (const dungeon of DUNGEON_REGISTRY) {
             const before = xp;
             const dl = dungeonLevel(dungeon.index);
             const table = DUNGEON_SPAWN_TABLES[dungeon.id];
+            const scale = dungeonExpLadderScale(dungeon);
 
             for (let floor = 1; floor <= dungeon.floors; floor++) {
                 const entries = table.filter(
@@ -158,51 +173,124 @@ describe('first-clear progression simulation', () => {
                 );
                 const weight = entries.reduce((sum, entry) => sum + entry.weight, 0);
 
-                for (let kill = 0; kill < KILLS_PER_FLOOR; kill++) {
+                for (let kill = 0; kill < killsPerFloor; kill++) {
                     const averageGain = entries.reduce((sum, entry) => {
                         const enemyLevel = entry.level === undefined
                             ? dungeonEnemyLevel(dungeon, floor)
                             : clampSpawnLevel(entry.level, dl, floor, dungeon.floors);
-                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp, dungeonExpLadderScale(dungeon));
+                        return sum + entry.weight * xpYield(entry.species, enemyLevel, xp, scale);
                     }, 0) / weight;
                     xp += Math.max(1, Math.round(averageGain));
                 }
             }
+            expPerKill.push(Math.round(((xp - before) / (dungeon.floors * killsPerFloor)) * 10) / 10);
 
             for (let boss = 0; boss < (dungeon.boss.count ?? 1); boss++) {
-                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp, dungeonExpLadderScale(dungeon));
+                xp += xpYield(dungeon.boss.species, dungeonBossLevel(dungeon), xp, scale);
             }
-
             levels.push(levelForXp(xp));
-            xpPerClear.push(xp - before);
         }
 
-        return { levels, xpPerClear };
+        return { levels, expPerKill };
     }
+
+    const clears = {
+        2: simulateFirstClears(2),
+        3: simulateFirstClears(3),
+        4: simulateFirstClears(4),
+    } as const;
+
+    /**
+     * The level a team leaves each dungeon at, ten dungeons a row. A change
+     * to the EXP pace, a spawn table, a floor count or a boss moves these:
+     * read the new rows against `dungeonLevel` before pinning them.
+     */
+    const LEVEL_AFTER: Readonly<Record<2 | 3 | 4, readonly (readonly number[])[]>> = {
+        2: [
+            [8, 9, 10, 11, 12, 12, 13, 13, 14, 15],
+            [15, 16, 16, 17, 17, 18, 19, 20, 21, 22],
+            [23, 24, 25, 25, 26, 27, 28, 29, 30, 31],
+            [31, 32, 32, 33, 34, 35, 35, 36, 36, 37],
+            [37, 38, 39, 39, 40, 41, 41, 42, 43, 43],
+            [44, 45, 45, 46, 46, 47, 48, 49, 49, 50],
+            [50, 51, 52, 52, 53, 53, 54, 54, 55, 56],
+            [56, 57, 57, 58, 59, 60, 60, 61, 62, 63],
+            [64, 65, 66, 66, 67, 67, 69, 70, 71, 72],
+            [73, 74, 75, 76, 77, 79, 80, 82, 83, 85],
+            [86, 88, 90, 92],
+        ],
+        3: [
+            [8, 10, 11, 11, 12, 13, 14, 14, 15, 16],
+            [17, 18, 18, 19, 20, 21, 22, 23, 24, 26],
+            [26, 27, 28, 28, 29, 31, 32, 33, 34, 35],
+            [35, 36, 36, 37, 38, 39, 40, 41, 41, 42],
+            [43, 43, 44, 45, 46, 47, 47, 48, 49, 49],
+            [50, 51, 51, 52, 53, 54, 55, 55, 56, 57],
+            [58, 59, 60, 61, 61, 62, 63, 64, 65, 66],
+            [67, 68, 68, 69, 70, 71, 73, 74, 75, 76],
+            [78, 79, 80, 81, 82, 83, 85, 87, 88, 90],
+            [91, 92, 94, 96, 98, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100],
+        ],
+        4: [
+            [8, 10, 11, 12, 13, 14, 14, 15, 16, 17],
+            [19, 19, 20, 21, 22, 23, 24, 25, 26, 28],
+            [29, 30, 30, 31, 32, 33, 35, 36, 37, 38],
+            [39, 39, 40, 41, 42, 43, 44, 45, 46, 46],
+            [47, 48, 49, 49, 50, 51, 52, 52, 53, 54],
+            [55, 56, 57, 58, 59, 60, 61, 62, 63, 64],
+            [65, 66, 68, 69, 70, 71, 72, 73, 74, 75],
+            [77, 78, 79, 80, 82, 83, 85, 86, 88, 90],
+            [91, 93, 95, 96, 97, 99, 100, 100, 100, 100],
+            [100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+            [100, 100, 100, 100],
+        ],
+    };
+
+    for (const kills of [2, 3, 4] as const) {
+        it(`leaves each of the ${DUNGEON_REGISTRY.length} dungeons at the pinned level at ${kills} kills a floor`, () => {
+            const { levels } = clears[kills];
+            const rows = Array.from({ length: Math.ceil(levels.length / 10) }, (_, row) => levels.slice(row * 10, row * 10 + 10));
+            expect(rows).toEqual(LEVEL_AFTER[kills]);
+        });
+    }
+
+    it('arrives at dungeons 27, 40, 60 and 80 at 31, 41, 56 and 75 at three kills a floor (owner 2026-12-26)', () => {
+        expect([27, 40, 60, 80].map(index => clears[3].levels[index - 2])).toEqual([31, 41, 56, 75]);
+    });
+
+    it('pays at least 11 EXP a kill in dungeons 6 to 12, where the award dips lowest', () => {
+        // Dungeons 8 and 9 have the poorest spawn tables around them. The
+        // slide from the opening's pace used to end at dungeon 10 and paid
+        // 7 there (`BALANCE.openingExpPace`).
+        const dip = clears[3].expPerKill.slice(5, 12);
+        expect(dip).toEqual([14.6, 15.6, 11, 11.9, 30, 23.2, 17.5]);
+        expect(Math.min(...dip)).toBeGreaterThanOrEqual(11);
+    });
 
     it('levels the starter during its first Tiny Woods clear', () => {
         // The doc 03 §5 failure the flat +1 was added for: a whole first
         // clear without a level-up (it recurred when Tiny Woods went to 3F).
-        expect(simulateFirstClears().levels[0]).toBeGreaterThan(STARTING_LEVEL);
+        expect(clears[4].levels[0]).toBeGreaterThan(STARTING_LEVEL);
     });
 
     it("keeps a typical first-clear lead between the next dungeon's recommended level less three and its boss plus three", () => {
         // Doc 02 §3, as a band since 2026-12-09 (owner, docs/audit/early-xp.md).
         // The ceiling is the next boss, the dungeon's wall: a team three
-        // levels past it has overrun the dungeon, which is what the main
-        // quest's 0.4 pace guards against. The floor is the next recommended
+        // levels past it has overrun the dungeon, which is what paying less
+        // than EoS's pace guards against. The floor is the next recommended
         // level, five under the boss, where its first floors stand. Before,
         // both sides were the recommended level, and the opening's EoS pace
         // (`BALANCE.openingExpPace`) read as a team running away when it
         // reaches each boss at about the boss's level.
-        const result = simulateFirstClears();
+        const { levels } = clears[4];
 
-        for (let i = 0; i < result.levels.length - 1; i++) {
-            const lead = result.levels[i];
+        for (let i = 0; i < GUARDED_DUNGEONS - 1; i++) {
+            const lead = levels[i];
             const next = DUNGEON_REGISTRY[i + 1];
             const nextBoss = dungeonBossLevel(next);
             const nextRecommended = dungeonLevel(next.index);
-            const detail = JSON.stringify({ dungeon: i + 1, lead, nextRecommended, nextBoss, xpEarned: result.xpPerClear[i] });
+            const detail = JSON.stringify({ dungeon: i + 1, lead, nextRecommended, nextBoss });
             expect(lead, detail).toBeLessThanOrEqual(nextBoss + 3);
             expect(lead, detail).toBeGreaterThanOrEqual(nextRecommended - 3);
         }

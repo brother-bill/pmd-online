@@ -218,14 +218,15 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   one shape scaled per species, cheaper than ours to Lv 8 and about 4.5×
   steeper from Lv 15. An award is converted onto our curve, the same share
   of a level for the same share (`eosExpToGame`).
-- **EXP is EoS's pace × 0.4** (`BALANCE.eosExpLadderScale`). EoS's story
+- **EXP is a share of EoS's pace** (`dungeonExpLadderScale`): ×1.0 in the
+  opening, ×0.7 through the main quest, ×0.4 in the last dungeons and
+  outside a dungeon run ("The main quest's pace", below). EoS's story
   dungeons climb about two levels each and ours 0.95 (`dungeonLevelSlope`).
   At the full pace a first clear of every dungeon ran four to nine levels
   over the next one's recommendation by dungeon 20, against doc 02 §3's
-  ±3. 0.4 is the largest share that holds it, and the opening keeps
-  roughly EoS's pace (6.5 kills a level against Beach Cave's 8). Since
-  2026-12-09 the first five dungeons pay EoS's full pace instead ("The
-  opening's pace and walls", below).
+  ±3 as it was then. The share was a flat ×0.4 (`BALANCE.eosExpLadderScale`)
+  from 2026-12-06 to 2026-12-09, when the opening went to EoS's full pace
+  ("The opening's pace and walls", below).
 - **Species EoS never had** (Tiny Woods' pool is mostly Gen 5 on) take a
   derived base EXP: the median of the 15 EoS species nearest in BST at the
   same evolution stage. EoS's own yields follow neither BST (r = 0.58) nor
@@ -307,7 +308,9 @@ chose its option D, both halves:
 
 - **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
   through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
-  (0.88, 0.76, 0.64, 0.52 between). Read through `dungeonExpLadderScale`,
+  (0.88, 0.76, 0.64, 0.52 between). Since 2026-12-26 it is ×1.0 through
+  dungeon 7 and slides to ×0.7 at dungeon 12 ("The main quest's pace",
+  below); dungeons 1-5, measured here, did not change. Read through `dungeonExpLadderScale`,
   which the run hands the engine every floor. The tutorial, raids
   and story descents keep ×0.4 (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
   (it was 4-28), three kills a level: its species carry derived base EXP
@@ -385,6 +388,65 @@ from floor 30 down, never more than four above them, and a team that fights
 more never lower. Seeded runs (doc 87) climb the same ramp and still pay
 ×0.4: their boards rank one day's runs against each other, so a change there
 is its own decision (#TBD).
+
+### The main quest's pace (owner 2026-12-26)
+
+At the ×0.4 share from dungeon 10 on, the EXP a kill showed hardly grew for
+the length of an act, and a team that fights three foes a floor, not the
+guard's four, fell further behind the ladder with every dungeon. The share
+by dungeon now
+(`dungeonExpLadderScale`; `BALANCE.openingExpPace`,
+`BALANCE.mainQuestExpPace`):
+
+| dungeons | share of EoS's award | before |
+|---|---|---|
+| 1-5 | ×1.0 | ×1.0 |
+| 6-7 | ×1.0 | ×0.88, ×0.76 |
+| 8-11 | ×0.94, ×0.88, ×0.82, ×0.76 | ×0.64, ×0.52, ×0.4, ×0.4 |
+| 12-40 | ×0.7 | ×0.4 |
+| 41-69 | down 0.01 a dungeon | ×0.4 |
+| 70-104 | ×0.4 | ×0.4 |
+
+The tutorial, raids, seeded runs and story descents keep ×0.4, and the Pit
+its own. A kill by regular attacks alone still pays half.
+
+A team's level on arrival, every dungeon before it cleared once (each kill
+the floor's spawn-table average, plus the bosses; `progression.spec.ts` pins
+the level after all 104 dungeons):
+
+| kills a floor | dungeon 10 | 14 | 20 | 27 | 40 | 60 | 80 | 104 |
+|---|---|---|---|---|---|---|---|---|
+| recommended level / boss | 12 / 17 | 15 / 20 | 21 / 26 | 28 / 33 | 40 / 45 | 59 / 64 | 78 / 83 | 100 / 100 |
+| 2, before | 13 | 15 | 18 | 23 | 31 | 42 | 56 | 84 |
+| 2, now | 14 | 16 | 21 | 27 | 36 | 49 | 62 | 90 |
+| 3, before | 14 | 16 | 20 | 26 | 35 | 48 | 66 | 100 |
+| 3, now | 15 | 18 | 24 | 31 | 41 | 56 | 75 | 100 |
+| 4, before | 15 | 17 | 22 | 28 | 38 | 53 | 77 | 100 |
+| 4, now | 16 | 20 | 26 | 33 | 46 | 63 | 88 | 100 |
+
+The share slides down past dungeon 40 because the late dungeons are long. At
+four kills a floor a team already runs over their bosses, by 9 levels at
+most (at dungeon 87; it was 5). At ×0.7 to the end it would be 19.
+
+**Dungeons 6 to 10.** EXP a floor kill at three kills a floor, for each slide
+measured (full pace through / main quest's share from):
+
+| slide | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|
+| before: 5 / 10, to ×0.4 | 12.7 | 11.4 | 7.4 | 7.1 | 13.7 | 10.6 | 9.3 |
+| 5 / 10, to ×0.7 | 13.8 | 13.2 | 9.6 | 10.1 | 24.6 | 21.1 | 16.8 |
+| 6 / 12 | 14.6 | 14.8 | 10.6 | 11.2 | 29.1 | 22.6 | 17.1 |
+| **7 / 12** | 14.6 | 15.6 | 11.0 | 11.9 | 30.0 | 23.2 | 17.5 |
+| 8 / 13 | 14.6 | 15.6 | 12.0 | 12.7 | 32.8 | 24.9 | 19.9 |
+| 10 / 15 | 14.6 | 15.6 | 12.0 | 13.4 | 37.7 | 28.8 | 23.6 |
+
+Dungeons 8 and 9 stay the low point at any slide: their foes average a base
+EXP of about 35, against 50 in dungeons 6 and 7 and 86 in dungeon 10, so even
+the full pace pays only 12 and 13 there. All of these hold doc 02 §3's band.
+7 / 12 pays about nine tenths of that and still reaches the main quest's
+share early in Act 2.
+
+### What stays hard in the opening
 
 What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.
 Thunder 10% of the time and Mt. Blaze 19%. Zapdos is the least eased of the
