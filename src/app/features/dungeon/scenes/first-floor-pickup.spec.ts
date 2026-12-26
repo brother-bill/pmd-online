@@ -85,7 +85,8 @@ function itemSprites() {
             },
             text: (x: number, y: number) => object(x, y),
         },
-        textures: { exists: () => true },
+        // `get` is asked for an item drawn with its own art (`ownArtImage`), which some floors roll.
+        textures: { exists: () => true, get: () => ({ source: [{ width: 24, height: 24 }], has: () => true }) },
         cameras: { main: { zoom: 1 } },
     });
     const manager = TestBed.runInInjectionContext(() => new DungeonItemManager(scene as unknown as Scene));
