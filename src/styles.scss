@@ -119,6 +119,7 @@
     --pmd-z-performance: 901;
     --pmd-z-screen-notice: 902;
     --pmd-z-view-handover: 905;
+    --pmd-z-room-curtain: 906;
     --pmd-z-connection: 910;
     /* The Dev tools hub (F3): over every canvas sibling, the chat log included. */
     --pmd-z-dev-tools: 950;
@@ -1153,6 +1154,12 @@ lib-info-tip {
     margin-bottom: 12px;
 }
 
+// Somewhere the player walks into (size="place") comes up out of its own
+// black, never as a window that pops in.
+.cdk-overlay-pane:has(app-pmd-dialog-frame.size-place) > cdk-dialog-container {
+    animation: none;
+}
+
 // Dialog entry: the CDK global position strategy (and the zoom reflow)
 // can land a frame after first paint, flashing the pane at the top-left
 // before it snaps to center. A short fade+scale-in keeps those frames
@@ -1558,4 +1565,12 @@ select option:disabled {
     clip: rect(0, 0, 0, 0) !important;
     white-space: nowrap !important;
     border: 0 !important;
+}
+
+// The black between the camp and a room (RoomCurtain).
+.pmd-room-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: var(--pmd-z-room-curtain);
+    background: #000;
 }
