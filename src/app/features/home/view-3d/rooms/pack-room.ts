@@ -260,8 +260,6 @@ export interface PackRoomStage extends SharedRoomStage {
     /** Move the furniture instead of using it. */
     setDecorating(on: boolean): void;
     decorate(act: PackRoomDecorAct): void;
-    /** Small steps for every nudge and turn. */
-    setFine(on: boolean): void;
     /** Look at the furniture instead of using it: a press takes a copy of a piece up to be turned, and nothing in the room moves. */
     setBrowsing(on: boolean): void;
     /** Choose a piece of the room by its name in the pack, and bring the camera to it; false when it is not there. */
@@ -290,6 +288,12 @@ export interface PackRoomStage extends SharedRoomStage {
     usePiece(id: string): void;
     /** Bring in a piece of the pack; false when its file would not load, and `indoors` for one that needs a wall or a ceiling where there is none. */
     addPiece(file: number, name: string): Promise<boolean | 'indoors'>;
+    /** Fetch a piece without bringing it in, answered as `addPiece` is: `carry` then has it at once. */
+    loadPiece(file: number, name: string): Promise<boolean | 'indoors'>;
+    /** Hold a fetched piece at a spot of the page, as one dragged in from the list; null takes it out again. */
+    carry(piece: { readonly file: number; readonly name: string } | null, clientX?: number, clientY?: number): void;
+    /** Let go of what is carried: it stays where it fits, and is out again where it does not (false). */
+    land(clientX: number, clientY: number): boolean;
     /** Take the house or the shop of the yard up to be moved, or put it back where it was. */
     takeUp(which: CampMovable | null): void;
     /** Move it one cell, the way it is on the screen. */

@@ -71,7 +71,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
     const stage = {
         show: vi.fn(async () => result), setTime: vi.fn(), setSpecies: vi.fn(), setBodies: vi.fn(), setStock: vi.fn(), setBedrooms: vi.fn(), setFollow: vi.fn(),
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
-        setDecorating: vi.fn(), setFine: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true),
+        setDecorating: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true), loadPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true), carry: vi.fn(), land: vi.fn(() => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
         keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null), pose: vi.fn(() => ({ x: 0, z: 0, facing: 0 })),
     };
@@ -261,20 +261,76 @@ describe('the furnished rooms dialog', () => {
         expect(stage.decorate).toHaveBeenCalledWith('turnLeft');
     });
 
-    it('uses the chosen piece by a button of its own, if it does anything', async () => {
-        const { root, stage, create, settle, click } = await mount();
-        create.mock.calls[0][0].onDecor({ ...LAMP });
-        await settle();
-        // The button keeps its place, so the ones beside it never move under a press.
-        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-disabled')).toBe('true');
-        await click('[data-act="use"]');
-        expect(stage.usePiece).not.toHaveBeenCalled();
+    it('offers nothing to use while decorating, only what moves the piece', async () => {
+        const { root, stage, create, settle } = await mount();
         stage.actionOf.mockReturnValue('lightOff');
-        create.mock.calls[0][0].onDecor({ ...LAMP });
-        await settle();
-        expect(root.querySelector('[data-act="use"]')!.getAttribute('aria-label')).toBe('Light off');
-        await click('[data-act="use"]');
-        expect(stage.usePiece).toHaveBeenLastCalledWith('R2_Lamp_1');
+        for (onPhone of [false, true]) {
+            create.mock.calls[0][0].onDecor({ ...LAMP });
+            await settle();
+            expect(root.querySelector('[data-act="turnLeft"]')).not.toBeNull();
+            expect(root.querySelector('[data-act="use"]')).toBeNull();
+            expect(root.querySelector('[data-testid="pack-room-fine"]')).toBeNull();
+        }
+        expect(stage.usePiece).not.toHaveBeenCalled();
+    });
+
+    it('brings a piece in by dragging it from the list to the view, and takes it back anywhere else', async () => {
+        const { root, stage, settle } = await mount();
+        const page = document as { elementFromPoint?: unknown };
+        let under = root.querySelector('.panel');
+        page.elementFromPoint = () => under;
+        const lamp = root.querySelector<HTMLElement>('[data-piece="R2_Lamp_1"]')!;
+        const send = async (type: string, x: number, on: EventTarget = document.body): Promise<void> => {
+            const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 0, button: 0 });
+            Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: 'mouse' });
+            on.dispatchEvent(event);
+            await settle();
+        };
+        const picture = () => root.querySelector('[data-testid="piece-carried"]');
+        try {
+            await send('pointerdown', 0, lamp);
+            await send('pointermove', 3);
+            expect(picture()).toBeNull();
+            await send('pointermove', 40);
+            expect(stage.loadPiece).toHaveBeenCalledWith(2, 'R2_Lamp_1');
+            expect(picture()!.classList).not.toContain('over');
+            expect(stage.carry).not.toHaveBeenCalled();
+            // Over the view it is the piece itself, and out of it again the picture.
+            under = root.querySelector('canvas');
+            await send('pointermove', 80);
+            expect(stage.carry).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'R2_Lamp_1' }), 80, 0);
+            expect(picture()!.classList).toContain('over');
+            under = root.querySelector('.panel');
+            await send('pointermove', 40);
+            expect(stage.carry).toHaveBeenLastCalledWith(null);
+            await send('pointerup', 40);
+            expect(stage.land).not.toHaveBeenCalled();
+            expect(picture()).toBeNull();
+            // The click of that release adds nothing.
+            lamp.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            expect(stage.addPiece).not.toHaveBeenCalled();
+
+            // Let go over the view it stays; where it does not fit it is out again, and that is said.
+            under = root.querySelector('canvas');
+            for (const [fits, words] of [[true, 'Nothing chosen'], [false, 'It does not fit there']] as const) {
+                stage.land.mockReturnValueOnce(fits);
+                await send('pointerdown', 0, lamp);
+                await send('pointermove', 90);
+                await send('pointerup', 90);
+                expect(stage.land).toHaveBeenLastCalledWith(90, 0);
+                expect(root.querySelector('[data-testid="pack-room-chosen"]')!.textContent).toContain(words);
+            }
+            // Escape ends it, and the dialog stays.
+            stage.land.mockClear();
+            await send('pointerdown', 0, lamp);
+            await send('pointermove', 90);
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+            await send('pointerup', 90);
+            expect(stage.carry).toHaveBeenLastCalledWith(null);
+            expect(stage.land).not.toHaveBeenCalled();
+        } finally {
+            delete page.elementFromPoint;
+        }
     });
 
     it('opens a design room empty and ready to decorate', async () => {
@@ -775,14 +831,12 @@ describe('the player\'s own home', () => {
         expect(yard.root.querySelector('[data-piece="R2_Painting_1"]')).toBeNull();
     });
 
-    it('does what is done at home: over the room, or by leaving it', async () => {
+    it('does what is done at home over the room', async () => {
         const run = vi.fn(async () => [HOUSEMATE, HOUSEMATE]);
-        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }, { key: 'old', label: 'Old', icon: 'kind' }] }), saved());
+        const { click, close, stage } = await mount(true, SHOWN, stay({ acts: [{ key: 'residents', label: 'Who', icon: 'talk', run }] }), saved());
         await click('[data-stay="residents"]');
         expect(stage.setBodies).toHaveBeenLastCalledWith(LEADER, [HOUSEMATE, HOUSEMATE]);
         expect(close).not.toHaveBeenCalled();
-        await click('[data-stay="old"]');
-        await vi.waitFor(() => expect(close).toHaveBeenCalledWith('old'));
     });
 
     it('goes outside by a button, once it is black in here', async () => {

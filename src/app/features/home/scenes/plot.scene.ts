@@ -127,7 +127,7 @@ import { coveredCells, takenGround } from '../view-3d/rooms/pack-yard';
 import type { YardBox, YardMoves, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
-import { furnitureConverts, packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
+import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
 import { WARES_SHOP } from '../../../core/dialogs/wares-shop';
 import { HomeResidentsDialogComponent } from '../ui/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -4943,11 +4943,9 @@ export class PlotScene extends DistrictScene {
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         this.dialogBusy = true;
         try {
-            let left: unknown;
-            await this.throughDoor(async () => { left = await this.stayInPackHome(start); });
+            await this.throughDoor(async () => { await this.stayInPackHome(start); });
             if (!this.scene.isActive()) return;
             this.dialogBusy = false;
-            if (left === 'old') await this.enterInterior();
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
         } finally {
@@ -4978,8 +4976,6 @@ export class PlotScene extends DistrictScene {
             },
             acts: [
                 { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
-                // Nothing is left in them once the old furniture is turned into the packs'.
-                ...(furnitureConverts() ? [] : [{ key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' as const }]),
             ],
         };
         return over(this.dialogService.open(PackRoomDialogComponent, {

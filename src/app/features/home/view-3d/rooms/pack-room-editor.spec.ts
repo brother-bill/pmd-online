@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { OUTLINE_NORMAL } from '../../../../shared/lib/three/object-outline';
 import type { PackRoomPart } from './pack-room';
@@ -409,5 +409,33 @@ describe('decorating a room', () => {
         expect(box().turn).toBe(90);
         editor.undo();
         expect(box().turn).toBe(90);
+    });
+
+    it('lets who lives there look into a drawer, which nobody is told of and nothing keeps', () => {
+        const { set, id } = start();
+        const switched = vi.fn();
+        set().switched = switched;
+        const things = set().things();
+        // Never a lamp or a tap: only seats, and what opens and shuts.
+        expect(things.every(({ seat, ajar }) => (seat === null) === (ajar !== undefined))).toBe(true);
+        const drawer = things.find(thing => thing.id === id('R1_Cabinet_1') && thing.ajar)!;
+        expect(set().floor.isOpen(drawer.from.x, drawer.from.z)).toBe(true);
+        const use = set().useOf(id('R1_Cabinet_1'))!;
+        drawer.ajar!(true);
+        set().step(1, true);
+        expect(use.action()).toBe('close');
+        // The player shuts it: as it was, so still nothing to tell.
+        use.act({ x: 0, z: 0 });
+        expect(use.action()).toBe('open');
+        drawer.ajar!(true);
+        drawer.ajar!(false);
+        expect(use.action()).toBe('open');
+        expect(switched).not.toHaveBeenCalled();
+        // One the player opened stays as they left it.
+        use.act({ x: 0, z: 0 });
+        drawer.ajar!(true);
+        drawer.ajar!(false);
+        expect(use.action()).toBe('close');
+        expect(switched).toHaveBeenCalledOnce();
     });
 });

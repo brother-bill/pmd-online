@@ -35,7 +35,6 @@ import {
     isDesignRoom,
     planOf,
     setIn,
-    type PackRoomAction,
     type PackRoomDecorAct,
     type PackRoomSet,
     type PackRoomSpecies,
@@ -49,7 +48,7 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { isCraftOnly } from '../../../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../../../shared/config/pack-prizes.config';
 import { wareId, warePrice, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
-import { NATURE_FILE, YARD_ID, natureOf, yardSet } from '../../../view-3d/rooms/pack-yard';
+import { NATURE_FILE, YARD_ID, natureOf, piecePicture, yardSet } from '../../../view-3d/rooms/pack-yard';
 import type { BedRow, YardBedsService } from '../../../services/yard-beds.service';
 import type { CampMovable } from '../../../lib/camp-spots';
 import { NOT_MOVING, type MoveState, type YardPlot } from '../../../view-3d/rooms/pack-yard-plot';
@@ -62,6 +61,7 @@ import { LeftOffService } from '../../../services/left-off.service';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
 import { HomePlanComponent, type HomeSpot } from '../../rooms/home-plan/home-plan.component';
+import { PieceDrag, type PagePoint } from '../../rooms/piece-drag';
 import { PanelSplitComponent } from '../../rooms/panel-split/panel-split.component';
 import { PanelSectionComponent } from '../../rooms/panel-section/panel-section.component';
 import { RoomControlsComponent } from '../../rooms/room-controls/room-controls.component';
@@ -102,13 +102,13 @@ const ACT_ICONS: Readonly<Record<(typeof PACK_ROOM_PIECE_ACTS)[number], HudIconN
 
 type Tab = 'home' | 'garden' | 'plan' | 'pieces' | 'options';
 
-/** Something to do at home besides furnishing: with `run` it is done over the room, without it the room is left and answers its key. */
+/** Something to do at home besides furnishing, done over the room. */
 export interface HomeAct {
     readonly key: string;
     readonly label: string;
     readonly icon: RoomIconName;
     /** Answers who is home afterwards, when that may have changed. */
-    readonly run?: () => Promise<readonly RoomBody[] | void>;
+    readonly run: () => Promise<readonly RoomBody[] | void>;
 }
 
 /** The player's own home, as the camp's door opens it; with no such data, this is the developers' look at every room. */
@@ -160,11 +160,11 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
  *
  * There is no mode to switch (owner 2026-12-22). A click on a piece chooses
  * it, and its buttons float over it: it is moved by dragging it or one of
- * the handles on it, and used by the first button if it does anything. A
+ * the handles on it. Nothing is used while decorating (owner 2026-12-26). A
  * click on the floor walks there; on a wall, the panel shows what can be
  * changed of it, clear of the view. While Walk has focus, arrows or WASD
- * walk, Z and X turn, minus and plus zoom, and pressing it (Enter) uses what
- * the Pokémon stands at. Nothing is kept until Save, and leaving a changed
+ * walk, Z and X turn, minus and plus zoom, and pressing it (Enter) picks a
+ * piece up and puts it down. Nothing is kept until Save, and leaving a changed
  * room asks first.
  *
  * With a `HomeStay` it is the player's home (owner 2026-12-22): their own
@@ -220,7 +220,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             @if (!allowed) {
                 <p class="note" role="status" data-testid="pack-room-locked">{{ t('packRooms.locked') }}</p>
             } @else {
-                <div class="whole">
+                <div #whole class="whole">
                 @if (stay && barred()) {
                     <div class="head over-all"><ng-container [ngTemplateOutlet]="bar" /></div>
                 }
@@ -253,9 +253,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                     </p>
                                     <div class="acts few" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
                                         <lib-game-scroll-strip [prevLabel]="t('packRooms.decor.actsBack')" [nextLabel]="t('packRooms.decor.actsOn')">
-                                            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-act="use" [attr.aria-label]="useText(action())" [libTooltip]="useText(action())" libTooltipPosition="above" [attr.aria-disabled]="!action() || null" (click)="usePiece()">
-                                                <app-room-icon name="use" />
-                                            </button>
                                             @for (act of pieceActs; track act) {
                                                 <button
                                                     type="button"
@@ -272,9 +269,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                                     <app-hud-icon [name]="icons[act]" />
                                                 </button>
                                             }
-                                            <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-fine" [attr.aria-label]="t('packRooms.decor.fine')" [libTooltip]="t('packRooms.decor.fineInfo')" libTooltipPosition="above" [attr.aria-pressed]="fine()" (click)="setFine(!fine())">
-                                                <app-hud-icon name="fine" />
-                                            </button>
                                             @if (sold(); as ware) {
                                                 <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-testid="pack-room-track" [attr.aria-label]="t('packRooms.wares.track')" [libTooltip]="t('packRooms.wares.trackInfo')" libTooltipPosition="above" [attr.aria-pressed]="tracked.has(ware)" (click)="tracked.toggle(ware)">
                                                     <app-room-icon name="track" />
@@ -307,9 +301,6 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             <div class="hold" data-testid="pack-room-hold">
                                 <app-piece-card [piece]="entry() ?? null" [name]="chosenName()" [price]="chosenPrice()" [details]="chosenDetails()" [slim]="true" />
                                 <div class="acts" libRovingToolbar [attr.aria-label]="t('packRooms.decor.pieceActs', { name: chosenName() })">
-                                    @if (action(); as does) {
-                                        <button type="button" libGameBtn variant="secondary" libRovingToolbarItem data-act="use" [attr.aria-label]="useText(does)" [libTooltip]="useText(does)" libTooltipPosition="above" (click)="usePiece()"><app-room-icon name="use" /></button>
-                                    }
                                     @for (act of holdActs; track act) {
                                         <button type="button" libGameBtn variant="secondary" libRovingToolbarItem [attr.data-act]="act" [attr.aria-label]="t(actKey(act))" [libTooltip]="t(actKey(act))" libTooltipPosition="above" (click)="perform(act)"><app-hud-icon [name]="icons[act]" /></button>
                                     }
@@ -404,7 +395,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                                             @if (living() && !stock().length) {
                                                 <p class="note" role="status" data-testid="pack-room-bare">{{ t('packRooms.stay.bare') }}</p>
                                             }
-                                            <app-ware-aisles place="editor" [catalog]="stock()" [note]="living() ? leftText : null" (picked)="add($event)" />
+                                            <app-ware-aisles place="editor" [catalog]="stock()" [note]="living() ? leftText : null" (picked)="add($event)" (lifted)="pieceDrag.lift($event)" />
                                         }
                                     </section>
                                 }
@@ -449,6 +440,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
                             }
                         </div>
                 </app-panel-split>
+                @if (carried(); as held) {
+                    <img alt="" class="carried" [class.over]="held.over" data-testid="piece-carried" width="64" height="64" [src]="pictureOf(held.piece)" [style.left.px]="held.x" [style.top.px]="held.y" />
+                }
                 @if (stay) {
                     <app-room-cover [open]="ready() && !asleep()" [text]="asleep() ? '' : t('packRooms.status.loading', { name: t(heading()) })" />
                 }
@@ -507,6 +501,9 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
             .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .whole { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
             app-panel-split { flex: 1 1 0; }
+            /* On its way from the list to the view, where the piece itself takes over. */
+            .carried { position: absolute; z-index: 6; width: 64px; height: 64px; object-fit: contain; transform: translate(-50%, -75%); pointer-events: none; }
+            .carried.over { visibility: hidden; }
             .over-all { flex: none; padding: var(--ui-space-2); }
             .middle { flex: 1 1 auto; position: relative; display: flex; min-width: 0; min-height: 0; }
             .top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; --room-icon-size: 14px; --lib-game-btn-padding: 4px 5px; --lib-game-btn-min-height: var(--ui-target-min); }
@@ -619,7 +616,6 @@ export class PackRoomDialogComponent {
         { key: 'pieces', label: this.t('packRooms.panel.pieces') },
         { key: 'options', label: this.t('packRooms.panel.options') },
     ]);
-    protected readonly fine = signal(false);
     protected readonly shuffling = signal(false);
     protected readonly decor = signal<DecorState>(DECOR_IDLE);
     /** Something asked for that did not come: a piece, or a room anew. */
@@ -720,15 +716,7 @@ export class PackRoomDialogComponent {
         return piece ? catalogEntry(this.catalog() ?? [], piece) : undefined;
     });
     protected readonly chosenName = computed(() => this.entry()?.label ?? this.decor().chosen ?? '');
-    /** Counts what was used: a lamp switched on offers Light off next. */
-    private readonly used = signal(0);
-    /** What the chosen piece does, if anything: open, light up, be sat on. */
-    protected readonly action = computed(() => {
-        this.used();
-        const { piece } = this.decor();
-        return piece ? this.view()?.stage?.actionOf(piece.id) ?? null : null;
-    });
-    /** The same if the shop has it: only that can be marked there. */
+    /** The chosen piece if the shop has it: only that can be marked there. */
     protected readonly sold = computed(() => {
         const ware = this.entry();
         return ware && waresRoom(ware.file) ? ware : undefined;
@@ -776,9 +764,12 @@ export class PackRoomDialogComponent {
         effect(() => {
             if (!this.pending() && untracked(this.pendingActs)?.nativeElement.contains(document.activeElement)) this.view()?.focusKeys();
         });
+        // Heard here from the start: a browser asks only what was there before the finger came down.
+        inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener('touchmove', this.pieceDrag.keepStill, { passive: false });
         if (this.stay) this.homes.decorating.set(true);
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
+            this.pieceDrag.dispose();
             if (this.stay) this.homes.decorating.set(false);
             this.beds?.close();
         });
@@ -806,12 +797,12 @@ export class PackRoomDialogComponent {
     }
 
     /** Out of the door, once all is black in here: the camp comes up out of a black of its own. */
-    protected async goOut(to?: string): Promise<void> {
+    protected async goOut(): Promise<void> {
         if (this.going || this.night || !(await this.settled()) || this.destroyed || this.going) return;
         this.going = true;
         await this.cover()?.drop();
         this.gone = true;
-        this.ref.close(to);
+        this.ref.close();
     }
 
     /** A night in the bed or on the couch they are on, and up in it the next morning. */
@@ -894,11 +885,7 @@ export class PackRoomDialogComponent {
         if (this.stay && !this.destroyed) this.view()?.focusKeys();
     }
 
-    protected async doAct({ key, run }: Pick<HomeAct, 'key' | 'run'>): Promise<void> {
-        if (!run) {
-            await this.goOut(key);
-            return;
-        }
+    protected async doAct({ run }: HomeAct): Promise<void> {
         const others = await run();
         if (others && this.stay && !this.destroyed) this.view()?.stage?.setBodies(this.stay.leader, others);
     }
@@ -919,10 +906,6 @@ export class PackRoomDialogComponent {
 
     protected t(key: string, params?: Record<string, unknown>): string {
         return this.translations.instant(key, params) as string;
-    }
-
-    protected useText(action: PackRoomAction | null): string {
-        return this.t(action ? `packRooms.menu.act.${action}` : 'packRooms.menu.noUse');
     }
 
     protected label(set: PackRoomSet): string {
@@ -1076,14 +1059,6 @@ export class PackRoomDialogComponent {
         else this.chooseSpot({ ...this.spot(), wall: null });
     }
 
-    protected usePiece(): void {
-        const { piece } = this.decor();
-        if (!this.action()) return;
-        this.view()?.focusKeys();
-        if (piece) this.view()?.stage?.usePiece(piece.id);
-        this.used.update(count => count + 1);
-    }
-
     protected onDecor(state: DecorState): void {
         this.decor.set(state);
         if (state.unsaved && !this.learned()) {
@@ -1110,11 +1085,6 @@ export class PackRoomDialogComponent {
         this.view()?.stage?.setFollow(this.follow());
     }
 
-    protected setFine(on: boolean): void {
-        this.fine.set(on);
-        this.view()?.stage?.setFine(on);
-    }
-
     protected actKey(act: PackRoomDecorAct): string {
         return `packRooms.decor.act.${act}`;
     }
@@ -1139,19 +1109,93 @@ export class PackRoomDialogComponent {
     }
 
     protected async add(piece: CatalogPiece): Promise<void> {
-        this.trouble.set(null);
-        if (this.living() && this.leftOf(wareId(piece)) < 1) return;
-        this.beds?.putBack();
-        const most = mostPieces(this.selected().id);
-        if ((this.view()?.stage?.pieces().length ?? 0) >= most) {
-            this.trouble.set(this.t('packRooms.decor.full', { most }));
-            return;
-        }
+        if (!this.mayAdd(piece)) return;
         const added = await this.view()?.stage?.addPiece(piece.file, piece.name);
         if (this.destroyed) return;
         if (added === true) this.view()?.focusKeys();
-        else if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: pieceName(piece) }));
+        else this.tellLost(piece, added);
+    }
+
+    /** Whether there is one left, and room for it. */
+    private mayAdd(piece: CatalogPiece): boolean {
+        this.trouble.set(null);
+        if (this.living() && this.leftOf(wareId(piece)) < 1) return false;
+        const most = mostPieces(this.selected().id);
+        if ((this.view()?.stage?.pieces().length ?? 0) < most) return true;
+        this.trouble.set(this.t('packRooms.decor.full', { most }));
+        return false;
+    }
+
+    private tellLost(piece: CatalogPiece, added: false | 'indoors' | undefined): void {
+        if (added) this.trouble.set(this.t('packRooms.yard.indoors', { name: pieceName(piece) }));
         else this.trouble.set(this.t('packRooms.decor.notAdded', { name: pieceName(piece) }));
+    }
+
+    /** A piece dragged out of the list: its picture goes with the pointer, and over the view it is the piece itself, held where it would stand. */
+    protected readonly carried = signal<{ readonly piece: CatalogPiece; readonly x: number; readonly y: number; /** It is in the room. */ readonly over: boolean } | null>(null);
+    protected readonly pictureOf = piecePicture;
+    private readonly whole = viewChild<ElementRef<HTMLElement>>('whole');
+    private loading: Promise<boolean | 'indoors' | undefined> | null = null;
+    private loaded = false;
+    protected readonly pieceDrag = new PieceDrag({
+        start: (piece, at) => {
+            if (!this.decorating() || !this.filled() || this.carried() || !this.mayAdd(piece)) return false;
+            this.loaded = false;
+            this.loading = Promise.resolve(this.view()?.stage?.loadPiece(piece.file, piece.name));
+            void this.loading.then(done => {
+                if (this.carried()?.piece !== piece) return;
+                if (done !== true) {
+                    this.pieceDrag.stop();
+                    this.tellLost(piece, done);
+                    return;
+                }
+                this.loaded = true;
+                if (this.pieceDrag.active) this.carryTo(this.at);
+            });
+            this.carried.set({ piece, x: 0, y: 0, over: false });
+            this.carryTo(at);
+            return true;
+        },
+        move: at => this.carryTo(at),
+        drop: at => void this.letGo(at),
+        cancel: () => this.endCarry(),
+    });
+    private at: PagePoint = { x: 0, y: 0 };
+
+    private overView({ x, y }: PagePoint): boolean {
+        return !!document.elementFromPoint(x, y)?.closest('.middle');
+    }
+
+    private carryTo(at: PagePoint): void {
+        const held = this.carried();
+        const box = this.whole()?.nativeElement;
+        if (!held || !box) return;
+        this.at = at;
+        const over = this.loaded && this.overView(at);
+        if (over) this.view()?.stage?.carry(held.piece, at.x, at.y);
+        else if (held.over) this.view()?.stage?.carry(null);
+        // The place is drawn larger on a large screen: a point of the page is less far along it.
+        const rect = box.getBoundingClientRect();
+        const zoom = rect.width / box.offsetWidth || 1;
+        this.carried.set({ ...held, x: (at.x - rect.left) / zoom, y: (at.y - rect.top) / zoom, over });
+    }
+
+    /** Let go over the view it is put down, if it fits there; anywhere else it stays in the list. */
+    private async letGo(at: PagePoint): Promise<void> {
+        const held = this.carried();
+        // Dropped before its file came: it waits where it was dropped.
+        const there = !!held && this.overView(at) && (await this.loading) === true;
+        if (!held || this.carried()?.piece !== held.piece || this.destroyed) return;
+        if (there && !held.over) this.carryTo(at);
+        const lies = there && this.view()?.stage?.land(at.x, at.y);
+        this.endCarry();
+        if (lies) this.view()?.focusKeys();
+        else if (there) this.trouble.set(this.t('packRooms.use.blocked'));
+    }
+
+    private endCarry(): void {
+        if (this.carried()?.over) this.view()?.stage?.carry(null);
+        this.carried.set(null);
     }
 
     /** The house or the shop of the yard in hand. */

@@ -8043,6 +8043,29 @@ export const BALANCE = {
     /** Native 16px interior cells, using the shared fixed-zoom camera. */
     homeRoomZoom: 8,
     homeRoomFadeMs: 300,
+    /**
+     * What whoever lives in the home does all day (`pack-room-residents.ts`,
+     * owner 2026-12-26): mostly nothing, now and then a walk, a seat, a nap or
+     * a look into a cupboard. `weights` are how often each is chosen.
+     */
+    homeResidents: {
+        firstSeconds: [1.5, 9],
+        idleSeconds: [5, 14],
+        sitSeconds: [20, 50],
+        sleepSeconds: [40, 90],
+        openSeconds: [1.6, 3],
+        weights: { turn: 3, stroll: 4, sit: 3, sleep: 1.5, open: 2.5 },
+        /** The share of them found in a seat or a bed by whoever comes in. */
+        seatedAtFirst: 0.35,
+        walkMetersPerSecond: 1.5,
+        /** How many of them walk at once. */
+        walkersMost: 2,
+        strollMeters: [1.5, 5],
+        /** They end a walk at least this far from anyone else. */
+        apartMeters: 1.1,
+        /** A piece is chosen among this many of the nearest. */
+        nearestOf: 3,
+    },
     /** Sudowoodo's shop not standing after this long is a list to buy from meanwhile (owner 2026-12-26: "longer than 10 seconds"). */
     waresRoomPatienceMs: 10_000,
     homeTentSize: { w: 8, h: 6 },

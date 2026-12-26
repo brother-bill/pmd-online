@@ -23622,8 +23622,7 @@
             "holding": "In hand: {{name}}",
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
-            "fine": "Fine steps",
-            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "keys": "Drag a piece from the list into the view to put it there, or click it to take it in hand. Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",
@@ -23655,7 +23654,6 @@
             "notShuffled": "The furniture did not load",
             "actsBack": "Earlier buttons",
             "actsOn": "More buttons",
-            "fineInfo": "Fine steps: every nudge and turn is much smaller",
             "view": "Room view"
         },
         "leave": {
@@ -23892,19 +23890,22 @@
                 "seated": "Get up",
                 "face": "Look the other way",
                 "talk": "Talk"
-            },
-            "noUse": "Nothing to use here"
+            }
         },
         "about": "About: {{name}}",
         "clearSearch": "Clear the search",
         "controls": {
             "keys": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Drag it from the list"
+                },
                 "walk": {
                     "does": "Walk, or move a piece",
                     "press": "Arrows, WASD"
                 },
                 "use": {
-                    "does": "Use, pick up, put down",
+                    "does": "Pick up, put down",
                     "press": "Enter"
                 },
                 "turnPiece": {
@@ -23914,6 +23915,10 @@
                 "raise": {
                     "does": "Raise or lower a piece",
                     "press": "Page Up, Page Down"
+                },
+                "fine": {
+                    "does": "Move a piece by a little",
+                    "press": "Shift with those keys"
                 },
                 "away": {
                     "does": "Put a piece away",
@@ -23937,6 +23942,10 @@
                 }
             },
             "touch": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Hold it in the list, then drag"
+                },
                 "choose": {
                     "does": "Choose a piece",
                     "press": "Tap it, then drag"
@@ -24043,7 +24052,6 @@
             "tab": "At home",
             "sleep": "Sleep",
             "residents": "Who lives here",
-            "old": "The old rooms",
             "left": "{{count}} left",
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
             "unread": "Your home could not be read from the save. Leave and come in again.",

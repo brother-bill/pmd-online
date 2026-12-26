@@ -26,6 +26,7 @@ import { MOST_BODIES, SUN_GLSL, SUN_LIT_GLSL, SunMap } from './pack-room-sun-map
 import { packLayout, type DecorMark, type LoadedRoom } from './pack-room-pieces';
 import type { YardBox, YardScenery } from './pack-yard-plot';
 import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion, type SeatKind, type SeatSpot } from './pack-room-parts';
+import type { HomeThing } from './pack-room-residents';
 
 /** The pack is built in real meters, where the game's Pokémon look like toys: twice their size (owner 2026-12-20). */
 const ACTOR_SCALE = 2;
@@ -77,6 +78,10 @@ const THROUGH = 0.9;
 const WALL = /(^|_)Wall_\d+$/;
 const FLOOR = /(^|_)Floor(_?\d+)*$/;
 
+/** How near the floor must come to a seat for whoever lives here to use it, and how high up they still open a door, meters. */
+const SEAT_REACH = 0.8;
+const DOOR_HIGH = 1.4;
+
 /** Something on show to use. */
 export interface PackUse {
     readonly room: number;
@@ -119,6 +124,8 @@ interface Mover {
     readonly group: THREE.Group;
     readonly motion: PartMotion;
     open: boolean;
+    /** Held open for a moment by whoever lives here: no one is told, and no other set takes it over (`keep`). */
+    ajar: boolean;
     /** 0 shut to 1 open. */
     at: number;
     /** How long a loose lid has been up. */
@@ -210,6 +217,9 @@ export class PackSet implements Home3dDressing {
     private readonly slabs: THREE.Mesh[] = [];
     private readonly solids: Solid[] = [];
     private readonly movers: Mover[] = [];
+    /** The doors and drawers of the furniture. */
+    private readonly cupboards: { readonly mover: Mover; readonly use: PackUse }[] = [];
+    private homely: readonly HomeThing[] | null = null;
     private readonly fixtures: Fixture[] = [];
     private readonly ranges: Range[] = [];
     /** Which cells each piece's surfaces pass through. */
@@ -438,7 +448,7 @@ export class PackSet implements Home3dDressing {
         for (const mover of this.movers) {
             const { motion, group } = mover;
             if (motion.back && mover.open && mover.at === 1 && (mover.held += dt) > LID_UP) mover.open = false;
-            const goal = mover.open ? 1 : 0;
+            const goal = mover.open || mover.ajar ? 1 : 0;
             if (mover.at === goal) continue;
             mover.at = atOnce ? goal : THREE.MathUtils.clamp(mover.at + (Math.sign(goal - mover.at) * dt) / OPENING, 0, 1);
             this.sunMap.stale = true;
@@ -563,6 +573,61 @@ export class PackSet implements Home3dDressing {
     /** The piece a use is of. */
     pieceOf(use: PackUse): string | null {
         return this.solids.find(solid => solid.use === use)?.id ?? null;
+    }
+
+    /** What whoever lives here can use from the floor: seats and beds, and the doors and drawers of the furniture. Never a lamp or a tap. */
+    things(): readonly HomeThing[] {
+        return (this.homely ??= [...this.seatsToUse(), ...this.doorsToOpen()]);
+    }
+
+    private seatsToUse(): HomeThing[] {
+        const seen = new Set<PackUse>();
+        return this.solids.flatMap(({ id, use }): HomeThing[] => {
+            if (!id || !use?.seat || seen.has(use) || /toilet/i.test(id)) return [];
+            seen.add(use);
+            const at = use.box.getCenter(new THREE.Vector3());
+            const from = this.floor.nearest(at.x, at.z);
+            // A doll's chair on a shelf is a chair by its name too.
+            if (!from || use.box.min.y > 0.4 || !this.isBeside(from, use.box, SEAT_REACH)) return [];
+            return [{ id, at: { x: at.x, z: at.z }, from, seat: use.seat }];
+        });
+    }
+
+    private doorsToOpen(): HomeThing[] {
+        return this.cupboards.flatMap(({ mover, use: { box } }): HomeThing[] => {
+            if (box.min.y > DOOR_HIGH) return [];
+            const at = box.getCenter(new THREE.Vector3());
+            const whole = this.boxOf(mover.id).getCenter(new THREE.Vector3());
+            const [wide, deep] = [box.max.x - box.min.x, box.max.z - box.min.z];
+            const { kind, axis } = mover.motion;
+            // It looks the way its drawer comes out, or its door is thin.
+            const out = kind === 'slide' ? axis : wide < deep ? 'x' : 'z';
+            if (out === 'y') return [];
+            const front = { x: 0, z: 0, [out]: Math.sign(at[out] - whole[out]) || 1 };
+            // Clear of the door's own swing.
+            const off = 0.45 + Math.min(0.7, out === 'x' ? deep : wide);
+            const want = { x: at.x + front.x * off, z: at.z + front.z * off };
+            const from = this.floor.nearest(want.x, want.z);
+            if (!from || Math.hypot(from.x - want.x, from.z - want.z) > 0.35 || this.roomAt(from) !== this.roomAt(whole)) return [];
+            return [{ id: mover.id, at: { x: at.x, z: at.z }, from, seat: null, ajar: on => { mover.ajar = on && !mover.open; } }];
+        });
+    }
+
+    private isBeside({ x, z }: FloorPoint, box: THREE.Box3, reach: number): boolean {
+        const near = box.clampPoint(new THREE.Vector3(x, box.min.y, z), new THREE.Vector3());
+        return Math.hypot(near.x - x, near.z - z) <= reach;
+    }
+
+    /** The middle of each way between the home's rooms. */
+    doorways(): readonly FloorPoint[] {
+        const { home, bounds } = this;
+        if (!home || !bounds) return [];
+        return stretches(home).flatMap(({ way, side, from, to, line }) => {
+            if (way.kind !== 'door' && way.kind !== 'arch') return [];
+            const along = (from + to) / 2 + way.at;
+            const [x, z] = side === 'left' ? [line, along] : [along, line];
+            return [{ x: x - this.width / 2 - bounds.x, z: z - this.depth / 2 - bounds.z }];
+        });
     }
 
     /** What a ray (world space) meets, nearest first, whatever is in hand left out. */
@@ -1063,10 +1128,11 @@ export class PackSet implements Home3dDressing {
                     group.userData['shut'] = group.position.clone();
                     turned.add(group);
                     turned.updateMatrixWorld(true);
-                    const mover: Mover = { id, name: moving.name, group, motion, open: false, at: 0, held: 0 };
+                    const mover: Mover = { id, name: moving.name, group, motion, open: false, ajar: false, at: 0, held: 0 };
                     this.movers.push(mover);
                     entry = { mover, use: this.moverUse(mover, kind === 'knob' || kind === 'handle', room, placed(nodeBoxes.get(moving)!)), shapes: new Map() };
                     moverOf.set(moving, entry);
+                    if (id && (kind === 'door' || kind === 'drawer')) this.cupboards.push({ mover, use: entry.use });
                 }
             }
             if (entry) {
@@ -1172,8 +1238,12 @@ export class PackSet implements Home3dDressing {
         return {
             room, box, seat: null,
             ringed: () => mover.group,
-            action: () => (turns ? 'turn' : mover.open ? 'close' : 'open'),
+            action: () => (turns ? 'turn' : mover.open || mover.ajar ? 'close' : 'open'),
             act: () => {
+                const only = mover.ajar && !mover.open;
+                mover.ajar = false;
+                // A resident's door pushed to is as it was for everyone.
+                if (only) return null;
                 mover.open = !mover.open;
                 mover.held = 0;
                 this.switched?.(switchKey(mover), mover.open);
