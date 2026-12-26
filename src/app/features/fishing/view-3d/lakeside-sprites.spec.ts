@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { BILLBOARD_FRAGMENT } from '../../../shared/lib/three/pmd-billboard-shaders';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
-import { LAKE_SPRITE_LINEAR_LINE, lakeBillboardLook, lakeFoam, lakeSpriteLight } from './lakeside-scene';
+import { LAKE_SPRITE_LINEAR_LINE, lakeBillboardLook } from './lakeside-billboard';
+import { lakeFoam, lakeSpriteLight } from './lakeside-scene';
 
 /**
  * The lake's sprites in the lake's light (#4819). The fisher, a catch and

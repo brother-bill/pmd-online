@@ -97,4 +97,10 @@ describe('the jetty shade', () => {
         expect(C.deckShade.strength).toBeGreaterThan(0);
         expect(C.deckShade.strength).toBeLessThan(1);
     });
+
+    it('takes the pier\'s arms as one more rectangle, the nearer edge of the two counting', () => {
+        expect(DECK_SHADE_GLSL).toContain('uniform vec4 uArmsRect;');
+        // One `min`, no loop and no texture: the Light water pays the same few operations.
+        expect(DECK_SHADE_GLSL).toContain('float d = min(max(outside.x, outside.y), max(arms.x, arms.y));');
+    });
 });

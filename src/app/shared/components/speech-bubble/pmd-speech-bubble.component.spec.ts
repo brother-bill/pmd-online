@@ -179,4 +179,17 @@ describe('bubbleUnitPx and bubbleFrame', () => {
         expect(boxLeft + 32).toBeCloseTo(61 / 2, 6);
         expect(frame.reach).toBeCloseTo(BUBBLE_TAIL.height * 2 + (30 - 29) / 2, 6);
     });
+
+    it('leaves the tail where it points when the host was slid along', () => {
+        const tipX = (shift: number): number => {
+            const frame = bubbleFrame(64, 30, 2, 'bottom', shift);
+            return frame.left - Number(frame.viewBox.split(' ')[0]) * 2;
+        };
+        expect(tipX(0)).toBe(32);
+        // Slid 12 px to the right: the tip is 12 px left of the middle, and the box has not moved.
+        expect(tipX(12)).toBe(20);
+        expect(tipX(-12)).toBe(44);
+        const slid = bubbleFrame(64, 30, 2, 'bottom', 12);
+        expect([slid.left, slid.width, slid.reach]).toEqual([0, 64, BUBBLE_TAIL.height * 2]);
+    });
 });

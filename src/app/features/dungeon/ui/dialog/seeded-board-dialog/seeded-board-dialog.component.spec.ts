@@ -141,6 +141,52 @@ describe('SeededBoardDialogComponent', () => {
     });
 });
 
+describe('SeededBoardDialogComponent: the seals (doc 87 §10.5)', () => {
+    const weeklyRow = { userId: 1, you: false, alias: 'Misty', aliasAvatar: 'staryu', outcome: 'fainted' as const, timeMs: 1000 };
+    const weekly = (seals: (number | undefined)[]): SeededBoardAnswer => ({
+        kind: 'board',
+        board: {
+            mode: 'weekly',
+            key: '2026-W51',
+            rows: seals.map((seal, i) => ({ ...weeklyRow, rank: i + 1, userId: i + 1, floor: 90 - i, ...(seal === undefined ? {} : { seal }) })),
+        },
+    });
+
+    it('says each weekly row\'s seal in words beside a decorative icon, under its own column', async () => {
+        const { host, byId } = await render({ mode: 'weekly' }, [weekly([4, 0])]);
+        expect(byId('seeded-board-about')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.about_weekly'));
+        const heads = [...host.querySelectorAll('thead th')].map(th => th.textContent!.trim());
+        const at = heads.indexOf(enText('dungeon.seeded.board.col.seal'));
+        expect(at).toBe(heads.length - 1);
+        const cells = [...host.querySelectorAll('tbody tr')].map(tr => tr.children[at]);
+        expect(cells.map(cell => cell.textContent!.trim())).toEqual(['Seal IV', 'No seal']);
+        for (const cell of cells) expect(cell.querySelector('lib-icon')).not.toBeNull();
+    });
+
+    it('has no such column on the daily, or for a week from before the reward', async () => {
+        const daily = await render({ mode: 'daily' }, [BOARD]);
+        expect(daily.host.querySelectorAll('thead th')).toHaveLength(5);
+        expect(daily.byId('seeded-board-about')!.textContent!.trim()).toBe(enText('dungeon.seeded.board.about'));
+        TestBed.resetTestingModule();
+        const before = await render({ mode: 'weekly' }, [weekly([undefined])]);
+        expect(before.host.querySelectorAll('thead th')).toHaveLength(5);
+    });
+
+    it('is on the public board too, the own row\'s heading still spanning the table', async () => {
+        if (PUBLIC.kind !== 'board') throw new Error('unreachable');
+        const sealed: SeededPublicBoardAnswer = {
+            ...PUBLIC,
+            board: { ...PUBLIC.board, rows: PUBLIC.board.rows.map(row => ({ ...row, seal: 3 })), own: { ...PUBLIC.board.own!, seal: 0 } },
+        };
+        const { host, byId } = await render({ mode: 'weekly' }, [], { signedIn: false, publicAnswers: [sealed] });
+        const heads = host.querySelectorAll('thead th').length;
+        expect(byId('seeded-board-own')!.querySelector('.own-heading')!.getAttribute('colspan')).toBe(String(heads));
+        expect([...host.querySelectorAll('[data-testid="seeded-board-seal"]')].map(el => el.textContent!.trim())).toEqual([
+            'Seal III', 'Seal III', 'Seal III', 'No seal',
+        ]);
+    });
+});
+
 describe('SeededBoardDialogComponent: the public weekly board (doc 87 §5.3, SR-7)', () => {
     /** The public table's body rows (the own row's group excluded), each cell's words. */
     const bodyRows = (host: HTMLElement) =>

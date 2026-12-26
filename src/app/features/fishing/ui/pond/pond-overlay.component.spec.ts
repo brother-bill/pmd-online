@@ -13,6 +13,7 @@ import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import { FISHING_RODS } from '../../../../shared/config/fishing/fishing.config';
+import { CHAT_SAID_ID } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { emptyFishingRecord } from '../../../../shared/lib/fishing-records/fishing-records';
 import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';
@@ -155,6 +156,8 @@ describe('Whiscash Pond — the lake in full view', () => {
         const root = el.querySelector<HTMLElement>('.pond .full-view')!;
         expect(root.getAttribute('role')).toBe('dialog');
         expect(root.getAttribute('aria-modal')).toBe('true');
+        // The chat is over the lake, and its live region is outside this dialog.
+        expect(root.getAttribute('aria-owns')).toBe(CHAT_SAID_ID);
         expect(el.querySelector(`#${root.getAttribute('aria-labelledby')}`)?.textContent?.trim()).toBe(
             enText('story.fishing.ui.title'),
         );

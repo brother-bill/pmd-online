@@ -193,6 +193,17 @@ describe('GiftService (#2662)', () => {
             expect(service.gifts().map(g => g.id)).toEqual([GIFT_ID, OTHER_ID]);
         });
 
+        it('keeps which report a reply answers, in the mailbox and through the accept (#7515)', async () => {
+            const answers = { type: 'ticket', ticketId: 7515, kind: 'bug', quote: 'Stuck.', reportedAt: '2026-12-20T12:00:00.000Z' } as const;
+            const read = service.refresh();
+            await answer('GET', MAILBOX, 200, { gifts: [note({ answers })] });
+            await read;
+            expect(service.gifts()[0].answers).toEqual(answers);
+            const pending = service.accept(GIFT_ID);
+            await answer('POST', ACCEPT, 200, { gift: note({ status: 'accepted', answers }), pokemon: null, alreadyAccepted: false });
+            expect(await pending).toMatchObject({ ok: true, gift: { answers } });
+        });
+
         it('never touches the network signed out', async () => {
             signedIn = false;
             expect(await service.refresh()).toBe('signed-out');

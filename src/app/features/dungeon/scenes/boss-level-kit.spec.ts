@@ -83,6 +83,7 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: 
             runSeed: () => 42,
             contentsRunSeed: () => 42,
             bossLevel: () => where.level ?? LEVEL,
+            guardianStrength: () => undefined,
             storyRun: () => storyRun(def.id),
             dl: () => dungeonLevel(def.index),
             isRaid: () => where.raid ?? false,

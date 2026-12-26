@@ -131,6 +131,30 @@ describe('startPartyRun — one first-clear cap per run', () => {
         expect(saltExtras({ contentsSalt: () => 5 })).toEqual({ contentsSalt: 5 });
     });
 
+    it('waits for a fresh run\'s number, then names it with its coats; a resume names the one it was parked with (doc 28 §3.1.4)', async () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        let answer!: () => void;
+        const runNumber = new Promise<void>(resolve => {
+            answer = () => {
+                run.setCoatSalt(987654, numberKey);
+                resolve();
+            };
+        });
+        const started = startPartyRun({ ...deps(true, {}), runNumber }, DEF.id);
+        await new Promise(resolve => setTimeout(resolve));
+        expect(sent).toEqual([]);
+        answer();
+        await started;
+        expect(sent[0].extras).toMatchObject({ contentsSalt: run.contentsSalt(), coatSalt: 987654, numberKey });
+        run.rerollFloorContents();
+        await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
+        expect(sent[1].extras).toMatchObject({ coatSalt: 987654, numberKey });
+        // A run without one says nothing of it.
+        run.setCoatSalt(null);
+        await startPartyRun({ ...deps(true, {}), runNumber: Promise.resolve() }, DEF.id);
+        expect(sent[2].extras).not.toHaveProperty('numberKey');
+    });
+
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {
         await startPartyRun(deps(true, { membersCleared: false }), DEF.id);
 

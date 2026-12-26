@@ -1,7 +1,9 @@
 # 105. Shortcuts on long rescues
 
 _Provenance: **approved by the owner on 2026-12-25, all five recommendations
-(§12); only the party messages of §7 are built, and nothing sends them yet.** Written by an automated job (fleet job 11947). The
+(§12); the rule, the party messages of §7, what a run remembers (`shortcut-run`) and
+the question to a player alone (`shortcut-stairs`) are built, all behind a
+switch that is off.** Written by an automated job (fleet job 11947). The
 owner's rules are in §1, and the owner's answers are in §12. The details
 around them are this job's, and the words in §10 are still proposals. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
@@ -252,6 +254,7 @@ from each of them.
 | **Save & leave, or a reload** | The run comes back on its floor, remembers how many floors it skipped, and still may skip less than half in all |
 | **A collapse after a shortcut** | The SOS names the floor the team fell on. Its rescuers walk that dungeon from B1F, with shortcuts of their own |
 | **Unpaid Kecleon goods** | The shortcut leaves the floor, so it is a theft, as with the stairs |
+| **A guest's story credit** (doc 68 §3.8) | Skipped floors are left out of the floors it is a share of, so a shortcut neither earns nor costs credit |
 | **Zosma café meal** | Its floors count floors walked, so a shortcut does not eat them up |
 | **Dough Seed** | Works on the floor the team lands on |
 
@@ -387,6 +390,15 @@ Yes to every recommendation (2026-12-25).
 
 ## Open items
 
-- none (approved by the owner on 2026-12-25, all five answers of §12, and
-  only the party messages of `shortcut-party` are built: the steps of §10 get
-  their tickets from a plan made after this document)
+- #8010 done: `shortcut-rule`, the rule of §4 in `pmd-contracts`.
+- #8018: `shortcut-server`, live before the switch (§9).
+- none (`shortcut-run` is built with this line): the skipped floors on the run
+  and its parked row, §3's runs and §5's floors in `lib/rescue-shortcut/`, the
+  haul and the café meal.
+- #8013 done: `shortcut-stairs`, the shortcut for a player alone.
+- #8014 done: the party messages of `shortcut-party` (§7).
+- #8015: the rest of `shortcut-party`: the scene that sends them, and the
+  floors skipped for a member who has no copy of the run (our own parked copy
+  keeps them).
+- #8016: `shortcut-words`.
+- #8017: `shortcut-on`, the playtest and the switch.

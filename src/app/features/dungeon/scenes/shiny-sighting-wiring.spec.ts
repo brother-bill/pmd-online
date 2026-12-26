@@ -5,6 +5,10 @@ import { ShinySightings } from '../lib/shiny-sighting';
 import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The scene's half of a shiny foe's first sight (owner 2026-12-06; a shiny

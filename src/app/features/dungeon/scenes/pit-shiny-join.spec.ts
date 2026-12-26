@@ -13,6 +13,10 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { FakeCollection, FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
 import { getDefaultMoveset } from '../lib/turn-system';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A wild shiny of the Pit that said yes (owner, 2026-12-25; doc 03 §3): into

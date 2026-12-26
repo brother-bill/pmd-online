@@ -5,7 +5,12 @@ import type { PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
 import type { LakePaletteStop, LakeTwilight } from './lake-time';
 import type { LakesideScene } from './lakeside-scene';
 import { landHeight, type LakePlacement } from './lake-layout';
+import { FISH_TIERS } from '../../../shared/config/fishing/fishing.config';
 import { FISHING_3D } from '../config/fishing-3d.config';
+import { FISHING_POOLS } from '../config/fishing-pools.generated';
+import type { AnglerPhase } from '../lib/pier/lake-phase';
+import { pierCatch, type PierAngler } from '../lib/pier/pier-anglers';
+import { placeAnglers } from '../lib/pier/pier-places';
 import type { OrbitPose } from '../../../shared/lib/three/pmd-orbit-camera';
 
 /**
@@ -237,6 +242,36 @@ export function lakePieces(scene: LakesideScene | null, slot: string): LakeProbe
         }
     }
     return out;
+}
+
+/** What the made-up anglers do, one after the next, unless a phase is given. */
+const STAGED_PHASES: readonly AnglerPhase[] = ['line-out', 'line-out', 'bite', 'line-out', 'reeling', 'landed'];
+
+/**
+ * Put `n` made-up anglers on the pier, arms and all, in the pond's own
+ * species, each at the place the pier would give them (`placeAnglers`):
+ * what the frame bench is read against (doc 108 §8). 0 clears it. The
+ * view's own list replaces them the moment it changes.
+ */
+export function stageAnglers(scene: LakesideScene | null, n: number, phase?: AnglerPhase): boolean {
+    if (!scene) return false;
+    const pool = FISH_TIERS.flatMap(tier => FISHING_POOLS[tier]);
+    const staged = Array.from({ length: n }, (_, i): PierAngler => {
+        const species = pool[(i * 7) % pool.length].species;
+        const doing = phase ?? STAGED_PHASES[i % STAGED_PHASES.length];
+        return {
+            arrival: i,
+            peer: { peerId: `staged-${i}`, name: `Staged ${i}`, species, badge: '', floor: 0, hp: 1, maxHp: 1, x: 0, y: 0, location: 'south', lastSeen: 0 },
+            party: false,
+            phase: doing,
+            held: doing === 'landed' ? pierCatch(pool[(i * 11 + 3) % pool.length].species, 0) : null,
+            heldUntil: Infinity,
+            place: null,
+        };
+    });
+    scene.setPierArms(n > 0);
+    scene.setAnglers(placeAnglers(staged, new Set()));
+    return true;
 }
 
 /** The land's height at (x, z) (`landHeight`): where a ring point on the ground stands. */

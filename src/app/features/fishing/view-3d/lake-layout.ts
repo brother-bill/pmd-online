@@ -34,6 +34,8 @@ export interface LakePlacement {
     readonly placeholder: string | null;
     /** Thinned by Settings → Video's density (`lakeSceneryCount`): the scatter and the bank. The set (the jetty, the fisher's things) always stands. */
     readonly thinned: boolean;
+    /** Stands only while the shared pier's arms are up, or only while they are down; absent, always. */
+    readonly arms?: 'up' | 'down';
 }
 
 /** Height of the land at (x, z): the beach slope, then rolling inland. */
@@ -88,6 +90,16 @@ export function lakeCameraAt(az: number, dist: number): Vec3 {
     const [px, py, pz] = pivot();
     const sp = Math.sin(F.camera.pitch);
     return [px + dist * sp * Math.sin(az), Math.max(py + dist * Math.cos(F.camera.pitch), F.cameraAim.minCameraY), pz + dist * sp * Math.cos(az)];
+}
+
+/**
+ * How far out the lake opens, and where Recenter returns (doc 108 §7):
+ * further when others are fishing as it opens, and further still in a view
+ * taller than it is wide.
+ */
+export function lakeOpenDistance(othersThere: boolean, view: { readonly width: number; readonly height: number }): number {
+    if (!othersThere) return F.camera.startDistance;
+    return view.height > view.width ? F.pier.openDistance.upright : F.pier.openDistance.wide;
 }
 
 /**
@@ -164,21 +176,86 @@ export function lakeLayout(): LakePlacement[] {
     return [...props, ...shore, ...trees, ...bank];
 }
 
-/** The hand-placed pieces (`FISHING_3D.dressing.props`), each on its own base or the ground. */
+/** The hand-placed pieces (`FISHING_3D.dressing.props`), each on its own base or the ground, where it stands with no arms up. */
 export function lakeProps(): LakePlacement[] {
-    return F.dressing.props.map(prop => {
-        const slot = prop.slot as ModelId;
-        return {
-            slot,
-            x: prop.x,
-            y: prop.y ?? landHeight(prop.x, prop.z),
-            z: prop.z,
-            yaw: prop.yaw,
-            modelScale: lakeModelScale(slot),
-            placeholder: slot === 'lake_jetty' ? 'jetty' : null,
-            thinned: false,
-        };
-    });
+    return F.dressing.props.map(prop => propAt(prop, prop, prop.withArms ? 'down' : undefined));
+}
+
+function propAt(prop: (typeof F.dressing.props)[number], at: { readonly x: number; readonly z: number }, arms: LakePlacement['arms']): LakePlacement {
+    const slot = prop.slot as ModelId;
+    return {
+        slot,
+        x: at.x,
+        y: prop.y ?? landHeight(at.x, at.z),
+        z: at.z,
+        yaw: prop.yaw,
+        modelScale: lakeModelScale(slot),
+        placeholder: slot === 'lake_jetty' ? 'jetty' : null,
+        thinned: false,
+        ...(arms ? { arms } : {}),
+    };
+}
+
+/**
+ * What stands only while the shared pier's arms are up (doc 108 §3): the
+ * two arms, and the pieces that were in their way, moved clear (`withArms`).
+ */
+export function lakeArmsLayout(): LakePlacement[] {
+    return [...lakeArms(), ...F.dressing.props.flatMap(prop => (prop.withArms ? [propAt(prop, prop.withArms, 'up')] : []))];
+}
+
+/**
+ * The arms: the jetty's own piece turned sideways, its lake end outwards,
+ * one on each side of the deck's end and flush with it, right (+x) first.
+ */
+export function lakeArms(): LakePlacement[] {
+    const { x, z, w, d } = F.contact.deckShade.deck;
+    const jetty = lakeProps().find(piece => piece.slot === 'lake_jetty')!;
+    return [1, -1].map(side => ({ ...jetty, x: x + (side * (w + d)) / 2, z: z - (d - w) / 2, yaw: (-side * Math.PI) / 2, arms: 'up' }));
+}
+
+/**
+ * The arms' posts that stand over their decks: the jetty model's three
+ * pairs, measured off its file (3.4 either side of the middle and at it,
+ * 0.75 across, 1.2 over the water).
+ */
+export function lakeArmPosts(): LakeFootprint[] {
+    return lakeArms().flatMap(arm =>
+        [-3.4, -0.1, 3.4].flatMap(along => [-0.75, 0.75].map(across => ({ x: arm.x + along, z: arm.z + across, r: 0.15, y0: arm.y, y1: 1.2 }))),
+    );
+}
+
+/** Room kept round a body on screen, world units: what is about to cross it counts as crossing already. */
+const SIGHT_ROOM = 0.1;
+
+/**
+ * Does `thing` stand between the lens and a body at `feet`, seen from
+ * above: nearer the lens, and across some of the body's `halfWidth`?
+ */
+export function standsBefore(
+    lens: { readonly x: number; readonly z: number },
+    feet: { readonly x: number; readonly z: number },
+    halfWidth: number,
+    thing: { readonly x: number; readonly z: number; readonly r: number },
+): boolean {
+    const dx = feet.x - lens.x;
+    const dz = feet.z - lens.z;
+    const distance = Math.hypot(dx, dz);
+    if (!distance) return false;
+    const tx = thing.x - lens.x;
+    const tz = thing.z - lens.z;
+    const along = (tx * dx + tz * dz) / distance;
+    if (along <= 0.1 || along >= distance) return false;
+    // Where it falls at the body's own distance, as the lens spreads it.
+    const spread = distance / along;
+    const across = Math.abs(tx * dz - tz * dx) / distance;
+    return across * spread < halfWidth + thing.r * spread + SIGHT_ROOM;
+}
+
+/** The two arms' decks and the jetty's end between them, as one rectangle: min x, min z, max x, max z. */
+export function lakeArmsRect(): readonly [number, number, number, number] {
+    const { x, z, w, d } = F.contact.deckShade.deck;
+    return [x - w / 2 - d, z - d / 2, x + w / 2 + d, z - d / 2 + w];
 }
 
 /**

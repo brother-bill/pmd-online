@@ -16,6 +16,7 @@ import { assignSpawnTiles, reservedSpawnTiles } from '../../../multiplayer/lib/m
 import { EntityGrid } from './entity-grid';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
+import { createFoeStats } from './entity-stats-factory';
 import { contentsShinyRoll } from '../floor-contents';
 import type { DungeonEntity } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -246,4 +247,33 @@ describe('EnemySpawner — a rescue visit rerolls the coats, never the Pokémon'
         for (const [id, e] of shinies.slice(1)) expect(resumed[id]).toEqual(e);
         expect(withoutCoats(resumed)).toEqual(withoutCoats(first));
     });
+});
+
+describe("a floor's strength reaches every wild body, whichever way it comes in (doc 106 §3.1)", () => {
+    const strength = { stats: 0.6, exp: 0.7 };
+    const options: SpawnOptions = { ...OPTIONS, strength };
+    const house = [{ x: 3, y: 3 }, { x: 3, y: 4 }, { x: 4, y: 3 }];
+
+    const ways: Record<string, (options: SpawnOptions) => Promise<(DungeonEntity | null)[]>> = {
+        'the opening spawn': opts => EnemySpawner.spawnEnemies(scene, partyFloor(), new EntityGrid(), loader, POOL, opts),
+        'a Monster House': opts => EnemySpawner.spawnMonsterHouseWave(scene, house, partyFloor(), new EntityGrid(), loader, POOL, opts),
+        'a trap': async opts => [await EnemySpawner.spawnEnemyNear(scene, partyFloor(), new EntityGrid(), loader, POOL, SPAWN, 1, 0, opts)],
+        'a reinforcement': async opts => [await EnemySpawner.spawnSingleEnemy(scene, partyFloor(), new EntityGrid(), loader, POOL, { x: -20, y: -20 }, 0, opts)],
+    };
+
+    for (const [way, spawn] of Object.entries(ways)) {
+        it(way, async () => {
+            seedGameplayRng(SEED);
+            const scaled = await spawn(options);
+            seedGameplayRng(SEED);
+            const plain = await spawn(OPTIONS);
+            expect(scaled.length).toBeGreaterThan(0);
+            for (const [i, body] of scaled.entries()) {
+                // The same species, level and tile: the strength draws nothing
+                expect([body!.speciesName, body!.stats.level, body!.position]).toEqual([plain[i]!.speciesName, plain[i]!.stats.level, plain[i]!.position]);
+                expect(body!.stats).toEqual(createFoeStats(body!.speciesName, body!.stats.level, strength));
+                expect(plain[i]!.stats).not.toHaveProperty('strength');
+            }
+        });
+    }
 });

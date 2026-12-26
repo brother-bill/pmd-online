@@ -629,6 +629,16 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
     latch, and the stairs of any floor at or past the last lead to the arena,
     so a party that got past it finds its way back. See
     `boss-arena-rejoin.spec.ts`.
+  - **A parked Pit run resumed on a trial it is still owed** takes the same way
+    in (`DungeonRunService.returnToTrial`): the resume builds the arena, and
+    its run start says `arena`, so every member builds it too. The Pit parks on
+    the arena's own number, and until 2026-12-25 the resume generated an
+    ordinary floor of it, which lost the trial and its shiny. Each member is
+    paid by their own record. A run whose trial has paid still resumes on the
+    ordinary floor, because the arena has no way out but its fight. A starter on
+    an older build says no `arena`, and everybody stands on its ordinary floor.
+    A member on a build from before `arena` generates that floor under a party
+    in the arena, as on a rejoin: its stairs votes move nobody.
 - Host drop: migration (§2) — shipped (#224 and the `hostChanged` re-anchor
   in `floor-sync.service.ts`). ⚠ **FLAGGED, owner decision:** "worst case the
   floor resets to last snapshot — acceptable at launch, note in UI" — **no

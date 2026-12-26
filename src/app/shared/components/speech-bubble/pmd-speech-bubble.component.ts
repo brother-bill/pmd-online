@@ -41,14 +41,15 @@ export interface BubbleFrame {
 
 /**
  * The frame round a box of `width` × `height` CSS px: the box snapped up to
- * whole frame px and centered on the host, the tail out of `side`.
+ * whole frame px and centered on the host, the tail out of `side`, `shift`
+ * CSS px back from the box's middle along that edge.
  */
-export function bubbleFrame(width: number, height: number, unit: number, side: BubbleTailSide): BubbleFrame {
+export function bubbleFrame(width: number, height: number, unit: number, side: BubbleTailSide, shift = 0): BubbleFrame {
     const across = side === 'bottom' || side === 'top';
     // The edge the tail leaves from is even, so a centered tail sits on a whole frame px.
     const w = across ? evenCeil(width / unit) : Math.ceil(width / unit);
     const h = across ? Math.ceil(height / unit) : evenCeil(height / unit);
-    const outline = bubbleOutline({ width: w, height: h, side });
+    const outline = bubbleOutline({ width: w, height: h, side, offset: Math.round(shift / unit) - (across ? w : h) / 2 });
     const { box, bounds } = outline;
     // The tip, in CSS px from the host's top left: the box's middle on the host's.
     const tipX = width / 2 - (box.x + box.w / 2) * unit;
@@ -86,6 +87,8 @@ export function bubbleFrame(width: number, height: number, unit: number, side: B
  *   observer) the host wears a plain rounded panel in the same tone, so it
  *   is never bare words.
  * - **Unit.** `unit` sets the frame px's CSS px outright (an icon).
+ * - **Shift.** `shift` is how far the host was slid along the tail's edge to
+ *   stay on the screen: the tail stays behind, on what it points at.
  * - **Tones.** `light` (the chat bubble's cream and navy) and `dark` (the
  *   HUD panel). Forced colors draw it in the system's.
  * - Decoration only: the SVG is `aria-hidden`; the host's own content is
@@ -159,6 +162,8 @@ export class PmdSpeechBubbleComponent {
      * scene does at 1x). Default: `bubbleUnitPx` of the host's font size.
      */
     readonly unit = input<number | null>(null);
+    /** CSS px the host was slid along the tail's edge, off what the tail points at. */
+    readonly shift = input(0);
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly size = signal<{ width: number; height: number; unit: number } | null>(null);
@@ -168,7 +173,7 @@ export class PmdSpeechBubbleComponent {
         const size = this.size();
         if (!size || size.width <= 0 || size.height <= 0) return null;
         const unit = this.unit();
-        return bubbleFrame(size.width, size.height, unit !== null && unit > 0 ? Math.round(unit) : size.unit, this.tail());
+        return bubbleFrame(size.width, size.height, unit !== null && unit > 0 ? Math.round(unit) : size.unit, this.tail(), this.shift());
     });
 
     constructor() {

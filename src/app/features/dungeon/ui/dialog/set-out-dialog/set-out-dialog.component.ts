@@ -7,8 +7,10 @@ import {
     afterNextRender,
     afterRenderEffect,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
     type Signal,
 } from '@angular/core';
@@ -25,7 +27,7 @@ import {
     LibRovingToolbarItemDirective,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
+import type { Mission } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -62,11 +64,13 @@ import {
 } from '../../../../../shared/config/town/world-map.config';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
-import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
+import { seededEventPanel, seededGateEntries, seededPresetInfo, weeklyAttemptAsk } from './seeded-gate';
+import { SeededAttemptsService } from '../../../services/seeded-attempts.service';
 import { SeededReleaseStore } from '../../../services/seeded-release.store';
+import { askSeededChoice } from '../seeded-choice-dialog/seeded-choice-dialog.component';
 import type { SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../lib/seeded-entry';
-import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, seededPresetEntry } from '../../../lib/seeded-run';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, SEEDED_WEEKLY_REWARDED_ID, seededPresetEntry } from '../../../lib/seeded-run';
 import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
@@ -81,6 +85,7 @@ import {
 import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
+import { dungeonsInReach } from '../../../../story/lib/notice-reach';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
@@ -90,7 +95,7 @@ import { StoryDirectorService, type StoryClockNudge } from '../../../../story/se
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
-import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import type { PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { RaidScheduleService } from '../../../services/raid-schedule.service';
 import { DungeonSpawnTablesService } from '../../../services/dungeon-spawn-tables.service';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
@@ -102,6 +107,7 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import { SceneService } from '../../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../../../shared/enums/scenes';
 import { formatLocalDateTime } from '../../../../../shared/lib/time/local-time';
+import { intlLocale } from '../../../../../shared/lib/util/intl-locale';
 import { isUnderLevel, teamTopLevel } from '../dungeon-select-dialog/dungeon-entry-info';
 import {
     SPECIALS_OPEN_AFTER,
@@ -115,6 +121,7 @@ import { STORY_DESCENTS, storyDescentFor } from '../../../../story/config/story-
 import type { StoryDescentDef } from '../../../../story/config/story-descents.config';
 import { revealedStoryDepth } from '../../../lib/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
+import { pitOrderInfo } from '../dungeon-select-dialog/pit-order-info';
 import { openWorldRoster } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import {
     FILTERED_GATE_TABS,
@@ -1400,6 +1407,7 @@ export class SetOutDialogComponent {
     private readonly serverClock = inject(ServerClock);
     private readonly scenes = inject(SceneService);
     private readonly seededReleases = inject(SeededReleaseStore);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly openedWith = inject<SetOutDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly handbook = inject(HANDBOOK);
@@ -1453,8 +1461,12 @@ export class SetOutDialogComponent {
     private readonly missionCounts = signal<Record<string, number>>({});
     /** The save's mission docs (G4: requests for a place, the board's "taken"). */
     private readonly missionDocs = signal<readonly PlaceMissionDoc[]>([]);
-    /** Today's board, seeded on the server game day (the board's own offline fallback). */
-    private readonly board = computed<readonly Mission[]>(() => generateDailyBoard(this.serverClock.gameDay()));
+    /**
+     * Today's daily jobs for this team, the ones the bulletin board shows
+     * (`TownRecordsService.postDailyJobs`). None until `loadStoryQuests` has
+     * read the save.
+     */
+    private readonly board = signal<readonly Mission[]>([]);
     /** The "Has requests" filter, remembered on this device. */
     protected readonly noticesOnly = signal(readGateNoticesOnly());
     /** The dungeons starred in this save; null until it has been read (a star pressed before then does nothing). */
@@ -1482,6 +1494,8 @@ export class SetOutDialogComponent {
     private readonly nowMinute = computed(() => Math.floor(this.now().getTime() / 60_000));
     /** The seeded runs' record (doc 87 §4.4, SR-3): today's attempt and the week's best. */
     private readonly seededRecord = signal<PmdSeededRecord>({});
+    /** That read, settled either way. */
+    private seededRecordRead: Promise<void> = Promise.resolve();
     private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
     protected readonly party = signal<PmdRosterEntry[]>([]);
     private readonly raidClaimed = signal(false);
@@ -1587,6 +1601,7 @@ export class SetOutDialogComponent {
         weekKey: this.serverClock.gameWeek(),
         clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
         released: this.seededReleases.today(),
+        reward: this.seededAttempts.weeklyReward(),
         generatorVersion: this.seededGenerator,
     }));
 
@@ -2157,6 +2172,9 @@ export class SetOutDialogComponent {
         gateEntrants(this.translate, this.party(), this.session.peers()),
     );
 
+    /** The Pit run Enter would resume, whose order its panel tells (doc 106 §7); read only while there is an order of the day. */
+    private readonly parkedPit = signal<PmdRunState | null>(null);
+
     private readonly infoContext = computed<GateInfoContext>(() => ({
         t: this.translate,
         onlineParty: this.onlineParty(),
@@ -2166,6 +2184,12 @@ export class SetOutDialogComponent {
         raidBoss: this.raidWeek().raid.boss,
         raidName: this.raidName(),
         seeded: seededPresetInfo(this.translate, this.serverClock.gameWeek()),
+        pitOrder: pitOrderInfo({
+            parked: this.parkedPit(),
+            alike: () => this.session.supportsPitOrder(),
+            today: this.serverClock.gameDay(),
+            locale: intlLocale(this.trans.getCurrentLang()),
+        }),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
         storyDescentFloors: id => this.storyDescents().get(id)?.floors ?? null,
     }));
@@ -2475,8 +2499,12 @@ export class SetOutDialogComponent {
         void this.loadClockNudge();
         void this.loadStoryPlaces();
         void this.loadBagSummary();
+        if (BALANCE.pitOrder.enabled) void this.loadParkedPit();
         void this.loadJirachiWeek();
-        void this.loadSeededRecord();
+        this.seededRecordRead = this.loadSeededRecord();
+        // Where the week's one rewarded attempt stands (doc 87 §10.3), for
+        // the weekly's row and for what Enter asks.
+        if (this.specialsOpen()) void this.seededAttempts.readWeeklyReward();
         this.save
             .getFavoriteDungeons()
             .then(favorites => this.favorites.set(favorites))
@@ -2486,6 +2514,15 @@ export class SetOutDialogComponent {
             .then(party => this.party.set(party))
             .catch(this.crashReports.reportRejection('SetOutDialog.party'));
         this.loadSpawnTables();
+
+        // A gate left open over the daily rollover asks for the new day's jobs.
+        let boardDay = this.serverClock.gameDay();
+        effect(() => {
+            const today = this.serverClock.gameDay();
+            if (today === boardDay) return;
+            boardDay = today;
+            untracked(() => this.refreshRequests()).catch(this.crashReports.reportRejection('SetOutDialog.requests'));
+        });
 
         // The event panel's countdowns: one read of the clock a second.
         const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
@@ -2880,7 +2917,72 @@ export class SetOutDialogComponent {
         }
         if (!(await this.carriedMoneyCleared(info.title, info.result))) return;
         if (this.info()?.result !== info.result) return;
+        if (info.kind === 'weekly') {
+            const result = await this.weeklyAttemptCleared(info.result);
+            if (!result || this.info()?.result !== info.result) return;
+            this.dialogRef.close(result);
+            return;
+        }
         this.dialogRef.close(info.result);
+    }
+
+    /** The weekly's question is up, or waiting on its read: a second Enter does not ask it twice. */
+    private askingWeekly = false;
+
+    /**
+     * Which attempt Enter on the Weekly Trial starts (doc 87 §10.3): what
+     * the gate closes with, or null to stay. While the week's reward is
+     * unspent it asks, Rewarded attempt or Practice, every time, so nobody
+     * plays a great practice by forgetting to say. The rewarded one confirms
+     * first, its focus on the answer that spends nothing. `practice` is also
+     * the plain way in: an attempt in play, or a week whose reward is spent.
+     */
+    private async weeklyAttemptCleared(practice: DungeonDef): Promise<DungeonDef | null> {
+        if (this.askingWeekly) return null;
+        this.askingWeekly = true;
+        try {
+            await this.seededRecordRead;
+            let ask = weeklyAttemptAsk(this.seededInput());
+            if (ask === 'read') {
+                await this.seededAttempts.readWeeklyReward();
+                ask = weeklyAttemptAsk(this.seededInput());
+            }
+            // `read` again after a read: the answer was about another week
+            // than this clock's, which is no answer about this one either.
+            while (ask === 'unreachable' || ask === 'read') {
+                const answer = await askSeededChoice(this.dialogs, {
+                    title: this.t('set_out.seeded.reward.ask.unreachable_title'),
+                    body: this.t('set_out.seeded.reward.ask.unreachable_body'),
+                    choices: [
+                        { id: 'retry', label: this.t('set_out.seeded.reward.ask.retry') },
+                        { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
+                    ],
+                });
+                if (answer !== 'retry') return answer === 'practice' ? practice : null;
+                await this.seededAttempts.readWeeklyReward();
+                ask = weeklyAttemptAsk(this.seededInput());
+            }
+            if (ask === 'none') return practice;
+            const answer = await askSeededChoice(this.dialogs, {
+                title: this.t('set_out.seeded.reward.ask.title'),
+                body: this.t('set_out.seeded.reward.ask.body'),
+                choices: [
+                    { id: 'rewarded', label: this.t('set_out.seeded.reward.ask.rewarded') },
+                    { id: 'practice', label: this.t('set_out.seeded.reward.ask.practice') },
+                ],
+            });
+            if (answer !== 'rewarded') return answer === 'practice' ? practice : null;
+            const go = await this.dialogs.confirm({
+                title: this.t('set_out.seeded.reward.confirm.title'),
+                body: this.t('set_out.seeded.reward.confirm.body'),
+                confirmLabel: this.t('set_out.seeded.reward.confirm.go'),
+                cancelLabel: this.t('set_out.seeded.reward.confirm.back'),
+                defaultTo: 'cancel',
+            });
+            return go ? ({ id: SEEDED_WEEKLY_REWARDED_ID } as unknown as DungeonDef) : null;
+        } finally {
+            this.askingWeekly = false;
+        }
     }
 
     /**
@@ -3219,6 +3321,14 @@ export class SetOutDialogComponent {
         }
     }
 
+    private async loadParkedPit(): Promise<void> {
+        try {
+            this.parkedPit.set(await this.save.parkedRun(PIT_ID));
+        } catch (error) {
+            this.crashReports.reportRejection('set-out/parked-pit')(error);
+        }
+    }
+
     private async loadBagSummary(): Promise<void> {
         try {
             const [bag, cap] = await Promise.all([this.save.getBag(), this.save.getBagCap()]);
@@ -3244,6 +3354,7 @@ export class SetOutDialogComponent {
                 missions
                     .filter(mission => mission.id.startsWith('story-') && status(mission.status))
                     .map(mission => mission.id.replace(/^story-/, ''));
+            const beats = storyBeatIds(profile.story);
             this.storyQuests.set(
                 availableStoryQuests({
                     tutorialSettled: tutorialSettled(profile.story),
@@ -3251,7 +3362,7 @@ export class SetOutDialogComponent {
                     clearedIds,
                     rankTier: rankForRp(profile.rankPoints).tier,
                     storyFlags: profile.storyFlags,
-                    beats: storyBeatIds(profile.story),
+                    beats,
                     claimedQuestIds: storyIds(status => status === 'claimed'),
                     acceptedQuestIds: storyIds(status => status !== 'claimed'),
                     // The gate offers what the square's board does: a quest
@@ -3260,6 +3371,10 @@ export class SetOutDialogComponent {
                     board: 'square',
                 }),
             );
+            this.board.set(await this.townRecords.postDailyJobs(
+                dungeonsInReach({ beats, clearedIds, unlockedIds }),
+                missions.map(mission => mission.id),
+            ));
         } catch {
             // The pane stays usable without a profile; quests appear on the next refresh.
         }
@@ -3368,6 +3483,8 @@ export class SetOutDialogComponent {
     /**
      * The seeded runs' record (doc 87 §4.4): a failed read is reported and
      * leaves the rows saying "open", which the square checks again on Enter.
+     * Enter on the weekly waits for it (`seededRecordRead`): an attempt in
+     * play is never asked about.
      */
     private async loadSeededRecord(): Promise<void> {
         try {
