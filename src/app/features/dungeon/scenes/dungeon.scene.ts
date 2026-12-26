@@ -270,6 +270,7 @@ import {
     initialExpeditionResults,
     missionCredits,
     isRaidKick,
+    withItems,
     RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
 import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
@@ -476,7 +477,16 @@ import type { DojoResultsData } from '../ui/dialog/dojo-results-dialog/dojo-resu
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
-import { handsAtResume, withLiveHands } from '../../../core/services/save/parked-hands';
+import {
+    handsAtResume,
+    hasOwnHand,
+    ownHandItems,
+    vitalsWithHands,
+    vitalsWithoutHands,
+    withLiveHands,
+    withOwnHand,
+    withOwnHands,
+} from '../../../core/services/save/parked-hands';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { entityRef } from '../../../shared/lib/log-line/log-line';
@@ -1975,7 +1985,7 @@ export class DungeonScene extends BaseScene {
         // A run built again from its own row without passing town (Try again):
         // the roster goes back to the row's hands before anyone reads them.
         // From town they are back already (`DistrictScene`).
-        if (this.run.isPit() && this.pitResumeParty?.some(member => member.handLive)) {
+        if (this.run.resumesLiveHands?.()) {
             await this.saveService.settleParkedHands()
                 .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
             if (this.sceneVisit !== visit) return;
@@ -7284,21 +7294,13 @@ export class DungeonScene extends BaseScene {
                         heldItem: data.itemKey,
                         heldItemSticky: false,
                     };
-                    if (persist) {
-                        void this.saveService.updateRosterEntry(this.leaderEntry.id, {
-                            heldItem: data.itemKey,
-                            heldItemSticky: false,
-                        });
-                    }
+                    if (persist) this.saveHeldSlot(this.leaderEntry.id, data.itemKey);
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                if (persist) void this.saveService.updateRosterEntry(data.targetId, {
-                    heldItem: data.itemKey,
-                    heldItemSticky: false,
-                });
+                if (persist) this.saveHeldSlot(data.targetId, data.itemKey);
                 this.endMegaIfStoneGone(data.targetId);
             }
         });
@@ -7317,20 +7319,19 @@ export class DungeonScene extends BaseScene {
         // here would take a real item off the roster for a bout that
         // promised to cost nothing. The copy's own slot still empties.
         this.onBus(AppEvents.ITEM_TAKEN, data => {
-            const emptied = { heldItem: null, heldItemSticky: false };
             // A seeded run (doc 87 §4.1) writes nothing home either.
             const persist = !(this.run.isDojo() || !!this.run.isSeeded?.());
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
-                    this.leaderEntry = { ...this.leaderEntry, ...emptied };
-                    if (persist) void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
+                    this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
+                    if (persist) this.saveHeldSlot(this.leaderEntry.id, null);
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                if (persist) void this.saveService.updateRosterEntry(data.targetId, emptied);
+                if (persist) this.saveHeldSlot(data.targetId, null);
                 this.endMegaIfStoneGone(data.targetId);
             }
         });
@@ -7352,13 +7353,13 @@ export class DungeonScene extends BaseScene {
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     this.leaderEntry = { ...this.leaderEntry, heldItemSticky: data.sticky };
-                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                    if (!hasOwnHand(this.pitResumeParty, this.leaderEntry.id)) void this.saveService.updateRosterEntry(this.leaderEntry.id, {
                         heldItemSticky: data.sticky,
                     });
                 }
                 return;
             }
-            if (this.allyRoster.has(data.targetId)) {
+            if (this.allyRoster.has(data.targetId) && !hasOwnHand(this.pitResumeParty, data.targetId)) {
                 void this.saveService.updateRosterEntry(data.targetId, {
                     heldItemSticky: data.sticky,
                 });
@@ -7589,7 +7590,7 @@ export class DungeonScene extends BaseScene {
                 }
                 // The roster's slot too, the Pit's included: its bodies are
                 // copies, but `ITEM_GIVEN` wrote the find to the real member.
-                if (dropped) {
+                if (dropped && !hasOwnHand(this.pitResumeParty, rosterId)) {
                     await this.saveService.emptyHeldSlot(rosterId, dropped)
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
@@ -7598,12 +7599,10 @@ export class DungeonScene extends BaseScene {
             // `cleanupTurnSystem` below would refund it after the park.
             this.refundUnsentItems();
             const parked = await this.quicksaveRun();
-            // From here on the roster says what the Pit's team holds, in the
-            // copy of the run sent up below too (`parked-hands.ts`).
-            if (this.run.isPit()) {
-                await this.saveService.settleParkedHands()
-                    .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
-            }
+            // From here on the roster says what the team holds, in the copy
+            // of the run sent up below too (`parked-hands.ts`).
+            await this.saveService.settleParkedHands()
+                .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             // The one full save upload a Rest adds, and it is this exit's
@@ -8277,6 +8276,9 @@ export class DungeonScene extends BaseScene {
             // closes on the way finishes the return, and never resumes. The
             // run's Poké, a theft's rank points and a collapse's share of the
             // purse go under the same mark, each once.
+            // The Pit's team as it ended: what a copy with no roster member
+            // holds goes to storage with this (`parked-hands.ts`).
+            const pitTeam = this.run.isPit() ? this.pitPartyToSave(false) : {};
             const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
             const settle = async (to: 'bag' | 'storage') => {
                 if (parkedId === undefined) {
@@ -8290,6 +8292,7 @@ export class DungeonScene extends BaseScene {
                     runSeed: this.run.runSeed(),
                     floorNumber: this.dungeonTurnStore.floorNumber(),
                     belly: this.dungeonTurnStore.belly(),
+                    ...pitTeam,
                 }, inventory, { to, round: this.runLootRound, pay });
                 results.moneyLost += settled.moneyLost;
                 if (pay.stolenValue > 0) results.rpLost = settled.rpLost;
@@ -8303,7 +8306,7 @@ export class DungeonScene extends BaseScene {
                         await this.saveService.bankToStorage(entry.itemId, entry.qty);
                     }
                 }
-                results.lootBanked = inventory;
+                results.lootBanked = withItems(inventory, ownHandItems(pitTeam));
             } else {
                 // Walked out alive: the bag you carried in comes home as a
                 // BAG (2026-07-28). Entering moves the home bag into the
@@ -11377,12 +11380,28 @@ export class DungeonScene extends BaseScene {
         if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
         if (entry.partySlot > 0 && this.entityGrid) {
             const spawned = await this.spawnAllyEntity(entry, position);
-            if (spawned) return 'party';
+            if (spawned) {
+                await this.noteTeammateJoined(entry.id);
+                return 'party';
+            }
             // Couldn't materialize the sprite — demote to storage
             await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
             return 'storage';
         }
         return entry.partySlot > 0 ? 'party' : 'storage';
+    }
+
+    /**
+     * One joined the team on this floor, after the floor's save: the parked
+     * row learns of it, holding what it came with, so a reload puts its slot
+     * back like the others' (`parked-hands.ts`).
+     */
+    private async noteTeammateJoined(rosterId: string): Promise<void> {
+        const id = this.parkedRowId();
+        const joined = DungeonScene.handsToSave(this).find(member => member.rosterId === rosterId);
+        if (id === null || !joined) return;
+        await this.db.noteRunTeammate(id, this.run.runSeed(), joined)
+            .catch(this.crashReports.reportRejection('dungeon/teammate-joined'));
     }
 
     /**
@@ -14609,6 +14628,8 @@ export class DungeonScene extends BaseScene {
         const raidWeek = this.run.raidWeekKey();
         await this.db.saveRunState({
             ...DungeonScene.parkedRow(this, def, entry),
+            // What the team holds goes with this bag (`parked-hands.ts`); the Pit says it on its copies
+            ...(isPit ? {} : { party: entry ? vitalsWithoutHands(entry.party) : DungeonScene.handsToSave(this) }),
             dungeonId: savedRunIdFor(this.run, def),
             // Without this floor's gains (`floor-gains.ts`): a reload resumes
             // the floor rerolled, just as a Save & leave does, so a save
@@ -14730,6 +14751,26 @@ export class DungeonScene extends BaseScene {
         );
     }
 
+    /** An ordinary run's vitals for a save of it in play, each with what the member holds. Static, as `teamItemHolders` is. */
+    private static handsToSave(scene: DungeonScene): PmdRunPartyMember[] {
+        const waiting = [...(scene.heldBack?.values() ?? [])].flatMap(({ entry, carry }) =>
+            (entry && carry ? [{ rosterId: entry.id, heldItem: carry.held ? carry.held.item : entry.heldItem }] : []));
+        return vitalsWithHands(scene.snapshotPartyVitals(), [...DungeonScene.teamItemHolders(scene), ...waiting]);
+    }
+
+    /**
+     * What a team member holds changed: its roster slot says so at once. A
+     * Pit copy whose member left the roster has no slot, and one of that id
+     * that came back since is another's hand: the copy keeps its own word.
+     */
+    private saveHeldSlot(rosterId: string, heldItem: string | null): void {
+        if (this.pitResumeParty && hasOwnHand(this.pitResumeParty, rosterId)) {
+            this.pitResumeParty = withOwnHand(this.pitResumeParty, rosterId, heldItem);
+            return;
+        }
+        void this.saveService.updateRosterEntry(rosterId, { heldItem, heldItemSticky: false });
+    }
+
     /**
      * The Pit copies a quicksave writes. The entry save (`carryBagIn`) runs
      * before this floor's leader and allies are built, when the only copies
@@ -14747,7 +14788,7 @@ export class DungeonScene extends BaseScene {
             // …and its last refill from storage, beside the bag it went into
             const restockFloor = this.run.restockedFloor?.() ?? 0;
             if (pitParty[0] && restockFloor > 0) pitParty[0].restockFloor = restockFloor;
-            return { pitParty: withLiveHands(pitParty) };
+            return { pitParty: withLiveHands(withOwnHands(pitParty, this.pitResumeParty)) };
         }
         return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }

@@ -6,6 +6,7 @@ vi.mock('phaser', async () =>
 
 import { DungeonScene } from './dungeon.scene';
 import { EntityGrid } from '../lib/turn-system';
+import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { PIT_ENTRY_LEVEL } from '../../../shared/config/pit-config';
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -65,7 +66,7 @@ async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] 
         run: {
             isPit: () => true, isSeeded: () => false, isDojo: () => false, dojoBout: () => null,
             isActive: () => true, isJoiningInProgress: () => false, partyRun: () => false,
-            peekPitParty: () => pitParty, peekResumeFloor: () => (pitParty ? 8 : undefined), floorTileset: () => 'TinyWoods',
+            resumesLiveHands: () => hasLiveHands({ pitParty: pitParty ?? undefined }), peekPitParty: () => pitParty, peekResumeFloor: () => (pitParty ? 8 : undefined), floorTileset: () => 'TinyWoods',
         },
         session: { isActive: () => false, peers: () => [], setRunLeader },
         saveService: {

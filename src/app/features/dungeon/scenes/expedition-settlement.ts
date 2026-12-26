@@ -27,6 +27,13 @@ export interface ReturnedItemRow {
     stickyQty: number;
 }
 
+/** The rows with one more copy of each of `items`: a row an item, as the results dialog tracks them. */
+export function withItems(rows: readonly ReturnedItemRow[], items: readonly string[]): ReturnedItemRow[] {
+    return items.reduce<ReturnedItemRow[]>((all, itemId) => (all.some(row => row.itemId === itemId)
+        ? all.map(row => (row.itemId === itemId ? { ...row, qty: row.qty + 1 } : row))
+        : [...all, { itemId, qty: 1, stickyQty: 0 }]), [...rows]);
+}
+
 /**
  * The credits before any branch fills them in: an uneventful clear. The
  * pit is named by its own title; a def-less run falls back to prose.

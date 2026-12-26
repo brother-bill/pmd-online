@@ -94,6 +94,14 @@ describe('returnParkedGoods', () => {
         ]);
     });
 
+    it('a Pit run with an empty bag still returns what a copy with no roster member holds', async () => {
+        const p = port();
+        const copy = { rosterId: 'released', species: 'Eevee', dexNo: 133, level: 9, xp: 1, moves: ['Tackle'], heldItem: 'zinc_band' };
+        const state = row({ dungeonId: 'the-pit', inventory: [], pitParty: [{ ...copy, handLive: true, handOwn: true }] });
+        expect((await returnParkedGoods(state, p)).items).toBe(1);
+        expect(p.returnParkedItems).toHaveBeenCalledWith(state);
+    });
+
     it('keeps the row when the bag write fails, so the run is still on the board', async () => {
         const p = port();
         p.returnParkedItems.mockRejectedValueOnce(new Error('save closed'));
