@@ -173,11 +173,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                 <div class="shop" [attr.inert]="entered() ? null : ''">
                     <div class="row" libRovingToolbar [attr.aria-label]="t('row')" data-testid="wares-row">
                         <lib-game-scroll-strip class="strip" [prevLabel]="text('packRooms.decor.actsBack')" [nextLabel]="text('packRooms.decor.actsOn')">
-                            @if (!inShop()) {
-                                <button type="button" libGameBtn libRovingToolbarItem class="act" data-testid="wares-back" (click)="backToShop()"><app-hud-icon name="chevron-left" />{{ t('back') }}</button>
-                            }
                             @for (entry of entries; track entry.key) {
-                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
+                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key, $event)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
                             }
                             <span class="lib-game-scroll-strip__grow"></span>
                             <app-view-buttons prefix="pack-room" (click)="view()?.handBack($event)" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
@@ -189,7 +186,9 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                         <div splitStage class="middle">
                             <app-room-view [bare]="true" [name]="nameOf(room())" [keysLabel]="t('next')" [keysText]="t('keys')" [kept]="kept" [quiet]="card() && phone()" (decor)="onDecor($event)" (pressed)="onPress($event)" (entered)="within.set($event)" />
                             @if (!inShop()) {
-                                <app-room-switcher [rooms]="rooms" [selected]="room()" (picked)="enter($event)" />
+                                <app-room-switcher [rooms]="rooms" [selected]="room()" (picked)="enter($event)">
+                                    <button roomSwitcherStart type="button" libGameBtn class="act" data-testid="wares-back" [attr.aria-label]="t('back')" (click)="backToShop()"><app-room-icon name="shop" />@if (!phone()) {{{ t('back') }}}</button>
+                                </app-room-switcher>
                             }
                             @if (card()) {
                                 <app-ware-bar class="card" [card]="true" [piece]="piece()" [ware]="chosenWare()" [canBuy]="refusal() === null" [notice]="notice()" [failed]="failed()" [purse]="purse()" (bought)="buy()" (alike)="likeIt()" (left)="putBack()">
@@ -314,14 +313,14 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             :host { display: block; --row: calc(max(var(--ui-target-min), 26px) + 8px); }
             .note { margin: 0; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .shop { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
-            .row { position: absolute; z-index: 5; inset: 0 0 auto; height: var(--row); box-sizing: border-box; display: flex; align-items: stretch; gap: 4px; padding: 4px; background: linear-gradient(rgb(8 14 34 / 0.94), rgb(8 14 34 / 0.72)); --hud-icon-size: var(--ui-icon-sm); --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 3px 6px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 4px; --lib-game-scroll-strip-arrow-width: 14px; }
+            .row { position: absolute; z-index: 5; inset: 0 0 auto; height: var(--row); box-sizing: border-box; display: flex; align-items: stretch; gap: 4px; padding: 4px; background: var(--pmd-place-panel); --hud-icon-size: var(--ui-icon-sm); --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 3px 6px; --lib-game-btn-min-height: var(--ui-target-min); --lib-game-scroll-strip-gap: 4px; --lib-game-scroll-strip-arrow-width: 14px; }
             .strip { flex: 1 1 0; min-width: 0; }
             .act { flex: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             /* Other rooms, which load on their own: not one more list of the shop (owner 2026-12-26). */
             .away { margin-inline: 4px; --lib-game-btn-bg: #5b2a86; --lib-game-btn-bg-hover: #7238a6; --lib-game-btn-bg-active: #7f45b5; --lib-game-btn-border-color: #d9b8ff; }
             .middle { flex: 1 1 auto; position: relative; isolation: isolate; display: flex; min-width: 0; min-height: 0; --room-view-top: var(--row); }
-            app-room-switcher { top: calc(var(--row) + var(--ui-space-2)); }
-            .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding: calc(var(--row) + var(--ui-space-2)) var(--ui-space-3) var(--ui-space-2); background: linear-gradient(rgb(20 31 66), rgb(10 16 36)); }
+            app-room-switcher { top: calc(var(--row) + var(--ui-space-2)); --room-icon-size: var(--ui-icon-sm); }
+            .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding: calc(var(--row) + var(--ui-space-2)) var(--ui-space-3) var(--ui-space-2); background: var(--pmd-place-card); }
             @media (max-aspect-ratio: 1/1) { .panel { padding: 0 var(--ui-space-3) var(--ui-space-2); } }
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: 1 1 0; gap: var(--ui-space-1); padding-block: calc(var(--row) + 1px) 0; } }
             /* The showrooms' tabs, and under them what they are: side by side on a phone held sideways, for a whole row of tiles more. */
@@ -725,13 +724,23 @@ export class WaresShopDialogComponent {
     /** Sudowoodo or Bonsly is talked to: their list opens beside the shop, and has the keys. */
     protected talk(who: Keeper): void {
         this.open(who === 'keeper' ? 'today' : this.leftOff.get<HelperShelf>('shelf', 'rooms'));
+        this.intoPanel();
+    }
+
+    /** The focus goes to the top of what opened beside the room. */
+    private intoPanel(): void {
         afterNextRender(() => this.shutter()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
     }
 
     /** A button of the row: open what it stands for, or put it away. */
-    protected press(entry: Entry): void {
-        if (this.lit() === entry) this.shut();
-        else if (entry === 'today') this.open('today');
+    protected press(entry: Entry, event?: Event): void {
+        if (this.lit() === entry) {
+            this.shut();
+            return;
+        }
+        // By keys or a pad: on into the list. From the row, Down is the room, where the arrows walk.
+        if (event instanceof MouseEvent && event.detail === 0) this.intoPanel();
+        if (entry === 'today') this.open('today');
         else if (entry === 'rooms') this.open(this.leftOff.get<HelperShelf>('shelf', 'rooms'));
         else {
             this.view()?.stage?.choosePiece(null);

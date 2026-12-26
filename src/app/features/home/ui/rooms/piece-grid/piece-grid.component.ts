@@ -1,14 +1,16 @@
 import { Directionality } from '@angular/cdk/bidi';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdCursorRailHost } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdPagerDirective } from '../../../../../shared/components/cursor-list/pmd-pager.directive';
 import { remeasureWhenLayoutSettles } from '../../../../../shared/components/dialog/pmd-dialog-frame/layout-settled';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { DragPage } from '../../../../../shared/lib/input/drag-page';
 import { WheelPage } from '../../../../../shared/lib/input/wheel-page';
 import { pieceName, type CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
@@ -39,9 +41,10 @@ const PICTURE = { least: 26, most: 42 } as const;
     selector: 'app-piece-grid',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '(keydown)': 'onArrow($event)' },
     imports: [HudIconComponent, LibGameButtonDirective, PmdCursorRailComponent, PmdPagerDirective],
     template: `
-        <div #grid class="grid" appPmdPager [class.fitted]="fit()" [style.--columns]="fit()?.columns" [style.--picture.px]="picture()" [style.row-gap.px]="fit()?.rowGap" [attr.aria-describedby]="rail.describedBy() || null" (pmdPageTurn)="rail.pageBy($event)">
+        <div #grid class="grid" appPmdPager data-pmd-arrow-owner [class.fitted]="fit()" [style.--columns]="fit()?.columns" [style.--picture.px]="picture()" [style.row-gap.px]="fit()?.rowGap" [attr.aria-describedby]="rail.describedBy() || null" (pmdPageTurn)="rail.pageBy($event)">
             @for (piece of shown(); track piece.name) {
                 <button
                     type="button"
@@ -163,6 +166,32 @@ export class PieceGridComponent {
             this.goTo(page * this.size());
         },
     };
+    private readonly dialogs = inject(DialogService);
+    private readonly soundFx = inject(LibSoundFxService);
+
+    /** Up and Down go a row, and past the first or last one out of the tiles: Buy is under them, not a press for each tile away. */
+    protected onArrow(event: KeyboardEvent): void {
+        const by = ({ ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 } as const)[event.key];
+        const at = this.tileInFocus();
+        if (!by || !at) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            const tiles = this.tiles();
+            const columns = this.fit()?.columns ?? 1;
+            const rowOf = (slot: number) => Math.floor(slot / columns);
+            const last = tiles.length - 1;
+            if (by === 1 ? rowOf(at.slot) < rowOf(last) : rowOf(at.slot) > 0) {
+                tiles[Math.min(at.slot + by * columns, last)].focus();
+                this.soundFx.play('menuSelect', { volume: UI_SFX_VOLUME.menuNav });
+                return;
+            }
+            // The walk goes on from the end of the tiles.
+            tiles[by === 1 ? last : 0].focus();
+        }
+        this.dialogs.walkFocus(by);
+    }
+
     private readonly grid = viewChild<ElementRef<HTMLElement>>('grid');
     private readonly changes = inject(ChangeDetectorRef);
     /** The tile that has the focus, and where on the page it is: read before the page is drawn anew. */

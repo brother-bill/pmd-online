@@ -172,8 +172,19 @@ describe('the Sudowoodo Wares preview', () => {
         expect(shop.mayClose()).toBe(true);
     });
 
+    it('goes into a list opened by keys or a pad, and leaves a mouse where it is', async () => {
+        const { root, click, settle } = await mount();
+        await click('[data-entry="emotes"]');
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="wares-shut"]'));
+        const outfits = root.querySelector<HTMLElement>('[data-entry="outfits"]')!;
+        outfits.focus();
+        outfits.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        await settle();
+        expect(document.activeElement).toBe(outfits);
+    });
+
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
-        const { stage, click, talk, text } = await mount();
+        const { root, stage, click, talk, text } = await mount();
         await talk('helper');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[0]);
         // A room alone is seen whole.
@@ -181,6 +192,9 @@ describe('the Sudowoodo Wares preview', () => {
         expect(text('wares-about')).toContain('Only to look at');
         await click('[data-testid="room-on"]');
         expect(shownRoom(stage)).toBe(WARES_ROOMS[1]);
+        // Beside the rooms' names: with it the row along the top is too long for its buttons.
+        expect(root.querySelector('app-room-switcher [data-testid="wares-back"]')?.getAttribute('aria-label')).toBe('Back to the shop');
+        expect(root.querySelector('[data-testid="wares-row"] [data-testid="wares-back"]')).toBeNull();
         await click('[data-testid="wares-back"]');
         expect(shownRoom(stage).id).toBe(SHOP);
         // The rooms open where they were left.

@@ -527,7 +527,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -848,6 +848,14 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
             :host(.beside) .stage-preview {
                 --stage-height: 96px;
                 --worn-height: 96px;
+            }
+
+            /* A narrow panel (item-shelf's container): as high as the name and Buy beside it. */
+            @container (max-width: 400px) {
+                :host(.beside) .stage-preview {
+                    --stage-height: 72px;
+                    --worn-height: 72px;
+                }
             }
 
             /* A phone held sideways: what the words and Buy leave of the pane. */

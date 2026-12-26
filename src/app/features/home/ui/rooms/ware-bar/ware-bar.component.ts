@@ -84,7 +84,7 @@ export interface ChosenWare {
             .does button { font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .buy { min-width: 84px; justify-content: center; }
             /* Over the picture while the buyer walks round: narrow, and dark enough to be read on any room. */
-            .card { flex-wrap: wrap; gap: 4px 8px; background-color: rgb(8 14 34 / 0.94); }
+            .card { flex-wrap: wrap; gap: 4px 8px; background-color: var(--pmd-place-card); }
             .card .money { flex-basis: 100%; flex-direction: row; gap: 8px; text-align: start; order: 1; }
             .card .money .line:first-child { flex: 1 1 auto; }
             .card .money .line:last-child { flex: none; }

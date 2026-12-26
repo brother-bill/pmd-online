@@ -22,6 +22,8 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
     template: `
         @if (!titled()) {
         <div class="bar" role="group" [attr.aria-label]="t('packRooms.list')">
+            <!-- The way out of these rooms, where there is one. -->
+            <ng-content select="[roomSwitcherStart]" />
             <button type="button" libGameBtn variant="secondary" data-testid="room-back" [attr.aria-label]="t('packRooms.roomBack', { name: label(before()) })" (click)="go(before())">
                 <app-hud-icon name="chevron-left" />
                 @if (picture(before()); as picture) {

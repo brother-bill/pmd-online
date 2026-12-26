@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { WaresTrackedService } from '../../../services/wares-tracked.service';
@@ -93,6 +94,39 @@ describe('PieceGridComponent', () => {
         expect(names(root)).toHaveLength(12);
         expect(root.querySelector('[appPmdDialogScroll]')).toBeNull();
         expect(root.querySelectorAll('app-pmd-cursor-rail button')).toHaveLength(2);
+    });
+
+    it('goes a row with Up and Down, and out of the tiles past the last and the first row', async () => {
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus').mockImplementation(() => undefined);
+        // 4 columns, 10 tiles: the last row has two.
+        const root = await open({ pieces: pieces.slice(0, 10) });
+        const tiles = [...root.querySelectorAll<HTMLElement>('[data-piece]')];
+        const press = (key: string) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            document.activeElement!.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        const on = () => (document.activeElement as HTMLElement).dataset['piece'];
+        tiles[2].focus();
+        expect(press('ArrowDown')).toBe(true);
+        expect(on()).toBe('P6');
+        press('ArrowDown');
+        expect(on()).toBe('P9');
+        expect(walk).not.toHaveBeenCalled();
+        tiles[8].focus();
+        press('ArrowDown');
+        expect(on()).toBe('P9');
+        expect(walk).toHaveBeenLastCalledWith(1);
+        tiles[6].focus();
+        press('ArrowUp');
+        expect(on()).toBe('P2');
+        expect(walk).toHaveBeenCalledTimes(1);
+        press('ArrowUp');
+        expect(on()).toBe('P0');
+        expect(walk).toHaveBeenLastCalledWith(-1);
+        press('ArrowRight');
+        expect(walk).toHaveBeenLastCalledWith(1);
+        expect(press('Enter')).toBe(false);
     });
 
     it('turns one page a wheel gesture, however many events a trackpad sends', async () => {
