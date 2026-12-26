@@ -5,9 +5,11 @@ the owner's (2026-12-25): "it would be nice if you get some kind of reward for
 doing a guild activity/night together, only those who took part can get the
 reward. not sure what kind of reward. maybe poke? 10,000 poke? but we'd need a
 way to detect that they achieved it which will require server changes".
-Everything else here is an automated job's proposal. What is built so far is
-in §10. The code was read at pmd-online `fac82580c`, pmd-shared `4eb1d5c` and
-api-time `7d47725c`. Guild night itself is
+Everything else here is an automated job's proposal. **Steps 1 to 6 of §10 are
+built, behind a flag that is off.** §10 says how, and where that differs from
+the plan. Step 7, the rollout, is open. For the plan, the code was read at
+pmd-online `fac82580c`, pmd-shared `4eb1d5c` and api-time `7d47725c`. Guild
+night itself is
 [doc 102 §4, idea 7](102-guild-fun.md#7-guild-night)._
 
 ## §1 In one screen
@@ -37,7 +39,7 @@ opens a player card. With that pass the server can check that two guildmates
 met, with no change to the town server.
 
 **One rule of doc 102 changes.** Its §4 says that no guild idea gives Poké. This
-would be the one exception, because the owner asked for it. The other seven
+is the one exception, which the owner asked for and approved. The other seven
 ideas stay as they are.
 
 ## §2 What counts as taking part
@@ -55,7 +57,8 @@ and a party holds eight at most. Winning is never needed.
 | **A home visit** | You are in the same home for 5 minutes, with its owner or with another guest | 5 minutes |
 
 These numbers are first values. They sit in one table, so one can change
-without the others.
+without the others. What exactly counts towards each was decided in the build,
+and is in §10 under step 5.
 
 - **The raid** may be one a player has already claimed this week. They still
   help, and they still took part.
@@ -147,7 +150,7 @@ That stays as it is:
 | Change | What it means for the reward |
 |---|---|
 | Moved to later the same day, before it starts | The new hours count |
-| Moved while it is on | Whoever has begun can finish, and a guildmate can still join them. For everybody else the new hours count |
+| Moved while it is on | Whoever has begun can finish, and a guildmate can still join them until the new hours open (§10). For everybody else the new hours count |
 | Stopped while it is on | The same: whoever has begun can finish |
 | Moved to another day of the same week | Still one reward for that week |
 | Moved to next week | Next week's reward |
@@ -238,9 +241,9 @@ their first report. **It needs one migration,** which only adds the table.
 | `paidWeek`, `paidPoke`, `paidAt` | The week it was paid for, the amount and the time; empty until earned. **`user` and `paidWeek` are unique together** |
 | `collectKey`, `collectedAt` | Which save took it (below) |
 
-Rows that earned nothing are deleted after 30 days. Paid rows stay, as raid
-claims do, and resetting a save does not hand a week back. Nothing in the table
-is shown to other players.
+Rows that earned nothing are deleted after 30 days, at that player's next
+report. Paid rows stay, as raid claims do, and resetting a save does not hand a
+week back. Nothing in the table is shown to other players.
 
 ### Routes
 
@@ -250,10 +253,17 @@ is shown to other players.
 | `POST /pmd/guilds/night-reward/{id}/collect` | Hands over a reward that was earned. It is not under `mine`, so it also works for somebody who has left the Guild |
 | `GET /pmd/guilds/mine` (exists) | Gains an optional `nightReward`: the amount, the caller's state (`open`, `waiting` for a guildmate, or `earned`) and what is ready to collect. It stands beside `membership`, not inside it, for the same reason |
 
-New refusals: `night-not-on` (outside the window) and `joined-too-late`. A pass
-that names somebody outside the Guild is left out without a word. The report
-route gets a rate limit of its own, because the Guild routes' 60 writes an hour
-are meant for running a Guild.
+Three new refusals:
+
+| Refusal | Route | When |
+|---|---|---|
+| `night-not-on` | The report | It is no night of this Guild's, it is outside the window, or the flag is off |
+| `joined-too-late` | The report | The player joined after the night began |
+| `reward-gone` | The collect | There is no such reward, or it is not this player's |
+
+A pass that names somebody outside the Guild is left out without a word. The
+report route has a rate limit of its own, 60 an hour, because the Guild routes'
+60 writes an hour are meant for running a Guild.
 
 ### How it reaches the save
 
@@ -273,16 +283,19 @@ while waiting for a guildmate gets it the next time they enter the square.
 
 **The server first, the game after.** An older server sends no `nightReward`,
 and the game then shows nothing about a reward. The server's half sits behind a
-feature flag that starts off. The numbers of §2, §4 and §5 are in the shared
-contract, so both sides read the same ones, and the server alone decides.
+feature flag, `pmd.guild_night_reward.enabled`, that starts off. While it is
+off, nothing can be earned, and `nightReward` is sent only to a player with a
+reward left to collect from before it was turned off. The numbers of §2, §4 and
+§5 are in the shared contract, so both sides read the same ones, and the server
+alone decides.
 
 The server's support tools count the reward as Poké the server gave, as they do
 for a gift, so it never looks like a surprise in a save.
 
 ## §8 The words a player reads
 
-English only for now, as proposals. Spanish and Japanese come with the build.
-`{{amount}}` is "10,000".
+Built with these words, and in Spanish and Japanese too. `{{amount}}` is
+"10,000".
 
 | Where | Words |
 |---|---|
@@ -318,15 +331,44 @@ Answered 2026-12-26: the recommendation, all four times.
 
 Sizes as in doc 102: **S** is one small ticket, **M** two or three.
 
-| # | Step | Where | Size | After |
-|---|---|---|---|---|
-| 1 | The contract: the numbers, `nightReward`, the two routes and their refusals | pmd-shared | S | the owner's answers |
-| 2 | The table and its migration, the report route, the pairing, the state in `GET /pmd/guilds/mine`, the flag (off) | api-time | M | 1 |
-| 3 | The collect route, the support tools and the clean-up of old rows | api-time | S | 2 |
-| 4 | The game reports a meeting and a raid | pmd-online | M | 1 |
-| 5 | The game reports a café shift, fishing, a Colosseum run and a home visit | pmd-online | M | 4 |
-| 6 | The card's lines, collecting in the square, and the words in three languages | pmd-online | M | 1 |
-| 7 | Deploy 2 and 3, then 4 to 6, then turn the flag on. Doc 102 and the contract's "gives nothing but company" are brought up to date | all | S | 6 |
+| # | Step | Where | Size | After | State |
+|---|---|---|---|---|---|
+| 1 | The contract: the numbers, `nightReward`, the two routes and their three refusals | pmd-shared | S | the owner's answers | Built |
+| 2 | The table and its migration, both routes, the pairing, the clean-up of old rows, the state in `GET /pmd/guilds/mine`, the flag (off) | api-time | M | 1 | Built |
+| 3 | The support tools | api-time | S | 2 | Built |
+| 4 | The game reports a meeting and a raid | pmd-online | M | 1 | Built |
+| 5 | The game reports a café shift, fishing, a Colosseum run and a home visit | pmd-online | M | 4 | Built |
+| 6 | The card's lines, collecting in the square, and the words in three languages | pmd-online | M | 1 | Built |
+| 7 | The rollout: deploy the server (2 and 3), then the game (4 to 6). The flag stays off until the owner turns it on | all | S | 6 | **Open** |
+
+### Where the build differs from the plan
+
+| The plan | As built |
+|---|---|
+| The collect route and the clean-up of old rows were step 3 | Both came with the table, in step 2. Step 3 is the support tools alone |
+| Two new refusals | Three. `reward-gone` is the collect route's (§7) |
+| §2 said how much of each activity is needed, not what counts towards it | Decided in the build (step 5 below) |
+| A shift worked together, and a home shared, with a guildmate | The game counts them with anybody. The server then asks that two guildmates met and both finished that activity, not that it was the same shift or the same home |
+| A guildmate can join somebody who began a night that was moved | Only until the new hours open, and only if their own game had noted the night before it was moved. Otherwise the game reports the new night, or nothing, though the server would still take the old one |
+
+### What was built
+
+**Step 2** (2026-12-26). `GuildNightRewardService` is the only writer of
+`pmd_guild_night_part`.
+
+- There is no timer for the clean-up. A player's own report deletes their rows
+  that earned nothing and are over 30 days old.
+- A raid counts for two players only when both reported it and both have a run
+  with the same party run id, begun inside the window and old enough to have
+  reached the boss. One reported too early counts at the next
+  report of either player.
+- An account on hold is refused, and is paid nothing for what it reported
+  before. Its guildmate is still paid. What the account had earned earlier can
+  still be collected.
+
+**Step 3** (2026-12-26). The two wealth signals of the support tools and the
+scan of a save take a collected reward off, as they do a gift. One that was
+earned and not collected is in no save, so they do not count it.
 
 **Step 4 is built** (2026-12-26). An activity calls `GUILD_NIGHT_REPORT.did`;
 `GuildNightReportService` adds it up and sends it, and
@@ -349,13 +391,28 @@ Sizes as in doc 102: **S** is one small ticket, **M** two or three.
 - Being alone, or leaving the home, starts the minute that was running again.
   Minutes already full stay counted.
 
-What the tests have to show: a pair is paid once however the reports arrive; a
-player is paid once a week across two Guilds and a moved night; "I'll come" with
-no report pays nothing; a member who joined after the start is not paid; a night
-moved while it is on still pays whoever had begun; and a reward collected twice
-is added once.
+**Step 6 is built** (2026-12-26). `GuildNightRewardComponent` is the card's part,
+and `GuildNightCollectService` collects.
+
+- The lines stand under guild night on the Guild's own card. A leader or an
+  officer sees them before a night is picked too. A member of a Guild with no
+  night sees none.
+- "Waiting" goes when the window closes, with the card open too.
+- The key is kept on the device, for one save slot. It is stored before it is
+  sent, and nothing is sent if it could not be stored.
+- The game asks again after a lost answer, a reload or a second tab, under the
+  same key. The receipt in the save, `guild.night.<id>`, keeps the Poké from
+  being added twice.
+- Several rewards that are ready are collected together, the oldest first, with
+  one thank-you for the sum.
+
+The tests show that a pair is paid once however the reports arrive; that a
+player is paid once a week across two Guilds and a moved night; that "I'll come"
+with no report pays nothing; that a member who joined after the start is not
+paid; that a night moved while it is on still pays whoever had begun; and that a
+reward collected twice is added once.
 
 ## Open items
 
-- #8007: the whole build, steps 1 to 7.
+- #8007: step 7, the rollout. The server is deployed first, then the game, and the flag stays off until the owner turns it on. Steps 1 to 6 are built.
 - none (an idea, not planned): a keepsake for a player's first guild night (§5). It needs art.

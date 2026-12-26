@@ -118,9 +118,9 @@ pictures in #3637):**
 
 - **No power.** Nothing here gives an item, Poké, rank points, a stat or a
   shop. A player with no guild misses company and decoration, never strength.
-  The owner has since asked for a reward for taking part in guild night
-  (2026-12-25): [doc 107](107-guild-night-reward.md) proposes one and waits for
-  the owner's answers.
+  **One approved exception** (owner, 2026-12-26): taking part in guild night
+  with a guildmate gives each of the two 10,000 Poké, once a week
+  ([doc 107](107-guild-night-reward.md)). The other seven ideas keep the rule.
 - **No contest.** No idea ranks guilds, or members inside one.
 - **No blame.** The game never says who did not take part, or how long
   somebody has been away. One exception (owner, 2026-12-24, asked for by a
@@ -360,8 +360,14 @@ when it is not.
 place, party invites in the square, and the game's weekly clock. Parties
 hold eight, so a bigger night splits into several.
 
+**The reward** (owner, approved 2026-12-26). Two guildmates who met and both
+finished the same activity on the night get 10,000 Poké each, once a week. Any
+of the five counts, whatever was picked. Saying "I'll come" earns nothing. It is
+the one idea here that gives Poké, and [doc 107](107-guild-night-reward.md) has
+the rules.
+
 **Size:** M. **Server:** yes, the evening and who is coming. **Migration:**
-yes, one small table.
+yes, one small table. The reward adds a table and a migration of its own.
 
 **As built (game half, 2026-12-25):**
 
@@ -386,6 +392,14 @@ yes, one small table.
 - Both lines wait for another notice to go, and the second for a tab somebody
   is looking at. What was said is remembered on the device.
 - A weekday a week or more ahead carries its date.
+
+**The reward, as built (both halves, 2026-12-26; behind a server flag that is
+off):**
+
+- Under the night, the card says how to earn it, or where the player stands. It
+  says it to that player alone, and never names who took part or who did not.
+- It is collected by itself on entering the square, with one line of thanks.
+- While the flag is off nobody can earn it, and the card is as above.
 
 ### 8. The Guild's book
 
@@ -444,7 +458,8 @@ The owner approved all of these on 2026-12-24.
 - #7804, #7805 (idea 4): guildmates' calls for help first. The rescue board is built. The small flag on a guildmate's Pokémon in the hall's corner is not: a call says that a guildmate posted it, never which one.
 - #7809 (idea 5; after the tag reset): the Guild's mark on cards and in town. The game half is built. It shows nothing until the player card carries `guild`, the relay stamps presence `gm` from the town ticket, and `GET /pmd/guilds/mine` says `markShown`.
 - #7814 (idea 6): the home of the week. The game half is built. It shows nothing until api-time answers `GET /pmd/guilds/mine/homes`, and the banner at the home's gate waits for the 3D homes work.
-- #7810 (idea 7; one migration): Guild night. The game half is built, against pmd-shared `55358fc`. It shows nothing until api-time sends `night`.
+- #7810 (idea 7; one migration): Guild night. Both halves are built. The game shows nothing from a server that sends no `night`.
+- #8007 (idea 7's reward; one migration): built, behind a flag that is off. The rollout is left ([doc 107 §10](107-guild-night-reward.md#10-build-steps), step 7).
 - #7811 (idea 8): the Guild's book. The game half is built, against pmd-shared `4eb1d5c`. There is no book until api-time answers `GET /pmd/guilds/mine/book`.
 - #7802 (§3): the server's half of the repairs. Until api-time answers `PATCH /pmd/guilds/mine/settings`, saving the Edit page says the Guild Roll is not available right now.
 - #7812 done (§3): the line in the square, Rename and Edit.
