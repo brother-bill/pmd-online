@@ -114,6 +114,8 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             run, db: fake.service, saveService: save, dungeonTurnStore: store,
             rosterIdentity: TestBed.inject(RosterIdentityService),
+            // Nobody joined, so the end of a run has nothing to offer for the register
+            registerList: { prepare: async () => false },
             pitResumeParty: parked?.pitParty ?? null,
             debugTools: { canUseDevTools: () => false, isOn: () => false },
             events: { on: () => undefined, once: () => undefined },

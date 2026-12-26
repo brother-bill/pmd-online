@@ -123,12 +123,11 @@ four kills a floor). Until 2026-12-09 both sides were the recommended level
 level, so measured against the recommended level alone, the opening's EoS
 pace (doc 03 §5) read as a team running away even though it reaches each
 boss at about the boss's level. The band is looser on the ceiling, so the
-EXP pace itself is pinned too: `dungeon-registry.spec.ts` holds the share
+EXP pace itself is pinned too: `dungeon-registry.spec.ts` holds which award
 each dungeon pays, and `progression.spec.ts` the level a team leaves every
-dungeon at, at two, three and four kills a floor. From dungeon 13 to 40 a
-first-clear team stands at each boss's level or up to three over it at four
-kills a floor, level with it or up to two under at three, and three to seven
-under at two (doc 01 "The main quest's pace", owner 2026-12-26).
+dungeon at, at two, three and four kills a floor. At three it arrives between
+two levels under the recommended level and five over it, all the way to
+dungeon 104 (doc 01 "One formula from the main games", owner 2026-12-26).
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 (doc 01) keeps their damage in PMD pacing regardless of species.
 
@@ -177,8 +176,8 @@ its own levels) rather than on every row of a 104-entry list.
   written down. The capped body carries the Pokémon's REAL total XP
   (`stats.xp`) and a `stats.levelCap` mark:
   - XP it earns banks on the real Pokémon, as it always has; the award is
-    converted at that real total, as the uncapped Pokémon would earn it
-    (EoS's EXP has no receiver term, doc 01 "Explorers of Sky parity").
+    read at that real total and its level, as the uncapped Pokémon would
+    earn it (doc 01 "One formula from the main games").
   - The body does not level mid-run. When the banked XP crosses a real
     level the log says so (`dungeon.log.exp.level-up-banked`); nothing is
     learned for those levels mid-run — the move relearner has them.

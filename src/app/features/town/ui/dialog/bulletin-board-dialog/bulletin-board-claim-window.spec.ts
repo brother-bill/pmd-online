@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { BoardCompletionOutcome } from '../../../../../core/services/sync/board-completion';
@@ -16,9 +17,10 @@ import { DatabaseService } from '../../../../../core/services/database/database.
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
@@ -150,17 +152,19 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                     provide: DatabaseService,
                     useValue: {
                         listRunStates: async () => [],
-                        getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }),
+                        // Every dungeon cleared: the whole board is within this team's story.
+                        getProgress: async () => ({ clearedIds: DUNGEON_REGISTRY.map(def => def.id), highestUnlockedIndex: 1 }),
                     },
                 },
                 { provide: RescueService, useValue: { listOpen: async () => [], listMine: async () => [] } },
                 // Signed out as far as the board's own rescue reads go: the sync stub
                 // stands in for the account's half of a turn-in.
-                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, user: () => null } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
                 { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },
-                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                fakeTownRecords(),
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {
                     provide: ServerClock,
