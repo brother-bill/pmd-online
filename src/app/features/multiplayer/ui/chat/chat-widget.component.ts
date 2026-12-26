@@ -81,7 +81,7 @@ import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/ga
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import { HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { CHAT_SAID_ID, HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -750,7 +750,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         }
 
         <!-- Combat stays quiet. One latest peer line is announced politely. -->
-        <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+        <p class="sr-only" [id]="saidId" role="status" aria-live="polite">{{ announcement() }}</p>
         }
     `,
     styles: [
@@ -2524,6 +2524,7 @@ export class ChatWidgetComponent {
     });
 
     /** Only the latest peer line is spoken, never the combat transcript. */
+    protected readonly saidId = CHAT_SAID_ID;
     protected readonly announcement = signal('');
     private followLatest = true;
     /** The log element last rendered, and where it was scrolled to. */

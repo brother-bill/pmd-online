@@ -57,6 +57,13 @@ export interface HudDockClearance {
     readonly top: number;
 }
 
+/**
+ * The id of the chat's live region, which says each arriving line once. It is
+ * outside a full view, whose modal dialog can hide it from a screen reader,
+ * so a view the chat docks in takes it in (`FullViewComponent.owns`).
+ */
+export const CHAT_SAID_ID = 'pmd-chat-said';
+
 /** Nothing docked in the box. */
 export const NO_DOCK_CLEARANCE: HudDockClearance = { bottom: 0, top: 0 };
 

@@ -34,6 +34,8 @@ import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
+import { AppEvents, EventBus } from '../../../shared/events';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { EmoteService } from '../../multiplayer/services/emote.service';
 import { EmoteWheelComponent } from '../../multiplayer/ui/emote-wheel/emote-wheel.component';
 import { LakesideViewComponent } from './lakeside-view.component';
@@ -118,6 +120,7 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null; armsUp?:
             { provide: SaveService, useValue: { getTownLook: () => Promise.resolve({ leader: undefined, look: undefined }) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
             { provide: PierService, useValue: { armsUp, anglers } },
+            { provide: PartySessionService, useValue: { isPartyPeer: () => false, inWorld: () => true, partyTag: () => null } },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
@@ -393,11 +396,20 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         save.getTownLook = () => Promise.resolve({ leader: spinda, look: spinda });
         await lake.showLeader();
         expect(showLeader).toHaveBeenLastCalledWith({ dexId: '327', shiny: true, spots: 0x2c5e91a7 });
+        // The look picked at Chansey, and the Mega its held stone shows in town, as everybody else sees them.
+        const alt = { id: 'r3', species: 'Bulbasaur', dexNo: 1, shiny: true, look: 1 };
+        save.getTownLook = () => Promise.resolve({ leader: spinda, look: alt });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '1', shiny: true, look: '0001' });
+        const mega = { id: 'r4', species: 'Venusaur', dexNo: 3, shiny: false, heldItem: 'venusaurite' };
+        save.getTownLook = () => Promise.resolve({ leader: mega, look: mega });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '3', mega: 'Mega' });
         // Any other species carries no seed at all.
         const pikachu = { id: 'r2', species: 'Pikachu', dexNo: 25, shiny: false };
         save.getTownLook = () => Promise.resolve({ leader: pikachu, look: pikachu });
         await lake.showLeader();
-        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25', shiny: false });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25' });
         lake.scene = null;
     });
 
@@ -417,7 +429,7 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
             await lake.showLeader();
         };
         await stand({ id: 'r1', species: 'Marowak-Alola', dexNo: 105, shiny: false });
-        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '105', shiny: false, form: '0001' });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '105', form: '0001' });
         await stand({ id: 'r2', species: 'Unown', dexNo: 201, shiny: true, arrivedAs: { name: 'Unown-B' } });
         expect(showLeader).toHaveBeenLastCalledWith({ dexId: '201', shiny: true, form: '0001' });
 
@@ -803,7 +815,7 @@ describe('LakesideViewComponent — whether we stand on the shared pier (doc 108
         const { fixture } = await openLake();
         expect(drawn.mock.calls).toEqual([[[]]]);
         await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
-        const here = [{ arrival: 0 }] as unknown as readonly PierAngler[];
+        const here = [{ arrival: 0, party: false, held: null, place: null, peer: { peerId: 'ann', name: 'Ann', species: 'Pikachu' } }] as unknown as readonly PierAngler[];
         const set = drawn.mockImplementation(() => undefined);
         anglers.set(here);
         fixture.detectChanges();
@@ -1119,6 +1131,26 @@ describe('LakesideViewComponent — fishing feedback', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
+    });
+
+    it('says an emote on the pier once, in a polite region of its own, and never a line', async () => {
+        const balance = BALANCE as { sharedPier: boolean };
+        const shipped = balance.sharedPier;
+        onTestFinished(() => void (balance.sharedPier = shipped));
+        balance.sharedPier = false;
+        expect(render().el.querySelector('[data-said="emote"], app-lakeside-labels')).toBeNull();
+        TestBed.resetTestingModule();
+        balance.sharedPier = true;
+        const { fixture, el } = render();
+        const region = el.querySelector('[data-said="emote"]')!;
+        expect(region.getAttribute('role')).toBe('status');
+        EventBus.emit(AppEvents.CHAT_BUBBLE, { speakerId: 'self', text: 'Hello' });
+        fixture.detectChanges();
+        expect(region.textContent!.trim()).toBe('');
+        EventBus.emit(AppEvents.CHAT_BUBBLE, { speakerId: 'self', text: 'Heart', emoteId: 'emoji.heart', announce: 'You: Heart' });
+        fixture.detectChanges();
+        const said = [...el.querySelectorAll('[aria-live], [role="status"], [role="log"]')].filter(live => live.textContent!.includes('You: Heart'));
+        expect(said).toEqual([region]);
     });
 
     it('announces bite feedback assertively and session messages politely', () => {
@@ -1955,6 +1987,56 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
             lake.dispose();
         }
         expect(lake.graphicsState().anglers.drawn).toBe(0);
+    });
+
+    it('says on each frame where the heads in the picture are, and plays your own emotes on you', async () => {
+        stubFrames();
+        const { spriteSheets } = onePokemonCdn();
+        const pose: { az: number; polar: number; dist: number } = { az: 0, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.pier.openDistance.wide };
+        let heads = new Map<string, [number, number]>();
+        const { lake } = build({
+            spriteSheets,
+            camera: { step: () => pose },
+            onDrawn: () => {
+                heads = new Map();
+                lake.eachHead((id, x, y) => heads.set(id, [x, y]));
+            },
+        });
+        lake.resize(640, 360, 1);
+        lake.start();
+        const draw = () => frames.at(-1)!(performance.now());
+        try {
+            expect(lake.emoteDriver('self')).toBeNull();
+            lake.setAnglers(others(2));
+            await lake.showLeader({ dexId: '1' });
+            await lake.loadAnglers();
+            draw();
+            await vi.waitFor(() => expect(lake.graphicsState().anglers).toMatchObject({ drawn: 2, loading: 0 }));
+            draw();
+            draw();
+            expect([...heads.keys()].sort()).toEqual(['0', '1', 'self']);
+            // You in the middle, the first two on either side of you.
+            const [you, right, left] = ['self', '0', '1'].map(id => heads.get(id)!);
+            expect(left[0]).toBeLessThan(you[0]);
+            expect(right[0]).toBeGreaterThan(you[0]);
+            expect([...heads.values()].flat().every(share => share > 0 && share < 1)).toBe(true);
+
+            const { leader } = lake as unknown as { leader: PmdBillboard };
+            lake.emoteDriver('self')!.playEmote!('Throw', 'down', 'until-moved');
+            draw();
+            expect(leader.role).toBe('Throw');
+            lake.setReelPhase('bite');
+            draw();
+            expect(leader.role).toBe('Idle');
+
+            // An upright view up close: both neighbors' heads are past its sides.
+            lake.resize(120, 360, 1);
+            pose.dist = FISHING_3D.camera.minDistance;
+            draw();
+            expect([...heads.keys()]).toEqual(['self']);
+        } finally {
+            lake.dispose();
+        }
     });
 
     it('moves how many are drawn with the preset, live: the arms alone at Low, whose lines are then the only ones', () => {

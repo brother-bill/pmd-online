@@ -19,16 +19,21 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import type { LakePhase, TacklePose } from './lake-reel';
 import { aimBillboardRim, PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
-import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
+import { pmdRolePlaysOnce } from '../../../shared/lib/three/pmd-actor-billboards';
+import { PmdSpriteSheets, type PmdAnimationSheet, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
+import type { EmoteDriverLike } from '../../multiplayer/lib/chat/emote-stage';
 import type { PierAngler } from '../lib/pier/pier-anglers';
 import { pierDrawnCount } from '../lib/pier/pier-places';
 import { lakeArmPosts, lakeArmsLayout, lakeArmsRect, lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight, standsBefore } from './lake-layout';
-import { LakesideAnglers, type LakesideAnglersCounts } from './lakeside-anglers';
+import { headOf, LakesideAnglers, type LakesideAnglersCounts } from './lakeside-anglers';
 import { lakeBillboardLook } from './lakeside-billboard';
+import { lakeEmoteDriver, showLakeEmote, type LakeEmote } from './lakeside-emote';
 import { LakesideGrass } from './lakeside-grass';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
@@ -129,6 +134,8 @@ export interface LakesideSceneOptions {
      * a frame — so the view can hold Cast back until the tackle is stowed.
      */
     readonly onTacklePose?: (pose: TacklePose) => void;
+    /** Fired as each frame is drawn: what hangs over the canvas is placed by it (`eachHead`). */
+    readonly onDrawn?: () => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
     /**
@@ -222,14 +229,9 @@ const START_POSE: Readonly<OrbitPose> = {
     dist: F.camera.startDistance,
 };
 
-/** Who stands on the jetty: the party leader's sprite id and coat. */
-export interface LakesideLeader {
+/** Who stands on the jetty: the Town look's sprite id, in the coat, form and look the town draws it in. */
+export interface LakesideLeader extends Readonly<SpriteVariant> {
     readonly dexId: string;
-    readonly shiny?: boolean;
-    /** The SpriteCollab form it is drawn in (`SpriteVariant.form`): an Alolan Marowak's '0001'. */
-    readonly form?: string;
-    /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
-    readonly spots?: number;
 }
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
@@ -440,10 +442,16 @@ export class LakesideScene {
     private readonly tackle: LakesideTackle;
     private reportedTacklePose: TacklePose;
     private readonly onTacklePose: ((pose: TacklePose) => void) | undefined;
+    private readonly onDrawn: (() => void) | undefined;
     private readonly hand = new THREE.Vector3();
     /** The leader's role right now, and when a one-shot (the throw) gives way to Idle. */
     private leaderRole = 'Idle';
     private leaderRoleUntilMs = Infinity;
+    /** The top of the leader's head over their feet, world units. */
+    private leaderHead = 0;
+    /** Loads one animation of the leader's, in their coat. */
+    private leaderSheets: (role: string) => Promise<PmdAnimationSheet | undefined> = () => Promise.resolve(undefined);
+    private leaderEmote: LakeEmote | null = null;
     private catchBillboard: PmdBillboard | null = null;
     private catchSprite: THREE.Sprite | null = null;
     /** A Lantern Festival's lanterns in the sky, while its afterglow lasts (`setSkyLanterns`). */
@@ -615,6 +623,7 @@ export class LakesideScene {
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
             this.reportedTacklePose = this.tackle.pose;
             this.onTacklePose = options.onTacklePose;
+            this.onDrawn = options.onDrawn;
             this.scene.add(this.tackle.group);
 
             this.anglers = new LakesideAnglers({
@@ -658,11 +667,14 @@ export class LakesideScene {
      */
     async showLeader(leader: LakesideLeader): Promise<boolean> {
         if (this.disposed) return false;
+        const { dexId, ...coat } = leader;
         let billboard: PmdBillboard;
+        let head: number;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, form: leader.form, spots: leader.spots });
+            const sheet = await this.sprites.load(dexId, FISHING_ANIMATIONS, coat);
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
+            head = headOf(sheet);
             lakeBillboardLook(billboard.mesh);
         } catch (error) {
             if (!this.disposed) console.error('[Lakeside] leader sprite did not load', error);
@@ -670,6 +682,8 @@ export class LakesideScene {
         }
         this.leader?.dispose();
         this.leader = billboard;
+        this.leaderHead = head;
+        this.leaderSheets = role => this.sprites.load(dexId, [role], coat).then(sheet => sheet.animations.get(role), () => undefined);
         billboard.setAnchor(new THREE.Vector3(...F.leaderAnchor));
         billboard.play(this.leaderRole, this.clock());
         this.scene.add(billboard.mesh);
@@ -695,6 +709,7 @@ export class LakesideScene {
             this.catchToken++;
             this.clearCatch();
         }
+        this.setLeaderEmote(null);
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
         else this.playLeader('Idle', now);
     }
@@ -1006,6 +1021,10 @@ export class LakesideScene {
             this.catchHopUntilMs = 0;
             this.catchBillboard.play('Idle', clock);
         }
+        if (this.leader && this.leaderEmote && this.leaderRole === 'Idle') {
+            const { leader, leaderEmote: { role } } = this;
+            showLakeEmote(this.leaderEmote, leader, clock, () => leader.play(role, clock, { once: pmdRolePlaysOnce(role) }));
+        }
         this.aimRim();
         this.leader?.update(clock, this.spriteView);
         for (let i = 0; i < this.flyers.length; i++) {
@@ -1028,6 +1047,44 @@ export class LakesideScene {
         this.skyLanterns?.update(clock / 1000, this.night, this.reducedMotion, this.stage.viewport.y, this.camera.fov);
         this.skyUniforms.uTime.value = clock / 1000;
         this.grass.step(clock / 1000);
+        this.onDrawn?.();
+    }
+
+    /**
+     * Everybody in the picture, by who they are (`CHAT_SELF`, or an angler's
+     * arrival), with the top of their head as this frame draws it: shares of
+     * the canvas from its top left. One whose head is past a side edge is left
+     * out: a label there would hang over somebody else.
+     */
+    eachHead(visit: (id: string, x: number, y: number) => void): void {
+        const show = (id: string, top: THREE.Vector3): void => {
+            top.project(this.camera);
+            if (top.z < 1 && Math.abs(top.x) <= 1) visit(id, (top.x + 1) / 2, (1 - top.y) / 2);
+        };
+        if (this.leader) {
+            const up = this.look.setFromMatrixColumn(this.camera.matrixWorld, 1);
+            const top = this.hand.set(...F.leaderAnchor).addScaledVector(up, this.leaderHead);
+            // Your own "!" stays in sight under a bubble.
+            const mark = this.tackle.markTop;
+            if (mark !== null) top.y = Math.max(top.y, mark);
+            show(CHAT_SELF, top);
+        }
+        this.anglers.eachHead(this.camera, show);
+    }
+
+    /** The body an emote of `id`'s plays on (as `eachHead` names them), or null while they have none here. */
+    emoteDriver(id: string): EmoteDriverLike | null {
+        if (id !== CHAT_SELF) return this.anglers.emoteDriver(id);
+        const find = () => {
+            const billboard = this.leader;
+            return billboard && { billboard, load: this.leaderSheets, set: (emote: LakeEmote | null) => this.setLeaderEmote(emote) };
+        };
+        return find() && lakeEmoteDriver(find);
+    }
+
+    private setLeaderEmote(emote: LakeEmote | null): void {
+        if (this.leaderEmote && !emote) this.leader?.play(this.leaderRole, this.clock());
+        this.leaderEmote = emote;
     }
 
     /** Load one approved small atlas, then reuse it for two distant flybys. */

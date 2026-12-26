@@ -4,10 +4,11 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { HOME_3D } from '../../../shared/config/home-3d.config';
 import { FISHING_ANIMATIONS, FISHING_CATCH_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import type { EmoteDriverLike } from '../../multiplayer/lib/chat/emote-stage';
 import { peerSpriteVariant, spriteVariantFor, spriteVariantKey } from '../../../shared/lib/sprites/sprite-variant';
 import { PmdActorBillboards, type PmdBillboardActor } from '../../../shared/lib/three/pmd-actor-billboards';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
-import type { PmdSpriteSheet, PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
+import type { PmdAnimationSheet, PmdSpriteSheet, PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { waveHeight } from '../../../shared/lib/three/water-shaders';
 import { FISHING_3D as F } from '../config/fishing-3d.config';
 import type { PierAngler, PierCatch } from '../lib/pier/pier-anglers';
@@ -17,7 +18,9 @@ import { arcPoint, type Vec3 } from './lake-reel';
 import { LakeSheetPool, type SheetLease } from './lake-sheet-pool';
 import { lakeBillboardLook } from './lakeside-billboard';
 import type { LakeFootprint } from './lakeside-contacts';
+import { lakeEmoteDriver, showLakeEmote, type LakeEmote } from './lakeside-emote';
 import { LakesidePierTackle } from './lakeside-pier-tackle';
+import { BITE_MARK_SIZE } from './lakeside-tackle';
 
 /**
  * Everybody else who is fishing (doc 108 §4, §8): each angler
@@ -36,6 +39,8 @@ import { LakesidePierTackle } from './lakeside-pier-tackle';
  *   preset's). The rest are followed, so one who comes into the count is in
  *   the phase they are in.
  * - **Off screen** a sprite is neither animated nor drawn.
+ * - **An emote** plays on whoever sent it (`emoteDriver`), until its time is
+ *   up or their line does something.
  */
 
 const R = F.reel;
@@ -53,6 +58,8 @@ interface Held {
     readonly caught: PierCatch;
     readonly lease: SheetLease;
     billboard: PmdBillboard | null;
+    /** The top of its head over its feet, world units at its full size. */
+    head: number;
     /** When it left the water, or null for one that is simply there. */
     leapAtMs: number | null;
 }
@@ -73,6 +80,7 @@ interface Stand {
     /** Their hand, off their feet, as last drawn. */
     readonly hand: THREE.Vector3;
     readonly facing: { x: number; z: number };
+    emote: LakeEmote | null;
 }
 
 interface Actor extends PmdBillboardActor {
@@ -84,6 +92,8 @@ interface Admitted {
     readonly actor: Actor;
     readonly key: string;
     lease: SheetLease | null;
+    /** What its emotes play, kept as long as the sheet is. */
+    readonly emotes: Map<string, SheetLease>;
 }
 
 export interface LakesideAnglersOptions extends PmdSpriteSheetsOptions {
@@ -209,6 +219,44 @@ export class LakesideAnglers {
         });
     }
 
+    /** Every angler in the picture, and the top of their head, or of what is over it (the "!", a catch), as `camera` sees it. */
+    eachHead(camera: THREE.Camera, visit: (id: string, top: THREE.Vector3) => void): void {
+        const up = this.scratch.setFromMatrixColumn(camera.matrixWorld, 1);
+        this.actors.each(({ stand }, billboard) => {
+            if (!stand.place || !billboard.mesh.visible) return;
+            const feet = pierFeet(stand.place);
+            const top = this.anchor.set(feet.x, feet.y, feet.z);
+            const overhead = Math.min(stand.head, P.overheadMax);
+            const caught = stand.held?.billboard;
+            // A sprite stands along the picture, not along the world's height: its own size goes up the lens.
+            if (stand.held && caught) {
+                top.y += overhead;
+                top.addScaledVector(up, (stand.held.head * (caught.worldPerTexel || F.worldPerTexel)) / F.worldPerTexel);
+            } else if (stand.line.phase === 'bite') {
+                top.y += overhead + P.markOverHead;
+                top.addScaledVector(up, BITE_MARK_SIZE / 2);
+            } else {
+                top.addScaledVector(up, stand.head);
+            }
+            visit(stand.id, top);
+        });
+    }
+
+    /** The body `id` (an arrival) is drawn with, for their emotes; null while there is none. */
+    emoteDriver(id: string): EmoteDriverLike | null {
+        const find = () => {
+            const mine = this.admitted.get(id);
+            const billboard = this.actors.billboards().find(entry => entry.id === id)?.billboard;
+            if (!mine || !billboard) return null;
+            return {
+                billboard,
+                load: (role: string) => this.loadRole(mine.actor, role),
+                set: (emote: LakeEmote | null) => void (mine.actor.stand.emote = emote),
+            };
+        };
+        return find() && lakeEmoteDriver(find);
+    }
+
     counts(): LakesideAnglersCounts {
         const held = [...this.stands.values()].filter(stand => stand.held?.billboard).length;
         return { listed: this.stands.size, drawn: this.actors.billboards().length, held, loading: this.loading };
@@ -238,6 +286,7 @@ export class LakesideAnglers {
         if (stand.held && stand.held.caught !== angler.held) this.putAway(stand);
         if (line === stand.line) return;
         stand.line = line;
+        stand.emote = null;
         stand.splashDue = line.phase === 'line-out';
         // Their water moves only while they are drawn: no ring from a bobber nobody sees.
         if (!stand.place || !stand.head) return;
@@ -281,8 +330,8 @@ export class LakesideAnglers {
             const retry = this.retryAt.get(stand.id) ?? -Infinity;
             if (free > 0 && nowMs >= retry) {
                 free--;
-                had?.lease?.release();
-                this.admitted.set(stand.id, { actor, key, lease: null });
+                if (had) giveBack(had);
+                this.admitted.set(stand.id, { actor, key, lease: null, emotes: new Map() });
                 actors.push(actor);
                 continue;
             }
@@ -293,9 +342,9 @@ export class LakesideAnglers {
         this.actors.sync(actors, this.mount, nowMs);
 
         const kept = new Set(actors.map(actor => actor.id));
-        for (const [id, { lease }] of this.admitted) {
+        for (const [id, mine] of this.admitted) {
             if (kept.has(id)) continue;
-            lease?.release();
+            giveBack(mine);
             this.admitted.delete(id);
             this.stoodVersion++;
         }
@@ -303,6 +352,7 @@ export class LakesideAnglers {
         for (const stand of this.stands.values()) {
             if (kept.has(stand.id)) continue;
             stand.head = 0;
+            stand.emote = null;
             this.putAway(stand);
             stand.tried = null;
         }
@@ -324,11 +374,29 @@ export class LakesideAnglers {
         } catch (error) {
             // Gone while it loaded is no failure; anything else is asked for again later.
             if (!this.disposed && this.admitted.get(id) === mine) {
-                mine.lease?.release();
+                giveBack(mine);
                 this.admitted.delete(id);
                 this.retryAt.set(id, this.nowMs + HOME_3D.actorRetryMs);
             }
             throw error;
+        }
+    };
+
+    /** One animation an emote plays, in the coat they wear now: freed with their sheet. */
+    private readonly loadRole = async (actor: Actor, role: string): Promise<PmdAnimationSheet | undefined> => {
+        const mine = this.admitted.get(actor.id);
+        if (!mine || this.disposed) return undefined;
+        let lease = mine.emotes.get(role);
+        if (!lease) {
+            lease = this.pool.take(getPMDSpriteInfo(mine.actor.species).spriteId, [role], mine.actor.variant);
+            mine.emotes.set(role, lease);
+        }
+        try {
+            return (await lease.sheet).animations.get(role);
+        } catch {
+            if (mine.emotes.get(role) === lease) mine.emotes.delete(role);
+            lease.release();
+            return undefined;
         }
     };
 
@@ -342,7 +410,7 @@ export class LakesideAnglers {
         if (!hasSprite) return;
         const { form } = spriteVariantFor({ species: caught.species });
         const lease = this.pool.take(spriteId, FISHING_CATCH_ANIMATIONS, { shiny: caught.shiny, ...(form ? { form } : {}) });
-        const held: Held = { caught, lease, billboard: null, leapAtMs: null };
+        const held: Held = { caught, lease, billboard: null, head: 0, leapAtMs: null };
         stand.held = held;
         void this.load(lease).then(
             sheet => {
@@ -353,6 +421,7 @@ export class LakesideAnglers {
                 billboard.mesh.visible = false;
                 this.group.add(billboard.mesh);
                 held.billboard = billboard;
+                held.head = headOf(sheet);
             },
             () => {
                 if (stand.held === held) this.putAway(stand);
@@ -387,7 +456,9 @@ export class LakesideAnglers {
         stand.facing.x = showing ? view.camera.position.x - feet.x : TO_WATER.x;
         stand.facing.z = showing ? view.camera.position.z - feet.z : TO_WATER.z;
         const role = casting ? 'Throw' : 'Idle';
-        if (billboard.role !== role) billboard.play(role, nowMs);
+        const { emote } = stand;
+        if (emote && !casting) showLakeEmote(emote, billboard, nowMs, () => this.actors.playRole(stand.id, billboard, emote.role, nowMs, this.loadRole));
+        else if (billboard.role !== role) billboard.play(role, nowMs);
         billboard.setAnchor(this.anchor.set(feet.x, feet.y, feet.z));
         const shown = this.onScreen(feet, stand, billboard);
         billboard.mesh.visible = shown;
@@ -461,7 +532,13 @@ function newStand(angler: PierAngler): Stand {
         head: 0,
         hand: HAND_FALLBACK.clone(),
         facing: { ...TO_WATER },
+        emote: null,
     };
+}
+
+function giveBack({ lease, emotes }: Admitted): void {
+    lease?.release();
+    for (const emote of emotes.values()) emote.release();
 }
 
 /** An angler as the town draws them: their own coat, form and look. */
@@ -471,7 +548,7 @@ function actorOf(stand: Stand): Actor {
 }
 
 /** The top of the head over the feet, world units, read off the standing frame. */
-function headOf(sheet: PmdSpriteSheet): number {
+export function headOf(sheet: PmdSpriteSheet): number {
     const idle = sheet.animations.get('Idle');
     return idle ? Math.max(1, idle.frameSize.h - idle.feetTexels - P.headroomTexels) * F.worldPerTexel : 0;
 }

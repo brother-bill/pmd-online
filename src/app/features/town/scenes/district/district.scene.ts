@@ -3792,9 +3792,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             playSfx: key => void this.emoteSfx.play(key).catch(() => undefined),
             announce: text => void this.exitAnnouncer?.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
-            isActive: () => this.scene.isActive(),
+            isActive: () => this.scene.isActive() && !this.chatShownElsewhere(),
         });
         this.watchEmoteBells();
+    }
+
+    /**
+     * Does another view draw this map's speakers now, their bubbles and
+     * emotes with them? This one then performs and announces nothing, so
+     * nothing is said twice.
+     */
+    protected chatShownElsewhere(): boolean {
+        return false;
     }
 
     /**

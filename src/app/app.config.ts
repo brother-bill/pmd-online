@@ -48,6 +48,7 @@ import { provideSceneLedgerStage } from './features/town/services/story-stage/sc
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideWaresShop } from './features/town/ui/dialog/wares-shop-dialog/provide-wares-shop';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
+import { providePierGuildMarks } from './features/town/services/guild-roll/pier-guild-marks';
 import { provideStadiumGuildMarks } from './features/town/services/guild-roll/stadium-guild-marks';
 import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
@@ -195,6 +196,8 @@ export const appConfig: ApplicationConfig = {
         provideSquareBoardScenes(),
         // The Guild by a dancer's name in the Stadium, which the town knows.
         provideStadiumGuildMarks(),
+        // And by an angler's name on the shared pier.
+        providePierGuildMarks(),
         // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
