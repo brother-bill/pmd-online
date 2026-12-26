@@ -22,8 +22,9 @@ job 10880 on 2026-12-20; its build is split into the tickets in §6._
   text on 2026-10-21 (doc 50 §10.4 B), a line meant for the party reaches
   every stranger standing in the same town room too. "Let me message my
   party specifically" is exactly that gap.
-- **Step 1 (built): a Team / Town toggle.** It shows only while the player
-  holds both rooms. Town is today's behavior (the world room and the party).
+- **Step 1 (built): a choice of Team or Town.** It shows only while the player
+  holds both rooms. (A toggle at first; since 2026-12-26 one button that
+  names the channel in use and opens a menu of them, §3.1.) Town is today's behavior (the world room and the party).
   Team sends the line on the P2P party room only. It adds no server, no new
   audience and no new moderation surface: it can only make a line reach
   fewer people. Every chat line now says its channel, as a word on screen
@@ -107,18 +108,29 @@ pmd-world.
 
 **Behavior (decided): the "Lobby" is named Town.** The game already calls
 the world "the town" in the chat's own notices ("everyone standing here"),
-and Lobby reads as a menu screen. The label is one i18n key
-(`story.chat.channel.town`) if the owner prefers another word.
+and Lobby reads as a menu screen.
+
+**Two sets of words** (owner, 2026-12-26: the bare words read as places, not
+as chats). The button and its menu use a channel's NAME, `CHAT_CHANNEL_NAME_KEYS`:
+**Team chat**, **Town chat**, **Friends**, **Guild chat**. A line in the log
+keeps its one-word TAG, `CHAT_CHANNEL_KEYS`: Team, Town, Friends, Guild. The
+tag stands before every speaker's name, where a second word would cost each
+line its room and say nothing new.
 
 ## §3 Step 1: Team / Town (built)
 
 ### §3.1 What the player sees
 
-- The chat log's head carries a small switch beside the fold arrow, **Team**
-  or **Town** (and Friends since #7270, §4.3), only while the player holds a
-  party and a world. With one room (solo, a party alone, the world alone)
-  and no Friends chat there is nothing to choose and no switch.
-- A press switches the channel. The text field's placeholder follows
+- The chat log's head carries ONE button beside the fold arrow, with the name
+  of the channel in use. It is there only while there are two channels or
+  more: a party and a world, or a world with Friends (§4.3) or the Guild
+  channel on. With one (solo, a party alone, the world alone) there is
+  nothing to choose and no button.
+- A press opens a short menu over it (under it on a phone held upright, whose
+  game is above the panel): a row per channel there is right now, its name
+  over the one line that says who hears it, the one in use checked and under
+  the cursor.
+- A pick switches the channel and shuts the menu. The text field's placeholder follows
   ("Message your party…" on Team, "Say something to everyone here…" on Town),
   and so does the empty log's line.
 - **Every line says its channel.** A word before the speaker's name, Team or
@@ -168,9 +180,16 @@ and Lobby reads as a menu screen. The label is one i18n key
   goes to both rooms.
 - **Quick Chat follows the channel** like Team Talk. "Stairs here" said to
   the party should not reach strangers either.
-- **The toggle sits in the log's head, not in the footer.** The footer has
+- **The button sits in the log's head, not in the footer.** The footer has
   no width left: its field keeps a 120 px floor that Quick Chat already folds
   to an icon to protect (polish pass 2026-11-22).
+- **One button, not a row of toggles** (owner, 2026-12-26). Four toggles took
+  the head's whole width, pushed the log's name off a phone held upright, and
+  said who hears a line only in a tooltip, which touch does not have. The
+  menu has room to say it in words, on every device.
+- **The menu lists, it does not explain what is missing.** A channel that is
+  off or out of reach is not a grayed row: Settings → Chat is where Friends
+  and the Guild channel are turned on.
 
 ### §3.3 Moderation
 
@@ -182,38 +201,52 @@ has nothing to compare a report against. Mute applies to both channels.
 
 ### §3.4 Accessibility (WCAG 2.2 AA)
 
-- The switch is ngx-ui's `lib-button-toggle-group` in its game look (a
-  radio group of native buttons; one `libGameBtn` until #7270): Tab and the
-  arrows, Home and End move in it, Enter and Space press, and the game focus
-  ring draws on each option. It is a tab stop while the panel rests as well,
-  like every other control there (owner 2026-12-09). A pad reaches it through the Quick Chat menu (RB), whose last row
-  opens the channels, since the composer's d-pad is the on-screen keyboard's.
-- Each option's accessible name starts with its visible word (2.5.3 Label in
-  Name), then says who hears the next line: "Team: only your party hears
-  what you say."
-- A switch is announced through the widget's polite live region (4.1.3),
-  because the name changes under focus.
+- The button is ngx-ui's `libGameBtn` (`aria-haspopup="listbox"`,
+  `aria-expanded`, `aria-controls`), and the menu its `lib-game-menu` in a
+  `createLibOverlay` pane (`ChatChannelMenuComponent`): the arrows, W and S,
+  Home, End and typing a name move in it, Enter, Space, A, a click or a tap
+  picks, Escape, B, the button again or a press anywhere else leaves it.
+  Tab leaves it for the control after the button. The button is a tab stop
+  while the panel rests as well, like every other control there (owner
+  2026-12-09).
+- A pad reaches the same menu through the Quick Chat menu (RB), whose last
+  row, "Channel: Town chat", opens it, since the composer's d-pad is the
+  on-screen keyboard's. On a floor, HUD focus mode (R3) steps to the button
+  too.
+- The button's name is its visible text (2.5.3 Label in Name) and its
+  tooltip, which is also its description, is who hears the next line. In the
+  menu each row's name is its two lines, and the one in use is
+  `aria-selected` and wears a check, never color alone (1.4.1).
+- A pick is announced through the widget's polite live region (4.1.3): "Only
+  your party hears what you say."
+- While the menu is up it holds the game's keys, at rest too
+  (`ChatService.wheelOpen`, as Quick Chat's menu does), and the key that shuts
+  it reaches nothing behind it.
 - Each line's tag is text, in the row and in its spoken name ("Team chat,
   Team Rascal: on my way"), and the live announcement of a peer's line opens
   with it too. Color repeats the word and never carries it alone (1.4.1).
   The tag colors are `--pmd-ok` and `--pmd-info`, the two accents the log
   already draws text in (an ally's name and a peer's).
-- Its hit area keeps the 24 CSS px floor (2.5.8).
-- A press keeps focus where it was (as the fold arrow does), so a half-typed
-  line survives a switch.
+- The button's hit area keeps the 24 CSS px floor (2.5.8), and 44 on a touch
+  screen, as each row's does.
+- Focus goes back to where it was when the menu opened: the field, with its
+  half-typed line, for a mouse or a finger, the button for the keyboard, and
+  the on-screen keyboard for a pad.
 
 ### §3.5 Where it lives
 
 - `features/multiplayer/lib/chat/chat-protocol.ts`: `ChatPayload.c`,
-  `ChatChannel`, `CHAT_CHANNEL_KEYS`, and `parseChatPayload` keeping the
-  mark.
+  `ChatChannel`, `CHAT_CHANNEL_KEYS` (a line's tag),
+  `CHAT_CHANNEL_NAME_KEYS` (the button and the menu), and `parseChatPayload`
+  keeping the mark.
 - `features/multiplayer/services/party-session.service.ts`: `sendChat` keeps
   `c: 'p'` off the world.
 - `features/multiplayer/services/chat.service.ts`: `channel`,
   `channelChoice`, `setChannel`, `channelOf`, the outgoing mark and the
   receive rules.
-- `features/multiplayer/ui/chat/chat-widget.component.ts`: the toggle, the
-  line tag, the placeholder, the empty line and the spoken names.
+- `features/multiplayer/ui/chat/chat-channel-menu.component.ts`: the menu.
+- `features/multiplayer/ui/chat/chat-widget.component.ts`: the button, where
+  focus goes, the line tag, the placeholder, the empty line and the spoken names.
 - i18n: `story.chat.channel.*` and `story.chat.emptyTeamChannel`, in all
   three packs.
 
@@ -381,6 +414,9 @@ connected to Zosma. Guests have no account and so no friends.
 
 ### §4.3 The widget with three channels
 
+- _Since 2026-12-26 the choice is one button and a menu (§3.1), not this
+  toggle group. The friend picker below is unchanged. On a phone, the button
+  leaves the log's name its place in the head._
 - The two-state button becomes a three-way choice, Team / Town / Friends,
   plus a friend picker for Friends. ngx-ui already has the primitive:
   `lib-button-toggle-group` with `lib-button-toggle`, a `role="radiogroup"`
@@ -525,8 +561,11 @@ contract #7263, then one ticket per row below.
   each line's channel by where it went, including a peer on an older build
   and a party copy settled by the world's; a party-only line through the
   world is not heard; a party change takes the Team lines; the reset.
-- `chat-widget.component.spec.ts`: no toggle with one room; the toggle's
-  tab stop, name, announcement, placeholder and empty line; a Team line sent
+- `chat-widget.component.spec.ts`: no button with one room; the button's
+  tab stop and name, the menu's rows, announcement, placeholder and empty
+  line; "the channel menu": focus and the half-typed line, Escape, B, the
+  button and a press elsewhere, the walker held, a channel going away under
+  it; a Team line sent
   from the field carries the mark; a line's tag in the row and its name.
 - The Friends channel (#7270): `friend-messages.service.spec.ts` (when it is
   available, what was cleared, Team Talk off), `chat.service.spec.ts` ("the
@@ -567,7 +606,7 @@ contract #7263, then one ticket per row below.
 
 - none (proposed as a fleet ticket by job 10667) the known limit of step 1
   (§3.2): a player who holds a world but stands in none of its rooms (a
-  dungeon, home) still sees the Team / Town toggle, and a Town line there
+  dungeon, home) still sees the Team and Town choice, and a Town line there
   reaches only the party while it is tagged Town. Expose the session's
   `inTownRoom()` as a signal and read it in place of `inWorld()` for the
   choice and the tag.

@@ -584,6 +584,9 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </span>
                             </label>
                             <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                            <!-- What is kept of it, and what a tap on a line does: it was
+                                 in the chat's own help until that went (doc 23 §4). -->
+                            <p class="chat-hint chat-session-notice">{{ t('story.chat.sessionNotice') }}</p>
                         }
 
                         <!-- Friends chat (doc 84 §4.2, §4.4): the opt-in, off by default,
