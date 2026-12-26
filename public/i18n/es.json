@@ -8133,6 +8133,7 @@
             },
             "wheel": {
                 "label": "Rueda de gestos",
+                "open": "Gestos",
                 "empty": "Ranura vacía {{n}}",
                 "hintKeys": "Flechas para elegir · Intro para enviar · E para ordenar · Esc para cancelar",
                 "hintPad": "Cruceta / palanca para elegir · Ⓐ para enviar · Ⓧ para ordenar · Ⓑ para cancelar",
