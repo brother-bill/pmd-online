@@ -203,6 +203,22 @@ export interface RunStartPayload {
      * takes it away again.
      */
     miniBossDown?: true;
+    /**
+     * What every member works the run's shortcuts out from (doc 105 §7).
+     * Absent means a starter on an older build, and then the run has no
+     * shortcuts, whatever this member's own rank is.
+     */
+    shortcuts?: RunShortcuts;
+}
+
+/** The run's shortcuts as its starter tells the party (doc 105 §4, §7). */
+export interface RunShortcuts {
+    /** Rank tier (`RANK_TIERS`) of the player who set out: theirs counts, for everybody. */
+    rankTier: number;
+    /** Floors the run's shortcuts have skipped so far; 0 before the first. */
+    skipped: number;
+    /** The floor the last shortcut came out on; 0 before the first. */
+    landing: number;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
@@ -560,6 +576,13 @@ export interface CombatSheet {
      */
     hitsTaken?: number;
     /**
+     * Which of `moves` the body has cast on this floor before this strike
+     * (`EntityStats.movesUsed`): Last Resort works once every other one is
+     * here. Sent only when there is one. A sheet without it is a body that
+     * has used none, which is also what every build from before it sends.
+     */
+    movesUsed?: string[];
+    /**
      * One of the body's stats rose this turn on its owner's game (an item, a
      * trap, a hit it took there): the floor host notes it on the mirror, so
      * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
@@ -697,6 +720,21 @@ export interface PartyExit {
      * the word that took the party INTO the room take somebody out of it.
      */
     from: number;
+    /**
+     * The floor a shortcut comes out on (doc 105 §7). Absent is the ordinary
+     * way down, one floor. A build from before it drops the field and would
+     * go down one floor while the others jump, so it is sent only while
+     * `PartySessionService.supportsShortcuts` says the whole party reads it.
+     */
+    landing?: number;
+}
+
+/**
+ * Can the party leave `floor` this way? A shortcut goes down, and only from
+ * the exit's own stairs: with a detour's code it would name two ways out.
+ */
+export function landsBelow({ secret, landing }: PartyExit, floor: number): boolean {
+    return landing === undefined || (secret === 0 && landing > floor);
 }
 
 /**
@@ -778,19 +816,17 @@ export type FloorIntent =
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
     /**
-     * My ATTACK struck a teammate — confusion flailing into them, or a
-     * room-wide `target: 'all'` move (Surf). Same owner-authority rule as
-     * itemHitPeer: I resolved the numbers against my cosmetic mirror of
-     * them, only their client can make the HP loss real.
+     * My move landed on another player where nobody else resolves it: a
+     * spar's hits (doc 25). Same owner-authority rule as itemHitPeer: I
+     * resolved it against my cosmetic mirror of them, only their client can
+     * make it real. On a co-op floor the floor host's `strikeResolved`
+     * carries the hit instead. An older host's parse drops the effects it
+     * does not know (`PeerHit`), and orders the rest.
      */
-    | {
+    | ({
           kind: 'attackHitPeer';
           targetPeerId: string;
-          damage: number;
           moveName?: string;
-          status?: string[];
-          crit?: boolean;
-          eff?: number;
           /** Move VFX geometry, so observers replay the real particles. */
           vfx?: PeerVfxHit[];
           /**
@@ -800,7 +836,7 @@ export type FloorIntent =
            * resolve identically everywhere; co-op friendly fire ignores it.
            */
           speed?: number;
-      }
+      } & PeerHit)
     /**
      * Sparring: I went down. Owner-authoritative like every other HP fact —
      * but the host cross-checks it against its presence view (hp <= 0)
@@ -1019,11 +1055,19 @@ export type FloorIntent =
      * as the regular attack (no `moveName`), which is how the host resolves
      * it, but for EXP it is a move (owner 2026-12-07), so the host must not
      * call it `regular`. An older peer leaves it off.
+     *
+     * `paidMoves`: `moveName` heads a linked chain, and these are the moves of
+     * it the attacker had PP for and paid, in cast order. The host casts
+     * exactly those. The sheet cannot say it: its `pp` is what was left after
+     * paying, so 0 is a dry move or a last point just spent. At most
+     * `BALANCE.maxLinkedMoves`, each on the sheet's `moves`. An older peer
+     * leaves it off, and the host casts every link; an older host ignores it.
      */
     | {
           kind: 'strike';
           moveName?: string;
           struggle?: true;
+          paidMoves?: string[];
           direction: string;
           spd?: number;
           sheet: CombatSheet;
@@ -1170,20 +1214,16 @@ export type FloorEventBody =
     | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
     /** A teammate's attack hit another teammate — the TARGET's client
      *  applies the reported numbers (owner authority, see attackHitPeer). */
-    | {
+    | ({
           kind: 'peerAttackApplied';
           targetPeerId: string;
           byPeerId: string;
-          damage: number;
           moveName?: string;
-          status?: string[];
-          crit?: boolean;
-          eff?: number;
           /** Same VFX payload `peerActed` carries — in a spar the peer hit
            *  IS the attack everyone watches, so it needs the real particles
            *  rather than the bare damage number. */
           vfx?: PeerVfxHit[];
-      }
+      } & PeerHit)
     /**
      * Sparring (doc 25 §5): a seat went down. Host-ordered, and only after
      * the host confirmed hp <= 0 in its own presence view of that peer.
@@ -1759,6 +1799,50 @@ export interface ReplicatedHit {
      * An older client ignores it and keeps its own types.
      */
     typeShift?: ExclusiveType;
+    /**
+     * The target's stocks after a teammate's Stockpile that Lunar Veil shares
+     * (doc 88 §8 EX-6h), as `PeerSelfEffect.stockpile` has the attacker's.
+     * Only on a hit on a player. An older client ignores it: the Defense and
+     * Sp. Def rises still land there, the stock does not.
+     */
+    stockpile?: number;
+    /**
+     * The target bears a Grudge for the floor, from a teammate's Grudge that
+     * Lunar Veil shares, as `PeerSelfEffect.grudge`. Only on a hit on a
+     * player. An older client ignores it.
+     */
+    grudge?: boolean;
+}
+
+/**
+ * What one move did to another player's Pokémon, for its owner to apply:
+ * the effects of a `ReplicatedHit`, on the two messages that carry one hit
+ * by itself (`attackHitPeer`, `peerAttackApplied`). Every optional field is
+ * one an older client's parse drops.
+ */
+export type PeerHit = Pick<
+    ReplicatedHit,
+    'damage' | 'status' | 'crit' | 'eff' | 'boosts' | 'cured' | 'heal' | 'formeAfter' | 'warp' | 'typeShift' |
+    'stockpile' | 'grudge'
+>;
+
+/** `hit`'s effects alone, each absent field left out. */
+export function peerHitOf(hit: PeerHit): PeerHit {
+    const { damage, status, crit, eff, boosts, cured, heal, formeAfter, warp, typeShift, stockpile, grudge } = hit;
+    return {
+        damage,
+        ...(status !== undefined ? { status } : {}),
+        ...(crit !== undefined ? { crit } : {}),
+        ...(eff !== undefined ? { eff } : {}),
+        ...(boosts !== undefined ? { boosts } : {}),
+        ...(cured !== undefined ? { cured } : {}),
+        ...(heal !== undefined ? { heal } : {}),
+        ...(formeAfter !== undefined ? { formeAfter } : {}),
+        ...(warp !== undefined ? { warp } : {}),
+        ...(typeShift !== undefined ? { typeShift } : {}),
+        ...(stockpile !== undefined ? { stockpile } : {}),
+        ...(grudge !== undefined ? { grudge } : {}),
+    };
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

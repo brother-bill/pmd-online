@@ -268,10 +268,11 @@ For the other fifteen, EoS is right:
 
 - #7916: before #3625 merges, the owner's answer on Strength, Knock Off and
   Wrap, and the changes above for each one that does not stay as EoS has it.
-- #7915: before #3623 merges, the owner's answer on Last Resort, Rollout, Ice
-  Ball, Pursuit and Vital Throw, and the changes above for each.
+- #7915 done: #3623 has the owner's answers. Last Resort follows the main
+  series, Rollout and Ice Ball strike at 20 power (not the 15 above), and
+  Pursuit and Vital Throw stay as EoS has them.
 - #7910: the patch note naming every move that no longer deals damage, once
   the list is settled.
-- #7910: #3623 and #3625 conflict with each other in five files, the
-  Colosseum's opponents among them, so whichever merges second rebuilds them
-  and checks its levels again.
+- #7910 done: #3623 and #3625 conflicted in five files, the Colosseum's
+  opponents among them. The two are joined, and the opponents were rebuilt
+  with both and their levels checked again (doc 64 §9.13).

@@ -9,6 +9,7 @@ import type {
     FloorEventBody,
     FloorIntent,
     GridPos,
+    PeerHit,
     PeerItemFlight,
     PeerSelfEffect,
     PeerVfxHit,
@@ -17,7 +18,9 @@ import type {
     SharedFloorWeather,
     StrikeRefusal,
 } from './protocol';
+import { landsBelow, peerHitOf } from './protocol';
 import type { FloorSimState } from './floor-state';
+import type { HostStrikeDrop } from './host-strike-drop';
 import { isFloorsOwnDrop, mayCrossFloors } from './party-goods';
 import type { ScenePhase } from './scene-sync';
 import { fitStrikeMs, fitStrikeOutcome } from './parse';
@@ -55,14 +58,10 @@ import {
 } from './dojo-match';
 
 /** A player-vs-player hit waiting for the round's speed-ordered flush. */
-interface BufferedPeerHit {
+interface BufferedPeerHit extends PeerHit {
     from: string;
     targetPeerId: string;
-    damage: number;
     moveName?: string;
-    status?: string[];
-    crit?: boolean;
-    eff?: number;
     vfx?: PeerVfxHit[];
     speed?: number;
 }
@@ -118,14 +117,11 @@ export interface HostStrikeOutcome {
      * whose KOs drop through its engine and report themselves.
      */
     drops?: readonly HostStrikeDrop[];
-}
-
-/** One item a resolved strike left on the floor (`HostStrikeOutcome.drops`). */
-export interface HostStrikeDrop {
-    /** The tile it landed on, on the host's board. */
-    at: GridPos;
-    itemKey: string;
-    count: number;
+    /**
+     * Foods the attacker's Bug Bite or Pluck took off a wild, which its own
+     * game feeds it (`peerItemApplied`, the thrown berry's event). Host-local.
+     */
+    fed?: readonly string[];
 }
 
 /**
@@ -297,7 +293,7 @@ export class FloorHost {
                 ...about, deciding, ...(restock ? { restock } : {}), ...(said !== undefined ? { note: said } : {}),
             }));
         }
-        if (leave !== undefined && state.partyLeave?.from !== leave.from) {
+        if (leave !== undefined && state.partyLeave?.from !== leave.from && landsBelow(leave, state.floor)) {
             events.push(this.emit({ ...about, leave: { ...leave, go: false } }));
         }
         return events;
@@ -436,11 +432,8 @@ export class FloorHost {
                 kind: 'peerAttackApplied',
                 targetPeerId: hit.targetPeerId,
                 byPeerId: hit.from,
-                damage: hit.damage,
+                ...peerHitOf(hit),
                 moveName: hit.moveName,
-                status: hit.status,
-                crit: hit.crit,
-                eff: hit.eff,
                 vfx: hit.vfx,
             }),
         );
@@ -1141,11 +1134,8 @@ export class FloorHost {
                     this.pendingPeerHits.push({
                         from,
                         targetPeerId: intent.targetPeerId,
-                        damage: intent.damage,
+                        ...peerHitOf(intent),
                         moveName: intent.moveName,
-                        status: intent.status,
-                        crit: intent.crit,
-                        eff: intent.eff,
                         vfx: intent.vfx,
                         speed: intent.speed,
                     });
@@ -1156,11 +1146,8 @@ export class FloorHost {
                         kind: 'peerAttackApplied',
                         targetPeerId: intent.targetPeerId,
                         byPeerId: from,
-                        damage: intent.damage,
+                        ...peerHitOf(intent),
                         moveName: intent.moveName,
-                        status: intent.status,
-                        crit: intent.crit,
-                        eff: intent.eff,
                         vfx: intent.vfx,
                     }),
                 ];
@@ -1370,7 +1357,7 @@ export class FloorHost {
             ...(outcome.foeHurtBy?.length ? { foeHurtBy: [...outcome.foeHurtBy] } : {}),
         });
         const aftermath = after.map(body => this.emit(body));
-        const drops = this.strikeDrops(state, outcome);
+        const drops = this.strikeDrops(state, from, outcome);
         return this.spendAndMaybeAdvance(state, [
             resolved,
             ...aftermath,
@@ -1387,10 +1374,15 @@ export class FloorHost {
      * the host skips its own copy (`FloorSyncService`, "everyone EXCEPT the
      * dropper"). Naming the killer would hide the pile from the player who
      * earned it. A new instance each, and a count held to `itemStackCap`,
-     * which `parse.ts` refuses above.
+     * which `parse.ts` refuses above. What the strike stole goes to its
+     * attacker the same way, as a drop it catches (`HostStrikeDrop.catcher`),
+     * and what it ate is applied by its attacker's own game (`fed`).
      */
-    private strikeDrops(state: FloorSimState, outcome: HostStrikeOutcome): FloorEvent[] {
-        return (outcome.drops ?? []).map(drop =>
+    private strikeDrops(state: FloorSimState, from: string, outcome: HostStrikeOutcome): FloorEvent[] {
+        const fed = (outcome.fed ?? []).map(itemKey =>
+            this.emit({ kind: 'peerItemApplied', targetPeerId: from, byPeerId: from, itemKey }),
+        );
+        const drops = (outcome.drops ?? []).map(drop =>
             this.emit({
                 kind: 'itemDropped',
                 byPeerId: state.hostId,
@@ -1398,9 +1390,11 @@ export class FloorHost {
                 itemKey: drop.itemKey,
                 count: Math.min(Math.max(1, Math.floor(drop.count)), BALANCE.itemStackCap),
                 instanceId: this.mintInstanceId(),
-                spawned: true,
+                ...(drop.catcher !== undefined && state.peers[drop.catcher] ? { catcherPeerId: drop.catcher } : {}),
+                ...(drop.goods ? {} : { spawned: true as const }),
             }),
         );
+        return [...drops, ...fed];
     }
 
     /**

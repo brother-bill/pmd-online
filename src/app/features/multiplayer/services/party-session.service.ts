@@ -625,6 +625,18 @@ export interface PeerPresence {
      */
     hsv?: number;
     /**
+     * 1 = this build can take a shortcut with its party (doc 105 §7): it
+     * asks the everybody-or-no question and lands on `PartyExit.landing`. A
+     * CAPABILITY, sent whatever we are doing. One member without it and
+     * nothing is offered (`supportsShortcuts`). 0 = it reads the messages,
+     * but its dungeon scene does not act on them yet: the change that makes
+     * the scene land there raises it to 1, and no earlier one may, because a
+     * page left open on such a build would go down one floor while the
+     * others jump. A number of its own because older builds test
+     * `partyVoteVersion` for exactly 1. Party-only.
+     */
+    scv?: number;
+    /**
      * The Pit's move picker at the gate (doc 97 §5.4): 0 nothing, 1 "I have
      * the picker open", 2 "I set out for the Pit and am waiting for the ones
      * who do". Sent whatever we are doing, so its PRESENCE is also the
@@ -781,6 +793,8 @@ interface PresencePayload {
     ssv: number;
     /** 1 = this build speaks a Hiding floor's `hiding` phase (see PeerPresence.hsv). */
     hsv: number;
+    /** 1 = this build can take a shortcut with its party, 0 = not yet (see PeerPresence.scv). */
+    scv: number;
     /** The Pit gate's picker: 0 none, 1 open, 2 waiting to set out (see PeerPresence.md). */
     md: number;
     /** The number of the picker's latest note, and the note (see PeerPresence.mn). */
@@ -1196,6 +1210,7 @@ export class PartySessionService {
         dsv: 1,
         ssv: 1,
         hsv: 1,
+        scv: 0,
         md: 0,
         mn: 0,
         ml: 0,
@@ -4099,10 +4114,24 @@ export class PartySessionService {
 
     /** Every admitted live peer must advertise the actual party-choice protocol. */
     supportsPartyVotes(): boolean {
+        return this.everyLivePeer(peer => peer?.partyVoteVersion === 1);
+    }
+
+    /**
+     * Can the whole party take a shortcut (doc 105 §7)? Every admitted live
+     * peer must say so (`PeerPresence.scv`): one that does not would go down
+     * one floor while the others jump. A later version still counts.
+     */
+    supportsShortcuts(): boolean {
+        return this.everyLivePeer(peer => (peer?.scv ?? 0) >= 1);
+    }
+
+    /** Does it hold for every admitted live peer, one whose presence has not come yet included? True alone. */
+    private everyLivePeer(holds: (peer: PeerPresence | undefined) => boolean): boolean {
         if (!this.isActive()) return true;
         try {
             return Object.keys(this.room?.getPeers() ?? {}).filter(id => !this.refusedPeers.has(id))
-                .every(id => this._peers().get(id)?.partyVoteVersion === 1);
+                .every(id => holds(this._peers().get(id)));
         } catch { return false; }
     }
 

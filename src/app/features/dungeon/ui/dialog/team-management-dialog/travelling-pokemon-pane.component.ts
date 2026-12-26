@@ -566,10 +566,10 @@ interface Candidate {
 
             /* Two lines reserved, for the same reason as the storage info
                pane: text that swaps as the cursor moves must not resize the
-               list above it. */
+               list above it. In em: the text has a floor on a phone. */
             .info {
                 flex: 0 0 auto;
-                height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
+                height: calc(2 * 1.35em);
                 overflow: hidden;
                 margin-top: var(--ui-space-2);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));

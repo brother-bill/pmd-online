@@ -798,6 +798,7 @@ lib-game-popover {
 .pmd-hud-btn,
 .lib-game-drag-handle,
 app-hud-dock,
+app-hud-dock-lane,
 app-chat-widget {
     --lib-game-btn-bg: #142a5c;
     --lib-game-btn-bg-hover: #23418a;
@@ -817,10 +818,18 @@ app-chat-widget {
 // drew a 4px corner on a 60px button at 1440p while its neighbors, each
 // restating this box in em, drew a rounded one. Tokens, so a docked control
 // with a box of its own (the chat's icon, the 2D/3D switch) still sets it.
-app-hud-dock {
+app-hud-dock,
+app-hud-dock-lane {
     --lib-game-btn-radius: 0.25em;
     --lib-game-btn-padding: 0.3em 0.7em;
     --lib-game-btn-border-width: max(1px, 0.03em);
+}
+
+// The dock's lane inside a full view (hud-dock-lane.component.ts): what docks
+// there is screen space, sized in em off one magnified font, so the view's own
+// zoom comes off it, or it would be magnified twice.
+app-hud-dock-lane {
+    zoom: var(--ui-dialog-zoom-inv, 0.3333);
 }
 
 // A scrolling column never squeezes what is in it. A button's own min-height

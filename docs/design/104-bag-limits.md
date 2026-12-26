@@ -326,6 +326,16 @@ today's rule, and "one stack in" counts what the run already holds: with 4
 Reviver Seeds in the parked run and 9 in the town bag, 6 go in and 3 go to
 storage.
 
+What the team holds is not the bag. A Pit body is a copy, but its held item is
+the roster member's own, so a held item given, taken or swapped in town is
+what that member holds when the run resumes. After a reload the run goes back
+to the bag it was last saved with, and the held items go back with it, before
+town can change them (`save/parked-hands.ts`). Every dungeon does the same.
+
+A member released while its Pit run is paused plays the run out as a copy. What
+that copy is given to hold is no roster member's, so it goes to storage when
+the run ends, whichever way it ends, as the item of a released member does.
+
 ## §7 What goes in, what comes home, and a bag with more stacks than slots
 
 **Setting out.** At most one stack of each item goes into a dungeon, and the

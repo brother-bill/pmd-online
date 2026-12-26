@@ -20,7 +20,7 @@ function fixture(pending = true) {
         scene: { key: Scenes.Plot, isActive: () => false }, sys: { settings: { status: 4 } },
         clearDistrictAmbience: vi.fn(), resetVisitState: reset, stationPoints: new Map(), stationNpcs: new Map(),
         stationSitters: new Map(), swappableKeepers: new Set(), clearInteractables: vi.fn(),
-        save: { getStoryFlag: async () => true, finishBagReturns: async () => false }, transitionToKey: vi.fn(),
+        save: { getStoryFlag: async () => true, finishBagReturns: async () => false, settleParkedHands: async () => undefined }, transitionToKey: vi.fn(),
         trans: { instant: (key: string) => key }, dialogService: { open: vi.fn(() => ({ closed: new Subject<void>(), close: vi.fn() })) },
     });
     return { scene, db, auth, recover, reset, events, visit, create: () => scene.onCreate() as Promise<void> };

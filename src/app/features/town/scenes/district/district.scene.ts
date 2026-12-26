@@ -190,8 +190,8 @@ import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant
 import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
-import { townGhostLabel, visibleTownPeers } from './town-peers';
-import type { GhostLabelView } from './town-peers';
+import { townGhostLabel, visibleTownPeers } from '../../../multiplayer/lib/town-peers';
+import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
@@ -884,6 +884,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             await this.finishBagReturnsAtEntry();
+            await this.settleParkedHandsAtEntry();
             if (!currentVisit()) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
@@ -1242,6 +1243,20 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             await this.save.finishBagReturns();
         } catch (error) {
             this.crashReports.reportRejection('district/finish-bag-return')(error);
+        }
+    }
+
+    /**
+     * A run left by a reload has its members' held slots put back as it was
+     * parked, before this map lets anyone give, take or release, or ends
+     * or resumes the run (`parked-hands.ts`). After the bag returns: a run
+     * that is over keeps the hands it ended with.
+     */
+    private async settleParkedHandsAtEntry(): Promise<void> {
+        try {
+            await this.save.settleParkedHands();
+        } catch (error) {
+            this.crashReports.reportRejection('district/settle-parked-hands')(error);
         }
     }
 

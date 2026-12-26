@@ -304,4 +304,5 @@ export const MUSIC_CATALOG_ROWS: readonly MusicCatalogRow[] = [
     ['custom/stadium-rave', 'festival', 0],
     ['original/night-town', 'night town rest', 0],
     ['original/sacred-shrine', 'sacred legendary', 0],
+    ['custom/realm-of-sovereign-grimoire', 'night town rest', 0],
 ];

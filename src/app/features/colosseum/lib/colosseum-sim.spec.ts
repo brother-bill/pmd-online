@@ -205,6 +205,34 @@ describe('ColosseumSim', () => {
     });
 });
 
+describe('the Explorers conditions in the pit (doc 83 §3.15, §3.18)', () => {
+    it('a fighter whose one attack is False Swipe still finishes a foe on 1 HP', () => {
+        const m = matchup([f('Farfetch’d', 30, ['False Swipe', 'Sand Attack'])], [f('Rattata', 8, ['Tail Whip'])]);
+        for (let seed = 1; seed <= 5; seed++) {
+            const sim = new ColosseumSim(m, { seed });
+            const result = sim.run();
+            expect(result, `seed ${seed}`).toMatchObject({ winner: 'red', reason: 'ko' });
+        }
+    });
+
+    it('the log tells the damage to the foe an attacker was thrown into, which no hit names', () => {
+        const m = matchup([f('Machoke', 40, ['Vital Throw'])], [f('Rattata', 20, ['Tackle']), f('Rattata', 20, ['Tackle'])]);
+        let thrown = 0;
+        for (let seed = 1; seed <= 6; seed++) {
+            const events = log(m, seed);
+            events.forEach((event, i) => {
+                if (event.k !== 'tick' || event.dmg !== BALANCE.flingDamage) return;
+                thrown++;
+                // Straight after the strike it answered, and on the other foe.
+                const strike = events[i - 1]!;
+                expect(strike.k).toBe('strike');
+                if (strike.k === 'strike') expect(strike.id).not.toBe(event.id);
+            });
+        }
+        expect(thrown).toBeGreaterThan(0);
+    });
+});
+
 describe('neutralSides: the two colours fight as equals', () => {
     function pair(): { red: DungeonEntity; blue: DungeonEntity; context: TurnEngineContext } {
         const sim = new ColosseumSim(matchup([MACHOP], [{ ...MACHOP, moves: [...MACHOP.moves] }]), { seed: 1 });

@@ -246,8 +246,9 @@ export interface HowLearned {
     /** A TM this game still sells teaches it the move. */
     readonly tm: boolean;
     /**
-     * On its line's egg-move list. Only a base form hatches; the rest of the
-     * line gets the move from Electivire's egg page.
+     * On its line's egg-move list. Only a base form hatches, and only with
+     * some of the list (`hatchEggMovesFor`); Electivire's egg page teaches
+     * all of it to the whole line.
      */
     readonly egg: boolean;
     /**
@@ -278,7 +279,7 @@ export interface MoveLearner extends HowLearned {
  * Each answer is the game's own: the level-up list the engine teaches from
  * (`levelUpLearnset`), the TM moves Electivire's page offers (`tmTutorMoves`:
  * a disc this game sells AND `canLearnMove`, which alone says yes to moves no
- * TM here teaches) and the egg moves a hatch draws from (`eggMovesFor`). A
+ * TM here teaches) and the egg moves his egg page offers (`eggMovesFor`). A
  * withheld move is in none of them, because the game never teaches one.
  */
 export async function speciesMoves(speciesName: string): Promise<SpeciesMove[]> {

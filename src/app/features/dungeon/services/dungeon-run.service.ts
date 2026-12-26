@@ -42,6 +42,7 @@ import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { NO_FLOOR_BOOSTS, hasFloorBoosts, type FloorBoosts } from '../../../shared/lib/items/exclusive-floor-boosts';
+import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
 import {
     SEEDED_REFUSAL_KEYS,
@@ -1748,6 +1749,11 @@ export class DungeonRunService implements RunInPlay {
         return this._resume?.pitParty ?? null;
     }
 
+    /** Does the armed resume say what the roster's members hold (`save/parked-hands.ts`)? */
+    resumesLiveHands(): boolean {
+        return this._resume !== null && hasLiveHands(this._resume);
+    }
+
     /**
      * Which `BALANCE.floorPropertyOverrides` row this run's floors carry
      * over the dungeon-level curve: the Pit's and a raid's mode id (their
@@ -1813,18 +1819,18 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * The share of EoS's EXP award a kill on this run pays
-     * (`dungeonExpLadderScale`, `BALANCE.openingExpPace`). It belongs to the
-     * dungeon it names, rescues and jobs there included, as the opening ease
-     * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
-     * a raid, a seeded run and a story descent the main quest's
-     * `BALANCE.eosExpLadderScale`.
+     * The share of EoS's EXP award a kill on this run pays, or undefined for
+     * the main games' formula (`BALANCE.expFormula`). An opening dungeon has
+     * a share (`dungeonExpLadderScale`), rescues and jobs there included, as
+     * the opening ease does; the Pit has its own (`BALANCE.pitExp.scale`) and
+     * so has the tutorial (`BALANCE.eosExpLadderScale`). A raid, a seeded run
+     * and a story descent pay the formula whichever dungeon they borrow.
      */
-    expLadderScale(): number {
+    expLadderScale(): number | undefined {
         if (this.isPit()) return BALANCE.pitExp.scale;
-        if (this.isTutorial() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
+        if (this.isTutorial()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
-        if (!def || this._descent()) return BALANCE.eosExpLadderScale;
+        if (!def || this.isRaid() || this.isSeeded() || this._descent()) return undefined;
         return dungeonExpLadderScale(def);
     }
 

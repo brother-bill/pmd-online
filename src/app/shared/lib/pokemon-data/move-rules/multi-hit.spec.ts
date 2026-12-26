@@ -164,6 +164,8 @@ describe('move rules: multi-hit', () => {
         expect(fewestHitCount({ min: 2, max: 2 })).toBe(2);
         expect(fewestHitCount({ min: 2, max: 5 })).toBe(2);
         expect(fewestHitCount({ min: 3, max: 3, rising: true })).toBe(6);
+        // Rollout's five, ×1 to ×1.4.
+        expect(fewestHitCount(resolveHits(moveRuleInput('Rollout')).value)).toBeCloseTo(5.99, 1);
     });
 
     it('holds a move with more than one strike', () => {

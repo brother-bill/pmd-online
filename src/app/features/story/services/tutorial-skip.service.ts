@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { DatabaseService, TutorialSkipSettlementSchema, tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, type TutorialSkipSettlement } from '../../../core/services/database/database.service';
+import { DatabaseService, TutorialSkipSettlementSchema, sameTutorialSkip, tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, type TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { StoryStateService } from './story-state.service';
 import { HomeDeedsService } from '../../home/services/home-deeds.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -14,6 +15,7 @@ export class TutorialSkipService {
     private readonly db = inject(DatabaseService);
     private readonly auth = inject(PmdAuthService);
     private readonly save = inject(SaveService);
+    private readonly rosterIdentity = inject(RosterIdentityService);
     private readonly story = inject(StoryStateService);
     private readonly deeds = inject(HomeDeedsService);
     private readonly crashReports = inject(CrashReportService);
@@ -28,6 +30,8 @@ export class TutorialSkipService {
         if (value.goods.some(row => row.destination !== undefined)) throw new Error('Recovery chooses item destinations');
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const active = () => this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
+        // The register may name a member anew between the capture and the record.
+        const idOf = (id: string) => this.rosterIdentity.currentId(id);
         let admitted: boolean | null;
         try {
             admitted = await this.db.withSaveMutation(generation, () => active() && callerActive(), async owned => {
@@ -35,14 +39,14 @@ export class TutorialSkipService {
                 if (!owned() || profile.storyFlags['tutorial-child-found'] || profile.storyFlags['tutorial-reward-paid']) return false;
                 if (profile.storyFlags[tutorialSkipCompletedFlag(value.id)] ||
                     (value.runInstanceId && profile.storyFlags[tutorialSkipInstanceFlag(value.runInstanceId)])) return false;
-                return this.db.beginTutorialSkipSettlement(value, owned);
+                return this.db.beginTutorialSkipSettlement(value, owned, idOf);
             });
         } catch {
             // A rejected insert acknowledgement is not proof that nothing
             // committed. Confirm the actual local manifest before releasing
             // the scene. A failed read remains uncertain and propagates.
             const pending = await this.db.getTutorialSkipSettlement();
-            admitted = !!pending && JSON.stringify({ ...pending, goods: pending.goods.map(({ destination: _destination, ...row }) => row) }) === JSON.stringify(value);
+            admitted = !!pending && sameTutorialSkip(pending, value, idOf);
         }
         if (admitted) onAdmitted();
         if (!admitted || !active() || this.db.saveGeneration !== generation) return false;

@@ -1140,13 +1140,21 @@ describe('Act 3 whole, offline, with the next-dusk wait (doc 70 §3 to §10.1, �
         }
     });
 
-    it('shows the Long Walk on the Dungeon Gate while the dusk holds it, and not before or after', async () => {
+    it('tells the Dungeon Gate when the Long Walk opens, then that it has, and nothing before or after', async () => {
         const { director, clock } = offlineAct3(nyNov(3, 12), ['act3.square-skips', 'act3.briefing', 'act3.halfturn', 'act3.dialga', 'act3.palkia']);
-        expect(await director.clockHeldNudge()).toBeNull();
+        expect(await director.clockNudge()).toBeNull();
         await director.played((await director.moment(HUB)).due!);
-        expect(await director.clockHeldNudge()).toBe('story.campaign.nudge.long-walk');
+        const longWalk = {
+            heldKey: 'story.campaign.nudge.long-walk',
+            openKey: 'story.campaign.nudge.long-walk-open',
+            inSquare: true,
+        };
+        expect(await director.clockNudge()).toEqual({ ...longWalk, opensAt: nyNov(3, 19) });
+        // The dusk has come: open until it is played, then nothing.
         clock.now = nyNov(3, 19, 5);
-        expect(await director.clockHeldNudge()).toBeNull();
+        expect(await director.clockNudge()).toEqual({ ...longWalk, opensAt: null });
+        await director.played((await director.moment(HUB)).due!);
+        expect(await director.clockNudge()).toBeNull();
     });
 
     it('a personal key scene witnessed in a party does not finish the act', async () => {
@@ -1291,11 +1299,18 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         // The walk waits for the next game day, and the Gate says so.
         await notDue('act4.walk');
         expect((await director.moment(HUB)).due).toBeNull();
-        expect(await director.clockHeldNudge()).toBe('story.act4.nudge.walk');
+        expect(await director.clockNudge()).toEqual({
+            heldKey: 'story.act4.nudge.walk',
+            openKey: 'story.act4.nudge.walk-open',
+            inSquare: true,
+            // 02:00 in New York on the 4th, EST.
+            opensAt: new Date('2026-11-04T07:00:00Z'),
+        });
         clock.today = '2026-11-04';
         clock.now = new Date(Date.UTC(2026, 10, 4, 15));
-        expect(await director.clockHeldNudge()).toBeNull();
+        expect((await director.clockNudge())?.opensAt).toBeNull();
         await play(HUB, 'act4.walk');
+        expect(await director.clockNudge()).toBeNull();
 
         // ─── Movement 5: the Chasm's floors, then Pecharunt and its two personal beats ───
         expect(await director.bossBeatAt('silent-chasm')).toBe('act4.pecharunt');

@@ -182,19 +182,11 @@ describe('dungeon registry', () => {
         });
     });
 
-    describe("the opening's EXP pace (BALANCE.openingExpPace, owner 2026-12-09)", () => {
-        it("pays EoS's full pace through dungeon 5 and the main quest's 0.4 from dungeon 10", () => {
-            for (const index of [1, 2, 3, 4, 5]) expect(dungeonExpLadderScale(getDungeonByIndex(index)!)).toBe(1);
-            for (const def of DUNGEON_REGISTRY.filter(d => d.index >= 10)) {
-                expect(dungeonExpLadderScale(def), def.id).toBe(BALANCE.eosExpLadderScale);
+    describe('what a kill pays by dungeon (BALANCE.openingExpPace, owner 2026-12-09; BALANCE.expFormula, owner 2026-12-26)', () => {
+        it("pays EoS's full award through dungeon 7 and the main games' formula in every dungeon after", () => {
+            for (const def of DUNGEON_REGISTRY) {
+                expect(dungeonExpLadderScale(def), def.id).toBe(def.index <= 7 ? 1 : undefined);
             }
-        });
-
-        it('slides linearly between, never rising', () => {
-            const between = [6, 7, 8, 9].map(index => dungeonExpLadderScale(getDungeonByIndex(index)!));
-            between.forEach((scale, i) => expect(scale).toBeCloseTo(1 - (0.6 * (i + 1)) / 5, 10));
-            const all = DUNGEON_REGISTRY.map(def => dungeonExpLadderScale(def));
-            for (let i = 1; i < all.length; i++) expect(all[i]).toBeLessThanOrEqual(all[i - 1]);
         });
     });
 

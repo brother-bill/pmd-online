@@ -32,7 +32,7 @@ function idOf(name: string): string {
     return move?.id ?? name;
 }
 
-const REACTIVE_STATES = new Set(['counter', 'mirrorCoat', 'metalBurst', 'shellTrap']);
+const REACTIVE_STATES = new Set(['counter', 'mirrorCoat', 'metalBurst', 'shellTrap', 'vitalThrow', 'enraged']);
 
 describe('move rules: id lists match the turn system tables', () => {
     it("protection holds every protecting state's move, the Decoy and Shed Tail", () => {
@@ -47,10 +47,10 @@ describe('move rules: id lists match the turn system tables', () => {
         const reactive = Object.entries(DEFENSIVE_STATUS_MOVES)
             .filter(([, state]) => REACTIVE_STATES.has(state))
             .map(([name, state]) => [idOf(name), state] as const);
-        // The reactive rows ARE the counter rule's: Counter, Payback, Mirror Coat, Metal Burst, Shell Trap.
+        // The reactive rows ARE the counter rule's: Counter, Payback, Pursuit,
+        // Mirror Coat, Metal Burst, Shell Trap, Vital Throw, and Rage's state.
         const fromRule = Object.entries(COUNTER_EFFECTS)
-            .filter(([, effect]) => effect.kind === 'reactive')
-            .map(([id, effect]) => [id, effect.kind === 'reactive' ? effect.state : null] as const);
+            .flatMap(([id, effect]) => ('state' in effect ? [[id, effect.state] as const] : []));
         expect(Object.fromEntries(reactive)).toEqual(Object.fromEntries(fromRule));
 
         const dispatched = [BEAT_UP_MOVE, FLING_MOVE, ...Object.keys(MOVE_CALLERS)].map(idOf);

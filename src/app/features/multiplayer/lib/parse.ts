@@ -94,6 +94,7 @@ import type {
     PartyInvitePayload,
     PartyInviteReplyPayload,
     PartyWhereabouts,
+    PeerHit,
     PeerSelfEffect,
     PeerDisplacement,
     PeerItemFlight,
@@ -107,6 +108,7 @@ import type {
     PartyLeave,
     ReplicatedHit,
     ResolvedStrike,
+    RunShortcuts,
     RunStartPayload,
     SharedFloorWeather,
 } from './protocol';
@@ -121,6 +123,8 @@ import {
     PARTY_INVITE_REPLIES,
     PEER_CUES,
     PEER_ITEM_ACTIONS,
+    landsBelow,
+    peerHitOf,
     STRIKE_REFUSALS,
 } from './protocol';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
@@ -729,6 +733,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     const stockpile = optional(raw['stockpile'], stockpileCount);
     const lastMoveFailed = optional(raw['lastMoveFailed'], flag);
     const hitsTaken = optional(raw['hitsTaken'], hitsTakenCount);
+    const movesUsed = optional(raw['movesUsed'], v => list(v, MAX_MOVES, entry => id(entry)));
     const statsRose = optional(raw['statsRose'], flag);
     const pp = optional(raw['pp'], v =>
         list(v, MAX_MOVES, entry => {
@@ -740,7 +745,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     );
     const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
-    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(statsRose) || bad(pp)) return null;
+    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(movesUsed) || bad(statsRose) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -779,6 +784,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
     if (hitsTaken) sheet.hitsTaken = hitsTaken;
+    if (movesUsed && movesUsed.length > 0) sheet.movesUsed = movesUsed;
     if (statsRose === true) sheet.statsRose = true;
     if (pp !== undefined) sheet.pp = pp;
     if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
@@ -849,7 +855,10 @@ function partyExit(value: unknown): PartyExit | null {
     if (!isRecord(value)) return null;
     const secret = detourCode(value['secret']);
     const from = detourCode(value['from']);
-    return secret === null || from === null ? null : { secret, from };
+    // Whether it lies below is the caller's check: it knows the floor.
+    const landing = optional(value['landing'], v => int(v, 1, MAX_FLOOR));
+    if (secret === null || from === null || bad(landing)) return null;
+    return landing === undefined ? { secret, from } : { secret, from, landing };
 }
 
 export function parseFloorIntent(raw: unknown): FloorIntent | null {
@@ -961,24 +970,17 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
         }
         case 'attackHitPeer': {
             const targetPeerId = id(raw['targetPeerId']);
-            const damage = amount(raw['damage']);
+            const hit = peerHit(raw);
             const moveName = optional(raw['moveName'], v => id(v));
-            const status = optional(raw['status'], statuses);
-            const crit = optional(raw['crit'], flag);
-            const eff = optional(raw['eff'], num);
             const hitVfx = optional(raw['vfx'], vfx);
             const speed = optional(raw['speed'], num);
-            if (!targetPeerId || damage === null) return null;
-            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
-            if (bad(speed)) return null;
+            if (!targetPeerId || !hit) return null;
+            if (bad(moveName) || bad(hitVfx) || bad(speed)) return null;
             return {
                 kind: 'attackHitPeer',
                 targetPeerId,
-                damage,
+                ...hit,
                 moveName: moveName ?? undefined,
-                status: status ?? undefined,
-                crit: crit ?? undefined,
-                eff: eff ?? undefined,
                 vfx: hitVfx ?? undefined,
                 speed: speed ?? undefined,
             };
@@ -1007,6 +1009,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const note = optional(raw['note'], moveWaitNote);
             if (bad(note) || bad(restock)) return null;
             if (waiting === null || bad(floor) || bad(transitionId) || bad(deciding) || bad(leave)) return null;
+            // A landing with no floor to hold it against is refused too.
+            if (leave && !landsBelow(leave, floor ?? Infinity)) return null;
             return {
                 kind: 'stairsWait',
                 waiting,
@@ -1129,10 +1133,20 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             }
             // Struggle is sent as the regular attack, so never beside a move.
             if (bad(struggle) || (struggle && moveName !== undefined)) return null;
+            // The links paid for: only beside the move that heads them, and
+            // only moves the sheet holds.
+            const paidMoves = optional(raw['paidMoves'], v =>
+                list(v, BALANCE.maxLinkedMoves, entry => {
+                    const move = id(entry);
+                    return move && sheet.moves?.includes(move) ? move : null;
+                }),
+            );
+            if (bad(paidMoves) || (paidMoves && !moveName)) return null;
             return {
                 kind: 'strike',
                 moveName: moveName ?? undefined,
                 ...(struggle ? { struggle } : {}),
+                ...(paidMoves ? { paidMoves } : {}),
                 direction,
                 spd: spd ?? undefined,
                 sheet,
@@ -1239,6 +1253,10 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // The type its bag item turned it into (doc 88 §8 EX-6g), by the same
         // rule: one of the 18, and only for a player.
         const typeShift = typeof targetPeerId === 'string' ? pokemonType(entry['typeShift']) : undefined;
+        // Its stocks and its Grudge (EX-6h), only a player's and by the same
+        // rule: anything else drops the field, never the hit.
+        const stockpile = typeof targetPeerId === 'string' ? optional(entry['stockpile'], stockpileCount) : undefined;
+        const grudge = entry['grudge'] === true && typeof targetPeerId === 'string';
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1247,9 +1265,11 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter' | 'warp' | 'typeShift' | 'stockpile' | 'grudge'> = {};
         if (warp) outcome.warp = true;
         if (typeShift) outcome.typeShift = typeShift;
+        if (typeof stockpile === 'number') outcome.stockpile = stockpile;
+        if (grudge) outcome.grudge = true;
         if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
@@ -1273,6 +1293,15 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
             ...outcome,
         };
     });
+}
+
+/**
+ * The one hit a message carries by itself (`PeerHit`): the same row an
+ * event's hit is, by the same rules, so a malformed field refuses it.
+ */
+function peerHit(raw: Record<string, unknown>): PeerHit | null {
+    const [hit] = replicatedHits([raw]) ?? [];
+    return hit ? peerHitOf(hit) : null;
 }
 
 /**
@@ -1509,23 +1538,17 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
         case 'peerAttackApplied': {
             const targetPeerId = id(raw['targetPeerId']);
             const byPeerId = id(raw['byPeerId']);
-            const damage = amount(raw['damage']);
+            const hit = peerHit(raw);
             const moveName = optional(raw['moveName'], v => id(v));
-            const status = optional(raw['status'], statuses);
-            const crit = optional(raw['crit'], flag);
-            const eff = optional(raw['eff'], num);
             const hitVfx = optional(raw['vfx'], vfx);
-            if (!targetPeerId || !byPeerId || damage === null) return null;
-            if (bad(moveName) || bad(status) || bad(crit) || bad(eff) || bad(hitVfx)) return null;
+            if (!targetPeerId || !byPeerId || !hit) return null;
+            if (bad(moveName) || bad(hitVfx)) return null;
             return {
                 kind: 'peerAttackApplied',
                 targetPeerId,
                 byPeerId,
-                damage,
+                ...hit,
                 moveName: moveName ?? undefined,
-                status: status ?? undefined,
-                crit: crit ?? undefined,
-                eff: eff ?? undefined,
                 vfx: hitVfx ?? undefined,
             };
         }
@@ -1926,6 +1949,7 @@ export function parseFloorEvent(raw: unknown): FloorEvent | null {
     const floor = int(raw['floor'], 0, Number.MAX_SAFE_INTEGER);
     const body = parseFloorEventBody(raw['body']);
     if (seq === null || floor === null || !body) return null;
+    if (body.kind === 'peerAtStairs' && body.leave && !landsBelow(body.leave, floor)) return null;
     return { seq, floor, body };
 }
 
@@ -2340,6 +2364,7 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     const weather = optional(raw['weather'], sharedFloorWeather);
 
     if (floor === null || seq === null || hostId === null || !peers || round === null) return null;
+    if (leaving && !landsBelow(leaving, floor)) return null;
     if (!items || !defeatedEnemies || !reinforcements) return null;
     if (bad(downed) || bad(freeMoves) || bad(enemies) || bad(escorts) || bad(carriedEscorts) || bad(teams) || bad(match)) return null;
     if (bad(missionIds) || bad(completedMissions) || bad(missionItemClaims)) return null;
@@ -2494,6 +2519,21 @@ function floorTaken(raw: unknown): FloorTaken | null {
 }
 
 /**
+ * What the party works the run's shortcuts out from (`RunStartPayload.shortcuts`).
+ * Skipped floors and a landing come together, and the first floor is always
+ * walked, so a landing lies at least two past what was skipped.
+ */
+function runShortcuts(raw: unknown): RunShortcuts | null {
+    if (!isRecord(raw)) return null;
+    const rankTier = int(raw['rankTier'], 1, RANK_TIERS.length);
+    const skipped = int(raw['skipped'], 0, MAX_FLOOR);
+    const landing = int(raw['landing'], 0, MAX_FLOOR);
+    if (rankTier === null || skipped === null || landing === null) return null;
+    if (skipped === 0 ? landing !== 0 : landing < skipped + 2) return null;
+    return { rankTier, skipped, landing };
+}
+
+/**
  * A shared-seed run start. `missions` is the starter's word about their OWN
  * job board, and `spawnMissionObjectives` honours `find-item` by placing the
  * named item key on the floor. The owner-aware plan path additionally seeds
@@ -2507,7 +2547,8 @@ function floorTaken(raw: unknown): FloorTaken | null {
  * other contents than the party's would play a different floor. So is
  * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
- * staircase, and `floorTaken`, which decides what still lies on the first.
+ * staircase, `floorTaken`, which decides what still lies on the first, and
+ * `shortcuts` (doc 105 §7), which decides where the party is offered one.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2527,6 +2568,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
+    const shortcuts = optional(raw['shortcuts'], runShortcuts);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2538,7 +2580,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2550,6 +2592,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;
+    if (shortcuts !== undefined) payload.shortcuts = shortcuts;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
@@ -3131,6 +3174,9 @@ const PRESENCE_OPTIONAL: {
     ssv: v => int(v, 1, 1),
     // A Hiding floor's `hiding` scene phase (`PeerPresence.hsv`): one version so far.
     hsv: v => int(v, 1, 1),
+    // Shortcuts (`PeerPresence.scv`). A range, so that raising it later costs
+    // this build nothing.
+    scv: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
     mn: v => int(v, 0, 0xffff),
@@ -3415,7 +3461,7 @@ export function parsePartyVoteMessage(raw: unknown): PartyVoteMessage | null {
         entries.some(([key, count]) => !text(key) || int(count, 0, BALANCE.partyMaxPlayers) === null) ||
         !Object.prototype.hasOwnProperty.call(result['tally'], result['option'])) return null;
     const reason = result['reason'];
-    if (reason !== 'all-in' && reason !== 'left' && reason !== 'timeout') return null;
+    if (reason !== 'all-in' && reason !== 'left' && reason !== 'timeout' && reason !== 'refused') return null;
     const message: PartyVoteMessage = { kind: 'result', result: {
         voteId: result['voteId'], option: result['option'],
         tally: Object.fromEntries(entries) as Record<string, number>, reason,

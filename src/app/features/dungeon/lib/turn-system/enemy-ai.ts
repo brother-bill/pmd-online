@@ -9,6 +9,7 @@ import {
     fewestHitCount,
     getMoveMechanics,
     getPMDMove,
+    leavesOneHp,
     moveDamageRule,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
@@ -103,7 +104,8 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
-import { hasLiveType, lacksTypeCost, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
+import { castFails, chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
  * PMD-faithful enemy AI.
@@ -285,6 +287,13 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // next to it can spring it, by any physical move or the regular
         // attack, which every foe has (doc 83 §3.15).
         shellTrap: s => (s.nearest <= 1 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
+        // Vital Throw answers what Counter answers. Rage pays on any hurt, so
+        // it wants only a foe to be hurt by.
+        vitalThrow: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        enraged: s => (s.targets.length > 0 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -1009,7 +1018,8 @@ function sureDamage(
             attackerLevel: attacker.stats.level,
             defenderLevel: foe.stats.level,
             attackerStatStages: attacker.stats.statStages,
-            defenderStatStages: foe.stats.statStages,
+            defenderStatStages: chargingStages(foe),
+            ...conditionContext(moveDamageRule(getPMDMove(moveName).id), attacker, foe),
             attackerAbility: activeAbility(attacker),
             defenderAbility: activeAbility(foe),
             attackerAbilities: activeAbilities(attacker),
@@ -2756,9 +2766,11 @@ export class EnemyAI {
             // No friendly fire from the AI: a room-wide move that would also
             // wash over its own side is simply not an option this turn.
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
-            // Nor is an explosion that Damp or rain would stop, nor a Double
-            // Shock with no Electric left to spend.
-            if (explosionFizzles(entity, moveName, context) || lacksTypeCost(entity, moveName)) continue;
+            // Nor is an explosion that Damp or rain would stop, nor a move
+            // whose own condition is not met (`castFails`), nor one that
+            // would do nothing to this foe.
+            if (explosionFizzles(entity, moveName, context) || castFails(entity, moveName, context)) continue;
+            if (wastedOn(moveName, player)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -3018,8 +3030,10 @@ export class EnemyAI {
         // that reaches nobody is never cast: `eosReaches` asks the blast's
         // own square (doc 83 §3.16).
         if (explosionFizzles(entity, moveName, context)) return null;
-        // So is a Double Shock with no Electric left to spend (doc 98).
-        if (lacksTypeCost(entity, moveName)) return null;
+        // So is a move whose own condition is not met (`castFails`: Double
+        // Shock, Last Resort, Snore), and one that would do nothing to this
+        // target (a Dream Eater on one that is awake, as EoS's AI asks).
+        if (castFails(entity, moveName, context) || wastedOn(moveName, target)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -3119,8 +3133,10 @@ export class EnemyAI {
             }
             // An explosion that Damp or rain would stop does nothing at all.
             if (context && explosionFizzles(entity, moveName, context)) continue;
-            // Nor does a Double Shock with no Electric left to spend (doc 98).
-            if (lacksTypeCost(entity, moveName)) continue;
+            // Nor does a move whose own condition is not met (`castFails`), or
+            // one wasted on every target (`wastedOn`).
+            if (castFails(entity, moveName, context)) continue;
+            if (targets.length > 0 && targets.every(target => wastedOn(moveName, target))) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3677,6 +3693,8 @@ export class EnemyAI {
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.
             if (isSelfKoMove(moveName)) continue;
+            // Nor one that fails, or that cannot knock this foe out.
+            if (castFails(entity, moveName, context) || targetSparedBy(moveName, foe) || leavesOneHp(moveName)) continue;
             if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;
