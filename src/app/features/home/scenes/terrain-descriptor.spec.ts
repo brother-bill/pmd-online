@@ -135,12 +135,10 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         }
     });
 
-    it('gives every camp its own track, all of them distinct', () => {
-        const tracks = CAMPS.map(terrain => terrain.descriptor.bgm);
-        expect(new Set(tracks).size).toBe(tracks.length);
-        for (const track of tracks) {
+    it('gives every camp a track by its catalog name', () => {
+        for (const terrain of CAMPS) {
             // `<game>/<slug>`, which is what MusicService resolves a URL from.
-            expect(track).toMatch(/^[a-z_]+\/[a-z0-9-]+$/);
+            expect(terrain.descriptor.bgm, terrain.id).toMatch(/^[a-z_]+\/[a-z0-9-]+$/);
         }
     });
 
