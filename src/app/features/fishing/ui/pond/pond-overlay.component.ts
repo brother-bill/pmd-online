@@ -4,6 +4,7 @@ import {
     DestroyRef,
     ElementRef,
     Injector,
+    type Signal,
     afterNextRender,
     computed,
     effect,
@@ -28,6 +29,7 @@ import {
     FishingService,
     type FishingHeldItem,
 } from '../../services/fishing.service';
+import { PierService } from '../../services/pier.service';
 import { PondOverlayService } from '../../services/pond-overlay.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
@@ -39,6 +41,7 @@ import { PmdScrollShellComponent } from '../../../../shared/components/scrollbar
 import { FullViewComponent } from '../../../../shared/components/overlays/full-view/full-view.component';
 import { LAKESIDE_AVAILABLE } from '../../view-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../view-3d/lakeside-view.component';
+import { PierListComponent } from './pier-list.component';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -51,8 +54,15 @@ interface LogRow {
     shiny: boolean;
 }
 
-/** The two side panels over the lake; at most one is open. */
-export type PondPanel = 'log' | 'rods';
+/** Undefined for a panel that is not there (`BALANCE.sharedPier` off). */
+interface PanelParts {
+    readonly button: Signal<ElementRef<HTMLElement> | undefined>;
+    readonly frame: Signal<ElementRef<HTMLElement> | undefined>;
+    readonly close: Signal<ElementRef<HTMLElement> | undefined>;
+}
+
+/** The side panels over the lake; at most one is open. */
+export type PondPanel = 'log' | 'rods' | 'pier';
 
 /**
  * Whiscash Pond, full view (owner playtest 2026-09-27): the lake covers the
@@ -69,12 +79,16 @@ export type PondPanel = 'log' | 'rods';
  * - **Keyboard**: Escape shuts an open panel, else leaves.
  * - **Screen readers**: the surface is a modal `dialog` named "Whiscash
  *   Pond"; each panel is a `dialog` named by its heading, with its own Close.
- *   Log and Rods & Prizes are toggles: `aria-pressed` while their panel is
+ *   Their buttons are toggles: `aria-pressed` while their panel is
  *   open, which is also ngx-ui's selected look, so no outline of our own.
  *   The Landing holds its walker until `PondOverlayService.open()` resolves.
  * - **Look** (owner 2026-11-20): the bar is the 3D views' HUD panel
  *   (`.pmd-hud-panel`) and every button here wears `.pmd-hud-btn`'s resting
  *   tokens; the font is the full view's, the game's.
+ *
+ * "Fishing now" (doc 108 §7) is the third button and panel: the other
+ * players on the shared pier, counted on the button and listed by
+ * `PierListComponent`. Neither exists while `BALANCE.sharedPier` is off.
  *
  * The lake itself is still the one `@defer` door to the three.js chunk.
  */
@@ -89,6 +103,7 @@ export type PondPanel = 'log' | 'rods';
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
         LakesideViewComponent,
+        PierListComponent,
     ],
     template: `
         <app-full-view class="pond" labelledBy="pond-title" (dismiss)="onDismiss()">
@@ -121,6 +136,17 @@ export type PondPanel = 'log' | 'rods';
                         (click)="togglePanel('rods')">
                         {{ t('story.fishing.ui.button.rods') }}
                     </button>
+                    @if (sharedPier) {
+                        <button
+                            #pierButton
+                            type="button"
+                            libGameBtn variant="secondary" class="bar-button pmd-hud-btn"
+                            aria-controls="pond-panel-pier"
+                            [attr.aria-pressed]="panel() === 'pier'"
+                            (click)="togglePanel('pier')">
+                            {{ t('story.fishing.ui.pier.button', { n: pier.count() }) }}
+                        </button>
+                    }
                     <button type="button" libGameBtn variant="secondary" class="bar-button pmd-hud-btn leave" (click)="close()">
                         {{ t('story.fishing.ui.leave') }}
                     </button>
@@ -268,6 +294,35 @@ export type PondPanel = 'log' | 'rods';
                     </app-pmd-scroll-shell>
                     <p class="notice" role="status" pmdDialogFooter>{{ notice() }}</p>
                 </app-pmd-dialog-frame>
+
+                <!-- Fishing now. The frame is always there for aria-controls;
+                     the list only while it is open. -->
+                @if (sharedPier) {
+                    <app-pmd-dialog-frame
+                        #pierPanel
+                        id="pond-panel-pier"
+                        class="side-panel"
+                        data-screen-notice-avoid
+                        role="dialog"
+                        aria-labelledby="pond-panel-pier-title"
+                        scroll="child"
+                        [hidden]="panel() !== 'pier'">
+                        <div class="panel-head" pmdDialogHeader>
+                            <h3 id="pond-panel-pier-title" class="section first">{{ t('story.fishing.ui.pier.title') }}</h3>
+                            <button #pierClose type="button" libGameBtn variant="secondary" class="panel-close pmd-hud-btn" (click)="closePanel()">
+                                {{ t('story.fishing.ui.panelClose') }}
+                            </button>
+                        </div>
+                        <app-pmd-scroll-shell>
+                            <div id="pond-panel-pier-body" class="panel-body" appPmdDialogScroll aria-labelledby="pond-panel-pier-title">
+                                @if (panel() === 'pier') {
+                                    <app-pier-list (said)="notice.set($event)" (noRowLeft)="pierClose.focus()" />
+                                }
+                            </div>
+                        </app-pmd-scroll-shell>
+                        <p class="notice" role="status" pmdDialogFooter>{{ notice() }}</p>
+                    </app-pmd-dialog-frame>
+                }
             </div>
         </app-full-view>
     `,
@@ -480,6 +535,19 @@ export class PondOverlayComponent {
     private readonly rodsPanel = viewChild.required('rodsPanel', { read: ElementRef });
     private readonly logClose = viewChild.required<ElementRef<HTMLButtonElement>>('logClose');
     private readonly rodsClose = viewChild.required<ElementRef<HTMLButtonElement>>('rodsClose');
+    private readonly pierButton = viewChild<ElementRef<HTMLButtonElement>>('pierButton');
+    private readonly pierPanel = viewChild('pierPanel', { read: ElementRef });
+    private readonly pierClose = viewChild<ElementRef<HTMLButtonElement>>('pierClose');
+
+    /** Each panel: the bar button that toggles it, its frame, and its Close. */
+    private readonly panels: Readonly<Record<PondPanel, PanelParts>> = {
+        log: { button: this.logButton, frame: this.logPanel, close: this.logClose },
+        rods: { button: this.rodsButton, frame: this.rodsPanel, close: this.rodsClose },
+        pier: { button: this.pierButton, frame: this.pierPanel, close: this.pierClose },
+    };
+
+    protected readonly sharedPier = BALANCE.sharedPier;
+    protected readonly pier = inject(PierService);
 
     /** Asked once, when the pond opens (doc 44 §8.4). */
     protected readonly lakeAvailable = inject(LAKESIDE_AVAILABLE)();
@@ -582,19 +650,18 @@ export class PondOverlayComponent {
      * it rather than the pond. The line stays out — nothing here touches it.
      */
     private openPanel(panel: PondPanel): void {
+        const { frame, close } = this.panels[panel];
+        const element = frame()?.nativeElement;
+        if (!element) return;
         this.releasePanelClaim?.();
         this.panel.set(panel);
         this.notice.set('');
         void this.refresh();
-        const element = (panel === 'log' ? this.logPanel() : this.rodsPanel()).nativeElement as HTMLElement;
         this.releasePanelClaim = this.dialogs.claimInput({
             element,
             cancel: () => this.closePanel(),
         });
-        afterNextRender(
-            () => (panel === 'log' ? this.logClose() : this.rodsClose()).nativeElement.focus(),
-            { injector: this.injector },
-        );
+        afterNextRender(() => close()?.nativeElement.focus(), { injector: this.injector });
     }
 
     /** Close, Escape, the pad's B, or the button again — focus back on the button. */
@@ -604,7 +671,7 @@ export class PondOverlayComponent {
         this.panel.set(null);
         this.releasePanelClaim?.();
         this.releasePanelClaim = null;
-        (open === 'log' ? this.logButton() : this.rodsButton()).nativeElement.focus();
+        this.panels[open].button()?.nativeElement.focus();
     }
 
     /**

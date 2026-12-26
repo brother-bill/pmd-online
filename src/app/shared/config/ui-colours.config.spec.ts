@@ -185,6 +185,7 @@ describe('game button text contrast', () => {
     const TOOLS = source('app/features/home/ui/view-3d-hint/view-3d-camera-tools.component.ts');
     const TOGGLE = source('app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts');
     const POND = source('app/features/fishing/ui/pond/pond-overlay.component.ts');
+    const PIER_LIST = source('app/features/fishing/ui/pond/pier-list.component.ts');
     /** A solid `--lib-game-btn-<name>` a component sets on its buttons. */
     const fillOf = (file: string, name: string) => new RegExp(`--lib-game-btn-${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(file)?.[1];
     /** The body of a top-level rule in styles.scss. */
@@ -336,9 +337,10 @@ describe('game button text contrast', () => {
         expect(panel).toMatch(/border: 1px solid var\(--dhud-frame-soft/);
         expect(panel).toMatch(/font-family: var\(--font-family-base/);
         expect(POND).toContain('<div class="bar pmd-hud-panel" data-screen-notice-avoid>');
-        // Every pond button: the bar's three, both panels' Close, each prize.
-        const buttons = [...POND.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(6);
+        // Every pond button: the bar's four, the three panels' Close, each
+        // prize, and the two on a Fishing now row.
+        const buttons = [POND, PIER_LIST].flatMap(file => [...file.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag));
+        expect(buttons).toHaveLength(10);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn\b/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);
