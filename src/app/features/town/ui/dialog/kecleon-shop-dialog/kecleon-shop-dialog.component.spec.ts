@@ -31,6 +31,7 @@ import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -2311,6 +2312,27 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         const el = await openShelf('story.shop.tab.emotes');
         expect(asked).toHaveBeenCalledWith(expect.objectContaining({ species: 'Pikachu' }), expect.anything());
         expect(el.querySelector('.grid [data-emote-art="loading"]')).toBeNull();
+    });
+
+    it('has a Play button for the emote only where nothing moves by itself', async () => {
+        const reduced = signal(true);
+        TestBed.overrideProvider(UiSettingsService, { useValue: { reduceMotion: reduced } });
+        const el = await openShelf('story.shop.tab.emotes');
+        await select(el, 'portrait.happy');
+        const play = () => el.querySelector<HTMLButtonElement>('[data-testid="emote-play"]');
+        const stage = () => el.querySelector('app-emote-preview.stage')!.classList;
+        expect(play()!.getAttribute('aria-label')).toContain('story.shop.emote.play_aria');
+        expect(stage()).not.toContain('pops');
+        play()!.click();
+        fixture.detectChanges();
+        expect(stage()).toContain('pops');
+        expect(play()!.getAttribute('aria-label')).toContain('story.shop.emote.stop_aria');
+        // Another emote is still until it is asked for too.
+        await select(el, 'anim.bounce');
+        expect(stage()).not.toContain('pops');
+        reduced.set(false);
+        fixture.detectChanges();
+        expect(play()).toBeNull();
     });
 
     it('lists every face before any other emote (owner, 2026-12-21)', async () => {
