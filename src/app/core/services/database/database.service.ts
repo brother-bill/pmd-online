@@ -15,6 +15,7 @@ import type {
     QueuedRunReport,
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
+import type { WaitingRow } from '../../../shared/lib/registry/waiting-receipts';
 import { LoggerService } from '../logger/logger.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { BerryGuardTurns } from '../../../shared/lib/berry-guards/berry-guards';
@@ -53,6 +54,7 @@ import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import type { ParkedPitOrder } from '../../../shared/lib/pit-order/pit-order';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
@@ -174,6 +176,10 @@ export interface PmdRosterEntry {
      * on one turn. Absent = nothing linked. Never trusted raw: every reader
      * goes through `normalizeMoveLinks`, which trims it to the moveset it
      * actually has and cuts any chain past `BALANCE.maxLinkedMoves`.
+     *
+     * Travels with the cloud save, by the rule of `iqSkillsOff` below: links
+     * that arrive win, all false included, and an entry without any leaves
+     * this device's alone (`withRosterLocal`).
      */
     moveLinks?: boolean[];
     heldItem?: string | null;
@@ -281,13 +287,14 @@ export interface PmdRosterEntry {
      * The IQ skills the player switched off for it (schema v15, owner
      * 2026-12-10; Discord asked for Gap Prober and Item Catcher above all):
      * still learned and still listed, no effect in a dungeon (or at the
-     * Kecleon counter, for Haggler) until switched back on. Absent = every
-     * skill on, never an empty list (`SaveService.setIqSkillOn` deletes the
-     * key when the last one comes back on). Read through
+     * Kecleon counter, for Haggler) until switched back on. Absent or empty =
+     * every skill on: absent when none was ever switched, empty once the last
+     * one came back on (`SaveService.setIqSkillOn`). Read through
      * `normalizeIqSkillsOff`, never raw.
      *
-     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
-     * push strips it and a restore on another device has every skill on.
+     * Travels with the cloud save: `PmdRosterEntrySchema` declares it, and a
+     * list that arrives, empty or not, replaces this device's. An entry that
+     * arrives without one leaves it alone (`withRosterLocal`).
      */
     iqSkillsOff?: string[];
     /**
@@ -501,6 +508,20 @@ export interface PmdPitPartyMember {
      * Absent = none.
      */
     restockFloor?: number;
+    /**
+     * The order this run's dungeons come in (doc 106 §5.3, `pitRunOrderOf`):
+     * the game day it began on and its rule, on the leader's row. Absent =
+     * the main quest's order, which every run parked before them is on. The
+     * row's own `pitOrder` goes first; this is what older games read.
+     */
+    pitDay?: string;
+    pitRule?: number;
+}
+
+/** What a run's shortcuts skipped (doc 105): all the floors so far, and the floor the last one came out on. */
+export interface PmdRunShortcuts {
+    skipped: number;
+    landing: number;
 }
 
 /**
@@ -675,6 +696,12 @@ export interface PmdRunState {
      */
     coatSalt?: number;
     /**
+     * The key of the run's number (v25, doc 28 §3.1.4), when `coatSalt` is
+     * the number the server gave the run: a resume opens its own run under
+     * it. Absent = a row parked before v25, or a run that has none.
+     */
+    numberKey?: string;
+    /**
      * Coat draws on the parked floor whose shiny was knocked out (v20), so
      * the resume brings them back plain. Absent = none.
      */
@@ -687,6 +714,20 @@ export interface PmdRunState {
      * Absent = none has; a declined offer leaves it absent.
      */
     bossTakenFloor?: number;
+    /**
+     * What this run's shortcuts skipped (v26, doc 105 §8): all the floors so
+     * far, and the floor the last one came out on. A resume still walks at
+     * least half of the way, and its haul and café meal count floors walked.
+     * Absent = it took none.
+     */
+    shortcuts?: PmdRunShortcuts;
+    /**
+     * The order a Pit run's dungeons come in (v27, doc 106 §5.3): the game
+     * day it set out on and its rule, from its first save on, which comes
+     * before it has a team to say it on. The main quest's is named by its
+     * rule. Absent = a row parked before v27 (`parkedPitOrder`), or no Pit run.
+     */
+    pitOrder?: ParkedPitOrder;
     /**
      * Beaten shinies whose question to join has no answer yet (v24): a
      * resume asks again, and the answer takes the question off
@@ -787,6 +828,12 @@ export interface PmdTownRecords {
      * Optional because the town-records defaults fill it on read.
      */
     pendingAcquisitions?: QueuedAcquisition[];
+    /**
+     * Each yes to a Pokémon until the Pokémon is written and its receipt is
+     * had (doc 28 §3.1.16, schema v12). Written through `KeptRecruitsStore`;
+     * read with `waitingRowsOf`.
+     */
+    pendingReceipts?: WaitingRow[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
     /** Raid legendaries won while the roster was at cap — still claimable. */
@@ -986,6 +1033,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // ever received — identity.
             // v11 added optional `bossesTaken` (owner 2026-12-23, bosses a
             // resumed run may not give twice). Absent = none noted — identity.
+            // v12 added optional `pendingReceipts` (doc 28 §3.1.16, each yes
+            // to a Pokémon until it is settled). Absent = none waits — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -998,6 +1047,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
+                12: (d: unknown) => d,
             },
         },
         pmdBag: {
@@ -1087,6 +1137,13 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // before it, whose Poké is still in the wallet)
             // v24 added optional recruitAsks (a beaten shiny's question to
             // join, still unanswered: absent means none is open)
+            // v25 added optional numberKey (the run's number, doc 28 §3.1.4:
+            // absent means the run has none)
+            // v26 added optional shortcuts (floors a run's shortcuts skipped,
+            // doc 105: absent means it took none, which no older run did)
+            // v27 added optional pitOrder (the order a Pit run set out in, doc
+            // 106 §5.3: absent means parked before it, whose order its leader's
+            // row says, `parkedPitOrder`)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1112,6 +1169,9 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 22: (d: unknown) => d,
                 23: (d: unknown) => d,
                 24: (d: unknown) => d,
+                25: (d: unknown) => d,
+                26: (d: unknown) => d,
+                27: (d: unknown) => d,
             },
         },
     };

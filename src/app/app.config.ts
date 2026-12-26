@@ -48,6 +48,8 @@ import { provideSceneLedgerStage } from './features/town/services/story-stage/sc
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideWaresShop } from './features/town/ui/dialog/wares-shop-dialog/provide-wares-shop';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
+import { providePierGuildMarks } from './features/town/services/guild-roll/pier-guild-marks';
+import { provideStadiumGuildMarks } from './features/town/services/guild-roll/stadium-guild-marks';
 import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
@@ -62,6 +64,8 @@ import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/sc
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { provideFloorChat } from './features/multiplayer/services/floor-chat';
+import { provideGuildRoster } from './features/town/services/guild-roll/guild-roster.provider';
+import { provideGuildNightReport } from './features/town/services/guild-roll/guild-night-report.service';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideDungeonFishing } from './features/fishing/services/dungeon-fishing.service';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -82,6 +86,7 @@ import { deviceReportInterceptor } from './core/services/device-report/device-re
 import { provideRosterRows } from './core/services/sync/roster-rows/roster-rows.service';
 import { provideDeviceReport } from './core/services/device-report/device-report.providers';
 import { provideDeviceReportView } from './features/home/services/device-report-view.provider';
+import { provideHomeCompany } from './features/home/services/home-company.service';
 import { provideHomeVisitorRetry } from './features/home/services/home-visitor-retry.service';
 import { provideHome2dOnlyDevice } from './features/home/services/view-2d-only.service';
 import { provideNoSnippetOverlayContainer } from './core/services/dialog/no-snippet-overlay-container';
@@ -189,6 +194,10 @@ export const appConfig: ApplicationConfig = {
         provideSceneLedgerStage(),
         // The board notices staged on the square (doc 70 §10.1, #6490).
         provideSquareBoardScenes(),
+        // The Guild by a dancer's name in the Stadium, which the town knows.
+        provideStadiumGuildMarks(),
+        // And by an angler's name on the shared pier.
+        providePierGuildMarks(),
         // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
         providePlayerStoryShelf(),
         // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
@@ -220,6 +229,12 @@ export const appConfig: ApplicationConfig = {
         providePartyRoster(),
         // The dungeon Menu's Chat row opens the live chat (`FLOOR_CHAT`).
         provideFloorChat(),
+        // The Guild channel names guildmates from the Guild Roll's roster (`GUILD_ROSTER`).
+        provideGuildRoster(),
+        // What a dungeon, a café or a home says was done on guild night is told to the server (`GUILD_NIGHT_REPORT`).
+        provideGuildNightReport(),
+        // The minutes spent with somebody on one plot, which that report counts for a home visit.
+        provideHomeCompany(),
         // The dialog frame and the save notice read the loaded pack (`UI_TEXT`).
         provideUiText(),
         // The bag menus and quick items follow a language switch while open (`PAGE_LANGUAGE`).

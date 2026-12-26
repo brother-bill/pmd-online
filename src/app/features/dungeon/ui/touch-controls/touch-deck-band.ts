@@ -132,6 +132,45 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor), left: 0 };
 }
 
+/** Which of the landscape deck's controls step aside for what is drawn over them. */
+export interface CoveredControls {
+    /** L and R, which stand level and go together. */
+    readonly shoulders: boolean;
+    readonly stick: boolean;
+    readonly faces: boolean;
+    /** START and the ! beside it. */
+    readonly foot: boolean;
+}
+
+/** The dark halo drawn outside a landscape control's own box, px (touch-controls.component.ts). */
+const CONTROL_HALO = 2;
+
+/**
+ * The controls that `covers` (`TouchDeckYieldService.cover`) reach, halo
+ * included. The deck is painted over the HUD, so a control left there would
+ * sit on the panel's own buttons and take their taps. None upright, where the
+ * deck has a band of its own.
+ */
+export function coveredControls(deck: TouchDeckControls | null, covers: readonly DeckRect[]): CoveredControls {
+    const reached = (...rects: (DeckRect | null)[]): boolean =>
+        deck?.orientation === 'landscape' &&
+        present(rects).some(r =>
+            covers.some(
+                c =>
+                    c.left < r.right + CONTROL_HALO &&
+                    c.right > r.left - CONTROL_HALO &&
+                    c.top < r.bottom + CONTROL_HALO &&
+                    c.bottom > r.top - CONTROL_HALO,
+            ),
+        );
+    return {
+        shoulders: reached(deck?.shoulderL ?? null, deck?.shoulderR ?? null),
+        stick: reached(deck?.stick ?? null),
+        faces: reached(deck?.faces ?? null),
+        foot: reached(deck?.report ?? null, deck?.start ?? null),
+    };
+}
+
 /** The custom property `dockRoom` is published as, on `:root`. */
 export const DOCK_ROOM_VAR = '--pmd-touch-dock-room';
 

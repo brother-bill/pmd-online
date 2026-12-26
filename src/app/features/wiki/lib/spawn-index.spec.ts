@@ -4,6 +4,7 @@ import { FISHING_POOLS } from '../../fishing/config/fishing-pools.generated';
 import { wildlifeTiers } from '../../dungeon/lib/wildlife/wildlife-tiers';
 import { PMD_RECRUIT_DATA } from '../../dungeon/lib/progression/pmd-recruit-data.generated';
 import { recruitBase } from '../../dungeon/lib/progression/recruitment';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
 import { getPMDSpecies, getPMDSpriteInfo, pmdGenerations } from '../../../shared/lib/pokemon-data';
@@ -144,6 +145,31 @@ describe('buildSpawnIndex', () => {
         expect(index.speciesByName.get(fished.species)?.otherLines.some(line => line.startsWith('Caught at Whiscash Pond'))).toBe(true);
         expect(index.species.some(species => species.other.some(source => source.kind === 'pit'))).toBe(true);
         expect(index.speciesByName.get('Pikachu')?.other.some(source => source.kind === 'partner')).toBe(true);
+    });
+
+    it('says a trial’s floor in the main quest’s order, and only some days in the order of the day (doc 106 §7)', () => {
+        // A copy each time: `liveSpawnIndex` keeps one index per tables object
+        const pitLines = () => new Map(liveSpawnIndex({ ...DUNGEON_SPAWN_TABLES }).species.flatMap(({ name, other, otherLines, otherShort }) => {
+            const at = other.findIndex(source => source.kind === 'pit');
+            return at < 0 ? [] : [[name, [otherLines[at], otherShort[at]]] as const];
+        }));
+        const pitOrder: { enabled: boolean } = BALANCE.pitOrder;
+        const shipped = pitOrder.enabled;
+        try {
+            pitOrder.enabled = false;
+            const fixed = pitLines();
+            expect(fixed.get('Lugia')).toEqual(['A shiny prize of the Pit of 104 Trials: the trial on floor 50 and every lap after.', 'Pit of 104 Trials, floor 50']);
+            expect(fixed.size).toBe(52);
+
+            pitOrder.enabled = true;
+            const daily = pitLines();
+            const alone = DUNGEON_REGISTRY.filter(def => (def.boss.count ?? 1) <= 1).map(def => def.boss.species);
+            expect([...daily.keys()].sort()).toEqual([...new Set(alone)].sort());
+            expect(daily.size).toBe(102);
+            for (const lines of daily.values()) expect(lines).toEqual(['Guards a trial of the Pit on some days.', 'Pit of 104 Trials, some days']);
+        } finally {
+            pitOrder.enabled = shipped;
+        }
     });
 
     it('says each other way in again in a Pokédex row’s few words', () => {

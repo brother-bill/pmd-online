@@ -18,6 +18,10 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { resetGameplayRng } from '../../../shared/lib/util/rng';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { dtefAtlasFrames, fakeTileScene } from '../../../../testing/dungeon-tile-scene.fake';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The Pit's rest floor through the scene (doc 97 §1 and §2): the real

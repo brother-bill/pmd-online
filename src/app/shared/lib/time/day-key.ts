@@ -20,6 +20,22 @@ export function formatDayKey(date: Date): string {
 }
 
 /**
+ * "December 14", in `locale`: the date a day key names, with its year when
+ * that is not the year of `thisDayKey`. A key that is no date comes back as it is.
+ */
+export function dayKeyText(key: string, thisDayKey: string, locale: string): string {
+    const date = parseDayKey(key);
+    if (!date) return key;
+    const sameYear = date.getUTCFullYear() === parseDayKey(thisDayKey)?.getUTCFullYear();
+    return new Intl.DateTimeFormat(locale, {
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+        ...(sameYear ? {} : { year: 'numeric' }),
+    }).format(date);
+}
+
+/**
  * The weekday a day key names, 0 = Sunday … 6 = Saturday, or null when the
  * key is malformed. Counted from the epoch (1970-01-01 was a Thursday), so a
  * key is its calendar date's weekday whatever zone the device is in.

@@ -99,6 +99,7 @@ function fixture() {
         storySay: { close: vi.fn() },
         setGraypatch: vi.fn(),
         session: { updateLocalStatus: vi.fn() },
+        partyVote: {},
         db: Object.assign(database.service, { saveRunState: vi.fn() }),
         cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => undefined),
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },

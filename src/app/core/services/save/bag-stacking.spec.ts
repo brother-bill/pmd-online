@@ -54,7 +54,7 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
             // The rank-1 cap has room beyond the split at all — without this
             // a cap of 2 would pass the loop below vacuously (zero fillers)
             expect(cap).toBeGreaterThan(2);
-            // 120 berries = 99 + 21 = two of the sixteen rank-1 slots, so
+            // 120 berries = 99 + 21 = two of the rank-1 slots, so
             // there is room for cap-2 more distinct items and no more
             const fillers = cap - 2;
             for (let i = 0; i < fillers; i++) {
@@ -168,8 +168,8 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
             expect(stacks.map(s => s.count)).toEqual([CAP, CAP, CAP, 300 - CAP * 3]);
             expect(stacks.every(s => s.count <= CAP && !s.sticky)).toBe(true);
 
-            // …and the old hoard now costs what it should: four of sixteen
-            // slots, so it is felt rather than free
+            // …and the old hoard now costs what it should: four of the
+            // rank's slots, so it is felt rather than free
             const cap = await save.getBagCap();
             for (let i = 0; i < cap - 4; i++) {
                 expect(await save.addToBag(`filler_${i}`, 1, { enforceCap: true })).toBe(true);

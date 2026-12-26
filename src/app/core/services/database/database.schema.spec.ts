@@ -70,10 +70,40 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('coatsTaken');
     });
 
+    it('records the key of the run\'s number at v25, required of no row (doc 28 §3.1.4)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(25);
+        expect(pmdRunStateSchema.properties.numberKey).toEqual({ type: 'string', minLength: 36, maxLength: 36 });
+        expect(pmdRunStateSchema.required).not.toContain('numberKey');
+    });
+
     it('records the boss already taken on this run at v21, required of no row (owner 2026-12-23)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(21);
         expect(pmdRunStateSchema.properties.bossTakenFloor).toEqual({ type: 'integer', minimum: 1, maximum: 100000 });
         expect(pmdRunStateSchema.required).not.toContain('bossTakenFloor');
+    });
+
+    it('records the floors its shortcuts skipped at v26, required of no row (doc 105)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(26);
+        const { shortcuts } = pmdRunStateSchema.properties;
+        expect(shortcuts.properties).toEqual({
+            skipped: { type: 'integer', minimum: 1, maximum: 100000 },
+            landing: { type: 'integer', minimum: 3, maximum: 100000 },
+        });
+        expect(shortcuts.required).toEqual(['skipped', 'landing']);
+        expect(shortcuts.additionalProperties).toBe(false);
+        expect(pmdRunStateSchema.required).not.toContain('shortcuts');
+    });
+
+    it('records the order a Pit run set out in at v27, required of no row (doc 106 §5.3)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(27);
+        const { pitOrder } = pmdRunStateSchema.properties;
+        expect(pitOrder.properties).toEqual({
+            pitDay: { type: 'string', minLength: 10, maxLength: 10 },
+            pitRule: { type: 'integer', minimum: 0, maximum: 1000 },
+        });
+        expect(pitOrder.required).toEqual(['pitRule']);
+        expect(pitOrder.additionalProperties).toBe(false);
+        expect(pmdRunStateSchema.required).not.toContain('pitOrder');
     });
 
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {

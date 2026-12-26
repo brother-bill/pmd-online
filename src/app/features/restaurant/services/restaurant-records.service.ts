@@ -2,13 +2,14 @@ import { Injectable, computed, inject, signal, type Provider } from '@angular/co
 import { RUN_MEAL } from '../../../core/services/town-ledger/run-provisions';
 import { gameDayKey } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
+import { settledSaveOwner } from '../../../core/services/sync/save-owner';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { getTownFeature } from '../../../shared/config/town/town-features';
 import type { KitchenState } from '../lib/kitchen/kitchen-machine';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { cafeLevel, creditWage, earnInRun, eatMeal, endRun, takeMeal, keepRunCheckpoint, owePoke, owedPaid, payOldBanks, runPayFor, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, settleWeekly, setZosmaPreset, unlockEverything, weeklyBestOf, type RestaurantDaySettle, type RestaurantPayout, type RestaurantWeeklyResult } from '../lib/economy/restaurant-records';
+import { answerWeeklyBest, cafeLevel, creditWage, earnInRun, eatMeal, endRun, takeMeal, keepRunCheckpoint, owePoke, owedPaid, payOldBanks, runPayFor, healRestaurantRecord, renameCafe, restaurantRecordForDay, restaurantRecordOf, settleDay, settleWeekly, setZosmaPreset, unlockEverything, weeklyBestOf, type RestaurantDaySettle, type RestaurantPayout, type RestaurantWeeklyBest, type RestaurantWeeklyResult } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import {
     claimQuest,
@@ -48,8 +49,8 @@ function dayKeyOf(state: KitchenState, serviceKey: string): string {
 
 /**
  * The day `state` closed, settled on `was`: the record after it, what it paid
- * and the milestones it earned. Pure, so it is also what a day would pay on a
- * save that cannot be written.
+ * and the milestones it earned. It writes nothing, so it is also what a day
+ * would pay on a save that cannot be written.
  */
 function closeDayOn(
     was: PmdRestaurantRecord,
@@ -73,7 +74,7 @@ function closeDayOn(
     let weeklyResult: RestaurantWeeklyResult | undefined;
     let day: RestaurantDaySettle;
     if (week !== undefined) {
-        const settled = settleWeekly(record, { ...outcome, week, served: state.score.served }, dayKey);
+        const settled = settleWeekly(record, { ...outcome, week, served: state.score.served, account: settledSaveOwner() }, dayKey);
         weeklyResult = { kept: true, best: settled.best, newBest: settled.newWeeklyBest };
         day = settled;
     } else {
@@ -355,6 +356,16 @@ export class RestaurantRecordsService {
             newBest: false,
             weekly: { kept: false, best: weeklyBestOf(record, week), newBest: false },
         };
+    }
+
+    /** api-time answered for a Weekly Shift best (`answerWeeklyBest`): it is not sent again. */
+    async answerWeeklyBest(week: string, best: RestaurantWeeklyBest, account: number, board: 'sent' | 'closed'): Promise<void> {
+        const record = await this.save.mutateTownRecords(current => {
+            const was = restaurantRecordOf(current.restaurant);
+            const next = answerWeeklyBest(was, week, best, account, board);
+            return { patch: next === was ? {} : { restaurant: next }, result: next };
+        });
+        this._record.set(record);
     }
 
     /**

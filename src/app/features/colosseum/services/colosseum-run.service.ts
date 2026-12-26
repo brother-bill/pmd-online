@@ -5,6 +5,7 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { rosterPickerOrder } from '../../../shared/lib/team/roster-picker-order';
 import {
     bankFileName,
@@ -245,6 +246,11 @@ export function openBout(
     };
 }
 
+/** Did this step end a run that was still open, won, lost or cashed out? One Marowak calls off was not played to an end. */
+function endsRun(before: ArmyReceipt | null, { run }: ArmyReceipt): boolean {
+    return before !== null && !before.run.over && run.over && run.endReason !== 'calledOff';
+}
+
 /** The army's side: Red, always west (doc 64 v2 §0). */
 const ARMY: ColosseumSide = 'red';
 
@@ -254,6 +260,7 @@ export class ColosseumRunService {
     private readonly sync = inject(SyncService);
     private readonly clock = inject(ServerClock);
     private readonly renown = inject(ColosseumRenownService);
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
 
     private readonly _receipt = signal<ArmyReceipt | null>(null);
     private readonly _money = signal(0);
@@ -827,6 +834,7 @@ export class ColosseumRunService {
     ): Promise<boolean> {
         const dayKey = this.clock.gameDay();
         let refusal: ArmyRefusal | 'corrupt' | null = null;
+        let finished = false;
         try {
             const result = await this.save.mutateProfile(profile => {
                 const day = readColosseumDay(profile.settings, dayKey);
@@ -844,6 +852,8 @@ export class ColosseumRunService {
                         },
                     };
                 }
+                // Against the save, not the signal: another tab may have ended this run already.
+                finished = endsRun(readArmyReceipt(profile.settings), outcome.step.receipt);
                 return this.commit(profile, outcome.step, extra?.(profile, outcome.step));
             });
             // The friends ranking takes the result with the save (§16.7.7), so the save goes up soon.
@@ -851,6 +861,7 @@ export class ColosseumRunService {
             this.publish(result);
             this._refusal.set(refusal);
             if (result.wrote) this.sync.markDirty(dailyEnded ? { soon: true } : {});
+            if (result.wrote && finished) this.guildNight.did('colosseum');
             return result.wrote;
         } catch {
             this._refusal.set('corrupt');

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, Injector, aft
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
+import { GIFT_LIMITS, type GiftAnswers, type PlayerGift, type PlayerReportReason } from '@singularity/pmd-contracts';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GiftService, isMessageOnly, type GiftItemLanding } from '../../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift, type GiftRefusal } from '../../../../../core/services/grant/gift-rules';
@@ -15,6 +15,7 @@ import { PmdDialogScrollDirective } from '../../../../../shared/components/dialo
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { REPORT_REASON_KEYS } from '../../player-card/player-card.model';
 
 /**
  * - `arrival` — opened unasked on a hub entry, for the pending gifts that
@@ -58,6 +59,16 @@ interface ReplyDraft {
 const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
 
 /**
+ * A player report's reason, in the words the report form offered it. A
+ * `story` is reported from the story itself, never from that form, so it has
+ * no label there and takes one of the mailbox's own.
+ */
+const ANSWERED_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
+    ...REPORT_REASON_KEYS,
+    story: 'story.gift.answers.reasonStory',
+};
+
+/**
  * Player gifts (#2662; owner 2026-10-17): the offer and the Gifts list, one
  * dialog. Each gift is a card — who it is, what it knows, the note the
  * admin wrote — with Accept, and Decline while it is still pending.
@@ -82,6 +93,11 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  * arrived, not a gift, with no line under it. A gift that asked for a reply (`replyMode: 'freeText'`) grows a
  * reply box once accepted; the reply goes once, and then reads back on the
  * card, as does a reply written before.
+ *
+ * A gift that answers a report (`answers`, #7515) says which one above its
+ * message: a bug report by its number, with the player's own words quoted
+ * when it had any; a report of another player by its date and reason alone,
+ * never by who it was about. The rest of the card is the letter's.
  *
  * A message runs to 1,000 characters, so past `max-height` its text scrolls
  * inside the card, line breaks kept, and the card's buttons stay on screen
@@ -166,13 +182,32 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                         }
                     </p>
                     }
+                    @if (gift.answers; as answers) {
+                    <h3 class="about" [id]="'gift-about-' + gift.id">{{ aboutText(answers) }}</h3>
+                    @if (answers.type === 'player-report') {
+                    <p class="detail about-reason">{{ t(reasonKeys[answers.reason]) }}</p>
+                    } @else {
+                    @if (answers.quote; as quote) {
+                    <p class="quote-label" [id]="'gift-quote-' + gift.id">{{ t('story.gift.answers.youWrote') }}</p>
+                    <app-pmd-scroll-shell thin class="message-shell quote-shell">
+                        <div
+                            appPmdDialogScroll
+                            role="group"
+                            class="quote"
+                            [attr.aria-labelledby]="'gift-about-' + gift.id + ' gift-quote-' + gift.id">
+                            <blockquote>{{ quote }}</blockquote>
+                        </div>
+                    </app-pmd-scroll-shell>
+                    }
+                    }
+                    }
                     @if (gift.message; as message) {
                     <app-pmd-scroll-shell thin class="message-shell">
                         <p
                             appPmdDialogScroll
                             role="group"
                             [class]="isLetter(gift) ? 'letter-body' : 'message'"
-                            [attr.aria-labelledby]="'gift-name-' + gift.id">{{ isLetter(gift) ? message : t('story.gift.note', { message }) }}</p>
+                            [attr.aria-labelledby]="messageLabelledBy(gift)">{{ isLetter(gift) ? message : t('story.gift.note', { message }) }}</p>
                     </app-pmd-scroll-shell>
                     }
                     @if (!result?.settled) {
@@ -181,6 +216,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                             type="button"
                             libGameBtn variant="secondary" class="accept"
                             [attr.aria-label]="acceptAria(gift)"
+                            [attr.aria-describedby]="gift.answers ? 'gift-about-' + gift.id : null"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="accept(gift)">
                             {{ t(isLetter(gift) ? 'story.gift.letter.gotIt' : 'story.gift.accept') }}
@@ -366,6 +402,42 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 max-height: calc(26dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
+            .about {
+                margin: 0 0 4px;
+                font-size: 14px;
+                font-weight: normal;
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
+
+            .quote-label {
+                margin: 0;
+                font-size: 12px;
+                line-height: 1.45;
+                color: var(--pmd-gold);
+            }
+
+            /* The quote and the reply share the card's height, and the reply
+               is what the player opened it for: the quote takes the less. */
+            .quote-shell > .quote {
+                max-height: calc(14dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                overflow-y: auto;
+            }
+
+            .quote-shell ~ .message-shell > .letter-body {
+                max-height: calc(26dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            blockquote {
+                margin: 0;
+                padding-inline-start: 8px;
+                border-inline-start: 2px solid rgba(255, 255, 255, 0.5);
+                font-size: 12px;
+                line-height: 1.45;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+
             .item-art {
                 display: inline-flex;
                 width: 1.4em;
@@ -481,6 +553,7 @@ export class GiftsDialogComponent {
     protected readonly data = inject<GiftsDialogData>(DIALOG_DATA);
     protected readonly replyMax = GIFT_LIMITS.replyMax;
     protected readonly emptyDraft = EMPTY_DRAFT;
+    protected readonly reasonKeys = ANSWERED_REASON_KEYS;
     /** An arrival of messages alone: the title says so, and no line under it speaks of a gift. A mix is a gift's. */
     protected readonly messagesArrived = this.data.mode === 'arrival' && this.data.gifts.every(isMessageOnly);
 
@@ -614,6 +687,19 @@ export class GiftsDialogComponent {
         if (gift.money !== null) return this.t('story.gift.money.amount', { amount: this.formatNumber(gift.money) });
         if (gift.items !== null) return this.t('story.gift.items.name');
         return this.t('story.gift.letter.from');
+    }
+
+    /** Which report a reply is about: a bug report's number, or the day a player report was sent. */
+    protected aboutText(answers: GiftAnswers): string {
+        if (answers.type === 'ticket') return this.t('story.gift.answers.ticket', { number: answers.ticketId });
+        const date = new Intl.DateTimeFormat(documentLocale(this.document), { dateStyle: 'long' }).format(new Date(answers.reportedAt));
+        return this.t('story.gift.answers.playerReport', { date });
+    }
+
+    /** What names the message's text: the card, and the report it answers when it answers one. */
+    protected messageLabelledBy(gift: PlayerGift): string {
+        const card = `gift-name-${gift.id}`;
+        return gift.answers ? `${card} gift-about-${gift.id}` : card;
     }
 
     /** Accept's spoken name: the letter's own, the parcel with its rows, or the gift's name. */

@@ -5,9 +5,12 @@ import {
     type AcquisitionErrorCode,
     type AcquisitionGender,
     type AcquisitionSlotGrant,
+    registerSpeciesChange,
+    type RecruitReceipt,
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { evolutionLine } from './starter-mint';
 
 /**
  * The wild-recruit acquisition protocol's client rules (doc 28 §3.1), as pure
@@ -76,6 +79,11 @@ export function parseAcquisitionCatalogVersion(body: unknown): string | null {
     return parsed.success ? parsed.data : null;
 }
 
+/** Does a `catalog-mismatch` refusal say the server has not got this catalog yet (`pending`)? */
+export function isCatalogPending(body: unknown): boolean {
+    return typeof body === 'object' && body !== null && (body as Record<string, unknown>)['pending'] === true;
+}
+
 /** What the client asked a slot for, and what its catalog says about it. */
 export interface SlotAsk {
     readonly runKey: string;
@@ -118,12 +126,16 @@ export function grantAnswersAsk(grant: AcquisitionSlotGrant, ask: SlotAsk): bool
  * Deliberately strict: a recruit that has since evolved, or whose entry was
  * written by anything but `acceptGrant`, is not sealed by this grant. It
  * stays caught and unsealed — never re-skinned to match.
+ *
+ * `evolvedToo` takes one that has evolved since: the register files what
+ * joined, and the next save moves its row forward, as for every registered
+ * Pokémon.
  */
-export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterEntry): boolean {
+export function grantMatchesEntry(grant: AcquisitionSlotGrant, entry: PmdRosterEntry, evolvedToo = false): boolean {
     return (
         entry.id === grant.acquisitionKey &&
         entry.acquisitionKey === grant.acquisitionKey &&
-        entry.species === grant.species &&
+        (entry.species === grant.species || (evolvedToo && evolutionLine(entry.species).includes(grant.species))) &&
         (entry.shiny === true) === grant.shiny &&
         (entry.gender ?? null) === grant.gender
     );
@@ -144,5 +156,41 @@ export function receiptMatchesGrant(pokemon: RegisteredPokemon, grant: Acquisiti
         pokemon.dexNo === grant.dexNo &&
         pokemon.shiny === grant.shiny &&
         pokemon.gender === grant.gender
+    );
+}
+
+/** `now` is `joined`, or a species the register lets a registered `joined` become. */
+function isOrBecame(joined: string, now: string): boolean {
+    return joined === now || registerSpeciesChange(joined, now) !== null;
+}
+
+/**
+ * Is `entry` still the Pokémon this receipt was issued for (§3.1.16)? The one
+ * it names, in its coat, as it joined or evolved since: the register files
+ * what joined, and the next save moves its row forward.
+ */
+export function receiptFitsEntry(
+    receipt: Pick<RecruitReceipt, 'entryId' | 'species' | 'shiny'>,
+    entry: Pick<PmdRosterEntry, 'id' | 'species' | 'shiny'>,
+): boolean {
+    return (
+        entry.id === receipt.entryId &&
+        isOrBecame(receipt.species, entry.species) &&
+        (entry.shiny === true) === receipt.shiny
+    );
+}
+
+/** Does this row register that receipt's Pokémon, alive and ours? Asked before anything local is touched. */
+export function rowRegistersReceipt(
+    pokemon: RegisteredPokemon,
+    receipt: Pick<RecruitReceipt, 'species' | 'shiny'>,
+): boolean {
+    return (
+        pokemon.status === 'active' &&
+        (pokemon.holder === 'roster' || pokemon.holder === 'vault') &&
+        pokemon.origin === 'recruit' &&
+        // A row registered earlier may have followed a save past the species that joined
+        isOrBecame(receipt.species, pokemon.species) &&
+        pokemon.shiny === receipt.shiny
     );
 }

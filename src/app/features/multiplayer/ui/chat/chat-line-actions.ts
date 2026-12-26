@@ -8,7 +8,7 @@ import type { LibGameMenuOption } from '@singularity/ngx-ui';
  * Pure, so the rows are a table a spec reads: which appear, in which order,
  * and what each says. `ChatLineActionsComponent` draws them and acts on them.
  */
-export type ChatLineAction = 'profile' | 'friend' | 'mute' | 'report';
+export type ChatLineAction = 'profile' | 'friend' | 'mute' | 'report' | 'block';
 
 /** Where the line and its sender stand, read when the menu is drawn. */
 export interface ChatLineActionState {
@@ -22,6 +22,10 @@ export interface ChatLineActionState {
     /** `ChatService.canReport`: a stranger's typed line the world room carried. */
     canReport: boolean;
     reported: boolean;
+    /** A guildmate's Guild line (doc 102): its sender is known by account, so they can be blocked from here. */
+    canBlock: boolean;
+    /** A block of this sender is being asked about or sent. */
+    blockBusy: boolean;
 }
 
 /** `name` is the sender as the line shows them; `t` resolves a key. */
@@ -58,6 +62,14 @@ export function chatLineActionOptions(
             ariaLabel: t(state.reported ? 'story.chat.reportedLabel' : 'story.chat.actions.reportLabel', { name }),
             refused: state.reported,
             value: 'report',
+        });
+    }
+    if (state.canBlock) {
+        options.push({
+            label: t('story.friends.block.label'),
+            ariaLabel: t('story.friends.block.name', { team: name }),
+            refused: state.blockBusy,
+            value: 'block',
         });
     }
     return options;

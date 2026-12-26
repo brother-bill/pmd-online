@@ -17,7 +17,7 @@ import { join } from 'node:path';
  *    are pinned separately, never merged.
  * 3. The presence payload carries its flat numeric flags — the `fs` pose
  *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) with a
- *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1, the `scv` shortcut capability (doc 105 §7) at 0 until the dungeon scene can land a party, and the `md` Pit-gate flag (0/1/2, doc 97 §5.4) at 0 — and the public PeerPresence mirrors each as optional so an
+ *    0 default, the `dsv` seal capability, the `ssv` party-scene capability and the `hsv` Hiding-floor capability at 1, the `scv` shortcut capability (doc 105 §7) at 0 until the dungeon scene can land a party, the `pov` Pit-order version (doc 106 §5.3) at `PIT_ORDER_VERSION`, and the `md` Pit-gate flag (0/1/2, doc 97 §5.4) at 0 — and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
  * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
@@ -193,13 +193,13 @@ const TRADE_KINDS = [
 
 /**
  * Flat numeric presence fields pinned on the wire, with the default the
- * local status template carries. `fs` is 0/1/2, `rc` and `vf` 0/1, and `dsv`
+ * local status template carries. `fs` is 0/1/2, `fl` 0 to 6, `fcs`, `rc` and `vf` 0/1, and `dsv`
  * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
  * (see `PeerPresence`). `md` is 0/1/2, and its presence is the capability. Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 0], ['md', 0], ['mn', 0], ['ml', 0]] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['fl', 0], ['fcs', 0], ['rc', 0], ['vf', 0], ['dsv', 1], ['ssv', 1], ['hsv', 1], ['scv', 1], ['pov', 'PIT_ORDER_VERSION'], ['md', 0], ['mn', 0], ['ml', 0]] as const;
 /** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
-const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv', 'hsv', 'scv']);
+const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv', 'ssv', 'hsv', 'scv', 'pov']);
 
 /** The `kind: '…'` literals between two markers of a source file. */
 function kindsBetween(source: string, from: string, to: string): string[] {
@@ -241,7 +241,7 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(source).toMatch(/TRADE_ACTIONS = \{ message: 'trade' \} as const/);
     });
 
-    it.each(PRESENCE_FLAGS)('the presence payload carries %s with a %i default', (flag, fallback) => {
+    it.each(PRESENCE_FLAGS)('the presence payload carries %s with a %s default', (flag, fallback) => {
         const source = readFileSync(
             join(SRC, 'features/multiplayer/services/party-session.service.ts'),
             'utf8',
@@ -266,6 +266,33 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(peer).toMatch(new RegExp(`\\b${flag}\\?: number;`));
         // The scene can actually send it (a build flag is never patched).
         if (!BUILD_FLAGS.has(flag)) expect(source).toMatch(new RegExp(`\\| '${flag}'`));
+    });
+
+    it('the presence payload carries fc, the species held up at the lake, with a \'\' default (doc 108 §5)', () => {
+        const source = readFileSync(
+            join(SRC, 'features/multiplayer/services/party-session.service.ts'),
+            'utf8',
+        );
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).toMatch(/\bfc: string;/);
+        const defaults = source.slice(
+            source.indexOf('private localStatus: PresencePayload'),
+            source.indexOf('private readonly _shareCode'),
+        );
+        expect(defaults).toMatch(/\bfc: '',/);
+        const peer = source.slice(
+            source.indexOf('export interface PeerPresence'),
+            source.indexOf('interface PresencePayload'),
+        );
+        expect(peer).toMatch(/\bfc\?: string;/);
+        expect(source).toMatch(/\| 'fc'/);
+        // …and the receive gate keeps all three rather than dropping them as unknown.
+        const parse = readFileSync(join(SRC, 'features/multiplayer/lib/parse.ts'), 'utf8');
+        const optional = parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'));
+        for (const key of ['fl', 'fc', 'fcs']) expect(optional, key).toMatch(new RegExp(`\\n\\s+${key}: `));
     });
 
     it('the party presence carries wid, the world peer id, with a \'\' default (doc 50 §7.2)', () => {

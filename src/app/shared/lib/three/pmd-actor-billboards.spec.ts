@@ -70,6 +70,9 @@ describe('PmdActorBillboards — live actors', () => {
             { ...actor, variant: { shiny: true, variantId: '0001' } },
             // A Spinda's own spots (doc 94 §7): another seed is another sheet.
             { ...actor, variant: { shiny: true, spots: 0x2c5e91a7 } },
+            // The form it is in, and the look picked at Chansey.
+            { ...actor, variant: { shiny: true, form: '0001' } },
+            { ...actor, variant: { shiny: true, look: '0001' } },
             { ...actor, species: 'Raichu' },
         ]) {
             const registry = new PmdActorBillboards<Walker>();
@@ -83,6 +86,17 @@ describe('PmdActorBillboards — live actors', () => {
             expect(registry.billboards().map(entry => entry.billboard)).toEqual([second]);
             registry.dispose();
         }
+    });
+
+    it('the same coat, form and look said again loads nothing', async () => {
+        const [actor] = walkers();
+        const registry = new PmdActorBillboards<Walker>();
+        const load = vi.fn(async () => billboard());
+        registry.sync([{ ...actor, variant: { form: '0001', look: '0002' } }], load);
+        await Promise.resolve();
+        registry.sync([{ ...actor, variant: { look: '0002', form: '0001', shiny: false } }], load);
+        expect(load).toHaveBeenCalledOnce();
+        registry.dispose();
     });
 
     it('disposes a late load after leaving, replacing a coat or disposing the registry', async () => {

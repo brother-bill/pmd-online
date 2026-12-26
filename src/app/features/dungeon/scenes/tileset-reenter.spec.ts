@@ -61,6 +61,7 @@ function harness() {
         buildDojoFloor,
         // What the shutdown tears down.
         session: { updateLocalStatus: vi.fn() },
+        partyVote: {},
         dungeonActionService: stub,
         fishingSpot: stub,
         storySay: stub,
