@@ -315,8 +315,8 @@ English only today, and this plan does not change that.
   results at the move pages)
 - none (ticket 8 is built: `scripts/site-pages/pages/move/` writes a page for
   each move that `moveLearners` finds a learner for among every form in the
-  data. That is 757 today, not 759; the other 135 stay a row that says why.
-  11 of the 757 are learned only by a form the wiki does not list, such as
+  data. That is 758 today, not 759; the other 134 stay a row that says why.
+  10 of the 758 are learned only by a form the wiki does not list, such as
   Kyurem-Black, and their pages say so. The names in the list and on the type
   pages open the pages, and the search finds a move's page as it found its
   row. The search file is 138 KB of its 160 KB)
@@ -376,9 +376,9 @@ English only today, and this plan does not change that.
   menu does. The wiki opens over the screen it was opened from, which waits on
   the same row. It takes no turn, and in a party the turn clock runs on)
 - none (ticket 9 is built: `scripts/site-pages/pages/move/mystery-dungeon.ts`
-  has the hand-written list, and each of the 757 pages says one of four things
+  has the hand-written list, and each of the 758 pages says one of four things
   under "Compared with Mystery Dungeon". 347 moves: Explorers of Sky has it and
-  we know of no difference. 87: it has it, and here is the difference. 140:
+  we know of no difference. 87: it has it, and here is the difference. 141:
   it never had it, and the range follows a later game, which is named. 183: no
   Mystery Dungeon game we know of has it. The 434 moves Explorers has were
   checked against its rows on Bulbapedia on 2026-12-25, and each difference by
