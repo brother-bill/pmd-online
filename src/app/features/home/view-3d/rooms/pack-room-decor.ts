@@ -99,6 +99,30 @@ export function putAway(pieces: readonly DecorPiece[], id: string): DecorPiece[]
     return pieces.filter(piece => !family.has(piece.id));
 }
 
+/** Nearer than this to another a piece is in its very place, meters: two of one model, and any two. */
+const SPOT = { model: 0.08, any: 0.02 } as const;
+
+/** What lies on the floor: anything may stand in the middle of it, and moving it leaves that where it is. */
+export function isFlat(name: string): boolean {
+    return /carpet|_mat(_|$)|rug/i.test(name);
+}
+
+/**
+ * The one thing a piece may not do to another, indoors and in the yard: be
+ * where it is (owner 2026-12-26: "most things can overlap as long as they
+ * don't share the exact same spot"). Two of one model a little apart look like
+ * one that flickers, so they keep further off.
+ */
+export function inPlaceOf(piece: Omit<DecorPiece, 'on'>, others: Iterable<Omit<DecorPiece, 'on'>>): boolean {
+    for (const other of others) {
+        if (other.id === piece.id) continue;
+        const twins = other.file === piece.file && other.name === piece.name;
+        if (!twins && isFlat(other.name) !== isFlat(piece.name)) continue;
+        if (Math.hypot(other.x - piece.x, other.y - piece.y, other.z - piece.z) < (twins ? SPOT.model : SPOT.any)) return true;
+    }
+    return false;
+}
+
 /** An id no piece has yet. */
 export function freshId(pieces: readonly DecorPiece[], name: string): string {
     const taken = new Set(pieces.map(({ id }) => id));
@@ -224,5 +248,15 @@ export interface DecorState {
     readonly edits: number;
     /** An arrangement is only being looked at, until it is kept or not. */
     readonly trying: boolean;
+    /** How many are chosen: more than one are a group, with no `piece`. */
+    readonly count: number;
+    /** A group asked to go off the wall that one of it hangs on. */
+    readonly bound: boolean;
+    /** Every press adds a piece to them or takes it out. */
+    readonly several: boolean;
+    /** What is chosen can be turned: not with a piece on a wall in a group. */
+    readonly turns: boolean;
+    /** The piece the keys are at while several are chosen. */
+    readonly cursor: { readonly name: string; readonly chosen: boolean } | null;
 }
-export const DECOR_IDLE: DecorState = { chosen: null, piece: null, following: false, fits: true, canUndo: false, changed: false, unsaved: false, edits: 0, trying: false };
+export const DECOR_IDLE: DecorState = { chosen: null, piece: null, following: false, fits: true, canUndo: false, changed: false, unsaved: false, edits: 0, trying: false, count: 0, bound: false, several: false, turns: true, cursor: null };

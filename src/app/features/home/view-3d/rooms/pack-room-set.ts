@@ -29,7 +29,7 @@ import { isLightSwitch, partKind, partMotion, seatKind, SeatTop, type PartMotion
 import type { HomeThing } from './pack-room-residents';
 
 /** The pack is built in real meters, where the game's Pokémon look like toys: twice their size (owner 2026-12-20). */
-const ACTOR_SCALE = 2;
+export const ACTOR_SCALE = 2;
 /** How thick the lines round a chosen wall are, meters. */
 const BAR = 0.03;
 /** How far a body keeps off furniture. Its picture sorts almost this much nearer the lens, so a chair's arm beside it never cuts it. */
@@ -191,7 +191,9 @@ export class PackSet implements Home3dDressing {
     readonly seated = new Map<string, { readonly x: number; readonly z: number }>();
     /** What the pointer is on, ringed; and the piece chosen to be moved or bought, ringed too. */
     ringed: THREE.Object3D | null = null;
-    marked: THREE.Object3D | null = null;
+    marked: THREE.Object3D | readonly THREE.Object3D[] | null = null;
+    /** Of what is in hand, the one piece that is ringed: what could not go further. */
+    stuck: ReadonlySet<string> | null = null;
     /** What is drawn over the room for whoever arranges it. Its owner frees it. */
     tools: THREE.Object3D | null = null;
     /** Drawn over the room too, its owner's to free: the prices. */
@@ -789,13 +791,6 @@ export class PackSet implements Home3dDressing {
         return [...ids].flatMap(id => [...(this.filled.get(id) ?? [])].map(cellMiddle));
     }
 
-    /** What every piece not in hand fills, for `isFilled`. The room itself is left out: a picture lies flat on its wall. */
-    filledByOthers(): ReadonlySet<number> {
-        const all = new Set<number>();
-        for (const [id, cells] of this.filled) if (id && !this.lifted.has(id)) for (const cell of cells) all.add(cell);
-        return all;
-    }
-
     /** Ring an arranged piece whole. */
     shapeOf(id: string): THREE.Object3D | null {
         const solid = this.solids.find(each => each.id === id && !each.moves) ?? this.solids.find(each => each.id === id);
@@ -831,6 +826,7 @@ export class PackSet implements Home3dDressing {
             if (solid.moves) mesh.applyMatrix4(new THREE.Matrix4().makeTranslation(-this.offset.x, 0, -this.offset.z).multiply(solid.mesh.matrixWorld));
             mesh.castShadow = !solid.material.transparent;
             mesh.receiveShadow = true;
+            mesh.userData['piece'] = solid.id;
             group.add(mesh);
             this.geometries.add(shape);
         }
@@ -877,9 +873,10 @@ export class PackSet implements Home3dDressing {
     outlined(): readonly THREE.Object3D[] {
         const meshes: THREE.Object3D[] = [];
         // Glass is left out: its ring would show through it and fill the pane.
-        for (const ringed of [this.marked, this.ringed]) {
+        for (const ringed of [this.marked, this.ringed].flat()) {
             ringed?.traverse(object => {
                 const mesh = object as THREE.Mesh;
+                if (this.stuck && mesh.userData['piece'] !== undefined && !this.stuck.has(mesh.userData['piece'] as string)) return;
                 if (mesh.isMesh && mesh.visible && !isOutlineMesh(mesh) && !(mesh.material as THREE.Material).transparent) meshes.push(mesh);
             });
         }

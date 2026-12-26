@@ -140,6 +140,22 @@ describe('ThreeStage — the frame loop', () => {
         }
     });
 
+    it('draws at once when asked, due or not, in place of the frame that was coming', () => {
+        const draw = vi.fn();
+        const subject = stage({ draw, frameDue: () => false });
+        try {
+            subject.redraw();
+            expect(draw).not.toHaveBeenCalled();
+            subject.start();
+            subject.redraw();
+            expect(draw).toHaveBeenCalledOnce();
+            expect(cancel).toHaveBeenCalledWith(1);
+            expect(callbacks).toHaveLength(2);
+        } finally {
+            subject.dispose();
+        }
+    });
+
     it('clamps a long gap to 0.1 s and a clock that ran backwards to 0', () => {
         const draw = vi.fn();
         const subject = stage({ draw });

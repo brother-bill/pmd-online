@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -53,6 +55,11 @@ describe('View3dLabelComponent', () => {
             ui: TestBed.inject(UiSettingsService),
         };
     }
+
+    it('keeps the hard shadow of the words off the letter of the key', () => {
+        const glyph = readFileSync('src/styles.scss', 'utf8').match(/\n\.lib-game-glyph \{[^}]*\}/)![0];
+        expect(glyph).toContain('text-shadow: none;');
+    });
 
     it("draws a prompt's key as a key cap beside its words, and drops the 2D bracket", () => {
         const { glyph, words } = render();

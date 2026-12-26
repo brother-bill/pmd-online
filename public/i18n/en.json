@@ -23627,7 +23627,19 @@
             "holding": "In hand: {{name}}",
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
-            "keys": "Drag a piece from the list into the view to put it there, or click it to take it in hand. Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "several": {
+                "label": "Select several",
+                "key": "Add / remove",
+                "count": "Selected: {{count}}",
+                "how": "Click or tap pieces, or drag a box around them",
+                "at": "{{name}}: selected.",
+                "notAt": "{{name}}: not selected.",
+                "acts": "Move the selected pieces",
+                "wall": "A piece on a wall only slides along it",
+                "away": "Put {{count}} pieces away?",
+                "awayBody": "What stands on them goes too. You can undo this."
+            },
+            "keys": "Drag a piece from the list into the view to put it there, or click it to take it in hand. Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Ctrl and click adds a piece or takes it out, and Ctrl and drag draws a box around several. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",

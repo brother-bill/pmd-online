@@ -31,7 +31,7 @@ import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPie
 import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard';
 import type { CampMovable } from '../../../lib/camp-spots';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
-import type { PieceAnchor, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
+import type { PieceAnchor, ViewBox, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
 import { View3dLabelComponent } from '../../view-3d-hint/view-3d-label.component';
 import { LightButtonsComponent } from '../light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../view-buttons/view-buttons.component';
@@ -135,6 +135,9 @@ const PAD_BACK = 1;
                     <span aria-hidden="true">{{ statusText() }}</span>
                 </div>
             }
+            @if (box(); as at) {
+                <div class="box" data-testid="room-box" [style.left.%]="at.x * 100" [style.top.%]="at.y * 100" [style.width.%]="at.w * 100" [style.height.%]="at.h * 100"></div>
+            }
             <div class="bar-room" #barRoom></div>
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
             @if (hanging() ? prompt() : null; as at) {
@@ -193,6 +196,7 @@ const PAD_BACK = 1;
             /* No box of its own: the bubble in it has the place. */
             button.prompt.prompt { display: contents; }
             .prompt app-view-3d-label { pointer-events: auto; cursor: pointer; }
+            .box { position: absolute; box-sizing: border-box; border: 2px dashed #fff; outline: 1px solid #000; background: rgb(255 255 255 / 0.12); pointer-events: none; }
             .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
             .hint.no { outline: 2px solid #ff3b30; }
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
@@ -230,6 +234,8 @@ export class RoomViewComponent {
     readonly quiet = input(false);
     readonly kept = input.required<PackRoomStageDeps['kept']>();
     readonly decor = output<DecorState>();
+    /** A key asks for the chosen group to be put away. */
+    readonly awayAsked = output<void>();
     readonly pressed = output<RoomPress>();
     readonly moving = output<MoveState>();
     readonly movable = output<CampMovable>();
@@ -252,6 +258,8 @@ export class RoomViewComponent {
         return near ? this.t(`packRooms.menu.act.${near}`) : '';
     });
     protected readonly anchored = signal(false);
+    /** Drawn round the pieces that are to be chosen. */
+    protected readonly box = signal<ViewBox | null>(null);
     /** The side of the picture with room for a card: the one the chosen piece is not on. */
     readonly beside = signal<'left' | 'right'>('right');
     /** What tells about the chosen piece, in the picture's corner on that side. */
@@ -432,6 +440,8 @@ export class RoomViewComponent {
             onMove: state => this.moving.emit(state),
             onMovable: which => this.movable.emit(which),
             onBed: id => this.bed.emit(id),
+            onBox: box => this.box.set(box),
+            onPutAway: () => this.awayAsked.emit(),
             onAnchor: anchor => this.floatOver(anchor),
             onSpot: (spot, at, menu) => {
                 const rect = host.getBoundingClientRect();

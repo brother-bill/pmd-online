@@ -31,7 +31,7 @@ import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import type * as ObjectOutlineChunk from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
-import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
+import { nearFor, placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
 import type { PmdActorSunShadows } from '../../../../shared/lib/three/pmd-actor-sun-shadows';
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
@@ -666,6 +666,11 @@ export class Home3dScene {
     start(): void {
         if (this.disposed) return;
         this.stage.start();
+    }
+
+    /** Draw at once at the size it now has (`ThreeStage.redraw`). */
+    drawNow(): void {
+        if (!this.disposed) this.stage.redraw();
     }
 
     /** The post chain is here, or is not coming: a room first drawn without it has every shader linked twice, a second of a frozen picture. */
@@ -1630,6 +1635,10 @@ export class Home3dScene {
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         this.pivot.z = this.options.camera.targetZ?.() ?? this.room.shell.centre.z;
         placeOrbitCamera(this.camera, this.pivot, pose);
+        if (this.dressing) {
+            this.camera.near = nearFor(pose.dist, HOME_3D.cameraNear);
+            this.camera.updateProjectionMatrix();
+        }
         // A set may be seen from every side, so its bodies stand upright facing the lens, not the room's front.
         if (this.dressing) this.towardsCamera.subVectors(this.camera.position, this.pivot).setY(0).normalize();
         this.light(nowMs);

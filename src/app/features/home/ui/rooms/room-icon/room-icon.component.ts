@@ -27,6 +27,8 @@ const WALL: Mark = { d: 'M2.5 4.5h19v15h-19z', fill: CREAM };
  */
 export const ROOM_ICONS = {
     info: [{ d: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Z', fill: SKY }, { d: 'M12 11v6M12 7h.1', line: DUSK, wide: 2.8 }],
+    /** Two pieces in one dashed box. */
+    several: [{ d: 'M2.5 2.5h19v19h-19z', line: GOLD, wide: 2, dash: '3.4 2.4' }, { d: 'M6 6.5h5.5V12H6z', fill: SKY }, { d: 'M12.5 12H18v5.5h-5.5z', fill: MINT }],
     done: [{ d: 'm4 12.5 5 5L20 6.5', line: MINT, wide: 3.4 }],
     plan: [{ d: 'M3 3h18v18H3z', fill: DUSK, line: CREAM, wide: 2 }, { d: 'M12 3v6m0 5v7M3 13h5m5 0h8', line: GOLD, wide: 2 }],
     sofa: [{ d: 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5V13h-17V7A1.5 1.5 0 0 1 5 5.5Z', fill: '#e9b43f' }, { d: 'M2 11a2.2 2.2 0 0 1 4.4 0v2.5h11.2V11a2.2 2.2 0 0 1 4.4 0v6.5H2Z', fill: GOLD }, { d: 'M4 17.5h2.5V20H4zm13.5 0H20V20h-2.5z', fill: WOOD }],

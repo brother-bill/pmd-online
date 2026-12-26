@@ -63,7 +63,7 @@ const LAMP: DecorState = {
 
 const attach = vi.fn((_stage: unknown) => () => undefined);
 const released = vi.fn();
-const confirm = vi.fn(async (_data: { readonly title: string; readonly defaultTo?: string }) => true);
+const confirm = vi.fn(async (_data: { readonly title: string; readonly body?: string; readonly defaultTo?: string }) => true);
 const claimInput = vi.fn((_claim: DialogInputClaim) => released);
 
 async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' }, stay: HomeStay | null = null, save = homeSave()) {
@@ -73,7 +73,7 @@ async function mount(allowed = true, result: PackRoomResult = { kind: 'shown' },
         turn: vi.fn(), zoom: vi.fn(), reset: vi.fn(), use: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
         setDecorating: vi.fn(), decorate: vi.fn(), addPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true), loadPiece: vi.fn(async (): Promise<boolean | 'indoors'> => true), carry: vi.fn(), land: vi.fn(() => true),
         setBrowsing: vi.fn(), showPiece: vi.fn(() => true), suggest: vi.fn(async (_room?: number) => true),
-        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null), pose: vi.fn(() => ({ x: 0, z: 0, facing: 0 })),
+        keepIdea: vi.fn(), dropIdea: vi.fn(), pieces: vi.fn((): readonly DecorPiece[] => []), standing: vi.fn((): readonly DecorPiece[] => []), reshape: vi.fn(async (_set: PackRoomSet) => true), markWall: vi.fn(), choosePiece: vi.fn(), usePiece: vi.fn(), takeUp: vi.fn(), nudge: vi.fn(), sendHome: vi.fn(), setSeveral: vi.fn(), putBack: vi.fn(), setDown: vi.fn(() => true), actionOf: vi.fn((): string | null => null), pose: vi.fn(() => ({ x: 0, z: 0, facing: 0 })),
     };
     const create = vi.fn((_deps: PackRoomStageDeps) => stage);
     const load = vi.fn(async () => create);
@@ -499,6 +499,8 @@ describe('the player\'s own home', () => {
         const dialog = fixture.componentInstance;
         await click('[data-stay="decorate"]');
         expect(stage.setDecorating).toHaveBeenLastCalledWith(true);
+        // The view stays where it is, there and back.
+        expect(stage.setFollow).toHaveBeenLastCalledWith(false, true);
         expect(root.querySelector('app-room-switcher')).not.toBeNull();
         create.mock.calls[0][0].onDecor({ ...DECOR_IDLE, unsaved: true });
         await settle();
@@ -507,6 +509,7 @@ describe('the player\'s own home', () => {
         await settle();
         expect(stage.decorate).toHaveBeenLastCalledWith('save');
         expect(stage.setDecorating).toHaveBeenLastCalledWith(false);
+        expect(stage.setFollow).toHaveBeenLastCalledWith(true, true);
         expect(root.querySelector('[data-testid="home-acts"]')).not.toBeNull();
         expect(close).not.toHaveBeenCalled();
         create.mock.calls[0][0].onDecor(DECOR_IDLE);
@@ -916,5 +919,89 @@ describe('the player\'s own home', () => {
         create.mock.calls[0][0].onDecor(DECOR_IDLE);
         await settle();
         expect(root.querySelector('app-piece-card')).toBeNull();
+    });
+});
+
+describe('several pieces at once', () => {
+    const GROUP: DecorState = { ...DECOR_IDLE, count: 3, fits: true, turns: true };
+    async function open(stay: HomeStay | null = null) {
+        const room = await mount(true, undefined, stay, stay ? homeSave() : undefined);
+        const tell = async (state: DecorState): Promise<void> => {
+            room.create.mock.calls[0][0].onDecor(state);
+            await room.settle();
+        };
+        const group = () => room.root.querySelector<HTMLElement>('[data-testid="pack-room-group"]');
+        const act = (name: string) => group()!.querySelector<HTMLButtonElement>(`[data-act="${name}"]`)!;
+        return { ...room, tell, group, act };
+    }
+
+    it('has one button that turns it on, says so, and turns it off', async () => {
+        const { root, stage, tell, click, group, settle } = await open();
+        const button = () => root.querySelector<HTMLElement>('[data-testid="select-several"]')!;
+        expect(button().textContent).toContain('Select several');
+        expect(button().getAttribute('aria-pressed')).toBe('false');
+        await click('[data-testid="select-several"]');
+        expect(stage.setSeveral).toHaveBeenLastCalledWith(true);
+        await tell({ ...DECOR_IDLE, several: true });
+        expect(button().getAttribute('aria-pressed')).toBe('true');
+        expect(group()!.textContent).toContain('Selected: 0');
+        await click('[data-testid="select-several"]');
+        expect(stage.setSeveral).toHaveBeenLastCalledWith(false);
+        // And by Escape, wherever the focus is.
+        stage.setSeveral.mockClear();
+        root.querySelector('app-pack-room-dialog, .panel')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await settle();
+        expect(stage.setSeveral).toHaveBeenCalledWith(false);
+    });
+
+    it('is left by a pad\'s B one step at a time, before the room is', async () => {
+        const { fixture, stage, tell, close } = await open({ rooms: 1, key: 'me', leader: { species: 'Eevee', variant: {} }, others: [], acts: [] } as unknown as HomeStay);
+        const back = (): boolean => fixture.componentInstance.mayClose();
+        fixture.componentInstance['decorating'].set(true);
+        await tell({ ...GROUP, several: true, following: true });
+        expect(back()).toBe(false);
+        expect(stage.putBack).toHaveBeenCalledOnce();
+        await tell({ ...GROUP, several: true });
+        expect(back()).toBe(false);
+        expect(stage.setSeveral).toHaveBeenLastCalledWith(false);
+        await tell(GROUP);
+        expect(back()).toBe(false);
+        expect(stage.choosePiece).toHaveBeenLastCalledWith(null);
+        expect(close).not.toHaveBeenCalled();
+    });
+
+    it('shows how many, and four buttons and no more', async () => {
+        const { root, stage, tell, group, act, settle } = await open();
+        await tell(GROUP);
+        expect(group()!.textContent).toContain('Selected: 3');
+        expect([...group()!.querySelectorAll('[data-act]')].map(each => each.getAttribute('data-act'))).toEqual(['take', 'turnRight', 'putAway', 'done']);
+        expect(root.querySelector('[data-testid="pack-room-float"]')).toBeNull();
+        act('turnRight').click();
+        expect(stage.decorate).toHaveBeenLastCalledWith('turnRight');
+        stage.decorate.mockClear();
+        await tell({ ...GROUP, turns: false, bound: true, fits: false });
+        expect(act('turnRight').getAttribute('aria-disabled')).toBe('true');
+        expect(group()!.textContent).toContain('A piece on a wall only slides along it');
+        act('turnRight').click();
+        expect(stage.decorate).not.toHaveBeenCalled();
+        act('done').click();
+        await settle();
+        expect(stage.decorate).toHaveBeenLastCalledWith('done');
+    });
+
+    it('asks once, with how many, before they are put away', async () => {
+        const { stage, tell, act, settle } = await open();
+        await tell(GROUP);
+        confirm.mockClear();
+        confirm.mockResolvedValueOnce(false);
+        act('putAway').click();
+        await settle();
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(confirm.mock.calls[0][0].title).toContain('3');
+        expect(stage.decorate).not.toHaveBeenCalledWith('putAway');
+        act('putAway').click();
+        await settle();
+        expect(stage.decorate).toHaveBeenLastCalledWith('putAway');
+        expect(confirm).toHaveBeenCalledTimes(2);
     });
 });

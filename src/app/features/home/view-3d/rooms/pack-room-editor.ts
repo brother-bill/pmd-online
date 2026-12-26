@@ -5,6 +5,8 @@ import {
     carry,
     familyOf,
     freshId,
+    inPlaceOf,
+    isFlat,
     normalTurn,
     pieceLabel,
     putAway,
@@ -12,8 +14,22 @@ import {
     type DecorPose,
     type DecorState,
 } from './pack-room-decor';
+import {
+    GROUP_STILL,
+    allowed,
+    joined,
+    leadersOf,
+    middleOf,
+    moveGroup,
+    putAwayGroup,
+    toggled,
+    waysOf,
+    wholeOf,
+    type GroupBy,
+    type GroupWays,
+} from './pack-room-group';
 import type { PackPieces } from './pack-room-pieces';
-import { isLedge, cellOf, type PackHit, type PackSet } from './pack-room-set';
+import { isLedge, type PackHit, type PackSet } from './pack-room-set';
 
 /** Lower than this a piece with nothing under it is on the floor, or on a step of it. */
 const STEPPED = 0.35;
@@ -22,8 +38,8 @@ const SETTLES = 0.45;
 /** One press of a nudge, a turn and a raise, meters and degrees: ordinary, and fine. */
 const STEP = { move: 0.1, turn: 15, raise: 0.05, handle: { turn: 5 } } as const;
 const FINE = { move: 0.01, turn: 1, raise: 0.01 } as const;
-/** How much of a piece may be inside others: arms, leaves and cloth touch. */
-const INSIDE = 0.15;
+/** How much of a piece's foot may be on ground the house or a garden bed takes. */
+const ON_TAKEN = 0.15;
 /** Of nine points across a piece's underside, this many rest on something, give or take a cushion. */
 const HELD_UP = 4;
 const SPREAD = 0.7;
@@ -36,7 +52,7 @@ const CATCH = 0.12;
 const CEILING = 3.4;
 /** Brought back this close to where the room had it, meters, a piece slid by its handles goes back exactly there. */
 const HOME = 0.04;
-/** And this close, it may be as far inside its neighbors as it was there. */
+/** And this close, it may stand on as little as it did there. */
 const NEAR_HOME = 0.2;
 /** How far one press of raise or lower looks past what is in the way, meters. */
 const HOP = 1.2;
@@ -66,9 +82,22 @@ interface Lift {
     readonly cells: readonly THREE.Vector3[];
     /** Points all over the piece itself, likewise: how far it goes. */
     readonly points: readonly THREE.Vector3[];
-    readonly filled: ReadonlySet<number>;
-    /** How much of it was inside others where the pack stood it: never asked to do better. */
-    readonly crowded: number;
+}
+
+/** How far a step of a group may go to pass a piece like one of it, meters. */
+const OVER = 0.3;
+
+/** A group lifted out of the built room. */
+interface GroupLift {
+    /** Those that stand on no other of them, each as it lay. */
+    readonly leaders: readonly Lift[];
+    readonly whole: ReadonlySet<string>;
+    readonly group: THREE.Group;
+    readonly before: readonly DecorPiece[];
+    readonly middle: { readonly x: number; readonly z: number };
+    readonly ways: GroupWays;
+    /** Where it was held, the set's space, and the wall that is slid along there. */
+    readonly grabbed: { readonly at: THREE.Vector3; readonly wall: THREE.Vector3 | null; readonly by: GroupBy } | null;
 }
 
 /** Where on a piece it is held, from the middle of its underside: that point stays under the pointer. */
@@ -95,6 +124,18 @@ export class PackRoomEditor {
     loose = false;
     private pieces: readonly DecorPiece[] = [];
     private chosen: string | null = null;
+    /** Two or more chosen at once (`pack-room-group.ts`); one alone is `chosen`, as ever. */
+    private group: readonly string[] = [];
+    private groupLift: GroupLift | null = null;
+    /** How far the lifted group is from where it lay. */
+    private by: GroupBy = GROUP_STILL;
+    /** Which of the group could not go where it was last asked to. */
+    private stuck: string | null = null;
+    /** It was asked to go a way that one of it on a wall never can. */
+    private bound = false;
+    /** Choosing several: every press adds or takes out, and the keys go from piece to piece. */
+    private several = false;
+    private cursor: string | null = null;
     private lift: Lift | null = null;
     private following = false;
     private fits = true;
@@ -130,6 +171,11 @@ export class PackRoomEditor {
         this.saved = pieces;
         this.base = null;
         this.chosen = null;
+        this.group = [];
+        this.groupLift = null;
+        this.stuck = null;
+        this.several = false;
+        this.cursor = null;
         this.lift = null;
         this.following = false;
         this.fits = true;
@@ -151,7 +197,62 @@ export class PackRoomEditor {
     }
 
     get fitting(): boolean {
-        return this.fits;
+        return this.fits && !this.stuck;
+    }
+
+    /** All that is chosen: one, or a group of several. */
+    get all(): readonly string[] {
+        return this.group.length ? this.group : this.chosen ? [this.chosen] : [];
+    }
+
+    get grouped(): boolean {
+        return this.group.length > 0;
+    }
+
+    get choosing(): boolean {
+        return this.several;
+    }
+
+    /** The piece the keys are at while several are chosen. */
+    get pointedAt(): string | null {
+        return this.cursor;
+    }
+
+    /** Which of the group is in the way of the last move, to be shown. */
+    get blocking(): string | null {
+        return this.stuck;
+    }
+
+    /** Choose several, one press after another, until this is put off again; what is chosen stays chosen. */
+    setSeveral(on: boolean): void {
+        if (on === this.several) return;
+        if (this.following) this.cancel();
+        this.settle();
+        this.several = on;
+        this.cursor = null;
+        this.tell();
+    }
+
+    /** Add a piece to what is chosen, or take it out. */
+    toggle(id: string | null): void {
+        if (id === null || !this.pieces.some(piece => piece.id === id)) return;
+        this.chooseAll(toggled(this.all, id));
+    }
+
+    /** Add all of these to what is chosen. */
+    addAll(ids: readonly string[]): void {
+        const known = new Set(this.pieces.map(({ id }) => id));
+        if (ids.length) this.chooseAll(joined(this.all, ids.filter(id => known.has(id))));
+    }
+
+    private chooseAll(ids: readonly string[]): void {
+        if (this.following) this.cancel();
+        this.settle();
+        this.stuck = null;
+        this.group = ids.length > 1 ? ids : [];
+        this.chosen = ids.length === 1 ? ids[0] : null;
+        this.ringChosen();
+        this.tell();
     }
 
     /** How far a piece in hand has been turned by a drag so far, degrees. */
@@ -169,11 +270,14 @@ export class PackRoomEditor {
         this.settle();
         this.reject();
         this.chosen = null;
+        this.group = [];
+        this.several = false;
+        this.cursor = null;
         this.tell();
     }
 
     step(dt: number): void {
-        if (this.lift && !this.following && (this.idle += dt) > SETTLES) this.settle();
+        if ((this.lift || this.groupLift) && !this.following && (this.idle += dt) > SETTLES) this.settle();
     }
 
     /** The piece a ray is on, by its id. */
@@ -197,20 +301,26 @@ export class PackRoomEditor {
         if (this.following) this.cancel();
         this.settle();
         this.chosen = this.pieces.some(piece => piece.id === id) ? id : null;
+        this.group = [];
+        this.stuck = null;
         this.ringChosen();
         this.tell();
     }
 
     /** Is a ray on the chosen piece, or on what stands on it? A drag from there moves it; from anywhere else turns the view. */
     isOnChosen(ray: THREE.Raycaster): boolean {
-        if (!this.chosen || this.following) return false;
+        if (!this.all.length || this.following) return false;
         this.settle();
         const id = this.at(ray);
-        return id !== null && familyOf(this.pieces, this.chosen).has(id);
+        return id !== null && wholeOf(this.pieces, this.all).has(id);
     }
 
     /** Take the chosen piece by the point a ray meets it at. */
     grab(ray: THREE.Raycaster): void {
+        if (this.group.length) {
+            this.grabGroup(ray);
+            return;
+        }
         const piece = this.held();
         if (!piece || this.following) return;
         this.settle();
@@ -235,6 +345,11 @@ export class PackRoomEditor {
 
     /** Let go of a dragged piece: where it is, or the last place it fitted. */
     drop(): void {
+        if (this.groupLift) {
+            // It never is where it cannot be.
+            this.putDown();
+            return;
+        }
         if (!this.following || !this.lift) return;
         this.start = null;
         const lifted = this.held();
@@ -242,7 +357,8 @@ export class PackRoomEditor {
             // Let go of in the air, it comes down onto whatever is under it.
             this.falling = false;
             const under = this.host.set().under(lifted.x, lifted.y + CATCH, lifted.z);
-            this.move({ ...lifted, y: under?.point.y ?? 0 }, this.hostOf(under));
+            const { y, on } = this.footing(lifted, under);
+            this.move({ ...lifted, y }, on);
         }
         const good = this.good.find(({ id }) => id === this.lift!.id);
         if (!this.fits && good) this.move(good, good.on);
@@ -287,7 +403,8 @@ export class PackRoomEditor {
         const under = set.under(x, y + (by.y ? CATCH : 0.3), z);
         const top = under?.point.y ?? 0;
         if (!by.y || y - top < CATCH) {
-            this.move({ x, y: top, z, turn }, this.hostOf(under));
+            const { y: foot, on } = this.footing({ x, z, turn }, under);
+            this.move({ x, y: foot, z, turn }, on);
             return;
         }
         this.falling = true;
@@ -296,6 +413,10 @@ export class PackRoomEditor {
 
     /** Take a piece in hand: it goes where the pointer goes, held by its middle. */
     take(id: string): void {
+        if (this.group.length) {
+            this.takeGroup(null);
+            return;
+        }
         this.settle();
         if (!this.pieces.some(piece => piece.id === id)) return;
         this.chosen = id;
@@ -311,6 +432,7 @@ export class PackRoomEditor {
     putDown(): boolean {
         if (!this.following || !this.fits) return false;
         this.following = false;
+        this.stuck = null;
         this.idle = 0;
         this.tell();
         return true;
@@ -318,13 +440,15 @@ export class PackRoomEditor {
 
     /** Back to before it was picked up. */
     cancel(): void {
-        const { lift } = this;
+        const lift = this.lift ?? this.groupLift;
         if (!lift) return;
         this.following = false;
         this.fits = true;
         this.lift = null;
+        this.groupLift = null;
+        this.stuck = null;
         this.pieces = lift.before;
-        if (!this.pieces.some(({ id }) => id === this.chosen)) this.chosen = null;
+        this.keepKnown();
         this.host.rebuild(this.pieces);
         this.tell();
     }
@@ -360,6 +484,7 @@ export class PackRoomEditor {
         this.settle();
         this.base ??= this.pieces;
         this.chosen = null;
+        this.group = [];
         this.replace(pieces);
     }
 
@@ -399,7 +524,7 @@ export class PackRoomEditor {
         this.saved = by(this.saved);
         this.pieces = exactly ?? by(this.pieces);
         this.undos.splice(0, this.undos.length, ...this.undos.map(by));
-        if (!this.pieces.some(({ id }) => id === this.chosen)) this.chosen = null;
+        this.keepKnown();
         this.tell();
         return this.pieces;
     }
@@ -423,12 +548,22 @@ export class PackRoomEditor {
         this.edits = 0;
         this.base = null;
         this.chosen = null;
+        this.group = [];
         if (this.unsaved) this.replace(this.saved);
         else this.tell();
     }
 
     /** Take the chosen piece out of the room, with what is on it. */
     putAway(): void {
+        if (this.group.length) {
+            if (this.following) this.cancel();
+            this.settle();
+            this.accept();
+            const chosen = this.group;
+            this.remember(this.pieces);
+            this.replace(putAwayGroup(this.pieces, chosen));
+            return;
+        }
         const id = this.chosen;
         if (!id) return;
         this.accept();
@@ -446,6 +581,8 @@ export class PackRoomEditor {
         if (this.following) this.cancel();
         this.settle();
         this.accept();
+        this.group = [];
+        this.several = false;
         const ways = this.host.pieces().ways({ file, name });
         const set = this.host.set();
         const inside = set.inside(near.x, near.z);
@@ -462,15 +599,21 @@ export class PackRoomEditor {
         if (this.lift) this.lift = { ...this.lift, before };
     }
 
-    /** The next piece by the Pokémon, for a press without a pointer. */
-    next(from: FloorPoint): void {
+    /** The next piece by the Pokémon, for a press without a pointer; choosing several, only the keys go there. */
+    next(from: FloorPoint, way: -1 | 1 = 1): void {
         if (this.following) return;
         this.settle();
         const set = this.host.set();
         const far = new Map(this.pieces.map(({ id }) => [id, set.boxOf(id).distanceToPoint(new THREE.Vector3(from.x, 0.7, from.z))]));
         const near = [...this.pieces].sort((a, b) => far.get(a.id)! - far.get(b.id)!);
-        const now = near.findIndex(({ id }) => id === this.chosen);
-        this.choose(near[(now + 1) % Math.max(1, near.length)]?.id ?? null);
+        const now = near.findIndex(({ id }) => id === (this.several ? this.cursor : this.chosen));
+        const id = near[(now < 0 && way < 0 ? near.length - 1 : now + way + near.length) % Math.max(1, near.length)]?.id ?? null;
+        if (!this.several) {
+            this.choose(id);
+            return;
+        }
+        this.cursor = id;
+        this.tell();
     }
 
     /** One step across the view: right and away from the lens are positive. */
@@ -483,6 +626,10 @@ export class PackRoomEditor {
 
     /** Along the room this far, meters: a tapped handle's step, or a stick's. */
     push(x: number, y: number, z: number): void {
+        if (this.group.length) {
+            this.moveGroupBy({ x, y, z, turn: 0 });
+            return;
+        }
         const piece = this.ready();
         if (!piece) return;
         const ways = this.host.pieces().ways(piece);
@@ -490,7 +637,8 @@ export class PackRoomEditor {
         if (ways.mount !== 'stand' || y) this.move(to, piece.on);
         else {
             const under = this.host.set().under(to.x, piece.y + 0.3, to.z);
-            this.move({ ...to, y: under?.point.y ?? 0 }, this.hostOf(under));
+            const { y: top, on } = this.footing(to, under);
+            this.move({ ...to, y: top }, on);
         }
         this.stepped(piece);
     }
@@ -501,6 +649,10 @@ export class PackRoomEditor {
     }
 
     turn(way: -1 | 1): void {
+        if (this.group.length) {
+            this.moveGroupBy({ ...GROUP_STILL, turn: way * (this.fine ? FINE : STEP).turn });
+            return;
+        }
         const piece = this.ready();
         if (!piece) return;
         this.turned = null;
@@ -510,6 +662,10 @@ export class PackRoomEditor {
 
     /** Up or down a little: a picture on its wall, a shelf's row. Past what is in the way, to the next height it fits at. */
     raiseBy(way: -1 | 1): void {
+        if (this.group.length) {
+            this.moveGroupBy({ ...GROUP_STILL, y: way * (this.fine ? FINE : STEP).raise });
+            return;
+        }
         const piece = this.ready();
         if (!piece) return;
         const step = (this.fine ? FINE : STEP).raise;
@@ -524,6 +680,10 @@ export class PackRoomEditor {
 
     /** Move what is in hand to where a ray points, the point it is held by under it. */
     place(ray: THREE.Raycaster): void {
+        if (this.groupLift) {
+            this.placeGroup(ray);
+            return;
+        }
         const piece = this.held();
         if (!piece || !this.following) return;
         const set = this.host.set();
@@ -546,7 +706,9 @@ export class PackRoomEditor {
             const at = level(held, 0, set);
             if (at) this.move({ ...piece, ...at, y: 0 }, null);
         } else if (hit.normal.y > 0.7) {
-            this.move({ ...piece, x: hit.point.x, y: hit.point.y, z: hit.point.z }, this.hostOf(hit));
+            const to = { ...piece, x: hit.point.x, z: hit.point.z };
+            const { y, on } = this.footing(to, hit);
+            this.move({ ...to, y }, on);
         } else {
             this.beside(piece, hit, ways.faces);
         }
@@ -595,7 +757,8 @@ export class PackRoomEditor {
         const x = hit.point.x + out.x * reach;
         const z = hit.point.z + out.z * reach;
         const under = this.host.set().under(x, Math.max(0.3, hit.point.y), z);
-        this.move({ x, z, y: under?.point.y ?? 0, turn }, this.hostOf(under));
+        const { y, on } = this.footing({ x, z, turn }, under);
+        this.move({ x, z, y, turn }, on);
     }
 
     /** A wall turns a piece's back to itself once; turned by hand after that, it stays so. */
@@ -609,7 +772,7 @@ export class PackRoomEditor {
     /** What a piece put down there stands on. A carpet is the floor: moving it leaves the chairs. */
     private hostOf(hit: PackHit | null): string | null {
         const host = hit && this.pieces.find(({ id }) => id === hit.id);
-        return host && !/carpet|_mat(_|$)|rug/i.test(host.name) ? host.id : null;
+        return host && !isFlat(host.name) ? host.id : null;
     }
 
     private held(): DecorPiece | null {
@@ -634,15 +797,9 @@ export class PackRoomEditor {
         // Whoever moves something in it has taken it.
         this.accept();
         const piece = this.held()!;
-        const set = this.host.set();
         const family = familyOf(this.pieces, piece.id);
-        const own = set.cellsOf(new Set([piece.id]));
-        const rest = set.cellsOf(new Set([...family].filter(id => id !== piece.id)));
-        const back = new THREE.Matrix4().makeRotationY(-THREE.MathUtils.degToRad(piece.turn)).multiply(new THREE.Matrix4().makeTranslation(-piece.x, -piece.y, -piece.z));
-        const cells = [...own, ...rest].map(cell => cell.applyMatrix4(back));
-        const group = set.lift(family);
-        this.lift = { id: piece.id, family, group, from: piece, before: this.pieces, cells, points: set.pointsOf(piece.id).map(point => point.applyMatrix4(back)), filled: set.filledByOthers(), crowded: 0 };
-        this.lift = { ...this.lift, crowded: this.crowding(piece) };
+        const shape = this.shapeOf(piece, family);
+        this.lift = { ...shape, group: this.host.set().lift(family) };
         this.grabbed = null;
         this.falling = false;
         this.over.clear();
@@ -651,37 +808,184 @@ export class PackRoomEditor {
         this.fits = true;
     }
 
+    /** How a piece lies, for wherever it is moved to. Asked before it is lifted. */
+    private shapeOf(piece: DecorPiece, family: ReadonlySet<string>): Omit<Lift, 'group'> {
+        const set = this.host.set();
+        const own = set.cellsOf(new Set([piece.id]));
+        const rest = set.cellsOf(new Set([...family].filter(id => id !== piece.id)));
+        const back = new THREE.Matrix4().makeRotationY(-THREE.MathUtils.degToRad(piece.turn)).multiply(new THREE.Matrix4().makeTranslation(-piece.x, -piece.y, -piece.z));
+        const cells = [...own, ...rest].map(cell => cell.applyMatrix4(back));
+        return { id: piece.id, family, from: piece, before: this.pieces, cells, points: set.pointsOf(piece.id).map(point => point.applyMatrix4(back)) };
+    }
+
+    private raiseGroup(): GroupLift | null {
+        if (this.groupLift) {
+            this.idle = 0;
+            return this.groupLift;
+        }
+        const chosen = this.group;
+        const leaders = leadersOf(this.pieces, chosen);
+        if (!leaders.length) return null;
+        this.accept();
+        const whole = wholeOf(this.pieces, chosen);
+        const shapes = leaders.map(piece => this.shapeOf(piece, familyOf(this.pieces, piece.id)));
+        const group = this.host.set().lift(whole);
+        const pack = this.host.pieces();
+        const ways = waysOf(leaders.map(piece => {
+            const { mount, faces } = pack.ways(piece);
+            return { mount, wall: piece.turn + faces };
+        }));
+        this.by = GROUP_STILL;
+        this.stuck = null;
+        this.falling = false;
+        this.idle = 0;
+        this.fits = true;
+        return this.groupLift = { leaders: shapes.map(shape => ({ ...shape, group })), whole, group, before: this.pieces, middle: middleOf(leaders), ways, grabbed: null };
+    }
+
+    /** Take the group in hand, by the point a ray meets it at, or by the floor in its middle. */
+    private takeGroup(held: THREE.Vector3 | null, leader?: string): void {
+        this.settle();
+        const lift = this.raiseGroup();
+        if (!lift) return;
+        const by = lift.leaders.find(({ id }) => id === leader)?.from;
+        const ways = by && this.host.pieces().ways(by);
+        const at = held ?? new THREE.Vector3(lift.middle.x, 0, lift.middle.z);
+        this.groupLift = { ...lift, grabbed: { at, wall: by && ways?.mount === 'wall' ? wallOf(by.turn + ways.faces).normal : null, by: GROUP_STILL } };
+        this.following = true;
+        this.tell();
+    }
+
+    private grabGroup(ray: THREE.Raycaster): void {
+        if (this.following) return;
+        this.settle();
+        const [hit] = this.host.set().struck(ray);
+        if (!hit) return;
+        this.takeGroup(hit.point.clone(), leadersOf(this.pieces, this.group).find(({ id }) => familyOf(this.pieces, id).has(hit.id))?.id);
+    }
+
+    /** The point it is held by follows the pointer: along its wall, or as high over the floor as it was. */
+    private placeGroup(ray: THREE.Raycaster): void {
+        const lift = this.groupLift;
+        if (!lift?.grabbed || !this.following) return;
+        const { at, wall, by } = lift.grabbed;
+        const from = ray.ray.origin.clone().sub(this.host.set().group.position);
+        const normal = wall ?? UP;
+        const toward = ray.ray.direction.dot(normal);
+        const far = (at.dot(normal) - from.dot(normal)) / toward;
+        if (!(Math.abs(toward) > 0.02) || far <= 0) return;
+        const to = from.addScaledVector(ray.ray.direction, far);
+        this.goGroup({ x: by.x + to.x - at.x, y: by.y + to.y - at.y, z: by.z + to.z - at.z, turn: this.by.turn });
+    }
+
+    /** One step of the whole group, by a key, a button or the stick. */
+    private moveGroupBy(step: GroupBy): void {
+        const lift = this.raiseGroup();
+        if (!lift) return;
+        const { by } = this;
+        const to = (times: number): GroupBy => ({ x: by.x + step.x * times, y: by.y + step.y, z: by.z + step.z * times, turn: by.turn + step.turn });
+        // Another piece's very place is stepped over: it is no wall.
+        const far = Math.hypot(step.x, step.z);
+        const over = far > 0 ? [OVER / 2, OVER].map(most => Math.max(1, Math.round(most / far))) : [];
+        this.goGroup(to([1, ...over].find(times => !this.stopsGroup(lift, allowed(to(times), lift.ways))) ?? 1));
+    }
+
+    /** All of it there, or as far along one way of the room as all of it can go, or not at all. */
+    private goGroup(want: GroupBy): void {
+        const lift = this.groupLift!;
+        const { by } = this;
+        const to = allowed(want, lift.ways);
+        const goes = (each: GroupBy): boolean => (['x', 'z', 'turn'] as const).some(way => Math.abs(each[way] - by[way]) > 1e-6);
+        this.bound = goes(want) && !goes(to);
+        const first = this.stopsGroup(lift, to);
+        // A wall in the way of one is slid along by all.
+        const next = !first ? to : [{ ...to, z: by.z }, { ...to, x: by.x }].find(each => (Math.abs(each.x - by.x) > 1e-6 || Math.abs(each.z - by.z) > 1e-6) && !this.stopsGroup(lift, each));
+        this.stuck = first ?? (this.bound ? lift.leaders.find(({ from }) => this.host.pieces().ways(from).mount === 'wall')?.id ?? null : null);
+        if (next) {
+            this.by = next;
+            this.pieces = moveGroup(lift.before, this.group, next);
+            const { x, z } = lift.middle;
+            lift.group.matrix.makeRotationY(THREE.MathUtils.degToRad(next.turn)).setPosition(x + next.x, next.y, z + next.z).multiply(new THREE.Matrix4().makeTranslation(-x, 0, -z));
+            lift.group.matrixWorldNeedsUpdate = true;
+        }
+        this.tell();
+    }
+
+    /** The first of the group that could not be there, or null. */
+    private stopsGroup(lift: GroupLift, by: GroupBy): string | null {
+        const moved = new Map(moveGroup(lift.before, this.group, by).map(piece => [piece.id, piece]));
+        for (const each of lift.leaders) {
+            const pose = moved.get(each.id)!;
+            const home = by.x === 0 && by.y === 0 && by.z === 0 && by.turn === 0;
+            if (home) continue;
+            const inside = this.indoors(each, pose);
+            const hangs = this.host.pieces().ways(each.from).mount !== 'stand';
+            const high = hangs ? THREE.MathUtils.clamp(pose.y, Math.min(0.05, each.from.y), this.roof(each.from, each.points.reduce((most, { y }) => Math.max(most, y), 0))) : pose.y;
+            if (Math.abs(inside.x - pose.x) > 1e-3 || Math.abs(inside.z - pose.z) > 1e-3 || Math.abs(high - pose.y) > 1e-3) return each.id;
+            if (!this.fitsAt(each, pose, pose.on, lift.whole)) return each.id;
+        }
+        return null;
+    }
+
     private move(to: DecorPose, on: string | null): void {
         const { lift } = this;
         if (!lift) return;
+        const pose = this.indoors(lift, to);
+        this.pieces = carry(this.pieces, lift.id, pose, on);
+        lift.group.matrix.copy(poseMatrix(pose)).multiply(poseMatrix(lift.from).invert());
+        lift.group.matrixWorldNeedsUpdate = true;
+        this.fits = this.loose || this.fitsAt(lift, pose, on, lift.family);
+        if (this.fits && !this.falling) this.good = this.pieces;
+        this.tell();
+    }
+
+    /** That pose, or the nearest to it with all of the piece inside the walls. */
+    private indoors(lift: Lift, to: DecorPose): DecorPose {
         const inside = this.host.set().inside(to.x, to.z);
-        const along = (x: number, z: number): number => this.reach(to.turn, new THREE.Vector3(x, 0, z));
+        const along = (x: number, z: number): number => this.reach(to.turn, new THREE.Vector3(x, 0, z), lift);
         // What the room hung nearer the wall than that (a magnet, a thin frame) may stay as near.
         const keep = (value: number, least: number, most: number, had: number): number => {
             if (least > most) return (least + most) / 2;
             return THREE.MathUtils.clamp(value, Math.min(least, had), Math.max(most, had));
         };
-        const pose: DecorPose = {
+        return {
             x: keep(to.x, inside.minX + along(-1, 0), inside.maxX - along(1, 0), lift.from.x),
             y: to.y,
             z: keep(to.z, inside.minZ + along(0, -1), inside.maxZ - along(0, 1), lift.from.z),
             turn: normalTurn(to.turn),
         };
-        this.pieces = carry(this.pieces, lift.id, pose, on);
-        lift.group.matrix.copy(poseMatrix(pose)).multiply(poseMatrix(lift.from).invert());
-        lift.group.matrixWorldNeedsUpdate = true;
+    }
+
+    /** Whether a piece may be put there; `moving` moves with it, and is never in its way. */
+    private fitsAt(lift: Lift, pose: DecorPose, on: string | null, moving: ReadonlySet<string>): boolean {
         // What hangs, or is on the floor, needs nothing under it.
-        const stands = !this.falling && (on !== null || (pose.y > STEPPED && this.host.pieces().ways(this.held()!).mount === 'stand'));
-        const home = this.homeAt(pose, NEAR_HOME);
-        const crowded = Math.max(lift.crowded, home ? this.crowding(home) : 0);
-        this.fits = this.loose || !this.onTaken(pose) && this.crowding(pose) <= Math.max(INSIDE, crowded + 0.02) && (!stands || (!!home && home.y === pose.y) || this.isHeldUp(pose));
-        if (this.fits && !this.falling) this.good = this.pieces;
-        this.tell();
+        const stands = !this.falling && (on !== null || (pose.y > STEPPED && this.host.pieces().ways(lift.from).mount === 'stand'));
+        const home = this.homeAt(pose, NEAR_HOME, lift.id);
+        return !this.onTaken(pose, lift) && !this.inAnothersPlace(pose, lift, moving) && (!stands || (!!home && home.y === pose.y) || (on !== null && moving.has(on)) || this.isHeldUp(pose, lift));
+    }
+
+    /** Two pieces in one place, unless the room itself had them so. */
+    private inAnothersPlace(pose: DecorPose, lift: Lift, moving: ReadonlySet<string>): boolean {
+        return !this.homeAt(pose, HOME, lift.id) && inPlaceOf({ ...lift.from, ...pose }, this.pieces.filter(({ id }) => !moving.has(id)));
+    }
+
+    /**
+     * What a piece stands on there: what is under it, or, where that is too
+     * small to hold it up, the next thing down. So it stands over a cup on
+     * the table, and in a bush, not on it.
+     */
+    private footing({ x, z, turn }: Omit<DecorPose, 'y'>, under: PackHit | null): { readonly y: number; readonly on: string | null } {
+        let at = under;
+        for (let i = 0; at && at.point.y > STEPPED && i < 12; i++) {
+            const pose = { x, y: at.point.y, z, turn };
+            if (this.isHeldUp(pose) || this.homeAt(pose, NEAR_HOME)?.y === pose.y) break;
+            at = this.host.set().under(x, at.point.y - 0.02, z);
+        }
+        return { y: at?.point.y ?? 0, on: this.hostOf(at) };
     }
 
     /** Where the room had the piece in hand (the pack's own place, or the one last saved), if this pose is within reach of it. */
-    private homeAt(pose: DecorPose, reach: number): DecorPiece | null {
-        const id = this.lift?.id;
+    private homeAt(pose: DecorPose, reach: number, id = this.lift?.id): DecorPiece | null {
         const homes = [this.saved, this.host.pieces().first].flatMap(list => list.find(piece => piece.id === id) ?? []);
         return homes.find(home => Math.hypot(home.x - pose.x, home.y - pose.y, home.z - pose.z) <= reach && normalTurn(home.turn) === normalTurn(pose.turn)) ?? null;
     }
@@ -693,9 +997,9 @@ export class PackRoomEditor {
     }
 
     /** On a table or a shelf, enough of a piece has something under it not to tip off. */
-    private isHeldUp(pose: DecorPose): boolean {
+    private isHeldUp(pose: DecorPose, lift = this.lift): boolean {
         const set = this.host.set();
-        const reach = (x: number, z: number): number => this.reach(pose.turn, new THREE.Vector3(x, 0, z)) * SPREAD;
+        const reach = (x: number, z: number): number => this.reach(pose.turn, new THREE.Vector3(x, 0, z), lift) * SPREAD;
         const [left, right, back, front] = [-reach(-1, 0), reach(1, 0), -reach(0, -1), reach(0, 1)];
         let held = 0;
         for (const x of [left, 0, right]) {
@@ -708,8 +1012,7 @@ export class PackRoomEditor {
     }
 
     /** How far the piece itself goes from its place along a level way. */
-    private reach(turn: number, way: THREE.Vector3): number {
-        const { lift } = this;
+    private reach(turn: number, way: THREE.Vector3, lift = this.lift): number {
         if (!lift) return 0;
         const own = way.clone().applyAxisAngle(UP, -THREE.MathUtils.degToRad(turn));
         let far = 0;
@@ -723,42 +1026,34 @@ export class PackRoomEditor {
         return high;
     }
 
-    /** How much of what is in hand would be inside other pieces, a little drawn in so that touching is not. */
-    private crowding(pose: DecorPose): number {
-        const { lift } = this;
-        if (!lift?.cells.length) return 0;
-        const at = new THREE.Vector3();
-        const matrix = poseMatrix(pose);
-        let [asked, inside] = [0, 0];
-        for (const cell of lift.cells) {
-            if (cell.y < 0.1) continue;
-            const far = Math.hypot(cell.x, cell.z);
-            const drawn = far > 0.08 ? (far - 0.08) / far : 0;
-            at.set(cell.x * drawn, cell.y, cell.z * drawn).applyMatrix4(matrix);
-            asked++;
-            if (lift.filled.has(cellOf(at.x, at.y, at.z))) inside++;
-        }
-        return asked ? inside / asked : 0;
-    }
-
     /** Whether its foot is on ground something else has; its branches may hang over that. */
-    private onTaken(pose: DecorPose): boolean {
+    private onTaken(pose: DecorPose, lift: Lift): boolean {
         const at = new THREE.Vector3();
         const matrix = poseMatrix(pose);
         let [asked, taken] = [0, 0];
-        for (const cell of this.lift?.cells ?? []) {
+        for (const cell of lift.cells) {
             if (at.copy(cell).applyMatrix4(matrix).y > FOOT) continue;
             asked++;
             if (this.host.set().isTaken(at.x, at.z)) taken++;
         }
-        return taken > asked * INSIDE;
+        return taken > asked * ON_TAKEN;
+    }
+
+    /** What of a group stood on something left behind stands on what is under it now, as high. */
+    private standAnew({ leaders, whole }: GroupLift): void {
+        const left = new Set(leaders.filter(({ from }) => from.on !== null && !whole.has(from.on)).map(({ id }) => id));
+        if (!left.size || JSON.stringify(this.by) === JSON.stringify(GROUP_STILL)) return;
+        this.pieces = this.pieces.map(piece => (left.has(piece.id) ? { ...piece, on: this.hostOf(this.host.set().under(piece.x, piece.y + GIVE, piece.z)) } : piece));
     }
 
     /** Build the room round what was moved. */
     private settle(): void {
-        const { lift } = this;
+        const lift = this.lift ?? this.groupLift;
         if (!lift || this.following) return;
+        if (this.groupLift) this.standAnew(this.groupLift);
         this.lift = null;
+        this.groupLift = null;
+        this.stuck = null;
         this.turned = null;
         if (JSON.stringify(lift.before) !== JSON.stringify(this.pieces)) {
             this.remember(lift.before);
@@ -771,11 +1066,22 @@ export class PackRoomEditor {
     private replace(pieces: readonly DecorPiece[]): void {
         this.pieces = pieces;
         this.lift = null;
+        this.groupLift = null;
+        this.stuck = null;
         this.fits = true;
-        if (!pieces.some(({ id }) => id === this.chosen)) this.chosen = null;
+        this.keepKnown();
         this.host.rebuild(pieces);
         this.ringChosen();
         this.tell();
+    }
+
+    /** What is no longer here is no longer chosen. */
+    private keepKnown(): void {
+        const known = new Set(this.pieces.map(({ id }) => id));
+        const all = this.all.filter(id => known.has(id));
+        this.group = all.length > 1 ? all : [];
+        this.chosen = all.length === 1 ? all[0] : null;
+        if (this.cursor && !known.has(this.cursor)) this.cursor = null;
     }
 
     private remember(before: readonly DecorPiece[]): void {
@@ -792,13 +1098,27 @@ export class PackRoomEditor {
         return this.pieces !== this.saved && JSON.stringify(this.pieces) !== JSON.stringify(this.saved);
     }
 
+    /** What of a set is ringed as chosen: each piece of a group for itself. */
+    shapes(set: PackSet): THREE.Object3D | readonly THREE.Object3D[] | null {
+        return this.group.length ? this.group.flatMap(id => set.shapeOf(id) ?? []) : this.chosen ? set.shapeOf(this.chosen) : null;
+    }
+
     private ringChosen(): void {
         const set = this.host.set();
-        set.marked = this.chosen ? set.shapeOf(this.chosen) : null;
+        set.marked = this.shapes(set);
     }
 
     /** The chosen piece's box as it stands or hangs now, the set's space, for what the view shows over it. */
     chosenBox(): THREE.Box3 | null {
+        if (this.cursor && !this.groupLift && !this.lift) return this.host.set().boxOf(this.cursor);
+        if (this.group.length) {
+            const box = this.groupLift ? this.groupLift.leaders.reduce((all, { id, points }) => {
+                const matrix = poseMatrix(this.pieces.find(each => each.id === id)!);
+                for (const point of points) all.expandByPoint(point.clone().applyMatrix4(matrix));
+                return all;
+            }, new THREE.Box3()) : this.group.reduce((all, id) => all.union(this.host.set().boxOf(id)), new THREE.Box3());
+            return box;
+        }
         const piece = this.held();
         if (!piece) return null;
         if (!this.lift) return this.host.set().boxOf(piece.id);
@@ -806,18 +1126,25 @@ export class PackRoomEditor {
         return new THREE.Box3().setFromPoints(this.lift.points.map(point => point.clone().applyMatrix4(matrix)));
     }
 
+    private groupTurns(): boolean {
+        const pack = this.host.pieces();
+        return leadersOf(this.pieces, this.group).every(piece => pack.ways(piece).mount !== 'wall');
+    }
+
     private tell(): void {
         const piece = this.held();
         const state: DecorState = {
             chosen: piece ? pieceLabel(piece.name) : null,
             piece: piece ? { id: piece.id, file: piece.file, name: piece.name } : null,
-            following: this.following, fits: this.fits,
+            following: this.following, fits: this.fitting,
+            bound: this.bound && this.stuck !== null, count: this.all.length, several: this.several, turns: this.group.length ? this.groupTurns() : true,
+            cursor: this.cursor ? { name: pieceLabel(this.pieces.find(({ id }) => id === this.cursor)?.name ?? ''), chosen: this.all.includes(this.cursor) } : null,
             canUndo: this.following || this.undos.length > 0,
             trying: this.base !== null,
             // Told once it is put down: while it moves this would be asked at every step.
-            changed: this.lift ? true : this.changed,
-            unsaved: this.lift ? true : this.unsaved,
-            edits: Math.abs(this.edits) + (this.lift ? 1 : 0),
+            changed: this.lift || this.groupLift ? true : this.changed,
+            unsaved: this.lift || this.groupLift ? true : this.unsaved,
+            edits: Math.abs(this.edits) + (this.lift || this.groupLift ? 1 : 0),
         };
         const told = JSON.stringify(state);
         if (told === this.told) return;

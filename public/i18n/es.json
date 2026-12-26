@@ -23256,7 +23256,19 @@
             "holding": "En la mano: {{name}}",
             "notAdded": "{{name}} no se cargó",
             "full": "En esta casa caben {{most}} piezas. Guarda una para añadir otra.",
-            "keys": "Arrastra una pieza de la lista a la vista para colocarla, o haz clic en ella para cogerla. Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Mayús con cualquiera de ellas hace el paso pequeño; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
+            "several": {
+                "label": "Elegir varias",
+                "key": "Añadir / quitar",
+                "count": "Elegidas: {{count}}",
+                "how": "Haz clic o toca las piezas, o arrastra un recuadro a su alrededor",
+                "at": "{{name}}: elegida.",
+                "notAt": "{{name}}: no elegida.",
+                "acts": "Mover las piezas elegidas",
+                "wall": "Una pieza en la pared solo se desliza por ella",
+                "away": "¿Retirar {{count}} piezas?",
+                "awayBody": "Lo que hay sobre ellas también se retira. Puedes deshacerlo."
+            },
+            "keys": "Arrastra una pieza de la lista a la vista para colocarla, o haz clic en ella para cogerla. Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Ctrl y clic añade una pieza o la quita, y Ctrl y arrastrar dibuja un recuadro alrededor de varias. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Mayús con cualquiera de ellas hace el paso pequeño; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
             "act": {
                 "next": "Siguiente pieza",
                 "turnLeft": "Girar pieza a la izquierda",

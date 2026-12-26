@@ -250,8 +250,8 @@ export interface PackRoomStage extends SharedRoomStage {
     peopled(): boolean;
     /** The rooms of the home on show whose finished set lets the team sleep there. */
     setBedrooms(rooms: readonly number[]): void;
-    /** Keep the camera on the Pokémon, close, or on the whole room. */
-    setFollow(on: boolean): void;
+    /** Keep the camera on the Pokémon, close, or on the whole room. `stay` leaves it as it is until somebody walks or moves it. */
+    setFollow(on: boolean, stay?: boolean): void;
     turn(direction: -1 | 1): void;
     /** Use what the Pokémon stands at, or get up. */
     use(): void;
@@ -260,6 +260,10 @@ export interface PackRoomStage extends SharedRoomStage {
     /** Move the furniture instead of using it. */
     setDecorating(on: boolean): void;
     decorate(act: PackRoomDecorAct): void;
+    /** Choose several pieces, one press after another, until this is put off again. */
+    setSeveral(on: boolean): void;
+    /** Put back what is in hand. */
+    putBack(): void;
     /** Look at the furniture instead of using it: a press takes a copy of a piece up to be turned, and nothing in the room moves. */
     setBrowsing(on: boolean): void;
     /** Choose a piece of the room by its name in the pack, and bring the camera to it; false when it is not there. */
@@ -378,6 +382,15 @@ export class PackRoomFloor {
     isOpen(x: number, z: number): boolean {
         const i = this.index(x, z);
         return i >= 0 && this.parts[i] > 0;
+    }
+
+    /** How much floor can be walked to from a point, square meters; 0 where nobody can stand. */
+    space(x: number, z: number): number {
+        const i = this.index(x, z);
+        const part = i < 0 ? 0 : this.parts[i];
+        let cells = 0;
+        if (part) for (const each of this.parts) if (each === part) cells++;
+        return cells * PackRoomFloor.CELL ** 2;
     }
 
     /** The open point nearest to one, on `part` if given, that keeps `clear` off each of `others`; or null on a floor with none. */
