@@ -26,7 +26,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { type InputDevice, InputDeviceService } from '../../../core/services/input/input-device.service';
+import { formatBoundPrompt, type InputDevice, InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { AssetService } from '../../../core/services/asset.service';
@@ -43,6 +43,7 @@ import {
     FishingService,
 } from '../services/fishing.service';
 import type { AnglerPhase } from '../lib/pier/lake-phase';
+import { LakeCheerService } from '../services/lake-cheer.service';
 import { LakeSpeechService } from '../services/lake-speech.service';
 import { PierService } from '../services/pier.service';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -105,8 +106,10 @@ import { LakesideScene } from './lakeside-scene';
 /**
  * The actions whose keys the camera must never take, whatever they are
  * bound to: the reel's strike, the pond's leave and the report shortcut.
+ * Cheer's is the camera's too, for a player who bound it there, except while
+ * there is somebody to cheer for (`isCheerKey`).
  */
-const LAKE_RESERVED_KEYS: readonly InputAction[] = [...FISHING_ACTIONS, ...GLOBAL_ACTIONS];
+const LAKE_RESERVED_KEYS: readonly InputAction[] = [...FISHING_ACTIONS, ...GLOBAL_ACTIONS].filter(action => action !== INPUT_ACTIONS.FISHING_CHEER);
 
 /** The actions the lake answers on the pad, whatever they are bound to: such a button is not the emote wheel's. */
 const LAKE_PAD_ACTIONS: readonly InputAction[] = [...FISHING_ACTIONS, ...CAMP_3D_CAMERA_ACTIONS];
@@ -284,6 +287,12 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  * - **The other anglers' names, bubbles and emotes** (doc 108 §4) are
  *   `LakesideLabelsComponent`, placed on each drawn frame from the heads the
  *   scene reports; what is said is `LakeSpeechService`'s.
+ * - **A rare catch** (doc 108 §4) is one line under the log and a Cheer
+ *   button, `LakeCheerService`'s: they wait out your own bite, the reel and a
+ *   side panel. Cheer is pressed with its own key or pad button
+ *   (`FISHING_CHEER`) from anywhere on the lake, or the button, which never
+ *   takes focus by itself; when it goes with focus on it, focus goes back to
+ *   the action button.
  * - **Announcements** (§3.4) are the service's session log, rendered as this
  *   stage's `role="log"` polite region; the bite also goes to an assertive
  *   one. The canvas's name gains a phase line on each phase change.
@@ -293,7 +302,7 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
  */
 @Component({
     imports: [HudDockLaneComponent, LakesideLabelsComponent, LibGameButtonDirective, LibProgressBarComponent, View3dCameraToolsComponent, View3dPinchHintComponent],
-    providers: [LakeSpeechService],
+    providers: [LakeSpeechService, LakeCheerService],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -347,12 +356,38 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                  on it: the log at the top, the result card and the chat at the
                  bottom. The reel and the action button hold the right edge. -->
             <div class="stage-hud">
-                <!-- The session log (§3.4): the service's lines, newest last.
-                     Tracked by an id, not an index, so a full log dropping its
-                     oldest line does not re-announce the ones still on show. -->
-                <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
-                    @for (line of logLines(); track line.id) {
-                        <p class="log-line pmd-hud-panel" data-screen-notice-avoid>{{ line.text }}</p>
+                <div class="stage-top">
+                    <!-- The session log (§3.4): the service's lines, newest last.
+                         Tracked by an id, not an index, so a full log dropping its
+                         oldest line does not re-announce the ones still on show. -->
+                    <div class="log" role="log" aria-live="polite" [attr.aria-label]="t('story.fishing.ui.log')">
+                        @for (line of logLines(); track line.id) {
+                            <p class="log-line pmd-hud-panel" data-screen-notice-avoid>{{ line.text }}</p>
+                        }
+                    </div>
+                    @if (sharedPier) {
+                        <!-- Somebody's rare catch, and the cheer for it. The line's
+                             box is always there, so it is a live region before it
+                             has anything to say; the button is outside it. -->
+                        <div class="news" [class.pmd-hud-panel]="cheers.line()" [attr.data-screen-notice-avoid]="cheers.line() ? '' : null">
+                            <div role="status" data-said="news">
+                                @if (cheers.line(); as line) {
+                                    @for (one of [line]; track one.id) {
+                                        <p class="news-line">{{ t(one.key, one.params) }}</p>
+                                    }
+                                }
+                            </div>
+                            @if (cheers.offered()) {
+                                <button
+                                    #cheerButton
+                                    type="button"
+                                    libGameBtn variant="secondary" class="stage-button pmd-hud-btn cheer"
+                                    [attr.aria-label]="cheerName()"
+                                    (click)="cheer()">
+                                    {{ cheerPrompt() }}
+                                </button>
+                            }
+                        </div>
                     }
                 </div>
                 <!-- The one time-critical moment, said at once (§3.4). -->
@@ -562,6 +597,9 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                    reel reads both to sit under the strip. */
                 --lake-tool-font: calc(max(12px, calc(12px * var(--ui-magnification, 3))) * var(--ui-dialog-zoom-inv, 0.3333));
                 --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                /* The foot of the strip: its 6px inset, one button (the tap
+                   floor or 1.6em of its font) and its 0.3em padding twice. */
+                --lake-strip-foot: calc(6px + max(var(--view3d-tool-min), 1.6 * var(--lake-tool-font)) + 0.6 * var(--lake-tool-font));
             }
             .stage.touch {
                 --view3d-tool-min: calc(32px * var(--ui-dialog-zoom-inv, 0.3333));
@@ -670,14 +708,40 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 width: 40%;
                 padding-top: 0.6em;
             }
-            .log {
+            .stage-top {
                 flex: none;
                 margin-bottom: auto;
                 max-width: 55%;
                 display: flex;
                 flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+            }
+            .news.pmd-hud-panel {
+                padding: 4px 8px;
+            }
+            .news-line {
+                margin: 0;
+                overflow-wrap: anywhere;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+            }
+            .cheer {
+                margin-top: 4px;
+                pointer-events: auto;
+            }
+            .log {
+                display: flex;
+                flex-direction: column;
                 gap: 2px;
                 pointer-events: none;
+            }
+            /* Upright, the camera strip reaches over the left column, so the
+               news starts under it, however few lines the log has. */
+            @media (orientation: portrait) {
+                .log:not(:last-child) {
+                    min-height: calc(var(--lake-strip-foot) - 6px);
+                }
             }
             .log-line {
                 margin: 0;
@@ -753,10 +817,8 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
             .reel {
                 position: absolute;
                 right: 8px;
-                /* Under the camera strip: its 6px inset, one button (the tap
-                   floor or 1.6em of its font), its 0.3em padding twice, then
-                   a 6px gap. */
-                top: calc(12px + max(var(--view3d-tool-min), 1.6 * var(--lake-tool-font)) + 0.6 * var(--lake-tool-font));
+                /* Under the camera strip, with a 6px gap. */
+                top: calc(var(--lake-strip-foot) + 6px);
                 bottom: calc(16px + max(24px, 52px * var(--ui-dialog-zoom-inv, 1)));
                 width: 132px;
                 box-sizing: border-box;
@@ -911,11 +973,13 @@ export class LakesideViewComponent {
     private readonly afterglow = inject(FestivalAfterglowService);
     private readonly pier = inject(PierService);
     protected readonly speech = inject(LakeSpeechService);
+    protected readonly cheers = inject(LakeCheerService);
     protected readonly sharedPier = BALANCE.sharedPier;
     private readonly labels = viewChild(LakesideLabelsComponent);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly actionButton = viewChild.required<ElementRef<HTMLButtonElement>>('actionButton');
+    private readonly cheerButton = viewChild<ElementRef<HTMLButtonElement>>('cheerButton');
 
     protected readonly actionKeys = LAKE_ACTION_KEYS;
     protected readonly landedInKeys = LANDED_IN_KEYS;
@@ -1053,6 +1117,16 @@ export class LakesideViewComponent {
         });
     });
 
+    /** Cheer, with the key or pad button that presses it; bare on touch. */
+    protected readonly cheerPrompt = computed(() => this.inputDevice.boundPrompt(this.t('story.fishing.ui.pier.cheer'), INPUT_ACTIONS.FISHING_CHEER));
+    /** The same for a screen reader, which reads a pad's glyph out as a symbol. */
+    protected readonly cheerName = computed(() =>
+        formatBoundPrompt(
+            this.inputDevice.spokenBinding(INPUT_ACTIONS.FISHING_CHEER, (key, params) => this.t(key, params as Record<string, string | number>)),
+            this.t('story.fishing.ui.pier.cheer'),
+        ),
+    );
+
     /** `ServerClock.now()`, re-read every `clockCheckMs` and on each re-sync. */
     private readonly now = signal(this.clock.now());
     private readonly nightTarget = computed(() => lakeNightTarget(this.now()));
@@ -1068,16 +1142,23 @@ export class LakesideViewComponent {
 
     /**
      * The canvas's accessible name: an override when one is set, else the
-     * setting, with the reel's phase line after it ("…under the moon and
-     * stars. The bobber is floating.").
+     * setting, how many others are fishing (with none, nothing), and the
+     * reel's phase line ("…under the moon and stars. One other is fishing
+     * here. The bobber is floating.").
      */
     protected readonly description = computed(() => {
         const override = this.sceneLine();
         if (override !== null) return override;
         const place = this.t(SCENE_KEYS[lakeLightingPhase(this.nightTarget(), this.twilight())]);
-        const setting = this.skyLanterns() ? `${place} ${this.t(SKY_LANTERNS_KEY)}` : place;
-        const phase = this.phaseLine();
-        return phase ? `${setting} ${phase}` : setting;
+        const others = this.pier.count();
+        return [
+            place,
+            this.skyLanterns() && this.t(SKY_LANTERNS_KEY),
+            others > 0 && (others === 1 ? this.t('story.fishing.ui.pier.othersOne') : this.t('story.fishing.ui.pier.others', { n: others })),
+            this.phaseLine(),
+        ]
+            .filter(Boolean)
+            .join(' ');
     });
 
     private scene: LakesideScene | null = null;
@@ -1088,6 +1169,7 @@ export class LakesideViewComponent {
      * up to the pier is a button that was ALREADY held, not a press.
      */
     private strikePrimed = false;
+    private cheerPadDown = false;
     /**
      * What is holding the reel: keys (by physical code), pointers (by id), the
      * pad's strike buttons, and a latch a screen reader's activation toggles.
@@ -1125,6 +1207,18 @@ export class LakesideViewComponent {
         effect(() => {
             const anglers = this.pier.anglers();
             untracked(() => this.scene?.setAnglers(anglers));
+        });
+
+        // The side panels stand where the news does.
+        this.cheers.waitWhile(() => this.covered() || this.interrupted());
+        // This runs before the template takes the button away, focus and all.
+        effect(() => {
+            if (this.cheers.offered()) return;
+            const gone = untracked(this.cheerButton)?.nativeElement;
+            if (!gone || gone !== gone.ownerDocument.activeElement) return;
+            // The A that pressed it may still be down: on the action button that is not a cast.
+            for (const button of this.strikesDown(activeGamepad())) this.previousStrikeButtons.add(button);
+            this.actionButton().nativeElement.focus();
         });
 
         // The chat's place over the lake, while there is a lake to fish in
@@ -1337,6 +1431,12 @@ export class LakesideViewComponent {
         void this.fishing.releaseCatch();
     }
 
+    /** Cheer for whoever landed the catch on show; refused by the chat, nothing changes. */
+    protected cheer(): void {
+        const angler = this.cheers.cheer();
+        if (angler) this.scene?.cheerFor(angler.place);
+    }
+
     /** A camera button: one step of the gesture it stands for. */
     protected pressTool(command: string): void {
         const known = camp3dCameraCommand(command);
@@ -1435,11 +1535,11 @@ export class LakesideViewComponent {
 
     /** Is any button of the player's FISHING_STRIKE binding down on the pad right now? */
     private padStrikeDown(): boolean {
-        const pad = activeGamepad();
-        return (
-            !!pad &&
-            this.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE).some(button => padButtonPressed(pad, button))
-        );
+        return this.strikesDown(activeGamepad()).length > 0;
+    }
+
+    private strikesDown(pad: Gamepad | null): readonly number[] {
+        return pad ? this.bindings.buttonsFor(INPUT_ACTIONS.FISHING_STRIKE).filter(button => padButtonPressed(pad, button)) : [];
     }
 
     /**
@@ -1455,6 +1555,7 @@ export class LakesideViewComponent {
         this.controls.step(dtSec, drives ? raw : null, triggersFree);
         const pose = this.camera.step(dtSec, null);
         this.checkStrikeButtons(raw, drives && this.focusOnLake());
+        this.checkCheerButtons(raw, drives && !this.chatFocused());
         if (this.fishing.active()) {
             this.fishing.advance();
         }
@@ -1487,11 +1588,7 @@ export class LakesideViewComponent {
             }
             return;
         }
-        const pressed = new Set(
-            this.bindings
-                .buttonsFor(INPUT_ACTIONS.FISHING_STRIKE)
-                .filter(button => padButtonPressed(pad, button)),
-        );
+        const pressed = new Set(this.strikesDown(pad));
         const risingEdge = [...pressed].some(button => !this.previousStrikeButtons.has(button));
         this.previousStrikeButtons.clear();
         for (const button of pressed) this.previousStrikeButtons.add(button);
@@ -1504,6 +1601,14 @@ export class LakesideViewComponent {
             this.padHeld = padHeld;
             this.syncHold();
         }
+    }
+
+    /** A rising edge of the player's FISHING_CHEER binding cheers, whichever of the lake's controls has focus. */
+    private checkCheerButtons(pad: Gamepad | null, mayAct: boolean): void {
+        const down = !!pad && this.bindings.buttonsFor(INPUT_ACTIONS.FISHING_CHEER).some(button => padButtonPressed(pad, button));
+        const pressed = down && !this.cheerPadDown;
+        this.cheerPadDown = down;
+        if (pressed && mayAct && this.cheers.offered()) this.cheer();
     }
 
     /**
@@ -1626,12 +1731,15 @@ export class LakesideViewComponent {
         const win = canvas.ownerDocument.defaultView ?? window;
         const keydown = (event: KeyboardEvent): void => {
             if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
-            if (!this.isReelKey(event, canvas)) return;
+            const reels = this.isReelKey(event, canvas);
+            if (!reels && !this.isCheerKey(event)) return;
             // Stopped on the window's capture phase, so neither the overlay's
             // focus walk nor the button's own activation hears it.
             event.preventDefault();
             event.stopPropagation();
-            if (!event.repeat) this.actAndHold(event);
+            if (event.repeat) return;
+            if (reels) this.actAndHold(event);
+            else this.cheer();
         };
         // Wherever focus has gone, the key that holds the reel lets go of it.
         const keyup = (event: KeyboardEvent): void => {
@@ -1663,6 +1771,27 @@ export class LakesideViewComponent {
         return strike || (event.target === canvas && event.key === 'Enter');
     }
 
+    /** The configured Cheer, while it is offered and the lake drives input: never typed text, never the chat's. */
+    private isCheerKey(event: KeyboardEvent): boolean {
+        return (
+            this.cheers.offered() &&
+            this.lakeHears(event) &&
+            this.bindings.actionFor(event, [INPUT_ACTIONS.FISHING_CHEER]) !== null
+        );
+    }
+
+    /** Is a key pressed here the lake's to read: from inside the view, with nothing over it, and not typing? */
+    private lakeHears(event: KeyboardEvent): boolean {
+        const host = this.host.nativeElement;
+        return (
+            this.dialogs.drivesInput(host) &&
+            event.target instanceof Node &&
+            host.contains(event.target) &&
+            !acceptsTypedText(event.target) &&
+            !this.chatFocused()
+        );
+    }
+
     /**
      * May this key be the camera's? Only while the lake drives input, from
      * focus inside the view, never typed text, never the reel's keys (the
@@ -1670,14 +1799,10 @@ export class LakesideViewComponent {
      * or the report shortcut, so a remap can never make one key do two things.
      */
     private lakeCameraKeyGate(canvas: HTMLCanvasElement): Camp3dKeyGate {
-        const host = this.host.nativeElement;
         return event =>
-            this.dialogs.drivesInput(host) &&
-            event.target instanceof Node &&
-            host.contains(event.target) &&
-            !acceptsTypedText(event.target) &&
-            !this.chatFocused() &&
+            this.lakeHears(event) &&
             !this.isReelKey(event, canvas) &&
+            !this.isCheerKey(event) &&
             this.bindings.actionFor(event, LAKE_RESERVED_KEYS) === null;
     }
 

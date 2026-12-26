@@ -367,11 +367,11 @@ describe('game button text contrast', () => {
             expect(LAKE, card).toMatch(new RegExp(`class="${card} pmd-hud-panel"`));
         }
         // Every button: the result card's hide (owner 2026-12-19), Keep and
-        // Let it go (#2520), Cast / Catch it! / Hold to reel and the
-        // interrupted Leave. Secondary, so .pmd-hud-btn's resting fill is the
+        // Let it go (#2520), Cast / Catch it! / Hold to reel, the interrupted
+        // Leave and Cheer (doc 108 §4). Secondary, so .pmd-hud-btn's resting fill is the
         // one drawn (primary reads --lib-game-btn-bg-primary).
         const buttons = [...LAKE.matchAll(/<button\b[^>]*>/g)].map(([tag]) => tag);
-        expect(buttons).toHaveLength(5);
+        expect(buttons).toHaveLength(6);
         for (const tag of buttons) {
             expect(tag).toMatch(/\blibGameBtn variant="secondary"/);
             expect(tag).toMatch(/class="[^"]*\bpmd-hud-btn\b/);

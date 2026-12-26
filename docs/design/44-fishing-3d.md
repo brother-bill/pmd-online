@@ -1070,11 +1070,23 @@ the far bank stays fogged low-poly (D2's (a) half).
   no clear place is left out. What is said is `LakeSpeechService`'s, off the
   town's `CHAT_BUBBLE`, performed by the town's `EmoteStage`; any phase of an
   angler's line ends their emote, as walking off does in town.
-- **What a screen reader hears.** A chat line is said by the chat's own live
-  region, which the pond's dialog takes in (`FullViewComponent.owns`). An
-  emote is said once, by the lake. The Landing's chat layer under it is quiet
-  while the lake is up (`chatShownElsewhere`). The labels are hidden, since
-  the "Fishing now" list names everyone.
+- **A rare catch and its cheer** (doc 108 §4) are `LakeCheerService`'s: one
+  line under the log and a Cheer button, for `FISHING_3D.pier.cheerOfferMs`.
+  They wait while your own bite is on, while you reel and while a side panel is
+  open. Their time starts when they show, and starts again after a wait. They go
+  with an angler who leaves or is muted. A cheer is the starter emote
+  `emoji.happy`, sent by `ChatService`, and one it refuses leaves the button.
+  `FISHING_CHEER` (H, pad Y) presses it too, and takes its key from the camera
+  only while there is somebody to cheer for. Your Pokémon turns to them, hops
+  and faces the lake again (`cheerFor`); under reduced motion it only turns.
+- **What a screen reader hears.** The canvas's name says how many others are
+  fishing, a rare catch and your cheer are said in a polite region, and your
+  own bite is the one assertive line. Nobody else's casts and bites are said.
+  A chat line is said by the chat's own live region, which the pond's dialog
+  takes in (`FullViewComponent.owns`). An emote is said once, by the lake. The
+  Landing's chat layer under it is quiet while the lake is up
+  (`chatShownElsewhere`). The labels are hidden, since the "Fishing now" list
+  names everyone.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees

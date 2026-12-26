@@ -94,6 +94,15 @@ describe('LakeSpeechService', () => {
         expect(h.speech.said()[0].id).not.toBe(first.id);
     });
 
+    it('shows an emote sent unsaid, without its words', () => {
+        const h = setup();
+        const sent = h.speech.unsaid(() => {
+            EventBus.emit(AppEvents.CHAT_BUBBLE, { speakerId: 'self', text: 'Happy', emoteId: MARK.id, announce: 'You: Happy' });
+            return true;
+        });
+        expect([sent, h.speech.bubbles().get('self'), h.said()]).toEqual([true, { text: MARK.glyph }, []]);
+    });
+
     it('shows and says nothing from somebody who is not on the pier, or no longer', async () => {
         const h = setup();
         h.line('walker', 'Hi');
