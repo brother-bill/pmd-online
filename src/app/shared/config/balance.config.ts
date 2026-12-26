@@ -1445,15 +1445,15 @@ export const BALANCE = {
      *
      * Why: at 0.4 from dungeon 10 a team that fights three foes a floor fell
      * behind the ladder for good: level 26 on arrival at dungeon 27, 35 at
-     * 40, 48 at 60. At these numbers it arrives at 31, 41 and 56, and at 75
+     * 40, 48 at 60. At these numbers it arrives at 32, 43 and 59, and at 78
      * at dungeon 80. The slide down is for the long late dungeons: at
-     * four foes a floor a team runs up to 9 levels over their bosses with
-     * it, and up to 19 at 0.7 to the end.
+     * four foes a floor a team already runs up to 12 levels over their
+     * bosses with it.
      * `progression.spec.ts` pins the level after every dungeon at two, three
      * and four foes a floor.
      */
     mainQuestExpPace: {
-        scale: 0.7,
+        scale: 0.8,
         fullThroughIndex: 40,
         baseFromIndex: 70,
     },

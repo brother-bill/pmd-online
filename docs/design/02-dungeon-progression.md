@@ -126,9 +126,9 @@ boss at about the boss's level. The band is looser on the ceiling, so the
 EXP pace itself is pinned too: `dungeon-registry.spec.ts` holds the share
 each dungeon pays, and `progression.spec.ts` the level a team leaves every
 dungeon at, at two, three and four kills a floor. From dungeon 13 to 40 a
-first-clear team stands at each boss's level or up to two over it at four
-kills a floor, one to four levels under it at three, and three to nine under
-at two (doc 01 "The main quest's pace", owner 2026-12-26).
+first-clear team stands at each boss's level or up to three over it at four
+kills a floor, level with it or up to two under at three, and three to seven
+under at two (doc 01 "The main quest's pace", owner 2026-12-26).
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 (doc 01) keeps their damage in PMD pacing regardless of species.
 

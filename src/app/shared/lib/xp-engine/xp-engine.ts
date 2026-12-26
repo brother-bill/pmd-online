@@ -22,7 +22,7 @@
  * - **One departure**: the award is scaled to this game's dungeon ladder,
  *   which climbs half as fast as EoS's story. The share is the dungeon's
  *   (`dungeonExpLadderScale`): EoS's pace in the opening
- *   (`BALANCE.openingExpPace`), 0.7 through the main quest
+ *   (`BALANCE.openingExpPace`), 0.8 through the main quest
  *   (`BALANCE.mainQuestExpPace`), and `BALANCE.eosExpLadderScale` in the
  *   last dungeons and outside a dungeon run. The Pit of 104
  *   Trials pays EoS's whole award and a catch-up on top for a receiver

@@ -219,7 +219,7 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   steeper from Lv 15. An award is converted onto our curve, the same share
   of a level for the same share (`eosExpToGame`).
 - **EXP is a share of EoS's pace** (`dungeonExpLadderScale`): ×1.0 in the
-  opening, ×0.7 through the main quest, ×0.4 in the last dungeons and
+  opening, ×0.8 through the main quest, ×0.4 in the last dungeons and
   outside a dungeon run ("The main quest's pace", below). EoS's story
   dungeons climb about two levels each and ours 0.95 (`dungeonLevelSlope`).
   At the full pace a first clear of every dungeon ran four to nine levels
@@ -309,7 +309,7 @@ chose its option D, both halves:
 - **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
   through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
   (0.88, 0.76, 0.64, 0.52 between). Since 2026-12-26 it is ×1.0 through
-  dungeon 7 and slides to ×0.7 at dungeon 12 ("The main quest's pace",
+  dungeon 7 and slides to ×0.8 at dungeon 12 ("The main quest's pace",
   below); dungeons 1-5, measured here, did not change. Read through `dungeonExpLadderScale`,
   which the run hands the engine every floor. The tutorial, raids
   and story descents keep ×0.4 (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
@@ -402,9 +402,9 @@ by dungeon now
 |---|---|---|
 | 1-5 | ×1.0 | ×1.0 |
 | 6-7 | ×1.0 | ×0.88, ×0.76 |
-| 8-11 | ×0.94, ×0.88, ×0.82, ×0.76 | ×0.64, ×0.52, ×0.4, ×0.4 |
-| 12-40 | ×0.7 | ×0.4 |
-| 41-69 | down 0.01 a dungeon | ×0.4 |
+| 8-11 | ×0.96, ×0.92, ×0.88, ×0.84 | ×0.64, ×0.52, ×0.4, ×0.4 |
+| 12-40 | ×0.8 | ×0.4 |
+| 41-69 | down about 0.013 a dungeon | ×0.4 |
 | 70-104 | ×0.4 | ×0.4 |
 
 The tutorial, raids, seeded runs and story descents keep ×0.4, and the Pit
@@ -418,27 +418,29 @@ the level after all 104 dungeons):
 |---|---|---|---|---|---|---|---|---|
 | recommended level / boss | 12 / 17 | 15 / 20 | 21 / 26 | 28 / 33 | 40 / 45 | 59 / 64 | 78 / 83 | 100 / 100 |
 | 2, before | 13 | 15 | 18 | 23 | 31 | 42 | 56 | 84 |
-| 2, now | 14 | 16 | 21 | 27 | 36 | 49 | 62 | 90 |
+| 2, now | 14 | 17 | 22 | 28 | 38 | 51 | 64 | 91 |
 | 3, before | 14 | 16 | 20 | 26 | 35 | 48 | 66 | 100 |
-| 3, now | 15 | 18 | 24 | 31 | 41 | 56 | 75 | 100 |
+| 3, now | 15 | 19 | 25 | 32 | 43 | 59 | 78 | 100 |
 | 4, before | 15 | 17 | 22 | 28 | 38 | 53 | 77 | 100 |
-| 4, now | 16 | 20 | 26 | 33 | 46 | 63 | 88 | 100 |
+| 4, now | 16 | 21 | 27 | 35 | 47 | 66 | 92 | 100 |
 
 The share slides down past dungeon 40 because the late dungeons are long. At
-four kills a floor a team already runs over their bosses, by 9 levels at
-most (at dungeon 87; it was 5). At ×0.7 to the end it would be 19.
+four kills a floor a team already runs over their bosses, by 12 levels at
+most (at dungeon 84; it was 5).
 
-**Dungeons 6 to 10.** EXP a floor kill at three kills a floor, for each slide
-measured (full pace through / main quest's share from):
+**Dungeons 6 to 10.** EXP a floor kill at three kills a floor. The slides were
+compared at a main quest share of ×0.7 (full pace through / main quest's share
+from); the last row is the one used, at ×0.8:
 
 | slide | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|
 | before: 5 / 10, to ×0.4 | 12.7 | 11.4 | 7.4 | 7.1 | 13.7 | 10.6 | 9.3 |
 | 5 / 10, to ×0.7 | 13.8 | 13.2 | 9.6 | 10.1 | 24.6 | 21.1 | 16.8 |
 | 6 / 12 | 14.6 | 14.8 | 10.6 | 11.2 | 29.1 | 22.6 | 17.1 |
-| **7 / 12** | 14.6 | 15.6 | 11.0 | 11.9 | 30.0 | 23.2 | 17.5 |
+| 7 / 12 | 14.6 | 15.6 | 11.0 | 11.9 | 30.0 | 23.2 | 17.5 |
 | 8 / 13 | 14.6 | 15.6 | 12.0 | 12.7 | 32.8 | 24.9 | 19.9 |
 | 10 / 15 | 14.6 | 15.6 | 12.0 | 13.4 | 37.7 | 28.8 | 23.6 |
+| **7 / 12, to ×0.8** | 14.6 | 15.6 | 11.4 | 12.4 | 32.7 | 25.6 | 21.0 |
 
 Dungeons 8 and 9 stay the low point at any slide: their foes average a base
 EXP of about 35, against 50 in dungeons 6 and 7 and 86 in dungeon 10, so even

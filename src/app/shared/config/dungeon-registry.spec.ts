@@ -185,17 +185,17 @@ describe('dungeon registry', () => {
     describe('the EXP pace by dungeon (BALANCE.openingExpPace, owner 2026-12-09; BALANCE.mainQuestExpPace, owner 2026-12-26)', () => {
         const share = (index: number): number => dungeonExpLadderScale(getDungeonByIndex(index)!);
 
-        it("pays EoS's full pace through dungeon 7, 0.7 from 12 through 40, and 0.4 from 70 on", () => {
+        it("pays EoS's full pace through dungeon 7, 0.8 from 12 through 40, and 0.4 from 70 on", () => {
             for (const def of DUNGEON_REGISTRY) {
                 if (def.index <= 7) expect(dungeonExpLadderScale(def), def.id).toBe(1);
-                if (def.index >= 12 && def.index <= 40) expect(dungeonExpLadderScale(def), def.id).toBe(0.7);
+                if (def.index >= 12 && def.index <= 40) expect(dungeonExpLadderScale(def), def.id).toBe(0.8);
                 if (def.index >= 70) expect(dungeonExpLadderScale(def), def.id).toBe(BALANCE.eosExpLadderScale);
             }
         });
 
         it('slides linearly between, never rising', () => {
-            [0.94, 0.88, 0.82, 0.76].forEach((scale, i) => expect(share(8 + i)).toBeCloseTo(scale, 10));
-            for (let index = 41; index < 70; index++) expect(share(index)).toBeCloseTo(0.7 - (index - 40) / 100, 10);
+            [0.96, 0.92, 0.88, 0.84].forEach((scale, i) => expect(share(8 + i)).toBeCloseTo(scale, 10));
+            for (let index = 41; index < 70; index++) expect(share(index)).toBeCloseTo(0.8 - ((index - 40) * 0.4) / 30, 10);
             for (let index = 2; index <= DUNGEON_REGISTRY.length; index++) {
                 expect(share(index), `dungeon ${index}`).toBeLessThanOrEqual(share(index - 1));
             }
