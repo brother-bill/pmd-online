@@ -516,6 +516,12 @@ export interface PmdPitPartyMember {
     pitRule?: number;
 }
 
+/** What a run's shortcuts skipped (doc 105): all the floors so far, and the floor the last one came out on. */
+export interface PmdRunShortcuts {
+    skipped: number;
+    landing: number;
+}
+
 /**
  * A story guest standing with the team at the park (v19, bug #7010): the
  * Silent Chasm's Tyranitar, the Paths' Chime, Jirachi and Tyranitar. The
@@ -706,6 +712,13 @@ export interface PmdRunState {
      * Absent = none has; a declined offer leaves it absent.
      */
     bossTakenFloor?: number;
+    /**
+     * What this run's shortcuts skipped (v26, doc 105 §8): all the floors so
+     * far, and the floor the last one came out on. A resume still walks at
+     * least half of the way, and its haul and café meal count floors walked.
+     * Absent = it took none.
+     */
+    shortcuts?: PmdRunShortcuts;
     /**
      * Beaten shinies whose question to join has no answer yet (v24): a
      * resume asks again, and the answer takes the question off
@@ -1117,6 +1130,8 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
             // join, still unanswered: absent means none is open)
             // v25 added optional numberKey (the run's number, doc 28 §3.1.4:
             // absent means the run has none)
+            // v26 added optional shortcuts (floors a run's shortcuts skipped,
+            // doc 105: absent means it took none, which no older run did)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1143,6 +1158,7 @@ export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
                 23: (d: unknown) => d,
                 24: (d: unknown) => d,
                 25: (d: unknown) => d,
+                26: (d: unknown) => d,
             },
         },
     };

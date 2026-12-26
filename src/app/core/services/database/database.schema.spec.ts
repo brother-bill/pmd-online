@@ -82,6 +82,18 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('bossTakenFloor');
     });
 
+    it('records the floors its shortcuts skipped at v26, required of no row (doc 105)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(26);
+        const { shortcuts } = pmdRunStateSchema.properties;
+        expect(shortcuts.properties).toEqual({
+            skipped: { type: 'integer', minimum: 1, maximum: 100000 },
+            landing: { type: 'integer', minimum: 3, maximum: 100000 },
+        });
+        expect(shortcuts.required).toEqual(['skipped', 'landing']);
+        expect(shortcuts.additionalProperties).toBe(false);
+        expect(pmdRunStateSchema.required).not.toContain('shortcuts');
+    });
+
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(19);
         const guest = pmdRunStateSchema.properties.storyGuest;

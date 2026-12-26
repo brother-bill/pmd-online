@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { rescueShortcutLength, type Mission } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import type { CapRunKind } from '../progression/first-clear-cap';
+import {
+    firstBlockedFloor,
+    rescueUnderWay,
+    runMayHaveShortcuts,
+    storySceneFloors,
+    type ShortcutJob,
+    type ShortcutRun,
+} from './rescue-shortcut';
+
+const FLOORS = 50;
+const EXPEDITION: ShortcutRun = { kind: 'expedition', storyDescent: false, cleared: true, hostFirstClear: false };
+
+function job(id: string, type: Mission['type'], targetFloor: number, over: { kind?: Mission['kind']; done?: boolean } = {}): ShortcutJob {
+    return { mission: { id, type, targetFloor, kind: over.kind ?? 'daily' }, done: over.done ?? false };
+}
+const sos = (id: string, floor: number, done = false) => job(id, 'rescue', floor, { kind: 'player-rescue', done });
+
+describe('which runs may have shortcuts (doc 105 §3)', () => {
+    const config = BALANCE.rescueShortcuts as { enabled: boolean };
+    const shipped = config.enabled;
+    beforeEach(() => { config.enabled = true; });
+    afterEach(() => { config.enabled = shipped; });
+
+    it('an expedition into a dungeon the whole team has cleared', () => {
+        expect(runMayHaveShortcuts(EXPEDITION)).toBe(true);
+    });
+
+    it('never a dungeon this save, or anybody else in the party, has not cleared', () => {
+        expect(runMayHaveShortcuts({ ...EXPEDITION, cleared: false })).toBe(false);
+        expect(runMayHaveShortcuts({ ...EXPEDITION, hostFirstClear: true })).toBe(false);
+    });
+
+    it('never a dungeon the story has made shorter', () => {
+        expect(runMayHaveShortcuts({ ...EXPEDITION, storyDescent: true })).toBe(false);
+    });
+
+    it.each(['pit', 'raid', 'seeded', 'dojo', 'story', 'tutorial'] satisfies CapRunKind[])('never a run of kind %s', kind => {
+        expect(runMayHaveShortcuts({ ...EXPEDITION, kind })).toBe(false);
+    });
+
+    it('none at all while the switch is off', () => {
+        config.enabled = false;
+        expect(runMayHaveShortcuts(EXPEDITION)).toBe(false);
+    });
+});
+
+it('ships switched off', () => {
+    expect(BALANCE.rescueShortcuts.enabled).toBe(false);
+});
+
+describe('which rescue the shortcuts are for (doc 105 §3)', () => {
+    it.each([
+        ['a player\'s SOS from the board', sos('rescue-42', 30)],
+        ['a player\'s SOS by its code', sos('rescue-code-ABCDE', 30)],
+        ['a rescue among the day\'s jobs', job('daily-2026-12-26-3', 'rescue', 30)],
+    ])('%s, by its whole mission id', (_name, rescue) => {
+        expect(rescueUnderWay([rescue], 1, FLOORS)).toEqual({ rescueId: rescue.mission.id, targetFloor: 30 });
+    });
+
+    it.each(['escort', 'deliver-item', 'defeat-outlaw', 'find-item'] as const)('never a job of type %s', type => {
+        expect(rescueUnderWay([job('a', type, 30)], 1, FLOORS)).toBeNull();
+    });
+
+    it('never a story\'s own rescue, nor a run with no job', () => {
+        expect(rescueUnderWay([job('story-a', 'rescue', 30, { kind: 'story' })], 1, FLOORS)).toBeNull();
+        expect(rescueUnderWay([], 1, FLOORS)).toBeNull();
+    });
+
+    it('is the nearest one still to be done, then the next', () => {
+        const near = sos('near', 25);
+        const far = sos('far', 45);
+        expect(rescueUnderWay([far, near], 3, FLOORS)?.rescueId).toBe('near');
+        expect(rescueUnderWay([far, { ...near, done: true }], 25, FLOORS)?.rescueId).toBe('far');
+        // On its floor it is still the nearest; once left behind it is out of reach
+        expect(rescueUnderWay([far, near], 25, FLOORS)?.rescueId).toBe('near');
+        expect(rescueUnderWay([far, near], 26, FLOORS)?.rescueId).toBe('far');
+        expect(rescueUnderWay([near], 26, FLOORS)).toBeNull();
+    });
+
+    it('two on one floor give every member the same one, whatever the order', () => {
+        expect(rescueUnderWay([sos('b', 30), sos('a', 30)], 1, FLOORS)?.rescueId).toBe('a');
+        expect(rescueUnderWay([sos('a', 30), sos('b', 30)], 1, FLOORS)?.rescueId).toBe('a');
+    });
+
+    it('one past the dungeon\'s end waits on the last floor, where it is staged', () => {
+        expect(rescueUnderWay([sos('a', 60)], 1, FLOORS)?.targetFloor).toBe(FLOORS);
+    });
+});
+
+describe('the first floor that may not be passed (doc 105 §5)', () => {
+    const rescue = { rescueId: 'sos', targetFloor: 50 };
+    const blocked = (stairsFloor: number, jobs: ShortcutJob[], storyFloors: number[] = []) =>
+        firstBlockedFloor({ stairsFloor, rescue, jobs: [sos('sos', 50), ...jobs], storyFloors, dungeonFloors: FLOORS });
+
+    it('is none with the rescue alone', () => {
+        expect(blocked(14, [])).toBeNull();
+    });
+
+    it.each(['rescue', 'escort', 'deliver-item', 'defeat-outlaw', 'find-item'] as const)('is the floor of another open job: %s', type => {
+        expect(blocked(14, [job('other', type, 30)])).toBe(30);
+    });
+
+    it('is the nearest below these stairs, of jobs and story scenes alike', () => {
+        const jobs = [job('a', 'escort', 40), job('b', 'find-item', 28), job('c', 'deliver-item', 9)];
+        expect(blocked(14, jobs)).toBe(28);
+        expect(blocked(14, jobs, [20])).toBe(20);
+        expect(blocked(14, jobs, [14, 3])).toBe(28);
+        expect(blocked(28, jobs)).toBe(40);
+    });
+
+    it('is not the floor of a job already done', () => {
+        expect(blocked(14, [job('a', 'escort', 30, { done: true })])).toBeNull();
+    });
+
+    it('keeps a landing above it, and leaves no shortcut where fewer than 10 floors are left', () => {
+        const shortcut = { stairsFloor: 14, lengthRoll: 0.999 };
+        const run = { skippedFloors: 0, lastLandingFloor: null };
+        const length = (jobs: ShortcutJob[]) => rescueShortcutLength(50, shortcut, { ...run, firstBlockedFloor: blocked(14, jobs) });
+        expect(length([])).toBe(20);
+        expect(length([job('a', 'escort', 27)])).toBe(11);
+        expect(length([job('a', 'escort', 25)])).toBe(0);
+    });
+});
+
+describe('the floors with a story scene (doc 105 §5)', () => {
+    it('are the homes of the beats due in this dungeon', () => {
+        expect(storySceneFloors(['act3.pachirisu-bound', 'act3.star-dreaming'], 'dark-crater')).toEqual([14]);
+        expect(storySceneFloors(['act3.star-dreaming', 'act3.wingull-bound'], 'the-nightmare')).toEqual([6, 9]);
+    });
+
+    it('are none for a beat of the square, a boss or one this build does not know', () => {
+        expect(storySceneFloors(['act3.darkrai', 'act1.vignette-bell', 'act9.unknown'], 'dark-crater')).toEqual([]);
+        expect(storySceneFloors([], 'dark-crater')).toEqual([]);
+    });
+});

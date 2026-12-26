@@ -406,6 +406,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -506,6 +507,7 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         numberKey: row.numberKey,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
+        shortcuts: row.shortcuts,
         recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
@@ -543,6 +545,7 @@ type ParkedRunDetail = Partial<
         | 'numberKey'
         | 'coatsTaken'
         | 'bossTakenFloor'
+        | 'shortcuts'
         | 'recruitAsks'
     >
 >;
@@ -600,6 +603,8 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        // Floors not walked stay not walked, also where a record with no seed rebuilds others
+        ...optional('shortcuts', shortcutsOf(detail['shortcuts'])),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
@@ -697,6 +702,15 @@ function trapUsesOf(value: unknown): Record<string, number> | undefined {
         uses[tile] = sprung;
     }
     return uses;
+}
+
+/** The first floor is always walked, so a landing lies at least two past what was skipped. */
+function shortcutsOf(value: unknown): PmdRunState['shortcuts'] | undefined {
+    if (!isRecord(value)) return undefined;
+    const skipped = wholeIn(value['skipped'], 1, PARKED_FLOOR_MAX);
+    if (skipped === undefined) return undefined;
+    const landing = wholeIn(value['landing'], skipped + 2, PARKED_FLOOR_MAX);
+    return landing === undefined ? undefined : { skipped, landing };
 }
 
 function cafeMealOf(value: unknown): PmdRunState['cafeMeal'] | undefined {

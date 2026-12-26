@@ -1,5 +1,6 @@
 import { portraitOf, type PortraitSubject } from '../../../../shared/lib/portraits/species-portrait';
-import type { AnglerPhase, PierAngler } from './pier-anglers';
+import type { AnglerPhase } from './lake-phase';
+import type { PierAngler } from './pier-anglers';
 
 /**
  * The "Fishing now" list (doc 108 §7): one row for each other angler on the

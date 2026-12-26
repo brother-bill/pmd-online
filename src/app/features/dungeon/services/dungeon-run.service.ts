@@ -10,7 +10,7 @@ import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
-import type { PmdRunState } from '../../../core/services/database/database.service';
+import type { PmdRunShortcuts, PmdRunState } from '../../../core/services/database/database.service';
 import { RUN_COATS_TAKEN_MAX } from '../../../core/services/database/database.schema';
 import { sharedFloorTaken, type FloorTaken } from '../../../shared/lib/floor-taken/floor-taken';
 import { withRecruitAsk, withoutRecruitAsk, type PmdRecruitAsk, type ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
@@ -382,6 +382,13 @@ export class DungeonRunService implements RunInPlay {
     private _bossTakenFloor: number | null = null;
 
     /**
+     * What this run's shortcuts skipped so far, and the floor the last one
+     * came out on (doc 105, `noteShortcut`), or null before the first: a park
+     * records it, so its resume still walks at least half of the way.
+     */
+    private _shortcuts: PmdRunShortcuts | null = null;
+
+    /**
      * Beaten shinies the player has not answered yet (`openRecruitAsk`): a
      * park records them, so its resume asks again (`PmdRunState.recruitAsks`).
      */
@@ -622,6 +629,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._shortcuts = null;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1238,6 +1246,40 @@ export class DungeonRunService implements RunInPlay {
         return this._bossTakenFloor === floor;
     }
 
+    /** Floors this run's shortcuts have skipped so far; 0 before the first (doc 105). */
+    floorsSkipped(): number {
+        return this._shortcuts?.skipped ?? 0;
+    }
+
+    /** The floor the run's last shortcut came out on, or null before the first. */
+    shortcutLanding(): number | null {
+        return this._shortcuts?.landing ?? null;
+    }
+
+    /** The floors the team walked to stand on `floor`, itself included: its number, less the ones skipped. */
+    floorsWalked(floor: number): number {
+        return floor - this.floorsSkipped();
+    }
+
+    /**
+     * The team takes a shortcut at the stairs of `stairsFloor` and comes out
+     * on `landing` (`rescueShortcutLanding`). Call it once, as the floor
+     * number changes. The café meal's last floor moves as far down as the
+     * team jumped, so its buff counts floors walked. The ordinary stairs skip
+     * nothing and record nothing.
+     */
+    noteShortcut(stairsFloor: number, landing: number): void {
+        const skipped = landing - stairsFloor - 1;
+        if (skipped < 1) return;
+        this._shortcuts = { skipped: this.floorsSkipped() + skipped, landing };
+        this._cafeMeal.update(meal => meal && { ...meal, lastFloor: meal.lastFloor + skipped });
+    }
+
+    /** What a park records of the run's shortcuts (`PmdRunState.shortcuts`): no field at all before the first. */
+    shortcutRecord(): Pick<PmdRunState, 'shortcuts'> {
+        return this._shortcuts ? { shortcuts: { ...this._shortcuts } } : {};
+    }
+
     /**
      * A beaten shiny is about to ask to join: open until `closeRecruitAsk`,
      * whatever happens in between. `unasked`: no faint is about to raise the
@@ -1381,6 +1423,7 @@ export class DungeonRunService implements RunInPlay {
         this._floorBoosts = NO_FLOOR_BOOSTS;
         this._coatsTaken = null;
         this._bossTakenFloor = null;
+        this._shortcuts = null;
         this._recruitAsks = [];
         this._unaskedRecruits = [];
         this._shiniesJoined = [];
@@ -1411,6 +1454,7 @@ export class DungeonRunService implements RunInPlay {
             ? { floor: resume.floor, draws: new Set(resume.coatsTaken) }
             : null;
         this._bossTakenFloor = resume.bossTakenFloor ?? null;
+        this._shortcuts = resume.shortcuts ?? null;
         this._recruitAsks = [...(resume.recruitAsks ?? [])];
         this._unaskedRecruits = [...this._recruitAsks];
         // A row parked before the ledger says nothing, and so do we
@@ -1766,9 +1810,11 @@ export class DungeonRunService implements RunInPlay {
      * rejoins the same run keeps the floors it already did. `firstFloor` is
      * where this client met the run: the resume floor for a resumed run,
      * floor 1 for a fresh one, and floor 1 for a cold join too (a member who
-     * walked in late did not do the floors before it).
+     * walked in late did not do the floors before it). `skippedBefore` is how
+     * many floors the run's shortcuts had skipped above `firstFloor`: those
+     * are not in the tally's stretch, the later ones are.
      */
-    private _floorTally: { runId: string; firstFloor: number; floors: Set<number> } | null = null;
+    private _floorTally: { runId: string; firstFloor: number; skippedBefore: number; floors: Set<number> } | null = null;
 
     /** The scene entered a floor of this run (`DungeonScene.beginFloorEntry`). */
     notePresentOnFloor(floor: number): void {
@@ -1776,7 +1822,8 @@ export class DungeonRunService implements RunInPlay {
         if (!runId) return;
         if (this._floorTally?.runId !== runId) {
             const firstFloor = this._joiningInProgress ? 1 : Math.min(floor, this.peekResumeFloor());
-            this._floorTally = { runId, firstFloor, floors: new Set() };
+            const skippedBefore = firstFloor === 1 ? 0 : this.floorsSkipped();
+            this._floorTally = { runId, firstFloor, skippedBefore, floors: new Set() };
         }
         this._floorTally.floors.add(floor);
     }
@@ -1785,7 +1832,7 @@ export class DungeonRunService implements RunInPlay {
     storyTally(bossFloor: number): StoryMissionTally {
         const tally = this._floorTally;
         if (!tally || tally.runId !== this._runInstanceId) return storyMissionTally(new Set(), 1, bossFloor);
-        return storyMissionTally(tally.floors, tally.firstFloor, bossFloor);
+        return storyMissionTally(tally.floors, tally.firstFloor, bossFloor, this.floorsSkipped() - tally.skippedBefore);
     }
 
     /** Mixed-build bridge; new party runs carry owner-aware missionPlan. */

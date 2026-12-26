@@ -91,6 +91,8 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number, partyTaken
         ...(parked.pitParty ? { pitParty: parked.pitParty } : {}),
         // A boss that already joined us is the run's, whatever the floor
         ...(parked.bossTakenFloor !== undefined ? { bossTakenFloor: parked.bossTakenFloor } : {}),
+        // …and the floors our own copy of the run skipped (doc 105 §8)
+        ...(parked.shortcuts !== undefined ? { shortcuts: parked.shortcuts } : {}),
         // So is a shiny still waiting for our answer
         ...(parked.recruitAsks?.length ? { recruitAsks: parked.recruitAsks } : {}),
         ...(sameFloor

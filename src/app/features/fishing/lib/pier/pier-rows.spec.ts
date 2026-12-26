@@ -1,5 +1,6 @@
 import { FISHING_POOLS } from '../../config/fishing-pools.generated';
-import type { AnglerPhase, PierAngler, PierPeer } from './pier-anglers';
+import type { AnglerPhase } from './lake-phase';
+import type { PierAngler, PierPeer } from './pier-anglers';
 import { anglerDoing, buildPierRows } from './pier-rows';
 
 /** The rows of the "Fishing now" list (doc 108 §7, §9). */

@@ -283,6 +283,22 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { bossTakenFloor: 9 } })).not.toHaveProperty('bossTakenFloor');
         });
 
+        it('the floors its shortcuts skipped ride both copies, also when the floor\'s own parts are dropped (doc 105 §8)', () => {
+            const shortcuts = { skipped: 10, landing: 25 };
+            const row: PmdRunState = { ...SKY_TOWER, shortcuts };
+            expect(parkedRunOf(record(row))?.shortcuts).toEqual(shortcuts);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('shortcuts');
+            expect(carriedRunOf(row)).toEqual(row);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['shortcuts']).toEqual(shortcuts);
+            // Without a seed the floors are others, and the skipped ones are still not walked
+            expect(parkedRunOf({ ...base, detail: { shortcuts } })?.shortcuts).toEqual(shortcuts);
+            for (const bad of [null, 10, {}, { skipped: 0, landing: 5 }, { skipped: 10 }, { skipped: 10, landing: 11 }, { skipped: 1.5, landing: 25 }, { skipped: 10, landing: 100001 }]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, shortcuts: bad } }), JSON.stringify(bad)).not.toHaveProperty('shortcuts');
+                expect(carriedRunOf({ ...row, shortcuts: bad }), JSON.stringify(bad)).not.toHaveProperty('shortcuts');
+            }
+        });
+
         it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
             const recruitAsks = [{ species: 'Zubat', level: 7, moves: ['Absorb'], floor: 9, draw: 4, x: 5, y: 6 }];
             const row: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [4], recruitAsks };

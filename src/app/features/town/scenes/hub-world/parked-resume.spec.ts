@@ -91,6 +91,12 @@ describe('parkedRunResume', () => {
         expect(parkedRunResume(parked(), 4)).not.toHaveProperty('bossTakenFloor');
     });
 
+    it('carries the floors its shortcuts skipped, and nothing for a run that took none (doc 105 §8)', () => {
+        const shortcuts = { skipped: 10, landing: 25 };
+        expect(parkedRunResume(parked({ shortcuts }), 27).shortcuts).toEqual(shortcuts);
+        expect(parkedRunResume(parked(), 4)).not.toHaveProperty('shortcuts');
+    });
+
     it('a resumed raid arms the run money too', async () => {
         TestBed.configureTestingModule({});
         const run = TestBed.inject(DungeonRunService);
