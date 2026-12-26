@@ -197,7 +197,7 @@ import {
     withoutBagReturn,
     type BagWayHome,
 } from './suspended-runs';
-import { liveHands, settledSave, withHand, withSettledHands } from './parked-hands';
+import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -365,7 +365,7 @@ interface RunCost {
 }
 
 /** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
-type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed'>>;
+type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed' | 'pitParty'>>;
 
 /**
  * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
@@ -2334,7 +2334,7 @@ export class SaveService {
     }
 
     /**
-     * Put the held slots of a parked Pit run's members back as the run was
+     * Put the held slots of a parked run's members back as the run was
      * parked, once, and leave them to the roster from then on
      * (`parked-hands.ts`). After a Save & leave they already are; after a
      * reload they can be a give or a take ahead of the parked bag. Called on
@@ -2345,26 +2345,23 @@ export class SaveService {
      */
     async settleParkedHands(): Promise<void> {
         await this.storageMutation(async () => {
-            const rows = (await this.db.listRunStates()).filter(row => row.pitParty?.some(member => member.handLive));
+            const rows = (await this.db.listRunStates()).filter(hasLiveHands);
             if (rows.length === 0) return;
             const { storyFlags } = await this.getProfile();
             const { pmdRoster, pmdRunState } = await this.db.collections();
             for (const row of rows) {
-                const settled = new Set<string>();
-                for (const { rosterId, heldItem } of liveHands(row, storyFlags)) {
+                const hands = liveHands(row, storyFlags);
+                if (hands.length === 0) continue;
+                for (const { rosterId, heldItem } of hands) {
+                    // Gone from the roster, its slot went with it
                     const doc = await pmdRoster.findOne(rosterId).exec();
-                    if (!doc) continue;
-                    if ((doc.heldItem ?? null) !== (heldItem ?? null)) {
-                        await doc.incrementalModify(entry => withHand(entry, heldItem ?? null));
+                    if (doc && (doc.heldItem ?? null) !== heldItem) {
+                        await doc.incrementalModify(entry => withHand(entry, heldItem));
                     }
-                    settled.add(rosterId);
                 }
-                if (settled.size === 0) continue;
                 const parked = await pmdRunState.findOne(row.id).exec();
                 // Not a new save of the run: its `updatedAt` names it (`suspendedRunKey`)
-                await parked?.incrementalModify(current => (current.updatedAt === row.updatedAt
-                    ? { ...current, pitParty: withSettledHands(current.pitParty ?? [], settled) }
-                    : current));
+                await parked?.incrementalModify(current => (current.updatedAt === row.updatedAt ? withSettledHands(current) : current));
             }
         });
     }
@@ -3986,7 +3983,7 @@ export class SaveService {
      * retry after the row's delete failed finds it and adds nothing.
      */
     async returnParkedItems(state: ParkedBag, to: 'bag' | 'storage'): Promise<void> {
-        if (!state.inventory.some(stack => stack.count > 0)) return;
+        if (!state.inventory.some(stack => stack.count > 0) && ownHandItems(state).length === 0) return;
         await this.storageMutation(() => this.bringBagHome(state, { to, round: null }));
     }
 
@@ -4003,11 +4000,13 @@ export class SaveService {
      * `round` names the run on its seed, for what has no room
      * (`runLootRound`). `pay` is what the run earned: its Poké, and the value
      * of what it stole, which costs rank points. It rides in the same row, so
-     * it is settled once too (`payFinishedRun`). Answers where every copy
-     * went, and what the run cost.
+     * it is settled once too (`payFinishedRun`). `run.pitParty` is the Pit's
+     * team as it ended, for what its copies held of their own
+     * (`parked-hands.ts`). Answers where every copy went, and what the run
+     * cost.
      */
     async settleRunBag(
-        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly'>,
+        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly' | 'pitParty'>,
         inventory: readonly BagRowInput[],
         way: { to: 'bag' | 'storage'; round: number; pay?: { money: number; stolenValue: number } },
     ): Promise<ReturnedLoot & RunCost> {
@@ -4015,12 +4014,13 @@ export class SaveService {
             // An earlier run's return, still waiting under this id, is not written over
             for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
             const parked = await this.db.getRunState(run.dungeonId);
-            const { dungeonId, runSeed, floorNumber, belly } = run;
+            const { dungeonId, runSeed, floorNumber, belly, pitParty } = run;
             const row: PmdRunState = {
                 ...(parked?.runSeed === runSeed ? parked : {}),
                 ...(parked?.walletAtCollapse
                     ? { walletAtCollapse: parked.walletAtCollapse, collapseSettlementId: parked.collapseSettlementId } : {}),
                 id: dungeonId, dungeonId, runSeed, floorNumber, belly,
+                ...(pitParty?.length ? { pitParty } : {}),
                 inventory: inventory.flatMap(({ itemId, qty, stickyQty }) => {
                     const stuck = Math.max(0, Math.min(stickyQty ?? 0, qty));
                     return [
@@ -4105,7 +4105,12 @@ export class SaveService {
         });
     }
 
-    /** Every copy of a parked row's bag, each once; the caller holds the save queue. */
+    /**
+     * Every copy of a parked row's bag, each once; the caller holds the save
+     * queue. And what the Pit's copies held of their own (`ownHandItems`),
+     * which goes to storage whichever way the bag goes, as a released
+     * member's item does: past its limit it waits in the locked bin.
+     */
     private async bringBagHome(state: ParkedBag, asked: BagWayHome): Promise<ReturnedLoot> {
         const split: ReturnedLoot = { toBag: [], toStorage: [], owed: [] };
         const { storyFlags } = await this.getProfile();
@@ -4121,6 +4126,8 @@ export class SaveService {
             else sum.loose += count;
             goods.set(itemKey, sum);
         }
+        const held = new Map<string, number>();
+        for (const itemId of ownHandItems(state)) held.set(itemId, (held.get(itemId) ?? 0) + 1);
         const receipt = parkedRunItemsFlag(state);
         if (storyFlags[receipt] !== true) {
             if (!begun) {
@@ -4141,10 +4148,18 @@ export class SaveService {
                 if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
                 if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
             }
+            for (const [itemId, qty] of held) {
+                const landed = await this.returnItemOwned(
+                    await readGrantSpace(this), { itemId, qty, receipt: `${receipt}:held`, to: 'storage' }, `loot:${owedAs}:held:${itemId}`, () => true);
+                const stored = split.toStorage.find(row => row.itemId === itemId);
+                if (stored) stored.qty += landed?.toStorage ?? 0;
+                else if (landed) split.toStorage.push({ itemId, qty: landed.toStorage });
+            }
             await this.mutateProfile(current => ({ patch: { storyFlags: withBagHome(current.storyFlags, state) }, result: null }));
         }
         await this.dropItemReceipts([...goods.keys()], receipt);
         await this.dropItemReceipts([...goods.keys()], `${receipt}:stuck`);
+        await this.dropItemReceipts([...held.keys()], `${receipt}:held`);
         return split;
     }
 
@@ -5161,12 +5176,12 @@ export class SaveService {
         // writes the blob's beside them (`mergeSuspendedRuns`). Any other
         // import replaces them with the blob's.
         const blobRuns = blobSuspendedRuns(blob);
-        // Sent up mid-floor, its roster can be a give or a take ahead of the bag its Pit run is parked with
+        // Sent up mid-floor, its roster can be a give or a take ahead of the bag its run is parked with
         const settled = settledSave(blobRuns ?? [], blob.roster, blob.profile.storyFlags);
         let runsKept = 0;
         if (options.keepSuspendedRuns) {
             runsKept = await this.mergeRunStates(
-                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set(), new Set(blob.roster.map(entry => entry.id)));
+                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set());
         } else {
             await this.db.clearRunState(undefined, true);
             await this.writeCarriedRuns(collections, settled.runs);
@@ -5281,7 +5296,6 @@ export class SaveService {
         collections: Awaited<ReturnType<DatabaseService['collections']>>,
         blobRuns: readonly PmdRunState[] | null,
         accepted: ReadonlySet<string>,
-        rosterIds: ReadonlySet<string>,
     ): Promise<number> {
         const docs = await collections.pmdRunState.find().exec();
         const { keep, adopt } = mergeSuspendedRuns(docs.map(doc => doc.toJSON() as PmdRunState), blobRuns, accepted);
@@ -5291,11 +5305,10 @@ export class SaveService {
             // Every cloud save counts a wallet in a run as still in the purse
             // (`SyncService.buildSaveBlob`), and that purse is the one coming
             // in: a run kept beside it holds none, or it would pay it twice.
-            else if (doc.walletAtCollapse) {
-                await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => row);
-            } else if (doc.pitParty?.some(member => member.handLive && rosterIds.has(member.rosterId))) {
-                // The roster coming in was never in that run: what it holds stays (`parked-hands.ts`)
-                await doc.incrementalModify(row => ({ ...row, pitParty: withSettledHands(row.pitParty ?? [], rosterIds) }));
+            // And the roster coming in was never in that run: what it holds
+            // stays (`parked-hands.ts`).
+            else if (doc.walletAtCollapse || hasLiveHands(doc)) {
+                await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => withSettledHands(row));
             }
         }
         await this.writeCarriedRuns(collections, adopt);

@@ -439,6 +439,14 @@ export interface PmdRunPartyMember {
     pp: number[];
     /** Turns left on each cure berry's guard (doc 07 §6). Absent = none up. */
     guards?: BerryGuardTurns;
+    /** What it holds, while `handLive`. The Pit says it on its copies (`PmdPitPartyMember`). */
+    heldItem?: string | null;
+    /**
+     * This row, not the roster member's slot, says what it holds: it was
+     * saved with the run in play (`save/parked-hands.ts`). Absent = the
+     * roster does.
+     */
+    handLive?: boolean;
 }
 
 /** Pit copies snapshot their WHOLE in-run identity (level/moves/xp). */
@@ -463,6 +471,16 @@ export interface PmdPitPartyMember {
      * roster does, whatever `heldItem` says here.
      */
     handLive?: boolean;
+    /**
+     * Its member had left the roster when the run resumed, so what it holds is
+     * the copy's own, in no slot, and goes to storage when the run ends.
+     */
+    handOwn?: boolean;
+    /**
+     * What such copies held as they fainted, on the leader's row, because a
+     * copy that faints leaves the snapshot. Absent = nothing.
+     */
+    fallenHands?: string[];
     /**
      * Moves this run has bought from the Pit's relearner (doc 97 §3), on the
      * LEADER's row: the limit is the player's, not the copy's, and a partner
@@ -2021,6 +2039,22 @@ export class DatabaseService {
             return true;
         });
         return wrote === true;
+    }
+
+    /**
+     * One joined the team of this run since the row was saved (a wild
+     * recruit): it stands on the row with the others from now on. The row
+     * keeps everything else: it still holds the run's bag.
+     */
+    async noteRunTeammate(dungeonId: string, runSeed: number, member: PmdRunPartyMember): Promise<void> {
+        await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed) return;
+            await doc.incrementalModify(row => (row.party?.some(({ rosterId }) => rosterId === member.rosterId)
+                ? row : { ...row, party: [...(row.party ?? []), member] }));
+        });
     }
 
     /**
