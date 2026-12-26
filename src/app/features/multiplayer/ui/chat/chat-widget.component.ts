@@ -82,6 +82,7 @@ import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
@@ -92,6 +93,7 @@ import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fo
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
+import { ChatDeckCover } from './chat-deck-cover';
 import { clampPanelRect, rectToLayout, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 import { PanelDrag, type PanelDragKind } from '../../../../shared/lib/floating-panel/panel-drag';
 import { FloatingPanelPlacement, type PlacedRect } from '../../../../shared/lib/floating-panel/panel-placement';
@@ -2061,6 +2063,7 @@ export class ChatWidgetComponent {
     );
     /** The desktop composer's height off the HUD (`chat-composer-height.ts`). */
     private readonly composerSizer = new ComposerHeightSizer(BALANCE.chatComposerObstacleGapPx);
+    private readonly deckCover = new ChatDeckCover(inject(TouchDeckYieldService));
 
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
@@ -2720,6 +2723,16 @@ export class ChatWidgetComponent {
             untracked(() => this.composerSizer.track(panel, state));
         });
 
+        // A floor's composer on a touch screen on its side runs the width of
+        // the screen, under the floating deck: L and R stood on Quick Chat and
+        // the keyboard button. What it reaches steps aside until it closes.
+        // Off a floor it is the dock's, in a lane already clear of the deck.
+        afterRenderEffect(() => {
+            const panel = this.panelBox()?.nativeElement ?? null;
+            const over = this.chat.panelOpen() && this.logPlacement() === 'left' && !this.docked();
+            untracked(() => this.deckCover.track(over ? panel : null));
+        });
+
         // The floating panel's box (#6128): solved again on a scene change, a
         // menu opening or closing, the UI size, the layout, a floor starting
         // or ending and the panel opening or folding, right after the render
@@ -2904,6 +2917,7 @@ export class ChatWidgetComponent {
 
         this.destroyRef.onDestroy(() => {
             this.composerSizer.destroy();
+            this.deckCover.track(null);
             this.placement.destroy();
             clearTimeout(this.announceTimer);
             window.removeEventListener('pointerdown', this.onAnyPointerDown, { capture: true });

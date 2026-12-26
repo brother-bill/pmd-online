@@ -359,7 +359,13 @@ party is standing around watching together and talking over it is the point.
 dungeon scene, which already tracked it privately for the round auto-pass.
 
 **Touch.** Portrait docks the bar below the canvas, over the control deck.
-Landscape docks it across the top, clear of the bottom corner controls.
+Landscape docks it across the top, clear of the bottom corner controls. On a
+phone's floor there is no height for that: L and R stood on Quick Chat and the
+keyboard button. So the open composer tells the deck its box
+(`TouchDeckYieldService.cover`), and what it reaches is hidden until it closes:
+L and R, the face buttons too on a screen shorter still, and the whole deck
+under the on-screen keyboard. The stick stays wherever it is clear, since a push
+of it puts the composer away and walks on.
 Where a scene fills the screen above the deck (the café and the town's three
 maps on a phone held upright, `PORTRAIT_FILL_SCENES`), the deck keeps only a
 band for the chat's 44px icon, so the chat rests as that icon there and opens
