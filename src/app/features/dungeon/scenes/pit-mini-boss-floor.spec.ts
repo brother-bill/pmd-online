@@ -139,6 +139,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
                 ? {
                       spawnShopkeeper: vi.fn(async () => undefined),
                       quicksaveRun: async () => true, revealFloor: async () => true, applySavedVitals: vi.fn(), wakeDownedOnNewFloor: vi.fn(),
+                      wireEventHandlers: vi.fn(),
                       registerTutorialSkip: vi.fn(), carryBagIn: async () => undefined, guardSavedRun: async () => null,
                       openAcquisitionRun: vi.fn(), runDungeonName: () => 'The Pit', settleLootRound: async () => undefined,
                       megaHintsShown: new Set(), storyGuestHealed: new Set(),

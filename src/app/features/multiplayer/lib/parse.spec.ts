@@ -229,6 +229,11 @@ describe('parse gate — floor intents', () => {
                 eff: 1.4,
                 speed: 80,
             },
+            // The whole hit, not its damage alone: a heal, a cure, a raise.
+            {
+                kind: 'attackHitPeer', targetPeerId: 'peer-b', damage: 0, moveName: 'Life Dew',
+                heal: 25, cured: ['poison'], boosts: { atk: 1 }, stockpile: 1, grudge: true, warp: true, typeShift: 'Fire',
+            },
             { kind: 'faint', by: 'peer-b' },
             { kind: 'forfeit' },
             { kind: 'stairsWait', waiting: true, floor: 2, transitionId: 3 },
@@ -538,6 +543,10 @@ describe('parse gate — floor events', () => {
                 status: ['burn'],
                 crit: false,
                 eff: 2,
+            },
+            {
+                kind: 'peerAttackApplied', targetPeerId: 'p', byPeerId: 'q', damage: 0, moveName: 'Life Dew',
+                heal: 25, cured: ['poison'], boosts: { atk: 1 }, stockpile: 1, grudge: true, warp: true, typeShift: 'Fire',
             },
             { kind: 'peerFainted', peerId: 'p', by: 'q' },
             { kind: 'peerForfeited', peerId: 'p', reason: 'disconnect' },

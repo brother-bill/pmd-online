@@ -56,6 +56,12 @@ export interface TileState {
          * for it, so nobody's claim and no snapshot may take it away.
          */
         own?: true;
+        /**
+         * A find-item request's item laid without a `missionId`, as a solo
+         * run's is: any copy the leader picks up answers the request, but an
+         * ally's Pickup leaves this one for the leader.
+         */
+        request?: true;
     };
     /**
      * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
@@ -695,6 +701,12 @@ export class DungeonStateManager {
     markOwnItem(x: number, y: number): void {
         const item = this.tileStates.get(`${x},${y}`)?.hasItem;
         if (item && !item.pickedUp) item.own = true;
+    }
+
+    /** What lies here is what a find-item request asks for (`TileState.hasItem.request`). */
+    markRequestItem(x: number, y: number): void {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        if (item && !item.pickedUp) item.request = true;
     }
 
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */

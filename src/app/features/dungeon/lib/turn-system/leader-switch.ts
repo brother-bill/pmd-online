@@ -50,6 +50,13 @@ export interface PartyCarry {
      */
     moveLinks?: boolean[];
     /**
+     * What an ally held as its floor ended. `stats` hold that item's bonus,
+     * so the rebuilt body must hold the item, and the roster entry it is
+     * rebuilt from does not always name it: a seeded run's team are copies
+     * no find or give is written home for.
+     */
+    held?: HeldCarry;
+    /**
      * The Mega forme `stats` were built in ('Mega-X'), absent for the base
      * forme. A Mega stays on its member for the whole expedition (owner,
      * 2026-12-20, replacing 2026-12-04's "only the leader is ever Mega"):
@@ -78,6 +85,19 @@ export interface PartyCarry {
     board?: BoardCarry;
 }
 
+/** A held slot, as a carry keeps it. */
+export interface HeldCarry {
+    item: string | null;
+    sticky: boolean;
+}
+
+/** Put a carried held slot back on the rebuilt body. No carry leaves the body as it is. */
+export function putInHand(body: { heldItem?: string | null; heldItemSticky?: boolean }, held: HeldCarry | undefined): void {
+    if (!held) return;
+    body.heldItem = held.item;
+    body.heldItemSticky = held.sticky;
+}
+
 /** One member's place and volatile battle state on the floor it is still on. */
 export interface BoardCarry {
     position: GridPosition;
@@ -86,11 +106,11 @@ export interface BoardCarry {
     statuses: EntityStatus[];
     /**
      * The held slot as it was on the board. The roster entry the rebuild
-     * reads can lag it: an ally's Pickup find is never written there, and an
-     * equip is written without being awaited. The carried stats already
-     * hold this item's bonus, so the rebuilt body must hold this item.
+     * reads can lag it: an equip is written without being awaited, and a
+     * seeded run's never. The carried stats already hold this item's bonus,
+     * so the rebuilt body must hold this item.
      */
-    held?: { item: string | null; sticky: boolean };
+    held?: HeldCarry;
 }
 
 /** What a switch captures a member from: the live entity on the board. */

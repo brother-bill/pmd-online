@@ -121,6 +121,7 @@ export {
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     repointPartyCarry,
+    putInHand,
     statsAfterRebuild,
     switchDungeonLeader,
     townEntryForme,

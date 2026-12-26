@@ -56,6 +56,6 @@ export function heldBackCopy(ally: HeldBackAlly): PmdPitPartyMember | null {
         xp: carry?.stats.xp ?? entry.xp,
         moves: [...(carry?.moves ?? entry.moves)],
         ...(moveLinks ? { moveLinks: [...moveLinks] } : {}),
-        heldItem: entry.heldItem ?? null,
+        heldItem: (carry?.held ? carry.held.item : entry.heldItem) ?? null,
     };
 }

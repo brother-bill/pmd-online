@@ -57,7 +57,9 @@ async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] 
     const setLeader = vi.fn(async () => undefined);
     const spawnAllyEntity = vi.fn(async (_entry: PmdRosterEntry) => true);
     const setRunLeader = vi.fn();
+    const settleParkedHands = vi.fn(async () => undefined);
     const rows = () => structuredClone(roster);
+    const getLeader = vi.fn(async () => rows().find(row => row.partySlot === 0));
     const target = Object.assign(Object.create(DungeonScene.prototype) as object, {
         sceneVisit: {},
         run: {
@@ -68,7 +70,8 @@ async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] 
         session: { isActive: () => false, peers: () => [], setRunLeader },
         saveService: {
             getRoster: async () => rows(),
-            getLeader: async () => rows().find(row => row.partySlot === 0),
+            getLeader,
+            settleParkedHands,
             getParty: async () => rows().filter(row => row.partySlot >= 0).sort((a, b) => a.partySlot - b.partySlot),
             updateRosterEntry,
             setLeader,
@@ -98,6 +101,8 @@ async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] 
         sprite: live.currentPokemonId,
         partners: spawnAllyEntity.mock.calls.map(([entry]) => entry),
         setRunLeader,
+        settleParkedHands,
+        getLeader,
         /** Nothing about the town team was written or changed. */
         expectTownUntouched: () => {
             expect(updateRosterEntry).not.toHaveBeenCalled();
@@ -113,7 +118,7 @@ describe('a resumed Pit run plays its paused team', () => {
     it('the Frosmoth that led it leads it again, with a Bulbasaur leading in town', async () => {
         const h = await enterPit([
             member('bulbasaur', 'Bulbasaur', 1, 0),
-            member('frosmoth', 'Frosmoth', 873, -1, { shiny: true, nickname: 'Haven' }),
+            member('frosmoth', 'Frosmoth', 873, -1, { shiny: true, nickname: 'Haven', heldItem: 'oran_berry' }),
         ], [FROSMOTH]);
 
         expect(h.leader).toMatchObject({
@@ -170,10 +175,30 @@ describe('a resumed Pit run plays its paused team', () => {
         h.expectTownUntouched();
     });
 
+    it('it holds what town left it holding, not what the snapshot says', async () => {
+        const h = await enterPit([
+            member('frosmoth', 'Frosmoth', 873, 0),
+            member('natu', 'Natu', 177, 1, { heldItem: 'power_band' }),
+        ], [FROSMOTH, NATU]);
+
+        expect([h.leader, ...h.partners].map(entry => entry.heldItem)).toEqual([null, 'power_band']);
+        h.expectTownUntouched();
+    });
+
+    it('built again from its own row (Try again), the roster goes back to the row first', async () => {
+        const h = await enterPit([
+            member('frosmoth', 'Frosmoth', 873, 0, { heldItem: 'power_band' }),
+        ], [{ ...FROSMOTH, handLive: true }]);
+
+        expect(h.settleParkedHands).toHaveBeenCalledTimes(1);
+        expect(h.settleParkedHands.mock.invocationCallOrder[0]).toBeLessThan(h.getLeader.mock.invocationCallOrder[0]);
+        expect(h.leader.heldItem).toBe('oran_berry');
+    });
+
     it('the next quicksave writes the same team back, so a second resume holds too', async () => {
         const h = await enterPit([
             member('bulbasaur', 'Bulbasaur', 1, 0),
-            member('frosmoth', 'Frosmoth', 873, -1),
+            member('frosmoth', 'Frosmoth', 873, -1, { heldItem: 'oran_berry' }),
         ], [FROSMOTH]);
         Object.assign(h.scene, {
             playerAdapter: {

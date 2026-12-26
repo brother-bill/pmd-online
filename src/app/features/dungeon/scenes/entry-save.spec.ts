@@ -443,6 +443,7 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
                 xp: 2_900,
                 moves: ['quick-attack', 'force-palm'],
                 heldItem: null,
+                handLive: true,
             },
         ]);
     });

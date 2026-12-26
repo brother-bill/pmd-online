@@ -22,6 +22,7 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
+import { RemotePeerEntity } from './remote-peer-entity';
 import { TurnEngine } from './turn-engine';
 import type { DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -392,7 +393,7 @@ describe('Victory Star: the team hits a tenth more often', () => {
 describe('Hospitality: the team gets HP back as a floor begins', () => {
     function makeEngine(hostAbility = 'Hospitality') {
         const messages: string[] = [];
-        const store = { syncEntities: () => undefined, addMessage: pushLog(messages) };
+        const store = { syncEntities: () => undefined, addMessage: pushLog(messages), turnNumber: () => 1 };
         const grid = new EntityGrid();
         const leader = body('player', 'Pikachu', 1, 'player');
         const host = body('partner', 'Sinistcha', 2, 'ally', hostAbility);
@@ -407,7 +408,7 @@ describe('Hospitality: the team gets HP back as a floor begins', () => {
         wild.stats.hp = 1;
         engine.setEnemies([wild]);
         const enterFloor = () => (engine as unknown as { applyHospitality(): void }).applyHospitality();
-        return { leader, host, scout, wild, messages, enterFloor };
+        return { engine, grid, leader, host, scout, wild, messages, enterFloor };
     }
 
     it(`gives a nearby teammate ${T.hospitalityHealFraction} of its maximum HP, not the host or anyone out of reach`, () => {
@@ -434,6 +435,81 @@ describe('Hospitality: the team gets HP back as a floor begins', () => {
         plain.enterFloor();
         expect(plain.leader.stats.hp).toBe(plainHp);
         expect(plain.messages).toEqual([]);
+    });
+
+    /**
+     * In a party the other player's body is a mirror built from presence,
+     * after the floor's entry abilities have run: its Hospitality reaches our
+     * leader as it arrives, on our own game.
+     */
+    describe('from a teammate player', () => {
+        function arriving(ability: string, x: number, id = 'friend') {
+            const mirror = new RemotePeerEntity(id, 'Eevee', 20, { x, y: 5 });
+            mirror.stats.ability = ability;
+            delete mirror.stats.secondAbility;
+            return mirror;
+        }
+
+        it('heals our leader as it arrives, once a floor, and never the mirror', () => {
+            const { engine, grid, leader, messages } = makeEngine('Run Away');
+            const hp = leader.stats.hp;
+            const healed = Math.floor(leader.stats.maxHp * T.hospitalityHealFraction);
+            const mirror = arriving('Hospitality', 2);
+            mirror.position.y = 6;
+            mirror.stats.hp = 1;
+            grid.add(mirror);
+            engine.teammateArrived(mirror);
+            engine.teammateArrived(mirror);
+            expect(leader.stats.hp).toBe(hp + healed);
+            expect(mirror.stats.hp).toBe(1);
+            expect(messages.filter(line => /Hospitality restored/.test(line))).toHaveLength(1);
+            // A second host on the same floor adds nothing.
+            const second = arriving('Hospitality', 2, 'second');
+            second.position.y = 4;
+            grid.add(second);
+            engine.teammateArrived(second);
+            expect(leader.stats.hp).toBe(hp + healed);
+        });
+
+        it('keeps the team abilities’ reach, and does nothing without the ability', () => {
+            for (const [ability, x] of [['Hospitality', 2 + R], ['Run Away', 2]] as const) {
+                const { engine, grid, leader, messages } = makeEngine('Run Away');
+                const hp = leader.stats.hp;
+                const mirror = arriving(ability, x);
+                mirror.position.y = 6;
+                grid.add(mirror);
+                engine.teammateArrived(mirror);
+                expect(leader.stats.hp).toBe(hp);
+                expect(messages).toEqual([]);
+            }
+        });
+
+        it('says nothing on the host’s own screen: the guest’s game heals its own', () => {
+            const { grid, leader, enterFloor, messages } = makeEngine('Run Away');
+            leader.stats.hp = leader.stats.maxHp;
+            leader.stats.ability = 'Hospitality';
+            const guest = arriving('Run Away', 2);
+            guest.position.y = 6;
+            guest.stats.hp = 1;
+            grid.add(guest);
+            enterFloor();
+            expect(guest.stats.hp).toBe(1);
+            expect(messages.filter(line => /Eevee/.test(line))).toEqual([]);
+        });
+
+        it('a teammate’s Commander orders our Dondozo once', () => {
+            const { engine, grid, leader } = makeEngine('Run Away');
+            Object.assign(leader, { speciesName: 'Dondozo' });
+            const mirror = arriving('Commander', 2);
+            mirror.position.y = 6;
+            grid.add(mirror);
+            const before = leader.stats.statStages.atk;
+            engine.teammateArrived(mirror);
+            const raised = leader.stats.statStages.atk;
+            expect(raised).toBeGreaterThan(before);
+            engine.teammateArrived(mirror);
+            expect(leader.stats.statStages.atk).toBe(raised);
+        });
     });
 
     it('answers with one host however many stand near, and never with the host for itself', () => {
