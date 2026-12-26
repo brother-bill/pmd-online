@@ -349,7 +349,15 @@ export interface EventMap {
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_SPENT]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
-        tiles: { x: number; y: number; itemKey: string; count: number; own?: true }[];
+        tiles: {
+            x: number;
+            y: number;
+            itemKey: string;
+            count: number;
+            own?: true;
+            /** The ally whose Pickup put it in its own hand; absent when it went anywhere else. */
+            holderId?: string;
+        }[];
         /** A wild Pokémon took them, so nobody on the team received anything. */
         byWild?: true;
         /** `pickup`: an ally's Pickup ability took them, or a wild the

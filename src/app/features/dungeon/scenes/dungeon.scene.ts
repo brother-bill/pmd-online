@@ -161,6 +161,7 @@ import {
     logLine,
     leaderSwitchRefusalKey,
     repointPartyCarry,
+    putInHand,
     statsAfterRebuild,
     switchDungeonLeader,
     townEntryForme,
@@ -1230,6 +1231,8 @@ export class DungeonScene extends BaseScene {
      * longer that visit, and the advance stops (PMD-ONLINE 7878969271).
      */
     private sceneVisit = {};
+    /** This visit's bus handlers are wired (`wireEventHandlers`). */
+    private eventHandlersWired = false;
     /**
      * How this visit's run came in (`dungeon-load-recovery.ts`), read in
      * `onPreload` before the resume is consumed: what Return to town does
@@ -2150,6 +2153,7 @@ export class DungeonScene extends BaseScene {
 
     override onInit() {
         this.sceneVisit = {};
+        this.eventHandlersWired = false;
         // The scene object is reused across visits, and `onCreate` draws the
         // leader before `initTurnSystem` runs its fresh-entry reset, so the
         // last run's Mega has to be gone by here, or the new run's sprite is
@@ -2360,7 +2364,9 @@ export class DungeonScene extends BaseScene {
         // party that left at once, read it here, the town's chat being gone.
         for (const line of this.run.isPit?.() ? this.pitGate.takeClosed() : []) this.dungeonTurnStore.addMessage(line);
 
-        this.setupEventHandlers();
+        // Wired already when the turns started; a build that ended before
+        // that (a boss passed without a fight) still needs its way home.
+        this.wireEventHandlers();
 
         // Party presence sync + ghost reconciliation (throttled)
         this.onFrame('update', () => this.syncPartyPresence());
@@ -2959,20 +2965,53 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Undo a pickup the host refused for distance (`onClaimOutOfReach`): what
-     * went into the bag or the run's money comes out, and the item lies on
-     * its tile again for whoever walks to it. `kept` false: it was a blast's
-     * or a trap's, and nothing of ours to give back.
+     * We lost the race for an item we had already picked up
+     * (`onClaimRejected`): it goes back out of the run's money, the ally's
+     * hand or the bag, and off our floor, whoever won it.
      */
-    private undoPickup(at: GridPosition, itemKey: string, count: number, kept: boolean): void {
+    private loseClaim(at: GridPosition, itemKey: string, count: number, holderId?: string): void {
+        // Poké piles were banked into run money on pickup — refund
+        // the money, not the bag, or racing a pile duplicates it
+        if (itemKey === POKE_MONEY_ITEM_ID) {
+            this.dungeonTurnStore.earnRunMoney(-count);
+            this.dungeonTurnStore.addMessage('dungeon.log.party.lost-poke-race');
+        } else {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.lost-item-race');
+            this.giveUpPickup(at, itemKey, count, holderId);
+        }
+        // Whoever won it, the tile is spent — clear it here too, or
+        // we walk back onto our own stale copy and try again
+        this.retireClaimedTile(at.x, at.y);
+    }
+
+    /**
+     * Take a refused item back out of where its pickup put it: the hand of
+     * the ally whose Pickup found it (`holderId`), else the bag. A find the
+     * leader took from that hand before the answer came is in the bag.
+     */
+    private giveUpPickup(at: GridPosition, itemKey: string, count: number, holderId?: string): void {
+        if (holderId !== undefined && this.turnEngine?.losePickupFind(holderId, itemKey)) return;
+        // A lost race on a SHOP ware also drops the hold, or the party would
+        // owe Kecleon for an item it never got (doc 30 §1.3).
+        this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
+        // A hand holds one, whatever the stack it was found in.
+        this.dungeonTurnStore.removeFromInventory(itemKey, holderId === undefined ? count : 1);
+        for (const [missionId, item] of this.missionItemTiles ?? []) {
+            if (item.at.x === at.x && item.at.y === at.y) DungeonScene.treasures(this).refused(missionId);
+        }
+    }
+
+    /**
+     * Undo a pickup the host refused for distance (`onClaimOutOfReach`): what
+     * went into the bag, an ally's hand or the run's money comes out, and the
+     * item lies on its tile again for whoever walks to it. `kept` false: it
+     * was a blast's or a trap's, and nothing of ours to give back.
+     */
+    private undoPickup(at: GridPosition, itemKey: string, count: number, kept: boolean, holderId?: string): void {
         if (kept && itemKey === POKE_MONEY_ITEM_ID) {
             this.dungeonTurnStore.earnRunMoney(-count);
         } else if (kept) {
-            this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
-            this.dungeonTurnStore.removeFromInventory(itemKey, count);
-            for (const [missionId, item] of this.missionItemTiles ?? []) {
-                if (item.at.x === at.x && item.at.y === at.y) DungeonScene.treasures(this).refused(missionId);
-            }
+            this.giveUpPickup(at, itemKey, count, holderId);
         }
         if (kept) this.dungeonTurnStore.addMessage('dungeon.log.party.claim-out-of-reach');
         if (this.dungeonState.putItemBack(at.x, at.y)) this.redrawFloorItems();
@@ -4502,8 +4541,8 @@ export class DungeonScene extends BaseScene {
                 adapter.statuses = structuredClone(board.statuses);
                 adapter.direction = board.direction;
                 // What it held as it stood: the roster can lag the live slot
-                // (a Pickup find is never written there, an equip is written
-                // unawaited), and the carried stats hold the live item's bonus
+                // (an equip is written unawaited, and a seeded run's never),
+                // and the carried stats hold the live item's bonus
                 if (board.held) {
                     adapter.heldItem = board.held.item;
                     adapter.heldItemSticky = board.held.sticky;
@@ -5299,31 +5338,12 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onShopDebtSettled = (peerId, action, items) => {
                 if (action === 'returned') this.layReturnedWares(peerId, items);
             };
-            this.floorSync.onClaimRejected = (at, itemKey, count) => {
-                // Poké piles were banked into run money on pickup — refund
-                // the money, not the bag, or racing a pile duplicates it
-                if (itemKey === POKE_MONEY_ITEM_ID) {
-                    this.dungeonTurnStore.earnRunMoney(-count);
-                    this.dungeonTurnStore.addMessage('dungeon.log.party.lost-poke-race');
-                } else {
-                    // A lost race on a SHOP ware also drops the hold, or the
-                    // party would owe Kecleon for an item it never got
-                    // (doc 30 §1.3).
-                    this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
-                    this.dungeonTurnStore.removeFromInventory(itemKey, count);
-                    this.dungeonTurnStore.addMessage('dungeon.log.party.lost-item-race');
-                    for (const [missionId, item] of this.missionItemTiles ?? []) {
-                        if (item.at.x === at.x && item.at.y === at.y) DungeonScene.treasures(this).refused(missionId);
-                    }
-                }
-                // Whoever won it, the tile is spent — clear it here too, or
-                // we walk back onto our own stale copy and try again
-                this.retireClaimedTile(at.x, at.y);
-            };
+            this.floorSync.onClaimRejected = (at, itemKey, count, holderId) =>
+                this.loseClaim(at, itemKey, count, holderId);
             // Too far away, and nobody has it: the pickup is undone and the
             // item lies where it did (doc 100 §4.8).
-            this.floorSync.onClaimOutOfReach = (at, itemKey, count, kept) =>
-                this.undoPickup(at, itemKey, count, kept);
+            this.floorSync.onClaimOutOfReach = (at, itemKey, count, kept, holderId) =>
+                this.undoPickup(at, itemKey, count, kept, holderId);
             // A teammate claimed a floor item: it is gone from THIS floor
             // too. Without this the item stayed on our screen, pickable,
             // and every step onto it re-banked and re-refunded it — and for
@@ -5887,6 +5907,9 @@ export class DungeonScene extends BaseScene {
             };
         }
         engine.onRoundHeld = () => this.reportHeldRound(engine);
+        // What a floor does as it begins (Pickup, Honey Gather) runs inside
+        // this call, before it returns: its events need their listeners now.
+        this.wireEventHandlers();
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
             if (this.turnEngine === engine && this.session.isActive()) {
@@ -7117,6 +7140,19 @@ export class DungeonScene extends BaseScene {
         this.dungeonTurnStore.showFloorBanner('story.dungeon.specs.zoom-locked');
     }
 
+    /**
+     * `setupEventHandlers`, once a visit, before the first floor's turns
+     * start. It used to run after `initTurnSystem`, so whatever an ability
+     * did as floor 1 began went unheard: an ally's Pickup left its item
+     * drawn on an empty tile and unclaimed in a party, and a Honey Gather
+     * find was not saved (player report 2026-12-25).
+     */
+    private wireEventHandlers(): void {
+        if (this.eventHandlersWired) return;
+        this.eventHandlersWired = true;
+        this.setupEventHandlers();
+    }
+
     private setupEventHandlers() {
         // Debug hotkeys: bound only under the developer flag (dev builds must
         // play like prod unless the tools are explicitly asked for), and each
@@ -7435,6 +7471,7 @@ export class DungeonScene extends BaseScene {
                         consumed,
                         // An ally of ours holds it now, so it was received
                         kept: data.cause === 'pickup' && !data.byWild,
+                        holderId: tile.holderId,
                     });
                 }
             }
@@ -10966,6 +11003,7 @@ export class DungeonScene extends BaseScene {
                     ...(ally.megaForme ? { megaForme: ally.megaForme } : {}),
                     ...(ally.formeSpecies ? { formeSpecies: ally.formeSpecies } : {}),
                     moves: [...ally.moves],
+                    held: { item: ally.heldItem ?? null, sticky: ally.heldItemSticky === true },
                     pp: this.turnEngine?.getPpSnapshot(ally.id),
                     // Its own links (doc 30 §1.6): a partner's chain, and the
                     // old leader's after a switch, survive the rebuild.
@@ -11613,8 +11651,9 @@ export class DungeonScene extends BaseScene {
         ally.formeSpecies = forme;
         ally.megaForme = mega?.forme;
         ally.nickname = entry.nickname;
-        ally.heldItem = entry.heldItem ?? null;
-        ally.heldItemSticky = entry.heldItemSticky === true;
+        // What it left the last floor with (`PartyCarry.held`), else what it
+        // brought from home.
+        putInHand(ally, carry?.held ?? { item: entry.heldItem ?? null, sticky: entry.heldItemSticky === true });
         // A roster Pokémon fights with, and earns, the team's move ranks (doc 87 §4)
         ally.moveRanks = DungeonScene.teamMoveRanks(this);
         // A carry's stats are the live ones, which already hold the held
@@ -11757,10 +11796,7 @@ export class DungeonScene extends BaseScene {
      */
     private restoreBoardState(body: EnemyEntity, board: BoardCarry): void {
         body.statuses = structuredClone(board.statuses);
-        if (board.held) {
-            body.heldItem = board.held.item;
-            body.heldItemSticky = board.held.sticky;
-        }
+        putInHand(body, board.held);
         body.warpTo(body.position, board.direction);
         body.updateStatusIndicator(body.statuses);
     }
@@ -16141,6 +16177,7 @@ export class DungeonScene extends BaseScene {
                     const shared = ownerPeerIds.length > 0;
                     const missionId = shared || treasure ? mission.id : undefined;
                     this.dungeonState.setItemAt(pos.x, pos.y, mission.target, 1, missionId);
+                    if (missionId === undefined) this.dungeonState.markRequestItem(pos.x, pos.y);
                     this.floorObjectiveIds.add(mission.id);
                     if (shared) {
                         (this.missionItemTiles ??= new Map()).set(mission.id, {
@@ -16494,6 +16531,7 @@ export class DungeonScene extends BaseScene {
             );
             escort.isAlly = true;
             if (sharedCarry?.dir) escort.direction = sharedCarry.dir as Direction8;
+            putInHand(escort, localCarry?.held);
             if (localCarry?.board) this.restoreBoardState(escort, localCarry.board);
             // The tile was free before the load above; a body it is refused
             // now would be on no list, and nothing would ever take it down.
@@ -16640,6 +16678,7 @@ export class DungeonScene extends BaseScene {
             moves,
         );
         entity.isAlly = true;
+        putInHand(entity, carry?.held);
         if (carry?.board) this.restoreBoardState(entity, carry.board);
         grid.add(entity);
         this.heldBack?.delete(guest.id);
@@ -18714,8 +18753,8 @@ export class DungeonScene extends BaseScene {
      * The prompt is the fact to wait on, not the store's phase. The store
      * reads `dungeonActive` and `phase === 'player'` from `startDungeon`
      * on, which is early in `initTurnSystem`, through the whole floor-card
-     * hold (`BALANCE.floorCardHoldMs`), while `setupEventHandlers`, which
-     * wires `FLOOR_ADVANCED`, runs only after `initTurnSystem` returns. A
+     * hold (`BALANCE.floorCardHoldMs`), while `wireEventHandlers`, which
+     * wires `FLOOR_ADVANCED`, runs only as the turns start. A
      * `FLOOR_ADVANCED` raised in that window had no listener: the store said
      * floor 2 and the scene stood on floor 1, and the story browser's A1-5
      * (the graypatch room, Mt. Thunder floor 3) played nothing (2026-11-01).

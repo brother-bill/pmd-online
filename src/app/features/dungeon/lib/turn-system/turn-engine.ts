@@ -8837,12 +8837,17 @@ export class TurnEngine implements TurnEngineContext {
      * already returns) so it draws nothing from the seeded stream, and local:
      * a puppet's own allies are its own to equip. The one draw is a bag
      * item's (`applyFullHandsPickup`), never without one.
+     *
+     * The find is held like any other item: its stat bonus counts, and
+     * `ITEM_GIVEN` saves it, before `FLOOR_ITEMS_CONSUMED` asks a party for
+     * the tile. A refusal can come back inside that call, and the hand it
+     * empties (`losePickupFind`) must be the later write.
      */
     private applyFloorEntryPickup(): void {
         if (this.floorEntryPickupDisabled) return;
         // One event for the whole floor entry, so two allies with Pickup
         // make one pickup sound rather than two on the same frame.
-        const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
+        const taken: { x: number; y: number; itemKey: string; count: number; holderId?: string }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || !abilityPicksUpOnFloorEntry(ally)) continue;
             if (ally.heldItem) {
@@ -8850,14 +8855,14 @@ export class TurnEngine implements TurnEngineContext {
                 if (found) taken.push(found);
                 continue;
             }
-            const nearest = this.dungeonState
-                .getItemLocations()
-                .filter(item => !this.floorItemRefusal?.(item))
-                .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+            const nearest = this.nearestPickupItem(ally);
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
             ally.heldItem = nearest.itemKey;
-            taken.push(nearest);
+            ally.heldItemSticky = false;
+            this.applyHeldStatBonuses(ally, nearest.itemKey, 1);
+            EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: nearest.itemKey, returnedItemKey: null });
+            taken.push({ ...nearest, holderId: ally.id });
             this.addMessage('dungeon.log.ability.pickup', {
                 name: who(ally),
                 item: indefiniteItem(nearest.itemKey),
@@ -8886,24 +8891,51 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The item Pickup takes for `ally`: the nearest one lying on the floor,
+     * less what a walk-over has its own rules for (Poké piles, Kecleon's
+     * wares, a request's item) and what the party's rules refuse us.
+     */
+    private nearestPickupItem(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | undefined {
+        return this.dungeonState
+            .getItemLocations()
+            .filter(item => {
+                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
+                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined
+                    && lying?.missionId === undefined && !lying?.request
+                    && !this.floorItemRefusal?.(item);
+            })
+            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+    }
+
+    /**
+     * The party refused the tile an ally's Pickup took `itemKey` from: it
+     * leaves that ally's hand, with its stat bonus, and the scene saves the
+     * empty slot (`ITEM_TAKEN`). False when the hand no longer holds it (the
+     * leader took it into the bag before the answer came).
+     */
+    losePickupFind(holderId: string, itemKey: string): boolean {
+        const holder = this.partyMember(holderId);
+        if (!holder || holder.heldItem !== itemKey) return false;
+        this.applyHeldStatBonuses(holder, itemKey, -1);
+        holder.heldItem = null;
+        holder.heldItemSticky = false;
+        EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: holderId, itemKey });
+        this.store.syncEntities(this.snapshotEntities());
+        return true;
+    }
+
+    /**
      * Pickup with full hands (doc 88 §8 EX-6d, `pickupUp`): Aipom's Revenge
      * Ruff and Zigzagoon's Merry Scarf let a holder that already carries
      * something pick up the nearest item too, on a chance, into the Treasure
      * Bag. Empty hands always find something, so this is the only case left
-     * for "more often". It leaves what a walk-over has its own rules for:
-     * Poké piles, Kecleon's wares and a request's item. Draws once, and only
-     * for a holder of the item with something to take and room for it.
+     * for "more often". It takes and leaves what empty hands do
+     * (`nearestPickupItem`). Draws once, and only for a holder of the item
+     * with something to take and room for it.
      */
     private applyFullHandsPickup(ally: DungeonEntity): { x: number; y: number; itemKey: string; count: number } | null {
         if (exclusiveItemOfKind(ally.stats, 'pickupUp') === undefined) return null;
-        const nearest = this.dungeonState
-            .getItemLocations()
-            .filter(item => {
-                const lying = this.dungeonState.getTileStateAt(item.x, item.y)?.hasItem;
-                return item.itemKey !== POKE_MONEY_ITEM_ID && lying?.shopPrice === undefined && lying?.missionId === undefined
-                    && !this.floorItemRefusal?.(item);
-            })
-            .sort((a, b) => manhattan(a, ally.position) - manhattan(b, ally.position))[0];
+        const nearest = this.nearestPickupItem(ally);
         if (!nearest || !this.store.hasRoomFor(nearest.itemKey, nearest.count)) return null;
         if (!chance(BALANCE.exclusiveItems.pickupFullHandsChance)) return null;
         this.dungeonState.pickUpItem(nearest.x, nearest.y);
