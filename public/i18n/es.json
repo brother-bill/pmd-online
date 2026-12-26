@@ -23252,7 +23252,7 @@
             "notAdded": "{{name}} no se cargó",
             "full": "En esta casa caben {{most}} piezas. Guarda una para añadir otra.",
             "fine": "Pasos finos",
-            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Q y E la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
+            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
             "act": {
                 "next": "Siguiente pieza",
                 "turnLeft": "Girar pieza a la izquierda",
@@ -23300,13 +23300,16 @@
             "hint": "Cómo podría venderse el paquete de muebles: recorre sus salas, elige cualquier cosa para ver su precio y mira cada pieza en la sala a la que pertenece. Aquí no se puede comprar nada.",
             "title": "Bazar de Sudowoodo",
             "next": "Siguiente pieza",
-            "keys": "Haz clic en el suelo para andar o en una pieza para cogerla y girarla. Mantén Mayús para correr. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
+            "keys": "Haz clic en el suelo para andar o en una pieza para cogerla y girarla. Mantén Mayús para correr. Las flechas o WASD andan, tu tecla de interactuar habla o usa lo que hay delante, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Z y X giran la vista, - y + acercan o alejan.",
             "details": "La pieza elegida",
-            "shelves": "Qué ver",
             "shelf": {
-                "today": "Tienda de hoy",
+                "today": "Muebles de hoy",
                 "rooms": "Exposición",
-                "tracked": "Marcadas"
+                "tracked": "Marcadas",
+                "emotes": "Gestos",
+                "outfits": "Atuendos",
+                "seeds": "Semillas",
+                "more": "Taller y venta"
             },
             "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
@@ -23326,7 +23329,6 @@
                 "crafted": "Hay que fabricarlo. Sudowoodo no lo vende."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
-            "talk": "Emotes, atuendos y semillas",
             "buy": "Comprar",
             "looks": "Paredes y suelos",
             "looksInfo": "Se prueba en la sala donde estás, hasta que dejes esta planta.",
@@ -23349,11 +23351,21 @@
             "prize": "Premio",
             "crafted": "Hay que fabricarlo",
             "back": "Volver a la tienda",
-            "putBack": "Dejarlo en su sitio",
             "desk": {
-                "keeper": "Sudowoodo: la tienda de hoy",
+                "keeper": "Sudowoodo: muebles de hoy",
                 "helper": "Bonsly: exposición"
-            }
+            },
+            "row": "La tienda",
+            "exit": "Salir",
+            "shut": "Cerrar la lista",
+            "retry": "Reintentar",
+            "broken": "No se pudo cargar {{name}}.",
+            "counterComing": "Cargando…",
+            "counterFailed": "No se pudo cargar.",
+            "goIn": "Entrar",
+            "ready": "La tienda está lista.",
+            "plainInfo": "Mientras tanto, puedes comprar en esta lista.",
+            "buyNamed": "Comprar {{name}} por {{price}}"
         },
         "panel": {
             "label": "El panel lateral",
@@ -23508,7 +23520,7 @@
                 "rise": "Levantarse",
                 "seated": "Levantarse",
                 "face": "Mirar al otro lado",
-                "talk": "Hablar con Sudowoodo"
+                "talk": "Hablar"
             },
             "noUse": "Aquí no hay nada que usar"
         },
@@ -23542,7 +23554,7 @@
                 },
                 "turnView": {
                     "does": "Girar la vista",
-                    "press": "Arrastrar, o Q y E"
+                    "press": "Arrastrar, o Z y X"
                 },
                 "slideView": {
                     "does": "Deslizar la vista",
@@ -23642,7 +23654,7 @@
             "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
             "decorate": "Decorar",
             "finish": "Listo",
-            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
+            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
             "out": "Salir"
         },
         "sets": {
@@ -23662,7 +23674,7 @@
         },
         "visit": {
             "title": "La casa de {{team}}",
-            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan. Escape sale de la casa."
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan. Escape sale de la casa."
         },
         "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
         "discard": {
@@ -23681,7 +23693,8 @@
                 "yard": "También recibes {{amount}} tiques del Patio de Juegos.",
                 "fishing": "También recibes {{amount}} tiques del estanque."
             }
-        }
+        },
+        "tapTo": "Toca: {{act}}"
     },
     "site_home": {
         "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",

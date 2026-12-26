@@ -9,9 +9,14 @@ const STEP = Math.PI / 4;
 const TIP = { rest: 0.22, most: 1.1 } as const;
 /** How far before the lens it hangs, meters: nearer than anything of a room. */
 const AWAY = 2;
-/** Its part of the view's smaller side, and where in the view its middle is, -1 to 1: over the card, clear of the walker. */
-const SHARE = 0.42;
-const PLACE = { wide: { x: 0.44, y: 0.3 }, tall: { x: 0, y: 0.42 } } as const;
+/**
+ * How much of the view's smaller side it may take, whichever way it is
+ * turned, and how large a thing must be to get all of that, meters across: a
+ * cup is shown larger than it is, and still as something small.
+ */
+const SHARE = { most: 0.42, least: 0.2, full: 0.9 } as const;
+/** Where in the view its middle is, -1 to 1: over the card, clear of the walker and of the row of buttons along the top. */
+const PLACE = { wide: { x: 0.44, y: 0.2 }, tall: { x: 0, y: 0.34 } } as const;
 /** Over the room, whatever is in it. */
 const ORDER = 1100;
 
@@ -47,9 +52,14 @@ export class PieceInspect {
         this.tip = TIP.rest;
         this.held = this.left = false;
         if (!copy) return;
+        // Measured by itself: before the lens it would be as large as the last piece was shown, and this one's scale off by that.
+        this.radius = middled(copy);
         this.spin.add(copy);
-        const box = new THREE.Box3().setFromObject(copy, true);
-        this.radius = Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2);
+    }
+
+    /** How large it is shown: its reach from the middle, as a part of the view's smaller side. */
+    get share(): number {
+        return inspectShare(this.radius);
     }
 
     /** Taken hold of, or let go. */
@@ -75,10 +85,12 @@ export class PieceInspect {
         const place = lens.aspect > 1 ? PLACE.wide : PLACE.tall;
         this.group.position.set(place.x * half * lens.aspect, place.y * half, -AWAY).applyQuaternion(lens.quaternion).add(lens.position).sub(origin);
         this.group.quaternion.copy(lens.quaternion);
-        this.group.scale.setScalar((SHARE * half * Math.min(1, lens.aspect)) / this.radius);
+        // The near side of a ball before the lens looks larger than its middle: `reach` allows for that.
+        const reach = this.share * half * Math.min(1, lens.aspect);
+        this.group.scale.setScalar(reach / Math.sqrt(1 + (reach / AWAY) ** 2) / this.radius);
         this.spin.rotation.set(this.tip, this.yaw, 0);
         this.plate.position.set(0, 0, -this.radius);
-        this.plate.scale.setScalar(this.radius * 3.1);
+        this.plate.scale.setScalar(this.radius * 2.6);
         this.group.updateMatrixWorld(true);
     }
 
@@ -94,6 +106,30 @@ export class PieceInspect {
         this.plate.material.map?.dispose();
         this.plate.material.dispose();
     }
+}
+
+/** The part of the view's smaller side a thing of this radius takes, side to side. */
+export function inspectShare(radius: number): number {
+    return THREE.MathUtils.clamp(SHARE.most * Math.sqrt((radius * 2) / SHARE.full), SHARE.least, SHARE.most);
+}
+
+/** Bring a thing's own middle to 0, wherever the pack has it, and answer how far it reaches from there. */
+export function middled(copy: THREE.Object3D): number {
+    copy.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const at = new THREE.Vector3();
+    const each = (visit: (point: THREE.Vector3) => void): void => copy.traverse(object => {
+        const { isMesh, geometry, matrixWorld } = object as THREE.Mesh;
+        const spots = isMesh ? geometry.getAttribute('position') : null;
+        for (let i = 0; spots && i < spots.count; i++) visit(at.fromBufferAttribute(spots, i).applyMatrix4(matrixWorld));
+    });
+    each(point => box.expandByPoint(point));
+    if (box.isEmpty()) return 0.05;
+    const middle = box.getCenter(new THREE.Vector3());
+    let far = 0;
+    each(point => (far = Math.max(far, point.distanceTo(middle))));
+    copy.position.sub(middle);
+    return Math.max(0.05, far);
 }
 
 /** A soft dark round behind it, which tells it from the room. */

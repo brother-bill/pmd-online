@@ -244,7 +244,8 @@ export class PackSet implements Home3dDressing {
     private readonly fromMap: THREE.Data3DTexture;
     private readonly uniforms: Readonly<Record<'uLampLight' | 'uLampFrom' | 'uLampMin' | 'uLampSize' | 'uLampLevel' | 'uShade', THREE.IUniform>>;
     /** Whom to keep in sight through walls, world space, and how far the hole is open, 0 to 1; and the side of the wall it opens that they are on, a plane. */
-    private readonly peek = { uPeek: { value: new THREE.Vector4() }, uPeekWall: { value: new THREE.Vector4() } };
+    // A new Vector4 has w 1, which is a hole in the middle of every room until it has eased shut.
+    private readonly peek = { uPeek: { value: new THREE.Vector4(0, 0, 0, 0) }, uPeekWall: { value: new THREE.Vector4() } };
     private readonly sight = new THREE.Raycaster();
     /** Each wall surface's twin, that draws it thin inside the hole. */
     private readonly veils: { readonly mesh: THREE.Mesh; readonly of: THREE.Material }[] = [];
@@ -467,6 +468,11 @@ export class PackSet implements Home3dDressing {
             const [twin, own] = [mesh.material, of] as THREE.MeshStandardMaterial[];
             if (own.isMeshStandardMaterial) twin.emissiveIntensity = own.emissiveIntensity;
         }
+    }
+
+    /** Is a wall between a place of the set and the lens? */
+    walled(at: THREE.Vector3, lens: THREE.Vector3): boolean {
+        return this.wallBefore(at.clone().add(this.offset), lens) !== null;
     }
 
     /** The nearest wall between a body and the lens: the plane of its near side, which faces the body. */

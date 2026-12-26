@@ -4855,8 +4855,17 @@ export class PlotScene extends DistrictScene {
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
-            const shop = this.livesInPacks() ? await this.waresShop() : null;
-            this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+            let walkedIn = false;
+            if (this.livesInPacks()) {
+                await this.throughDoor(async () => {
+                    const shop = await this.waresShop();
+                    if (!shop) return;
+                    walkedIn = true;
+                    await firstValueFrom(shop.closed, { defaultValue: undefined });
+                });
+            }
+            if (walkedIn) this.dialogBusy = false;
+            else this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
         } catch (error) {
             // The shop's own files did not come: the walker is let go, to try again.
             this.dialogBusy = false;

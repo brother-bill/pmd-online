@@ -158,7 +158,7 @@ const ROOM_ACTS = ['next', 'startOver'] as const satisfies readonly PackRoomDeco
  * the handles on it, and used by the first button if it does anything. A
  * click on the floor walks there; on a wall, the panel shows what can be
  * changed of it, clear of the view. While Walk has focus, arrows or WASD
- * walk, Q and E turn, minus and plus zoom, and pressing it (Enter) uses what
+ * walk, Z and X turn, minus and plus zoom, and pressing it (Enter) uses what
  * the Pokémon stands at. Nothing is kept until Save, and leaving a changed
  * room asks first.
  *

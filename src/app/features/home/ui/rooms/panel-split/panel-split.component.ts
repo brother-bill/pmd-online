@@ -7,7 +7,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 /** The panel's usual part of the space, beside the picture and under it. Its style has the same two. */
 const USUAL = { beside: 0.36, under: 0.66 } as const;
 /** What a press goes on to, round and round: the usual, wider, all of it, none of it. */
-const STOPS = { beside: [USUAL.beside, 0.55, 1, 0] } as const;
+const STOPS = { wider: 0.55, all: 1, none: 0 } as const;
 /** A drag keeps both sides big enough to use. */
 const LEAST = 0.24;
 const MOST = 0.76;
@@ -31,7 +31,7 @@ const LARGE_STEP = 0.1;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective],
     template: `
-        <div #box class="split" [class.shut]="shut()" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()" [style.--panel-under]="under()">
+        <div #box class="split" [class.shut]="shut()" [class.alone]="share() === 0" [class.covered]="share() === 1" [style.--panel-share]="css()" [style.--panel-under]="under()" [style.--panel-beside]="beside()">
             <div class="stage" [attr.inert]="share() === 1 && !shut() ? '' : null"><ng-content select="[splitStage]" /></div>
             <button
                 type="button"
@@ -67,7 +67,7 @@ const LARGE_STEP = 0.1;
             :host { flex: 1 1 auto; display: flex; min-width: 0; min-height: 0; }
             .split { flex: 1 1 auto; display: flex; min-width: 0; min-height: 0; }
             .stage { flex: 1 1 0; position: relative; display: flex; min-width: 0; min-height: 0; }
-            .panel { flex: 0 0 calc(var(--panel-share, 0.36) * 100%); display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0; }
+            .panel { flex: 0 0 calc(var(--panel-share, var(--panel-beside, 0.36)) * 100%); display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0; }
             .line { flex: none; position: relative; z-index: 2; align-self: stretch; width: 14px; padding: 0; background-clip: content-box; cursor: col-resize; touch-action: none; user-select: none; --lib-game-btn-min-height: 0px; }
             .line::before { content: ''; position: absolute; inset: 0 calc(50% - 0.5px); background: currentColor; opacity: 0.25; }
             /* What a finger gets: 44 CSS px across, over the edges of both sides. */
@@ -104,6 +104,9 @@ export class PanelSplitComponent {
     /** The panel's usual part of the space where it is under the picture: a picture with nothing else around it may have more. */
     readonly under = input<number>(USUAL.under);
 
+    /** The same where it is beside the picture. */
+    readonly beside = input<number>(USUAL.beside);
+
     private readonly dialogs = inject(DialogService);
     private readonly storage = inject(LIB_STORAGE);
     private readonly translations = inject(TranslationService);
@@ -123,7 +126,7 @@ export class PanelSplitComponent {
     protected readonly css = computed(() => this.share()?.toFixed(4) ?? null);
     protected readonly upright = signal(false);
     protected readonly percent = computed(() => Math.round((this.share() ?? this.usual()) * 100));
-    private readonly usual = computed(() => (this.upright() ? this.under() : USUAL.beside));
+    private readonly usual = computed(() => (this.upright() ? this.under() : this.beside()));
     /** The line is pointed at or has the focus. */
     protected readonly lit = signal(false);
     /** The drag at hand: where it began, and what it found. */
@@ -175,7 +178,7 @@ export class PanelSplitComponent {
         }
         if (detail >= 2) return this.set(null);
         const { share } = this.measure();
-        const stops: readonly number[] = this.upright() ? [this.under(), 1, 0] : STOPS.beside;
+        const stops: readonly number[] = this.upright() ? [this.under(), STOPS.all, STOPS.none] : [this.beside(), STOPS.wider, STOPS.all, STOPS.none];
         const next = share === 0 ? stops[0] : stops.find(stop => stop > share + 0.02) ?? 0;
         this.set(next === this.usual() ? null : next);
     }

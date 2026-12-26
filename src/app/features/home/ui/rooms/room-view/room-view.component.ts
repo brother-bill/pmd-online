@@ -19,11 +19,12 @@ import { GraphicsSettingsService } from '../../../../../core/services/graphics/g
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { HeldInputService } from '../../../../../core/services/input/held-input.service';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
+import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import type { StageTime } from '../../../../../shared/lib/three/stage-time';
-import { activeGamepad } from '../../../../../shared/lib/input/gamepad-poll';
+import { activeGamepad, padButtonPressed } from '../../../../../shared/lib/input/gamepad-poll';
 import { HOME_KIT_URL, NO_LOOKS, readLooks, type HomeLooks } from '../../../view-3d/rooms/home-looks';
 import { PACK_ROOM_LOCAL_GAME, type PackRoomAction, type PackRoomSet, type PackRoomStage, type RoomSpot } from '../../../view-3d/rooms/pack-room';
 import { PACK_ROOM_CATALOGS, PACK_ROOM_CATALOG_URL, readCatalog, type CatalogPiece, type DecorState } from '../../../view-3d/rooms/pack-room-decor';
@@ -31,6 +32,7 @@ import { NATURE_CATALOG_URL, readNature } from '../../../view-3d/rooms/pack-yard
 import type { CampMovable } from '../../../lib/camp-spots';
 import type { MoveState } from '../../../view-3d/rooms/pack-yard-plot';
 import type { PieceAnchor, PackRoomStageDeps, PackRoomStageFactory } from '../../../view-3d/rooms/pack-room-stage';
+import { View3dLabelComponent } from '../../view-3d-hint/view-3d-label.component';
 import { LightButtonsComponent } from '../light-buttons/light-buttons.component';
 import { ViewButtonsComponent } from '../view-buttons/view-buttons.component';
 
@@ -78,6 +80,9 @@ type Status =
 /** Nearer than this to the view's edge, what floats over a piece is pushed back in, CSS px. */
 const EDGE = 4;
 
+/** The words over a thing need this much of the view to each side of it, and above it. */
+const PROMPT_ROOM = { x: 60, y: 24 } as const;
+
 /** A room's name for people. */
 export function roomLabel(t: (key: string, params?: Record<string, unknown>) => string, set: PackRoomSet): string {
     const name = t(set.labelKey);
@@ -113,7 +118,7 @@ const PAD_BACK = 1;
     selector: 'app-room-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent, LightButtonsComponent, ViewButtonsComponent],
+    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibRovingToolbarDirective, LibSpinnerComponent, LightButtonsComponent, View3dLabelComponent, ViewButtonsComponent],
     template: `
         <div class="stage" #stageHost>
             <canvas
@@ -132,9 +137,15 @@ const PAD_BACK = 1;
             }
             <div class="bar-room" #barRoom></div>
             <div class="float" #float [hidden]="!anchored()"><ng-content select="[roomViewFloat]" /></div>
+            @if (hanging() ? prompt() : null; as at) {
+                <!-- The same as the button that has the view's keys, which is the one a screen reader and Tab reach. -->
+                <button type="button" libGameBtn variant="ghost" class="prompt" tabindex="-1" data-testid="room-prompt" (click)="usePrompt()">
+                    <app-view-3d-label inPane [kind]="touch() ? 'name' : 'prompt'" [text]="promptText()" [x]="at.x" [y]="at.y" />
+                </button>
+            }
             <div class="corner" [class.high]="bare()" [class.over]="framed() === 'over'">
                 <p class="status" [class.sr-only]="shown() || status().kind === 'loading'" role="status" data-testid="pack-room-status">{{ statusText() }}</p>
-                <p class="hint" [class.sr-only]="quiet() && hint() !== 'blocked'" [class.no]="bare() && hint() === 'blocked'" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
+                <p class="hint" [class.sr-only]="(quiet() && hint() !== 'blocked') || (hanging() && prompt() !== null && hint() === near())" [class.no]="bare() && hint() === 'blocked'" [hidden]="!hintText()" role="status" data-testid="pack-room-use"><span aria-hidden="true">{{ hintText() }}</span><span class="sr-only">{{ hintSpoken() }}</span></p>
             </div>
         </div>
         <div class="foot" [class.bare]="bare()" [class.framed]="framed()" [class.over]="framed() === 'over'">
@@ -147,6 +158,10 @@ const PAD_BACK = 1;
                 data-pmd-arrow-owner
                 data-testid="pack-room-walk"
                 aria-describedby="pack-room-keys"
+                (focus)="keyed.set(true)"
+                (blur)="keyed.set(false)"
+                [attr.data-pmd-interact-owner]="prompt() ? '' : null"
+                (keydown)="onInteract($event)"
                 (click)="stage?.use()">
                 {{ nearText() || keysLabel() }}
             </button>
@@ -174,12 +189,15 @@ const PAD_BACK = 1;
             @keyframes fresh { from { opacity: 0.25; } }
             @media (prefers-reduced-motion: reduce) { .canvas.fresh { animation: none; } }
             /* As tall as the dialog's bar along the top, which nothing floats under. */
-            .bar-room { position: absolute; visibility: hidden; width: 1px; height: calc(var(--ui-space-3) + max(var(--ui-target-min), 25px) + 10px); }
+            .bar-room { position: absolute; visibility: hidden; width: 1px; height: calc(var(--room-view-top, 0px) + var(--ui-space-3) + max(var(--ui-target-min), 25px) + 10px); }
+            /* No box of its own: the bubble in it has the place. */
+            button.prompt.prompt { display: contents; }
+            .prompt app-view-3d-label { pointer-events: auto; cursor: pointer; }
             .float { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; }
             .hint.no { outline: 2px solid #ff3b30; }
             .corner { position: absolute; left: var(--ui-space-3); bottom: var(--ui-space-3); max-width: 60%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-space-2); pointer-events: none; }
             /* Clear of what stands along the bottom edge. */
-            .corner.high { bottom: auto; top: var(--ui-space-3); }
+            .corner.high { bottom: auto; top: calc(var(--room-view-top, 0px) + var(--ui-space-3)); }
             @media (max-aspect-ratio: 1/1) { .corner.over { bottom: calc(max(var(--ui-target-min), 25px) + 6px + 2 * var(--ui-space-2)); } }
             .foot { flex: none; display: flex; align-items: stretch; gap: var(--ui-space-3); padding: 4px; background: rgb(8 14 34 / 0.88); }
             /* Its button takes no space: it is the picture's own frame, which shows its ring when it has the focus. */
@@ -226,7 +244,7 @@ export class RoomViewComponent {
     protected readonly hint = signal<PackRoomAction | null>(null);
     readonly time = signal<StageTime>('day');
     /** What the Use key would do here, which its button then says. */
-    private readonly near = signal<PackRoomAction | null>(null);
+    protected readonly near = signal<PackRoomAction | null>(null);
     protected readonly nearText = computed(() => {
         const near = this.near();
         return near ? this.t(`packRooms.menu.act.${near}`) : '';
@@ -237,10 +255,21 @@ export class RoomViewComponent {
     /** What tells about the chosen piece, in the picture's corner on that side. */
     readonly card = input<HTMLElement | null>(null);
     private readonly device = inject(InputDeviceService);
+    private readonly bindings = inject(InputBindingsService);
+    /** Where the words for that hang, CSS px of the view: over the thing (owner 2026-12-26: "say press the input youre using to interact"). */
+    protected readonly prompt = signal<{ readonly x: number; readonly y: number } | null>(null);
+    /** There is no key to name on a touch screen: the words themselves are pressed. */
+    protected readonly touch = computed(() => this.device.promptDevice() === 'touch');
+    /** The view has the keys; while a list has them, the same key does something else there. */
+    protected readonly keyed = signal(false);
+    protected readonly hanging = computed(() => this.keyed() || this.touch());
+    protected readonly promptText = computed(() => (this.touch() ? this.t('packRooms.tapTo', { act: this.nearText() }) : this.nearText()));
     protected readonly hintText = computed(() => this.hintFor(button => this.device.padGlyph(button)));
     /** The hint as a screen reader should say it: a pad's buttons by name. */
     protected readonly hintSpoken = computed(() => this.hintFor(button => this.device.spokenShortcut([], [button], (key, params) => this.t(key, { ...params }))));
     protected readonly shown = computed(() => this.status().kind === 'shown');
+    /** How the room on show, or the next one, is coming along. */
+    readonly state = computed(() => this.status().kind);
     protected readonly statusText = computed(() => {
         const status = this.status();
         const name = this.name();
@@ -314,6 +343,21 @@ export class RoomViewComponent {
         this.stage?.setTime(time);
     }
 
+    /** The player's own key to interact does what Enter does here, as it does in the camp. */
+    protected onInteract(event: KeyboardEvent): void {
+        // The button presses itself for these two.
+        if (event.key === 'Enter' || event.key === ' ' || event.repeat || event.isComposing) return;
+        if (!this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_INTERACT])) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.stage?.use();
+    }
+
+    protected usePrompt(): void {
+        this.focusKeys();
+        this.stage?.use();
+    }
+
     focusKeys(): void {
         this.keys().nativeElement.focus();
     }
@@ -380,6 +424,7 @@ export class RoomViewComponent {
             onContextLost: () => this.status.set({ kind: 'lost' }),
             onHint: action => this.hint.set(action),
             onNear: action => this.near.set(action),
+            onPrompt: at => this.hangPrompt(at),
             onRest: canSleep => this.rested.emit(canSleep),
             onDecor: state => this.decor.emit(state),
             onMove: state => this.moving.emit(state),
@@ -393,6 +438,8 @@ export class RoomViewComponent {
             onRoom: room => this.entered.emit(room),
             kept: this.kept(),
             running: pad => this.holds.isHeld(INPUT_ACTIONS.SPRINT, pad),
+            // A presses whatever has the focus, so it is left to do that.
+            using: pad => this.keys().nativeElement === document.activeElement && this.bindings.buttonsFor(INPUT_ACTIONS.HOME_INTERACT).some(button => button !== PAD_USE && padButtonPressed(pad, button)),
             pad: () => (this.dialogs.inputPane()?.contains(host) ? activeGamepad() : null),
         });
         this.stage = stage;
@@ -409,6 +456,14 @@ export class RoomViewComponent {
             this.resizes.observe(host);
         }
         return stage;
+    }
+
+    /** Over the thing, and inside the view whatever of it is out of it. */
+    private hangPrompt(at: { readonly x: number; readonly y: number } | null): void {
+        const { offsetWidth: wide, offsetHeight: tall } = this.stageHost().nativeElement;
+        const clear = this.barRoom().nativeElement.offsetHeight;
+        const within = (value: number, least: number, most: number): number => Math.max(least, Math.min(Math.max(least, most), value));
+        this.prompt.set(at && { x: Math.round(within(at.x * wide, PROMPT_ROOM.x, wide - PROMPT_ROOM.x)), y: Math.round(within(at.y * tall, clear + PROMPT_ROOM.y, tall - EDGE)) });
     }
 
     /** Over the piece, under it where there is no room above, and never past the picture's edges. */

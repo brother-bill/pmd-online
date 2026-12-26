@@ -8043,6 +8043,8 @@ export const BALANCE = {
     /** Native 16px interior cells, using the shared fixed-zoom camera. */
     homeRoomZoom: 8,
     homeRoomFadeMs: 300,
+    /** Sudowoodo's shop not standing after this long is a list to buy from meanwhile (owner 2026-12-26: "longer than 10 seconds"). */
+    waresRoomPatienceMs: 10_000,
     homeTentSize: { w: 8, h: 6 },
     homeLoanTier1: 3500,
     homeLoanTier2: 9000,

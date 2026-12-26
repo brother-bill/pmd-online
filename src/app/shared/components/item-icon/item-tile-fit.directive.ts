@@ -1,5 +1,5 @@
 import { DestroyRef, Directive, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
-import { ITEM_TILE_HEIGHT, itemTileFit } from './item-tile-fit';
+import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, itemTileFit } from './item-tile-fit';
 import type { ItemTileFit } from './item-tile-fit';
 import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-settled';
 
@@ -51,13 +51,16 @@ export class PmdItemTileFitDirective {
      */
     readonly appPmdItemTileHeight = input(ITEM_TILE_HEIGHT);
 
+    /** The narrowest a tile may be, in authored px: less in a panel, where one a row would be a page of two. */
+    readonly appPmdItemTileMinWidth = input(ITEM_TILE_MIN_WIDTH);
+
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly box = signal<{ width: number; height: number } | null>(null);
 
     /** The tile layout, null until measured. */
     readonly fit = computed<ItemTileFit | null>(() => {
         const box = this.box();
-        return box ? itemTileFit(box, this.count(), undefined, this.appPmdItemTileHeight()) : null;
+        return box ? itemTileFit(box, this.count(), undefined, this.appPmdItemTileHeight(), this.appPmdItemTileMinWidth()) : null;
     });
 
     constructor() {

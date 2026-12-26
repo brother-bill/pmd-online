@@ -70,15 +70,15 @@ export class PriceTags {
         sprite.scale.set(high * (sprite.userData['wide'] as number), high, 1);
     }
 
-    /** Leave out a tag that would lie over a bigger piece's, from where the lens is; with a piece chosen, every other's. */
-    part(lens: THREE.PerspectiveCamera, only: string | null = null): void {
+    /** Leave out a tag that would lie over a bigger piece's, from where the lens is; with a piece chosen, every other's, and `without` one that something else stands for. */
+    part(lens: THREE.PerspectiveCamera, only: string | null = null, without: string | null = null): void {
         const high = this.high * 2;
         const at = new THREE.Vector3();
         const taken: { readonly x: number; readonly y: number; readonly half: number }[] = [];
         for (const sprite of this.group.children) {
             sprite.getWorldPosition(at).project(lens);
             const half = (this.high * sprite.scale.x) / sprite.scale.y / lens.aspect;
-            sprite.visible = at.z < 1 && (only === null || sprite.userData['id'] === only) && taken.every(({ x, y, half: other }) => Math.abs(x - at.x) > half + other || Math.abs(y - at.y) > high);
+            sprite.visible = at.z < 1 && (only === null || sprite.userData['id'] === only) && sprite.userData['id'] !== without && taken.every(({ x, y, half: other }) => Math.abs(x - at.x) > half + other || Math.abs(y - at.y) > high);
             if (sprite.visible) taken.push({ x: at.x, y: at.y, half });
         }
     }

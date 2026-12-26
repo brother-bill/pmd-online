@@ -524,6 +524,8 @@ describe('dialog frame: a header row never holds only the X', () => {
             .filter(use => !use.projectsHeader)
             .filter(use => !/(?:^|\s)\[?title\]?=/.test(use.attrs))
             .filter(use => !/\[closable\]="false"/.test(use.attrs))
+            // A place walked into never shows an X, whatever closes it (the frame's own rule).
+            .filter(use => !/size\]?="[^"]*\bplace\b/.test(use.attrs))
             .filter(use => !(use.file in NO_X_FRAMES))
             .map(use => use.file);
         expect(xOnly, 'pass `title`, or move the heading into a top-level [pmdDialogHeader] child').toEqual([]);
