@@ -203,6 +203,22 @@ export interface RunStartPayload {
      * takes it away again.
      */
     miniBossDown?: true;
+    /**
+     * What every member works the run's shortcuts out from (doc 105 §7).
+     * Absent means a starter on an older build, and then the run has no
+     * shortcuts, whatever this member's own rank is.
+     */
+    shortcuts?: RunShortcuts;
+}
+
+/** The run's shortcuts as its starter tells the party (doc 105 §4, §7). */
+export interface RunShortcuts {
+    /** Rank tier (`RANK_TIERS`) of the player who set out: theirs counts, for everybody. */
+    rankTier: number;
+    /** Floors the run's shortcuts have skipped so far; 0 before the first. */
+    skipped: number;
+    /** The floor the last shortcut came out on; 0 before the first. */
+    landing: number;
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
@@ -704,6 +720,21 @@ export interface PartyExit {
      * the word that took the party INTO the room take somebody out of it.
      */
     from: number;
+    /**
+     * The floor a shortcut comes out on (doc 105 §7). Absent is the ordinary
+     * way down, one floor. A build from before it drops the field and would
+     * go down one floor while the others jump, so it is sent only while
+     * `PartySessionService.supportsShortcuts` says the whole party reads it.
+     */
+    landing?: number;
+}
+
+/**
+ * Can the party leave `floor` this way? A shortcut goes down, and only from
+ * the exit's own stairs: with a detour's code it would name two ways out.
+ */
+export function landsBelow({ secret, landing }: PartyExit, floor: number): boolean {
+    return landing === undefined || (secret === 0 && landing > floor);
 }
 
 /**
