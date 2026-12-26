@@ -404,7 +404,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (mousedown)="$event.preventDefault()"
                     (click)="toggleChannelMenu()">
                     {{ t(channelNameKeys[chat.channel()]) }}
-                    <app-hud-icon name="chevron-down" />
+                    <app-hud-icon name="caret-down" />
                 </button>
                 <app-chat-channel-menu
                     [rows]="channelRows()"
