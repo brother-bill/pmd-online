@@ -2667,6 +2667,15 @@ that a bank ships for it.
   330 candidates; exhibition cards 99.8% repeat-free (never more than one
   repeat), army cards 100%, 56 minutes. The levels were tuned again on it
   (§9.13).
+  That day Rough Skin and Iron Barbs took Static's rule: a physical hit
+  only, contact or ranged. The probe has no holder, so `simVersion` did not
+  move, but six of the 110 rows of the bank before these rebuilds have a Carvanha or Sharpedo facing
+  special moves. Played under both rules on the same seeds, red's share went
+  from 69% to 80% in `4-typeClash-ebb74acd` (90 bouts), 56% to 67% in
+  `5-typeClash-7e654668` (110), 36% to 41% in `4-typeClash-d17872e1` (140),
+  21% to 18% in `2-typeClash-94f198cb` (390) and 64% to 63% in
+  `6-typeClash-52da7b6e` (70), and did not move in `7-typeClash-bbed3565`
+  (80). The bank was not rebuilt for it; see Open items.
 - It was `c6614ebc` before that (2026-12-21). Two changes share it. Static, Poison
   Point and Flame Body answer a physical hit only, on every body (owner
   2026-12-21, option B on #7240): a special move never sets them off, at any
@@ -4355,6 +4364,10 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - none (dropped, #6472) **Watching a party member's run** (§8 M2). The owner
   said no on 2026-12-22: no player asked for it, and the Colosseum gets polish
   first.
+- #7240 **The bank still has the odds from before Rough Skin and Iron Barbs
+  went physical-only** (§11.6, 2026-12-25): five of its 110 rows are off, two
+  of them by 11 to 12 points. It wants `pnpm sim:colosseum bank`, then the
+  level check of §13.2 on the new bank.
 - #6473 frozen **A co-op army** (§8 M3), for the same reason (owner,
   2026-12-22).
 - none (noted, not planned, §8 M4) Versus: army against army, or an async

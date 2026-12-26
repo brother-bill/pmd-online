@@ -611,7 +611,7 @@
                 "festival": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche.",
                 "festival-wait": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche. El festival abre después de esta hora: {{time}} (en tu hora local).",
                 "long-walk": "{{partner}} quiere pasear al atardecer. Vuelve a la plaza después de esta hora: {{time}} (en tu hora local).",
-                "long-walk-open": "{{partner}} quiere pasear ahora. El sol se está poniendo: ve a la plaza.",
+                "long-walk-open": "{{partner}} quiere pasear ahora. Ve a la plaza.",
                 "square-reenter": "Hay una escena de la historia lista en la plaza. Sal de la plaza y vuelve a entrar para empezarla.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
                 "soul-dew": "El Rocío Bondad sigue envuelto en tu bolsa. En el café, alguien ha servido una segunda taza y finge no estar esperando.",

@@ -1389,8 +1389,8 @@ Settled:
     (`story-clock-opens.ts`): the instant the clock's own rule turns true,
     worked out from the stored day and New York's zone rules, written with its
     date in the player's zone (`formatLocalDateTime`);
-  - open: `nudgeKey`, "{{partner}} wants to walk now. The sun is setting: go
-    to the square." The scene starts on ENTERING the square, so a player who
+  - open: `nudgeKey`, "{{partner}} wants to walk now. Go to the
+    square." The scene starts on ENTERING the square, so a player who
     is standing in it is told to step out and back in instead.
 
   Act 2's festival and Act 4's walk use the same two keys. The line takes the
