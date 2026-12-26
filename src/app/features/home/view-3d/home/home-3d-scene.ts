@@ -536,6 +536,7 @@ export class Home3dScene {
     private shadows: StaticShadows | null = null;
     /** The post chain (`stage-post.ts`), once a setting has asked for it and its chunk landed (`ensurePost`). */
     private post: StagePost | null = null;
+    private postLanding: Promise<void> = Promise.resolve();
     private postLoading = false;
     /** Has the first draw asked for the post chain (`applyPost`)? A new setting asks again on its own. */
     private postAsked = false;
@@ -665,6 +666,12 @@ export class Home3dScene {
     start(): void {
         if (this.disposed) return;
         this.stage.start();
+    }
+
+    /** The post chain is here, or is not coming: a room first drawn without it has every shader linked twice, a second of a frozen picture. */
+    postReady(): Promise<void> {
+        this.applyPost();
+        return this.postLanding;
     }
 
     /**
@@ -1278,7 +1285,7 @@ export class Home3dScene {
         const load = this.options.loadPost;
         if (!load || this.post || this.postLoading || this.disposed) return;
         this.postLoading = true;
-        load().then(chunk => chunk.createStagePost(this.stage.renderer, this.stage.scene, this.camera, {
+        this.postLanding = load().then(chunk => chunk.createStagePost(this.stage.renderer, this.stage.scene, this.camera, {
             numbers: this.options.smoothEdges ? { ...HOME_3D.post, msaaSamples: 4 } : HOME_3D.post,
             hiddenFromAo: () => this.hiddenFromAo(),
             afterOutput: () => this.afterOutput(),

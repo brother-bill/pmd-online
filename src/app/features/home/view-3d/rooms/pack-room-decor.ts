@@ -159,6 +159,10 @@ export function pieceName({ label }: Pick<CatalogPiece, 'label'>): string {
     return label.replace(/ \d+$/, '');
 }
 
+/** One for the whole list: asking `localeCompare` for each pair of thousands held a room up for most of a second. */
+const BY_NUMBER = new Intl.Collator('en', { numeric: true });
+const BY_LETTER = new Intl.Collator('en');
+
 /** The preview server's `catalog.json`, without the walls and floors. */
 export function readCatalog(value: unknown): CatalogPiece[] {
     const pieces = (value as { pieces?: unknown } | null)?.pieces;
@@ -173,7 +177,7 @@ export function readCatalog(value: unknown): CatalogPiece[] {
             repeat: typeof like === 'string',
             ...(hangs === true && { hangs }),
         }] : [],
-    ).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }) || a.name.localeCompare(b.name, 'en'));
+    ).sort((a, b) => BY_NUMBER.compare(a.label, b.label) || BY_LETTER.compare(a.name, b.name));
 }
 
 /** The pack's list names some pieces a little otherwise than its rooms: `R13_Chair` is `R13_Chair_1` there. */

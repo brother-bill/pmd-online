@@ -682,6 +682,14 @@ export class Camp3dViewComponent implements OnInit {
             const reducedMotion = this.ui.reduceMotion();
             untracked(() => this.scene?.setReducedMotion(reducedMotion));
         });
+        // Indoors nothing of the camp is drawn; its curtain waits for the first frame after that.
+        effect(() => {
+            const resting = this.walk.resting();
+            untracked(() => {
+                this.scene?.rest(resting);
+                if (!resting) requestAnimationFrame(() => requestAnimationFrame(() => this.walk.roused()));
+            });
+        });
         // Editing, the scene follows the store: the cursor and the piece in
         // hand, the highlight, and a yard that changed (what the pointer was
         // over may have moved or gone). Walking, none of these run.
@@ -944,6 +952,7 @@ export class Camp3dViewComponent implements OnInit {
         this.park.simulate(this.scenes.getCurrentScene()?.game, { hideCanvas: true });
         this.fit(canvas);
         this.lastStepMs = performance.now();
+        scene.rest(this.walk.resting());
         scene.start();
         this.building.set(false);
     }

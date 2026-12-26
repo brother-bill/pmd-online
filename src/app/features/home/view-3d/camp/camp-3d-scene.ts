@@ -701,7 +701,7 @@ export class Camp3dScene {
      * and the rest of what is drawn is queued for once the reveal is drawn.
      */
     start(): void {
-        if (this.raf || this.disposed) return;
+        if (this.raf || this.disposed || this.resting) return;
         if (!this.staging.isOpen) {
             this.staging.backstop();
             // Once the reveal is drawn: the rest of what is drawn, one program a
@@ -850,11 +850,56 @@ export class Camp3dScene {
         if (this.grow.growing) this.uniforms.uGrow.value.z = this.grow.step(nowMs, this.reducedMotion) ?? LAWN_GROWN;
     }
 
+    private resting = false;
+
+    /**
+     * The player is indoors: nothing is drawn, and the pictures, the shadow
+     * map and the buffers of the draw leave the graphics card, which the room
+     * needs. The shaders and the models stay, for linking and building them
+     * again is most of what coming back into a new view took (2.7 s of black).
+     */
+    rest(on: boolean): void {
+        if (this.disposed || on === this.resting) return;
+        if (!on) {
+            this.resting = false;
+            if (this.lastSize) this.resize(...this.lastSize);
+            this.start();
+            return;
+        }
+        this.resting = true;
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        for (const texture of this.pictures()) texture.dispose();
+        const { shadow } = this.look.sun;
+        shadow.map?.dispose();
+        shadow.map = null;
+        this.shadows.invalidate();
+        this.renderer.setSize(1, 1, false);
+        this.post?.setSize(1, 1, 1);
+    }
+
+    /** Every picture its things are painted with that the card can be given again: none that was drawn on the card itself. */
+    private pictures(): Set<THREE.Texture> {
+        const found = new Set<THREE.Texture>();
+        const add = (value: unknown): void => {
+            if (value instanceof THREE.Texture && !value.isRenderTargetTexture && !(value instanceof THREE.DepthTexture)) found.add(value);
+        };
+        this.scene.traverse(object => {
+            const { material } = object as THREE.Mesh;
+            for (const each of Array.isArray(material) ? material : material ? [material] : []) {
+                Object.values(each).forEach(add);
+                if (each instanceof THREE.ShaderMaterial) Object.values(each.uniforms).forEach(({ value }) => add(value));
+            }
+        });
+        return found;
+    }
+
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
         const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
         this.lastSize = [width, height, devicePixelRatio];
+        if (this.resting) return;
         const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);

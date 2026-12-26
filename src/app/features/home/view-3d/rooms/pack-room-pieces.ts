@@ -156,6 +156,12 @@ export class PackPieces {
         return this.source(file, name) !== undefined;
     }
 
+    /** How much room a piece takes up, to stand the large ones first; 0 while its file is not here. */
+    bulk({ file, name }: Pick<DecorPiece, 'file' | 'name'>): number {
+        const size = this.source(file, name)?.size;
+        return size ? size.x * size.y * size.z : 0;
+    }
+
     /** The room's own name for a piece the pack's list names, or null when the room has none. */
     nameIn(file: number, name: string): string | null {
         return this.source(file, name)?.node.name ?? null;

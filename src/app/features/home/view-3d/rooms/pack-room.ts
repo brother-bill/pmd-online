@@ -188,7 +188,8 @@ export const PACK_ROOM_SPECIES = ['Pikachu', 'Eevee', 'Charizard', 'Snorlax'] as
 export type PackRoomSpecies = (typeof PACK_ROOM_SPECIES)[number];
 
 export type PackRoomResult =
-    | { readonly kind: 'shown' }
+    /** `filled`: only the walls stand yet, and the furniture comes in after them until this answers. */
+    | { readonly kind: 'shown'; readonly filled?: Promise<void> }
     /** Nothing answered at the preview server's address, or the browser would not let the page ask. */
     | { readonly kind: 'unreachable' }
     /** The server answered without the file, or the file would not load. */

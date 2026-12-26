@@ -49,6 +49,7 @@ import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
 import { NOT_MOVING, type MoveState, type YardBox, type YardMoves, type YardScenery } from './pack-yard-plot';
 import { YardMover } from './yard-mover';
+import { sleepsOn } from './pack-room-parts';
 import { PackSet, type PackUse } from './pack-room-set';
 import { PriceTags, tagShare } from './pack-room-tags';
 import type { RoomGuest, RoomPose, RoomShareHooks } from './pack-room-together';
@@ -76,6 +77,8 @@ export interface PackRoomStageDeps {
     readonly onHint: (action: PackRoomAction | null) => void;
     /** What the Use key would do, on what the Pokémon is at. */
     readonly onNear?: (action: PackRoomAction | null) => void;
+    /** The Pokémon lies or sits where a night can be slept, or no longer does. */
+    readonly onRest?: (canSleep: boolean) => void;
     readonly onDecor: (state: DecorState) => void;
     /** The house or the shop of the yard is being moved, or neither. */
     readonly onMove?: (state: MoveState) => void;
@@ -115,6 +118,12 @@ const RUN = { times: 1.8, far: 4.5 } as const;
 const APART = 2.2;
 /** How near a thing must be to be used without walking to it, and by the Use key. */
 const AT_HAND = 0.95;
+/**
+ * How long a home whose walls stand waits for its furniture to be shown with
+ * it, ms; then how often it is looked for, in how many goes it comes in, and
+ * how long a go waits to be a full one. Few, for each builds the room again.
+ */
+const FILL = { wait: 400, every: 110, goes: 3, most: 900 } as const;
 /** The ring of a piece that does not fit where it is held. */
 const BLOCKED = '#ff3b30';
 /** A press that moves less than this is a click, CSS px. */
@@ -179,6 +188,8 @@ class LivePackRoomStage implements PackRoomStage {
     private set: PackSet | null = null;
     private pack: PackPieces | null = null;
     private shown = '';
+    /** Its furniture is still coming in: nothing of it is used or moved yet. */
+    private filling = false;
     private decorating = false;
     private browsing = false;
     /** The chosen piece, or one of its handles, under a held pointer: once it has moved, the piece goes with it. */
@@ -396,13 +407,18 @@ class LivePackRoomStage implements PackRoomStage {
         const [{ home, stock, keeper, placed, yard }] = set.parts;
         const files = [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].map(file => ({ file, name: '' }));
         // A piece whose file does not answer is left out below.
-        await this.files.into(pack, [...(kept ?? placed ?? []), ...files]);
+        let landed = false;
+        const bringing = this.files.into(pack, [...(kept ?? placed ?? []), ...files]).then(() => { landed = true; });
+        // A home is walked into once its walls stand; seen again after a change, it is changed whole.
+        const alone = !!home && !stock && !this.decorating && this.shown !== set.id;
+        await (alone ? Promise.race([bringing, pause(FILL.wait)]) : bringing);
         if (stale()) {
             pack.roots().forEach(freeTree);
             return { kind: 'stale' };
         }
         const counter = home && keeper ? counterOf(pack, home, keeper) : null;
-        const pieces = (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
+        const bare = !landed;
+        const pieces = bare ? [] : (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
         const next = new PackSet(pack.build(pieces));
         const around = yard?.around?.() ?? null;
         next.surround(around);
@@ -420,7 +436,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.pointed = null;
         this.drag = null;
         // A buyer looks at the furniture: nobody else stands in front of it.
-        this.others = this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed ? [] : this.places(next);
+        this.others = this.keepers.length ? this.keepers.map(({ at }) => at) : this.browsing || placed || bare ? [] : this.places(next);
         try {
             this.ensureScene().showRoom(this.layout, FLAT_ART, set.id);
         } catch (error) {
@@ -437,6 +453,7 @@ class LivePackRoomStage implements PackRoomStage {
         this.set = next;
         this.pack = pack;
         this.shown = set.id;
+        this.filling = bare;
         this.wall = null;
         this.tried.clear();
         next.setHour(this.light);
@@ -446,9 +463,47 @@ class LivePackRoomStage implements PackRoomStage {
         this.editor.open(pieces);
         this.standMover(yard?.moves, around);
         this.reset();
+        await Promise.race([this.scene?.postReady(), pause(POST_WAIT)]);
+        if (stale()) return { kind: 'stale' };
         this.scene?.start();
+        if (bare) return { kind: 'shown', filled: this.fill(pack, kept ?? [], () => landed, stale) };
         this.sharing?.room(set.id);
         return { kind: 'shown' };
+    }
+
+    /** Stand a home's furniture in it as its files come, the large pieces first, and then who lives there. */
+    private async fill(pack: PackPieces, wanted: readonly DecorPiece[], landed: () => boolean, stale: () => boolean): Promise<void> {
+        const most = Math.ceil(wanted.length / FILL.goes);
+        const known = new Set(wanted.map(({ id }) => id));
+        const inside = new Set<string>();
+        let last = performance.now();
+        for (;;) {
+            const all = landed();
+            const ready = wanted.filter(({ id, file, name, on }) => !inside.has(id) && pack.has(file, name) && (on === null || inside.has(on) || !known.has(on) || all));
+            if (ready.length && (all || ready.length >= most || performance.now() - last > FILL.most)) {
+                last = performance.now();
+                const now = ready.map(piece => ({ piece, bulk: pack.bulk(piece) })).sort((a, b) => b.bulk - a.bulk).slice(0, most);
+                for (const { piece } of now) inside.add(piece.id);
+                this.bringIn(wanted.filter(({ id }) => inside.has(id)));
+            } else if (all && !ready.length) break;
+            await pause(FILL.every);
+            if (stale()) return;
+        }
+        this.filling = false;
+        this.editor.open(this.built);
+        if (this.set) this.others = this.places(this.set);
+        this.sharing?.room(this.shown);
+    }
+
+    /** The room again with more in it. Whoever walks goes on, and steps out from under what came to stand on them. */
+    private bringIn(pieces: readonly DecorPiece[]): void {
+        const { leader, way } = this;
+        this.rebuild(pieces);
+        const free = this.leader;
+        if (this.held.size) return;
+        this.leader = leader;
+        if (free !== leader) this.way = [free];
+        else if (way.length) this.head(way.at(-1)!);
     }
 
     private standMover(moves: YardMoves | undefined, around: YardScenery | null): void {
@@ -499,7 +554,7 @@ class LivePackRoomStage implements PackRoomStage {
 
     share(hooks: RoomShareHooks | null): void {
         this.sharing = hooks;
-        if (this.set) hooks?.room(this.shown);
+        if (this.set && !this.filling) hooks?.room(this.shown);
     }
 
     pose(): RoomPose | null {
@@ -568,7 +623,7 @@ class LivePackRoomStage implements PackRoomStage {
     setBodies(leader: RoomBody, others: readonly RoomBody[]): void {
         this.body = leader;
         this.housemates = others;
-        if (this.set) this.others = this.places(this.set).slice(0, others.length);
+        if (this.set && !this.filling) this.others = this.places(this.set).slice(0, others.length);
     }
 
     setBedrooms(rooms: readonly number[]): void {
@@ -1397,7 +1452,7 @@ class LivePackRoomStage implements PackRoomStage {
 
     use(): void {
         const { editor, set } = this;
-        if (!set) return;
+        if (!set || this.filling) return;
         if (this.mover?.chosen) {
             this.setDown();
             return;
@@ -1599,7 +1654,7 @@ class LivePackRoomStage implements PackRoomStage {
             this.headToFloor();
             return;
         }
-        const on = set.pointedAt(this.ray);
+        const on = this.filling ? null : set.pointedAt(this.ray);
         this.stop();
         if (on && this.rest && !this.rest.lying && on.use === this.rest.on) {
             const { x, z } = this.face;
@@ -1655,6 +1710,8 @@ class LivePackRoomStage implements PackRoomStage {
         this.showHandles(set, dt);
         this.showPrices(set);
         this.tellAnchor(set);
+        this.tellRest(set);
+        if (this.filling) return;
         if (this.decorating) {
             this.tellHint(this.pointHint);
             this.tellNear(this.editor.holding || (this.editor.current && !this.browsing) ? null : this.nearHint(set));
@@ -1744,6 +1801,15 @@ class LivePackRoomStage implements PackRoomStage {
         this.deps.onHint(hint);
     }
 
+    private sleepy = false;
+    private tellRest(set: PackSet): void {
+        const seat = this.rest && !this.decorating ? set.pieceOf(this.rest.on) : null;
+        const sleepy = this.built.some(({ id, name }) => id === seat && sleepsOn(name));
+        if (sleepy === this.sleepy) return;
+        this.sleepy = sleepy;
+        this.deps.onRest?.(sleepy);
+    }
+
     private near: PackRoomAction | null = null;
     private tellNear(near: PackRoomAction | null): void {
         if (near === this.near) return;
@@ -1807,6 +1873,10 @@ class LivePackRoomStage implements PackRoomStage {
         };
     }
 }
+
+/** The longest a room's first picture waits for what finishes it, ms. */
+const POST_WAIT = 1500;
+const pause = (ms: number): Promise<void> => new Promise(done => setTimeout(done, ms));
 
 /** As a turn is told to the others. */
 function wholeTurn(turn: number): number {

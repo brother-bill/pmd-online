@@ -1,4 +1,5 @@
 import type { FloorPoint, MeshBox } from './pack-room';
+import { pieceKind } from './pack-room-decor';
 
 /**
  * What can be used in the furniture pack's rooms, read from its files: the
@@ -51,6 +52,12 @@ export function seatKind(name: string): SeatKind | null {
     if (/pillow|drawer|bedside|brush|paper|sheet/i.test(name)) return null;
     if (/(^|_)(Bed|Bunk_Bed|Pet_Bed|Outdoor_Lounger_Chair)(_\d+)*$/i.test(name)) return 'lie';
     return /sofa|couch|chair|beanbag|ottoman|stool|(^|[_-])bench([_-]|$)|(^|_)toilet(_\d+)*$/i.test(name) ? 'sit' : null;
+}
+
+/** Can a night be slept on it: any bed, and a couch, but no chair. */
+export function sleepsOn(name: string): boolean {
+    const seat = seatKind(name);
+    return seat === 'lie' || (seat === 'sit' && /(^| )(sofa|couch)$/.test(pieceKind(name)));
 }
 
 const middle = (box: MeshBox, axis: Axis): number => (box.min[axis] + box.max[axis]) / 2;

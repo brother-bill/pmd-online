@@ -117,6 +117,10 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly _stage = signal<CampStage | null>(null);
     /** The mounted walk view's scene, for the yard of the packs' pieces (`YardPiecesService`); null with none. */
     readonly stage = this._stage.asReadonly();
+    private readonly _resting = signal(false);
+    /** The player is indoors: the mounted view draws nothing, and gives up what it can have again at once (`Camp3dScene.rest`). */
+    readonly resting = this._resting.asReadonly();
+    private rousedWaiter: (() => void) | null = null;
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -175,6 +179,7 @@ export class Camp3dWalkService extends FullViewHost {
 
     override close(): Promise<void> {
         this.deadline.disarm();
+        this.roused();
         return super.close();
     }
 
@@ -213,6 +218,32 @@ export class Camp3dWalkService extends FullViewHost {
      */
     willShow(): boolean {
         return untracked(() => this.shows());
+    }
+
+    /**
+     * The player went in at a door, under a curtain. The returned function
+     * brings the camp back: it answers once the camp is drawn again, at once
+     * where no 3D view is up, and after `maxMs` at the latest.
+     */
+    rest(): (maxMs: number) => Promise<void> {
+        this._resting.set(true);
+        return async maxMs => {
+            if (!untracked(this._resting)) return;
+            this._resting.set(false);
+            if (!untracked(this.isOpen)) return;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            await new Promise<void>(done => {
+                this.rousedWaiter = done;
+                timer = setTimeout(done, maxMs);
+            });
+            clearTimeout(timer);
+        };
+    }
+
+    /** The view has drawn again after `rest`, or never will. */
+    roused(): void {
+        this.rousedWaiter?.();
+        this.rousedWaiter = null;
     }
 
     private shows(): boolean {
@@ -267,6 +298,7 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(null);
         this._coming.set(false);
         this.resumeAt = null;
+        this._resting.set(false);
         this.interrupted.set(false);
         this.noticed = false;
         // Once the leaving view is gone nobody draws under that cover: the
