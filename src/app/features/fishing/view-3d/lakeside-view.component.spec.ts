@@ -1,9 +1,9 @@
-import { computed, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { LibGamepadButton, LibGamepadHapticsService, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
@@ -24,6 +24,8 @@ import {
 } from '../services/fishing.service';
 import type { FishingSnapshot3d } from '../lib/fishing-machine-3d';
 import type { ReelView } from '../lib/reel-sim';
+import { HudDockItemDirective } from '../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
+import { HudDockService, type HudDockSide } from '../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { GRAPHICS } from '../../../shared/config/graphics.config';
@@ -254,6 +256,23 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         action(el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
         expect(fishing.cast).toHaveBeenCalledOnce();
         expect(fishing.press).not.toHaveBeenCalled();
+    });
+
+    it('tells the scene of a new cast on the press itself, before the session gets as far as the wait', () => {
+        const { fixture, el } = render();
+        const setReelPhase = vi.fn();
+        const lake = fixture.componentInstance as unknown as { interrupted: { set(v: boolean): void }; scene: unknown };
+        lake.interrupted.set(false);
+        lake.scene = { setReelPhase, showCatch: vi.fn(async () => true), dispose: vi.fn() };
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        setReelPhase.mockClear();
+        action(el).dispatchEvent(pointer('pointerdown', { kind: 'mouse' }));
+        // No render in between: the session may be waiting for a bite by the next one.
+        expect(setReelPhase.mock.calls).toEqual([['starting']]);
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        expect(setReelPhase.mock.calls).toEqual([['starting'], ['wait']]);
     });
 
     it('after a miss the lake waits for the player — no automatic recast', () => {
@@ -677,6 +696,108 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.detectChanges();
         fixture.destroy();
         expect(fishing.leave).toHaveBeenCalledOnce();
+    });
+});
+
+describe('LakesideViewComponent — the chat over the lake (owner 2026-12-26)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** The chat as the shell mounts it: a template docked by the side the open view says. */
+    @Component({
+        imports: [HudDockItemDirective],
+        template: `<ng-template appHudDockItem [dockSide]="side()"><button type="button" class="chat">chat</button></ng-template>`,
+    })
+    class DockedChat {
+        readonly side = signal<HudDockSide>('view');
+    }
+
+    function open(opts: { touch?: boolean } = {}) {
+        const { fixture, el } = render(opts);
+        const lake = fixture.componentInstance as unknown as { interrupted: { set(v: boolean): void }; frame(dt: number): unknown };
+        lake.interrupted.set(false);
+        fixture.detectChanges();
+        const chat = TestBed.createComponent(DockedChat);
+        // TestBed takes the first component off the page for the second.
+        document.body.append(el);
+        onTestFinished(() => el.remove());
+        chat.detectChanges();
+        fixture.detectChanges();
+        return { fixture, el, lake, chat, dock: TestBed.inject(HudDockService), button: () => el.querySelector<HTMLElement>('.chat') };
+    }
+
+    it('gives it a place after Cast in the Tab order, and takes it back under a side panel, a dead scene and on leaving', () => {
+        const { fixture, el, lake, dock, button } = open();
+        expect(dock.view()).not.toBeNull();
+        expect(action(el).compareDocumentPosition(button()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        fixture.componentRef.setInput('covered', true);
+        fixture.detectChanges();
+        expect(dock.view()).toBeNull();
+        fixture.componentRef.setInput('covered', false);
+        fixture.detectChanges();
+        expect(dock.view()).not.toBeNull();
+        lake.interrupted.set(true);
+        fixture.detectChanges();
+        expect(dock.view()).toBeNull();
+        lake.interrupted.set(false);
+        fixture.detectChanges();
+        fixture.destroy();
+        expect(dock.view()).toBeNull();
+    });
+
+    it('rests it as its icon on a touch screen, and stands its composer outside the scene', () => {
+        const desk = open();
+        expect(desk.dock.view()!.compact()).toBe(false);
+        desk.fixture.destroy();
+        TestBed.resetTestingModule();
+        const { fixture, el, chat, dock, button } = open({ touch: true });
+        expect(dock.view()!.compact()).toBe(true);
+        expect(button()!.closest('.stage')).not.toBeNull();
+        chat.componentInstance.side.set('beside');
+        chat.detectChanges();
+        fixture.detectChanges();
+        expect(button()!.closest('.stage')).toBeNull();
+        expect(button()!.closest('.chat-beside')).not.toBeNull();
+        // Still after Cast, and the scene is whole: nothing of it moved into the chat.
+        expect(action(el).closest('.stage')).not.toBeNull();
+    });
+
+    it('takes focus back on the action button', () => {
+        const { el, dock, button } = open();
+        button()!.focus();
+        dock.view()!.focusBack();
+        expect(document.activeElement).toBe(action(el));
+    });
+
+    it('never casts or strikes on a pad press made in the chat', () => {
+        const { fixture, el, lake, button } = open();
+        const release = TestBed.inject(DialogService).claimInput({ element: el, cancel: () => undefined });
+        setVirtualPadEnabled(true);
+        onTestFinished(() => {
+            setVirtualButton(LibGamepadButton.A, false);
+            setVirtualPadEnabled(false);
+        });
+        const press = (down: boolean) => {
+            setVirtualButton(LibGamepadButton.A, down);
+            lake.frame(1 / 60);
+        };
+        press(false);
+        button()!.focus();
+        press(true);
+        expect(fishing.cast).not.toHaveBeenCalled();
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        press(false);
+        press(true);
+        expect(fishing.press).not.toHaveBeenCalled();
+        // The bite is still there for the same button on the lake.
+        press(false);
+        action(el).focus();
+        press(true);
+        expect(fishing.press).toHaveBeenCalledOnce();
+        release();
     });
 });
 
@@ -1308,6 +1429,67 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         expect(await sheetsOf(() => lake.showLeader({ dexId: '105', shiny: true, form: '0001' }))).toEqual(['sprites/0105/0001/0001']);
         expect(await sheetsOf(() => lake.showLeader({ dexId: '105' }))).toEqual(['sprites/0105/0000']);
         expect(await sheetsOf(() => lake.showCatch({ kind: 'pokemon', dexId: '0211', form: '0001' }))).toEqual(['sprites/0211/0001']);
+        lake.dispose();
+    });
+
+    /** What stands on the jetty, as the scene and its tackle hold it. */
+    interface Jetty {
+        catchBillboard: unknown;
+        catchSprite: THREE.Sprite | null;
+        tackle: { catchArt: { kind: string } };
+    }
+
+    /** A lake whose item icons arrive when the test says so. */
+    function lakeWithIcons() {
+        stubFrames();
+        const waiting: { texture: THREE.Texture<HTMLImageElement>; arrive: () => void }[] = [];
+        vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    const texture = new THREE.Texture<HTMLImageElement>();
+                    waiting.push({ texture, arrive: () => resolve(texture) });
+                }),
+        );
+        const { lake } = build();
+        const jetty = lake as unknown as Jetty;
+        const land = (): Promise<boolean> => {
+            for (const phase of ['wait', 'bite', 'reel', 'landed'] as const) lake.setReelPhase(phase);
+            return lake.showCatch({ kind: 'item', url: 'item/pearl.png' });
+        };
+        const standing = () => jetty.catchSprite !== null || jetty.catchBillboard !== null || jetty.tackle.catchArt.kind !== 'none';
+        return { lake, jetty, land, standing, waiting };
+    }
+
+    // A cast from a result runs landed → idle → starting → wait with nothing
+    // drawn between, so any of the last three can be the one edge heard.
+    it.each(['idle', 'starting', 'wait'] as const)('takes the last catch off the jetty when the next edge heard is %s', async phase => {
+        const { lake, jetty, land, standing, waiting } = lakeWithIcons();
+        const shown = land();
+        waiting[0].arrive();
+        expect(await shown).toBe(true);
+        expect(standing()).toBe(true);
+        const sprite = jetty.catchSprite!;
+        const freed = vi.spyOn(waiting[0].texture, 'dispose');
+        lake.setReelPhase(phase);
+        expect(standing()).toBe(false);
+        expect(sprite.parent).toBeNull();
+        expect(freed).toHaveBeenCalledOnce();
+        lake.dispose();
+    });
+
+    it('drops a catch still loading when the line goes out again, and shows the next one', async () => {
+        const { lake, land, standing, waiting } = lakeWithIcons();
+        const slow = land();
+        lake.setReelPhase('wait');
+        const freed = vi.spyOn(waiting[0].texture, 'dispose');
+        waiting[0].arrive();
+        expect(await slow).toBe(false);
+        expect(standing()).toBe(false);
+        expect(freed).toHaveBeenCalledOnce();
+        const next = land();
+        waiting[1].arrive();
+        expect(await next).toBe(true);
+        expect(standing()).toBe(true);
         lake.dispose();
     });
 
