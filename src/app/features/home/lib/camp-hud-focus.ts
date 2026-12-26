@@ -1,4 +1,4 @@
-import { promptChipFootY } from '../../../shared/lib/three/prompt-chip';
+import { promptChipFootY } from '../../../shared/lib/prompt-chip/prompt-chip';
 import { PAD_STICK } from '../../../shared/config/input-bindings.config';
 
 /**
