@@ -174,7 +174,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                     <div class="row" libRovingToolbar [attr.aria-label]="t('row')" data-testid="wares-row">
                         <lib-game-scroll-strip class="strip" [prevLabel]="text('packRooms.decor.actsBack')" [nextLabel]="text('packRooms.decor.actsOn')">
                             @for (entry of entries; track entry.key) {
-                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
+                                <button type="button" libGameBtn variant="secondary" libRovingToolbarItem class="act" [attr.data-entry]="entry.key" [attr.aria-pressed]="lit() === entry.key" [class.away]="entry.key === 'rooms'" (click)="press(entry.key, $event)">@if (entry.key === 'rooms') {<app-room-icon name="visit" />}{{ t(entry.label) }}</button>
                             }
                             <span class="lib-game-scroll-strip__grow"></span>
                             <app-view-buttons prefix="pack-room" (click)="view()?.handBack($event)" (turned)="view()?.stage?.turn($event)" (zoomed)="view()?.stage?.zoom($event)" (wasReset)="view()?.stage?.reset()" />
@@ -724,13 +724,23 @@ export class WaresShopDialogComponent {
     /** Sudowoodo or Bonsly is talked to: their list opens beside the shop, and has the keys. */
     protected talk(who: Keeper): void {
         this.open(who === 'keeper' ? 'today' : this.leftOff.get<HelperShelf>('shelf', 'rooms'));
+        this.intoPanel();
+    }
+
+    /** The focus goes to the top of what opened beside the room. */
+    private intoPanel(): void {
         afterNextRender(() => this.shutter()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
     }
 
     /** A button of the row: open what it stands for, or put it away. */
-    protected press(entry: Entry): void {
-        if (this.lit() === entry) this.shut();
-        else if (entry === 'today') this.open('today');
+    protected press(entry: Entry, event?: Event): void {
+        if (this.lit() === entry) {
+            this.shut();
+            return;
+        }
+        // By keys or a pad: on into the list. From the row, Down is the room, where the arrows walk.
+        if (event instanceof MouseEvent && event.detail === 0) this.intoPanel();
+        if (entry === 'today') this.open('today');
         else if (entry === 'rooms') this.open(this.leftOff.get<HelperShelf>('shelf', 'rooms'));
         else {
             this.view()?.stage?.choosePiece(null);

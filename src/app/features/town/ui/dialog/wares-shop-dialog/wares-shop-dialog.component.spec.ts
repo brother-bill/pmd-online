@@ -172,6 +172,17 @@ describe('the Sudowoodo Wares preview', () => {
         expect(shop.mayClose()).toBe(true);
     });
 
+    it('goes into a list opened by keys or a pad, and leaves a mouse where it is', async () => {
+        const { root, click, settle } = await mount();
+        await click('[data-entry="emotes"]');
+        expect(document.activeElement).toBe(root.querySelector('[data-testid="wares-shut"]'));
+        const outfits = root.querySelector<HTMLElement>('[data-entry="outfits"]')!;
+        outfits.focus();
+        outfits.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        await settle();
+        expect(document.activeElement).toBe(outfits);
+    });
+
     it('shows the other rooms one by one, only to look at, and the shop again on its tab', async () => {
         const { root, stage, click, talk, text } = await mount();
         await talk('helper');

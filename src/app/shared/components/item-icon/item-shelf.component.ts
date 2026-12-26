@@ -383,8 +383,19 @@ export interface ItemShelfDetail {
                 }
 
                 :host(.stacked.under) .panel.pictured .panel-body > .panel-foot {
+                    display: flex;
+                    flex-flow: row wrap;
+                    align-items: center;
                     grid-column: 2;
                     grid-row: 2;
+                    align-self: start;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                /* What the piece is matters more than which key also buys it. */
+                :host(.stacked.under) .panel.pictured .panel-hint-line {
+                    display: none;
                 }
             }
 
