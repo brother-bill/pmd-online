@@ -537,7 +537,7 @@ export class LakesideScene {
             });
             built.push(this.models);
 
-            this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
+            this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl, renderer: this.stage.renderer });
             this.spriteView = {
                 camera: this.camera,
                 viewportPx: new THREE.Vector2(1, 1),
@@ -642,6 +642,7 @@ export class LakesideScene {
             this.anglers = new LakesideAnglers({
                 ...options.spriteSheets,
                 resolveUrl: options.resolveAssetUrl,
+                renderer: this.stage.renderer,
                 reducedMotion: this.reducedMotion,
                 drawn: this.detail.pierDrawn,
             });

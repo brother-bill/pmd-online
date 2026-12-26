@@ -2,25 +2,30 @@ import type Phaser from 'phaser';
 import { sheetFrameName } from './sheet-manifest';
 
 /**
- * Effect sheets wider than the device's GPU can take.
+ * Sprite sheets wider than the device's GPU can take.
  *
- * The particle dump lays an animation out as ONE row per direction, so a
- * long one is a very wide picture: Gust is 52 frames of 80 px, 4160 px
- * across, and the widest is 6400. Many phones cap a texture at 4096 px a
+ * The dumps lay an animation out as ONE row per direction, so a long one is
+ * a very wide picture: Gust is 52 frames of 80 px, 4160 px across, and a
+ * cutscene Jirachi's sheet is 6192. Many phones cap a texture at 4096 px a
  * side. WebGL refuses a bigger upload without throwing, and a texture that
- * was never uploaded samples as OPAQUE BLACK, so every frame of the effect
- * was drawn as a solid black square over the Pokémon.
+ * was never uploaded samples as OPAQUE BLACK, so every frame was drawn as a
+ * solid black square.
  *
- * The frames themselves are small. `foldSheetTexture` cuts such a strip into
- * bands stacked under each other, on the devices that need it, and keeps
- * every frame's name, so the animations built on the atlas do not change.
- * `scripts/audit-move-vfx.ts` lists the sheets this applies to.
+ * The frames themselves are small. The fold lays them out again in rows that
+ * fit, on the devices that need it, and keeps every frame's name, so the
+ * animations built on the atlas do not change. Three callers:
+ *
+ * - `foldSheetTexture`: a move effect, a plain grid named by its manifest
+ *   row (`scripts/audit-move-vfx.ts` lists the wide ones);
+ * - `foldAtlasTexture`: a Pokémon's body or shadow, cut by its own atlas
+ *   JSON (`scripts/audit-sprite-atlases.ts` lists the wide ones);
+ * - `fitSheetToGpu`: the same picture for a three.js view.
  */
 
-/** The smallest limit WebGL2 allows: what every sheet has to fold into. */
+/** The smallest limit WebGL2 allows. */
 export const MIN_GPU_TEXTURE_PX = 2048;
 
-/** A sheet's own geometry, as its manifest row gives it. */
+/** An effect sheet's own geometry, as its manifest row gives it. */
 export interface FoldableSheet {
     readonly key: string;
     readonly rows: number;
@@ -29,37 +34,78 @@ export interface FoldableSheet {
     readonly frame_height: number;
 }
 
-/** Where a folded sheet's frames sit. */
+/** A frame's rectangle in its sheet's pixels. */
+export interface SheetCut {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** A folded sheet: its size, and each frame's rectangle in it, in the order the cuts were given. */
 export interface SheetFold {
-    /** Frames across. */
-    readonly cols: number;
-    /** Bands each direction's row was cut into. */
-    readonly bands: number;
     readonly width: number;
     readonly height: number;
+    readonly cuts: readonly SheetCut[];
 }
+
+type SheetSource = CanvasImageSource & { readonly width: number; readonly height: number };
 
 /** Whether a sheet is over `limit` px on either side as it is drawn. */
 export function sheetExceeds(sheet: FoldableSheet, limit: number): boolean {
     return sheet.frame_width * sheet.frames_per_row > limit || sheet.frame_height * sheet.rows > limit;
 }
 
-/** The grid that fits `sheet` in a `limit` px square, or null when none does. */
-export function foldSheet(sheet: FoldableSheet, limit: number): SheetFold | null {
-    const cols = Math.min(sheet.frames_per_row, Math.floor(limit / sheet.frame_width));
-    if (cols < 1) return null;
-    const bands = Math.ceil(sheet.frames_per_row / cols);
-    const height = bands * sheet.rows * sheet.frame_height;
-    if (height > limit) return null;
-    return { cols, bands, width: cols * sheet.frame_width, height };
+/** `cuts` laid out again, left to right in rows, inside a `limit` px square; null when they do not fit in one. */
+export function foldCuts(cuts: readonly SheetCut[], limit: number): SheetFold | null {
+    const folded: SheetCut[] = [];
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    let width = 0;
+    for (const { w, h } of cuts) {
+        if (x + w > limit) {
+            y += rowHeight;
+            x = 0;
+            rowHeight = 0;
+        }
+        folded.push({ x, y, w, h });
+        x += w;
+        width = Math.max(width, x);
+        rowHeight = Math.max(rowHeight, h);
+    }
+    const height = y + rowHeight;
+    return width <= limit && height <= limit ? { width, height, cuts: folded } : null;
 }
 
-/** The top left corner of one frame in a folded sheet. */
-export function foldedFrameAt(sheet: FoldableSheet, fold: SheetFold, row: number, col: number): { x: number; y: number } {
-    return {
-        x: (col % fold.cols) * sheet.frame_width,
-        y: (row * fold.bands + Math.floor(col / fold.cols)) * sheet.frame_height,
-    };
+/** The fold of an effect sheet's grid, row by row, or null when none fits. */
+export function foldSheet(sheet: FoldableSheet, limit: number): SheetFold | null {
+    return foldCuts(gridFrames(sheet).map(({ cut }) => cut), limit);
+}
+
+/** An effect sheet's frames: a name and a cell each. */
+function gridFrames({ key, rows, frames_per_row, frame_width: w, frame_height: h }: FoldableSheet): { name: string; cut: SheetCut }[] {
+    return Array.from({ length: rows * frames_per_row }, (_, i) => {
+        const row = Math.floor(i / frames_per_row);
+        const col = i % frames_per_row;
+        return { name: sheetFrameName(key, row, col), cut: { x: col * w, y: row * h, w, h } };
+    });
+}
+
+/** `source` redrawn with its `cuts` folded into a `limit` px square, or null when it cannot be done. */
+function foldAtlasImage(source: SheetSource, cuts: readonly SheetCut[], limit: number): { canvas: HTMLCanvasElement; fold: SheetFold } | null {
+    const fold = foldCuts(cuts, limit);
+    if (!fold) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = fold.width;
+    canvas.height = fold.height;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    cuts.forEach(({ x, y, w, h }, i) => {
+        const to = fold.cuts[i];
+        context.drawImage(source, x, y, w, h, to.x, to.y, w, h);
+    });
+    return { canvas, fold };
 }
 
 /** The renderer's texture limit; Infinity on the Canvas renderer, which has none. */
@@ -75,31 +121,64 @@ function textureLimit(scene: Phaser.Scene): number {
  * False when it cannot be done; drawing the atlas would then be a black box.
  */
 export function foldSheetTexture(scene: Phaser.Scene, sheet: FoldableSheet): boolean {
-    const limit = textureLimit(scene);
-    if (!sheetExceeds(sheet, limit)) return true;
+    if (!sheetExceeds(sheet, textureLimit(scene))) return true;
+    return foldTexture(scene, sheet.key, () => gridFrames(sheet));
+}
 
-    const source = scene.textures.get(sheet.key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    // A second caller of the same batch finds the copy the first one made.
+/**
+ * `foldSheetTexture` for an atlas that came with its own JSON: the loaded
+ * texture `key` says what its frames are, and each keeps its name and the
+ * rest of its JSON entry (its trim, its source size). SpriteCollab's
+ * atlases rotate no frame, so a rotated one is not handled.
+ */
+export function foldAtlasTexture(scene: Phaser.Scene, key: string): boolean {
+    return foldTexture(scene, key, texture => texture.getFrameNames().map(name => {
+        const { cutX, cutY, cutWidth, cutHeight, customData } = texture.get(name);
+        return { name, cut: { x: cutX, y: cutY, w: cutWidth, h: cutHeight }, entry: customData };
+    }));
+}
+
+function foldTexture(
+    scene: Phaser.Scene,
+    key: string,
+    framesOf: (texture: Phaser.Textures.Texture) => { name: string; cut: SheetCut; entry?: object }[],
+): boolean {
+    const limit = textureLimit(scene);
+    if (limit === Infinity) return true;
+    const texture = scene.textures.get(key);
+    const source = texture.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    // It fits, or another caller has folded it already.
     if (source.width <= limit && source.height <= limit) return true;
 
-    const fold = foldSheet(sheet, limit);
-    if (!fold) return false;
-    const canvas = document.createElement('canvas');
-    canvas.width = fold.width;
-    canvas.height = fold.height;
-    const context = canvas.getContext('2d');
-    if (!context) return false;
-
-    const { frame_width: w, frame_height: h } = sheet;
-    const frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }> = {};
-    for (let row = 0; row < sheet.rows; row++) {
-        for (let col = 0; col < sheet.frames_per_row; col++) {
-            const { x, y } = foldedFrameAt(sheet, fold, row, col);
-            context.drawImage(source, col * w, row * h, w, h, x, y, w, h);
-            frames[sheetFrameName(sheet.key, row, col)] = { frame: { x, y, w, h } };
-        }
-    }
-    scene.textures.remove(sheet.key);
+    const from = framesOf(texture);
+    const folded = foldAtlasImage(source, from.map(({ cut }) => cut), limit);
+    if (!folded) return false;
+    const frames = Object.fromEntries(from.map(({ name, entry }, i) => [name, { ...entry, frame: folded.fold.cuts[i] }]));
+    scene.textures.remove(key);
     // Phaser's types ask for an image; a canvas is a texture source like any other.
-    return !!scene.textures.addAtlasJSONHash(sheet.key, canvas as unknown as HTMLImageElement, { frames });
+    return !!scene.textures.addAtlasJSONHash(key, folded.canvas as unknown as HTMLImageElement, { frames });
+}
+
+/** The part of a three.js `WebGLRenderer` that `fitSheetToGpu` asks; a headless spec's has no capabilities. */
+export interface TextureLimited {
+    readonly capabilities?: { readonly maxTextureSize?: number };
+}
+
+/**
+ * The picture a three.js view uploads for `sheet`: itself when `renderer`
+ * takes it, else its folded copy, with every rectangle in `frames` moved to
+ * match. Without this three.js shrinks the whole sheet to the limit, which
+ * blurs pixel art. That is also what happens to a sheet that does not fold.
+ */
+export function fitSheetToGpu<S extends { readonly width: number; readonly height: number }>(
+    sheet: S,
+    frames: Map<string, SheetCut>,
+    renderer: TextureLimited | undefined,
+): S | HTMLCanvasElement {
+    const limit = renderer?.capabilities?.maxTextureSize ?? Infinity;
+    if (sheet.width <= limit && sheet.height <= limit) return sheet;
+    const folded = foldAtlasImage(sheet as S & CanvasImageSource, [...frames.values()], limit);
+    if (!folded) return sheet;
+    [...frames.keys()].forEach((key, i) => frames.set(key, folded.fold.cuts[i]));
+    return folded.canvas;
 }

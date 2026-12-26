@@ -197,6 +197,7 @@ to act on.
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
 | [`audit-cosmetic-placement.ts`](audit-cosmetic-placement.ts) | `audit:cosmetics` | How far a hat, glasses and a neck piece land from the crown, the eyes and the neck on every body, facing and frame, ranked, with counts by cause and before/after contact sheets; `--eyewear` boxes each lens against its eye; `--write` regenerates `cosmetic-fit.generated.ts` |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
+| [`audit-sprite-atlases.ts`](audit-sprite-atlases.ts) | `audit:sprite-atlases` | Every Pokémon sheet's atlas JSON against its picture and manifest, and the sheets wider than a phone's GPU takes (doc 30 §1.7) |
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
 | [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7); fails on a sheet that draws as a box (no transparency, wrong frame size) and lists the strips wider than a phone's GPU takes, with their moves |

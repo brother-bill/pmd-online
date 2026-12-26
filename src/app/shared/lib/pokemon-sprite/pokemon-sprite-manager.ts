@@ -15,6 +15,7 @@ import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../t
 import { isLoopingAnimation } from './looping-animation';
 import { loadedAtlasFrames, sheetDirections } from './sheet-directions';
 import { isSpotSeed } from '../sprites/spot-seed';
+import { foldAtlasTexture } from '../rendering/fold-sheet';
 import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
@@ -776,6 +777,16 @@ export class PokemonSpriteManager {
         return animData;
     }
 
+    /**
+     * Is the atlas in, and one this GPU can draw? A sheet over its texture
+     * limit draws as black squares, so it is folded here, before the first
+     * animation is built on it (`fold-sheet.ts`). One that cannot be folded
+     * gets no animations, and the driver plays another.
+     */
+    private drawableAtlas(key: string): boolean {
+        return this.scene.textures.exists(key) && foldAtlasTexture(this.scene, key);
+    }
+
     /** `only` restricts creation to freshly loaded names (on-demand upgrade). */
     private createAnimations(variantId: string, only?: readonly string[]): void {
         const animData = this.animationData[variantId];
@@ -791,13 +802,16 @@ export class PokemonSpriteManager {
             const shouldLoop = isLoopingAnimation(animName);
 
             const source = this.animSource(variantId, animName);
+            const atlasKey = this.bodyKey(animName, source);
+            const shadowAtlasKey = this.getShadowKey(animName, source);
+            const bodyFits = this.drawableAtlas(atlasKey);
+            const shadowFits = this.drawableAtlas(shadowAtlasKey);
 
             this.getAvailableDirections(animName, variantId).forEach(direction => {
                 const dirIndex = pmdDirIndex(direction);
                 const animKey = this.getAnimationKey(animName, direction, variantId);
-                const atlasKey = this.bodyKey(animName, source);
 
-                if (this.scene.textures.exists(atlasKey)) {
+                if (bodyFits) {
                     this.hold('anim', animKey);
                     const frames = this.scene.anims.generateFrameNames(atlasKey, {
                         prefix: `${animName}-Anim_${dirIndex.toString().padStart(3, '0')}_`,
@@ -825,9 +839,8 @@ export class PokemonSpriteManager {
 
                 // Create shadow animation
                 const shadowKey = this.getShadowAnimationKey(animName, direction, variantId);
-                const shadowAtlasKey = this.getShadowKey(animName, source);
 
-                if (this.scene.textures.exists(shadowAtlasKey)) {
+                if (shadowFits) {
                     this.hold('anim', shadowKey);
                     const shadowFrames = this.scene.anims.generateFrameNames(shadowAtlasKey, {
                         prefix: `${animName}-Shadow_${dirIndex.toString().padStart(3, '0')}_`,

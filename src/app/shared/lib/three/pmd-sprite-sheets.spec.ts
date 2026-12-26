@@ -75,7 +75,7 @@ function atlas(prefix: string) {
     return { frames };
 }
 
-function fakeCdn() {
+function fakeCdn(maxTextureSize?: number) {
     const requested: string[] = [];
     const fetchJson = vi.fn(async (url: string) => {
         requested.push(url);
@@ -94,12 +94,13 @@ function fakeCdn() {
     // Shadow frames: a blob on rows 30..32 of the 40-row frame; bodies: empty.
     const readPixels = vi.fn((image: SheetImage) => {
         const data = new Uint8ClampedArray(32 * 40 * 4);
-        if ((image as unknown as { url: string }).url.includes('-Shadow')) {
+        if ((image as { url?: string }).url?.includes('-Shadow')) {
             for (const y of [30, 31, 32]) data[(y * 32 + 16) * 4 + 3] = 255;
         }
         return { data, w: 32, h: 40 };
     });
-    const sheets = new PmdSpriteSheets({ resolveUrl: rel => `${CDN}/${rel}`, fetchJson, loadImage, readPixels });
+    const renderer = { capabilities: { maxTextureSize } };
+    const sheets = new PmdSpriteSheets({ resolveUrl: rel => `${CDN}/${rel}`, renderer, fetchJson, loadImage, readPixels });
     return { sheets, requested, fetchJson };
 }
 
@@ -190,6 +191,25 @@ describe('PmdSpriteSheets', () => {
         const [a, b] = await Promise.all([sheets.load('0025', ['Idle']), sheets.load('0025', ['Idle'])]);
         expect(a).toBe(b);
         expect(fetchJson.mock.calls.filter(([u]) => u.endsWith('manifest.json')).length).toBe(1);
+    });
+
+    it('folds a sheet its GPU cannot take, and cuts the frames from the copy', async () => {
+        const drawImage = vi.fn();
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as never);
+        try {
+            // Two columns of eight 40px rows, 64x320: sixteen cells that fit a 256px square eight across.
+            const idle = (await fakeCdn(256).sheets.load('0025', ['Idle'])).animations.get('Idle')!;
+            expect(idle.imageSize).toEqual({ w: 256, h: 80 });
+            expect(idle.texture.image).toBeInstanceOf(HTMLCanvasElement);
+            expect(frameRect(idle, 4, 1)).toEqual({ x: 32, y: 40, w: 32, h: 40 });
+            expect(drawImage.mock.calls[9].slice(1)).toEqual([32, 160, 32, 40, 32, 40, 32, 40]);
+
+            const whole = (await fakeCdn(320).sheets.load('0025', ['Idle'])).animations.get('Idle')!;
+            expect(whole.imageSize).toEqual({ w: 64, h: 320 });
+            expect(drawImage).toHaveBeenCalledTimes(16);
+        } finally {
+            context.mockRestore();
+        }
     });
 
     it('frees every texture it made on dispose, and refuses new loads after', async () => {
