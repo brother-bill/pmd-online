@@ -1,4 +1,5 @@
 import { addRaidWeeks, parseDayKey, raidWeekMonday, type GuildBookPage, type GuildCard, type PlayerCard } from '@singularity/pmd-contracts';
+import { dayKeyText } from '../../../../shared/lib/time/day-key';
 
 /**
  * The Guild's book (doc 102 §4 idea 8), Angular-free: which weeks it has and
@@ -90,8 +91,6 @@ function mondayOf(weekKey: string): Date | null {
 
 /** "December 14", in `locale`: the Monday `weekKey` starts on, with its year when that is not the year of `thisWeekKey`. */
 export function weekStartText(weekKey: string, thisWeekKey: string, locale: string): string {
-    const monday = mondayOf(weekKey);
-    if (!monday) return weekKey;
-    const sameYear = monday.getUTCFullYear() === mondayOf(thisWeekKey)?.getUTCFullYear();
-    return new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', timeZone: 'UTC', ...(sameYear ? {} : { year: 'numeric' }) }).format(monday);
+    const monday = raidWeekMonday(weekKey);
+    return monday === null ? weekKey : dayKeyText(monday, raidWeekMonday(thisWeekKey) ?? '', locale);
 }

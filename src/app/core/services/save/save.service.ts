@@ -4129,6 +4129,11 @@ export class SaveService {
         return true;
     }
 
+    /** The run parked under `dungeonId`, or null. */
+    async parkedRun(dungeonId: string): Promise<PmdRunState | null> {
+        return (await this.db.listRunStates()).find(row => row.dungeonId === dungeonId) ?? null;
+    }
+
     /** The parked rows whose bag is on its way home (`bagWayHome`). */
     private async homewardRuns(dungeonId?: string): Promise<PmdRunState[]> {
         const rows = (await this.db.listRunStates()).filter(row => dungeonId === undefined || row.dungeonId === dungeonId);

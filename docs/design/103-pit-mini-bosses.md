@@ -8,7 +8,10 @@ direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
 register a shiny legendary every 100F". §8 has the answers. One of them changed
 this design: there is no weekly limit. It started from a player who went 400
 floors deep and found that the shinies were not registered. The code was read at pmd-online
-`3a7baa114`, and the numbers in §3 and §4 were measured on it._
+`3a7baa114`, and the numbers in §3 and §4 were measured on it. The tables that
+name a Pokémon by floor are the main quest's order, the only one there was.
+Since 2026-12-26 each also says what the order of the day (doc 106) makes of it.
+That order is built behind `BALANCE.pitOrder.enabled`, which is off._
 
 ## §1 In one screen
 
@@ -84,6 +87,22 @@ floor 60 in Purity Forest on an upright phone, all four with the shout up
 | 130 | 100 | Salamence, Metagross, Crobat |
 
 - 126 different Pokémon can be one, over the Pit's whole cycle.
+- **In the order of the day** (doc 106) the level stays the floor's and the
+  Pokémon change with the date. December 26, 2026, for example:
+
+| Floor | Level | Its dungeon that day | One of |
+|---|---|---|---|
+| 10 | 13 | Future Temporal Tower | Archaludon, Goodra, Kommo-o |
+| 20 | 21 | Deep Sealed Ruin | Chandelure, Espeon, Hatterene |
+| 30 | 29 | Magma Cavern | Braixen, Magmar, Torracat |
+| 40 | 37 | Miracle Sea | Gyarados, Kingdra, Lapras |
+| 60 | 53 | Aegis Cave: Ice | Amaura, Lileep, Vanillish |
+| 120 | 100 | Thunderwave Cave | Gigalith, Incineroar, Mamoswine |
+| 130 | 100 | Water Maze | Blastoise, Inteleon, Samurott |
+
+- Any of the 104 dungeons can then be on a mini boss's floor, so 223 different
+  Pokémon can be one. Its stats are scaled to the floor with the other wild
+  Pokémon's (doc 106 §3.1): a Goodra on floor 10 is a mild one.
 - **Not the dungeon's own legendary**, which would put ten legendaries in every
   100 floors when the owner wants fewer.
 
@@ -184,6 +203,17 @@ The same with the bag limits of doc 104, 60 runs for each number:
 - **What the sim leaves out:** Belly, Poké, status moves and parties of several
   players. Few teams in it passed floor 150, and players report going deeper.
 
+**In the order of the day** the same mini bosses, one item each, were measured
+against the main quest's order with them (doc 106 §4.4, 2026-12-26):
+
+| | Main quest's order | Order of the day |
+|---|---|---|
+| Packed bag | floor 54.6 on average | -3.0 ± 1.5 |
+| Hoarder's bag | floor 102.3 on average | -3.7 ± 2.0 |
+
+That is still 0.6 and 2.7 floors deeper than the main quest's order without mini
+bosses.
+
 The owner picks the drop. It is two numbers, `BALANCE.pitMiniBoss.items` (1) and
 `BALANCE.pitMiniBoss.poke` (500).
 
@@ -199,8 +229,8 @@ the floor number divided by 100, never a list and never a deepest floor. Today's
 trials already work that way: `isPitBossFloor` has no upper end, and beating one
 always gives a shiny. A test holds floors 400, 1000 and 2500 to it.
 
-**Which legendary is on which floor never changes,** because every trial holds
-the guardian of the dungeon the Pit is wearing there:
+**In the main quest's order, which legendary is on which floor never changes,**
+because every trial holds the guardian of the dungeon the Pit is wearing there:
 
 | Not registered | | Registered | |
 |---|---|---|---|
@@ -215,10 +245,27 @@ the guardian of the dungeon the Pit is wearing there:
 Over the Pit's whole cycle of 2,600 floors, 26 different Pokémon can be
 registered this way.
 
+**In the order of the day** (doc 106) the floors that register stay the same, and
+who stands on them changes with the date. December 26, 2026, for example:
+
+| Not registered | | Registered | |
+|---|---|---|---|
+| 50 | Ting-Lu | **100** | **Cresselia** |
+| 150 | Kartana | **200** | **Marshadow** |
+| 250 | Nihilego | **300** | **Tapu Koko** |
+| 350 | Guzzlord | **400** | **Latios** |
+| 450 | Zarude | **500** | **Munkidori** |
+| 550 | Okidogi | **600** | **Groudon** |
+| 650 | Zygarde | **700** | **Diancie** |
+
+All 102 guardians that stand alone can then be registered: 94 of them on floor
+100, and the eight that wait below it on floor 200 or deeper (doc 106 §3.4).
+
 **No limit of its own** (the owner, 2026-12-24). A registered prize is one of the
 8 Pokémon a player can register in a day, and nothing else counts it. The same
 floor can register again on the next run. Every run starts on floor 1, so floor
-100's Rayquaza will be the most common of them.
+100's Rayquaza will be the most common of them. In the order of the day it is
+whoever guards floor 100 that day.
 
 **Next to the raid:**
 
@@ -226,16 +273,19 @@ floor can register again on the next run. Every run starts on floor 1, so floor
 |---|---|---|
 | Floors for one prize | 20 and a raid boss | 100, with 8 mini bosses and 2 trials |
 | Your team | Your own, at its own level | Level 5 copies |
-| Which legendary | A new one each week, 12 in turn | Always the same on that floor |
+| Which legendary | A new one each week, 12 in turn | Always the same on that floor. In the order of the day, another one every day |
 | Registered | Always, once a week | On every 100th floor, as one of the day's 8 |
 | Vault Poké | Can pay some | None |
 
 Of the raid's 12 legendaries, the Pit would register only Rayquaza and Arceus.
-The other ten never come out of the Pit registered.
+The other ten never come out of the Pit registered. In the order of the day all
+twelve can.
 
 **The later raid for parties only** is not designed here. Its prize should be
 something the Pit never registers. The trials at 50, 150 and so on show six of
-the raid's legendaries without a seal, which gives a party a reason to go.
+the raid's legendaries without a seal, which gives a party a reason to go. In the
+order of the day the Pit can register every guardian that stands alone, so that
+prize would have to be something else.
 
 ## §5 Rest floors
 
@@ -336,7 +386,7 @@ other Pokémon gets.
 The mini boss has a nameplate, and the log reads its arrival line aloud, so
 nothing depends on color or on seeing it first.
 
-**A run of 400 floors, under this design,** would have registered four shinies: Rayquaza, Virizion, Cosmog and Melmetal. The four between them would
+**A run of 400 floors, under this design** and in the main quest's order, would have registered four shinies: Rayquaza, Virizion, Cosmog and Melmetal. The four between them would
 have stayed unregistered, and the panel would have said so before floor 1.
 
 ## §8 What the owner decided

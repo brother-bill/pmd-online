@@ -391,6 +391,17 @@ S touches one part of the game and its tests, M several.
     run does.
   - The day and the rule also go into a prize's run record and the run the server
     is asked to open (§5.4), as PD-1 made room for.
+- **PD-5 is built.** The panel's lines are `pitOrderInfo` and `pitOrderRules`, the
+  wiki's `pitOrderBullets` and `pitShinyLevelWords`, and doc 103's tables say what
+  each order makes of them. All of it reads the switch: off, the game and the wiki
+  say what they said. Decided on the way:
+  - The panel tells the order of the run Enter starts or resumes. A run parked on
+    rule 0 keeps the old line and none of the new ones, and so does a party in
+    which somebody's game cannot lay the day's order.
+  - A parked run on rule 1 shows today's guardians and, right after, the day whose
+    order it keeps. The date has its year only when that is not this one.
+  - In the wiki's Pokédex rows, which have room for a few words, a guardian's
+    trial is "Pit of 104 Trials, some days" in place of its floor.
 - **With the switch off, nothing differs,** and a test holds every floor of
   today's order to what it is now.
 - **No floor plan changes,** so the floor generator keeps its version, and shared
