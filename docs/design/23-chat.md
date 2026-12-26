@@ -372,6 +372,12 @@ anchoring pins the viewport near the top when content is appended below it.
 
 ---
 
+**Over a full view (2026-12-26).** A full view counts as an open dialog, so
+the chat stands down under one, unless the view gives it a place
+(`HudDockView`, hud-dock.service.ts). Whiscash Pond does, and doc 44 §1.6
+says where it stands there. `covered()` in the widget is the one answer to
+"does something over the chat hold the keys".
+
 ## §5 Input capture
 
 Phaser polls key state, so the shared `ChatService.inputCaptured()` gate
