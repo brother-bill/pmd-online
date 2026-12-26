@@ -29,6 +29,7 @@
  */
 import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
 import { missingDirections } from '../../../../shared/lib/pokemon-sprite/drawn-direction';
+import { foldCuts } from '../../../../shared/lib/rendering/fold-sheet';
 import { atlasFrameName, sheetDirections } from '../../../../shared/lib/pokemon-sprite/sheet-directions';
 import type { Direction8 } from '../../../../shared/types/grid';
 
@@ -163,6 +164,21 @@ export function atlasGeometryFaults(
         }
     }
     return faults;
+}
+
+/**
+ * A sheet over `limit` px on a side, which a GPU with that texture limit
+ * refuses: its size, and whether the game can fold it to fit
+ * (`foldAtlasTexture`). Null for a sheet such a GPU takes as it is.
+ */
+export function overGpuLimit(
+    atlas: SpriteAtlasJson,
+    limit: number,
+    imageSize: AtlasSize | undefined = atlas.meta?.size,
+): { size: AtlasSize; folds: boolean } | null {
+    if (!imageSize || (imageSize.w <= limit && imageSize.h <= limit)) return null;
+    const cuts = Object.values(atlas.frames).flatMap(entry => (entry ? [entry.frame] : []));
+    return { size: imageSize, folds: foldCuts(cuts, limit) !== null };
 }
 
 /** One line for a log or an audit table. */

@@ -176,7 +176,7 @@ export class Colosseum3dScene {
             this.deps.onContextLost();
         };
         canvas.addEventListener('webglcontextlost', this.onLost);
-        this.sheets = new PmdSpriteSheets({ resolveUrl: deps.resolveUrl });
+        this.sheets = new PmdSpriteSheets({ resolveUrl: deps.resolveUrl, renderer: this.renderer });
 
         const dark = new THREE.Color().setRGB(ARENA_DARK[0] / 255, ARENA_DARK[1] / 255, ARENA_DARK[2] / 255, THREE.SRGBColorSpace);
         this.scene.background = dark;

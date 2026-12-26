@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
+import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
+import { atlasFrameCell } from '../pokemon-sprite/sheet-directions';
 import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
@@ -95,6 +97,12 @@ export type SheetImage = TexImageSource & { readonly width: number; readonly hei
 export interface PmdSpriteSheetsOptions {
     /** `AssetService.getAssetUrl` — the app's only URL joiner. */
     readonly resolveUrl: (rel: string) => string;
+    /**
+     * The view's renderer, for the widest texture its GPU takes: a wider
+     * sheet is folded into rows that fit (`fold-sheet.ts`), where three.js
+     * would shrink the whole picture and blur its pixels.
+     */
+    readonly renderer?: TextureLimited;
     /** Seams for specs; the defaults are the browser's. */
     readonly fetchJson?: (url: string) => Promise<unknown>;
     readonly loadImage?: (url: string) => Promise<SheetImage>;
@@ -110,12 +118,6 @@ interface AtlasJson {
 interface SpotPaint {
     readonly seed: number;
     readonly variant: string;
-}
-
-/** `Idle-Anim_002_004.png` → `2_4`; also the `-Shadow_` sheets. */
-function frameKey(name: string): string | null {
-    const match = /_(\d{3})_(\d{3})\.png$/.exec(name);
-    return match ? `${Number(match[1])}_${Number(match[2])}` : null;
 }
 
 export class PmdSpriteSheets {
@@ -218,7 +220,7 @@ export class PmdSpriteSheets {
         const anim = meta.files.Anim ?? { image: `${name}-Anim.png`, json: `${name}-Anim.json` };
         const url = (file: string) => this.options.resolveUrl(`${dir}${file}`);
         const shadowFiles = meta.files.Shadow;
-        const [atlas, image, offsets, shadow] = await Promise.all([
+        const [atlas, sheet, offsets, shadow] = await Promise.all([
             this.fetchJson(url(anim.json)) as Promise<AtlasJson>,
             this.loadImage(url(anim.image)),
             meta.files.offset_data
@@ -234,14 +236,16 @@ export class PmdSpriteSheets {
 
         const frames = new Map<string, FrameRect>();
         for (const [frameName, entry] of Object.entries(atlas.frames)) {
-            const k = frameKey(frameName);
+            const k = atlasFrameCell(frameName);
             if (k) frames.set(k, entry.frame);
         }
+        const image = fitSheetToGpu(sheet, frames, this.options.renderer);
+        const imageSize = { w: image.width, h: image.height };
         const frameSize = { w: meta.frame_width, h: meta.frame_height };
 
         // The whole sheet read once: every frame's reach either side of its feet,
         // and a seeded Spinda's spots painted over it.
-        const sheetPixels = this.readPixels(image, { x: 0, y: 0, w: image.width, h: image.height });
+        const sheetPixels = this.readPixels(image, { x: 0, y: 0, ...imageSize });
         const opaqueHalfTexels = sheetPixels ? opaqueHalfWidths(sheetPixels, frames.values(), frameSize.w) : null;
         // A seeded Spinda's painted copy, part of this load so the stock spots
         // never show first. The painter is its own chunk (`pmd-sprite-spots.ts`).
@@ -265,7 +269,7 @@ export class PmdSpriteSheets {
         return {
             name,
             texture,
-            imageSize: { w: image.width, h: image.height },
+            imageSize,
             frameSize,
             durations: meta.durations,
             frames,
@@ -280,7 +284,7 @@ export class PmdSpriteSheets {
         if (!shadow) return null;
         const [atlas, image] = shadow;
         const rect =
-            Object.entries(atlas.frames).find(([n]) => frameKey(n) === '0_0')?.[1].frame ??
+            Object.entries(atlas.frames).find(([n]) => atlasFrameCell(n) === '0_0')?.[1].frame ??
             Object.values(atlas.frames)[0]?.frame;
         return rect ? this.readPixels(image, rect) : null;
     }
