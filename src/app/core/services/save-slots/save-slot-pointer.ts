@@ -26,7 +26,8 @@ import type { SaveSlotId } from '@singularity/pmd-contracts';
  * `slotScopedKey`: the sync stamp (`pmd.sync.lastSynced`), the save's owner,
  * the save revision it was last adopted at (`pmd.sync.revision`: since the
  * player can reset one slot, ticket 5290), the gift accept ledger
- * (`pmd.gifts.accepting`), the last run's log (`pmd.dungeon.lastRunLog`) and
+ * (`pmd.gifts.accepting`), the guild night rewards being collected
+ * (`pmd.guild.night-collect`), the last run's log (`pmd.dungeon.lastRunLog`) and
  * the world map's "You are here" (`pmd.worldMap.here`), the dungeon last
  * entered (`pmd.worldMap.lastDungeon`) and the play time a closed page had not
  * saved (`pmd.playtime.unsaved`).

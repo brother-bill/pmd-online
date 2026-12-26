@@ -4,7 +4,8 @@ import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
-import { SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
+import { apiConfigured } from '../../../../../shared/lib/http/online-features';
+import { REGISTRATION_CONFIG, SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import type { SeededOmenLines } from '../../../lib/seeded-omen';
 import {
@@ -17,6 +18,7 @@ import {
 import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
 import { revealedStoryDepth, revealsFloorCount } from '../../../lib/floor-reveal';
 import { bossAlwaysShiny, bossForme } from '../../../lib/boss/boss-variant';
+import type { PitOrderInfo } from './pit-order-info';
 
 /**
  * The gate's INFO builders: what a chosen entry says before anything is
@@ -93,6 +95,8 @@ export interface GateInfoContext {
      * name, and its members' level. Optional: the old callers have none.
      */
     readonly seeded?: SeededInfoContext;
+    /** The Pit's order of the day (doc 106 §7). Absent or null, its dungeons come in the main quest's order. */
+    readonly pitOrder?: PitOrderInfo | null;
     storyQuestsFor(dungeonId: string): StoryQuestDef[];
     /**
      * The story descent a run of this dungeon would be right now, in floors
@@ -281,7 +285,24 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
     };
 }
 
-export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
+/** Which dungeons the Pit wears, and in the order of the day how strong they are and who guards today (doc 106 §7). */
+function pitOrderRules(t: GateTranslate, order: PitOrderInfo | null | undefined): string[] {
+    if (!order) return [t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS })];
+    const [first, second] = order.guardians;
+    return [
+        t('dungeon_select.info.pit_rule.segments_daily', { floors: PIT_SEGMENT_FLOORS }),
+        t('dungeon_select.info.pit_rule.strength'),
+        t('dungeon_select.info.pit_rule.guardians', {
+            first: first.species,
+            firstFloor: first.floor,
+            second: second.species,
+            secondFloor: second.floor,
+        }),
+        ...(order.parkedDay === null ? [] : [t('dungeon_select.info.pit_rule.parked_day', { date: order.parkedDay })]),
+    ];
+}
+
+export function pitEntryInfo(ctx: Pick<GateInfoContext, 't' | 'pitOrder'>): EntryInfo {
     const { t } = ctx;
     const fact = factOf(t);
     return {
@@ -302,7 +323,7 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
             t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.moves', { level: PIT_ENTRY_LEVEL }),
             t('dungeon_select.info.pit_rule.picked'),
-            t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+            ...pitOrderRules(t, ctx.pitOrder),
             // The range, never the floor (doc 97 §1)
             ...(BALANCE.pitRest.enabled
                 ? [t('dungeon_select.info.pit_rule.rest', {
@@ -326,6 +347,10 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
                       interval: BALANCE.pitMiniBoss.intervalFloors,
                       poke: BALANCE.pitMiniBoss.poke,
                   })]
+                : []),
+            // Said before setting out (doc 103 §1), where there is a register to file them
+            ...(apiConfigured()
+                ? [t('dungeon_select.info.pit_rule.registered', { interval: REGISTRATION_CONFIG.pitFloorInterval })]
                 : []),
             t('dungeon_select.info.pit_rule.items'),
         ],
@@ -424,7 +449,7 @@ export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode
               t('dungeon_select.info.seeded_rule.one_attempt'),
           ];
     rules.push(
-        t('dungeon_select.info.seeded_rule.keeps_nothing'),
+        t(weekly ? 'dungeon_select.info.seeded_rule.keeps_nothing_weekly' : 'dungeon_select.info.seeded_rule.keeps_nothing'),
         t('dungeon_select.info.seeded_rule.solo'),
         t('dungeon_select.info.seeded_rule.resume'),
     );

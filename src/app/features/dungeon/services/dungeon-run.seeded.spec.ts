@@ -70,6 +70,15 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         expect(daily(OLD_DAY).generatorVersion).not.toBe(GENERATOR_VERSION);
     });
 
+    it("pays the main games' EXP formula on every floor, whichever dungeon the floor copies (owner 2026-12-26)", () => {
+        run.startSeededRun(daily());
+        for (const floor of [1, 6, 42]) {
+            run.seededAdvanceTo(floor);
+            expect(run.expLadderScale(), `floor ${floor}`).toBeUndefined();
+            expect(run.expCatchUp(), `floor ${floor}`).toBeUndefined();
+        }
+    });
+
     it('lays the same floors on two attempts at the daily, with a fresh contents seed each', () => {
         const day = daily();
         const floors = [1, 6, 42];
@@ -324,6 +333,18 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
         expect(run.seededElapsedMs(40_000)).toBe(90_000);
         run.endRun();
         expect(run.seededElapsedMs(50_000)).toBe(0);
+    });
+
+    it('knows the week\'s rewarded attempt while it lasts, and never one the server did not open (doc 87 §10)', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k', rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(true);
+        run.endRun();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k' })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
     });
 
     it('a fresh attempt starts its clock at zero', () => {

@@ -21,7 +21,7 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { boardEgg } from '@singularity/pmd-contracts';
 import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -52,6 +52,7 @@ import {
     storyBeatIds,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
+import { dungeonsInReach } from '../../../../story/lib/notice-reach';
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
@@ -71,7 +72,9 @@ import {
     rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
-import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
+import { rescueFromGuildmate, rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
+import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
@@ -175,6 +178,8 @@ interface BoardRow {
      * claimed: rescue points only" here (parent #6019). '' for none.
      */
     rewardNote?: string;
+    /** "Your guildmate" on an SOS a member of the player's own guild posted (doc 102 §4 idea 4), before the detail. */
+    guildmate?: string;
     /**
      * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
      * Pokémon who asks to join (`board-recruit.ts`): the "???" shown, and
@@ -295,6 +300,7 @@ interface BoardRow {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        GuildEmblemComponent,
         ItemIconComponent,
         LibGameButtonDirective,
         PmdDialogFrameComponent,
@@ -375,9 +381,18 @@ interface BoardRow {
                     [ariaLabel]="listLabel()">
                     @for (slot of list.window(); track slot.item.id) { @let row = slot.item;
                     <li class="mission" [appPmdCursorRow]="slot">
+                        <!-- A guildmate's SOS (doc 102 §4 idea 4) carries
+                             the guild's emblem. It is decoration: the words
+                             beside it, and the button's name, say it. -->
+                        @if (row.guildmate && guildEmblem(); as emblem) {
+                        <app-guild-emblem class="guild-emblem" [emblem]="emblem" />
+                        }
                         <span class="lines">
                             <span class="mission-title" appAutoScrollLine>{{ row.title }}</span>
                             <span class="mission-detail" appAutoScrollLine>
+                                @if (row.guildmate) {
+                                <span class="guildmate">{{ row.guildmate }}</span> ·
+                                }
                                 {{ row.detail }}
                                 <!-- The item a posting pays is rolled per posting
                                      (board-rewards.ts) — it is half of what makes
@@ -854,6 +869,16 @@ interface BoardRow {
                 color: var(--pmd-gold-bright);
             }
 
+            /* As tall as the row's two lines (12 + 10) and no taller, so a
+               guildmate's row is the height of every other row. */
+            .guild-emblem {
+                font-size: calc(22px * var(--ui-font-scale, 1));
+            }
+
+            .guildmate {
+                color: var(--pmd-gold-bright);
+            }
+
             /* Exactly the line's own height, so a row with a picture is as
                tall as one without and the measured window stays true. */
             .item-art {
@@ -990,10 +1015,12 @@ export class BulletinBoardDialogComponent {
     /** Parked/frozen runs (doc 05 §4) — visible again after hub entry. */
     protected readonly runStates = signal<PmdRunState[]>([]);
     /**
-     * Same seeded board the server generates (doc 05 §2 offline fallback),
-     * on the game day the server's clock says it is.
+     * Today's daily jobs for this team (`TownRecordsService.postDailyJobs`):
+     * in the dungeons it has reached (`notice-reach.ts`), and any it already
+     * took. Null until `refresh` has read the save, so a place it has not
+     * come to is never named even for a moment.
      */
-    protected readonly missions = signal<Mission[]>(generateDailyBoard(this.serverClock.gameDay()));
+    protected readonly missions = signal<readonly Mission[] | null>(null);
 
     protected readonly accepted = signal<PmdMissionDoc[]>([]);
     /** Daily postings with a live (accepted/completed) doc — see `missionBoardView`. */
@@ -1025,6 +1052,9 @@ export class BulletinBoardDialogComponent {
     private readonly online = inject(ONLINE_FEATURES);
     protected readonly rescueJobs = signal<RescueJob[]>([]);
     protected readonly mineJobs = signal<RescueJob[]>([]);
+    private readonly guilds = inject(GuildRollService);
+    /** The player's own guild's emblem, for a guildmate's SOS; null until it is known. */
+    protected readonly guildEmblem = computed(() => this.guilds.myGuild()?.emblem ?? null);
     private readonly destroyRef = inject(DestroyRef);
     private readonly closed = signal(false);
     protected readonly now = signal(this.serverClock.now().getTime());
@@ -1181,6 +1211,9 @@ export class BulletinBoardDialogComponent {
      * count still in the detail. The Claim button's name replaces the row
      * text for a screen reader, so it carries the same count and note, each
      * case one whole sentence of its own. Accepting never depends on it.
+     *
+     * A guildmate's SOS (doc 102 §4 idea 4) says "Your guildmate" before the
+     * detail and before the button's name. It pays what any other SOS pays.
      */
     private rescueJobRow(job: RescueJob): BoardRow {
         const pointsOnly = rescueRewardClaimed(job);
@@ -1191,6 +1224,8 @@ export class BulletinBoardDialogComponent {
             : pointsOnly
                 ? (one ? 'story.board.aria.claim-rescue-points-only-on-the-way-one' : 'story.board.aria.claim-rescue-points-only-on-the-way-many')
                 : (one ? 'story.board.aria.claim-rescue-in-time-one' : 'story.board.aria.claim-rescue-in-time-many');
+        const guildmate = rescueFromGuildmate(job);
+        const claimName = this.t(ariaKey, { team: job.teamName, count });
         const onTheWay = count === 0 ? ''
             : ` · ${this.t(one ? 'story.board.rescue-job.on-the-way-one' : 'story.board.rescue-job.on-the-way-many', { count })}`;
         return {
@@ -1205,7 +1240,8 @@ export class BulletinBoardDialogComponent {
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
                 : count > 0 ? this.t('story.board.rescue-job.set-out-in-time') : '',
             action: this.t('story.board.action.claim'),
-            actionAria: this.t(ariaKey, { team: job.teamName, count }),
+            guildmate: guildmate ? this.t('story.board.rescue-job.guildmate') : '',
+            actionAria: guildmate ? this.t('story.board.aria.claim-rescue-guildmate', { claim: claimName }) : claimName,
             claim: true,
             disabled: false,
             run: () => this.claimRescue(job),
@@ -1372,7 +1408,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
+                return scopeToRegion(this.missions() ?? [], this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1555,7 +1591,8 @@ export class BulletinBoardDialogComponent {
                         disabled: false,
                         run: () => this.withdrawSos(job),
                     }, ...(job.status === 'claimed' ? [this.releaseRow(job)] : [])]);
-                // The reward still there first, then an offer, then the
+                // A guildmate's SOS first (doc 102 §4 idea 4), then the
+                // reward still there, then an offer, then the
                 // shallower floor, then the soonest to close
                 // (`sortRescueJobs`), each row saying its time left. A shared
                 // SOS a first rescue already paid out says so, with no offer
@@ -1622,6 +1659,8 @@ export class BulletinBoardDialogComponent {
         // A place's own board says it in its own words: the empty board's
         // line (the prop's, before it was a board), or nothing taken from it.
         if (this.placeBoard) return this.t(this.tab() === 'accepted' ? this.placeBoard.emptyAccepted : this.placeBoard.emptyStory);
+        // The save is still being read: not "bare", only not answered yet.
+        if (this.tab() === 'daily' && this.missions() === null) return '';
         // A region board says the region has nothing posted, in one keyed
         // line, unless the reason is the rescue board's own (signed out, or
         // a build with no server).
@@ -2152,6 +2191,9 @@ export class BulletinBoardDialogComponent {
         this.rescueJobs.set(
             jobs.filter(j => !myJobIds.has(j.id) && this.progress.isUnlocked(j.dungeonId)),
         );
+        // The emblem those rows wear is the player's own guild's. Asked for
+        // only when a row needs it; without an answer the words stand alone.
+        if (this.guilds.myGuild() === null && this.rescueJobs().some(rescueFromGuildmate)) void this.guilds.loadMine();
     }
 
     /** One shared notice for every job type blocked by a parked expedition. */
@@ -2472,7 +2514,7 @@ export class BulletinBoardDialogComponent {
      * fetches the tables. A failure is reported and leaves the "???" off.
      */
     private async readEggs(): Promise<void> {
-        const shown = [...this.missions(), ...this.accepted().map(doc => this.asMission(doc))];
+        const shown = [...(this.missions() ?? []), ...this.accepted().map(doc => this.asMission(doc))];
         if (!shown.some(mission => boardEgg(mission))) return;
         await Promise.all([
             this.spawnTables.load().catch(this.crashReports.reportRejection('board/egg-tables')),
@@ -2502,9 +2544,6 @@ export class BulletinBoardDialogComponent {
         this.claimRecords.set(new Map(
             missions.flatMap(doc => (doc.status === 'claimed' && doc.claim ? [[doc.id, doc.claim] as const] : [])),
         ));
-        // Not awaited: the tables are a lazy chunk, and the rest of the board
-        // need not wait for it. The rows pick the "???" up when it lands.
-        void this.readEggs();
 
         // Story availability: the tutorial rescue finished or skipped, the
         // target dungeon unlocked, then rank, flags, prior quests, and any
@@ -2524,6 +2563,7 @@ export class BulletinBoardDialogComponent {
             missions
                 .filter(m => m.id.startsWith('story-') && prefixStatus(m))
                 .map(m => m.id.replace(/^story-/, ''));
+        const beats = storyBeatIds(profile.story);
         this.storyQuests.set(
             availableStoryQuests({
                 tutorialSettled: tutorialSettled(profile.story),
@@ -2531,12 +2571,20 @@ export class BulletinBoardDialogComponent {
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
-                beats: storyBeatIds(profile.story),
+                beats,
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
                 acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
                 board: this.home,
             }),
         );
+        // No daily jobs are pinned to a place's own board.
+        if (!this.placeBoard) {
+            const reached = dungeonsInReach({ beats, clearedIds: progress.clearedIds, unlockedIds });
+            this.missions.set(await this.townRecords.postDailyJobs(reached, missions.map(doc => doc.id)));
+        }
+        // Not awaited: the tables are a lazy chunk, and the rest of the board
+        // need not wait for it. The rows pick the "???" up when it lands.
+        void this.readEggs();
     }
 
     protected dungeonName(id: string): string {

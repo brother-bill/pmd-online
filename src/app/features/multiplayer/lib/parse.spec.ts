@@ -958,6 +958,19 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes the key of the run\'s number and refuses one that is no uuid (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const parse = (key: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 9, numberKey: key });
+        expect(parse(numberKey)).toMatchObject({ coatSalt: 9, numberKey });
+        expect(parse(undefined)).not.toHaveProperty('numberKey');
+        // …or the word that there is none for want of an account
+        const said = (noAccount: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noAccount });
+        expect(said(true)).toMatchObject({ noAccount: true });
+        expect(said(false)).not.toHaveProperty('noAccount');
+        expect(said('yes')).toBeNull();
+        for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
         const parse = (floorBoosts: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floorBoosts });
         expect(parse({ hiddenStairs: true, kecleonShop: true })?.floorBoosts).toEqual({ hiddenStairs: true, kecleonShop: true });
@@ -994,6 +1007,21 @@ describe('parse gate — runStart', () => {
             // Skipped floors and a landing come together, below what was skipped
             { ...good, skipped: 0 }, { ...good, landing: 0 }, { ...good, landing: 12 },
         ]) expect(parse(bad), JSON.stringify(bad)).toBeNull();
+    });
+
+    it('passes the order the Pit\'s dungeons come in, and refuses one no run can have (doc 106 §5.3)', () => {
+        const start = { dungeonId: 'the-pit', runSeed: 1, floor: 12 };
+        const day = { pitDay: '2027-01-04', pitRule: 1 };
+        // A newer build's rule goes through: the follow says it cannot go
+        for (const order of [day, { ...day, pitRule: 2 }]) {
+            expect(parseRunStart({ ...start, ...order })).toEqual({ ...start, ...order });
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, ...order } })?.run).toEqual({ ...start, ...order });
+        }
+        // The main quest's order reads as an older build's silence
+        for (const old of [{}, { pitRule: 0 }]) expect(parseRunStart({ ...start, ...old })).toEqual(start);
+        for (const bad of [{ pitRule: 1 }, { ...day, pitDay: '2027-02-29' }, { ...day, pitDay: 5 }, { ...day, pitRule: '1' }, { ...day, pitRule: null }, { ...day, pitRule: -1 }]) {
+            expect(parseRunStart({ ...start, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
     });
 
     it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
@@ -1532,6 +1560,12 @@ describe('parse gate — presence', () => {
         for (const scv of [0, 1, 2]) expect(parsePresence({ ...minimal, scv })?.scv).toBe(scv);
         expect(parsePresence(minimal)).not.toHaveProperty('scv');
         for (const scv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, scv }), String(scv)).toBeNull();
+    });
+
+    it('reads which Pit orders a peer lays, a later number included, and assumes none (doc 106 §5.3)', () => {
+        for (const pov of [0, 1, 2]) expect(parsePresence({ ...minimal, pov })?.pov).toBe(pov);
+        expect(parsePresence(minimal)).not.toHaveProperty('pov');
+        for (const pov of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, pov }), String(pov)).toBeNull();
     });
 
     it('lets an older peer leave out every optional field', () => {

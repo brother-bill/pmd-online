@@ -13,6 +13,7 @@ import {
     SeededPublicBoardResponseSchema,
     SeededTeamVerdictSchema,
     SeededTodayResponseSchema,
+    SeededWeeklyRewardResponseSchema,
     pmdSeeded,
     type EndSeededAttemptRequest,
     type SeededAttemptErrorCode,
@@ -24,6 +25,7 @@ import {
     type SeededPublicBoardMode,
     type SeededPublicBoardResponse,
     type SeededTodayResponse,
+    type SeededWeeklyRewardResponse,
 } from '@singularity/pmd-contracts';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
@@ -89,17 +91,40 @@ const RESULT = SeededAttemptResultSchema.extend({ team: TEAM });
 /** How an open ended. */
 export type SeededOpenReply =
     | { readonly kind: 'opened'; readonly ticket: SeededAttemptTicket }
-    | { readonly kind: 'refused'; readonly code: typeof SEEDED_ATTEMPT_ERRORS.dailySpent | typeof SEEDED_ATTEMPT_ERRORS.generatorMismatch }
+    | { readonly kind: 'refused'; readonly code: SeededOpenRefusal }
     | SeededUnanswered;
+
+/** The open's keyed refusals: the day's attempt is spent, the week's reward is, or this build is on other floors. */
+export type SeededOpenRefusal =
+    | typeof SEEDED_ATTEMPT_ERRORS.dailySpent
+    | typeof SEEDED_ATTEMPT_ERRORS.generatorMismatch
+    | typeof SEEDED_ATTEMPT_ERRORS.rewardSpent;
+
+const OPEN_REFUSALS: readonly string[] = [
+    SEEDED_ATTEMPT_ERRORS.dailySpent,
+    SEEDED_ATTEMPT_ERRORS.generatorMismatch,
+    SEEDED_ATTEMPT_ERRORS.rewardSpent,
+] satisfies readonly SeededOpenRefusal[];
+
+function isOpenRefusal(code: SeededAttemptErrorCode | null): code is SeededOpenRefusal {
+    return code !== null && OPEN_REFUSALS.includes(code);
+}
 
 /**
  * `POST /pmd/seeded/attempts` for `mode` under this build's generator. Only
- * the open's two keyed refusals are refusals here; any other answer is no
- * answer, and the run plays as phase 1.
+ * the open's keyed refusals are refusals here; any other answer is no
+ * answer, and the run plays as phase 1 (never a rewarded one: `rewarded`).
  *
  * `save` is the save a daily brought its team from (SR-8): the server judges
  * it once, here, for the public daily board. Null leaves it out, which
  * refuses nothing (the verdict is `unnamed`).
+ *
+ * `rewarded` opens the week's one rewarded attempt (doc 87 §10.3, the weekly
+ * only). Its `idempotencyKey` is the one kept for the week
+ * (`seeded-reward-open.ts`), so asking again after a lost answer gets the
+ * same attempt back. A 422 says the key opened an attempt this build cannot
+ * ask for again (an update changed the generator in between): the week's
+ * reward went with that attempt, so it reads as spent.
  */
 export async function openSeededAttempt(
     http: HttpClient,
@@ -108,10 +133,11 @@ export async function openSeededAttempt(
     idempotencyKey: string,
     timeoutMs: number,
     save: SeededBroughtSave | null = null,
+    rewarded = false,
 ): Promise<SeededOpenReply> {
     const answer = await pmdRoute(
         pmdSeeded.pmdOpenSeededAttempt,
-        { body: { mode, generator: GENERATOR_VERSION, ...(save ? { save } : {}) } },
+        { body: { mode, generator: GENERATOR_VERSION, ...(save ? { save } : {}), ...(rewarded ? { rewarded } : {}) } },
         { http, session, schema: TICKET, timeoutMs, headers: { 'Idempotency-Key': idempotencyKey } },
     );
     if (answer.ok) {
@@ -120,7 +146,29 @@ export async function openSeededAttempt(
         return answer.data.mode === mode ? { kind: 'opened', ticket: answer.data } : { kind: 'unanswered', timedOut: false };
     }
     const code = answer.status === 409 ? seededRefusalCode(answer.body) : null;
-    if (code === SEEDED_ATTEMPT_ERRORS.dailySpent || code === SEEDED_ATTEMPT_ERRORS.generatorMismatch) return { kind: 'refused', code };
+    if (isOpenRefusal(code)) return { kind: 'refused', code };
+    if (rewarded && answer.status === 422) return { kind: 'refused', code: SEEDED_ATTEMPT_ERRORS.rewardSpent };
+    return unanswered(answer);
+}
+
+/** How a read of the week's reward ended. */
+export type SeededWeeklyRewardReply =
+    | { readonly kind: 'reward'; readonly reward: SeededWeeklyRewardResponse }
+    /** An api-time older than the route: the week pays nothing, so the gate offers nothing. */
+    | { readonly kind: 'missing' }
+    | { readonly kind: 'signed-out' }
+    | SeededUnanswered;
+
+/** `GET /pmd/seeded/weekly-reward`: where the week's one rewarded attempt stands (doc 87 §10.3). */
+export async function fetchSeededWeeklyReward(http: HttpClient, session: PmdApiSession, timeoutMs: number): Promise<SeededWeeklyRewardReply> {
+    const answer = await pmdRoute(
+        pmdSeeded.pmdGetSeededWeeklyReward,
+        {},
+        { http, session, schema: SeededWeeklyRewardResponseSchema, timeoutMs },
+    );
+    if (answer.ok) return { kind: 'reward', reward: answer.data };
+    if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
+    if (answer.status === 404) return { kind: 'missing' };
     return unanswered(answer);
 }
 
@@ -211,7 +259,7 @@ export type SeededPublicBoardReply = { readonly kind: 'board'; readonly board: S
 
 /**
  * `GET /pmd/seeded/board/public?mode&key` (doc 87 §5.3, SR-7): every
- * account's best ended attempt, with the review hold; the daily's holds only
+ * account's ended attempt, the weekly's rewarded one, with the review hold; the daily's holds only
  * the attempts whose team the server still holds, judged at each read
  * (§5.3.1, SR-8). Public: a guest reads it too. The session goes with it so
  * a signed-in caller's own row says so.
