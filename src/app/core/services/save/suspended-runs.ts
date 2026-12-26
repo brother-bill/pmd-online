@@ -667,6 +667,8 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             moves,
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
+            // Left out, what a copy with no roster member was given is lost
+            ...(copy['handLive'] === true ? { handLive: true } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
             ...(restockFloor ? { restockFloor } : {}),
         });

@@ -793,19 +793,17 @@ export type FloorIntent =
     /** My thrown item struck a teammate — the owner applies its real effect. */
     | { kind: 'itemHitPeer'; targetPeerId: string; itemKey: string }
     /**
-     * My ATTACK struck a teammate — confusion flailing into them, or a
-     * room-wide `target: 'all'` move (Surf). Same owner-authority rule as
-     * itemHitPeer: I resolved the numbers against my cosmetic mirror of
-     * them, only their client can make the HP loss real.
+     * My move landed on another player where nobody else resolves it: a
+     * spar's hits (doc 25). Same owner-authority rule as itemHitPeer: I
+     * resolved it against my cosmetic mirror of them, only their client can
+     * make it real. On a co-op floor the floor host's `strikeResolved`
+     * carries the hit instead. An older host's parse drops the effects it
+     * does not know (`PeerHit`), and orders the rest.
      */
-    | {
+    | ({
           kind: 'attackHitPeer';
           targetPeerId: string;
-          damage: number;
           moveName?: string;
-          status?: string[];
-          crit?: boolean;
-          eff?: number;
           /** Move VFX geometry, so observers replay the real particles. */
           vfx?: PeerVfxHit[];
           /**
@@ -815,7 +813,7 @@ export type FloorIntent =
            * resolve identically everywhere; co-op friendly fire ignores it.
            */
           speed?: number;
-      }
+      } & PeerHit)
     /**
      * Sparring: I went down. Owner-authoritative like every other HP fact —
      * but the host cross-checks it against its presence view (hp <= 0)
@@ -1185,20 +1183,16 @@ export type FloorEventBody =
     | { kind: 'peerItemApplied'; targetPeerId: string; byPeerId: string; itemKey: string }
     /** A teammate's attack hit another teammate — the TARGET's client
      *  applies the reported numbers (owner authority, see attackHitPeer). */
-    | {
+    | ({
           kind: 'peerAttackApplied';
           targetPeerId: string;
           byPeerId: string;
-          damage: number;
           moveName?: string;
-          status?: string[];
-          crit?: boolean;
-          eff?: number;
           /** Same VFX payload `peerActed` carries — in a spar the peer hit
            *  IS the attack everyone watches, so it needs the real particles
            *  rather than the bare damage number. */
           vfx?: PeerVfxHit[];
-      }
+      } & PeerHit)
     /**
      * Sparring (doc 25 §5): a seat went down. Host-ordered, and only after
      * the host confirmed hp <= 0 in its own presence view of that peer.
@@ -1774,6 +1768,50 @@ export interface ReplicatedHit {
      * An older client ignores it and keeps its own types.
      */
     typeShift?: ExclusiveType;
+    /**
+     * The target's stocks after a teammate's Stockpile that Lunar Veil shares
+     * (doc 88 §8 EX-6h), as `PeerSelfEffect.stockpile` has the attacker's.
+     * Only on a hit on a player. An older client ignores it: the Defense and
+     * Sp. Def rises still land there, the stock does not.
+     */
+    stockpile?: number;
+    /**
+     * The target bears a Grudge for the floor, from a teammate's Grudge that
+     * Lunar Veil shares, as `PeerSelfEffect.grudge`. Only on a hit on a
+     * player. An older client ignores it.
+     */
+    grudge?: boolean;
+}
+
+/**
+ * What one move did to another player's Pokémon, for its owner to apply:
+ * the effects of a `ReplicatedHit`, on the two messages that carry one hit
+ * by itself (`attackHitPeer`, `peerAttackApplied`). Every optional field is
+ * one an older client's parse drops.
+ */
+export type PeerHit = Pick<
+    ReplicatedHit,
+    'damage' | 'status' | 'crit' | 'eff' | 'boosts' | 'cured' | 'heal' | 'formeAfter' | 'warp' | 'typeShift' |
+    'stockpile' | 'grudge'
+>;
+
+/** `hit`'s effects alone, each absent field left out. */
+export function peerHitOf(hit: PeerHit): PeerHit {
+    const { damage, status, crit, eff, boosts, cured, heal, formeAfter, warp, typeShift, stockpile, grudge } = hit;
+    return {
+        damage,
+        ...(status !== undefined ? { status } : {}),
+        ...(crit !== undefined ? { crit } : {}),
+        ...(eff !== undefined ? { eff } : {}),
+        ...(boosts !== undefined ? { boosts } : {}),
+        ...(cured !== undefined ? { cured } : {}),
+        ...(heal !== undefined ? { heal } : {}),
+        ...(formeAfter !== undefined ? { formeAfter } : {}),
+        ...(warp !== undefined ? { warp } : {}),
+        ...(typeShift !== undefined ? { typeShift } : {}),
+        ...(stockpile !== undefined ? { stockpile } : {}),
+        ...(grudge !== undefined ? { grudge } : {}),
+    };
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

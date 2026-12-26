@@ -273,15 +273,6 @@ export const UNSHARED_SELF_MOVES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Whether a shared self move can land on `mate`. Grudge leaves a flag only
- * the body's owner keeps (`EntityStats.grudge`) and no hit carries it to
- * another player's game, so it reaches this game's own Pokémon only.
- */
-export function sharedMoveReaches(moveName: string, mate: { readonly isRemotePeer?: boolean }): boolean {
-    return moveName !== GRUDGE_MOVE || mate.isRemotePeer !== true;
-}
-
-/**
  * Whether Lunar Veil shares this move with the party on the floor: every
  * move used on the user itself that the engine performs, but for those
  * above. A self move newer than Explorers of Sky follows its family. A move

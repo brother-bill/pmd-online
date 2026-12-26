@@ -107,6 +107,7 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { withSettledHands } from '../save/parked-hands';
 import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
@@ -2049,7 +2050,11 @@ export class SyncService {
         if (!serverRuns || serverRuns.length === 0) return;
         try {
             const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted);
-            if ((await this.db.adoptRunStates(adopt)) > 0) this.markDirty();
+            if (adopt.length === 0) return;
+            // This device's roster was never in those runs: what its Pokémon hold stays (`parked-hands.ts`)
+            const here = new Set((await this.save.getRoster()).map(entry => entry.id));
+            const rows = adopt.map(row => (row.pitParty ? { ...row, pitParty: withSettledHands(row.pitParty, here) } : row));
+            if ((await this.db.adoptRunStates(rows)) > 0) this.markDirty();
         } catch (error) {
             this.crashReports.reportRejection('sync/adopt-cloud-runs')(error);
         }

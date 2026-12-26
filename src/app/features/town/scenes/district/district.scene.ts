@@ -889,6 +889,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             await this.finishBagReturnsAtEntry();
+            await this.settleParkedHandsAtEntry();
             if (!currentVisit()) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
@@ -1247,6 +1248,20 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             await this.save.finishBagReturns();
         } catch (error) {
             this.crashReports.reportRejection('district/finish-bag-return')(error);
+        }
+    }
+
+    /**
+     * A Pit run left by a reload has its members' held slots put back as it
+     * was parked, before this map lets anyone give, take or release, or ends
+     * or resumes the run (`parked-hands.ts`). After the bag returns: a run
+     * that is over keeps the hands it ended with.
+     */
+    private async settleParkedHandsAtEntry(): Promise<void> {
+        try {
+            await this.save.settleParkedHands();
+        } catch (error) {
+            this.crashReports.reportRejection('district/settle-parked-hands')(error);
         }
     }
 
