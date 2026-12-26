@@ -493,8 +493,8 @@ describe('the Sudowoodo Wares preview', () => {
         expect(root.querySelector('[data-testid="room-prompt"]')).toBeNull();
         expect(keys.hasAttribute('data-pmd-interact-owner')).toBe(false);
         keys.focus();
-        deps.onNear('talk');
-        deps.onPrompt({ x: 0.5, y: 0.5 });
+        deps.onNear!('talk');
+        deps.onPrompt!({ x: 0.5, y: 0.5 });
         await settle();
         expect(root.querySelector('[data-testid="room-prompt"]')!.textContent).toMatch(/E\s*Talk/);
         // The tabs of a list beside it leave the key alone.
@@ -503,7 +503,7 @@ describe('the Sudowoodo Wares preview', () => {
         expect(stage.use).toHaveBeenCalledTimes(1);
         root.querySelector<HTMLElement>('[data-testid="room-prompt"]')!.click();
         expect(stage.use).toHaveBeenCalledTimes(2);
-        deps.onPrompt(null);
+        deps.onPrompt!(null);
         await settle();
         expect(root.querySelector('[data-testid="room-prompt"]')).toBeNull();
     });

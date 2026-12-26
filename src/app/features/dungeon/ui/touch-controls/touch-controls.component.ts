@@ -1196,6 +1196,8 @@ export class TouchControlsComponent {
      */
     private claims(target: EventTarget | null, x: number, y: number): boolean {
         if (this.stickAside()) return false;
+        // A dialog's own picture (a room walked into) covers the deck: the taps on it are its own.
+        if (target instanceof HTMLCanvasElement && target.closest('.cdk-overlay-container')) return false;
         const zone = this.stickZone().nativeElement;
         if (this.dpad()) {
             if (!(target instanceof HTMLCanvasElement) && !(target instanceof Node && zone.contains(target))) return false;
