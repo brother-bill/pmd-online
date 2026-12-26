@@ -165,6 +165,7 @@ import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
+import { withRunMemberIds } from './member-ids';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -1351,9 +1352,11 @@ export class SaveService {
     // ─── roster ───
 
     async getRoster(): Promise<PmdRosterEntry[]> {
-        const collections = await this.db.collections();
-        const docs = await collections.pmdRoster.find().exec();
-        return docs.map(d => d.toJSON() as PmdRosterEntry);
+        return this.rosterIdentity.use(async () => {
+            const collections = await this.db.collections();
+            const docs = await collections.pmdRoster.find().exec();
+            return docs.map(d => d.toJSON() as PmdRosterEntry);
+        });
     }
 
     /**
@@ -1919,8 +1922,42 @@ export class SaveService {
      * a false answer seals nothing (null again): a wild recruit's grant seals
      * only the Pokémon it was accepted as (doc 28 §3.1.9), and asking at the
      * read rather than before the call leaves no gap for it to change in.
+     *
+     * A run may be in play with this member in it, so the change is told
+     * (`RosterIdentityService.renames`), the saved runs are renamed with it,
+     * and a write still on its way under the old id finds the entry
+     * (`RosterIdentityService.currentId`, asked inside its `use`).
      */
     async adoptRegisteredId(
+        localId: string,
+        serverId: string,
+        registeredAt: string,
+        expect?: (current: PmdRosterEntry) => boolean,
+    ): Promise<PmdRosterEntry | null> {
+        const adopted = await this.rosterIdentity.rekey(() => this.rekeyToRegistered(localId, serverId, registeredAt, expect));
+        // After the re-key, never in it: the save queue may hold a roster write that waits for it.
+        if (adopted && serverId !== localId) await this.renameInSavedRuns(localId, serverId);
+        return adopted;
+    }
+
+    /** The saved runs name the member by its new id too, or a resume would look for the old one. */
+    private async renameInSavedRuns(from: string, to: string): Promise<void> {
+        const idOf = (id: string) => (id === from ? to : id);
+        try {
+            await this.storageMutation(async () => {
+                const { pmdRunState } = await this.db.collections();
+                for (const doc of await pmdRunState.find().exec()) {
+                    const row = doc.toJSON() as PmdRunState;
+                    if (withRunMemberIds(row, idOf) !== row) await doc.incrementalModify(current => withRunMemberIds(current, idOf));
+                }
+            });
+        } catch (error) {
+            // The entry has its register id, and the receipt is still to be settled for it.
+            this.logger.warn('save/rename-in-saved-runs', error);
+        }
+    }
+
+    private async rekeyToRegistered(
         localId: string,
         serverId: string,
         registeredAt: string,
@@ -1981,6 +2018,7 @@ export class SaveService {
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
                 return { patch, result: null };
             });
+            this.rosterIdentity.publishRename({ from: localId, to: serverId });
         } else {
             await doc.incrementalPatch({ registered: true, registeredAt });
         }
@@ -2317,20 +2355,23 @@ export class SaveService {
         if (isActive) {
             const owner = this.captureReturnOwnership(isActive);
             await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
-                const collections = await this.db.collections();
-                if (!owned()) return;
-                const doc = await collections.pmdRoster.findOne(id).exec();
-                if (!doc || !owned()) return;
-                // RxDB may queue this behind another row mutation. Check at
-                // execution too, not just when the document was looked up.
-                await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+                await this.rosterIdentity.use(async () => {
+                    const { pmdRoster } = await this.db.collections();
+                    if (!owned()) return;
+                    const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+                    if (!doc || !owned()) return;
+                    // RxDB may queue this behind another row mutation. Check at
+                    // execution too, not just when the document was looked up.
+                    await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+                });
             });
             return;
         }
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return;
-        await doc.incrementalPatch(patch);
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            await doc?.incrementalPatch(patch);
+        });
     }
 
     /**
@@ -2353,11 +2394,13 @@ export class SaveService {
                 const hands = liveHands(row, storyFlags);
                 if (hands.length === 0) continue;
                 for (const { rosterId, heldItem } of hands) {
-                    // Gone from the roster, its slot went with it
-                    const doc = await pmdRoster.findOne(rosterId).exec();
-                    if (doc && (doc.heldItem ?? null) !== heldItem) {
-                        await doc.incrementalModify(entry => withHand(entry, heldItem));
-                    }
+                    await this.rosterIdentity.use(async () => {
+                        // Gone from the roster, its slot went with it
+                        const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(rosterId)).exec();
+                        if (doc && (doc.heldItem ?? null) !== heldItem) {
+                            await doc.incrementalModify(entry => withHand(entry, heldItem));
+                        }
+                    });
                 }
                 const parked = await pmdRunState.findOne(row.id).exec();
                 // Not a new save of the run: its `updatedAt` names it (`suspendedRunKey`)
@@ -2372,10 +2415,12 @@ export class SaveService {
      * on its way to the row is seen.
      */
     async emptyHeldSlot(id: string, itemId: string): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        await doc?.incrementalModify(current =>
-            current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            await doc?.incrementalModify(current =>
+                current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
+        });
     }
 
     /**
@@ -2533,7 +2578,7 @@ export class SaveService {
      */
     async applyGummiIq(memberId: string, itemId: string): Promise<number> {
         const roster = await this.getRoster();
-        const member = roster.find(r => r.id === memberId);
+        const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member) return 0;
         const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
@@ -2551,7 +2596,7 @@ export class SaveService {
         amount: number,
     ): Promise<void> {
         const roster = await this.getRoster();
-        const member = roster.find(r => r.id === memberId);
+        const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member || amount === 0) return;
         const boosts = { ...(member.statBoosts ?? {}) };
         boosts[stat] = (boosts[stat] ?? 0) + amount;
@@ -2674,13 +2719,13 @@ export class SaveService {
     /** Promote a roster member to leader; the old leader takes its slot. */
     async setLeader(id: string): Promise<void> {
         const roster = await this.getRoster();
-        const target = roster.find(r => r.id === id);
+        const target = roster.find(r => r.id === this.rosterIdentity.currentId(id));
         if (!target || target.partySlot === 0) return;
         // From storage it would join the party: it needs a home (doc 65).
         if (target.partySlot < 0 && !housingFor(target, await this.campHousing(roster)).housed) return;
         const oldLeader = roster.find(r => r.partySlot === 0);
         const vacated = target.partySlot;
-        await this.updateRosterEntry(id, { partySlot: 0 });
+        await this.updateRosterEntry(target.id, { partySlot: 0 });
         if (oldLeader) {
             await this.updateRosterEntry(oldLeader.id, { partySlot: vacated });
         }
@@ -3332,16 +3377,18 @@ export class SaveService {
         for (const member of settlement.members) {
             const applied = await passOver(`member:${member.id}`, () => step(async owned => {
                 if (await this.getStoryFlag(completed)) return owned();
-                const collections = await this.db.collections();
-                const doc = await collections.pmdRoster.findOne(member.id).exec();
                 // Never manufacture or replace a roster identity from the intent.
                 // A member no longer in the roster (released, sent away to
                 // another game) has nothing to bank XP into, and waiting for
                 // it to come back blocked Play for good: pass it over.
-                if (!doc) return owned();
-                if (!owned()) return false;
-                await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member });
-                return owned();
+                return this.rosterIdentity.use(async () => {
+                    const { pmdRoster } = await this.db.collections();
+                    const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(member.id)).exec();
+                    if (!doc) return owned();
+                    if (!owned()) return false;
+                    await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member, id: current.id });
+                    return owned();
+                });
             }));
             if (!applied) return false;
         }
@@ -5143,6 +5190,7 @@ export class SaveService {
         // import, with the save already gone (`withUniqueItemRows`).
         const { blob: unique, merged } = withUniqueItemRows(validated);
         if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }
 
@@ -5452,6 +5500,7 @@ export class SaveService {
      * neither list until somebody decides, and a spec fails until then.
      */
     resetSave(): Promise<void> {
+        this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.resetLocalSave());
     }
 

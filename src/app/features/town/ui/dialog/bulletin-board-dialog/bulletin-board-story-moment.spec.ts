@@ -122,6 +122,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { BaseScene } from '../../../../../core/scenes/base/base.scene';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
+import { RosterIdentityService } from '../../../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -173,7 +174,7 @@ async function readBoard(options: { noPartner?: boolean; hero?: boolean; ready?:
         await owner.collections.pmdRoster.insert({ id: 'me', species: 'Riolu', dexNo: 447,
             partySlot: 0, recruitedAt: '2026-10-13T00:00:00Z', ...options.heroLook });
     }
-    const save: SaveService = Object.assign(Object.create(SaveService.prototype), { db: owner.db, profileWrites: Promise.resolve() });
+    const save: SaveService = Object.assign(Object.create(SaveService.prototype), { db: owner.db, profileWrites: Promise.resolve(), rosterIdentity: new RosterIdentityService() });
     const boardClosed = new Subject<void>();
     const responseClosed = new Subject<void>();
     const uiOpen = signal(true);
