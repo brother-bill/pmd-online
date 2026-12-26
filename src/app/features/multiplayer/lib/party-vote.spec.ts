@@ -1,6 +1,7 @@
 import { setGameplayRng } from '../../../shared/lib/util/rng';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PartyVoteResolver } from './party-vote';
+import { parsePartyVoteMessage } from './parse';
+import { buildVoteResult, PartyVoteResolver, validateVoteSpec } from './party-vote';
 
 const spec = { voteId: 'boss-1', options: ['fight', 'leave'], tieBreak: 'leave' };
 describe('PartyVoteResolver', () => {
@@ -63,5 +64,55 @@ describe('PartyVoteResolver', () => {
         const vote = new PartyVoteResolver(spec);
         ['a', 'b', 'c'].forEach((voter, i) => vote.ingest({ voter, option: i === 2 ? 'leave' : 'fight' }, 0));
         expect(vote.resolve(['a', 'b', 'c', 'afk'], BALANCE.partyVoteTimeoutMs)?.option).toBe('fight');
+    });
+});
+
+describe('everybody or no (doc 105 §7)', () => {
+    const ask = { voteId: 'tunnel-1', options: ['yes', 'no'], tieBreak: 'no', unanimous: 'yes' };
+    const cast = (vote: PartyVoteResolver, ballots: Record<string, string | null>, now = 0) => {
+        for (const [voter, option] of Object.entries(ballots)) vote.ingest({ voter, option }, now);
+    };
+
+    it('is a yes only once every voter said yes', () => {
+        const vote = new PartyVoteResolver(ask);
+        cast(vote, { a: 'yes', b: 'yes' });
+        expect(vote.resolve(['a', 'b', 'c'], 1)).toBeNull();
+        cast(vote, { c: 'yes' });
+        expect(vote.resolve(['a', 'b', 'c'], 2)).toEqual({
+            voteId: 'tunnel-1', option: 'yes', tally: { yes: 3, no: 0 }, reason: 'all-in',
+        });
+    });
+    it('is a no at the first no, with the others still thinking', () => {
+        const vote = new PartyVoteResolver(ask);
+        cast(vote, { a: 'yes', b: 'yes', c: 'yes', d: 'no' });
+        const result = vote.resolve(['a', 'b', 'c', 'd', 'e'], 1);
+        expect(result).toEqual({ voteId: 'tunnel-1', option: 'no', tally: { yes: 3, no: 1 }, reason: 'refused' });
+        expect(parsePartyVoteMessage(JSON.parse(JSON.stringify({ kind: 'result', result })))).toEqual({ kind: 'result', result });
+    });
+    it('is a no for whoever did not answer in time', () => {
+        const vote = new PartyVoteResolver(ask);
+        cast(vote, { a: 'yes', b: 'yes', c: null });
+        expect(vote.resolve(['a', 'b', 'c'], BALANCE.partyVoteTimeoutMs - 1)).toBeNull();
+        expect(vote.resolve(['a', 'b', 'c'], BALANCE.partyVoteTimeoutMs)).toMatchObject({ option: 'no', reason: 'timeout' });
+    });
+    it('no longer asks a voter who left, but keeps the no they said', () => {
+        const silent = new PartyVoteResolver(ask);
+        cast(silent, { a: 'yes', b: 'yes', c: null });
+        expect(silent.resolve(['a', 'b', 'c'], 1)).toBeNull();
+        expect(silent.resolve(['a', 'b'], 2)).toMatchObject({ option: 'yes', reason: 'left' });
+        const said = new PartyVoteResolver(ask);
+        cast(said, { a: 'yes', b: 'yes', c: 'no' });
+        expect(said.resolve(['a', 'b'], 1)).toMatchObject({ option: 'no', reason: 'refused' });
+    });
+    it('alone, no answer is a no', () => {
+        expect(buildVoteResult(ask, ['yes'], 'all-in').option).toBe('yes');
+        expect(buildVoteResult(ask, ['no'], 'all-in').option).toBe('no');
+        expect(buildVoteResult(ask, [null], 'all-in').option).toBe('no');
+    });
+    it('needs one yes and one no, with the no as the fallback', () => {
+        expect(() => validateVoteSpec(ask)).not.toThrow();
+        for (const bad of [
+            { unanimous: 'maybe' }, { tieBreak: 'yes' }, { tieBreak: 'seeded' }, { options: ['yes', 'no', 'later'] },
+        ]) expect(() => validateVoteSpec({ ...ask, ...bad }), JSON.stringify(bad)).toThrow();
     });
 });

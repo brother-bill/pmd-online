@@ -77,6 +77,25 @@ describe('the host orders who is deciding', () => {
         expect(host.validate(state, PEER, word({ deciding: false, note: 30 }))[0].body).not.toHaveProperty('note');
     });
 
+    it('carries a shortcut’s landing floor onto the word to go, and refuses one that is not below', () => {
+        const host = new FloorHost(FLOOR);
+        for (const landing of [1, FLOOR - 1, FLOOR]) {
+            expect(host.validate(floor(), PEER, word({ leave: { secret: 0, from: 0, landing } })), String(landing)).toEqual([]);
+        }
+        expect(host.validate(floor(), PEER, word({ leave: { secret: 1, from: 0, landing: 40 } })), 'two ways out').toEqual([]);
+        let state = play(floor(), host.validate(floor(), PEER, word({ leave: { secret: 0, from: 0, landing: 38 } })));
+        expect(state.partyLeave).toEqual({ secret: 0, from: 0, landing: 38, go: false });
+        expect(host.validate(state, HOST, word({ leave: { secret: 0, from: 0 } })), 'the first one stands').toEqual([]);
+        const go = host.releaseLeave(state);
+        expect(go.map(event => event.body)).toEqual([
+            { kind: 'peerAtStairs', peerId: HOST, waiting: false, leave: { secret: 0, from: 0, landing: 38, go: true } },
+        ]);
+        state = play(state, go);
+        expect(state.partyLeave).toEqual({ secret: 0, from: 0, landing: 38, go: true });
+        // Like the rest of the word, it is not part of the floor both hash.
+        expect(floorStateHash(state)).toBe(floorStateHash({ ...state, partyLeave: undefined }));
+    });
+
     it('a player taken off the floor is not waited for', () => {
         const host = new FloorHost(FLOOR);
         let state = play(floor(), host.validate(floor(), PEER, word({ deciding: true })));
@@ -127,6 +146,26 @@ describe('the wire', () => {
         expect(parseFloorSnapshot(wire({ ...state, deciding: 'bbb' }))).toBeNull();
         expect(parseFloorSnapshot(wire({ ...state, partyLeave: { secret: 42, from: 0, go: true } }))).toBeNull();
         expect(parseFloorSnapshot(wire(floor()))).not.toHaveProperty('partyLeave');
+    });
+
+    it('takes a landing floor below this one, and refuses any other', () => {
+        const exit = { secret: 0, from: 0 };
+        const snapshot = (landing: unknown) => parseFloorSnapshot(wire({ ...floor(), partyLeave: { ...exit, landing, go: true } }));
+        for (const landing of [FLOOR + 1, FLOOR + 11]) {
+            expect(intent({ leave: { ...exit, landing } })?.intent).toMatchObject({ leave: { ...exit, landing } });
+            expect(event({ leave: { ...exit, landing, go: true } })?.body).toMatchObject({ leave: { ...exit, landing, go: true } });
+            expect(snapshot(landing)?.partyLeave).toEqual({ ...exit, landing, go: true });
+        }
+        for (const landing of [FLOOR, FLOOR - 1, 0, -1, 30.5, 1e9, '30', null]) {
+            expect(intent({ leave: { ...exit, landing } }), String(landing)).toBeNull();
+            expect(event({ leave: { ...exit, landing, go: true } }), String(landing)).toBeNull();
+            expect(snapshot(landing), String(landing)).toBeNull();
+        }
+        expect(intent({ leave: { secret: 1, from: 0, landing: 30 } }), 'two ways out').toBeNull();
+        expect(intent({ floor: undefined, leave: { ...exit, landing: 30 } }), 'below which floor?').toBeNull();
+        // Without it, the word every build knows.
+        expect((intent({ leave: exit })?.intent as { leave: object }).leave).toEqual(exit);
+        expect((event({ leave: { ...exit, go: true } })?.body as { leave: object }).leave).toEqual({ ...exit, go: true });
     });
 
     it('bounds a note, on a floor and at the gate', () => {

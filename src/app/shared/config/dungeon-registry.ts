@@ -502,21 +502,34 @@ export function dungeonEnemyLevel(def: Pick<DungeonDef, 'id' | 'index' | 'floors
     return Math.max(1, ramp - openingFloorLevelEase(def.id, floor));
 }
 
+/** `from` through index `start`, `to` from index `end` on, linear between. */
+function slideByIndex(index: number, start: number, from: number, end: number, to: number): number {
+    if (index <= start) return from;
+    if (index >= end) return to;
+    return from + ((to - from) * (index - start)) / (end - start);
+}
+
 /**
- * The share of EoS's EXP award a kill in THIS dungeon pays
- * (`BALANCE.openingExpPace`, owner 2026-12-09): the opening's scale through
- * `fullThroughIndex`, sliding linearly to the main quest's
- * `BALANCE.eosExpLadderScale` at `mainQuestFromIndex`, which holds from
- * there on. A run hands it to the engine (`DungeonRunService.expLadderScale`);
- * rescues and jobs in a dungeon pay its share, as they meet its levels.
+ * The share of EoS's EXP award a kill in THIS dungeon pays, three levels
+ * joined by two linear slides and never rising:
+ *
+ * - the opening's `BALANCE.openingExpPace.scale` through its
+ *   `fullThroughIndex` (owner 2026-12-09);
+ * - the main quest's `BALANCE.mainQuestExpPace.scale` from
+ *   `openingExpPace.mainQuestFromIndex` through its own `fullThroughIndex`
+ *   (owner 2026-12-26);
+ * - `BALANCE.eosExpLadderScale` from `mainQuestExpPace.baseFromIndex` on.
+ *
+ * A run hands it to the engine (`DungeonRunService.expLadderScale`); rescues
+ * and jobs in a dungeon pay its share, as they meet its levels.
  */
 export function dungeonExpLadderScale(def: Pick<DungeonDef, 'index'>): number {
-    const { scale, fullThroughIndex, mainQuestFromIndex } = BALANCE.openingExpPace;
-    const main = BALANCE.eosExpLadderScale;
-    if (def.index <= fullThroughIndex) return scale;
-    if (def.index >= mainQuestFromIndex) return main;
-    const along = (def.index - fullThroughIndex) / (mainQuestFromIndex - fullThroughIndex);
-    return scale + (main - scale) * along;
+    const opening = BALANCE.openingExpPace;
+    const main = BALANCE.mainQuestExpPace;
+    if (def.index <= opening.mainQuestFromIndex) {
+        return slideByIndex(def.index, opening.fullThroughIndex, opening.scale, opening.mainQuestFromIndex, main.scale);
+    }
+    return slideByIndex(def.index, main.fullThroughIndex, main.scale, main.baseFromIndex, BALANCE.eosExpLadderScale);
 }
 
 export function bossLevel(dl: number): number {

@@ -182,19 +182,23 @@ describe('dungeon registry', () => {
         });
     });
 
-    describe("the opening's EXP pace (BALANCE.openingExpPace, owner 2026-12-09)", () => {
-        it("pays EoS's full pace through dungeon 5 and the main quest's 0.4 from dungeon 10", () => {
-            for (const index of [1, 2, 3, 4, 5]) expect(dungeonExpLadderScale(getDungeonByIndex(index)!)).toBe(1);
-            for (const def of DUNGEON_REGISTRY.filter(d => d.index >= 10)) {
-                expect(dungeonExpLadderScale(def), def.id).toBe(BALANCE.eosExpLadderScale);
+    describe('the EXP pace by dungeon (BALANCE.openingExpPace, owner 2026-12-09; BALANCE.mainQuestExpPace, owner 2026-12-26)', () => {
+        const share = (index: number): number => dungeonExpLadderScale(getDungeonByIndex(index)!);
+
+        it("pays EoS's full pace through dungeon 7, 0.8 from 12 through 40, and 0.4 from 70 on", () => {
+            for (const def of DUNGEON_REGISTRY) {
+                if (def.index <= 7) expect(dungeonExpLadderScale(def), def.id).toBe(1);
+                if (def.index >= 12 && def.index <= 40) expect(dungeonExpLadderScale(def), def.id).toBe(0.8);
+                if (def.index >= 70) expect(dungeonExpLadderScale(def), def.id).toBe(BALANCE.eosExpLadderScale);
             }
         });
 
         it('slides linearly between, never rising', () => {
-            const between = [6, 7, 8, 9].map(index => dungeonExpLadderScale(getDungeonByIndex(index)!));
-            between.forEach((scale, i) => expect(scale).toBeCloseTo(1 - (0.6 * (i + 1)) / 5, 10));
-            const all = DUNGEON_REGISTRY.map(def => dungeonExpLadderScale(def));
-            for (let i = 1; i < all.length; i++) expect(all[i]).toBeLessThanOrEqual(all[i - 1]);
+            [0.96, 0.92, 0.88, 0.84].forEach((scale, i) => expect(share(8 + i)).toBeCloseTo(scale, 10));
+            for (let index = 41; index < 70; index++) expect(share(index)).toBeCloseTo(0.8 - ((index - 40) * 0.4) / 30, 10);
+            for (let index = 2; index <= DUNGEON_REGISTRY.length; index++) {
+                expect(share(index), `dungeon ${index}`).toBeLessThanOrEqual(share(index - 1));
+            }
         });
     });
 

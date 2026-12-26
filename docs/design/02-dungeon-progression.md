@@ -122,10 +122,13 @@ four kills a floor). Until 2026-12-09 both sides were the recommended level
 (±3). The boss is the dungeon's wall and stands five over the recommended
 level, so measured against the recommended level alone, the opening's EoS
 pace (doc 03 §5) read as a team running away even though it reaches each
-boss at about the boss's level. The band is looser on the ceiling: the main
-quest's 0.4 is now held by its own pin (`odds-claims.spec.ts`) as much as
-by this rule. Past dungeon 12 a first-clear team runs four or five levels
-under each boss at that pace, as it did before.
+boss at about the boss's level. The band is looser on the ceiling, so the
+EXP pace itself is pinned too: `dungeon-registry.spec.ts` holds the share
+each dungeon pays, and `progression.spec.ts` the level a team leaves every
+dungeon at, at two, three and four kills a floor. From dungeon 13 to 40 a
+first-clear team stands at each boss's level or up to three over it at four
+kills a floor, level with it or up to two under at three, and three to seven
+under at two (doc 01 "The main quest's pace", owner 2026-12-26).
 Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 (doc 01) keeps their damage in PMD pacing regardless of species.
 

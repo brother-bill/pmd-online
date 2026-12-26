@@ -424,6 +424,12 @@ As built (ticket 7):
   floor host, `combat: 'host'`, not a spar). There it decides what is the
   owner's — a seal, Taunt, no PP — and spends PP for **every move of a
   linked chain** at decision time, since the host casts the whole chain.
+  A later link with no PP is not part of the cast (doc 30 §1.6), and the
+  sheet's `pp` cannot say so: it is what was left after paying, so 0 is a dry
+  move or a last point just spent. The strike of a move that heads a chain
+  therefore carries `paidMoves`, and the host casts only those links. An
+  attacker from before the field sends none and the host casts every link;
+  a host from before it ignores the list and does the same.
   Then `onHostStrike` sends the `strike` with `combatSheetOf(leader)`, and
   at the hit frame `predictStrikeVfx` draws the move's particles on the tiles
   `RangeResolver` says it reaches. No RNG is drawn for the strike on the
