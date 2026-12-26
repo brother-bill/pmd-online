@@ -475,6 +475,7 @@ import type { DojoResultsData } from '../ui/dialog/dojo-results-dialog/dojo-resu
 import { ExpeditionResultsDialogComponent } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../../core/services/database/database.service';
+import { handsAtResume, withLiveHands } from '../../../core/services/save/parked-hands';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { createDamageNumber, floatDamageNumber } from '../lib/damage-number';
 import { entityRef } from '../../../shared/lib/log-line/log-line';
@@ -1969,6 +1970,15 @@ export class DungeonScene extends BaseScene {
         this.firstClearCap = firstClearCap;
         // Not awaited: only the boss floor needs the answer.
         this.bossFloor.beginRun();
+
+        // A run built again from its own row without passing town (Try again):
+        // the roster goes back to the row's hands before anyone reads them.
+        // From town they are back already (`DistrictScene`).
+        if (this.run.isPit() && this.pitResumeParty?.some(member => member.handLive)) {
+            await this.saveService.settleParkedHands()
+                .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
+            if (this.sceneVisit !== visit) return;
+        }
 
         // The saved leader decides which sprite/species the player runs as
         try {
@@ -7552,8 +7562,6 @@ export class DungeonScene extends BaseScene {
                 }
                 // The roster's slot too, the Pit's included: its bodies are
                 // copies, but `ITEM_GIVEN` wrote the find to the real member.
-                // Only that item: a resumed copy can hold something else
-                // than the member was given in town since.
                 if (dropped) {
                     await this.saveService.emptyHeldSlot(rosterId, dropped)
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
@@ -7563,6 +7571,12 @@ export class DungeonScene extends BaseScene {
             // `cleanupTurnSystem` below would refund it after the park.
             this.refundUnsentItems();
             const parked = await this.quicksaveRun();
+            // From here on the roster says what the Pit's team holds, in the
+            // copy of the run sent up below too (`parked-hands.ts`).
+            if (this.run.isPit()) {
+                await this.saveService.settleParkedHands()
+                    .catch(this.crashReports.reportRejection('dungeon/settle-parked-hands'));
+            }
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             // The one full save upload a Rest adds, and it is this exit's
@@ -14725,7 +14739,7 @@ export class DungeonScene extends BaseScene {
             // …and its last refill from storage, beside the bag it went into
             const restockFloor = this.run.restockedFloor?.() ?? 0;
             if (pitParty[0] && restockFloor > 0) pitParty[0].restockFloor = restockFloor;
-            return { pitParty };
+            return { pitParty: withLiveHands(pitParty) };
         }
         return this.pitResumeParty ? { pitParty: this.pitResumeParty } : {};
     }
@@ -16926,12 +16940,18 @@ export class DungeonScene extends BaseScene {
     /**
      * The Pit's leader: a resumed run's own, first in its snapshot, even
      * when another leads in town now (`pausedPitTeam`); on a fresh run a
-     * copy of `entry`, the town's leader.
+     * copy of `entry`, the town's leader. A resumed team holds what its
+     * members hold in town now (`handsAtResume`), and it is read here for
+     * all of them.
      */
     private async pitLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty;
-        const own = parked?.length ? pausedPitTeam(parked, await this.saveService.getRoster())[0] : entry;
-        return this.pitCopyOf(own);
+        if (!parked?.length) return this.pitCopyOf(entry);
+        const roster = await this.saveService.getRoster();
+        const team = handsAtResume(parked, roster);
+        // The partners and the entry save read it from here (not once another visit has its own)
+        if (this.pitResumeParty === parked) this.pitResumeParty = team;
+        return this.pitCopyOf(pausedPitTeam(team, roster)[0]);
     }
 
     /**

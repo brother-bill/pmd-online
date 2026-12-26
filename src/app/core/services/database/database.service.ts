@@ -458,6 +458,12 @@ export interface PmdPitPartyMember {
     moveLinks?: boolean[];
     heldItem?: string | null;
     /**
+     * This row, not the roster member's slot, says what the copy holds: it
+     * was saved with the run in play (`save/parked-hands.ts`). Absent = the
+     * roster does, whatever `heldItem` says here.
+     */
+    handLive?: boolean;
+    /**
      * Moves this run has bought from the Pit's relearner (doc 97 §3), on the
      * LEADER's row: the limit is the player's, not the copy's, and a partner
      * who faints leaves the snapshot. Absent = none.
