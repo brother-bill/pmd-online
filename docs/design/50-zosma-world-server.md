@@ -642,7 +642,7 @@ reward candidates, table seats and run entrants. So:
   - test-api `stagePeer`.
 - **Shipped (1b-6).** What the build settled beyond the text above:
   - One helper decides who a town room draws: `visibleTownPeers`
-    (`features/town/scenes/district/town-peers.ts`), which is `townPeersIn` minus us,
+    (`features/multiplayer/lib/town-peers.ts`), which is `townPeersIn` minus us,
     minus any stranger whose name `ChatService.isMuted`. The districts, the
     square, the café sign and the Stadium all read it. The Stadium is a
     public room, so its ghosts are the union too. The plot keeps
