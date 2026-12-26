@@ -1940,7 +1940,11 @@ export class SaveService {
         return adopted;
     }
 
-    /** The saved runs name the member by its new id too, or a resume would look for the old one. */
+    /**
+     * The saved runs name the member by its new id too, or a resume would look
+     * for the old one; so does a tutorial skip still to be settled, which the
+     * next page recovers with no memory of the rename.
+     */
     private async renameInSavedRuns(from: string, to: string): Promise<void> {
         const idOf = (id: string) => (id === from ? to : id);
         try {

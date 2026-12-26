@@ -69,6 +69,18 @@ describe('the members of a saved run', () => {
         });
     });
 
+    it('and so do the members of a tutorial skip still to be settled', () => {
+        const tutorialSkipSettlement = {
+            id: 'skip', money: 7, goods: [],
+            members: [{ id: 'a', level: 6, xp: 250, moves: ['tackle'] }, { id: 'b', level: 5, xp: 125, moves: [] }],
+        };
+        expect(withRunMemberIds({ tutorialSkipSettlement }, idOf)).toEqual({ tutorialSkipSettlement: {
+            ...tutorialSkipSettlement, members: [{ ...tutorialSkipSettlement.members[0], id: 'server-a' }, tutorialSkipSettlement.members[1]],
+        } });
+        const settled = { tutorialSkipSettlement: { ...tutorialSkipSettlement, members: tutorialSkipSettlement.members.slice(1) } };
+        expect(withRunMemberIds(settled, idOf)).toBe(settled);
+    });
+
     it('are the same row when none of them moved', () => {
         const row = { party: [{ rosterId: 'b', hp: 1, maxHp: 2, pp: [] }] };
         expect(withRunMemberIds(row, idOf)).toBe(row);
