@@ -21,6 +21,7 @@ import { RaidScheduleService } from '../../../../dungeon/services/raid-schedule.
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { GuildHomesService, type GuildHomesView } from '../../../services/guild-roll/guild-homes.service';
 import { GuildNewsService } from '../../../services/guild-roll/guild-news.service';
+import { GuildNightCollectService } from '../../../services/guild-roll/guild-night-collect.service';
 import { GuildRollService, type GuildRead } from '../../../services/guild-roll/guild-roll.service';
 import type { GuildOutcome } from '../../../services/guild-roll/guild-roll.model';
 import { GuildRollDialogComponent, GUILD_FOUND_CHARTER_BEAT } from './guild-roll-dialog.component';
@@ -158,6 +159,7 @@ async function render(opts: Options = {}) {
             { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             { provide: TranslationService, useValue: transStub },
             { provide: GuildRollService, useValue: guilds },
+            { provide: GuildNightCollectService, useValue: { collect: async () => 0 } },
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: signal({ id: opts.me ?? 13 }) } },
             { provide: AuthFlowHostService, useValue: { openSignIn } },
             { provide: FriendsService, useValue: friends },
