@@ -60,6 +60,10 @@ describe('furnishing a room after another', () => {
         expect(Math.max(Math.abs(put.x - jar.x), Math.abs(put.z - jar.z))).toBeGreaterThanOrEqual(0.15);
         // Too large for a table top: the floor.
         expect(find(out, 'R2_Plant_1')).toMatchObject({ y: 0, on: null });
+        // A bath's top is only its rim.
+        const bath = piece('R2_Bath_1', 0, 0);
+        const soap = piece('R2_Soap_1', 0.4, 0, { y: 0.8, on: bath.id, size: [0.1, 0.1, 0.1] });
+        expect(find(arrange([bath, soap, abacus], { own: [] }), abacus.name)).toMatchObject({ y: 0, on: null });
         // And what stands on it comes down with it.
         const cabinet = piece('R2_Cabinet_1', 0, 0, { y: 0.15 });
         const cup = piece('R2_Cup_1', 0, 0, { y: 0.95, on: cabinet.id, size: [0.1, 0.1, 0.1] });

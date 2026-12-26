@@ -58,6 +58,8 @@ const CEILING = 2.1;
 const PERCHED = 0.08;
 /** What small things off a sill go on: no taller than this, and they themselves no larger, meters. */
 const TOP = { most: 1.3, small: 0.6, gap: 0.03 } as const;
+/** Its top is a rim round a hollow: what stands in the middle of it stands on nothing. */
+const HOLLOW = /bath|sink|basket|box\b/;
 /** How far a piece is moved to find a place, and by what step. */
 const SEEK = { most: 1.2, step: 0.2 } as const;
 
@@ -172,7 +174,7 @@ export function arrangeRoom({ id, room, own, after, openings, open = false }: Ar
         const y = root.y + root.size[1];
         // Only where something stands on it already is its top known to be flat, and not a chair's back.
         const on = rest.filter(piece => piece.on === root.id && Math.abs(piece.y - y) < TOP.gap);
-        if (on.length && y <= TOP.most) {
+        if (on.length && y <= TOP.most && !HOLLOW.test(pieceKind(root.name))) {
             tops.push({ id: put[0].id, y, box: boxOf({ ...root, x: root.x + dx, z: root.z + dz }), taken: rest.map(piece => boxOf({ ...piece, x: piece.x + dx, z: piece.z + dz })), spot: null });
         }
         placed++;
