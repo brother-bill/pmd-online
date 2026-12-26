@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { rescueShortcutLength, type Mission } from '@singularity/pmd-contracts';
+import { rescueShortcutLength, rescueShortcutMaxSkipped, type Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { CapRunKind } from '../progression/first-clear-cap';
 import {
     firstBlockedFloor,
     rescueUnderWay,
     runMayHaveShortcuts,
+    shortcutAtStairs,
     storySceneFloors,
     type ShortcutJob,
     type ShortcutRun,
@@ -135,5 +136,39 @@ describe('the floors with a story scene (doc 105 §5)', () => {
     it('are none for a beat of the square, a boss or one this build does not know', () => {
         expect(storySceneFloors(['act3.darkrai', 'act1.vignette-bell', 'act9.unknown'], 'dark-crater')).toEqual([]);
         expect(storySceneFloors([], 'dark-crater')).toEqual([]);
+    });
+});
+
+describe('the shortcut at one floor\'s stairs (doc 105 §4)', () => {
+    /** An SOS from B50F with shortcuts at the stairs of B18F and B36F, at Diamond. */
+    const run = {
+        rankTier: 5, jobs: [sos('player-rescue-11', 50)], storyFloors: [], dungeonFloors: 56, skippedFloors: 0, lastLandingFloor: null,
+    };
+    const at = (stairsFloor: number, over: Partial<Parameters<typeof shortcutAtStairs>[0]> = {}) => shortcutAtStairs({ ...run, stairsFloor, ...over });
+
+    it('is offered at those two floors and nowhere else', () => {
+        const floors = Array.from({ length: 56 }, (_, i) => i + 1).filter(floor => at(floor));
+        expect(floors).toEqual([18, 36]);
+        expect(at(18)).toEqual({ stairsFloor: 18, landing: 30, skipped: 11, targetFloor: 50 });
+    });
+
+    it('is none below Diamond, with no rescue, or once the rescue is done', () => {
+        expect(at(18, { rankTier: 4 })).toBeNull();
+        expect(at(18, { jobs: [] })).toBeNull();
+        expect(at(18, { jobs: [sos('player-rescue-11', 50, true)] })).toBeNull();
+    });
+
+    it('stops above a job or a story scene, and is none where that leaves too little', () => {
+        const jobs = [...run.jobs, job('b', 'escort', 30)];
+        expect(at(18, { jobs })?.landing).toBe(29);
+        expect(at(18, { storyFloors: [30] })?.landing).toBe(29);
+        expect(at(18, { storyFloors: [29] })).toBeNull();
+    });
+
+    it('counts what the run skipped and where it landed', () => {
+        const most = rescueShortcutMaxSkipped(50);
+        expect(at(36, { skippedFloors: 11, lastLandingFloor: 30 })!.skipped).toBeLessThanOrEqual(most - 11);
+        expect(at(36, { skippedFloors: most - 9, lastLandingFloor: 20 })).toBeNull();
+        expect(at(36, { skippedFloors: 11, lastLandingFloor: 34 })).toBeNull();
     });
 });

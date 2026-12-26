@@ -264,6 +264,8 @@ import { DUNGEON_FISHING } from '../../../core/services/fishing/dungeon-fishing'
 import { FloorFishing, type FloorFishingHost } from './dungeon-fishing';
 import { leaveMissionPrompt } from './leave-mission-prompt';
 import { confirmStairs } from './stairs-prompt';
+import { runMayHaveShortcuts, shortcutAtStairs, storySceneFloors, type ShortcutOffer } from '../lib/rescue-shortcut/rescue-shortcut';
+import { askShortcut } from '../ui/dialog/shortcut-dialog/shortcut-dialog.component';
 import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
 import { askPitMiniBoss } from './pit-mini-boss-ask';
 import {
@@ -1252,6 +1254,12 @@ export class DungeonScene extends BaseScene {
      * leaving answered under an older count is dropped.
      */
     private leavingQuestionBuild = 0;
+    /**
+     * The shortcut just taken at the stairs of floor `from` (doc 105), held
+     * between that answer and `advanceFloor`. It goes with any question about
+     * leaving that is taken away, and with the floor.
+     */
+    private shortcutPending?: { readonly from: number; readonly landing: number };
     /**
      * True while WE personally stand on the stairs waiting for the party
      * (doc 10 §5, 2026-07-15). We're done with the floor: off the combat
@@ -6410,12 +6418,12 @@ export class DungeonScene extends BaseScene {
         // party alike (ticket stairs-prompt-party). In a party, Cancel sends
         // nothing and Proceed proposes (or joins) the stairs vote on
         // FLOOR_ADVANCED; with a vote open the note gives its countdown.
-        engine.onConfirmStairs = async () =>
-            confirmStairs({
-                voteSecondsLeft: () => this.stairsVoteSecondsLeft(),
-                confirm: data => this.askAboutLeaving(data),
-                t: (key, params) => this.promptText(key, params),
-            });
+        const plain = () => confirmStairs({
+            voteSecondsLeft: () => this.stairsVoteSecondsLeft(),
+            confirm: data => this.askAboutLeaving(data),
+            t: (key, params) => this.promptText(key, params),
+        });
+        engine.onConfirmStairs = async () => (this.mayFindShortcut() ? this.askWithShortcut(plain) : plain());
 
         // Hidden staircase (doc 30 §1.3): stepping on it OFFERS the detour,
         // it never takes it. Declining costs nothing and leaves the (now
@@ -6470,8 +6478,15 @@ export class DungeonScene extends BaseScene {
      * take the party past a floor.
      */
     private async askAboutLeaving(data: ConfirmData): Promise<LeaveAnswer> {
+        return this.holdLeavingQuestion(() => this.dialogService.ask(data, STORY_DIALOG_BACKDROP));
+    }
+
+    /** `askAboutLeaving`, for whichever dialog `open` puts up. `ref.close(false)` answers it "stay". */
+    private async holdLeavingQuestion<A>(
+        open: () => { readonly ref: { close(answer?: boolean): void }; readonly answer: Promise<A> },
+    ): Promise<A | null> {
         this.withdrawLeavingQuestion();
-        const asking = this.dialogService.ask(data, STORY_DIALOG_BACKDROP);
+        const asking = open();
         const question = { ref: asking.ref, floorBuild: this.leavingQuestionBuild, withdrawn: false };
         this.leavingQuestion = question;
         const answer = await asking.answer;
@@ -6484,14 +6499,82 @@ export class DungeonScene extends BaseScene {
      * Take the open question about leaving away, unanswered: the stairs
      * vote resolved (the party is going whatever it says) or the floor is
      * being torn down. Its answer comes back null, which the engine neither
-     * acts on nor logs.
+     * acts on nor logs. A shortcut taken and not yet walked goes with it.
      */
     private withdrawLeavingQuestion(): void {
+        this.shortcutPending = undefined;
         const question = this.leavingQuestion;
         if (!question) return;
         this.leavingQuestion = null;
         question.withdrawn = true;
         question.ref.close();
+    }
+
+    /**
+     * Can the stairs of this floor have a shortcut at all (doc 105)? Not in a
+     * detour room, which shares the number of the floor it left, and not in a
+     * party. Without an await, so everybody else is asked at once, as ever.
+     */
+    private mayFindShortcut(): boolean {
+        return BALANCE.rescueShortcuts.enabled && this.run.isActive() && !this.exitPlace && !this.session.isActive();
+    }
+
+    /**
+     * The question on the floor's own stairs when they may have a shortcut
+     * (doc 105 §5): with one, its three answers instead of `plain`. "Stay
+     * here" keeps it: the next step onto the stairs works out the same one.
+     */
+    private async askWithShortcut(plain: () => Promise<LeaveAnswer>): Promise<LeaveAnswer> {
+        const build = this.leavingQuestionBuild;
+        const offer = await this.shortcutHere();
+        if (build !== this.leavingQuestionBuild) return null;
+        // Read again: somebody may have joined since, and a party takes the stairs
+        if (!offer || !this.mayFindShortcut()) return plain();
+        const answer = await this.holdLeavingQuestion(() => askShortcut(this.dialogService, offer));
+        if (answer === null) return null;
+        if (answer !== 'shortcut') return answer === 'stairs';
+        if (!this.mayFindShortcut()) return plain();
+        this.shortcutPending = { from: offer.stairsFloor, landing: offer.landing };
+        return true;
+    }
+
+    /** The shortcut at this floor's stairs, or null. A save that cannot be read has none. */
+    private async shortcutHere(): Promise<ShortcutOffer | null> {
+        const def = this.run.dungeon();
+        if (!def) return null;
+        try {
+            await this.progress.whenLoaded();
+            const mayHave = runMayHaveShortcuts({
+                kind: this.run.capRunKind(),
+                storyDescent: this.run.descent() !== null,
+                cleared: this.progress.isCleared(def.id),
+                hostFirstClear: this.run.hostFirstClear(),
+            });
+            if (!mayHave) return null;
+            const [profile, dueBeats] = await Promise.all([
+                this.saveService.getProfile(),
+                this.run.partyStory()?.floors ?? this.storyDirector.floorBeatsAt(def.id),
+            ]);
+            return shortcutAtStairs({
+                stairsFloor: this.dungeonTurnStore.floorNumber(),
+                rankTier: rankForRp(profile.rankPoints).tier,
+                jobs: this.activeMissions.map(entry => ({ mission: entry.mission, done: DungeonScene.jobDone(this, entry) })),
+                storyFloors: storySceneFloors(dueBeats, def.id),
+                dungeonFloors: def.floors,
+                skippedFloors: this.run.floorsSkipped(),
+                lastLandingFloor: this.run.shortcutLanding(),
+            });
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/shortcut-offer')(error);
+            return null;
+        }
+    }
+
+    /** The landing floor of the shortcut taken on this floor, once. */
+    private takeShortcut(): number | undefined {
+        const taken = this.shortcutPending;
+        this.shortcutPending = undefined;
+        return taken?.from === this.dungeonTurnStore.floorNumber() ? taken.landing : undefined;
     }
 
     /**
@@ -15927,17 +16010,18 @@ export class DungeonScene extends BaseScene {
         }
     }
 
+    /** Is this job of the run settled? A client's box is only done with once it is off the floor. */
+    private static jobDone(scene: DungeonScene, entry: RunMission<PmdMissionDoc>): boolean {
+        const found = isTreasureHunt(entry.mission) ? undefined : scene.foundMissionItems;
+        return isRunObjectiveDone(entry, scene.sharedMissionsDone, found ?? new Set());
+    }
+
     /** HUD job tracker (doc 05): this run's objectives, human-readable. */
     private publishMissionObjectives(): void {
         this.dungeonTurnStore.setMissionObjectives(
             this.activeMissions.map(entry => ({
                 label: this.missionObjectiveLabel(entry.mission),
-                done: isRunObjectiveDone(
-                    entry,
-                    this.sharedMissionsDone,
-                    // A client's box is only done with once it is off the floor
-                    isTreasureHunt(entry.mission) ? new Set() : this.foundMissionItems ?? new Set(),
-                ),
+                done: DungeonScene.jobDone(this, entry),
             })),
         );
     }
@@ -17752,13 +17836,15 @@ export class DungeonScene extends BaseScene {
         if (this.run.isActive()) await this.quicksaveRun();
     }
 
-    /** Advance to the next floor (same tileset, new layout) */
+    /** Advance to the next floor (same tileset, new layout), or to the one a shortcut comes out on. */
     private async advanceFloor(): Promise<void> {
         // A scene already shut down has no camera to fade and no floor to
         // leave; one shut down (or restarted) during the fade is another
         // visit's from then on, so the advance stops there too.
         const visit = this.sceneVisit;
         this.openingFloor = false;
+        // Before the teardown, which drops it
+        const shortcutTo = this.takeShortcut();
         // Fade to black BEFORE tearing down, and stay black through the
         // rebuild — otherwise the new tilemap is visible while entities
         // are still loading (pop-in). Revealed after initTurnSystem.
@@ -17789,7 +17875,8 @@ export class DungeonScene extends BaseScene {
         const toSecretRoom = this.detourPending !== undefined;
         // Pit: the next floor may cross into a new 5-floor segment — the
         // run re-skins (tileset + spawn table) via pitAdvanceTo
-        const nextFloor = this.dungeonTurnStore.floorNumber() + (toSecretRoom ? 0 : 1);
+        const floorLeft = this.dungeonTurnStore.floorNumber();
+        const nextFloor = toSecretRoom ? floorLeft : shortcutTo ?? floorLeft + 1;
         if ((this.run.isPit() || this.run.isSeeded?.()) && !toSecretRoom) {
             // A seeded run re-skins the same way, by its own segment order.
             if (this.run.isSeeded?.()) this.run.seededAdvanceTo(nextFloor);
@@ -17807,7 +17894,7 @@ export class DungeonScene extends BaseScene {
             // tileset, not the one worn, so a floor on a stand-in does not
             // ask the CDN again for the tileset that just failed.
             const sectionMap = this.run.floorTileset(nextFloor);
-            const leftMap = this.run.floorTileset(nextFloor - 1);
+            const leftMap = this.run.floorTileset(floorLeft);
             if (sectionMap && sectionMap !== leftMap) this.currentMapName = sectionMap;
         }
 
@@ -17824,7 +17911,10 @@ export class DungeonScene extends BaseScene {
         }
 
         // Advance floor in store — not for the detour (see `toSecretRoom`)
-        if (!toSecretRoom) this.dungeonTurnStore.advanceFloor();
+        if (!toSecretRoom) this.dungeonTurnStore.advanceFloor(nextFloor);
+        // Before the new floor's quicksave, which parks it
+        const skipped = nextFloor - floorLeft - 1;
+        if (skipped > 0) this.run.noteShortcut(floorLeft, nextFloor);
         this.dungeonTurnStore.resetForNewFloor();
 
         // New spawn from new generation — refresh the MP ring around THIS
@@ -17842,6 +17932,9 @@ export class DungeonScene extends BaseScene {
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
+        if (skipped > 0) {
+            this.dungeonTurnStore.addMessage('dungeon.log.stairs.shortcut-landed', { floor: nextFloor, count: skipped });
+        }
         // Not awaited: the read is bounded, and only ever costs time.
         void this.recheckRescueReward()
             .catch(this.crashReports.reportRejection('dungeon/rescue-reward-recheck'));

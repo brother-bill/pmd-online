@@ -824,8 +824,9 @@ export const DungeonTurnStore = signalStore(
         restoreMaxBellyRaise(raise: number) {
             patchState(store, { maxBellyRaise: Number.isFinite(raise) ? Math.max(0, Math.floor(raise)) : 0 });
         },
-        advanceFloor() {
-            patchState(store, s => ({ floorNumber: s.floorNumber + 1 }));
+        /** Down one floor, or to `to`, where a shortcut comes out (doc 105). */
+        advanceFloor(to = store.floorNumber() + 1) {
+            patchState(store, { floorNumber: to });
         },
         /** Debug floor-skip: land on an exact floor (G hotkey boss jump). */
         jumpToFloor(floorNumber: number) {
