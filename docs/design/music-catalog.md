@@ -11,7 +11,7 @@ The picker's numbers and the variety limit are that job's choices._
 
 | File | What it is |
 |---|---|
-| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (301: the CDN's 298 game and Stadium tracks, the owner's two originals and the night's song, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (302: the CDN's 298 game and Stadium tracks, the owner's two originals, the night's song and the camp's song, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
 | `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene, and `DUNGEON_BGM`, every dungeon's regular-floor track with its reason. #5120 moves scenes onto the picker. |
@@ -303,6 +303,12 @@ Music page files them under "Original" rather than a game.
 |---|---|---|---|
 | Night Town ("calm music-box night theme") | `original/night-town` (`NIGHT_TOWN_BGM`) | night, town, rest | Nowhere new since 2026-12-26 (it was the night's music, below); a café run saved before then |
 | Sacred Shrine ("slow reverent shrine theme") | `original/sacred-shrine` (`STORY_SCORE_BGM.sacredShrine`, `BOSS_CUTSCENE_BGM.pass`) | sacred, legendary | Three story points, below; the café radio's shelf |
+
+**The camp's song** (owner, 2026-12-26). "Wayfarer's Rest" by Olde World
+Melodies (`custom/wayfarers-rest`, `CAMP_BGM`, row 302) plays by day in every
+base camp, in place of each ground's friend-area theme; those themes stay
+where Friend Areas and region maps use them. The song ends on a fade and
+starts over under it (`BALANCE.musicLoop.wayfarersRest`).
 
 **The night's song** (owner, 2026-12-26). "Realm of Sovereign Grimoire" by
 kamikazeC300 (`custom/realm-of-sovereign-grimoire`, `NIGHT_BGM`, row 301) took

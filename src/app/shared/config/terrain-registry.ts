@@ -2,13 +2,7 @@ import { ZONE_REGISTRY, type ZoneTag } from './zones/zone-registry';
 import type { DistrictDescriptor } from '../../core/scenes/district-kit/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district-kit/district-map';
 import { Scenes } from '../enums/scenes';
-import {
-    CAVESTOP_BGM,
-    CLIFF_BGM,
-    FOREST_BGM,
-    NIGHT_BGM,
-    SPRING_BGM,
-} from './music-registry';
+import { CAMP_BGM, NIGHT_BGM } from './music-registry';
 
 /**
  * The ground a base stands on (design doc 33 §3, W5a): the four BASE CAMPS.
@@ -100,12 +94,11 @@ export function terrainCacheKey(id: TerrainId): string {
  * One camp, as a descriptor.
  *
  * Every terrain is the same shape, so it is built rather than typed out
- * each time: the only things that differ are the painting, the music, the
+ * each time: the only things that differ are the painting, the
  * arrival point and whether the map draws an above-player layer.
  */
 function camp(
     id: CampId,
-    bgm: string,
     spawnDefault: MapPoint,
     options: { imageAbove?: boolean } = {},
 ): DistrictDescriptor {
@@ -121,10 +114,9 @@ function camp(
         ...(options.imageAbove ? { imageAbove: `feature/district/${id}-above.png` } : {}),
         // Native 24px art at zoom 3, the districts' framing (doc 32 §2).
         zoom: 3,
-        bgm,
-        // After dark every camp plays the night's song (owner 2026-12-26):
-        // the ground's own friend-area theme by day, one night bed for the
-        // player's home whatever it stands on. Read against the camp's
+        bgm: CAMP_BGM,
+        // One song by day and the night's song after dark, for the player's
+        // home whatever ground it stands on (owner 2026-12-26). Read against the camp's
         // lighting (`litPlotDescriptor`), like the square's.
         nightBgm: NIGHT_BGM,
         presence: 'plot',
@@ -145,12 +137,8 @@ function camp(
  * The four camps, in picker order: the open ones first (a first-time owner
  * wants room), then the one with water.
  *
- * Music is PMDO's own `music` map property mapped onto the soundtrack
- * library's **Friend Area** themes — which is not a liberty, it is the
- * literal translation: in PMDO these maps are friend-area grounds, and
- * `Base Town.ogg` over a forest camp is Friend Area - Forest. In THIS game
- * they are base camps, not Friend Areas (doc 65's Friend Areas are the zone
- * paintings). Each track was checked live on the CDN (2026-09-15).
+ * All of them play the owner's camp song (`CAMP_BGM`). They are base camps,
+ * not Friend Areas (doc 65's Friend Areas are the zone paintings).
  */
 export const CAMPS: readonly TerrainDef[] = [
     {
@@ -158,28 +146,28 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.forest.name',
         blurbKey: 'story.home.terrain.forest.blurb',
         water: false,
-        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 384 }),
+        descriptor: camp('forest', { x: 350, y: 384 }),
     },
     {
         id: 'cliff',
         nameKey: 'story.home.terrain.cliff.name',
         blurbKey: 'story.home.terrain.cliff.blurb',
         water: false,
-        descriptor: camp('cliff', CLIFF_BGM, { x: 756, y: 348 }),
+        descriptor: camp('cliff', { x: 756, y: 348 }),
     },
     {
         id: 'cavestop',
         nameKey: 'story.home.terrain.cavestop.name',
         blurbKey: 'story.home.terrain.cavestop.blurb',
         water: false,
-        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 388, y: 304 }),
+        descriptor: camp('cavestop', { x: 388, y: 304 }),
     },
     {
         id: 'spring',
         nameKey: 'story.home.terrain.spring.name',
         blurbKey: 'story.home.terrain.spring.blurb',
         water: true,
-        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 316 }),
+        descriptor: camp('spring', { x: 374, y: 316 }),
     },
 ] as const;
 

@@ -75,7 +75,7 @@ describe('the Music page\'s usage index', () => {
         expect(where(REGISTRY.NORTH_BGM)).toContain('place:Guild Grounds');
         expect(where(REGISTRY.SOUTH_BGM)).toContain('place:The Landing');
         expect(where(REGISTRY.RESTAURANT_LOBBY_BGM)).toContain("place:Spinda's Café");
-        expect(where(REGISTRY.FOREST_BGM)).toContain('place:Base camp: forest');
+        expect(where(REGISTRY.CAMP_BGM)).toContain('place:Base camp: forest');
     });
 
     it('lists the night\'s song and the owner\'s Sacred Shrine where they play: after dark, Sacred Shrine at its story points', () => {

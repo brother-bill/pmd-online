@@ -1394,6 +1394,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Wayfarer's Rest (sound/custom/wayfarers-rest.mp3), the base camp's music by day"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "Olde World Melodies. Changed for this game: cut from a longer recording and made louder"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License or terms",
+                                    "value": [
+                                        {
+                                            "text": "Used with credit by the owner's decision (2026-12-26). No license is recorded"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "public/asset-attribution/audio.json"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Realm of Sovereign Grimoire (sound/custom/realm-of-sovereign-grimoire.mp3), the music at night"
                                 }
                             ],
@@ -3308,6 +3341,7 @@ export const CREDITS: CreditsData = {
                 "Keisuke Ito",
                 "Ken-ichi Saito",
                 "Mark Governor",
+                "Olde World Melodies",
                 "Yoshihiro Maeda"
             ]
         },
