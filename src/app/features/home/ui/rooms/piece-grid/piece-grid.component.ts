@@ -72,6 +72,7 @@ const PICTURE = { least: 26, most: 42 } as const;
             /* The room decides how many tiles there are, never the other way round; at least one row, two where the panel round it can give them. */
             .grid { --tile: calc(32px + 2.5 * max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)))); flex: 1 1 calc(2 * var(--tile) + 9px); min-height: calc(var(--tile) + 6px); overflow: hidden; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); align-content: start; grid-auto-rows: max-content; gap: 3px; padding: 3px; --lib-game-btn-card-padding: 2px 1px; --lib-game-btn-card-border-width: 1px; }
             .fitted { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { gap: 1px; } .grid { padding-block: 1px; } }
             .piece { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1))); line-height: 1.25; }
             .piece img { width: 100%; height: var(--picture, 32px); object-fit: contain; }
             .line { width: 100%; min-height: 1.25em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; }

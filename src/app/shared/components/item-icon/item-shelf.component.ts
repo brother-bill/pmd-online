@@ -326,7 +326,8 @@ export interface ItemShelfDetail {
                has to be scrolled to (owner 2026-12-26). */
             :host(.stacked.under) .panel.pictured {
                 min-height: 0;
-                max-height: 60%;
+                /* What it needs, once there is a row of wares and its pager. */
+                max-height: calc(100% - 74px);
                 padding: var(--ui-space-3);
             }
 
@@ -361,13 +362,23 @@ export interface ItemShelfDetail {
             }
 
             :host(.under:not(.stacked)) .panel.pictured .panel-body {
-                grid-template-columns: minmax(0, 1fr);
-                grid-template-rows: minmax(56px, 1fr) auto auto auto auto;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: minmax(48px, 1fr) auto auto;
             }
 
             :host(.under:not(.stacked)) .panel.pictured .panel-body > * {
-                grid-column: 1;
+                grid-column: 1 / -1;
                 grid-row: auto;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-head {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-foot {
+                grid-column: 2;
+                grid-row: 2;
             }
 
             :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-preview {

@@ -221,7 +221,18 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                 }
                             } @else {
                             @if (shelf() !== 'today') {
+                            <div class="both">
                                 <app-pmd-tab-strip [tabs]="tabs()" [selected]="shelf()" [ariaLabel]="t('shelf.rooms')" (selectedChange)="open($event)" />
+                                @if (shelf() === 'rooms') {
+                                    <div class="line">
+                                        <app-room-icon name="view" /><span class="about" data-testid="wares-about">{{ t('roomsOnly') }}</span>
+                                        <lib-info-tip [label]="text('packRooms.about', { name: t('shelf.rooms') })"><p>{{ t('roomsInfo') }}</p></lib-info-tip>
+                                        @if (!like() && roomHere(); as here) {
+                                            <button type="button" libGameBtn variant="secondary" class="btn end" data-testid="wares-track-room" [attr.aria-pressed]="tracked.hasDesign(here.id)" (click)="trackRoom(here)"><app-room-icon name="track" />{{ t('trackRoom') }}</button>
+                                        }
+                                    </div>
+                                }
+                            </div>
                             }
                             @switch (shelf()) {
                                 @case ('today') {
@@ -246,13 +257,6 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                     </app-ware-aisles>
                                 }
                                 @case ('rooms') {
-                                    <div class="line">
-                                        <app-room-icon name="view" /><span data-testid="wares-about">{{ t('roomsOnly') }}</span>
-                                        <lib-info-tip [label]="text('packRooms.about', { name: t('shelf.rooms') })"><p>{{ t('roomsInfo') }}</p></lib-info-tip>
-                                        @if (!like() && roomHere(); as here) {
-                                            <button type="button" libGameBtn variant="secondary" class="btn end" data-testid="wares-track-room" [attr.aria-pressed]="tracked.hasDesign(here.id)" (click)="trackRoom(here)"><app-room-icon name="track" />{{ t('trackRoom') }}</button>
-                                        }
-                                    </div>
                                     @if (like()) {
                                         <button type="button" libGameBtn variant="secondary" class="btn" data-testid="wares-alike-back" (click)="like.set(null)">
                                             <app-hud-icon name="chevron-left" /> {{ t('alikeBack') }}
@@ -319,7 +323,10 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             app-room-switcher { top: calc(var(--row) + var(--ui-space-2)); }
             .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding: calc(var(--row) + var(--ui-space-2)) var(--ui-space-3) var(--ui-space-2); background: linear-gradient(rgb(20 31 66), rgb(10 16 36)); }
             @media (max-aspect-ratio: 1/1) { .panel { padding: 0 var(--ui-space-3) var(--ui-space-2); } }
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: 1 1 0; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: 1 1 0; gap: var(--ui-space-1); padding-block: calc(var(--row) + 1px) 0; } }
+            /* The showrooms' tabs, and under them what they are: side by side on a phone held sideways, for a whole row of tiles more. */
+            .both { flex: none; display: flex; flex-direction: column; gap: var(--ui-space-2); }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .both { flex-direction: row; align-items: center; } .both > * { flex: 1 1 0; min-width: 0; } .both .about { display: none; } }
             .name { flex: 0 1 auto; margin: 0; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(var(--ui-text-floor, 0px), calc(14px * var(--ui-font-scale, 1))); font-weight: normal; line-height: 1.3; color: var(--pmd-gold); }
             .shutter { flex: none; min-width: var(--ui-target-min); --hud-icon-size: var(--ui-icon-md); --lib-game-btn-padding: 3px; --lib-game-btn-min-height: var(--ui-target-min); }
             .search { display: flex; flex: 0 1 200px; min-width: 0; margin-inline-start: auto; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }

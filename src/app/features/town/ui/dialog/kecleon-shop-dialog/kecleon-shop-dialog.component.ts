@@ -846,8 +846,18 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
 
             /* The shelf and the picture share a panel: one more row of wares. */
             :host(.beside) .stage-preview {
-                --stage-height: 106px;
+                --stage-height: 100px;
                 --worn-height: 96px;
+            }
+
+            /* A phone held sideways: what the words and Buy leave of the pane. */
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+                :host(.beside) .stage-preview {
+                    --stage-height: 100%;
+                    --worn-height: 100%;
+                    height: 100%;
+                    min-height: 0;
+                }
             }
 
             :host(.beside) .money {
