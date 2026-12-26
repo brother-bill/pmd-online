@@ -1,9 +1,9 @@
 # 105. Shortcuts on long rescues
 
-_Provenance: **a proposal, not approved, nothing built.** Written by an
-automated job (fleet job 11947, 2026-12-26). The owner's rules are in §1.
-Everything else is this job's recommendation, and the questions left for the
-owner are in §12. The code was read at pmd-online `15ecfd1a7`. The odds come
+_Provenance: **approved by the owner on 2026-12-25, all five recommendations
+(§12); nothing built.** Written by an automated job (fleet job 11947). The
+owner's rules are in §1, and the owner's answers are in §12. The details
+around them are this job's, and the words in §10 are still proposals. The code was read at pmd-online `15ecfd1a7`. The odds come
 from a simulation of the rule in §4 (100,000 rescues for each row)._
 
 ## §1 The rules this design starts from
@@ -366,9 +366,11 @@ points and the item.
 **The luckiest case** to B98F skips all 48 and walks 50. At Guildmaster, about
 1 rescue in 80 can reach it.
 
-## §12 Questions for the owner
+## §12 What the owner decided
 
-| # | Question | Recommended | Instead |
+Yes to every recommendation (2026-12-25).
+
+| # | Question | Decided | Not taken |
 |---|---|---|---|
 | Q1 | Which rescues have shortcuts? | **Both kinds**, a player's SOS and the bulletin board's, in dungeons the team has already cleared | Only a player's SOS. Or also dungeons not cleared yet, which lets a team reach a new boss with half the floors unseen |
 | Q2 | From which rank? | **Diamond** (2,000 points), with better odds at each rank above | Gold (800), or Ultra (7,500) to keep it rare |
@@ -378,5 +380,6 @@ points and the item.
 
 ## Open items
 
-- none (a proposal: nothing is built, and the seven steps of §10 get their
-  tickets once the owner has answered §12)
+- none (approved by the owner on 2026-12-25, all five answers of §12, and
+  nothing is built: the seven steps of §10 have no tickets yet and get them
+  from a plan made after this document)
