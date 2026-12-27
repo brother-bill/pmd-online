@@ -35,7 +35,7 @@ import { createSiteContext, renderPage } from './layout.ts';
 import { budgetProblems, isIndexedPath, kib, searchEntry, searchIndexLogLine, writeSearchIndex, type SearchEntry, type WrittenSearchIndex } from './search-index.ts';
 import type { PageModule, SitePage } from './page.ts';
 import {
-    API_LINK_PREFIX,
+    API_POST_PREFIX,
     APP_ROOT,
     DEFAULT_SHARE_IMAGE,
     FOOTER_NOTICE,
@@ -280,7 +280,7 @@ export async function buildSite(options: BuildOptions): Promise<BuildResult> {
         pages,
         written,
         spaTargets,
-        apiLinkPrefix: API_LINK_PREFIX,
+        apiPostPrefix: API_POST_PREFIX,
         footerNotice: FOOTER_NOTICE,
         isStaticPath: isStaticSitePath,
         log,

@@ -23,7 +23,7 @@
  * - whether it works in the game, `isMoveImplemented`, and for a withheld
  *   move the reason the in-game wiki gives (`blockedReason`, the buckets of
  *   its `BLOCKED_MOVES` table);
- * - a Discuss link to the move's Discord post (`discussLink`, by the row's
+ * - a Discuss button to the move's Discord post (`discussButton`, by the row's
  *   id), under what the move does. Not a column of its own: a ninth column
  *   made the page itself scroll sideways on a 1024px screen, where the table
  *   has no scroll box (`site.css`).
@@ -54,7 +54,7 @@ import {
     type MoveFacts,
 } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
-import { discussLink } from '../../core/discuss-link.ts';
+import { discussButton, discussForm } from '../../core/discuss-button.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
@@ -146,7 +146,7 @@ function row(move: MoveFacts, site: SiteContext): Html {
 <td>${move.pp}</td>
 <td>${rangeLabel(move.range)}</td>
 <td>${move.description ?? NO_DESCRIPTION}<br>
-${discussLink('move', move.id, move.name)}</td>
+${discussButton('move', move.id, move.name)}</td>
 <td>${inGameText(move)}${unlearned && html`. ${unlearned}.`}</td>
 </tr>
 `;
@@ -185,13 +185,12 @@ function body(type: TypeName, site: SiteContext): Html {
             : `${count}. ${countWords(works, 'works', 'work')} in the game, and ${countWords(withheld, 'is withheld', 'are withheld')}: never learned, never used by a wild Pokémon and never given to a boss.`;
     return html`<p class="site-lede">${type}-type moves in PMD Online, as a dungeon uses them, by name.</p>
 <p>${split} How moves, PP and ranges work is in ${site.link(PARENT_PATH, 'Moves')}.</p>
-<table>
+${discussForm(html`<table>
 <caption>${type} moves in PMD Online</caption>
 <thead><tr><th scope="col">Move</th><th scope="col">Category</th><th scope="col">Power</th><th scope="col">Accuracy</th><th scope="col">PP</th><th scope="col">Range</th><th scope="col">What it does</th><th scope="col">In the game</th></tr></thead>
 <tbody>
 ${moves.map(move => row(move, site))}</tbody>
-</table>
-${rangeLegend(moves)}${typeNav(type, site)}`;
+</table>`)}${rangeLegend(moves)}${typeNav(type, site)}`;
 }
 
 export function pages(): SitePage[] {

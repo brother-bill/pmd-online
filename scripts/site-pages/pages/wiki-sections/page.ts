@@ -26,7 +26,7 @@
  *   generator's settings by dungeon level, drawn from the same rows
  *   (`features/wiki/lib/floor-generation.ts`) in English.
  * - the Abilities table (`ABILITY_TABLE`, that table alone) ends each row
- *   with a Discuss link to the ability's Discord post, by the id the
+ *   with a Discuss button to the ability's Discord post, by the id the
  *   open-moves page gives it (`abilityId`).
  * - a section with a list of its own (`SECTION_LISTS`: every move, on
  *   `/wiki/moves/`) has it first, under the summary, after a line of links to
@@ -72,7 +72,7 @@ import {
 import { dungeonPath, portraitRow, portraitUrl, speciesPath } from '../dungeons/wiki-data.ts';
 import { ICON_SIZE, iconUrl, rowIcon } from '../items/page.ts';
 import { abilityId } from '../open-moves/page.ts';
-import { DISCUSS_HEADING, discussLink } from '../../core/discuss-link.ts';
+import { DISCUSS_HEADING, discussButton, discussForm } from '../../core/discuss-button.ts';
 import { MOVE_LEARNERS } from '../moves/move-learners.ts';
 import { MOVE_FILTERS_SCRIPT, renderMoveList } from '../moves/move-list.ts';
 import { articleNode } from '../../core/head.ts';
@@ -237,15 +237,16 @@ export function renderArt(art: WikiArt, size: number = ICON_SIZE): Html | null {
 
 function renderTable(table: WikiTable): Html {
     const abilities = table === ABILITY_TABLE;
-    return html`<table>
+    const markup = html`<table>
 <caption>${table.caption}</caption>
 <thead><tr>${table.headings.map(heading => html`<th scope="col">${heading}</th>`)}${abilities && html`<th scope="col">${DISCUSS_HEADING}</th>`}</tr></thead>
 <tbody>
 ${table.rows.map((row, r) => html`<tr>${row.map((cell, i) => (i === 0
         ? html`<th scope="row">${(table.rowArt?.[r] ?? []).map(art => html`${renderArt(art)} `)}${cell}</th>`
-        : html`<td>${cell}</td>`))}${abilities && html`<td>${discussLink('ability', abilityId(row[0]), row[0])}</td>`}</tr>
+        : html`<td>${cell}</td>`))}${abilities && html`<td>${discussButton('ability', abilityId(row[0]), row[0])}</td>`}</tr>
 `)}</tbody>
-</table>
+</table>`;
+    return abilities ? discussForm(markup) : html`${markup}
 `;
 }
 
