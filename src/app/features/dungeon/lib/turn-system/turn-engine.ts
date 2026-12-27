@@ -1473,6 +1473,23 @@ export class TurnEngine implements TurnEngineContext {
     /** Party floors: is what lies on `at` ANOTHER player's goods? Solo has none. */
     floorItemIsOthers?: (at: GridPosition) => boolean;
 
+    /** What the run keeps for the leader (`ally-pickup.ts`). The scene sets it. */
+    keepsForLeader?: (at: GridPosition, itemKey: string) => boolean;
+
+    /**
+     * See `TurnEngineContext.allyLeavesFloorItem`: the tutorial's lesson
+     * items, anything that came out of a player's bag on a party's floor
+     * (ours too: the ledger remembers it past a re-laid floor, where the
+     * tile's own `putDown` mark does not), and what the run says.
+     */
+    allyLeavesFloorItem(at: GridPosition, itemKey: string): boolean {
+        return (
+            this.floorEntryPickupDisabled ||
+            this.floorItemIsGoods?.(at) === true ||
+            this.keepsForLeader?.(at, itemKey) === true
+        );
+    }
+
     /** Wild Pokémon holding an item that came out of a player's bag (`wildPickUp`). */
     private readonly carriesGoods = new WeakSet<DungeonEntity>();
 
@@ -3772,9 +3789,10 @@ export class TurnEngine implements TurnEngineContext {
                 this.swappedAllies.add(occupant.id);
                 // A phasing leader in a wall trading places with a phasing
                 // ally pushes it into the rock, and it takes what is buried
-                // there (EoS). Only that case is queued: a swapped ally
-                // springs no trap the leader just stood on, as before.
-                if (this.tileHandler.allyPicksUpAt(occupant, oldPos)) {
+                // there (EoS); an ally with Item Gatherer takes what lies
+                // on the open tile. Never queued onto a trap: a swapped
+                // ally springs none the leader just stood on, as before.
+                if (!this.hasTrapAt(oldPos) && this.tileHandler.allyPicksUpAt(occupant, oldPos, this)) {
                     this.queueTrapStep(occupant, oldPos);
                 }
             }
@@ -7916,14 +7934,14 @@ export class TurnEngine implements TurnEngineContext {
         opts?: { trapType: string },
     ): void {
         // Cheap gate: the overwhelming majority of steps are onto bare floor.
-        // The tile check also runs for a phasing ally stepping into a wall
-        // with an item buried in it, which it takes (`allyPicksUpAt`), and
+        // The tile check also runs for an ally that will take what lies on
+        // the tile or is buried in it (`allyPicksUpAt`), and
         // for a wild stepping onto a floor item it will pick up
         // (`wildPicksUpAt`).
         if (
             !opts &&
             !this.hasTrapAt(pos) &&
-            !this.tileHandler.allyPicksUpAt(entity, pos) &&
+            !this.tileHandler.allyPicksUpAt(entity, pos, this) &&
             !this.wildPicksUpAt(entity, pos)
         ) {
             return;
@@ -8737,10 +8755,11 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * No Pickup grab on floor entry (`applyFloorEntryPickup`). Off by
-     * default; the tutorial turns it on, because its floor loot is the
-     * leader's lesson and a Meowth partner took the Apple before the
-     * leader's first step (owner playtest 2026-10-17).
+     * No Pickup grab on floor entry (`applyFloorEntryPickup`), and no ally
+     * pickup by Item Gatherer (`allyLeavesFloorItem`). Off by default; the
+     * tutorial turns it on, because its floor loot is the leader's lesson
+     * and a Meowth partner took the Apple before the leader's first step
+     * (owner playtest 2026-10-17).
      */
     private floorEntryPickupDisabled = false;
 

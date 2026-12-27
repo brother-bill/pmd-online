@@ -5570,7 +5570,7 @@
                 "list_label": "IQ skills, each a switch",
                 "on": "On",
                 "off": "Off",
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
+                "none": "No other IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             },
             "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
             "no-account": {
@@ -10561,7 +10561,7 @@
                 "lumGuard": "Cannot be put to sleep, poisoned, burned, paralyzed, frozen or confused."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "none": "No other IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
                 "off": "(off)"
             }
         },
@@ -21083,7 +21083,9 @@
                 "poke-picked-up": "Picked up {{amount}} Poké!",
                 "item-picked-up": "You picked up {{item}}!",
                 "ally-picked-up": "{{name}} pulled {{item}} out of the wall!",
-                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!"
+                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!",
+                "ally-floor-picked-up": "{{name}} picked up {{item}}!",
+                "ally-floor-poke-picked-up": "{{name}} picked up {{amount}} Poké!"
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",

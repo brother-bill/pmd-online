@@ -21,9 +21,9 @@ import type { DungeonEntity } from './entity-types';
  *   (`WILD_PICKUP_CATEGORIES`): a Key, a box, an Egg, furniture, materials
  *   and tools are the floor's or the team's business, and a Key carried off
  *   would shut its chamber for good if its carrier never fell.
- * - **Allies do not pick up** (owner, same day; phearow: "your bag getting
- *   filled with litter"). The team's only pickup stays the leader's walk-over
- *   (and a phasing ally's buried item, `allyTakesBuriedItem`).
+ * - **Allies have their own rule**: what an ally steps on goes in the team
+ *   bag, by an IQ skill the player can switch off per Pokémon (Item
+ *   Gatherer, owner 2026-12-26; `TileInteractionHandler.allyTakesFloorItem`).
  * - **What happens to it**: it is held. A held item's passive effect works
  *   for its holder as it does for anyone (`heldBonuses`), and the item comes
  *   back down where the holder faints (`TurnEngine.dropCarriedItem`). A wild

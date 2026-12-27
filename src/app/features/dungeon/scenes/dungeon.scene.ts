@@ -69,6 +69,7 @@ import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wal
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
+import { isKeptForLeader } from '../lib/ally-pickup';
 import { runFloorLootKey } from '../lib/run-loot-key';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
@@ -3585,6 +3586,8 @@ export class DungeonScene extends BaseScene {
      */
     private onItemDropped(data: EventMap[typeof AppEvents.ITEM_DROPPED]): void {
         this.redrawFloorItems();
+        // The partners leave it where the leader put it (Item Gatherer).
+        if (data.fromBag) this.dungeonState.markPutDown(data.x, data.y);
         if (!this.session.isActive() || data.replicated || data.shopReturn) return;
         // What a trade refuses cannot change hands on the floor either (doc
         // 100 §4.8): it stays on ours, and no other game hears of it.
@@ -3632,6 +3635,21 @@ export class DungeonScene extends BaseScene {
         return room === 0
             ? logLine('dungeon.log.mp.goods-limit', { item, max: BALANCE.partyGoods.itemsPerDay })
             : logLine('dungeon.log.mp.goods-limit-room', { item, count: goods.count, room });
+    }
+
+    /** Is what lies on `at` the leader's to pick up, not an ally's with Item Gatherer (`ally-pickup.ts`)? */
+    private keepsForLeader(at: GridPosition, itemKey: string): boolean {
+        return isKeptForLeader(at, itemKey, {
+            seeded: this.run.isSeeded?.() === true,
+            jobs: this.activeMissions.map(entry => ({ mission: entry.mission, done: DungeonScene.jobDone(this, entry) })),
+            party: this.session.isActive() && this.playerAdapter
+                ? {
+                    leaderAt: this.playerAdapter.position,
+                    leaderDown: this.floorSync.isSelfDowned(),
+                    reach: this.floorSync.isHosting() ? Infinity : this.session.throwReach(),
+                }
+                : null,
+        });
     }
 
     /**
@@ -5170,6 +5188,7 @@ export class DungeonScene extends BaseScene {
         // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
         // modifier, handed to the engine as one value. Null everywhere else.
         this.turnEngine.setSeededModifier(this.seededModifier());
+        this.turnEngine.keepsForLeader = (at, itemKey) => this.keepsForLeader(at, itemKey);
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
@@ -16244,7 +16263,7 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** The leader picked an item up: its party claim, and any find-item job it satisfies. */
+    /** The leader, or an ally for the team, picked an item up: its party claim, and any find-item job it satisfies. */
     private onItemPickedUp(data: EventMap[typeof AppEvents.ITEM_PICKED_UP]): void {
         const tagged = data.missionId
             ? this.activeMissions.find(entry => entry.mission.id === data.missionId)

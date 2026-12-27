@@ -1,6 +1,7 @@
 /**
  * What each IQ skill does, in this project's own words (audit action 13,
- * epic 74), keyed by skill name (`IQ_SKILL_ROWS` in pmd-iq-data.generated.ts).
+ * epic 74), keyed by skill name (`IQ_SKILL_ROWS` in pmd-iq-data.generated.ts,
+ * and `OWN_IQ_SKILL_ROWS` in pmd-iq.ts).
  *
  * Hand-written, not generated: the IQ data generator emits names, thresholds
  * and groups only, which are facts. Each line describes THIS game's rule, the
@@ -8,6 +9,7 @@
  * to a skill's numbers there is a change to its line here.
  */
 export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
+    'Item Gatherer': 'As an ally, it picks up the items and money it steps on for the team.',
     Escapist:
         'At a quarter of its HP or less, it backs away from every foe it can see. If it is cornered it still fights.',
     'Course Checker': 'As an ally, it only uses a move that can reach its target.',

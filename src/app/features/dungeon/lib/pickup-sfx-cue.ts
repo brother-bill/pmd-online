@@ -8,7 +8,7 @@ import type { PickupSfx } from '../../../shared/config/pickup-sfx.config';
  * The scene calls `pickedUp` from the three places a pickup becomes known,
  * each of which fires once per pickup rather than per frame:
  *
- * - `ITEM_PICKED_UP`: the leader's own (a floor item, a Poké pile, a shop
+ * - `ITEM_PICKED_UP`: the leader's own, or an ally's into the team bag (a floor item, a Poké pile, a shop
  *   ware, a full-bag swap, a caught throw);
  * - `FLOOR_ITEMS_CONSUMED` with `cause: 'pickup'`: an ally's Pickup ability
  *   on floor entry, one sound for the whole batch, or a wild the leader can

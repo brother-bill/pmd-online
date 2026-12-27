@@ -3684,7 +3684,7 @@
                 "list_label": "Habilidades de CI, cada una un interruptor",
                 "on": "Activada",
                 "off": "Desactivada",
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
+                "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             },
             "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
             "no-account": {
@@ -8665,7 +8665,7 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
+                "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
                 "off": "(desactivada)"
             }
         },
@@ -20479,7 +20479,9 @@
                 "poke-picked-up": "¡Recogiste {{amount}} Poké!",
                 "item-picked-up": "¡Recogiste {{item}}!",
                 "ally-picked-up": "¡{{name}} sacó {{item}} de la pared!",
-                "ally-poke-picked-up": "¡{{name}} sacó {{amount}} Poké de la pared!"
+                "ally-poke-picked-up": "¡{{name}} sacó {{amount}} Poké de la pared!",
+                "ally-floor-picked-up": "¡{{name}} recogió {{item}}!",
+                "ally-floor-poke-picked-up": "¡{{name}} recogió {{amount}} Poké!"
             },
             "trap": {
                 "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",

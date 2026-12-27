@@ -259,8 +259,8 @@
             "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 41,
-            "reason": "internal 40: IQ skill id passed to the skill lookup"
+            "count": 42,
+            "reason": "internal 41: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
             "count": 150,
@@ -863,7 +863,11 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-effects.ts": {
-            "count": 105,
+            "count": 107,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-iq.ts": {
+            "count": 1,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-mega.ts": {

@@ -171,10 +171,11 @@ describe('the status sheet', () => {
         }
     });
 
-    it('says where IQ skills come from when there are none yet', () => {
+    it('says where more IQ skills come from at IQ 0', () => {
         const report = describeStatus(rosterStatusSubject({ species: 'Charmander', dexNo: 4, level: 10, iq: 0 }));
-        const { fixture, el } = render({ ...report, iqSkills: [] });
+        const { fixture, el } = render(report);
         try {
+            expect(words(el.querySelector('[data-testid="status-iq-skills"] .rows'))).toContain('Item Gatherer');
             expect(words(el.querySelector('[data-testid="status-iq-skills"] .quiet'))).toContain('Spinda’s Café juice bar');
         } finally {
             fixture.destroy();

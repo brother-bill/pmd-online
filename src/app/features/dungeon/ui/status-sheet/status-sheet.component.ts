@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { knowsOnlyFirstIqSkills } from '../../../../shared/lib/pokemon-data';
 import type { ModifierSource, StatusReport } from '../../lib/status/describe-status';
 
 /** Modifier groups, in the order the sheet stacks them. */
@@ -184,9 +185,7 @@ export type StatusSheetPart = 'full' | 'stats';
                 <p class="block-title" role="heading" [attr.aria-level]="headingLevel()">
                     {{ t('story.status.section.iq-skills') }}
                 </p>
-                @if (skills.length === 0) {
-                <p class="quiet">{{ t('story.status.iq-skills.none') }}</p>
-                } @else {
+                @if (skills.length > 0) {
                 <ul class="rows">
                     @for (skill of skills; track skill.name) {
                     <!-- &ngsp;: a real space between name and sentence, or
@@ -204,6 +203,9 @@ export type StatusSheetPart = 'full' | 'stats';
                     </li>
                     }
                 </ul>
+                }
+                @if (teachesIq()) {
+                <p class="quiet">{{ t('story.status.iq-skills.none') }}</p>
                 }
             </section>
             }
@@ -436,6 +438,9 @@ export class StatusSheetComponent {
 
     /** `describeStatus()`'s answer: the only source of a number here. */
     readonly report = input.required<StatusReport>();
+
+    /** Nothing learned from IQ yet: the section says how, under what the Pokémon knows anyway. */
+    protected readonly teachesIq = computed(() => knowsOnlyFirstIqSkills(this.report().iqSkills ?? []));
     readonly part = input<StatusSheetPart>('full');
     /** The `aria-level` of the section headings; groups take one below. */
     readonly headingLevel = input(3);
