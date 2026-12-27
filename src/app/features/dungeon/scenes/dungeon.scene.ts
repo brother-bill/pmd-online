@@ -621,6 +621,7 @@ import { newRecruitId, type RecruitJoin } from '../../../shared/lib/registry/wai
 import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
 import { RegisterListService } from '../services/register-list/register-list.service';
 import { within } from '../../../shared/lib/util/within';
+import { pageVisibleForMs } from '../../../shared/lib/util/page-visible';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
 import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
@@ -9575,16 +9576,23 @@ export class DungeonScene extends BaseScene {
      * is waiting on, on the console and in the crash reports, once a session
      * per await (`captureDegradation` dedupes on the message, which the
      * player's own bug report carries too). Not while the game waits on the
-     * player or plays a scene, nor in a background tab, whose frames stop.
+     * player or plays a scene, nor until the page has been on screen for the
+     * whole of `roundHoldReportMs`: a background tab draws no frames, so a
+     * round it stopped is still open when the player comes back, and ends
+     * then. One that is really stuck is reported at the next pass.
      */
     private reportHeldRound(engine: TurnEngine): void {
         if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
-            this.dialogService.hasOpenDialogs() || document.visibilityState === 'hidden') return;
+            this.dialogService.hasOpenDialogs() || pageVisibleForMs() < BALANCE.roundHoldReportMs) return;
         const loop = engine.loopDiagnostics();
         // Labels without the ids after their colon, so one await is one message.
         const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
         console.warn(`[turn] a round is held at ${held}`, loop);
-        this.crashReports.captureDegradation('dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop });
+        // As text: the crash report cuts a nested list down to "[Object]".
+        const awaiting = loop.awaiting.map(({ label, ms }) => `${label} ${ms}ms`).join(' > ');
+        this.crashReports.captureDegradation(
+            'dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop, awaiting, clock: this.clockDiagnostics() },
+        );
     }
 
     /**
@@ -9597,7 +9605,6 @@ export class DungeonScene extends BaseScene {
      * prompt stops coming back. Copies only.
      */
     turnDiagnostics() {
-        const loop = this.game.loop;
         return {
             engine: this.turnEngine?.loopDiagnostics() ?? null,
             input: {
@@ -9610,12 +9617,18 @@ export class DungeonScene extends BaseScene {
                 floor: this.builtFloorNumber, childFound: this.tutorialChildFound,
                 firedTips: this.tutorialCoach?.firedTips() ?? [], observedTurn: this.tutorialObservedTurn,
             } : null,
-            clock: {
-                sceneTimeMs: Math.round(this.time.now), timeScale: this.time.timeScale,
-                actualFps: Math.round(loop.actualFps), deltaMs: Math.round(loop.delta), inFocus: loop.inFocus,
-                scenePaused: this.sys.isPaused(), tweensPaused: this.tweens.paused,
-            },
+            clock: this.clockDiagnostics(),
             log: this.dungeonTurnStore.messages().slice(-8).map(line => ({ turn: line.turn, key: line.key })),
+        };
+    }
+
+    /** The game's own clock: whether frames are drawn, and whether the scene's time moves with them. */
+    private clockDiagnostics() {
+        const loop = this.game.loop;
+        return {
+            sceneTimeMs: Math.round(this.time.now), timeScale: this.time.timeScale,
+            actualFps: Math.round(loop.actualFps), deltaMs: Math.round(loop.delta), inFocus: loop.inFocus,
+            scenePaused: this.sys.isPaused(), tweensPaused: this.tweens.paused,
         };
     }
 

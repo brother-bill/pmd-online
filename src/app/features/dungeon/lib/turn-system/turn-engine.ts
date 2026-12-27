@@ -484,7 +484,9 @@ export type AnimationAwaitLabel =
     | 'enemy-attack'
     | 'trap-walk'
     | 'trap-spring'
-    | 'trawl-gather';
+    | 'trawl-gather'
+    | 'damage-flash'
+    | 'faint';
 
 /**
  * What the turn loop lost to animations that never finished.
@@ -6392,7 +6394,14 @@ export class TurnEngine implements TurnEngineContext {
                 action.moveName ?? REGULAR_ATTACK_MOVE,
                 action.direction ?? attacker.direction,
             );
-            await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+            // Bounded, as a puppet's is: a dropped callback costs the flash, not
+            // the round. The travel and stagger are waits, not a stall.
+            const leadMs = results.reduce(
+                (most, result) => Math.max(most, resultImpactDelayMs(result) + aoeHitStaggerMs(result.hitIndex ?? 0)), 0,
+            );
+            await this.tracked('damage-flash', this.awaitAnimation(
+                this.playDamageFlashes(results, landed), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
+            ));
             // After its lines and flashes, before anyone it felled leaves the
             // board: a story crew's tell follows the hit it is about.
             if (isEnemy(attacker)) this.onEnemyStruck?.(attacker, results);
@@ -12621,7 +12630,10 @@ export class TurnEngine implements TurnEngineContext {
         rollFaintSong(defeated, this.faintSongChance, this);
 
         if (defeated.playFaint) {
-            await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
+            // Bounded: the fade runs on the scene's clock, and one that never
+            // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
+            // body is off the board below either way.
+            await this.tracked(`faint:${defeated.id}`, this.awaitAnimation(defeated.playFaint(), 'faint'));
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);
