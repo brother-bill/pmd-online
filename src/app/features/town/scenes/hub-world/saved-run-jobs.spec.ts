@@ -14,6 +14,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { FakeDatabaseService } from '../../../../core/services/sync/restore-db.testing';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { holdsJobPlace } from '../../../../shared/lib/mission-ledger/rescue-mission-ids';
@@ -27,6 +29,7 @@ import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
+import { BagExtrasService } from '../../services/bag-extras.service';
 import { EggService } from '../../services/egg.service';
 import { MissionPayoutService } from '../../services/mission-turn-in/mission-payout.service';
 
@@ -165,6 +168,10 @@ async function resume({ save, run }: Device, party = false) {
                 ({ offers: [{ peerId: 'me', missions: mine }], membersCleared: true, floorOffers: [] }),
             broadcastRunStart: (dungeonId: string, runSeed: number, extras: object) => sent.push({ dungeonId, runSeed, ...extras }),
         },
+        bagExtras: TestBed.inject(BagExtrasService),
+        rejoin: { partyInRun: async () => null },
+        scene: { isActive: () => true },
+        crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         storyDirector: { bossBeatAt: async () => null },
         storyClock: { gameDay: () => '2027-01-05' },
         gatheringLine: { during: (work: Promise<unknown>) => work },
@@ -276,5 +283,38 @@ describe('a job in the saved run\'s own dungeon', () => {
         expect(await at.save.getMissions()).toEqual([]);
 
         expect(await at.save.acceptMission(DAILY)).toBe('accepted');
+    });
+});
+
+describe('jobs beside a saved run, with a limit for each stack in the bag (doc 104)', () => {
+    const SEED = 'reviver_seed';
+    const inBag = async ({ save }: Device, itemId: string) => (await save.getBag()).reduce((sum, row) => sum + (row.itemId === itemId ? row.qty : 0), 0);
+    const inStorage = async ({ save }: Device, itemId: string) => (await save.getStorage()).reduce((sum, row) => sum + (row.itemId === itemId ? row.qty + row.lockedQty : 0), 0);
+
+    it.each(ROWS)('%s: a resumed Pit run leaves the town bag in town, any other takes one stack in with its own', async (_name, row) => {
+        const at = await open(new FakeDatabaseService(), [row]);
+        expect(BALANCE.bagLimits.enabled).toBe(true);
+        await at.save.addToBag(SEED, 25);
+        expect(await at.save.acceptMission(DAILY)).toBe('accepted');
+
+        const { resume: armed } = await resume(at);
+
+        // The run has what it was left with, to the copy
+        expect(armed.inventory).toEqual(row.inventory);
+        // Its own two seeds count toward the expedition's stack of ten
+        const stays = row.dungeonId === PIT_ID ? 25 : bagLimitFor(SEED)! - 2;
+        expect([await inBag(at, SEED), await inStorage(at, SEED)]).toEqual([stays, 25 - stays]);
+    });
+
+    it('a keepsake handed over to a full bag is in storage, once, and nothing in the bag gives way', async () => {
+        const at = await open(new FakeDatabaseService(), [RELEASED_PIT_ROW]);
+        const cap = await at.save.getBagCap();
+        expect(await at.save.addToBag(SEED, cap * bagLimitFor(SEED)!)).toBe(true);
+        const quest = getStoryQuest('return-ribbon')!;
+
+        expect(await TestBed.inject(StoryQuestService).accept(quest)).toBe('accepted');
+
+        expect([await inBag(at, SEED), await inStorage(at, SEED)]).toEqual([cap * bagLimitFor(SEED)!, 0]);
+        expect([await inBag(at, quest.handsOver!), await inStorage(at, quest.handsOver!)]).toEqual([0, 1]);
     });
 });
