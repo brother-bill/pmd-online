@@ -80,16 +80,50 @@ describe('storage limits in the save (doc 57)', () => {
         expect(await save.getBag()).toEqual([{ itemId: 'power_band', qty: 1, stickyQty: 0 }]);
     });
 
-    it("charges 18 Apples as ONE, as the bag does, and each Iron as one (owner 2026-12-06)", async () => {
+    it("charges 18 Apples as ONE, as the bag does, and each Power Band as one (owner 2026-12-06)", async () => {
         const { save } = harness({
             bag: [
                 { itemId: 'apple_red', qty: 18 },
-                { itemId: 'iron', qty: 3 },
+                { itemId: 'power_band', qty: 3 },
             ],
         });
         expect(await save.depositToStorage('apple_red', 18)).toBe(true);
-        expect(await save.depositToStorage('iron', 3)).toBe(true);
+        expect(await save.depositToStorage('power_band', 3)).toBe(true);
         expect((await save.getStorageUsage()).kangaskhan).toEqual({ used: 1 + 3, cap: KANGASKHAN, locked: 0 });
+    });
+
+    describe('vitamins stack in storage, and only there (owner 2026-12-27)', () => {
+        it('20 Irons go into one space, and come out one to a bag slot', async () => {
+            const { save } = harness({ bag: [{ itemId: 'iron', qty: 20 }] });
+            expect(await save.depositToStorage('iron', 20)).toBe(true);
+            expect((await save.getStorageUsage()).kangaskhan.used).toBe(1);
+
+            const slots = await save.getBagCap();
+            expect(await save.addToBag('power_band', slots - 19, { enforceCap: true })).toBe(true);
+            // 19 free slots: 20 do not fit, 19 do
+            expect(await save.withdrawFromStorage('iron', 20)).toBe(false);
+            expect(await totals(save)).toEqual({ iron: 20 });
+            expect(await save.withdrawFromStorage('iron', 19)).toBe(true);
+            expect(await totals(save)).toEqual({ iron: 1 });
+            expect((await save.getStorageUsage()).kangaskhan.used).toBe(1);
+        });
+
+        it('lets waiting copies in by themselves, none lost and none doubled', async () => {
+            const { save } = harness({
+                storage: [
+                    { itemId: 'calcium', qty: KANGASKHAN - 1, lockedQty: 40 },
+                    { itemId: 'zinc', qty: 1, lockedQty: 120 },
+                ],
+            });
+            await save.normalizeStorageOverflow();
+            expect(await totals(save)).toEqual({ calcium: KANGASKHAN + 39, zinc: 121 });
+            expect((await save.getStorageUsage()).kangaskhan).toEqual({
+                used: Math.ceil((KANGASKHAN + 39) / STACK) + 2, cap: KANGASKHAN, locked: 0,
+            });
+            const settled = await save.getStorage();
+            await save.normalizeStorageOverflow();
+            expect(await save.getStorage()).toEqual(settled);
+        });
     });
 
     it("moves furniture and materials off Kangaskhan's limit, each counted in stacks on its own", async () => {

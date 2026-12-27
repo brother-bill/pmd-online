@@ -7121,6 +7121,7 @@
             "back": "Atrás",
             "slots": "{{count}} huecos",
             "stacks": "Se apila hasta {{max}}",
+            "stacks-in-storage": "Solo se apila en el almacén, hasta {{max}}",
             "no-stack": "No se apila",
             "locked": "Bloqueado",
             "on-loan": "{{count}} prestado(s) en casa de {{team}}",

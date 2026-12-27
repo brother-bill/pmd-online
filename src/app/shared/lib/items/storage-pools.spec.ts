@@ -3,7 +3,7 @@ import EN from '../../../../../public/i18n/en.json';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
-import { isStackable, slotsForQty } from './item-stacking';
+import { isStackable, setOutExtras, slotsForQty, stackCapFor } from './item-stacking';
 import {
     balanceStorage,
     copiesFreeing,
@@ -21,6 +21,7 @@ import {
     storagePoolFor,
     storageRoomFor,
     storageUsage,
+    stacksOnlyInStorage,
 } from './storage-pools';
 
 /**
@@ -36,6 +37,7 @@ describe('storage pools (doc 57)', () => {
     };
     const FURNITURE = firstOf('furniture');
     const BOX = firstOf('box');
+    const VITAMINS = ['protein', 'iron', 'calcium', 'zinc'];
 
     describe('storagePoolFor', () => {
         it('files furniture and tools under home', () => {
@@ -100,16 +102,30 @@ describe('storage pools (doc 57)', () => {
             expect(storageCost('reviver_seed', 100)).toBe(2);
         });
 
-        it('counts each copy of an item that does not stack: held items, TMs, vitamins, boxes', () => {
+        it('counts each copy of an item that does not stack: held items, TMs, boxes', () => {
             expect(storageCost('power_band', 3)).toBe(3);
             expect(storageCost('tm_dig', 2)).toBe(2);
-            expect(storageCost('iron', 3)).toBe(3);
-            expect(storageCost('calcium', 2)).toBe(2);
             expect(storageCost(BOX, 4)).toBe(4);
         });
 
-        it('costs every item exactly its bag slots, in every pool', () => {
+        it('counts the four vitamins by the stack, and only them of what does not stack elsewhere (owner 2026-12-27)', () => {
+            const only = Object.keys(ITEM_REGISTRY).filter(stacksOnlyInStorage);
+            expect(only.sort()).toEqual([...VITAMINS].sort());
+            for (const id of only) {
+                expect(storageCost(id, 1), id).toBe(1);
+                expect(storageCost(id, CAP), id).toBe(1);
+                expect(storageCost(id, CAP + 1), id).toBe(2);
+                // The bag, and trades and setting out with it, still count each copy
+                expect(isStackable(id), id).toBe(false);
+                expect(stackCapFor(id), id).toBe(1);
+                expect(slotsForQty(id, 20), id).toBe(20);
+                expect(setOutExtras([{ itemId: id, qty: 20 }]), id).toEqual([]);
+            }
+        });
+
+        it('costs every other item exactly its bag slots, in every pool', () => {
             for (const def of Object.values(ITEM_REGISTRY)) {
+                if (stacksOnlyInStorage(def.id)) continue;
                 for (const qty of [1, 2, CAP, CAP + 1]) {
                     expect(storageCost(def.id, qty), `${def.id} ×${qty}`).toBe(slotsForQty(def.id, qty));
                 }
@@ -294,6 +310,20 @@ describe('storage pools (doc 57)', () => {
         });
     });
 
+    it('a vitamin fills its stack for free at the limit, and a whole-bag deposit takes it as one space', () => {
+        const caps = { kangaskhan: 2, home: 0, materials: 0 };
+        const full = [{ itemId: 'iron', qty: 20 }, { itemId: 'power_band', qty: 1 }];
+        expect(storageUsage(full, caps).kangaskhan.used).toBe(2);
+        expect(storageRoomFor(full, 'iron', caps)).toBe(CAP - 20);
+        expect(storageRoomFor(full, 'zinc', caps)).toBe(0);
+        const bag = [{ itemId: 'zinc', qty: 12 }, { itemId: 'iron', qty: 30 }, { itemId: 'power_band', qty: 1 }];
+        expect(planPoolDeposit(bag, [], caps)).toEqual({
+            moves: [{ itemId: 'zinc', qty: 12 }, { itemId: 'iron', qty: 30 }],
+            leftover: { kangaskhan: 1, home: 0, materials: 0 },
+            sticky: 0,
+        });
+    });
+
     describe('copiesFreeing', () => {
         it('frees a unit per copy for an item that does not stack', () => {
             expect(copiesFreeing('power_band', 10, 3)).toBe(3);
@@ -305,6 +335,11 @@ describe('storage pools (doc 57)', () => {
             expect(copiesFreeing('wood', CAP + 51, 2)).toBe(CAP + 51);
             expect(copiesFreeing('wood', CAP, 1)).toBe(CAP);
             expect(copiesFreeing(FURNITURE, 4, 1)).toBe(1);
+        });
+
+        it('frees a whole stack of a vitamin, not one copy', () => {
+            expect(copiesFreeing('iron', 20, 1)).toBe(20);
+            expect(copiesFreeing('iron', CAP + 51, 1)).toBe(51);
         });
 
         it('frees nothing for nothing', () => {
@@ -345,6 +380,33 @@ describe('storage pools (doc 57)', () => {
                 { itemId: 'wood', qty: 2 * CAP, lockedQty: CAP * 3 + 50 - 2 * CAP },
             ]);
             expect(owned(out)).toEqual(owned(rows));
+        });
+
+        it('lets waiting vitamins in once the pile is one space, every copy kept', () => {
+            // As a save from before the rule: 10 spaces of single Irons, 30 waiting
+            const rows = [
+                { itemId: 'iron', qty: 10, lockedQty: 30 },
+                { itemId: 'zinc', qty: 0, lockedQty: CAP + 5 },
+            ];
+            const out = balanceStorage(rows, caps);
+            expect(out).toEqual([
+                { itemId: 'iron', qty: 40, lockedQty: 0 },
+                { itemId: 'zinc', qty: CAP + 5, lockedQty: 0 },
+            ]);
+            expect(poolUsage(out, 'kangaskhan')).toBe(3);
+            expect(owned(out)).toEqual(owned(rows));
+            expect(balanceStorage(out, caps)).toEqual(out);
+        });
+
+        it('tops up a stored vitamin at the limit, and keeps the rest waiting', () => {
+            const rows = [
+                { itemId: 'iron', qty: 90, lockedQty: 20 },
+                { itemId: 'power_band', qty: 9 },
+            ];
+            expect(balanceStorage(rows, caps)).toEqual([
+                { itemId: 'iron', qty: CAP, lockedQty: 11 },
+                { itemId: 'power_band', qty: 9, lockedQty: 0 },
+            ]);
         });
 
         it('settles: a second run changes nothing', () => {
