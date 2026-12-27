@@ -1028,6 +1028,54 @@ describe('StorageDialogComponent', () => {
             tick();
         }
 
+        /**
+         * The counter in a real dialog, with the pane of its first pile open
+         * and focus on the pane's first move: one step back is the pile, and
+         * only the next one is out of the window.
+         */
+        for (const [key, back] of [
+            ['the pad’s B', () => press('pmdDialogCancel')],
+            ['Escape', () => {
+                document.activeElement!.dispatchEvent(
+                    // The CDK's overlays read keyCode.
+                    new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+                );
+                tick();
+            }],
+        ] as const) {
+            it(`steps back from the pane to the open item on ${key}, and closes only from the list`, async () => {
+                const dialogs = wirePad();
+                const ref = dialogs.open(StorageDialogComponent);
+                onTestFinished(() => dialogs.closeAll());
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                const el = ref.overlayRef.overlayElement;
+                // `tick` and `settle` look after a fixture; this dialog is the app's.
+                fixture = { detectChanges: () => TestBed.inject(ApplicationRef).tick() } as typeof fixture;
+                await settle();
+                // The vault's third pile, so "the first tile" cannot pass for it.
+                el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')!.click();
+                await settle();
+                widget(el, 2).focus();
+                tick();
+                press('pmdDialogConfirm');
+                await vi.waitFor(() => expect(document.activeElement).toBe(actions(el)[0]));
+                // Any control of the pane, not only the one it opens on.
+                press('pmdDialogRight');
+                expect(el.querySelector('.panel')!.contains(document.activeElement)).toBe(true);
+
+                back();
+                await settle();
+                expect(closed).not.toHaveBeenCalled();
+                expect(document.activeElement).toBe(widget(el, 2));
+                expect(paneTitle(el)).toBe('reviver-seed');
+
+                back();
+                await settle();
+                expect(closed).toHaveBeenCalledTimes(1);
+            });
+        }
+
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
         }

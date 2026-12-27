@@ -1,6 +1,7 @@
 import { entityRef } from '../../../shared/lib/log-line/log-line';
 import { shinyRosterId, type ShinyMet } from '../../../shared/lib/boss-taken/boss-taken';
 import type { PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
+import type { ReceiptAsk, RecruitJoin } from '../../../shared/lib/registry/waiting-receipts';
 import { bossOfferOpen } from '../lib/progression';
 import { pitMiniBossShiny } from '../lib/pit-mini-boss';
 import { offerBossRecruit, type BossOfferHost } from './boss-recruit-offer';
@@ -12,6 +13,15 @@ export interface PitMiniBossAskHost extends BossOfferHost {
     sameVisit(): boolean;
     /** Answered: off the run, and off the row a reload resumes from. */
     close(): void;
+    /** What the Guild Register would be asked for it (`pitMiniReceiptAsk`), or undefined where it files none. */
+    receipt(boss: Pick<RecruitJoin, 'species' | 'shiny'>): ReceiptAsk | undefined;
+    /**
+     * With receipts on: the yes kept whole, its mark beside it, then written
+     * under `id`, and its receipt asked for. False where the switch is off.
+     */
+    joinOnce(id: string, recruit: RecruitJoin): Promise<boolean>;
+    /** With no account, what that means for a Pokémon that joined, once per save (`RegisterListService.sayNoAccount`). */
+    sayNoAccount(): Promise<void>;
     /** It joined: on the save, then the question closed (`settleJoinedShiny`). */
     settle(): Promise<void>;
 }
@@ -34,15 +44,21 @@ export async function askPitMiniBoss(host: PitMiniBossAskHost, met: ShinyMet, { 
         host.close();
         return;
     }
+    const id = shinyRosterId(met, species);
+    const shiny = pitMiniBossShiny(met, met.floor);
     const answer = await offerBossRecruit(host, {
         species,
         level,
-        shiny: pitMiniBossShiny(met, met.floor),
-        joinsAs: { id: shinyRosterId(met, species), toStorage: true },
-        once: async handOver => void (await handOver()),
+        shiny,
+        receipt: host.receipt({ species, shiny }),
+        joinsAs: { id, toStorage: true },
+        once: async (handOver, recruit) => {
+            if (!(await host.joinOnce(id, recruit))) await handOver();
+        },
     });
     if (answer === 'declined' && host.sameVisit()) host.close();
     if (answer !== 'joined') return;
     await host.settle();
     host.dungeonTurnStore.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', species) });
+    await host.sayNoAccount();
 }

@@ -609,6 +609,12 @@ export const BALANCE = {
     partyRejoinWindowCapMs: 90_000,
     partyWhereaboutsWaitMs: 6_000,
     partyWhereaboutsRetryMs: 1_500,
+    /**
+     * How long a member who resumes a parked run waits for the party to say
+     * whether it is in that run already (`PartyRejoinService.partyInRun`).
+     * Every member answers at once, so only a dead link runs it out.
+     */
+    partyResumeAskMs: 4_000,
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**

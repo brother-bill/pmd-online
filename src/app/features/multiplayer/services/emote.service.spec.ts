@@ -107,6 +107,22 @@ describe('EmoteService — faces are bought per Pokémon (owner, 2026-12-21)', (
     const PIKACHU = { species: 'Pikachu' };
     const EEVEE = { species: 'Eevee' };
 
+    it('waits for the dex before it settles an old save, and forgets no face meanwhile', async () => {
+        const state: FakeSave = { settings: { emotesOwned: 'portrait.happy' }, roster: [PIKACHU], leader: PIKACHU };
+        const emotes = setup(undefined, undefined, state);
+        let arrive = (): void => undefined;
+        emotes.loadDex = () => new Promise<void>(resolve => { arrive = resolve; });
+        const refreshed = emotes.refresh();
+        await settle();
+        await settle();
+        expect(state.settings).toEqual({ emotesOwned: 'portrait.happy' });
+        expect(emotes.isOwned('portrait.happy')).toBe(true);
+        arrive();
+        await refreshed;
+        expect(state.settings['emoteFacesSettled']).toBe(true);
+        expect(emotes.isOwned('portrait.happy', PIKACHU)).toBe(true);
+    });
+
     it('keeps every face an old save bought, for everyone on its roster, and asks a newcomer to buy its own', async () => {
         const state: FakeSave = {
             settings: { emotesOwned: 'anim.nod,portrait.happy', emoteSlots: 'portrait.happy,anim.nod' },

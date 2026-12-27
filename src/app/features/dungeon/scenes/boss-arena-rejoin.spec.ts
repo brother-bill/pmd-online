@@ -273,6 +273,8 @@ describe.each([PIT_BOSS_INTERVAL, PIT_BOSS_INTERVAL * 2])('a Pit run parked on t
         const hubOf = (run: DungeonRunService, session: object) => Object.assign(Object.create(HubWorldScene.prototype) as object, {
             run, session, db, save: saveService,
             pitPartyReady: async () => true,
+            gatheringLine: { during: (work: Promise<unknown>) => work },
+            rejoin: { partyInRun: async () => null },
             settleFloorBoosts: async () => undefined,
             runDisplayName: () => 'the Pit',
             closeGateUi: () => undefined,

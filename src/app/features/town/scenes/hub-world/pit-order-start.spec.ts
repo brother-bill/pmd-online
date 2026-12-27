@@ -60,6 +60,8 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         pitPartyReady: async () => true,
         offerUnfinishedRunFirst: async () => false,
         packForRun: async () => opts.packing?.(),
+        gatheringLine: { during: (work: Promise<unknown>) => work },
+        rejoin: { partyInRun: async () => null },
         settleFloorBoosts: async () => undefined,
         takeRunNumber: async () => {
             numbered.push(run.pitOrder());

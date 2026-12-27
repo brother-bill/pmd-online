@@ -37,7 +37,12 @@ function standIn(proto: object, options: { runActive?: boolean; parked?: PmdRunS
         () => new Promise<boolean>(resolve => prompts.push({ resolve })),
     );
     const dialogs = { confirm, closeAll: vi.fn(), hasOpenDialogs: () => false };
-    const run = { isActive: vi.fn(() => options.runActive ?? false) };
+    const run = {
+        isActive: vi.fn(() => options.runActive ?? false),
+        // The run this client is in is the very one the party starts: still ignored.
+        describeForParty: () => (options.runActive ? { dungeonId: 'tiny-woods', runSeed: 1234 } : null),
+        runInstanceId: () => 'own-run',
+    };
     const trans = {
         instant: (key: string, params?: Record<string, unknown>) =>
             params ? `${key} ${JSON.stringify(params)}` : key,

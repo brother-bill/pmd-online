@@ -2,6 +2,8 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     REGISTRATION_CONFIG,
     REGISTRATION_ERRORS,
+    type ReceiptKind,
+    type ReceiptRequestItem,
     type RecruitReceipt,
     type RegisterReceiptResult,
     type RegistrationPlaces,
@@ -38,6 +40,12 @@ export interface ReceiptWanted {
 
 /** Refusals that will never change: the receipt stops waiting. Any other is asked again later. */
 const FINAL_REFUSALS: readonly string[] = [REGISTRATION_ERRORS.notEligible, REGISTRATION_ERRORS.runUnknown];
+
+/**
+ * The kinds a server may be too old to know. It refuses the whole request that
+ * holds one, so each goes in requests of its own.
+ */
+const ASKED_APART: ReadonlySet<ReceiptKind> = new Set<ReceiptKind>(['pit-mini']);
 
 /** What became of one receipt the player picked (`RecruitReceiptsService.register`). */
 export type RegisterOutcome =
@@ -95,6 +103,8 @@ export class RecruitReceiptsService {
     private readonly runKeys = new Map<string, string>();
     /** What the register said to ask again later, by run or roster id, and from when. */
     private readonly notBefore = new Map<string, number>();
+    /** The kinds this server does not know (`ASKED_APART`): theirs stay in the save, for a page that finds a newer one. */
+    private readonly unknownKinds = new Set<ReceiptKind>();
     /** The picks a save was already sent for: one that landed and changed nothing is not sent again at once. */
     private readonly savedFor = new Set<string>();
     /** What the last answer about each picked receipt came to, for whoever picked it. */
@@ -213,10 +223,10 @@ export class RecruitReceiptsService {
             !this.storyDev.active();
         while (account !== null && current()) {
             const rows = await this.kept.rows();
-            const due = receiptsToAsk(rows, account).filter(row => this.isDue(row.id));
+            const due = receiptsToAsk(rows, account).filter(row => this.isDue(row.id) && !this.unknownKinds.has(row.receipt.ask.kind));
             const run = rows.find((row): row is WaitingRun =>
                 row.kind === 'run' && this.isDue(row.run) && due.some(({ receipt }) => !receipt.runKey && receipt.run === row.run));
-            const batch = due.flatMap(row => receiptItemOf(row) ?? []).slice(0, REGISTRATION_CONFIG.receiptsPerRequest);
+            const batch = oneRequestOf(due.flatMap(row => receiptItemOf(row) ?? []));
             const picks = picksToSend(rows, account)
                 .filter(({ receipt }) => this.isDue(receipt.receiptKey))
                 .slice(0, REGISTRATION_CONFIG.registersPerRequest);
@@ -245,10 +255,15 @@ export class RecruitReceiptsService {
         return true;
     }
 
-    private async askFor(items: Parameters<RegistryService['requestReceipts']>[0], current: () => boolean): Promise<boolean> {
+    private async askFor(items: ReceiptRequestItem[], current: () => boolean): Promise<boolean> {
         const answer = await this.registry.requestReceipts(items);
         if (answer === 'unheard' || !current()) return false;
-        const settled = answer === 'later'
+        const [{ kind }] = items;
+        if (answer === 'refused' && ASKED_APART.has(kind)) {
+            this.unknownKinds.add(kind);
+            return true;
+        }
+        const settled = typeof answer === 'string'
             ? []
             : answer
                 .filter(result => result.outcome === 'issued' || FINAL_REFUSALS.includes(result.code))
@@ -256,7 +271,7 @@ export class RecruitReceiptsService {
         // One the answer leaves out waits like one it puts off
         this.holdOff(items.map(item => item.entryId).filter(id => !settled.includes(id)));
         if (settled.length > 0) await this.kept.change(rows => withReceiptsSettled(rows, settled));
-        if (answer !== 'later' && answer.some(result => result.outcome === 'issued')) this.issued.update(count => count + 1);
+        if (typeof answer !== 'string' && answer.some(result => result.outcome === 'issued')) this.issued.update(count => count + 1);
         return true;
     }
 
@@ -328,4 +343,11 @@ export class RecruitReceiptsService {
     private holdOff(ids: readonly string[]): void {
         for (const id of ids) this.notBefore.set(id, Date.now() + BALANCE.receiptRetryMs);
     }
+}
+
+/** The next request's worth of `items`: those that may share one first, then a kind asked apart by itself. */
+function oneRequestOf(items: readonly ReceiptRequestItem[]): ReceiptRequestItem[] {
+    const shared = items.filter(({ kind }) => !ASKED_APART.has(kind));
+    const batch = shared.length > 0 ? shared : items.filter(({ kind }) => kind === items[0].kind);
+    return batch.slice(0, REGISTRATION_CONFIG.receiptsPerRequest);
 }

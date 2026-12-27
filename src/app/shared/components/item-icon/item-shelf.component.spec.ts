@@ -1,12 +1,16 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TranslateService } from '@ngx-translate/core';
 import { PmdItemShelfComponent } from './item-shelf.component';
 import type { ItemShelfDetail } from './item-shelf.component';
+import { fakeGamepadService } from '../../../../testing/fake-gamepad';
 import { FakeMediaMatcher } from '../../../../testing/fake-media-matcher';
 import { PORTRAIT_DETAIL_QUERY } from '../hover-detail/pmd-pointer-media.service';
 import { UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 
 /**
@@ -215,5 +219,102 @@ describe('PmdItemShelfComponent', () => {
         expect(event.defaultPrevented).toBe(true);
         expect(reachedDocument).not.toHaveBeenCalled();
         expect(fixture.componentInstance.back).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the pad’s B', () => {
+        /** The shelf in a real dialog beside another control, and a pad the test presses. */
+        function open() {
+            const pad = new Subject<{ action: string; type: 'down' }>();
+            const back = vi.fn();
+            const detail = signal<ItemShelfDetail | null>({ label: 'About Apple', title: 'Apple', sub: '', description: '' });
+            @Component({
+                standalone: true,
+                imports: [PmdItemShelfComponent],
+                template: `
+                    <button type="button" class="elsewhere">Close</button>
+                    <app-pmd-item-shelf [detail]="detail()" (back)="back()">
+                        <button type="button" class="tile">Apple</button>
+                        <ng-container ngProjectAs="[pmdShelfActions]">
+                            <button type="button" class="action">Move</button>
+                        </ng-container>
+                    </app-pmd-item-shelf>
+                `,
+            })
+            class ShelfDialog {
+                readonly detail = detail;
+                readonly back = back;
+            }
+            @Component({ standalone: true, template: `<button type="button" class="over">OK</button>` })
+            class OverDialog {}
+            TestBed.configureTestingModule({
+                providers: [
+                    new FakeMediaMatcher().provider(),
+                    { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                    { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
+                ],
+            });
+            const dialogs = TestBed.inject(DialogService);
+            onTestFinished(() => dialogs.closeAll());
+            const ref = dialogs.open(ShelfDialog);
+            const closed = vi.fn();
+            ref.closed.subscribe(closed);
+            const tick = () => TestBed.inject(ApplicationRef).tick();
+            tick();
+            return {
+                back, closed, detail, dialogs, tick, OverDialog,
+                focus: (selector: string) => document.querySelector<HTMLElement>(selector)!.focus(),
+                pressB: () => { pad.next({ action: 'pmdDialogCancel', type: 'down' }); tick(); },
+            };
+        }
+
+        it('steps back from the pane, and closes the dialog from the shelf or beside it', () => {
+            for (const outside of ['.tile', '.elsewhere']) {
+                const { back, closed, focus, pressB } = open();
+                focus('button.action');
+                pressB();
+                expect(back).toHaveBeenCalledTimes(1);
+                expect(closed).not.toHaveBeenCalled();
+                focus(outside);
+                pressB();
+                expect(back).toHaveBeenCalledTimes(1);
+                expect(closed).toHaveBeenCalledTimes(1);
+                TestBed.resetTestingModule();
+            }
+        });
+
+        it('still steps back when the pressed button went and took focus with it', () => {
+            const { back, closed, focus, pressB } = open();
+            focus('button.action');
+            document.querySelector('button.action')!.remove();
+            expect(document.activeElement).toBe(document.body);
+            pressB();
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('leaves B to a dialog opened from the pane, then takes it again', () => {
+            const { back, closed, focus, pressB, dialogs, tick, OverDialog } = open();
+            focus('button.action');
+            const over = vi.fn();
+            dialogs.open(OverDialog).closed.subscribe(over);
+            tick();
+            focus('.over');
+            pressB();
+            expect(over).toHaveBeenCalledTimes(1);
+            expect(back).not.toHaveBeenCalled();
+            pressB();
+            expect(back).toHaveBeenCalledTimes(1);
+            expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('gives B back when the shelf empties and draws no pane', () => {
+            const { back, closed, focus, pressB, detail, tick } = open();
+            focus('button.action');
+            detail.set(null);
+            tick();
+            pressB();
+            expect(back).not.toHaveBeenCalled();
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
     });
 });

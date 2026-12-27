@@ -94,6 +94,7 @@ import { OpenReceiptsService } from '../../../../core/services/registry/open-rec
 import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { within } from '../../../../shared/lib/util/within';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
+import { ParkedRunParty } from './parked-run-party';
 import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
@@ -974,7 +975,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * other maps ask (`squareRunStartWay`), on the square's own follow path.
      */
     protected override onPartyRunStart(payload: RunStartPayload): void {
-        if (this.run.isActive()) return;
+        if (this.run.isActive()) {
+            this.parkedRunParty().hear(payload);
+            return;
+        }
         if (payload.floor === undefined) {
             void this.followPartyRun(payload);
             return;
@@ -4766,11 +4770,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
+        if (state && (await this.resumeWithParty('start'))) return;
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
         await this.packForRun(state);
         if (this.session.isActive() && this.session.hasCompany()) {
             await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
+            if (state && (await this.resumeWithParty('announced'))) return;
         } else {
             await this.settleFloorBoosts({ parked: state });
         }
@@ -5628,6 +5634,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         if (!(await this.pitPartyReady())) return;
         this.run.startPitRun(state.runSeed, parkedOrder ?? this.newPitOrder());
+        if (await this.resumeWithParty('start')) return;
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
@@ -5636,7 +5643,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.settleTrialPaid(state.floorNumber);
         this.run.returnToTrial();
         await this.settleFloorBoosts({ parked: state });
-        if (this.session.isActive()) {
+        if (this.session.isActive() && !this.parkedRunParty().overtaken()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
@@ -5647,6 +5654,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 ...(this.run.arrivesInArena() ? { arena: true as const } : {}),
             });
         }
+        if (await this.resumeWithParty('announced')) return;
         void this.changeScene();
     }
 
@@ -5692,12 +5700,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        if (await this.resumeWithParty('start')) return;
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         await this.packForRun(state);
         await this.settleFloorBoosts({ parked: state });
-        if (this.session.isActive()) {
+        if (this.session.isActive() && !this.parkedRunParty().overtaken()) {
             // The floor we resume on: a raid parked in the arena comes back above it
             const floor = this.run.peekResumeFloor();
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -5708,6 +5717,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 ...floorTakenExtra(this.run, floor),
             });
         }
+        if (await this.resumeWithParty('announced')) return;
         void this.changeScene();
     }
 
@@ -5790,6 +5800,28 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    private resumeParty?: ParkedRunParty;
+
+    private parkedRunParty(): ParkedRunParty {
+        return (this.resumeParty ??= new ParkedRunParty(this.rejoin, this.run));
+    }
+
+    /**
+     * The run just taken up from its parked row, once as it starts and once as
+     * it is announced: is a teammate in it already (`ParkedRunParty`)? Then we
+     * go with them, the way a reload does, and this start is dropped. True
+     * when it was.
+     */
+    private async resumeWithParty(stage: 'start' | 'announced', rescued = false): Promise<boolean> {
+        if (!this.session.isActive()) return false;
+        const party = this.parkedRunParty();
+        const theirs = await this.gatheringLine.during(stage === 'start' ? party.alreadyIn() : party.announcedFirst());
+        if (!theirs) return false;
+        this.run.dropUnentered();
+        await this.followPartyRun(theirs, true, { rescued });
+        return true;
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
         if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
@@ -5799,6 +5831,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         rescued ||= thawedByAllClear(state);
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
+        if (await this.resumeWithParty('start', rescued)) return;
         // The parked floors keep their layout and their Pokémon and roll
         // fresh items (owner 2026-12-06): a rescued team does not find the
         // same box waiting. Looted tiles stay looted (`lootedTiles`), so
@@ -5827,6 +5860,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // carries it so every member walks the same floors (doc 71 §16.1).
         if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
         else await this.settleFloorBoosts({ parked: state });
+        if (await this.resumeWithParty('announced', rescued)) return;
         this.signalCarriedRescues(def.id);
         void this.changeScene();
     }
@@ -6190,18 +6224,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
          * host (doc 10 §2 cold join).
          */
         inProgress = false,
+        /**
+         * The player resumed their own parked copy of this run and the party is
+         * in it (`resumeWithParty`). They asked to go, so a run they left and
+         * an SOS elsewhere hold nobody back, as on any Resume. `rescued`:
+         * another team answered its SOS, so the team comes back rested.
+         */
+        resuming?: { rescued: boolean },
     ): Promise<FollowBlock | null> {
         // A run this session walked out of (cleared, rested, gave up) is
         // never followed back into (owner report 2026-11-28: a guest who
         // left after Bidoof's outro was put back into a frozen copy of the
         // fight). Leaving takes a member to town, and the party's next run
         // is a new seed. Not a sit-out to explain: the player chose it.
-        if (this.run.leftThisSession(payload.dungeonId, payload.runSeed)) return 'left-run';
+        if (!resuming && this.run.leftThisSession(payload.dungeonId, payload.runSeed)) return 'left-run';
         const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
-        if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
+        if (!resuming && payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
             this.closeGateUi();
             await this.sayStory([
                 this.storyText('story.hub.party.sos.1', { dungeon: dungeonName }),
@@ -6299,7 +6340,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Our own run comes back through the resume instead, which carries
         // that same floor and wins over a join floor in the scene.
         if (ownRun) {
-            this.run.setResume(ownRun.resume);
+            this.run.setResume(resuming?.rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
+            if (resuming) this.run.takeUpFrom(ownRun.parked);
         } else {
             if (payload.floor && payload.floor > 1) this.run.setJoinFloor(payload.floor);
             // No copy of our own: the floor is as short as the party's all the same.
@@ -6557,6 +6599,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 session: this.session,
                 answer: this.missionPlanAnswer,
                 run: this.run,
+                overtaken: () => this.parkedRunParty().overtaken(),
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
                 runNumber,

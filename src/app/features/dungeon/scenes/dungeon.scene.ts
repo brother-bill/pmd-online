@@ -525,7 +525,7 @@ import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor } from '../lib/boss/boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from '../lib/boss/boss-receipt';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
@@ -11747,6 +11747,14 @@ export class DungeonScene extends BaseScene {
         return ask ? { run: open.ask, ask } : undefined;
     }
 
+    /** The same for the Pit's mini boss `met`, on whichever floor it fell. */
+    private miniBossReceiptWanted({ floor }: ShinyMet, { species, shiny }: Pick<RecruitJoin, 'species' | 'shiny'>): ReceiptWanted | undefined {
+        const open = this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return undefined;
+        const ask = pitMiniReceiptAsk(open.ask, { species, shiny: shiny === true, floor });
+        return ask ? { run: open.ask, ask } : undefined;
+    }
+
     /** That shiny is this save's: say so on the save, then take its question off the run. */
     private async settleJoinedShiny(met: ShinyMet): Promise<void> {
         await this.saveService.noteShinyTaken(met)
@@ -11804,6 +11812,13 @@ export class DungeonScene extends BaseScene {
             inParty: () => this.session.isActive() && entrantPeers(this.session.peers()).length > 0,
             sameVisit: () => this.run.isActive() && this.run.runInstanceId() === visit,
             close: () => this.closeRecruitAsk(met),
+            receipt: boss => this.miniBossReceiptWanted(met, boss)?.ask,
+            joinOnce: async (id, recruit) => {
+                if (!BALANCE.recruitReceipts) return false;
+                await this.recruitReceipts.join({ id, join: recruit, shiny: met }, this.miniBossReceiptWanted(met, recruit));
+                return true;
+            },
+            sayNoAccount: async () => { if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount(); },
             settle: () => this.settleJoinedShiny(met),
         }, met, ask);
     }
