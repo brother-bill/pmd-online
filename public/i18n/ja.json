@@ -1027,7 +1027,8 @@
                 "craft-story": "「{{station}}」でつくれる（おはなしで おぼえる）",
                 "colosseum-medal": "ガラガラのコロシアムで名声を40ためる",
                 "colosseum-laurel": "ガラガラのコロシアムで名声を250ためる",
-                "weekly-trial-clear": "ウィークリー しれんのごほうび挑戦で、全99フロアを踏破する"
+                "weekly-trial-clear": "ウィークリー しれんのごほうび挑戦で、全99フロアを踏破する",
+                "dojo-prize": "ガラガラどうじょうでチケットと交換する"
             },
             "knit-beanie": "ボンボンつきニット帽",
             "feather-headband": "羽根のヘアバンド",
@@ -1118,7 +1119,8 @@
             },
             "arena-medal": "闘技場のメダル",
             "champion-laurel": "王者の月桂冠",
-            "trial-laurel": "しれんの月桂冠"
+            "trial-laurel": "しれんの月桂冠",
+            "dojo-headband": "どうじょうのはちまき"
         },
         "bazaar": {
             "purse": "もちがね：{{money}}ポケ",

@@ -199,6 +199,13 @@ describe('the item manifest, entry by entry', () => {
         expect(sourcesOf('furniture:trophy_shelf')).toContain('prize: café milestone complete');
     });
 
+    it('lists both dojo prizes on the dojo\'s wall, the dummy beside its recipe (doc 25 §2.2)', () => {
+        expect(sourcesOf('accessory:dojo-headband')).toEqual(['prize: Marowak Dojo prize wall, 24 tickets']);
+        const dummy = sourcesOf('furniture:dojo_dummy');
+        expect(dummy).toContain('prize: Marowak Dojo prize wall, 12 tickets');
+        expect(dummy.some(source => source.startsWith('craft: '))).toBe(true);
+    });
+
     it('sends a Moon Stone hunter where the Luminous Spring does', () => {
         const sources = sourcesOf('item:moon_stone');
         expect(sources).toContain('stall: evolution stall in Crystal Crossing');

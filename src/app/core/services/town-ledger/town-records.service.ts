@@ -668,7 +668,7 @@ export class TownRecordsService {
 }
 
 /** The stored dojo record with every field defaulted, as the rules read it. */
-function storedDojo(records: PmdTownRecords): PmdDojoRecord {
+export function storedDojo(records: PmdTownRecords): PmdDojoRecord {
     return { ...emptyDojoRecord(), ...(records.dojo ?? {}) };
 }
 

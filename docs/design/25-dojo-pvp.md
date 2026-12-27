@@ -156,7 +156,16 @@ Everything a maze pays goes through one function so the cap is one number:
 | Dojo tickets | any win; a loss or draw pays less (§5.3) | `dojoTicketsPerWin: 3` (first clear ×2) — shipped as 2, no first-clear multiplier; `dojoTicketsPerLoss: 1` | `dojoTicketCapPerDay: 12` per day key, **shared with sparring** (§4.6) |
 | Belt | all mazes of a belt won | — (beat) | once |
 | First-clear item | `firstClearItem` | — | once per maze |
-| Prize wall | tickets → cosmetics: a dojo headband held-item skin, three furniture pieces (the mats, the wall, the training dummy — doc 22 §5's catalog), titles for the player card (doc 19 §4) | `dojoPrizes[]` in `dojo.config.ts` | — |
+| Prize wall | tickets → cosmetics: the Dojo Headband (a wardrobe hat, 24) and the Training Dummy (`dojo_dummy`, 12, also crafted); no titles (dropped by the owner) | `DOJO_PRIZES` in `dojo.config.ts` | once per prize |
+
+**Buying (2026-12-27).** `DojoPrizeService` (`features/town/services/`) pays
+in one town-records write (`claimDojoPrize`), then delivers: furniture through
+`ItemGrantService` under a fixed grant id, the headband through
+`WardrobeOwnershipService`. An owned, unknown or too expensive prize is refused
+and nothing is charged. A purchase never changes the day's earn count. What was
+paid for is `PmdDojoRecord.prizes`, and `reconcile()` delivers it again if a
+tab closed in between. In a home of the art packs the dummy arrives as
+`nature/adventure-training-dummy` (`FURNITURE_SWAPS`).
 
 Tickets and records live in `pmdTownRecords.dojo` (doc 19 §8):
 `{ tickets, ticketsEarnedDayKey, ticketsEarnedToday, mazesWon: Record<id, {count, best: turns}>, sparring: {wins, losses, draws} }`.
@@ -731,8 +740,8 @@ only "The mats are empty." since T5a, now shows this save's spar record
 sends the player to Play Together's Spar tab, plus a note that the record
 is *claimed*, not ranked (`story.dojo.spar.*`). A save with no games says
 so in one line. The tab holds nothing pressable, so focus stays on the tab
-strip. Belts & Prizes lists the belts and the first-clear prizes; the prize
-wall with ticket costs is not built.
+strip. Belts & Prizes lists the belts and the first-clear prizes; the screen
+of the prize wall is not built (its rules are, §2.2).
 
 **In-match HUD.** `party-sidebar.component.ts` already renders per-peer
 chips with HP and round state; in arena mode it groups chips under **team
@@ -926,12 +935,12 @@ rematch), §5.1 (level cap copies), §6's Spar panel, sidebar and results.
 
 ## Open items
 
-- none (proposed as a fleet ticket by job 10667) The dojo prize wall:
-  tickets spent on cosmetics (a dojo headband held-item skin, the mats, the
-  wall and the training dummy as furniture, player-card titles), from
-  `dojoPrizes[]` in `dojo.config.ts` (§2.2). §6 says "the prize wall with
-  ticket costs is not built" (2026-11-18), although the Definition of done
-  ticks "prizes".
+- #7507 The dojo prize wall. Built: the Dojo Headband, `DOJO_PRIZES` with the
+  headband and the Training Dummy, and buying them (§2.2). Not built: the
+  screen, which calls `DojoPrizeService.reconcile()` when it opens, and the
+  mat and honor wall rows. The owner named art pack pieces for those two on
+  2026-12-25: `R451_Mat_2` at 18 tickets and `R1607_Weapon_Rack_1` at 36.
+  A piece on the wall leaves Sudowoodo's shop.
 - none (needs an owner call: the shipped ladder is seven belts, white to
   black, with no rung for them) Belt 5's cameo bouts, one `keeper-<id>`
   maze per freed Keeper gated on `requiresCleared` (not built), and belt

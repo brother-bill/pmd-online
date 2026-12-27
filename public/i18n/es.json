@@ -1027,7 +1027,8 @@
                 "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
                 "colosseum-medal": "Consigue 40 de Renombre en el Coliseo de Marowak",
                 "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak",
-                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal"
+                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal",
+                "dojo-prize": "Se consigue a cambio de tiques en el Dojo de Marowak"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1118,7 +1119,8 @@
             },
             "arena-medal": "Medalla de la Arena",
             "champion-laurel": "Laurel de Campeón",
-            "trial-laurel": "Laurel de la Prueba"
+            "trial-laurel": "Laurel de la Prueba",
+            "dojo-headband": "Cinta del Dojo"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",

@@ -243,6 +243,38 @@ export function dojoBoutUnlocked(bout: DojoBout, belts: readonly string[]): bool
 }
 
 /**
+ * What dojo tickets buy (doc 25 §2.2), each once. Cosmetic only, like the
+ * Play Yard's wall. The id is a save key (`PmdDojoRecord.prizes`), never
+ * renamed.
+ * - `furniture`: the `FURNITURE_REGISTRY` row it hands over.
+ * - `accessory`: the `ACCESSORIES` row it puts in the wardrobe.
+ */
+export type DojoPrize = {
+    readonly id: string;
+    /** Dojo tickets. */
+    readonly cost: number;
+} & (
+    | { readonly kind: 'furniture'; readonly furnitureId: string }
+    | { readonly kind: 'accessory'; readonly accessoryId: string }
+);
+
+export const DOJO_PRIZES: readonly DojoPrize[] = [
+    { id: 'dojo-prize-headband', kind: 'accessory', accessoryId: 'dojo-headband', cost: 24 },
+    // Also crafted (`craft-recipes.config.ts`). In a home of the art packs it
+    // is their training dummy (`FURNITURE_SWAPS`).
+    { id: 'dojo-prize-dummy', kind: 'furniture', furnitureId: 'dojo_dummy', cost: 12 },
+];
+
+export function getDojoPrize(id: string): DojoPrize | undefined {
+    return DOJO_PRIZES.find(prize => prize.id === id);
+}
+
+/** The grant id a furniture prize is delivered under: fixed, so `ItemGrantService` hands it over once. */
+export function dojoPrizeGrantId(prizeId: string): string {
+    return `dojo:prize:${prizeId}`;
+}
+
+/**
  * Bodies on the mat: the entrant plus the bout's team. Drives the arena
  * footprint — a four-Bidoof brawl needs more room than a one-on-one.
  */

@@ -2340,7 +2340,8 @@
                 "craft-story": "Craft it under {{station}}, once the story teaches you how",
                 "colosseum-medal": "Earn 40 Renown at Marowak's Colosseum",
                 "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum",
-                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt"
+                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt",
+                "dojo-prize": "Trade dojo tickets for it at the Marowak Dojo"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2431,7 +2432,8 @@
             },
             "arena-medal": "Arena Medal",
             "champion-laurel": "Champion's Laurel",
-            "trial-laurel": "Trial Laurel"
+            "trial-laurel": "Trial Laurel",
+            "dojo-headband": "Dojo Headband"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",

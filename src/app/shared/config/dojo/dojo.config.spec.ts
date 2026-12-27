@@ -2,14 +2,19 @@ import {
     DOJO_BELTS,
     DOJO_BOUTS,
     DOJO_ID,
+    DOJO_PRIZES,
     DOJO_RULESETS,
     DOJO_TRAP_POOL,
     dojoBoutUnlocked,
     dojoDungeonDef,
     dojoHeadCount,
     getDojoBout,
+    getDojoPrize,
     getDojoRuleset,
 } from './dojo.config';
+import { ACCESSORIES, DOJO_PRIZE, accessoriesEarnedBy, waresAccessories } from '../accessories.config';
+import { CRAFT_RECIPES } from '../craft-recipes.config';
+import { getFurnitureDef } from '../furniture-registry';
 import { DEFAULT_TRAP_TYPES } from '../../../features/dungeon/lib/dungeon-state';
 import { DUNGEON_REGISTRY } from '../dungeon-registry';
 import { DUNGEON_BGM } from '../music-registry';
@@ -78,5 +83,32 @@ describe('dojo config (Marowak Dojo)', () => {
 
     it('has its canon theme wired by that id', () => {
         expect(DUNGEON_BGM[DOJO_ID]?.track).toBe('blue_rescue_team/1-24-makuhita-dojo');
+    });
+});
+
+describe('the dojo\'s prizes (doc 25 §2.2)', () => {
+    it('are the headband for 24 tickets and the Training Dummy for 12', () => {
+        expect(DOJO_PRIZES.map(({ id, cost }) => [id, cost])).toEqual([['dojo-prize-headband', 24], ['dojo-prize-dummy', 12]]);
+        expect(getDojoPrize('dojo-prize-dummy')).toBe(DOJO_PRIZES[1]);
+        expect(getDojoPrize('nothing')).toBeUndefined();
+    });
+
+    it('hand over things the game has', () => {
+        for (const prize of DOJO_PRIZES) {
+            if (prize.kind === 'furniture') expect(getFurnitureDef(prize.furnitureId), prize.id).toBeDefined();
+            else expect(ACCESSORIES.some(def => def.id === prize.accessoryId), prize.id).toBe(true);
+        }
+    });
+
+    it('are every piece the dojo-prize milestone names, never sold at Wares and never crafted', () => {
+        const worn = DOJO_PRIZES.flatMap(prize => (prize.kind === 'accessory' ? [prize.accessoryId] : []));
+        expect(accessoriesEarnedBy(DOJO_PRIZE)).toEqual(worn);
+        expect(waresAccessories().filter(def => worn.includes(def.id))).toEqual([]);
+        expect(CRAFT_RECIPES.filter(({ output }) => worn.includes(output.id))).toEqual([]);
+    });
+
+    it('leave the Training Dummy its recipe', () => {
+        expect(getFurnitureDef('dojo_dummy')?.source).toBe('craft');
+        expect(CRAFT_RECIPES.some(({ output }) => output.id === 'dojo_dummy')).toBe(true);
     });
 });
