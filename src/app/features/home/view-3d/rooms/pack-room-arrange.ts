@@ -18,7 +18,7 @@ export interface ArrangedPiece extends DecorPiece {
     readonly size: readonly [number, number, number];
 }
 
-interface Box {
+export interface Box {
     readonly min: { readonly x: number; readonly y: number; readonly z: number };
     readonly max: { readonly x: number; readonly y: number; readonly z: number };
 }
@@ -32,7 +32,7 @@ export interface FloorRect {
 }
 
 /** A piece on the floor or a wall, with all that stands on it. */
-interface Ensemble {
+export interface Ensemble {
     readonly root: ArrangedPiece;
     readonly rest: readonly ArrangedPiece[];
 }
@@ -49,7 +49,7 @@ const OUTDOOR = /barbecue|fence|outdoor|platform|stairs/;
 /** Nearer than this to a wall, a piece belongs to it, meters. */
 const AT_WALL = 0.7;
 /** Lower than this, a rug, others stand on it. */
-const FLAT = 0.09;
+export const FLAT = 0.09;
 /** Two pieces may be this far into each other's boxes: a chair's back over a table's edge. */
 const TOUCH = 0.08;
 /** Held up by neither floor nor wall, a piece hangs from a ceiling, at least this high, or from what is not here. */
@@ -69,7 +69,7 @@ export function sortOf(name: string): string {
     return at < 0 ? kind : `sort ${at}`;
 }
 
-function ensembles(pieces: readonly ArrangedPiece[]): Ensemble[] {
+export function ensembles(pieces: readonly ArrangedPiece[]): Ensemble[] {
     const known = new Map(pieces.map(piece => [piece.id, piece]));
     const rootOf = (piece: ArrangedPiece): ArrangedPiece => {
         // Counted, so two pieces said to hold each other up cannot keep it here.
@@ -241,7 +241,7 @@ export function boxOf({ x, y, z, size: [w, h, d] }: ArrangedPiece): Box {
 }
 
 /** Does a piece hang or stand over a window or a door? A low one under the sill does not. */
-function covers(piece: ArrangedPiece, opening: Box): boolean {
+export function covers(piece: ArrangedPiece, opening: Box): boolean {
     const { min, max } = boxOf(piece);
     const reach = 0.3;
     const across = (axis: 'x' | 'z', by: number): number => Math.min(max[axis], opening.max[axis] + by) - Math.max(min[axis], opening.min[axis] - by);

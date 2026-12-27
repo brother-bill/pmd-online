@@ -327,6 +327,13 @@ export interface FloorPoint {
     readonly z: number;
 }
 
+/** How far a body keeps off furniture. Its picture sorts almost this much nearer the lens, so a chair's arm beside it never cuts it. */
+export const BODY = 0.35;
+/** Furniture between these heights is in a body's way. */
+export const IN_THE_WAY = { from: 0.12, to: 1.4 } as const;
+/** Smaller than this, a thing on the floor is stepped over. */
+export const STEPPED_OVER = 0.25;
+
 /** Fewer cells than this is not a part of the floor worth standing on. */
 const POCKET = 30;
 
@@ -343,7 +350,11 @@ export class PackRoomFloor {
     /** Per cell: 0 blocked, else its part, 1 the largest. */
     private readonly parts: Uint16Array;
 
-    /** `blocked` says whether furniture stands over a point; `radius` is the walker's own. */
+    /**
+     * `blocked` says whether furniture stands over a point; `radius` is the
+     * walker's own. `whole`: only the largest part is floor at all, so nobody
+     * is ever put behind a counter that no key gets them out from.
+     */
     constructor(
         private readonly minX: number,
         private readonly minZ: number,
@@ -351,6 +362,7 @@ export class PackRoomFloor {
         depth: number,
         blocked: (x: number, z: number) => boolean,
         radius = 0.3,
+        whole = false,
     ) {
         const { CELL } = PackRoomFloor;
         this.cols = Math.max(1, Math.round(width / CELL));
@@ -374,7 +386,7 @@ export class PackRoomFloor {
             }
             clear[i] = free ? 1 : 0;
         }
-        this.parts = this.split(clear);
+        this.parts = this.split(clear, whole);
     }
 
     isOpen(x: number, z: number): boolean {
@@ -474,7 +486,7 @@ export class PackRoomFloor {
     }
 
     /** Number the connected parts, the largest first; a pocket too small to turn round in stays blocked. */
-    private split(open: Uint8Array): Uint16Array {
+    private split(open: Uint8Array, whole: boolean): Uint16Array {
         const seen = new Uint8Array(open.length);
         const found: number[][] = [];
         for (let i = 0; i < open.length; i++) {
@@ -493,7 +505,7 @@ export class PackRoomFloor {
         found.sort((a, b) => b.length - a.length);
         const out = new Uint16Array(open.length);
         found.forEach((part, n) => {
-            if (n === 0 || part.length >= POCKET) for (const i of part) out[i] = n + 1;
+            if (n === 0 || (!whole && part.length >= POCKET)) for (const i of part) out[i] = n + 1;
         });
         return out;
     }
