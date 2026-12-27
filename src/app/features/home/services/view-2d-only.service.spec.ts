@@ -1,12 +1,9 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D_PILOT_TERRAINS, Camp3dWalkService, type PlotSceneSource } from './camp-3d-walk.service';
 import { HOME_3D_DEVICE } from './home-3d-capability';
-import { Home3dOverlayService } from './home-3d-overlay.service';
-import { Home3dWalkService } from './home-3d-walk.service';
-import { HomeEditorStore } from './home-editor.store';
+import { View3dSwitchService } from './view-3d-switch.service';
 import {
     HOME_DEVICE_CANNOT_DRAW_3D, View2dOnlyService, plainRoom, provideHome2dOnlyDevice, view2dOnly,
 } from './view-2d-only.service';
@@ -33,28 +30,24 @@ function source(): PlotSceneSource {
     };
 }
 
-/** The walk services over a device that can (or cannot) draw 3D; the editor closed, the 3D switch on. */
+/** The camp's walk service over a device that can (or cannot) draw 3D, the 3D switch on. */
 function setup(cannot: boolean) {
-    const editor = { open: signal(false), room: signal(null), close: vi.fn() };
     TestBed.configureTestingModule({ providers: [
-        { provide: HomeEditorStore, useValue: editor },
         { provide: HOME_3D_DEVICE, useValue: () => (cannot ? 'no-webgl' : null) },
         { provide: HOME_DEVICE_CANNOT_DRAW_3D, useValue: () => cannot },
         { provide: CAMP_3D_PILOT_TERRAINS, useValue: ['forest'] },
     ] });
-    TestBed.inject(Home3dOverlayService).setForced(true);
+    TestBed.inject(View3dSwitchService).setForced(true);
     return {
         modes: TestBed.inject(View2dOnlyService),
         camp: TestBed.inject(Camp3dWalkService),
-        room: TestBed.inject(Home3dWalkService),
-        editor,
     };
 }
 
 describe('2D-only mode: the rule (owner 2026-12-21)', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    it('holds when the device cannot draw 3D, or when that surface\'s 3D failed this session; never otherwise', () => {
+    it('holds when the device cannot draw 3D, or when its 3D failed this session; never otherwise', () => {
         expect(view2dOnly(false, false)).toBe(false);
         expect(view2dOnly(true, false)).toBe(true);
         expect(view2dOnly(false, true)).toBe(true);
@@ -63,22 +56,13 @@ describe('2D-only mode: the rule (owner 2026-12-21)', () => {
 
     it('is off by default, so the unit suite (jsdom has no WebGL) plays like a device that can', () => {
         const modes = TestBed.inject(View2dOnlyService);
-        expect([modes.camp(), modes.room(), modes.locked(), modes.cannotDraw()]).toEqual([false, false, false, false]);
+        expect([modes.camp(), modes.locked(), modes.cannotDraw()]).toEqual([false, false, false]);
     });
 
-    it('a device that cannot draw 3D: the camp and the room are both 2D-only, and nothing is customizable', () => {
+    it('a device that cannot draw 3D: the camp is 2D-only, and nothing is customizable', () => {
         TestBed.configureTestingModule({ providers: [{ provide: HOME_DEVICE_CANNOT_DRAW_3D, useValue: () => true }] });
         const modes = TestBed.inject(View2dOnlyService);
-        expect([modes.camp(), modes.room(), modes.locked(), modes.cannotDraw()]).toEqual([true, true, true, true]);
-    });
-
-    it('a failure is its own surface\'s: the camp\'s makes the camp 2D-only, the room\'s the room; either locks editing', () => {
-        const modes = TestBed.inject(View2dOnlyService);
-        modes.campHeld.set(true);
-        expect([modes.camp(), modes.room(), modes.locked()]).toEqual([true, false, true]);
-        modes.campHeld.set(false);
-        modes.roomHeld.set(true);
-        expect([modes.camp(), modes.room(), modes.locked()]).toEqual([false, true, true]);
+        expect([modes.camp(), modes.locked(), modes.cannotDraw()]).toEqual([true, true, true]);
     });
 
     it('the app asks HOME_3D_DEVICE once (a trial WebGL context), on first read, and keeps the answer', () => {
@@ -87,7 +71,6 @@ describe('2D-only mode: the rule (owner 2026-12-21)', () => {
         const modes = TestBed.inject(View2dOnlyService);
         expect(device).not.toHaveBeenCalled();
         expect(modes.camp()).toBe(true);
-        expect(modes.room()).toBe(true);
         modes.campHeld.set(true);
         expect(modes.camp()).toBe(true);
         expect(device).toHaveBeenCalledOnce();
@@ -104,7 +87,7 @@ describe('2D-only mode: the rule (owner 2026-12-21)', () => {
     });
 });
 
-describe('2D-only mode: the walk services (owner 2026-12-21)', () => {
+describe('2D-only mode: the camp\'s walk service (owner 2026-12-21)', () => {
     afterEach(() => TestBed.resetTestingModule());
 
     it('the camp: a device that cannot draw 3D gets the notice once per visit, with no 3D on offer', async () => {
@@ -128,40 +111,15 @@ describe('2D-only mode: the walk services (owner 2026-12-21)', () => {
         expect(camp.interrupted()).toBe(false);
     });
 
-    it('the camp\'s failure is the mode\'s camp hold, closes an open editor, and a retry lifts it', () => {
+    it('the camp\'s failure is the mode\'s camp hold, and a retry lifts it', () => {
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const { camp, modes, editor } = setup(false);
+        const { camp, modes } = setup(false);
         camp.attachSource(source());
         TestBed.tick();
-        editor.open.set(true);
         camp.fail('context-lost');
         expect(modes.camp()).toBe(true);
-        expect(modes.room()).toBe(false);
-        expect(editor.close, 'nothing is customizable in the mode').toHaveBeenCalledOnce();
-        editor.open.set(false);
+        expect(modes.locked(), 'nothing is customizable in the mode').toBe(true);
         camp.to3d();
         expect(modes.camp()).toBe(false);
-    });
-
-    it('the room: a device that cannot draw 3D gets the notice once per visit to the house; a door between rooms does not repeat it', async () => {
-        const { room } = setup(true);
-        room.enterRoom();
-        expect(room.interrupted()).toBe(true);
-        room.dismissInterruption();
-        await room.leaveRoom(false);
-        room.enterRoom();
-        expect(room.interrupted(), 'a door between rooms').toBe(false);
-        await room.leaveRoom(true);
-        room.enterRoom();
-        expect(room.interrupted(), 'the next visit to the house').toBe(true);
-    });
-
-    it('the room\'s failure is the mode\'s room hold', () => {
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        const { room, modes } = setup(false);
-        room.fail('timeout');
-        expect(modes.room()).toBe(true);
-        expect(modes.camp()).toBe(false);
-        expect(room.held()).toBe(true);
     });
 });

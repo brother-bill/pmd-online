@@ -4,11 +4,8 @@ vi.mock('phaser', async () =>
     (await import('../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import Phaser from 'phaser';
-import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../../features/home/services/home-renderer-preference.service';
 import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from '../../features/home/services/camp-renderer-preference.service';
 import { Subject } from 'rxjs';
-import { signal } from '@angular/core';
-import { Home3dWalkService } from '../../features/home/services/home-3d-walk.service';
 import { FullViewHost } from '../../core/services/full-view/full-view-host';
 import { TestApiService } from './test-api.service';
 import { BaseScene } from '../../core/scenes/base/base.scene';
@@ -29,11 +26,6 @@ const testWindow = window as unknown as {
         resetGame(opts?: { starter?: { nature: string; species: string } }): Promise<boolean>;
         settleResetLifecycle(): Promise<void>;
         resetLifecycleState(): { key: string; active: boolean; loading: boolean; pending: readonly string[] }[];
-        homeRendererPreference: {
-            clear(): void;
-            pin2d(): void;
-            state(): { choice: '2d' | '3d' | null; renderer: '2d' | '3d' };
-        };
     };
 };
 afterEach(() => {
@@ -87,8 +79,6 @@ function setup() {
         resetSave: vi.fn(async () => { order.push('wipe'); }),
         completeQuiz: vi.fn(async () => {}), setStoryFlag: vi.fn(async () => {}),
     };
-    const homeRenderer = new HomeRendererPreferenceService();
-    vi.spyOn(homeRenderer, 'setRenderer');
     const campRenderer = new CampRendererPreferenceService();
     vi.spyOn(campRenderer, 'setRenderer');
     const camp3dWalk = { close: vi.fn(async () => { order.push('camp 3d closed'); }), dismissInterruption: vi.fn() };
@@ -99,7 +89,6 @@ function setup() {
         injector: { get: (token: unknown) => token === PokemonLoaderService ? { debugLoadSnapshots: () => [] } : dialogLayer },
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
-        homeRenderer,
         campRenderer,
         camp3dWalk,
         colosseumGate: { useTestGate: vi.fn() },
@@ -111,11 +100,10 @@ function setup() {
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         crafting: { learnTaught: vi.fn(async () => []) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
-        gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn(), forgetWhenClosed: vi.fn() },
+        gallery: { setOpen: vi.fn() }, worldMap: { isOpen: () => false, close: vi.fn() }, homeEditor: { close: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
         fishing: { autoReelForTest: vi.fn() },
-        home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
-        home3dWalk: { leaveRoom: vi.fn(async () => {}), retry: vi.fn() },
+        view3dSwitch: { setForced: vi.fn() },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
         chatter: { hush: vi.fn((on: boolean) => order.push(`hush ${on}`)) },
         session: {
@@ -137,30 +125,12 @@ function setup() {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
     const reads = (service as unknown as { reads: { invalidate: ReturnType<typeof vi.fn> } }).reads;
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, colosseumSpeedChoice, service, reads, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, campRenderer, camp3dWalk, colosseumSpeedChoice, service, reads, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
 
 describe('installed resetGame lifecycle', () => {
-    it('pins 2D on every reset, stores nothing, and takes the pin off and on through its hooks', async () => {
-        const h = setup();
-        await h.reset();
-        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-
-        h.api.homeRendererPreference.clear();
-        expect(h.api.homeRendererPreference.state()).toEqual({ choice: null, renderer: '3d' });
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-        h.api.homeRendererPreference.pin2d();
-        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
-        h.api.homeRendererPreference.clear();
-
-        await h.reset();
-        expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
-        expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
-    });
-
     it("forgets the Colosseum speed a test picked, so the next one's bouts start at the default", async () => {
         const h = setup();
         await h.reset();
@@ -203,7 +173,7 @@ describe('installed resetGame lifecycle', () => {
         await drain();
         await playback;
         await expect(reset).resolves.toBe(true);
-        expect(h.homeRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(h.campRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
         expect(h.scene['player']).toEqual({ inputLocked: false });
         expect(h.order.lastIndexOf('dialog')).toBeLessThan(h.order.indexOf('wipe'));
     });
@@ -356,11 +326,11 @@ describe('installed resetGame lifecycle', () => {
             onCreate: async () => { await opened; h.order.push('old-view-write'); },
         });
         BaseScene.prototype.create.call(h.hub);
-        Object.assign(h.service, { home3dOverlay: { close: () => view.close(), setForced: vi.fn() } });
+        Object.assign(h.service, { camp3dWalk: { close: () => view.close(), dismissInterruption: vi.fn() } });
         const reset = h.reset();
         await vi.advanceTimersByTimeAsync(2000);
         expect(view.isOpen()).toBe(false);
-        expect(h.homeRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(h.campRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
         expect(h.save.resetSave).not.toHaveBeenCalled();
         expect(h.order).not.toContain('sleep');
         expect(h.hub.debugLifecycleTasks).toContain('create');
@@ -385,45 +355,6 @@ describe('installed resetGame lifecycle', () => {
         detach();
         await drain(); await reset;
         expect(h.order.indexOf('colosseum view gone')).toBeLessThan(h.order.indexOf('sleep'));
-    });
-
-    it('awaits the separate walk-view disposal before settling scene work or parking the loop', async () => {
-        const h = setup();
-        const view = new FullViewHost();
-        const detach = view.attach();
-        const opened = view.open();
-        Object.assign(h.scene, {
-            logger: { info: vi.fn() },
-            onCreate: async () => { await opened; h.order.push('old-walk-write'); },
-        });
-        BaseScene.prototype.create.call(h.hub);
-        const walk = Object.assign(view, {
-            inside: signal(true),
-            lost: signal(false),
-            interrupted: signal(false),
-            visitRenderer: signal<'2d' | '3d' | null>('3d'),
-            editorFirst: signal(false),
-            pendingCarry: null,
-            recover: Home3dWalkService.prototype['recover'],
-        }) as unknown as Home3dWalkService;
-        const leaveRoom = vi.fn((endVisit?: boolean) => Home3dWalkService.prototype.leaveRoom.call(walk, endVisit));
-        const retry = vi.fn();
-        Object.assign(h.service, { home3dWalk: { leaveRoom, retry } });
-        const reset = h.reset();
-        await vi.advanceTimersByTimeAsync(2000);
-        // The reset ENDS the visit: a renderer an earlier test carried in
-        // through the camp's 3D door is gone (decorate-entry, 2026-11-21),
-        // and so is a 3D failure's session hold.
-        expect(leaveRoom).toHaveBeenCalledExactlyOnceWith(true);
-        expect((walk as unknown as { visitRenderer: () => unknown }).visitRenderer()).toBeNull();
-        expect(view.isOpen()).toBe(false);
-        expect(h.save.resetSave).not.toHaveBeenCalled();
-        expect(h.order).not.toContain('sleep');
-        expect(h.hub.debugLifecycleTasks).toContain('create');
-        detach();
-        await drain(); await reset;
-        expect(retry).toHaveBeenCalledOnce();
-        expect(h.order.indexOf('old-walk-write')).toBeLessThan(h.order.indexOf('wipe'));
     });
 
     it('awaits floor arrival before rebuilding Articuno and returning', async () => {

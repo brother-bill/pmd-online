@@ -68,11 +68,9 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    but GLTFLoader and DRACOLoader are its dynamic imports, a chunk of
  *    their own fetched only for a shipped slot
  *    (`pmd-model-library-chunk.spec.ts`); neither may be in this one.
- * 3. **Two doors.** Only the camp's walk host and the docked editor's
- *    full view (`Home3dOverlayComponent`, the yard over the camp, doc 77
- *    A5) import the view, each inside @defer, so three.js stays out of the
- *    main chunk. The lake reads the camp's camera input alone, from its
- *    own lazy chunk.
+ * 3. **One door.** Only the camp's walk host mounts the view, inside @defer,
+ *    so three.js stays out of the main chunk; every other importer outside
+ *    this folder is a lazy chunk of its own, named below.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -83,8 +81,6 @@ const HOME_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'camp-3d-view.component.ts');
 const HOST = join('src', 'app', 'features', 'home', 'ui', 'camp-3d', 'camp-3d-walk-host.component.ts');
-/** The docked editor's full view: the yard edited over the camp (doc 77 §2.1, A5). */
-const OVERLAY = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-overlay.component.ts');
 /**
  * The Dev tools model viewer's stage reads the camp's lights and look. It is
  * a lazy chunk of its own, only ever the viewer dialog's dynamic import
@@ -229,7 +225,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
 
-    it('is imported only by the camp walk host and the docked editor, each inside @defer', () => {
+    it('is imported only by the camp walk host, inside @defer, and by lazy chunks', () => {
         // The app's own code: `src/testing` builds specs' fixtures from the
         // pure heightfield, and a spec is never in a chunk.
         const imports = /from\s+['"][^'"]*view-3d\/camp\/|import\(\s*['"][^'"]*view-3d\/camp\//;
@@ -237,7 +233,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER, LAYOUT, YARD_PIECES].sort());
+        expect(importers.sort()).toEqual([HOST, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER, LAYOUT, YARD_PIECES].sort());
         expect(readFileSync(join(APP_ROOT, LAYOUT), 'utf-8').match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-noise']);
         // The yard of the packs' pieces: its own chunk (`camp-yard.ts`), asked for when something stands there.
         const yard = readFileSync(join(APP_ROOT, YARD_PIECES), 'utf-8');
@@ -247,7 +243,7 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         // The lake takes the camp's camera input and nothing else of the camp.
         const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
         expect(lake.match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-3d-input']);
-        for (const site of [HOST, OVERLAY]) {
+        for (const site of [HOST]) {
             const host = readFileSync(join(APP_ROOT, site), 'utf-8');
             // Used in the template only inside a defer block: a second use
             // outside it would make the compiler import it eagerly.

@@ -1,4 +1,4 @@
-import { computed, signal, type ComponentRef, type Signal, type WritableSignal } from '@angular/core';
+import { signal, type ComponentRef, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { vi, type Mock } from 'vitest';
@@ -7,17 +7,11 @@ import { AssetService } from '../app/core/services/asset.service';
 import { CrashReportService } from '../app/core/services/crash-report/crash-report.service';
 import { GraphicsSettingsService } from '../app/core/services/graphics/graphics-settings.service';
 import { DialogService } from '../app/core/services/dialog/dialog.service';
-import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../app/features/home/services/camp-3d-walk.service';
+import { Camp3dWalkService, type PlotFacts, type PlotFrame } from '../app/features/home/services/camp-3d-walk.service';
 import type { WalkShadeFrame } from '../app/features/home/services/walk-frame';
 import { GardenService } from '../app/features/home/services/garden.service';
-import { Home3dOverlayService } from '../app/features/home/services/home-3d-overlay.service';
 import { HomeEditorStore } from '../app/features/home/services/home-editor.store';
 import type { DecorateEntry } from '../app/features/home/lib/decorate-entry';
-import { HomePieceToolbarService, type PieceToolbarAnchor } from '../app/features/home/services/home-piece-toolbar.service';
-import type { PieceToolbarMode } from '../app/features/home/config/piece-toolbar.config';
-import type { FurnitureDef } from '../app/shared/config/furniture-registry';
-import type { Cell, PlacedItem, RoomLayout } from '../app/shared/lib/home-layout/placement';
-import type { Camp3dEditorDrawn } from '../app/features/home/view-3d/camp/camp-3d-editor';
 import { InputBindingsService } from '../app/core/services/input/input-bindings.service';
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { TownLightingService } from '../app/core/services/scene-lighting/town-lighting.service';
@@ -92,31 +86,6 @@ export class FakeCamp3dScene {
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
 
-    // ─── the editor layer (doc 77 §2.2), as `Camp3dScene` exposes it ───
-    readonly setCursor: Mock<(state: Home3dCursorState | null, holdFollow?: boolean) => void> = vi.fn();
-    readonly setHighlight: Mock<(instanceId: string | null) => void> = vi.fn();
-    readonly setFrameInset: Mock<(fraction: number) => void> = vi.fn();
-    /** The yard cell under a client point: one cell per 10 client px from the canvas's corner. */
-    readonly pick: Mock<(rect: Home3dViewRect, x: number, y: number) => Cell | null> = vi.fn((rect: Home3dViewRect, x: number, y: number) =>
-        ({ x: Math.floor((x - rect.left) / 10), y: Math.floor((y - rect.top) / 10) }));
-    readonly pickFree: Mock<(rect: Home3dViewRect, x: number, y: number) => Cell | null> = vi.fn((rect: Home3dViewRect, x: number, y: number) =>
-        ({ x: (x - rect.left) / 10, y: (y - rect.top) / 10 }));
-    /** The standing piece under a point: `pieceAt`'s answer, else `pick`'s cell. */
-    pieceAt: Home3dPick | null = null;
-    readonly pickPiece: Mock<(rect: Home3dViewRect, x: number, y: number) => Home3dPick | null> = vi.fn((rect: Home3dViewRect, x: number, y: number) =>
-        this.pieceAt ?? { cell: this.pick(rect, x, y)!, instanceId: null });
-    readonly cellToClient: Mock<(rect: Home3dViewRect, cell: Cell) => { x: number; y: number } | null> = vi.fn((rect: Home3dViewRect, cell: Cell) =>
-        ({ x: rect.left + cell.x * 10 + 5, y: rect.top + cell.y * 10 + 5 }));
-    /** A yard point on the canvas: x and z by 10 px a unit, y lifted by 10 px a unit. */
-    readonly yardToCanvas: Mock<(point: { x: number; y: number; z: number }) => { x: number; y: number } | null> = vi.fn((point: { x: number; y: number; z: number }) =>
-        ({ x: point.x * 10 + 100.4, y: point.z * 10 - point.y * 10 + 100 }));
-    /** A yard piece's box as drawn (`Camp3dScene.pieceScreenBox`): null (nothing drawn here) unless a spec stands one. */
-    readonly pieceScreenBox: Mock<(instanceId: string, width: number, height: number) => { left: number; top: number; right: number; bottom: number } | null> =
-        vi.fn(() => null);
-    readonly editorDrawn: Mock<() => Camp3dEditorDrawn | null> = vi.fn(() => ({
-        cursor: true, cursorCrossed: false, ghost: false, ghostKind: null, highlighted: null, seeThrough: [], scenerySeeThrough: [], houseSeeThrough: false,
-    }));
-
     constructor(readonly canvas: HTMLCanvasElement, readonly options: Camp3dSceneOptions, private readonly gpu = 'ANGLE (Test GPU)') {
         // The real scene's order: the settings are resolved once, from the
         // new context's GPU string, before anything is built.
@@ -131,14 +100,8 @@ export class FakeCamp3dScene {
     }
 }
 
-/*
- * The room's cursor and pick types, as the camp scene takes them: read off
- * `Camp3dScene`, so this file never imports `view-3d/home` (whose importers
- * `home-3d-chunk.spec.ts` counts).
- */
-type Home3dCursorState = Parameters<Camp3dScene['setCursor']>[0];
-type Home3dViewRect = Parameters<Camp3dScene['pick']>[0];
-type Home3dPick = NonNullable<ReturnType<Camp3dScene['pickPiece']>>;
+/** Read off `Camp3dScene`, so this file never imports `view-3d/home` (whose importers `home-3d-chunk.spec.ts` counts). */
+type Home3dViewRect = Parameters<Camp3dScene['walkPick']>[0];
 
 export const CAMP_FACTS: PlotFacts = {
     terrainId: 'forest',
@@ -164,83 +127,11 @@ export function campFrame(overrides: Partial<PlotFrame> = {}): PlotFrame {
     };
 }
 
-/** The yard the editor rigs open on: 6 x 5, a crate at (1, 1). */
-export const EDITOR_YARD: RoomLayout = {
-    id: 'yard',
-    w: 6,
-    h: 5,
-    placed: [{ instanceId: 'crate-1', furnitureId: 'crate', x: 1, y: 1, rot: 0, layer: 'floor' } as PlacedItem],
-} as RoomLayout;
-
-/** `HomeEditorStore`, as far as the camp's editor mode reads and calls it. */
-export interface FakeHomeEditor {
-    readonly room: WritableSignal<RoomLayout | undefined>;
-    readonly cursor: WritableSignal<Cell>;
-    readonly heldDef: WritableSignal<FurnitureDef | undefined>;
-    readonly fineSteps: WritableSignal<boolean>;
-    readonly rot: WritableSignal<number>;
-    readonly validity: WritableSignal<{ ok: boolean } | null>;
-    readonly itemUnderCursor: () => PlacedItem | undefined;
-    readonly heldFurnitureId: () => string | null;
-    readonly cursorByPointer: () => boolean;
-    readonly previewAt: Mock<(cell: Cell) => void>;
-    readonly placeAt: Mock<(cell: Cell) => Promise<boolean>>;
-    readonly setCursor: Mock<(cell: Cell) => void>;
-    /** The Decorate entry (`HomeEditorStore.entry`): in the yard, the press walks in; a spec sets another. */
+/** Decorate as `HomeEditorStore` offers it to the camp's row. */
+export interface FakeDecorate {
+    /** On the camp, a press goes in; a spec sets another. */
     readonly entry: WritableSignal<DecorateEntry>;
     readonly pressDecorate: Mock<() => boolean>;
-}
-
-function fakeHomeEditor(): FakeHomeEditor {
-    const room = signal<RoomLayout | undefined>(EDITOR_YARD);
-    const cursor = signal<Cell>({ x: 1, y: 1 });
-    const heldDef = signal<FurnitureDef | undefined>(undefined);
-    // As the store: a pointer's moves are the pointer's until anything else moves the cursor (`HomeEditorStore.cursorByPointer`).
-    const pointed = signal<Cell | null>(null);
-    const pointTo = (cell: Cell): void => {
-        cursor.set(cell);
-        pointed.set(cell);
-    };
-    const cursorByPointer = computed(() => pointed() !== null && pointed() === cursor());
-    const itemUnderCursor = computed(() => {
-        const c = cursor();
-        return room()?.placed.find(item => item.x === Math.floor(c.x) && item.y === Math.floor(c.y));
-    });
-    return {
-        room,
-        cursor,
-        heldDef,
-        fineSteps: signal(false),
-        rot: signal(0),
-        validity: signal(null),
-        itemUnderCursor,
-        heldFurnitureId: computed(() => heldDef()?.id ?? null),
-        cursorByPointer,
-        previewAt: vi.fn((cell: Cell) => {
-            const now = cursor();
-            if (!cursorByPointer() || now.x !== cell.x || now.y !== cell.y) pointTo(cell);
-        }),
-        placeAt: vi.fn((cell: Cell) => {
-            pointTo(cell);
-            return Promise.resolve(true);
-        }),
-        setCursor: vi.fn(pointTo),
-        entry: signal<DecorateEntry>({ kind: 'walk-in' }),
-        pressDecorate: vi.fn(() => true),
-    };
-}
-
-/** The docked editor's yard camp (`Home3dOverlayService.attachYardCamp`'s shape): its facts, no walker, the editor's yard as its garden. */
-export function editorYardSource(facts: PlotFacts = { ...CAMP_FACTS, yard: EDITOR_YARD }): PlotSceneSource & {
-    readonly facts: Mock<() => PlotFacts>;
-    readonly frame: Mock<() => PlotFrame | null>;
-    readonly garden: Mock<() => { yard: RoomLayout | null; day: string | null }>;
-} {
-    return {
-        facts: vi.fn(() => facts),
-        frame: vi.fn(() => null),
-        garden: vi.fn(() => ({ yard: facts.yard, day: null })),
-    };
 }
 
 export interface Camp3dViewRig {
@@ -275,20 +166,8 @@ export interface Camp3dViewRig {
     /** Settings → Video's store, the real one (localStorage is reset per test). */
     readonly graphics: GraphicsSettingsService;
     readonly dialogsOpen: ReturnType<typeof signal<boolean>>;
-    /** Editing, whether the docked editor's surface drives input (`DialogService.drivesInput`); true unless a spec says not. */
-    readonly drivesInput: ReturnType<typeof signal<boolean>>;
     readonly bindings: InputBindingsService;
-    /** The editor store's stand-in (editor mode reads it; walking, nothing does). */
-    readonly editor: FakeHomeEditor;
-    /**
-     * `HomePieceToolbarService`, as far as the view reads and calls it: which
-     * bar is up (a spec sets it), the anchor the view publishes, and the call.
-     */
-    readonly toolbar: {
-        readonly mode: WritableSignal<PieceToolbarMode | null>;
-        readonly anchor: Signal<PieceToolbarAnchor | null>;
-        readonly setAnchor: Mock<(anchor: PieceToolbarAnchor | null) => void>;
-    };
+    readonly editor: FakeDecorate;
     /** Let the mount's awaits land, then render. */
     settle(): Promise<void>;
     /** One frame drawn, then render. */
@@ -306,8 +185,6 @@ export interface Camp3dViewOptions {
     readonly gpu?: string;
     /** A phone or tablet (`TouchDeviceService`); absent, a desktop. */
     readonly touch?: boolean;
-    /** Editor mode's source (doc 77 §2.2); absent, the walk. */
-    readonly editorSource?: PlotSceneSource;
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -339,16 +216,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     });
     const loadField = vi.fn(options.field ?? (() => Promise.resolve(campTestField())));
     const dialogsOpen = signal(false);
-    const drivesInput = signal(true);
-    const editor = fakeHomeEditor();
-    const toolbarMode = signal<PieceToolbarMode | null>(null);
-    const toolbarAt = signal<PieceToolbarAnchor | null>(null);
-    const toolbar = {
-        mode: toolbarMode,
-        // The service's own rule: the published point, while there is a bar.
-        anchor: computed(() => (toolbarMode() ? toolbarAt() : null)),
-        setAnchor: vi.fn((anchor: PieceToolbarAnchor | null) => toolbarAt.set(anchor ? { ...anchor } : null)),
-    };
+    const editor: FakeDecorate = { entry: signal<DecorateEntry>({ kind: 'walk-in' }), pressDecorate: vi.fn(() => true) };
     const facts = options.facts === undefined ? CAMP_FACTS : options.facts;
     // Noon by default: the town's `day` keyframe.
     const at = new Date(Date.UTC(2026, 10, 2, 17 + ((options.phaseHour ?? 12) - 12), 0));
@@ -359,11 +227,9 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
             {
                 provide: DialogService,
-                useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()), drivesInput: vi.fn(() => drivesInput()) }),
+                useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()) }),
             },
             { provide: HomeEditorStore, useValue: editor },
-            { provide: HomePieceToolbarService, useValue: toolbar },
-            { provide: Home3dOverlayService, useValue: {} },
             { provide: Camp3dWalkService, useValue: { resting: () => false, plotFacts: () => facts, plotFrame: () => frame(), partingFrame: () => parting(), attach, holdFirstFrame, whenDrawn: () => Promise.resolve(), reportCamera, inputYaw, tap, face, pointsAt } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
@@ -382,7 +248,6 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const graphics = TestBed.inject(GraphicsSettingsService);
     graphics.setMode(options.graphicsMode ?? 'high');
     const fixture = TestBed.createComponent(Camp3dViewComponent);
-    if (options.editorSource) fixture.componentRef.setInput('editorSource', options.editorSource);
     const lost = vi.fn();
     fixture.componentInstance.lostContext.subscribe(lost);
     const el: HTMLElement = fixture.nativeElement;
@@ -411,10 +276,8 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         ownStep,
         graphics,
         dialogsOpen,
-        drivesInput,
         bindings: TestBed.inject(InputBindingsService),
         editor,
-        toolbar,
         settle: async () => {
             fixture.detectChanges();
             await fixture.whenStable();

@@ -32,19 +32,20 @@ export function provideHome2dOnlyDevice(): Provider {
 /**
  * THE rule of 2D-only mode (owner 2026-12-21: "if a person's device can't
  * handle the 3D part of our game, we just have a single default 2D base
- * camp that they can't customize"): a surface is 2D-only when the device
- * cannot draw 3D at all, or when that surface's 3D failed this session (the
- * walk service's `held`). The 3D furniture has no 2D art, so 2D cannot show
- * a player's real camp or room.
+ * camp that they can't customize"): the camp is 2D-only when the device
+ * cannot draw 3D at all, or when its 3D failed this session (the walk
+ * service's `held`). The 3D furniture has no 2D art, so 2D cannot show a
+ * player's real camp or room. The 2D room is always the plain one
+ * (`plainRoom`): the furnished rooms are the packs'.
  */
 export function view2dOnly(cannotDraw: boolean, held: boolean): boolean {
     return cannotDraw || held;
 }
 
 /**
- * The default room of the same size (`view2dOnly`): nothing placed, no
- * wallpaper, no floor. What the 2D view draws in place of a room or a yard;
- * never written anywhere, so the save keeps every piece.
+ * The default room of the same size: nothing placed, no wallpaper, no floor.
+ * What the 2D view draws in place of a room or a yard; never written
+ * anywhere, so the save keeps every piece.
  */
 export function plainRoom(room: RoomLayout): RoomLayout {
     return { id: room.id, w: room.w, h: room.h, placed: [] };
@@ -53,11 +54,11 @@ export function plainRoom(room: RoomLayout): RoomLayout {
 /**
  * 2D-only mode, in one place (`view2dOnly`), for every reader: the plot
  * scene (the default camp, no pieces, no picker), the editor store (no
- * Decorate), the walk hosts (the notice) and the town's ground rows.
+ * Decorate), the notices and the town's ground rows.
  *
- * A leaf on purpose: the walk services keep their failure holds HERE
- * (`campHeld`, `roomHeld`), so the editor store can read the mode without
- * importing the walk services, which import the store.
+ * A leaf on purpose: `Camp3dWalkService` keeps its failure hold HERE
+ * (`campHeld`), so the editor store can read the mode without importing the
+ * walk service.
  *
  * Only what is drawn and offered changes. Nothing here writes the save.
  */
@@ -66,14 +67,10 @@ export class View2dOnlyService {
     private readonly cannot = inject(HOME_DEVICE_CANNOT_DRAW_3D);
     /** The camp's 3D failed this session (`Camp3dWalkService.held`). */
     readonly campHeld = signal(false);
-    /** The room's 3D failed this session (`Home3dWalkService.held`). */
-    readonly roomHeld = signal(false);
     /** The camp (the outdoor plot, its yard, a visited camp) is drawn as the one default camp. */
     readonly camp = computed(() => view2dOnly(this.cannot(), this.campHeld()));
-    /** The room (a tent, a cabin) is drawn as the default room. */
-    readonly room = computed(() => view2dOnly(this.cannot(), this.roomHeld()));
-    /** Nothing is customizable: either surface is 2D-only. */
-    readonly locked = computed(() => this.camp() || this.room());
+    /** Nothing is customizable. */
+    readonly locked = this.camp;
 
     /** The device cannot draw 3D at all (no retry to offer). */
     cannotDraw(): boolean {

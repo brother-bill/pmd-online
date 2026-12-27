@@ -91,14 +91,10 @@ describe('dedicated base room input', () => {
 });
 
 
-/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
+/** What the plain subjects below take off the real prototype. */
 const WALK_HELPERS = {
-    ...Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'leaveYardCamp', 'roomDoor', 'staysPlain2d', 'visitsPlainRoom']
-        .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown])),
-    // The Decorate door's rule reads it (`roomDoor`): no dev preview here.
+    inOwnRoom: Reflect.get(PlotScene.prototype, 'inOwnRoom') as unknown,
     mapPreview: { active: () => false },
-    // The docked editor's camp watcher is an Angular effect: its rules are plot.scene.spec's.
-    watchYardCamp: () => undefined,
 };
 
 const staging = PlotScene.prototype as unknown as {
@@ -147,10 +143,10 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 loadShadowArt: vi.fn(() => stage === 'shadow' ? wait.promise : Promise.resolve()),
                 loadAnimatedProps: vi.fn(() => stage === 'props' ? wait.promise : Promise.resolve()),
                 spawnResidents: vi.fn(() => stage === 'residents' ? wait.promise : Promise.resolve()),
-                buildHouse: vi.fn(), home3d: { attachScene: vi.fn() },
-                applyRoomEffects: vi.fn(), editor: { setHouseDoor: vi.fn() },
+                buildHouse: vi.fn(),
+                applyRoomEffects: vi.fn(), editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
-                home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined }, teardownInterior: vi.fn(),
+                plainRoomNotice: { enter: vi.fn() }, teardownInterior: vi.fn(),
                 interiorOpen: false,
             };
             let settled = false;
@@ -163,7 +159,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             wait.resolve();
             await pending;
             expect(subject.player.inputLocked).toBe(true);
-            expect(subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+            expect(subject.plainRoomNotice.enter).not.toHaveBeenCalled();
             if (stage === 'shadow') expect(subject.loadAnimatedProps).not.toHaveBeenCalled();
             if (stage !== 'residents') expect(subject.buildHouse).not.toHaveBeenCalled();
         });
@@ -277,25 +273,23 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         }
     });
 
-    it('a room shut down any way but its door ends the visit, so a renderer carried in through the camp door does not outlive it (decorate-entry e2e, 2026-11-21)', () => {
-        // A warp, a run or the test reset shuts the room down without
-        // `leaveInterior`: the next visit, through a 2D camp's door, opened
-        // in 3D over a stored 2D, and J and Decorate disagreed with it.
+    it('a room shut down any way but its door ends the visit, so the next one says its notice again', () => {
+        // A warp, a run or the test reset shuts the room down without `leaveInterior`.
         const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
             .mockImplementation(() => undefined);
-        const leaveRoom = vi.fn(async (_endVisit?: boolean) => undefined);
+        const leave = vi.fn();
         const subject = {
             ...WALK_HELPERS,
             roomScene: true, stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { leaveHouse: vi.fn(), setBlockedGround: vi.fn(), setHouseDoor: vi.fn() },
-            home3dWalk: { leaveRoom, isOpen: () => false },
+            plainRoomNotice: { leave },
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             try {
                 staging.onShutdown.call(subject);
             } catch { /* the rest of the teardown has nothing to tear down here */ }
-            expect(leaveRoom).toHaveBeenCalledExactlyOnceWith(true);
+            expect(leave).toHaveBeenCalledExactlyOnceWith(true);
         } finally {
             base.mockRestore();
         }
@@ -321,51 +315,40 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
 
     describe('a failed exit from the room re-arms walk', () => {
-        function exiting(opts: { active?: boolean; room?: RoomLayout } = {}) {
-            const order: string[] = [];
-            const subject = {
+        function exiting(active = true) {
+            return {
                 ...WALK_HELPERS,
-                roomScene: true, departing: false, restaging: false, houseOpen: true, interiorOpen: true,
-                scene: { isActive: () => opts.active ?? true },
+                roomScene: true, departing: false, restaging: false, interiorOpen: true,
+                scene: { isActive: () => active },
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
-                camp3dWalk: { pilots: () => false, isOpen: () => false, leavePlot: vi.fn(async () => undefined) },
-                home3d: { isOpen: () => false },
-                home3dWalk: {
-                    isOpen: () => false,
-                    leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),
-                    enterRoom: vi.fn(() => order.push('enter')),
-                },
-                editor: { setHouseDoor: vi.fn() },
+                plainRoomNotice: { enter: vi.fn(), leave: vi.fn() },
+                editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
-                viewRoom: () => opts.room ?? room,
+                viewRoom: () => room,
                 fadeOut: () => Promise.resolve(),
                 transitionTo: vi.fn(() => Promise.reject(new Error('transition failed'))),
                 cameras: { main: { fadeIn: vi.fn() } },
                 // The real handoff: its catch is the subject.
                 handoffInterior: staging.handoffInterior,
             };
-            return { subject, order };
         }
 
-        it('walk comes back after leaveRoom took it down, and the walker is free again', async () => {
-            const { subject, order } = exiting();
+        it('gives the walker back, with Residents and the notice as they were', async () => {
+            const subject = exiting();
             await expect(staging.leaveInterior.call(subject)).rejects.toThrow('transition failed');
-            expect(order).toEqual(['leave', 'enter']);
-            expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+            expect(subject.plainRoomNotice.leave).toHaveBeenCalledExactlyOnceWith(true);
+            expect(subject.plainRoomNotice.enter).toHaveBeenCalledOnce();
             expect(subject.departing).toBe(false);
             expect(subject.player.inputLocked).toBe(false);
-            expect(subject.editor.setHouseDoor).toHaveBeenLastCalledWith({ place: 'room', access: 'open' }, subject);
+            expect(subject.editor.setInsideHouse).toHaveBeenLastCalledWith(true, subject);
             expect(subject.resumeOutdoorLighting).not.toHaveBeenCalled();
         });
 
-        it('not for a scene that is gone, nor for the yard, which never armed walk', async () => {
-            const gone = exiting({ active: false });
-            await expect(staging.leaveInterior.call(gone.subject)).rejects.toThrow('transition failed');
-            expect(gone.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
-            const yard = exiting({ room: { id: EXTERIOR_ID, w: 8, h: 6, placed: [] } });
-            await expect(staging.leaveInterior.call(yard.subject)).rejects.toThrow('transition failed');
-            expect(yard.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+        it('not for a scene that is gone', async () => {
+            const gone = exiting(false);
+            await expect(staging.leaveInterior.call(gone)).rejects.toThrow('transition failed');
+            expect(gone.plainRoomNotice.enter).not.toHaveBeenCalled();
         });
     });
 });
@@ -373,16 +356,12 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
 // ─── the room scene and the camp's 3D view (ticket #3303) ───
 describe('the dedicated room scene never touches the camp view', () => {
-    it('asks the room walk for 3D on J, and its facts are never asked for the camp', () => {
-        const camp3dWalk = { pilots: vi.fn(() => true), attachSource: vi.fn(), to3d: vi.fn(), leavePlot: vi.fn(async () => {}) };
-        const home3dWalk = { to3d: vi.fn() };
+    it('hands it no source', () => {
+        const camp3dWalk = { pilots: vi.fn(() => true), attachSource: vi.fn() };
         const scene = Object.create(HomeRoomScene.prototype) as HomeRoomScene;
-        Object.assign(scene, { roomScene: true, camp3dWalk, home3dWalk, isUiCaptured: () => false });
+        Object.assign(scene, { roomScene: true, camp3dWalk });
         Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
-        Reflect.get(PlotScene.prototype, 'try3dView').call(scene);
         expect(camp3dWalk.attachSource).not.toHaveBeenCalled();
-        expect(camp3dWalk.to3d).not.toHaveBeenCalled();
-        expect(home3dWalk.to3d).toHaveBeenCalledOnce();
     });
 });
 
@@ -427,7 +406,7 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
                 arrive: vi.fn(async () => { order.push('reveal'); return true; }),
             },
             scene: { isActive: () => true, key: 'HomeRoomScene' },
-            home3dWalk: { leaveRoom: vi.fn(async () => { order.push('3d-down'); }) },
+            plainRoomNotice: { leave: vi.fn() },
             sameShape: (room: RoomLayout) => room.id === staged,
             stageRoom: vi.fn(function (this: Record<string, unknown>, room: RoomLayout) {
                 staged = room.id;
@@ -443,7 +422,6 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
             cursorCell: () => opts.cell ?? { x: 0, y: 4 },
             isUiCaptured: () => false,
             crashReports: { reportRejection: () => () => undefined },
-            enterWalk: vi.fn(() => { order.push('3d-up'); }),
             atDoor: () => false,
             leaveInterior: vi.fn(async () => undefined),
             dialogService: { open: vi.fn() },
@@ -460,27 +438,14 @@ describe('the door to the back room (owner playtest 2026-11-21)', () => {
         await f.call('walkThroughInnerDoor');
         expect(f.shown()).toBe('ext');
         expect(f.order).toEqual([
-            'cover', 'covered', '3d-down', 'select:ext', 'stage:ext',
-            `spawn:${JSON.stringify({ cell: { x: 3, y: 5 }, face: 'up' })}`, '3d-up', 'reveal',
+            'cover', 'covered', 'select:ext', 'stage:ext',
+            `spawn:${JSON.stringify({ cell: { x: 3, y: 5 }, face: 'up' })}`, 'reveal',
         ]);
         expect(f.s['standingRoomId']).toBe('ext');
         expect(f.s['departing']).toBe(false);
         await vi.waitFor(() => expect((f.s['player'] as { inputLocked: boolean }).inputLocked).toBe(false));
         expect((f.s['roomAnnouncer'] as { announce: ReturnType<typeof vi.fn> }).announce).toHaveBeenCalledWith('story.home.room.ext', 'polite');
         expect((f.s['dialogService'] as { open: ReturnType<typeof vi.fn> }).open).not.toHaveBeenCalled();
-    });
-
-    it('fetches the pictures of the room ahead under the curtain, in 2D only', async () => {
-        for (const in3d of [false, true]) {
-            const f = subject({ shown: 'main', cell: { x: 9, y: 1 } });
-            const rooms = (f.s['editor'] as { rooms: () => RoomLayout[] }).rooms();
-            const ahead = rooms.findIndex(room => room.id === 'ext');
-            rooms[ahead] = { ...rooms[ahead], placed: [{ instanceId: 'b', furnitureId: 'bench', x: 0, y: 0, rot: 0, layer: 'object' }] };
-            (f.s['home3dWalk'] as { isOpen?: () => boolean }).isOpen = () => in3d;
-            f.s['loadPlacedArt'] = vi.fn(async (placed: readonly { furnitureId: string }[]) => { f.order.push(`art:${placed[0].furnitureId}`); return true; });
-            await f.call('walkThroughInnerDoor');
-            expect(f.order.slice(0, 5)).toEqual(in3d ? ['cover', 'covered', '3d-down', 'select:ext', 'stage:ext'] : ['cover', 'covered', 'art:bench', '3d-down', 'select:ext']);
-        }
     });
 
     it('keeps the walker on the door they came in by until the room is on screen (home-back-room e2e, 2026-11-22)', async () => {

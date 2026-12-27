@@ -1,9 +1,8 @@
 <div id="game-container">
     <!-- Canvas Injected Here -->
-    @if (home3dWalk.isOpen()) {
-        <app-home-3d-walk-host />
-    } @else if (home3dWalk.interrupted() || home3dWalk.offered()) {
-        <app-home-3d-walk-host />
+    <!-- The plain 2D room's one notice, on a device that cannot draw 3D (PlainRoomNoticeService). -->
+    @if (plainRoomNotice.shown()) {
+        <app-view-3d-fallback-notice surface="room" (dismissed)="plainRoomNotice.dismiss()" />
     }
     <!-- The camp's 3D view (#3303, B3D-10), in place under the HUD: up
          while the camp is shown in 3D, interrupted, or offered again after
@@ -17,7 +16,7 @@
     }
     <app-ui-overlay *ngIf="uiOverlayReady()" [class.menu-open]="dungeon.groundMenuOpen()"></app-ui-overlay>
     <!-- The one bottom-right HUD dock (#3112): the chat's resting form, the
-         house's Decorate/Residents and the walk's "3D view", each
+         home's Decorate/Residents and the camp's "3D view", each
          declared where its logic lives (appHudDockItem). Inside the canvas
          box, so it never straddles a pillarbox bar; after the overlay and
          the walk host, so it stacks above both. -->
@@ -141,18 +140,6 @@
 @if (pond.isOpen()) {
     <app-pond-overlay></app-pond-overlay>
 }
-<!-- The home in 3D (ticket #1583): the home editor in 3D, in full
-     view for the pond's reason. The three.js view inside it is behind
-     @defer. -->
-@if (home3d.isOpen()) {
-    <app-home-3d-overlay></app-home-3d-overlay>
-}
-<!-- Decorate in 3D swaps one 3D view for another (walk mode and the docked
-     editor's view, both ways): the outgoing view's picture, held dimmed
-     under the loading indicator until the incoming one has drawn, so the
-     2D view never shows in between (owner playtest 2026-11-29). Over the
-     full view, which comes up under it. Renders nothing between swaps. -->
-<app-view-3d-handover></app-view-3d-handover>
 <!-- The one short notice (ScreenNoticeService; owner 2026-11-30: Auto's
      step-down line sat under the chat). Screen space, over the full views it
      can come from, and placed clear of the chat, the dock, the deck and the
@@ -197,9 +184,9 @@
 <!-- The touch buttons' shortcut (X by default, remappable in Controls): it
      hides app-touch-controls and shows it again. While hidden, a tap offers
      one small "Show buttons" button near a corner, except under a full view
-     (the pond, the home editor in 3D), which has no touch deck either. -->
+     (the pond), which has no touch deck either. -->
 @if (uiOverlayReady()) {
-    <app-touch-buttons-shortcut [covered]="pond.isOpen() || home3d.isOpen()"></app-touch-buttons-shortcut>
+    <app-touch-buttons-shortcut [covered]="pond.isOpen()"></app-touch-buttons-shortcut>
 }
 <!-- This browser cannot draw the game with WebGL (webgl-support.ts): the
      page instead of the game, with what to try, Try again and the game on

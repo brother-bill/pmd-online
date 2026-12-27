@@ -7,7 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
 import { InputDeviceService, TOUCH_DECK_FAMILY, padGlyph } from '../../../../../core/services/input/input-device.service';
-import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { View3dSwitchService } from '../../../../home/services/view-3d-switch.service';
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
@@ -330,7 +330,7 @@ export class ControlsDialogComponent {
     protected readonly groupIntroKeys = GROUP_INTRO_KEYS;
     private readonly data = injectDialogData(CONTROLS_DIALOG);
 
-    private readonly home3d = inject(Home3dOverlayService);
+    private readonly home3d = inject(View3dSwitchService);
 
     /**
      * An action whose feature is switched off is not listed: a row for a

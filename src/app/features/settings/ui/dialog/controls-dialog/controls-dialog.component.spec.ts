@@ -6,7 +6,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
-import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
+import { View3dSwitchService } from '../../../../home/services/view-3d-switch.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import {
     ALL_INPUT_ACTIONS,
@@ -778,7 +778,7 @@ describe('ControlsDialogComponent', () => {
     });
 
     it("lists the home's 3D view key only while its feature is on (ticket #1583)", () => {
-        h = render([{ provide: Home3dOverlayService, useValue: { enabled: () => false } }]);
+        h = render([{ provide: View3dSwitchService, useValue: { enabled: () => false } }]);
         expect(h.el.textContent).not.toContain('Try the 3D view again');
         // …and its camera, section and all.
         expect(h.el.textContent).not.toContain('3D camera');
@@ -916,7 +916,7 @@ describe('ControlsDialogComponent', () => {
         it('opens at the top, on its first row, when the section is not listed (3D off)', async () => {
             h = render([
                 { provide: DIALOG_DATA, useValue: { section: 'home3d' } },
-                { provide: Home3dOverlayService, useValue: { enabled: () => false } },
+                { provide: View3dSwitchService, useValue: { enabled: () => false } },
             ]);
             await h.fixture.whenStable();
             expect(document.activeElement).toBe(h.el.querySelector('.binding-actions button'));

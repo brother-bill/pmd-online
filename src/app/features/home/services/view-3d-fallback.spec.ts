@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { DeferBlockBehavior, DeferBlockState, TestBed, type ComponentFixture } from '@angular/core/testing';
 import type * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -23,7 +23,6 @@ import { fakeDialogService } from '../../../../testing/fakes/dialog';
 import { ManualTimer } from '../../../../testing/fakes/manual-timer';
 import { keyEchoTranslation } from '../../../../testing/fakes/translation';
 import { Camp3dWalkHostComponent } from '../ui/camp-3d/camp-3d-walk-host.component';
-import { Home3dWalkHostComponent } from '../ui/home-3d/home-3d-walk-host.component';
 import type { Camp3dScene, Camp3dSceneOptions } from '../view-3d/camp/camp-3d-scene';
 import { CAMP_3D_CROWNS, CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY } from '../view-3d/camp/camp-3d-view.component';
 import { CAMP_CROWNS } from '../view-3d/camp/camp-3d-crowns';
@@ -31,14 +30,11 @@ import type { CampHeightfield } from '../view-3d/camp/camp-heightfield';
 import { home3dPieces, home3dShell } from '../view-3d/home/home-3d-layout';
 import { home3dModelSpots } from '../view-3d/home/home-3d-models';
 import { Home3dRoom, type Home3dModelSource } from '../view-3d/home/home-3d-room';
-import { Home3dScene } from '../view-3d/home/home-3d-scene';
 import { CAMP_RENDERER_STORAGE_KEY } from './camp-renderer-preference.service';
 import { Camp3dWalkService, type PlotFrame } from './camp-3d-walk.service';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
-import { Home3dOverlayService } from './home-3d-overlay.service';
-import { Home3dWalkService } from './home-3d-walk.service';
+import { View3dSwitchService } from './view-3d-switch.service';
 import { HomeEditorStore } from './home-editor.store';
-import { HOME_RENDERER_STORAGE_KEY } from './home-renderer-preference.service';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline } from './view-3d-fallback';
 import { GardenService } from './garden.service';
 
@@ -106,7 +102,7 @@ interface FallbackRig {
     readonly el: HTMLElement;
     readonly game: ReturnType<typeof fakeGame>['game'];
     readonly ownStep: ReturnType<typeof vi.fn>;
-    readonly walk: Home3dWalkService | Camp3dWalkService;
+    readonly walk: Camp3dWalkService;
     /** What the 3D view is in the page as. */
     readonly viewSelector: string;
     readonly reported: ReturnType<typeof vi.fn>;
@@ -144,16 +140,6 @@ async function expectPlayable2d(rig: FallbackRig, curtain: Promise<void>): Promi
 // The home room
 // ---------------------------------------------------------------------------
 
-/** The shell's mount of the room's walk host (`phaser-game.component.html`). */
-@Component({
-    selector: 'app-room-stage',
-    imports: [Home3dWalkHostComponent],
-    template: `@if (walk.isOpen() || walk.interrupted()) { <app-home-3d-walk-host /> }`,
-})
-class RoomStageComponent {
-    readonly walk = inject(Home3dWalkService);
-}
-
 /** The camp's mount (`phaser-game.component.html`). */
 @Component({
     selector: 'app-camp-stage',
@@ -189,262 +175,10 @@ function placed(def: FurnitureDef, x: number): PlacedItem {
     return { instanceId: `${def.id}-1`, furnitureId: def.id, x, y: 1, rot: 0, layer: 'object' };
 }
 
-interface RoomRigOptions {
-    readonly defer?: DeferBlockBehavior;
-    readonly device?: Home3dDeviceBlock | null;
-    readonly deadlineMs?: number;
-    readonly placed?: readonly PlacedItem[];
-}
-
-async function roomRig(options: RoomRigOptions = {}) {
-    const { game, ownStep } = fakeGame();
-    const reported = vi.fn();
-    const editorRoom = signal<RoomLayout | undefined>({ id: 'main', w: 8, h: 6, placed: [...(options.placed ?? [])] });
-    const heldDef = signal<FurnitureDef | null>(null);
-    const device = vi.fn(() => options.device ?? null);
-    const timer = new ManualTimer();
-    await TestBed.configureTestingModule({
-        imports: [RoomStageComponent],
-        deferBlockBehavior: options.defer ?? DeferBlockBehavior.Playthrough,
-        providers: [
-            { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
-            { provide: CrashReportService, useValue: { reportRejection: vi.fn((where: string) => (error: unknown) => reported(where, error)) } },
-            { provide: DialogService, useValue: fakeDialogService({ drivesInput: vi.fn(() => true) }) },
-            {
-                provide: HomeEditorStore,
-                useValue: {
-                    open: signal(false),
-                    room: editorRoom,
-                    cursor: signal({ x: 0, y: 0 }),
-                    heldDef,
-                    heldFurnitureId: computed(() => heldDef()?.id ?? null),
-                    fineSteps: signal(false),
-                    itemUnderCursor: signal(undefined),
-                    rot: signal(0),
-                    validity: signal(null),
-                    previewAt: vi.fn(),
-                },
-            },
-            { provide: HOME_3D_DEVICE, useValue: device },
-            { provide: VIEW_3D_MOUNT_DEADLINE_MS, useValue: options.deadlineMs ?? DEADLINE_MS },
-            { provide: VIEW_3D_DEADLINE_TIMER, useValue: timer },
-            InputBindingsService,
-            { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
-            { provide: SheetLoaderService, useValue: { get: () => undefined } },
-            { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
-            { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
-        ],
-    }).compileComponents();
-    const overlay = TestBed.inject(Home3dOverlayService);
-    overlay.setForced(true);
-    overlay.attachScene({ room: editorRoom, facts: () => ({ style: 'house', residents: [] }), frame: () => null });
-    const walk = TestBed.inject(Home3dWalkService);
-    const fixture = TestBed.createComponent(RoomStageComponent) as ComponentFixture<unknown>;
-    const el: HTMLElement = fixture.nativeElement;
-    document.body.append(el);
-    const rig: FallbackRig & { readonly walk: Home3dWalkService; readonly device: typeof device } = {
-        fixture, el, game, ownStep, walk, viewSelector: 'app-home-3d-view', reported, device,
-    };
-    /** The room scene's door: into walk mode, the curtain held for a first 3D frame (`PlotScene.enterWalk`). */
-    const enter = async (): Promise<{ readonly curtain: Promise<void> }> => {
-        walk.enterRoom();
-        const curtain = walk.willShow() ? walk.whenDrawn() : Promise.resolve();
-        await settle(fixture);
-        return { curtain };
-    };
-    return { ...rig, enter, timer };
-}
-
 /** Is the walk service's mount deadline still running? (`View3dMountDeadline.armed`) */
-function deadlineArmed(walk: Home3dWalkService | Camp3dWalkService): boolean {
+function deadlineArmed(walk: Camp3dWalkService): boolean {
     return (walk as unknown as { deadline: View3dMountDeadline }).deadline.armed;
 }
-
-/**
- * No loop: out of the house and back in stays 2D, and asks for no 3D; the
- * player's own "3D view" tries again. `heal` takes the forced failure away
- * first, so the retry can be seen to work.
- */
-async function expectRoomHeldUntilTo3d(
-    rig: Awaited<ReturnType<typeof roomRig>>, renderers: () => number, heal: () => void = () => undefined,
-): Promise<void> {
-    const made = renderers();
-    await rig.walk.leaveRoom(true);
-    await settle(rig.fixture);
-    expect(rig.el.querySelector('app-view-3d-fallback-notice'), 'the notice goes with the room').toBeNull();
-    await rig.enter();
-    expect(rig.walk.isOpen()).toBe(false);
-    expect(rig.walk.held()).toBe(true);
-    // 2D-only mode (owner 2026-12-21): the room is the default one, and the
-    // notice says so once on this visit too, "Try 3D again" beside it.
-    expect(rig.walk.interrupted(), 'the notice again, once for this visit').toBe(true);
-    await settle(rig.fixture);
-    expect(rig.el.querySelectorAll('app-view-3d-fallback-notice'), 'one notice').toHaveLength(1);
-    expect(rig.el.querySelector('app-view-3d-fallback-notice [data-command="retry"]'), 'with its retry').not.toBeNull();
-    expect(renderers(), 'no 3D was asked for again').toBe(made);
-    expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY), 'a failure is not a choice').toBeNull();
-    heal();
-    rig.walk.to3d();
-    await settle(rig.fixture);
-    expect(rig.walk.held()).toBe(false);
-    expect(rig.walk.isOpen()).toBe(true);
-}
-
-describe('the home room falls back to a playable 2D room (owner 2026-11-19)', () => {
-    const createRenderer = vi.fn();
-
-    beforeEach(() => {
-        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        vi.stubGlobal('ResizeObserver', class {
-            observe = vi.fn();
-            disconnect = vi.fn();
-        });
-        // The GPU boundary and the loop's first frame, as the view's own spec replaces them.
-        createRenderer.mockReset().mockImplementation(() => ({
-            dispose: () => undefined,
-            forceContextLoss: () => undefined,
-            renderLists: { dispose: () => undefined },
-        }) as unknown as THREE.WebGLRenderer);
-        vi.spyOn(Home3dScene.prototype as unknown as { createRenderer(): THREE.WebGLRenderer }, 'createRenderer')
-            .mockImplementation(() => createRenderer());
-        vi.spyOn(Home3dScene.prototype, 'start').mockImplementation(() => undefined);
-        vi.spyOn(Home3dScene.prototype, 'resize').mockImplementation(() => undefined);
-    });
-
-    afterEach(() => {
-        TestBed.resetTestingModule();
-        vi.unstubAllGlobals();
-        vi.restoreAllMocks();
-        document.body.replaceChildren();
-    });
-
-    it('walks in 3D when nothing fails: the view mounts, meets its deadline and raises no notice', async () => {
-        const rig = await roomRig();
-        await rig.enter();
-        expect(rig.walk.isOpen()).toBe(true);
-        expect(rig.el.querySelector('app-home-3d-view')).not.toBeNull();
-        expect(rig.game.loop.callback, 'Phaser steps headless behind the 3D room').not.toBe(rig.ownStep);
-        expect(deadlineArmed(rig.walk), 'the view said it was ready: the deadline is met').toBe(false);
-        expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
-    });
-
-    it('the lazy 3D chunk does not download (offline, a stale deploy, a 404)', async () => {
-        const rig = await roomRig({ defer: DeferBlockBehavior.Manual });
-        const { curtain } = await rig.enter();
-        const [block] = await rig.fixture.getDeferBlocks();
-        await block.render(DeferBlockState.Error);
-        await expectPlayable2d(rig, curtain);
-        expect(rig.walk.held()).toBe(true);
-        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
-    });
-
-    it('the lazy 3D chunk never arrives: the mount deadline takes it down', async () => {
-        const rig = await roomRig({ defer: DeferBlockBehavior.Manual, deadlineMs: 20 });
-        const { curtain } = await rig.enter();
-        const [block] = await rig.fixture.getDeferBlocks();
-        await block.render(DeferBlockState.Loading);
-        // While it loads, Phaser was never handed over: the 2D room is live underneath.
-        expect(rig.game.loop.callback).toBe(rig.ownStep);
-        rig.timer.advance(19);
-        await settle(rig.fixture);
-        expect(rig.walk.isOpen(), 'not before its time').toBe(true);
-        rig.timer.advance(1);
-        await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
-    });
-
-    it('three.js cannot create the renderer (no WebGL context)', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const working = createRenderer.getMockImplementation()!;
-        createRenderer.mockImplementation(() => { throw new Error('Error creating WebGL context.'); });
-        const rig = await roomRig();
-        const { curtain } = await rig.enter();
-        await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length, () => createRenderer.mockImplementation(working));
-    });
-
-    it('the context is lost during play and never restored', async () => {
-        const rig = await roomRig();
-        const { curtain } = await rig.enter();
-        expect(rig.walk.isOpen()).toBe(true);
-        const canvas = rig.el.querySelector<HTMLCanvasElement>('app-home-3d-view canvas')!;
-        const lost = new Event('webglcontextlost', { cancelable: true });
-        canvas.dispatchEvent(lost);
-        expect(lost.defaultPrevented).toBe(true);
-        await expectPlayable2d(rig, curtain);
-        // Never restored: nothing waits on a `webglcontextrestored`, and nothing
-        // builds another renderer, not even once the mount deadline's time is up.
-        rig.timer.advance(DEADLINE_MS);
-        await settle(rig.fixture);
-        expect(rig.walk.isOpen()).toBe(false);
-        expect(createRenderer).toHaveBeenCalledOnce();
-        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length);
-    });
-
-    it("the scene's build throws once the renderer exists", async () => {
-        const failure = new Error('build threw');
-        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        vi.spyOn(Home3dScene.prototype, 'setCursor').mockImplementation(() => { throw failure; });
-        const rig = await roomRig();
-        const { curtain } = await rig.enter();
-        expect(logged).toHaveBeenCalledWith('[Home3D] renderer could not start', failure);
-        await expectPlayable2d(rig, curtain);
-    });
-
-    it('the frame loop throws', async () => {
-        const failure = new Error('frame threw');
-        vi.mocked(Home3dScene.prototype.start).mockImplementation(function (this: Home3dScene) {
-            (this as unknown as { options: { onFrameError(error: unknown): void } }).options.onFrameError(failure);
-        });
-        const rig = await roomRig();
-        const { curtain } = await rig.enter();
-        expect(rig.reported).toHaveBeenCalledWith('home-3d/frame', failure);
-        await expectPlayable2d(rig, curtain);
-        await expectRoomHeldUntilTo3d(rig, () => createRenderer.mock.calls.length,
-            () => vi.mocked(Home3dScene.prototype.start).mockImplementation(() => undefined));
-    });
-
-    for (const network of ['reject', 'hang'] as const) {
-        it(`models and pictures that ${network} still let the view mount and meet its deadline, with no notice`, async () => {
-            // Every request the library or the manifest makes ${network}s; jsdom's images never load at all.
-            vi.stubGlobal('fetch', vi.fn(() => network === 'reject'
-                ? Promise.reject(new TypeError('Failed to fetch'))
-                : new Promise<Response>(() => undefined)));
-            const rig = await roomRig({ placed: standingItems() });
-            await rig.enter();
-            expect(rig.walk.isOpen()).toBe(true);
-            expect(deadlineArmed(rig.walk), 'the view said it was ready with its models still out').toBe(false);
-            expect(rig.el.querySelector('app-home-3d-view')).not.toBeNull();
-            expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
-        });
-    }
-
-    it("a device that cannot draw 3D: the 2D room, and no renderer asked for", async () => {
-        const rig = await roomRig({ device: 'no-webgl' });
-        await rig.enter();
-        expect(rig.walk.isOpen()).toBe(false);
-        expect(createRenderer).not.toHaveBeenCalled();
-        expect(rig.game.loop.callback).toBe(rig.ownStep);
-        expect(rig.game.canvas.style.visibility).toBe('visible');
-        // The device's gate, not a failure: no notice.
-        expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
-        // "3D view" is inert there: nothing can switch it to a renderer it does not have.
-        rig.walk.to3d();
-        await settle(rig.fixture);
-        expect(rig.walk.isOpen()).toBe(false);
-    });
-
-    it('a second failure report (the deadline after the view) raises no second notice', async () => {
-        const rig = await roomRig({ defer: DeferBlockBehavior.Manual });
-        await rig.enter();
-        rig.walk.fail('context-lost');
-        rig.walk.fail('timeout');
-        await settle(rig.fixture);
-        expect(rig.el.querySelectorAll('app-view-3d-fallback-notice')).toHaveLength(1);
-        expect(console.warn).toHaveBeenCalledOnce();
-    });
-});
 
 // ---------------------------------------------------------------------------
 // Missing and failing models (the view must still mount)
@@ -528,7 +262,7 @@ async function campRig(options: CampRigOptions = {}) {
             { provide: CAMP_3D_CROWNS, useValue: () => Promise.resolve(CAMP_CROWNS) },
         ],
     }).compileComponents();
-    TestBed.inject(Home3dOverlayService).setForced(true);
+    TestBed.inject(View3dSwitchService).setForced(true);
     const walk = TestBed.inject(Camp3dWalkService);
     const fixture = TestBed.createComponent(CampStageComponent) as ComponentFixture<unknown>;
     const el: HTMLElement = fixture.nativeElement;
@@ -723,12 +457,6 @@ describe('the camp falls back to a playable 2D camp (owner 2026-11-19)', () => {
         expect(rig.el.querySelector('app-view-3d-fallback-notice')).toBeNull();
     });
 
-    it('a room failure holds the room only: the camp still walks in 3D', async () => {
-        const rig = await campRig();
-        TestBed.inject(Home3dWalkService).fail('context-lost');
-        await rig.arrive();
-        expect(rig.walk.isOpen()).toBe(true);
-    });
 });
 
 describe('View3dMountDeadline', () => {

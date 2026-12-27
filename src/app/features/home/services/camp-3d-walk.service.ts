@@ -7,13 +7,11 @@ import { FullViewHost } from '../../../core/services/full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';
 import { VIEW_3D_DEADLINE_TIMER, VIEW_3D_MOUNT_DEADLINE_MS, View3dMountDeadline, type View3dFailure } from './view-3d-fallback';
 import { HOME_3D_DEVICE } from './home-3d-capability';
-import { Home3dOverlayService } from './home-3d-overlay.service';
-import { HomeEditorStore } from './home-editor.store';
-import { View3dHandoverService } from './view-3d-handover.service';
+import { View3dSwitchService } from './view-3d-switch.service';
 import { View2dOnlyService } from './view-2d-only.service';
 import type { PlotFacts, PlotFrame, PlotPoint, PlotSceneSource, PlotTap } from './plot-scene-source';
 import type { WalkShadeFrame } from './walk-frame';
-import type { CampCameraFraming } from '../lib/decorate-return';
+import type { CampCameraFraming } from '../lib/yard-spot';
 import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 
@@ -43,18 +41,16 @@ export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('
 });
 
 /**
- * Non-modal camp renderer (ticket #3303): `Home3dWalkService`'s shape for
- * the outdoor plot. The scene still owns every movement and verb; this
- * decides only whether the 3D view is up.
+ * Non-modal camp renderer (ticket #3303). The scene still owns every
+ * movement and verb; this decides only whether the 3D view is up.
  *
  * It shows when ALL of these hold: a source is attached (the plot is
  * standing on a camp), the camp is in the pilot, the device can draw it
- * (`HOME_3D_DEVICE`), the 3D switch is on (`Home3dOverlayService.enabled`),
- * the camp preference is 3D, the editor is closed, and the camp's 3D has not
- * failed this session (`held`).
+ * (`HOME_3D_DEVICE`), the 3D switch is on (`View3dSwitchService.enabled`),
+ * the camp preference is 3D, and the camp's 3D has not failed this session
+ * (`held`).
  *
- * **The last resort** (owner 2026-11-19), as for the room
- * (`Home3dWalkService`): any failure — the chunk, the renderer, the context,
+ * **The last resort** (owner 2026-11-19): any failure — the chunk, the renderer, the context,
  * the heightmap, the build, a frame, a mount past
  * `HOME_3D_WALK.mountDeadlineMs` — is `fail()`: the 2D camp, one notice, and
  * no 3D again this session until the player tries again (`to3d`) or a reload.
@@ -66,13 +62,11 @@ export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('
  */
 @Injectable({ providedIn: 'root' })
 export class Camp3dWalkService extends FullViewHost {
-    private readonly editor = inject(HomeEditorStore);
-    private readonly overlay = inject(Home3dOverlayService);
+    private readonly switch3d = inject(View3dSwitchService);
     private readonly preference = inject(CampRendererPreferenceService);
     private readonly device = inject(HOME_3D_DEVICE);
     private readonly pilot = inject(CAMP_3D_PILOT_TERRAINS);
     private readonly ui = inject(UiSettingsService);
-    private readonly handover = inject(View3dHandoverService);
     private readonly source = signal<PlotSceneSource | null>(null);
     /** The camera's cover as the plot was left (`leavePlot`), until the view is gone or a source attaches: see `partingFrame`. */
     private parting: { readonly shade: WalkShadeFrame } | null = null;
@@ -127,14 +121,14 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * Could the camp be shown in 3D right now — a pilot camp attached, a
-     * device that can draw it, the switch on and the editor closed? While
+     * device that can draw it and the switch on? While
      * the 2D camp is up, what puts the dock's "3D view" button on screen
      * (`Camp3dWalkHostComponent`).
      */
     readonly offered = computed(() => {
         const source = this.source();
         return !!source && this.pilots(source.facts().terrainId) && this.capable()
-            && this.overlay.enabled() && !this.editor.open();
+            && this.switch3d.enabled();
     });
 
     constructor() {
@@ -156,8 +150,6 @@ export class Camp3dWalkService extends FullViewHost {
             stopListening();
             this.deadline.disarm();
         });
-        // The camp's walk mode is a surface a Decorate swap hands over to (`View3dHandoverService`).
-        this.handover.addHost(this);
         effect(() => {
             const show = this.shows();
             untracked(() => {
@@ -166,10 +158,6 @@ export class Camp3dWalkService extends FullViewHost {
                     this._coming.set(false);
                     this.deadline.arm();
                 } else if (!show && this.isOpen()) {
-                    // Decorate on a lot walked in the camp's view: the docked
-                    // editor's camp comes up in its place, behind a held
-                    // picture rather than the 2D lot (owner playtest 2026-11-29).
-                    if (this.editor.open()) this.handover.begin();
                     void this.close();
                 }
             });
@@ -267,14 +255,14 @@ export class Camp3dWalkService extends FullViewHost {
 
     /** The outdoor plot starts to load: `coming`, where the camp opens in 3D here. */
     announce(): void {
-        this._coming.set(untracked(() => this.overlay.enabled() && this.preference.renderer() === '3d' && !this.modes.camp()));
+        this._coming.set(untracked(() => this.switch3d.enabled() && this.preference.renderer() === '3d' && !this.modes.camp()));
     }
 
     /**
      * Before any scene transition off the plot: the source goes, and this
-     * resolves once the mounted view has disposed and Phaser is awake —
-     * awaited as `Home3dWalkService.leaveRoom` is. The camera's cover at
-     * that moment is kept for the view's last draws (`partingFrame`).
+     * resolves once the mounted view has disposed and Phaser is awake. The
+     * camera's cover at that moment is kept for the view's last draws
+     * (`partingFrame`).
      */
     leavePlot(): Promise<void> {
         // A second leave with the source already gone (the shutdown after a
@@ -291,8 +279,7 @@ export class Camp3dWalkService extends FullViewHost {
         this.interrupted.set(false);
         this.noticed = false;
         // Once the leaving view is gone nobody draws under that cover: the
-        // next view (the docked editor's yard, whose source draws no frame)
-        // must not mount under it.
+        // next view must not mount under it.
         const left = this.parting;
         return this.close().then(() => {
             if (this.parting === left) this.parting = null;
@@ -329,9 +316,6 @@ export class Camp3dWalkService extends FullViewHost {
             this._held.set(true);
             this.interrupted.set(true);
             this.noticed = true;
-            // Nothing is customizable in 2D-only mode: an editor open over
-            // the view that failed (the docked editor's) closes with it.
-            if (untracked(this.editor.open)) this.editor.close();
         }
         void this.close();
     }
@@ -349,7 +333,7 @@ export class Camp3dWalkService extends FullViewHost {
     /**
      * The mounted walk view, after each drawn frame: its camera
      * (`StageSetCamera`), whose azimuth the walker's keys turn by
-     * (`inputYaw`) and whose framing the yard's Decorate keeps (`framing`).
+     * (`inputYaw`) and whose framing a camp staged anew takes up (`framing`).
      * A view's first report is where a framing `resumeFraming` left takes
      * effect, once. Null on its way out.
      */
@@ -385,7 +369,7 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * The next walk view mounts on this framing rather than the camera's
-     * start (the camp the yard's Decorate left, `decorate-return.ts`).
+     * start (the camp staged anew round the walker, `yard-spot.ts`).
      * Taken once by that view (`reportCamera`), and dropped with the
      * plot (`leavePlot`) if no view mounts before then.
      */

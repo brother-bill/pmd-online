@@ -13,7 +13,7 @@ import { PmdOrbitCamera } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { padButtonPressed, padStick } from '../../../../shared/lib/input/gamepad-poll';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { CampMovable } from '../../lib/camp-spots';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { home3dShell } from '../home/home-3d-layout';
 import type { Home3dRoomArt } from '../home/home-3d-room';
 import { Home3dScene } from '../home/home-3d-scene';

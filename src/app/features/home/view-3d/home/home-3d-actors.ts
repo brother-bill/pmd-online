@@ -1,4 +1,4 @@
-import type { Home3dActorFrame, Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dActorFrame, Home3dRoomFrame } from '../../services/home-3d-frame';
 import { walkActorPose, type WalkLeaderFrame } from '../../services/walk-frame';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';

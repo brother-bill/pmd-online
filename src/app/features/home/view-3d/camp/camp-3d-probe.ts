@@ -5,8 +5,6 @@ import type { GraphicsAutoRun } from '../../../../core/services/graphics/graphic
 import type { GraphicsSettingsService, GraphicsStepDown } from '../../../../core/services/graphics/graphics-settings.service';
 import type { SceneService } from '../../../../core/services/scene/scene.service';
 import type { Camp3dWalkService, PlotFacts } from '../../services/camp-3d-walk.service';
-import type { HomeEditorStore } from '../../services/home-editor.store';
-import type { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { qualityOfPreset, type GraphicsChoicePreset, type GraphicsQuality } from '../../../../shared/lib/graphics/graphics-settings';
 import { LookSwitches, type LookTarget } from '../../../../shared/lib/three/look-switches';
 import { PhaserLoopPark } from '../../../../shared/lib/three/phaser-park';
@@ -39,11 +37,6 @@ export interface CampProbeView {
     readonly walk: Pick<Camp3dWalkService, 'inputYaw'>;
     readonly promptChip: Signal<{ text: string } | null>;
     readonly facts: PlotFacts | null;
-    readonly editing: Signal<boolean>;
-    readonly editor: Pick<HomeEditorStore, 'cursor'>;
-    readonly pointedPiece: Signal<string | null>;
-    readonly nameChip: Signal<{ text: string } | null>;
-    readonly toolbar: Pick<HomePieceToolbarService, 'anchor'>;
     readonly interrupted: boolean;
     readonly autoRun: Pick<GraphicsAutoRun, 'stop' | 'begin'>;
     onAutoStepDown(step: GraphicsStepDown): void;
@@ -109,43 +102,15 @@ export function installCampProbe(view: CampProbeView): () => void {
             facts: view['facts'],
             /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
             signOnCanvas: signOnCanvas(view),
-            /** True in editor mode (doc 77 §2.2): the docked editor's yard over the camp. */
-            editing: view['editing'](),
-            /**
-             * Editing, what the editor layer draws (`Camp3dScene.editorDrawn`:
-             * the cursor, its verdict, the ghost, the highlight and the
-             * see-through), the store's cursor cell, the piece a pointer
-             * points at, the name chip's words and where the piece
-             * toolbar stands (client px, null with no bar); null walking.
-             */
-            editor: view['editing']()
-                ? {
-                    drawn: view['scene']?.editorDrawn() ?? null,
-                    cursor: view['editor'].cursor(),
-                    pointed: view['pointedPiece'](),
-                    name: view['nameChip']()?.text ?? null,
-                    toolbar: view['toolbar'].anchor(),
-                }
-                : null,
         }),
         /**
-         * Editing, where yard cell (x, y)'s centre is on screen, client px
-         * (`Camp3dScene.cellToClient`), so a spec clicks the yard as a
-         * player does; null walking, with no camp, or off the yard.
-         */
-        cellToClient: (x: number, y: number) => {
-            const scene = view['scene'];
-            if (!view['editing']() || !scene) return null;
-            return scene.cellToClient(view['canvas']().nativeElement.getBoundingClientRect(), { x, y });
-        },
-        /**
-         * Walking, where plot px (x, y) on the ground is on screen, client
+         * Where plot px (x, y) on the ground is on screen, client
          * px (`Camp3dScene.plotToCanvas`), so a spec clicks the camp to walk
-         * there as a player does; null editing, with no camp, or off the lens.
+         * there as a player does; null with no camp, or off the lens.
          */
         plotToClient: (x: number, y: number) => {
             const scene = view['scene'];
-            if (view['editing']() || !scene) return null;
+            if (!scene) return null;
             const rect = view['canvasRect']();
             // Projected straight onto the client box, so the full view's zoom is already in it.
             const at = scene.plotToCanvas(x, y, 0, rect.width, rect.height);

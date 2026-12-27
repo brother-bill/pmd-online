@@ -21,7 +21,7 @@ import {
 } from '../../../../shared/lib/graphics/graphics-settings';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import { resolveRoomEffects } from '../../lib/room-effects';
-import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
+import type { Home3dRoomFrame } from '../../services/home-3d-frame';
 import { home3dActorInsideWalls, home3dActors, home3dRoomBodyWidth, type Home3dActor, type Home3dActorReach } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { Cell, PlacedItem, RoomLayout } from '../../../../shared/lib/home-layout/placement';

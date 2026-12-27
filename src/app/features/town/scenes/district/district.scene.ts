@@ -189,7 +189,7 @@ import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-sna
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
-import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
+import { worldBoxToClient } from './world-box-to-client';
 import { GhostNameplate } from './ghost-nameplate';
 import { GuildMarkService } from '../../services/guild-roll/guild-mark.service';
 import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
@@ -3762,7 +3762,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const camera = this.cameras?.main;
         const canvas = this.game?.canvas?.getBoundingClientRect();
         const anchor = box && camera && canvas
-            ? roomBoxToClient(
+            ? worldBoxToClient(
                 box,
                 camera.worldView,
                 { x: camera.x, y: camera.y, width: camera.width, height: camera.height },

@@ -7,35 +7,22 @@ import { describe, expect, it } from 'vitest';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 
 /**
- * The home's 3D view is a lazy chunk (ticket #1583, step 2), held by a spec
- * rather than by care — the lake's (`lakeside-chunk.spec.ts`) boundary, for
- * a second door:
+ * The 3D room's renderer (`Home3dScene`), which the furnished rooms draw in,
+ * stays out of the main chunk, held by a spec rather than by care:
  *
  * 1. **Its size.** Bundled as the app build does it, with everything the
- *    main chunk already carries marked external, so what is measured is
- *    what the first switch to 3D downloads: three.js, `shared/lib/three`,
- *    this folder and what it takes from the camp's (the flower dressing
- *    and the garden's marks, which the room's beds share with the camp's).
- *    Budget: `HOME_3D.maxGzipBytes`, 175 KB gzip. The look switches
- *    (`look-switches.ts`, doc 79) and the probe's half that reaches them
- *    (`home-3d-probe.ts`) are the e2e probe's dynamic import, a chunk of
- *    their own that no player fetches, so they are left out and held out.
- *    So is the hover outline (`object-outline-rings.ts`, 2026-11-25), the
- *    view's `loadOutline`, asked for at the room's first draw. So is the
- *    post chain (`stage-post.ts` and three's postprocessing addons, #4819),
- *    the view's `loadPost`, asked for only where a setting wants AO
- *    (`home3dPostWanted`): Low, Medium and the software row never fetch it.
- *    So are the emotes' particles and the sheets' player under them
- *    (`home-3d-emote-particles.ts`, `particle-sheet-player.ts`, 2026-11-29,
- *    to pay for the actors' eased size), the scene's `loadEmotes`, asked for
- *    by the first frame with an effect or the first wet bed's sparkle. So
- *    are the sprites' own shadows (`pmd-actor-sun-shadows.ts`), which only
- *    a dressed set (`Home3dScene.dress`, the Dev tools) asks for.
- * 2. **Its two doors.** Only the editor and walk hosts import the view,
- *    each inside @defer so three.js stays out of the main chunk. The
- *    camp's 3D view (`features/home/view-3d/camp`, ticket #3303) is three.js too and
- *    builds on this folder's pieces, so it may import them; its own door,
- *    the camp walk host, is held the same way (`camp-3d-chunk.spec.ts`).
+ *    main chunk already carries marked external: three.js,
+ *    `shared/lib/three`, this folder and what it takes from the camp's.
+ *    Budget: `HOME_3D.maxGzipBytes`, 175 KB gzip. What the scene asks for on
+ *    demand is a chunk of its own, left out and held out: the hover outline
+ *    (`object-outline-rings.ts`), the post chain (`stage-post.ts` and three's
+ *    postprocessing addons, #4819), the emotes' particles and the sheets'
+ *    player under them (`home-3d-emote-particles.ts`), and the sprites' own
+ *    shadows (`pmd-actor-sun-shadows.ts`).
+ * 2. **Its doors.** Each file outside this folder that imports from it is a
+ *    lazy chunk's own, named below with why. The camp's 3D view
+ *    (`view-3d/camp`) builds on this folder's pieces, and its own door is
+ *    held the same way (`camp-3d-chunk.spec.ts`).
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -44,10 +31,8 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/home');
 const CAMP_DIR = join(APP_ROOT, 'src/app/features/home/view-3d/camp');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
-const ENTRY = join(FEATURE_DIR, 'home-3d-view.component.ts');
-const OVERLAY = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-overlay.component.ts');
+const ENTRY = join(FEATURE_DIR, 'home-3d-scene.ts');
 
-const WALK_HOST = join('src', 'app', 'features', 'home', 'ui', 'home-3d', 'home-3d-walk-host.component.ts');
 /**
  * The Dev tools model viewer's stage fits a model as the room does
  * (`home3dStandModel`). It is a lazy chunk of its own, only ever the viewer
@@ -82,13 +67,13 @@ esbuild.build({
     plugins: [{ name: 'main-chunk-is-external', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             if (args.kind === 'entry-point') return undefined;
-            // The probe's own half (doc 79's look switches, home-3d-probe.ts) and the models' color grades
+            // The look switches (doc 79) and the models' color grades
             // (model-finish.ts and the parser, model-parser.ts, fetched with the first model file), the hover outline (object-outline-rings.ts, asked for at
             // the room's first draw) and the post chain (stage-post.ts, asked for where a setting wants AO) are dynamic
             // imports: chunks of their own, as the app build splits them. So are the emotes and the sheets' player
             // (home-3d-emote-particles.ts, asked for by the first frame with an effect or the first wet bed), and a dressed
             // set's sprite shadows (pmd-actor-sun-shadows.ts, asked for by the Dev tools' furnished rooms alone).
-            if (args.kind === 'dynamic-import' && /look-switches$|\/home-3d-probe$|\/model-finish$|\/model-parser$|\/object-outline-rings$|\/stage-post$|\/home-3d-emote-particles$|\/pmd-actor-sun-shadows$/.test(args.path)) return { path: args.path, external: true };
+            if (args.kind === 'dynamic-import' && /look-switches$|\/model-finish$|\/model-parser$|\/object-outline-rings$|\/stage-post$|\/home-3d-emote-particles$|\/pmd-actor-sun-shadows$/.test(args.path)) return { path: args.path, external: true };
             if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
             if (!args.path.startsWith('.')) return { path: args.path, external: true };
             const resolved = join(args.resolveDir, args.path);
@@ -108,7 +93,7 @@ function sources(dir: string): readonly string[] {
 }
 
 describe('Home 3D lazy chunk (ticket #1583)', () => {
-    it('keeps three.js and the home view under 175 KB gzip', () => {
+    it('keeps three.js and the room scene under 175 KB gzip', () => {
         const measured = JSON.parse(
             execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
                 env: { ...process.env, APP_ROOT, FEATURE_DIR, CAMP_DIR, THREE_LIB_DIR, ENTRY },
@@ -121,8 +106,8 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.raw).toBeGreaterThan(200 * 1024);
         expect(HOME_3D.maxGzipBytes).toBe(175 * 1024);
         expect(measured.gzip).toBeLessThan(HOME_3D.maxGzipBytes);
-        // The probe's own half (`home-3d-probe.ts`, doc 79's look switches) is its dynamic import, never in here.
-        expect(measured.inputs.filter(input => /look-switches\.ts|home-3d-probe\.ts/.test(input))).toEqual([]);
+        // The look switches (doc 79) are the probes' dynamic import, never in here.
+        expect(measured.inputs.filter(input => /look-switches\.ts/.test(input))).toEqual([]);
         // The hover outline's hull and ring (`object-outline-rings.ts`) is its own chunk, asked for at the room's first draw
         // (`Home3dSceneOptions.loadOutline`); the room's marks read `object-outline.ts`, which holds no ring.
         expect(measured.inputs.filter(input => /object-outline-rings\.ts/.test(input))).toEqual([]);
@@ -136,24 +121,16 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
         expect(measured.inputs.some(input => input.endsWith('home-3d-scene.ts'))).toBe(true);
     }, 60_000);
 
-    it('is imported only by the editor and walk hosts, inside @defer', () => {
+    it('is imported only by chunks that are lazy themselves', () => {
         // `src/testing/` is spec support (the furniture fit audit stands the room's pieces), never in a bundle, as a spec is not.
         const importers = sources(join(APP_ROOT, 'src'))
             .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => !path.startsWith(join(APP_ROOT, 'src', 'testing') + sep))
             .filter(path => /view-3d\/home\/|'\.\.\/home\/home-3d/.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([OVERLAY, WALK_HOST, MODEL_VIEWER_STAGE, PACK_ROOM_STAGE, PACK_ROOM_LOOK, PACK_ROOM_SET, LAKE_VIEW].sort());
+        expect(importers.sort()).toEqual([MODEL_VIEWER_STAGE, PACK_ROOM_STAGE, PACK_ROOM_LOOK, PACK_ROOM_SET, LAKE_VIEW].sort());
         // The lake takes the room's input helpers and nothing else of the room.
         const lake = readFileSync(join(APP_ROOT, LAKE_VIEW), 'utf-8');
         expect(lake.match(/view-3d\/home\/[\w-]+/g)).toEqual(['view-3d/home/home-3d-input']);
-        for (const site of [OVERLAY, WALK_HOST]) {
-            const overlay = readFileSync(join(APP_ROOT, site), 'utf-8');
-            // Used in the template only inside the defer block: a second use
-            // outside it would make the compiler import it eagerly.
-            expect(overlay.match(/<app-home-3d-view\b/g) ?? []).toHaveLength(1);
-            expect(overlay.indexOf('@defer')).toBeGreaterThan(-1);
-            expect(overlay.indexOf('@defer')).toBeLessThan(overlay.indexOf('<app-home-3d-view'));
-        }
     });
 });

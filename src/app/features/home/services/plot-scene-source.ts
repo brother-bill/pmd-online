@@ -1,5 +1,5 @@
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import type { Cell, PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { Home3dYardHouse } from './home-3d-yard-house';
 import type {
     WalkChatLine,
@@ -36,18 +36,6 @@ export interface PlotPoint {
  */
 export interface PlotTap {
     readonly point: PlotPoint;
-    readonly piece: string | null;
-}
-
-/**
- * Where a click (or a tap) on the room's 3D walk canvas landed: the cell
- * under it (`cell`, the anchor of the piece hit, if one was), the floor
- * point itself in room tiles (`point`, fractional), and the piece hit, by
- * instance id, or null.
- */
-export interface RoomTap {
-    readonly cell: Cell;
-    readonly point: Cell;
     readonly piece: string | null;
 }
 

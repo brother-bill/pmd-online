@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_RENDERER_PREVIEW_KEY, CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from './camp-renderer-preference.service';
-import { HomeRendererPreferenceService } from './home-renderer-preference.service';
 
 /** A service as a page load builds it. */
 function freshService(): CampRendererPreferenceService {
@@ -52,16 +51,6 @@ describe('CampRendererPreferenceService', () => {
         service.clearChoice();
         expect(service.choice()).toBeNull();
         expect(service.renderer()).toBe('3d');
-    });
-
-    it('pins the camp apart from the room', () => {
-        const camp = freshService();
-        const room = TestBed.inject(HomeRendererPreferenceService);
-        camp.setRenderer('2d');
-        expect(room.renderer()).toBe('3d');
-        camp.clearChoice();
-        room.setRenderer('2d');
-        expect(camp.renderer()).toBe('3d');
     });
 
     it('opens in 3D where the browser blocks storage', () => {

@@ -28,11 +28,10 @@ import { terrainMapJson } from '../../../../testing/home-zone-maps';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), and the structure resolver, off the real prototype for the plain subjects below. */
+/** What the plain subjects below take off the real prototype. */
 const WALK_HELPERS = {
-    ...Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'standingStructure', 'leaveYardCamp', 'roomDoor']
-        .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown])),
-    // The Decorate door's rule reads it (`roomDoor`): no dev preview here.
+    standingStructure: Reflect.get(PlotScene.prototype, 'standingStructure') as unknown,
+    inOwnRoom: Reflect.get(PlotScene.prototype, 'inOwnRoom') as unknown,
     mapPreview: { active: () => false },
 };
 
@@ -430,9 +429,9 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             suspendOutdoorLighting: suspend, resumeOutdoorLighting: resume,
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
-            cameras: { main: { fadeIn: vi.fn() } }, editor: { setHouseDoor: vi.fn() },
+            cameras: { main: { fadeIn: vi.fn() } }, editor: { setInsideHouse: vi.fn() },
             visits: { readOnly: () => false }, houseOpen: true, interiorOpen: true,
-            viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined },
+            viewRoom: () => undefined, plainRoomNotice: { enter: vi.fn() },
             attachCamp3d: vi.fn(),
         };
         await methods.handoffInterior.call(subject, () => Promise.resolve(), () => {}, () => Promise.resolve());
@@ -440,8 +439,8 @@ describe('plot lighting lifecycle', () => {
         subject.roomScene = true;
         await expect(methods.handoffInterior.call(subject, () => Promise.reject(new Error('fade')), () => {}, () => Promise.resolve())).rejects.toThrow('fade');
         expect(resume).not.toHaveBeenCalled();
-        // The door `mountRoom` opened, again: a tent's here (no saved room), blocked with its reason.
-        expect(subject.editor.setHouseDoor).toHaveBeenCalledWith({ place: 'room', access: 'tent' }, subject);
+        // As `mountRoom` said it, again: a tent's here (no saved room), where nobody lives.
+        expect(subject.editor.setInsideHouse).toHaveBeenCalledWith(false, subject);
     });
 
     it('suspends before loading or staging a room, including failed mounts', async () => {
