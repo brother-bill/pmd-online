@@ -50,18 +50,18 @@ interface PayLine {
 
 /** Each star count's words ("2★ (two stars)"), never the glyphs alone (WCAG 1.4.1). */
 const STARS_KEY: Readonly<Record<1 | 2 | 3, string>> = {
-    1: 'story.square.swapshop.stars.1',
-    2: 'story.square.swapshop.stars.2',
-    3: 'story.square.swapshop.stars.3',
+    1: 'story.swapshop.stars.1',
+    2: 'story.swapshop.stars.2',
+    3: 'story.swapshop.stars.3',
 };
 
 /** The live-region sentence for each place a swapped item can land. */
 const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
-    bag: 'story.square.swapshop.announce.bag',
-    delivered: 'story.square.swapshop.announce.bag',
-    storage: 'story.square.swapshop.announce.storage',
-    owed: 'story.square.swapshop.announce.owed',
-    declined: 'story.square.swapshop.announce.declined',
+    bag: 'story.swapshop.announce.bag',
+    delivered: 'story.swapshop.announce.bag',
+    storage: 'story.swapshop.announce.storage',
+    owed: 'story.swapshop.announce.owed',
+    declined: 'story.swapshop.announce.declined',
 };
 
 /**
@@ -116,9 +116,9 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
         AutoScrollOverflowDirective,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.square.swapshop.title')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.square.swapshop.title') }}</h2>
-            <p class="lede" pmdDialogHeader>{{ t('story.square.swapshop.lede') }}</p>
+        <app-pmd-dialog-frame [label]="t('story.swapshop.title')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ t('story.swapshop.title') }}</h2>
+            <p class="lede" pmdDialogHeader>{{ t('story.swapshop.lede') }}</p>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -126,7 +126,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 [tabs]="tabs"
                 [selected]="tab()"
                 (selectedChange)="selectTab($event)"
-                [ariaLabel]="t('story.square.swapshop.tabs')" />
+                [ariaLabel]="t('story.swapshop.tabs')" />
 
             <div
                 class="tab-panel"
@@ -136,14 +136,14 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                 <div class="layout">
                     <div class="pane">
                         @if (loaded() && rows().length === 0) {
-                        <p class="empty">{{ t(tab() === 'named' ? 'story.square.swapshop.empty.named' : 'story.square.swapshop.empty.any') }}</p>
+                        <p class="empty">{{ t(tab() === 'named' ? 'story.swapshop.empty.named' : 'story.swapshop.empty.any') }}</p>
                         }
                         <ul
                             class="swaps"
                             [appPmdCursorList]="rows()"
                             pageSize="auto"
                             #list="appPmdCursorList"
-                            [ariaLabel]="t(tab() === 'named' ? 'story.square.swapshop.list.named' : 'story.square.swapshop.list.any')">
+                            [ariaLabel]="t(tab() === 'named' ? 'story.swapshop.list.named' : 'story.swapshop.list.any')">
                             @for (slot of list.window(); track slot.item.outputId) { @let row = slot.item;
                             <li class="row" [appPmdCursorRow]="slot">
                                 <button
@@ -190,19 +190,19 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                             </span>
                         </div>
                         @if (row.kind === 'named') {
-                        <h4 class="heading">{{ t('story.square.swapshop.takes') }}</h4>
+                        <h4 class="heading">{{ t('story.swapshop.takes') }}</h4>
                         <ul class="lines">
                             @for (line of inputLines(); track line.itemId) {
                             <li class="line" [class.short]="!line.held">
                                 <span class="line-name">{{ line.name }}</span>
                                 <span class="line-flag">
-                                    {{ t(line.held ? 'story.square.swapshop.held' : 'story.square.swapshop.missing') }}
+                                    {{ t(line.held ? 'story.swapshop.held' : 'story.swapshop.missing') }}
                                 </span>
                             </li>
                             }
                         </ul>
                         } @else {
-                        <h4 class="heading" [id]="payId">{{ t('story.square.swapshop.any.pay', { need: row.count }) }}</h4>
+                        <h4 class="heading" [id]="payId">{{ t('story.swapshop.any.pay', { need: row.count }) }}</h4>
                         <ul class="lines pay" [attr.aria-labelledby]="payId">
                             @for (line of payLines(); track line.itemId) {
                             <li class="line pay-line">
@@ -210,29 +210,29 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                                 <button
                                     type="button"
                                     libGameBtn variant="secondary" class="step less"
-                                    [attr.aria-label]="t('story.square.swapshop.any.less', { item: line.name })"
+                                    [attr.aria-label]="t('story.swapshop.any.less', { item: line.name })"
                                     [attr.aria-disabled]="line.chosen <= 0 ? 'true' : null"
                                     (click)="choose(line.itemId, -1)">
                                     -
                                 </button>
                                 <span class="pay-count">
-                                    {{ t('story.square.swapshop.any.count', { chosen: line.chosen, held: line.held }) }}
+                                    {{ t('story.swapshop.any.count', { chosen: line.chosen, held: line.held }) }}
                                 </span>
                                 <button
                                     type="button"
                                     libGameBtn variant="secondary" class="step more"
-                                    [attr.aria-label]="t('story.square.swapshop.any.more', { item: line.name })"
+                                    [attr.aria-label]="t('story.swapshop.any.more', { item: line.name })"
                                     [attr.aria-disabled]="line.chosen >= line.held || chosenCount() >= row.count ? 'true' : null"
                                     (click)="choose(line.itemId, 1)">
                                     +
                                 </button>
                             </li>
                             } @empty {
-                            <li class="line none">{{ t('story.square.swapshop.any.none-held') }}</li>
+                            <li class="line none">{{ t('story.swapshop.any.none-held') }}</li>
                             }
                         </ul>
                         <p class="chosen" aria-live="polite">
-                            {{ t('story.square.swapshop.any.chosen', { count: chosenCount(), need: row.count }) }}
+                            {{ t('story.swapshop.any.chosen', { count: chosenCount(), need: row.count }) }}
                         </p>
                         }
                         <!-- What it needs first, then whom it helps and what it does. -->
@@ -251,7 +251,7 @@ const DELIVERED: Readonly<Record<SwapDelivery, string>> = {
                             [attr.aria-disabled]="canSwap() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="swap()">
-                            {{ t('story.square.swapshop.swap') }}
+                            {{ t('story.swapshop.swap') }}
                         </button>
                         <p class="why" [id]="whyId">{{ refusalReason() }}</p>
                     </section>
@@ -553,8 +553,8 @@ export class SwapShopDialogComponent {
     protected readonly payId = `swapshop-${this.uid}-pay`;
 
     protected readonly tabs: readonly PmdTab<SwapShopTab>[] = [
-        { key: 'named', label: this.t('story.square.swapshop.tab.named') },
-        { key: 'any', label: this.t('story.square.swapshop.tab.any') },
+        { key: 'named', label: this.t('story.swapshop.tab.named') },
+        { key: 'any', label: this.t('story.swapshop.tab.any') },
     ];
     protected readonly tab = signal<SwapShopTab>('named');
     protected readonly starsKey = STARS_KEY;
@@ -637,17 +637,17 @@ export class SwapShopDialogComponent {
     protected readonly refusalReason = computed(() => {
         if (this.busy()) return '';
         const row = this.selected();
-        if (!row) return this.t('story.square.swapshop.why.none');
+        if (!row) return this.t('story.swapshop.why.none');
         const plan = this.plan();
-        if (!plan) return this.t('story.square.swapshop.why.loading');
+        if (!plan) return this.t('story.swapshop.why.loading');
         if (plan.ok) return '';
         if (plan.reason === 'picks') {
-            return this.t('story.square.swapshop.why.picks', {
+            return this.t('story.swapshop.why.picks', {
                 need: row.kind === 'any' ? row.count : 0,
                 count: this.chosenCount(),
             });
         }
-        return this.t('story.square.swapshop.why.short', {
+        return this.t('story.swapshop.why.short', {
             items: plan.missing.map(id => this.itemName(id)).join(', '),
         });
     });
@@ -667,7 +667,7 @@ export class SwapShopDialogComponent {
             this.party.set(party);
         } catch (error) {
             this.crashReports.reportRejection('swap-shop-dialog')(error);
-            this.announcement.set(this.t('story.square.swapshop.error'));
+            this.announcement.set(this.t('story.swapshop.error'));
         }
     }
 
@@ -709,10 +709,10 @@ export class SwapShopDialogComponent {
 
     /** "Ready" when a press would swap now (named) or "Any five" (any-five, which waits on the picks). */
     protected rowState(row: SwapRecipe): string {
-        if (row.kind === 'any') return this.t('story.square.swapshop.row.any');
+        if (row.kind === 'any') return this.t('story.swapshop.row.any');
         const counts = this.counts();
         const ready = row.inputs.every(id => (counts?.get(id) ?? 0) > 0);
-        return this.t(ready ? 'story.square.swapshop.row.ready' : 'story.square.swapshop.row.not-ready');
+        return this.t(ready ? 'story.swapshop.row.ready' : 'story.swapshop.row.not-ready');
     }
 
     /** "Helps: …" for the selected item: the team members it helps, by the bag hook's species test. */
@@ -767,7 +767,7 @@ export class SwapShopDialogComponent {
             this.announcement.set(this.resultSentence(result));
         } catch (error) {
             this.crashReports.reportRejection('swap-shop-dialog')(error);
-            this.announcement.set(this.t('story.square.swapshop.error'));
+            this.announcement.set(this.t('story.swapshop.error'));
         } finally {
             this.busy.set(false);
         }
@@ -777,14 +777,14 @@ export class SwapShopDialogComponent {
         if (result.ok) return this.t(DELIVERED[result.delivery], { item: this.itemName(result.recipe.outputId) });
         switch (result.reason) {
             case 'unknown':
-                return this.t('story.square.swapshop.refused.unknown');
+                return this.t('story.swapshop.refused.unknown');
             case 'picks':
-                return this.t('story.square.swapshop.why.picks', {
+                return this.t('story.swapshop.why.picks', {
                     need: result.recipe?.kind === 'any' ? result.recipe.count : 0,
                     count: this.chosenCount(),
                 });
             case 'short':
-                return this.t('story.square.swapshop.why.short', {
+                return this.t('story.swapshop.why.short', {
                     items: (result.missing ?? []).map(id => this.itemName(id)).join(', '),
                 });
         }

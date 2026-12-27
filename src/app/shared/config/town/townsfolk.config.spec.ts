@@ -163,8 +163,10 @@ describe('townsfolk.config (#1887)', () => {
             // `tutor`) stand on the counter and are not drawn, and the swap
             // stall changed hands. It is Smeargle's Look Studio (`studio`,
             // owner 2026-11-22), and Sableye, PMDO's swap keeper, stands
-            // beside it as a plain talker. A counter whose keeper is another
-            // species is no longer the PMDO owner's to send to.
+            // beside it as a plain talker. The music stall is the same case
+            // since 2026-12-21: Croagunk's Swap Shop (`swapshop`), with
+            // Kricketune a plain talker beside it. A counter whose keeper is
+            // another species is no longer the PMDO owner's to send to.
             const role = (name: string) => /^(.+)_Owner$/.exec(name)?.[1]?.toLowerCase() ?? null;
             const handedOver: string[] = [];
             for (const entry of MAPS) {
@@ -182,7 +184,7 @@ describe('townsfolk.config (#1887)', () => {
                     }
                 }
             }
-            expect(handedOver).toEqual(['north:Swap_Owner → studio']);
+            expect(handedOver).toEqual(['north:Swap_Owner → studio', 'north:Music_Owner → swapshop']);
         });
 
         it('leaves a townsfolk as scenery only with the reason written down', () => {

@@ -41,6 +41,7 @@ export type NorthStationKey =
     | 'megashop'
     | 'relearner'
     | 'studio'
+    | 'swapshop'
     | 'quiz'
     | 'dojo'
     | 'yard'
@@ -159,6 +160,32 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // shadow under the counter's top (y 528–538), the counter (x
         // 448–495, y 528–547) drawn over his feet.
         behindCounter: { keeperDy: -9, front: { x: 448, y: 528, w: 48, h: 20 } },
+    },
+    // Croagunk's Swap Shop (doc 88 §5, §8 EX-2c), on PMDO's own `music`
+    // marker: the music stall on the north road, west of the post office.
+    // Kricketune only ever talked in front of it, so the counter stood empty
+    // until the owner sent Croagunk here from the square (2026-12-21). He
+    // stands on the verge east of the stall now with Nosepass still beside
+    // him, their lines kept (`north.json`'s NPCs layer, `Music_Owner` and
+    // `Locator_Owner`). Nosepass had to come along: the road is the only way
+    // to this counter, and from (224,176) he took half the ground its prompt
+    // is offered from (`townsfolk-reach.spec.ts` asks for 65% of it).
+    //
+    // A COUNTER, Electivire's and Smeargle's shape on another road: its
+    // outline runs x 224..271, y 144..163, and the obstacle layer blocks
+    // y 144..160 there, so the marker is inside it, the player is served
+    // from the road below, and `swappable` is absent.
+    {
+        key: 'swapshop',
+        anchor: 'music',
+        x: 248,
+        y: 152,
+        labelKey: 'story.swapshop.station',
+        npcId: '0453',
+        npcName: 'Croagunk',
+        // As his two twins stand behind theirs: his shadow under the
+        // counter's top, the counter drawn over his feet.
+        behindCounter: { keeperDy: -9, front: { x: 224, y: 144, w: 48, h: 20 } },
     },
     // Intake, by the guild tree — the first thing a new arrival walks past.
     {
