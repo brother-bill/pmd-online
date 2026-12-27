@@ -23,7 +23,7 @@ import {
 import { raw } from './html.ts';
 import { createSiteContext, renderPage } from './layout.ts';
 import type { SitePage } from './page.ts';
-import { API_LINK_PREFIX, discussHref, FOOTER_NOTICE, isStaticSitePath } from './site.ts';
+import { API_POST_PREFIX, discussPath, FOOTER_NOTICE, isStaticSitePath } from './site.ts';
 import { renderSitemap, sitemapUrls } from './sitemap.ts';
 import { FIXTURE_NAVIGATION_URLS, FIXTURE_SPA, fixtureBuild, fixturePage } from './spec-fixtures.ts';
 
@@ -72,7 +72,7 @@ function check(pages: SitePage[], options: SiteOptions = {}): { problems: string
         pages: options.sources ?? pages.map(page => ({ path: page.path, source: 'pages/x/page.ts' })),
         written: options.written ?? written,
         spaTargets: FIXTURE_SPA,
-        apiLinkPrefix: API_LINK_PREFIX,
+        apiPostPrefix: API_POST_PREFIX,
         footerNotice: FOOTER_NOTICE,
         isStaticPath: isStaticSitePath,
         log: line => logs.push(line),
@@ -186,22 +186,42 @@ test('internal links and fragments resolve; links are https', () => {
     has(body('<img src="/missing.png" alt="" width="1" height="1">'), /"\/missing.png": is not a generated page/);
 });
 
-test('a link under the API prefix passes only as an <a rel="nofollow"> to a plain path below it', () => {
+test('nothing links under the API prefix: a page that has a GET there fails', () => {
     const body = (markup: string) => check([fixturePage({ body: raw(markup) })]).problems;
-    const href = discussHref('move', 'tackle');
-    assert.deepEqual(body(`<a href="${href}" rel="nofollow">Discuss</a> <a href="${ORIGIN}${href}" rel="noopener nofollow">Discuss</a>`), []);
-
-    has(body(`<a href="${href}">x</a>`), /links under \/api\/pmd\/wiki\/discuss\/ without rel="nofollow"/);
-    has(body(`<a href="${href}" rel="noopener">x</a>`), /without rel="nofollow"/);
-    has(body(`<a href="${API_LINK_PREFIX}" rel="nofollow">x</a>`), /is not a plain path under/);
-    has(body(`<a href="${href}?a=1" rel="nofollow">x</a>`), /is not a plain path under/);
-    has(body(`<a href="${href}#a" rel="nofollow">x</a>`), /is not a plain path under/);
-    // nofollow opens that prefix and nothing else, and only to an <a>.
-    for (const other of ['/api/pmd/save', '/api/pmd/wiki/discuss', `${API_LINK_PREFIX}../../save`, '/wiki/nowhere/']) {
+    const path = discussPath('move', 'tackle');
+    const get = /is a GET under \/api\/pmd\/wiki\/discuss\//;
+    for (const markup of [
+        `<a href="${path}">x</a>`,
+        `<a href="${path}" rel="nofollow">x</a>`,
+        `<a href="${ORIGIN}${path}" rel="nofollow">x</a>`,
+        `<a href="https://www.pmd-online.com${path}">x</a>`,
+        `<img src="${path}" alt="" width="1" height="1">`,
+        `<form><button formaction="${path}">x</button></form>`,
+        `<form method="post"><button formaction="${path}" formmethod="get">x</button></form>`,
+        `<form action="${path}"></form>`,
+    ]) {
+        has(body(markup), get);
+    }
+    for (const other of ['/api/pmd/save', '/api/pmd/wiki/discuss', `${API_POST_PREFIX}../../save`]) {
         has(body(`<a href="${other}" rel="nofollow">x</a>`), /is not a generated page/);
     }
-    has(body(`<img src="${href}" alt="" width="1" height="1">`), /is not a generated page/);
-    has(check([fixturePage()], { sitemap: urls => [...urls, ORIGIN + href] }).problems, /sitemap.xml: .*discuss\/move\/tackle is not a generated page/);
+    has(check([fixturePage()], { sitemap: urls => [...urls, ORIGIN + path] }).problems, /sitemap.xml: .*discuss\/move\/tackle is not a generated page/);
+    has(check([fixturePage()], { entry: { '/llms.txt': `[Discuss](${ORIGIN}${path})` } }).problems, /llms.txt: link .* is a GET under/);
+});
+
+test('a form posts to a plain path under the API prefix, and nowhere else', () => {
+    const body = (markup: string) => check([fixturePage({ body: raw(markup) })]).problems;
+    const path = discussPath('move', 'tackle');
+    const post = (inner: string) => body(`<form method="post">${inner}</form>`);
+    assert.deepEqual(post(`<button formaction="${path}">x</button> <button type="button">y</button>`), []);
+    assert.deepEqual(body(`<form method="POST" action="${path}"><button>x</button></form>`), []);
+    assert.deepEqual(body('<form><button>x</button></form>'), [], 'a GET to a page of ours is no concern of this rule');
+
+    has(body(`<button formaction="${path}">x</button>`), /is in no form/);
+    has(post('<button>x</button>'), /formaction "" posts outside/);
+    has(post('<input type="submit" formaction="/api/pmd/save">'), /<input> formaction "\/api\/pmd\/save" posts outside/);
+    has(post(`<button formaction="https://example.org${path}">x</button>`), /posts outside/);
+    for (const odd of [API_POST_PREFIX, `${path}?a=1`, `${path}#a`]) has(post(`<button formaction="${odd}">x</button>`), /is not a plain path under/);
 });
 
 test('no script but ld+json, and no on*= handler', () => {
@@ -339,7 +359,7 @@ test('htmlLinks reads every a, area and link href as written', () => {
 
 test('entryLinkProblems: a link under a static prefix is a generated page, exactly, with its fragment', () => {
     const pageIds = new Map([['/about/', new Set(['faq'])], ['/wiki/contents/', new Set<string>()]]);
-    const options = { origin: ORIGIN, isStaticPath: isStaticSitePath, pageIds };
+    const options = { origin: ORIGIN, apiPostPrefix: API_POST_PREFIX, isStaticPath: isStaticSitePath, pageIds };
     const fine = ['/about/', 'about/#faq', `${ORIGIN}/wiki/contents/`, '/', '/wiki', '/wiki/#items', '/status.html', 'favicon.ico', 'https://example.org/about/x/', 'mailto:a@b.c'];
     assert.deepEqual(entryLinkProblems('/index.html', fine, options), []);
     assert.deepEqual(entryLinkProblems('/llms.txt', ['/about', '/guide/', `${ORIGIN}/wiki/gone/`, '/about/#nope'], options), [
