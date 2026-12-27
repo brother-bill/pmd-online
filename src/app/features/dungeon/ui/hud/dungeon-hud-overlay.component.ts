@@ -249,8 +249,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <button
                         type="button"
                         libGameBtn
-                        variant="ghost"
-                        class="side-collapse"
+                        variant="secondary"
+                        class="pmd-hud-btn side-collapse"
                         libRovingToolbarItem
                         aria-controls="dhud-side-panel"
                         [attr.aria-expanded]="!sideCompact()"
@@ -594,6 +594,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                every scale), taller than wide so it reads as a handle. */
             .side-collapse {
                 @include chrome.panel-frame;
+                /* The panel's own fill as the button's resting one, so a tap
+                   that leaves it hovered goes back to it (styles.scss). Its
+                   hover and pressed fills are .pmd-hud-btn's: solid, since
+                   the lib's see-through ones put the arrow on the floor. */
+                --lib-game-btn-bg: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
                 pointer-events: auto;
                 flex: none;
                 align-self: flex-start;

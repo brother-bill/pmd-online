@@ -77,7 +77,7 @@ function ariaKeyName(token: string): string {
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
-                class="tool"
+                class="pmd-hud-btn tool"
                 data-hud-tool="skip"
                 [disabled]="skip.busy()"
                 [attr.aria-busy]="skip.busy() || null"
@@ -95,7 +95,7 @@ function ariaKeyName(token: string): string {
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
-                class="tool"
+                class="pmd-hud-btn tool"
                 [class.pmd-hud-btn]="layout.sideways()"
                 data-hud-tool="face"
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
@@ -153,6 +153,8 @@ function ariaKeyName(token: string): string {
                transparent and really hard to see"). */
             .tool {
                 @include chrome.panel-frame;
+                /* As the party panel's tab: solid in every state */
+                --lib-game-btn-bg: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
                 pointer-events: auto;
                 display: inline-flex;
                 align-items: center;
