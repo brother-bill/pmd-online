@@ -1,6 +1,6 @@
 import { CAFE_DEFAULT_SETTINGS } from '@singularity/pmd-contracts';
 import { CAFE_NAME_DEFAULT_KEY } from '../lib/kitchen/cafe-sign';
-import { CAFE_COSMETICS } from './restaurant-quests.config';
+import { CAFE_COSMETICS, type CafeCosmeticDef } from './restaurant-quests.config';
 
 /**
  * The Zosma café's themes (#4189, doc 75 §2.4.1): a named pair of the café's
@@ -70,4 +70,18 @@ export function zosmaCafeTheme(id: string | undefined): ZosmaCafeThemeDef {
 /** The pieces a theme is made of, as `CAFE_COSMETICS` rows: what a head chef must own to pick it. */
 export function zosmaThemePieces(theme: ZosmaCafeThemeDef): readonly string[] {
     return [theme.awning, theme.cloth].filter(id => CAFE_COSMETICS.some(def => def.id === id));
+}
+
+function piece(id: string): CafeCosmeticDef {
+    return CAFE_COSMETICS.find(def => def.id === id) ?? CAFE_COSMETICS[0];
+}
+
+/** The awning a theme hangs over the café's counter; an id this build lacks reads as the default theme's. */
+export function zosmaThemeAwning(id: string | undefined): CafeCosmeticDef {
+    return piece(zosmaCafeTheme(id).awning);
+}
+
+/** The cloth a theme lays on the café's tables. */
+export function zosmaThemeCloth(id: string | undefined): CafeCosmeticDef {
+    return piece(zosmaCafeTheme(id).cloth);
 }

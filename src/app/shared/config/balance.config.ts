@@ -9215,7 +9215,7 @@ export const BALANCE = {
      * `CAFE_TIMING_MS.activityMinInterval`, which the relay enforces, so it
      * has no number here.
      */
-    worldCafe: false as boolean,
+    worldCafe: true as boolean,
     /**
      * The Zosma café's kitchen (#4189, doc 75 §3.5): the crew's shift cooking
      * the relay's orders (`zosma-cafe-kitchen.ts`, `ZosmaCafeKitchenService`).

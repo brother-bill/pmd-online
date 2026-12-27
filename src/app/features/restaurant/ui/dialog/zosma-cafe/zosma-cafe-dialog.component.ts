@@ -12,7 +12,7 @@ import { ZosmaCafeService } from '../../../services/zosma-cafe.service';
 import { ZosmaCafeKitchenService } from '../../../services/zosma-cafe-kitchen.service';
 import { zosmaCafeTheme } from '../../../config/zosma-cafe.config';
 import { unlockedDishes } from '../../../lib/economy/restaurant-records';
-import { cafeCanOrder, cafeCanWithdraw } from '../../../lib/kitchen/zosma-cafe';
+import { cafeCanOrder, cafeCanWithdraw, isOpenOrder } from '../../../lib/kitchen/zosma-cafe';
 import {
     cafeChefLine,
     cafeCountdownSpoken,
@@ -173,7 +173,11 @@ const TICK_MS = 500;
                         <app-zosma-cafe-orders [orders]="c.orders" [aliasOf]="aliasFn" (markOrder)="mark($event)" />
                     }
                     @default {
-                        @if (serving()) {
+                        @if (!serving()) {
+                            <p class="note">{{ t('story.zosma.cafe.board.closed') }}</p>
+                        }
+                        <!-- An order already on the book outlives the café closing: it stays in view, with its Cancel. -->
+                        @if (serving() || hasOpenOrder()) {
                             <app-zosma-cafe-order-board
                                 [menu]="cafeSvc.menu()"
                                 [myOrder]="cafeSvc.myOrder()"
@@ -182,8 +186,6 @@ const TICK_MS = 500;
                                 [lastMeal]="meals.lastMeal()"
                                 (order)="order($event)"
                                 (cancelOrder)="cancel($event)" />
-                        } @else {
-                            <p class="note">{{ t('story.zosma.cafe.board.closed') }}</p>
                         }
                     }
                 }
@@ -205,7 +207,6 @@ const TICK_MS = 500;
             /* Screen space (a CDK pane): type in rem (the player's own font size), explicit line-heights. */
             app-pmd-dialog-frame {
                 width: 460px;
-                max-height: 86vh;
             }
             .sign {
                 margin-bottom: 6px;
@@ -301,6 +302,10 @@ export class ZosmaCafeDialogComponent {
     protected readonly serving = computed(() => {
         const cafe = this.cafe();
         return cafe !== null && cafeIsServing(cafe);
+    });
+    protected readonly hasOpenOrder = computed(() => {
+        const order = this.cafeSvc.myOrder();
+        return order !== null && isOpenOrder(order);
     });
     protected readonly themeLook = computed(() => this.t(zosmaCafeTheme(this.cafe()?.settings.theme).lookKey));
     protected readonly statusLine = computed(() => {

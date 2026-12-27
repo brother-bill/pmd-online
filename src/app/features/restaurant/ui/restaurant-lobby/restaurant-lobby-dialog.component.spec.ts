@@ -18,14 +18,15 @@ import { RestaurantLobbyDialogComponent } from './restaurant-lobby-dialog.compon
 describe('RestaurantLobbyDialogComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    function render(table: { atTable?: boolean; host?: boolean } = {}) {
+    function render(table: { atTable?: boolean; host?: boolean; cafeCard?: { menu: string[] }; partyOfOne?: boolean } = {}) {
         const draft = signal<RestaurantConfig>(quickStartConfig('open'));
         const { atTable = false, host = false } = table;
         const seats = atTable ? [{ id: 'me', ready: false }, { id: 'you', ready: true }] : [];
         const lobby = {
             atTable: () => atTable,
             isHost: () => host,
-            cafeCard: () => null,
+            cafeCard: () => table.cafeCard ?? null,
+            partyOfOne: () => table.partyOfOne ?? true,
             draft,
             proposal: () => (atTable ? draft() : null),
             state: () => (atTable ? { hostId: host ? 'me' : 'you' } : null),
@@ -106,6 +107,9 @@ describe('RestaurantLobbyDialogComponent', () => {
         ['alone', {}, 'story.restaurant.lobby.solo'],
         ['the table’s host', { atTable: true, host: true }, 'story.restaurant.lobby.start'],
         ['a chef at it', { atTable: true }, 'story.restaurant.lobby.readyUp'],
+        ['the Zosma café’s chef on their own', { cafeCard: { menu: ['steak'] } }, 'story.restaurant.lobby.solo'],
+        // A kitchen each would answer the same orders twice: the crew cooks together.
+        ['the Zosma café’s crew', { cafeCard: { menu: ['steak'] }, partyOfOne: false }, 'story.restaurant.lobby.together'],
     ])('has one filled button, the next step for %s', (_who, table, label) => {
         const { root } = render(table);
         const filled = [...root.querySelectorAll('.actions button[data-variant="primary"]')];

@@ -431,7 +431,10 @@ export class KitchenSession {
 
     /** Solo pause (§12): a runner flag, never a machine field. A party cannot pause. */
     setPaused(paused: boolean): void {
-        if (!this.isHost || !this.runner || !this.isSolo()) return;
+        if (!this.isHost || !this.runner) return;
+        // Pausing needs a room of one; ending a pause never does, or a chef
+        // who joined during it would wait on a kitchen that cannot restart.
+        if (paused ? !this.isSolo() : !this.soloPaused) return;
         this.soloPaused = paused;
         if (paused) this.runner.pause();
         else if (!this.hidden) this.runner.resume();
@@ -1085,7 +1088,8 @@ export class KitchenSession {
         return chefs.every(chef => chef === this.selfId ? false : this.departed.has(chef));
     }
 
-    private isSolo(): boolean {
+    /** One chef, and nobody else in the room with it. */
+    isSolo(): boolean {
         return (this.state?.chefs.length ?? 0) <= 1 && this.present.size <= 1;
     }
 

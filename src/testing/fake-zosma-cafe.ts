@@ -76,6 +76,7 @@ export function fakeZosmaCafe(initial: WorldCafeServerFrame | null = null, self 
         removeCrew: spy(),
         order: spy(),
         cancelOrder: spy(),
+        canceledByUs: vi.fn((): string | null => null),
         markOrder: spy(),
         reportName: spy(),
         /** Test controls. */

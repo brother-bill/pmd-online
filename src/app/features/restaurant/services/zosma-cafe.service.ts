@@ -101,6 +101,7 @@ export class ZosmaCafeService {
 
     /** When the last `active` left (`Date.now()`), so the heartbeat holds to the relay's pace. */
     private lastActiveAt = Number.NEGATIVE_INFINITY;
+    private canceledId: string | null = null;
     /** The state the last transition was read against. */
     private seen: CafeState | null = null;
 
@@ -194,11 +195,18 @@ export class ZosmaCafeService {
     }
 
     cancelOrder(orderId: string): boolean {
-        return this.guarded((cafe, self) => cafeCanCancel(cafe, self, orderId), {
+        const sent = this.guarded((cafe, self) => cafeCanCancel(cafe, self, orderId), {
             t: 'cafe',
             op: 'cancel',
             order: orderId,
         });
+        if (sent) this.canceledId = orderId;
+        return sent;
+    }
+
+    /** The last order this player took back themselves, or `null`: any other that goes unserved, the café dropped. */
+    canceledByUs(): string | null {
+        return this.canceledId;
     }
 
     markOrder(orderId: string, st: 'cooking' | 'ready' | 'served'): boolean {

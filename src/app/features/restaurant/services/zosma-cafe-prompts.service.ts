@@ -10,12 +10,18 @@ import {
 } from '../ui/dialog/zosma-cafe/zosma-cafe-prompt-dialog.component';
 import { zosmaCafeTheme } from '../config/zosma-cafe.config';
 import { getDish } from '../../../shared/config/cafe/recipes.config';
+import { cafeCanceledOrder, cafeCrewNews, type CafeCrewNews, type CafeState } from '../lib/kitchen/zosma-cafe';
 import { cafeSecondsLeft, zosmaPresetSettings } from '../lib/kitchen/zosma-cafe-view';
+import { CAFE_MEAL_OUTCOME_KEYS } from '../ui/dialog/zosma-cafe/zosma-cafe-order-board.component';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { RestaurantRecordsService } from './restaurant-records.service';
+import { RestaurantSessionService } from './restaurant-session.service';
+import { ZosmaCafeMealService } from './zosma-cafe-meal.service';
 import { ZosmaCafeService } from './zosma-cafe.service';
 
 /** What the visitor hears as their order moves on, by state. Literal keys, so `validate:story-keys` sees each. */
@@ -42,6 +48,13 @@ const ORDER_NEWS_KEYS = {
  *   settings, so nobody inherits the last chef's name.
  * - **News**, through the polite live announcer: the claim window opening,
  *   a new head chef, and the visitor's own order moving on.
+ * - **What a player has to act on, or paid for, is on screen too**, as the
+ *   screen notice (`ScreenNoticeService`, which reads itself out): the
+ *   visitor's dish is ready, what it came to once it was served, and an
+ *   order the café dropped (off the menu, or no head chef for a minute); to the
+ *   crew, a new order (not while their kitchen cooks: the guest walks in
+ *   there), somebody asking to cook, and being taken on. With a dialog open
+ *   the line is only spoken, since the counter shows the same thing.
  *
  * Built by `RestaurantScene` (the café room is the only place the state
  * exists); every watch reads `ZosmaCafeService`, which is `null` outside a
@@ -58,6 +71,9 @@ export class ZosmaCafePromptsService {
     private readonly trans = inject(TranslationService);
     private readonly announcer = inject(LiveAnnouncer);
     private readonly crashReports = inject(CrashReportService);
+    private readonly notices = inject(ScreenNoticeService);
+    private readonly meals = inject(ZosmaCafeMealService);
+    private readonly kitchen = inject(RestaurantSessionService);
 
     private readonly open = new Map<
         ZosmaCafePromptKind,
@@ -114,13 +130,58 @@ export class ZosmaCafePromptsService {
             const news = this.myOrderNews();
             untracked(() => {
                 const order = this.cafe.myOrder();
-                if (lastNews !== undefined && news !== null && news !== lastNews && order) {
-                    const dish = getDish(order.dish);
-                    this.say(ORDER_NEWS_KEYS[order.st], { dish: dish ? this.t(dish.nameKey) : order.dish });
+                // Served is said with what it came to, once the meal is settled (below).
+                if (lastNews !== undefined && news !== null && news !== lastNews && order && order.st !== 'served') {
+                    const line = this.t(ORDER_NEWS_KEYS[order.st], { dish: this.dishName(order.dish) });
+                    if (order.st === 'ready') this.tell(line);
+                    else this.announce(line);
                 }
                 lastNews = this.cafe.cafe() === null ? undefined : news;
             });
         });
+
+        // The last meal as this service was built is history, not news.
+        let lastMeal = untracked(() => this.meals.lastMeal());
+        effect(() => {
+            const meal = this.meals.lastMeal();
+            untracked(() => {
+                if (meal === null || meal === lastMeal) return;
+                lastMeal = meal;
+                const served = this.t('story.zosma.cafe.news.served', { dish: this.dishName(meal.dish) });
+                this.tell(`${served} ${this.t(CAFE_MEAL_OUTCOME_KEYS[meal.outcome], { price: BALANCE.cafeMeal.price })}`);
+            });
+        });
+
+        let lastCafe: CafeState | null = null;
+        effect(() => {
+            const next = this.cafe.cafe();
+            const self = this.cafe.self();
+            untracked(() => {
+                const prev = lastCafe;
+                lastCafe = next;
+                if (prev === null || next === null || self === null) return;
+                for (const item of cafeCrewNews(prev, next, self)) this.tellCrew(item, self);
+                // Their own press already said so at the counter.
+                const canceled = cafeCanceledOrder(prev, next, self);
+                if (canceled !== null && canceled !== this.cafe.canceledByUs()) this.tell(this.t('story.zosma.cafe.said.canceled'));
+            });
+        });
+    }
+
+    private tellCrew(news: CafeCrewNews, self: string): void {
+        if (news.kind === 'request') {
+            this.tell(this.t('story.zosma.cafe.chef.asks', { name: this.aliasOf(news.peer) }));
+        } else if (news.kind === 'takenOn') {
+            this.tell(this.t('story.zosma.cafe.said.crewAccepted', { name: this.aliasOf(self) }));
+        } else if (!this.kitchen.active) {
+            this.tell(
+                this.t('story.zosma.cafe.orders.line', {
+                    dish: this.dishName(news.order.dish),
+                    name: this.aliasOf(news.order.from),
+                    state: this.t('story.zosma.cafe.order.state.placed'),
+                }),
+            );
+        }
     }
 
     /** The relay's clock as this client best knows it. */
@@ -191,7 +252,22 @@ export class ZosmaCafePromptsService {
     }
 
     private say(key: string, params?: object): void {
-        this.announcer.announce(this.t(key, params), 'polite').catch(() => undefined);
+        this.announce(this.t(key, params));
+    }
+
+    private announce(line: string): void {
+        this.announcer.announce(line, 'polite').catch(() => undefined);
+    }
+
+    /** Put `line` on screen, where it reads itself out; with a dialog up, only say it. */
+    private tell(line: string): void {
+        if (this.dialogs.hasOpenDialogs()) this.announce(line);
+        else this.notices.show({ text: line, dismissLabel: this.t('story.zosma.party-world.dismiss') });
+    }
+
+    private dishName(id: string): string {
+        const dish = getDish(id);
+        return dish ? this.t(dish.nameKey) : id;
     }
 
     private t(key: string, params?: object): string {

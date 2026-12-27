@@ -138,6 +138,7 @@ import { TeamLogDialogComponent } from '../../features/story/ui/dialog/team-log-
 import { CasinoDialogComponent } from '../../features/town/ui/dialog/casino-dialog/casino-dialog.component';
 import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
+import { RestaurantRecordsService } from '../../features/restaurant/services/restaurant-records.service';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
 import { HANDBOOK } from '../../core/services/handbook/handbook';
 import { SAMPLE_CREDITS_ROLL, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
@@ -5118,6 +5119,36 @@ export class TestApiService implements TestApiHookSink {
              *   await __pmdTestApi.worldCardToken(peerId)  // string | null
              */
             worldCardToken: (peerId: string) => this.session.requestWorldCard(peerId),
+
+            /**
+             * The Zosma café as the relay last sent it to this client (doc 75
+             * §6.1): the café's whole state, and our world peer id (what `chef`,
+             * `crew`, `waitlist` and an order's `from` name players by).
+             * `cafe` is null outside the café's room, outside a world, and with
+             * `BALANCE.worldCafe` off.
+             *
+             * Dev and e2e builds only: a crew member's copy carries the crew's
+             * party code, which production's admin hooks (`?debug`) never show.
+             *
+             *   __pmdTestApi.cafeState().cafe?.status // 'vacant' → 'claiming' → …
+             */
+            cafeState: () => {
+                if (!isDevMode() && !environment.debugHooks) return null;
+                return { self: this.session.worldSelfId(), cafe: this.session.worldCafe() };
+            },
+
+            /**
+             * This save has worked Spinda's tutorial shift
+             * (`RestaurantRecordsService.completeTutorial`), so it may cook:
+             * how a spec about the café arranges a chef without playing the
+             * shift, which is `restaurant.spec.ts`'s subject. Dev and e2e
+             * builds only.
+             */
+            restaurantTutorialDone: async () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                await this.injector.get(RestaurantRecordsService).completeTutorial();
+                return true;
+            },
 
             /** Round-lockstep view (doc 10 §3) — MP turn-order asserts. */
             roundState: () => ({

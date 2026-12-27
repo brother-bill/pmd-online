@@ -144,6 +144,8 @@ export class RestaurantLobbyService {
     readonly canStart = computed(() => this.isHost() && this.proposal() !== null && this.table.canStart());
     /** The start payload, once the table has started — identical on every peer. */
     readonly start = computed<RestaurantStart | null>(() => restaurantStartOf(this.state()));
+    /** Nobody else is in the party: under the café's card, cooking alone is the whole crew cooking. */
+    readonly partyOfOne = computed(() => this.session.peers().length === 0);
     /** Palettes this save may paint the café in. */
     readonly palettes = computed(() => paletteChoices(this.progress.clearedIds()));
 
@@ -257,7 +259,9 @@ export class RestaurantLobbyService {
     /**
      * Solo (§12): one seat, no ready-up, no veto — the draft dealt straight
      * to this client. Leaves the shared table first, so a player who sat and
-     * then chose Solo is not holding a seat in somebody else's lobby.
+     * then chose Solo is not holding a seat in somebody else's lobby. Under
+     * the Zosma café's card it is that card dealt to one chef: one service,
+     * never a run, so it takes the visitors' orders (doc 75 §3.6).
      */
     solo(selfSpecies: string, run?: KitchenRunSetup): RestaurantStart | null {
         const draft = this.draft();
@@ -268,7 +272,7 @@ export class RestaurantLobbyService {
             TableSessionService.drawSeed(),
             [{ peer: this.session.selfId, species: selfSpecies }],
             this.serverClock.gameDay(),
-            run,
+            this._cafeCard() ? undefined : run,
         );
     }
 

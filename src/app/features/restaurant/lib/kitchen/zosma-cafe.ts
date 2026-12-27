@@ -184,6 +184,45 @@ export interface CafeServedEvent {
 }
 
 /**
+ * Our open order in `prev` that `next` no longer lists, or `null`: canceled,
+ * by us or by the café (§2.5). A served order is listed as served first.
+ */
+export function cafeCanceledOrder(prev: CafeState, next: CafeState, self: string): string | null {
+    const mine = prev.orders.find(order => order.from === self && isOpenOrder(order));
+    return mine !== undefined && !next.orders.some(order => order.id === mine.id) ? mine.id : null;
+}
+
+/** Something that happened in the café that a crew member has to hear of to act on it. */
+export type CafeCrewNews =
+    /** A visitor ordered: `order` is on the book. */
+    | { kind: 'order'; order: CafeOrder }
+    /** `peer` asked the head chef for a cook's seat. */
+    | { kind: 'request'; peer: string }
+    /** We are on the crew now: the head chef took us on. */
+    | { kind: 'takenOn' };
+
+/**
+ * What changed from `prev` to `next` for a crew member who is not looking at
+ * the counter: each new order (every crew member), each new request (only
+ * the head chef's copy carries them), and our own seat on the crew. Nothing
+ * with no `prev`: a snapshot shows history, not news.
+ */
+export function cafeCrewNews(prev: CafeState | null, next: CafeState, self: string): CafeCrewNews[] {
+    if (prev === null) return [];
+    const role = cafeCrewRole(next, self);
+    if (role === 'visitor') return [];
+    const news: CafeCrewNews[] = [];
+    if (role === 'cook' && cafeCrewRole(prev, self) === 'visitor') news.push({ kind: 'takenOn' });
+    const knownOrders = new Set(prev.orders.map(order => order.id));
+    for (const order of next.orders) {
+        if (order.st === 'placed' && !knownOrders.has(order.id)) news.push({ kind: 'order', order });
+    }
+    const knownRequests = new Set(prev.requests ?? []);
+    for (const peer of next.requests ?? []) if (!knownRequests.has(peer)) news.push({ kind: 'request', peer });
+    return news;
+}
+
+/**
  * The orders that turned `served` from `prev` to `next`: each listed in
  * `prev` as open and in `next` as served. Fired once per transition, since a
  * served order never reads as open again. With no `prev` (a fresh entry into

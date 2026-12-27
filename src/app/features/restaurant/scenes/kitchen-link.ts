@@ -32,7 +32,7 @@ export class KitchenLink {
 
     private constructor(
         private readonly service: RestaurantSessionService,
-        /** A room of one: the loopback transport (Solo, the tutorial shift, offline). */
+        /** The loopback transport (Solo, the tutorial shift, offline). A head chef alone in the Zosma crew's room is not on it. */
         readonly solo: boolean,
     ) {
         this.opened = service.opened;
@@ -170,13 +170,22 @@ export class KitchenLink {
         return this.live && this.service.host(input);
     }
 
-    /** Solo pause (§12) — the day card, the pause menu. A party cannot pause: a no-op there. */
-    pause(): void {
-        if (this.live && this.solo) this.service.setPaused(true);
+    /**
+     * The pause menu may open: nobody else is in this service. Solo always;
+     * the Zosma café's crew room only while its one chef is alone in it.
+     */
+    get pausable(): boolean {
+        return this.solo || (this.live && this.service.roomOfOne);
     }
 
+    /** Solo pause (§12) — the day card, the pause menu. A party cannot pause: the session refuses it there. */
+    pause(): void {
+        if (this.live && this.pausable) this.service.setPaused(true);
+    }
+
+    /** Always heard: somebody may have joined the room since `pause()`, and the shift must go on for them. */
     resume(): void {
-        if (this.live && this.solo) this.service.setPaused(false);
+        if (this.live) this.service.setPaused(false);
     }
 
     /** Leave the service (`ckBye` in a party), keeping the final state readable. */

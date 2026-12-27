@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Subject } from 'rxjs';
@@ -14,7 +15,10 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { RestaurantRecordsService } from './restaurant-records.service';
+import { RestaurantSessionService } from './restaurant-session.service';
+import { ZosmaCafeMealService, type CafeMealOutcome } from './zosma-cafe-meal.service';
 import { ZosmaCafePromptsService } from './zosma-cafe-prompts.service';
 import { ZosmaCafeService } from './zosma-cafe.service';
 
@@ -45,12 +49,16 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
     const cafe: FakeZosmaCafe = fakeZosmaCafe(initial);
     const prompts: FakePrompt[] = [];
     const announced: string[] = [];
+    const notices: string[] = [];
+    const lastMeal = signal<{ order: string; dish: string; outcome: CafeMealOutcome } | null>(null);
+    const room = { dialogOpen: false, cooking: false };
     TestBed.configureTestingModule({
         providers: [
             { provide: ZosmaCafeService, useValue: cafe },
             {
                 provide: DialogService,
                 useValue: {
+                    hasOpenDialogs: () => room.dialogOpen,
                     open: (component: unknown, config: FakePrompt['config'], options: unknown) => {
                         const closed = new Subject<unknown>();
                         const prompt: FakePrompt = {
@@ -69,6 +77,16 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
                 },
             },
             { provide: RestaurantRecordsService, useValue: { load: async () => record } },
+            { provide: ZosmaCafeMealService, useValue: { lastMeal } },
+            {
+                provide: RestaurantSessionService,
+                useValue: {
+                    get active() {
+                        return room.cooking;
+                    },
+                },
+            },
+            { provide: ScreenNoticeService, useValue: { show: ({ text }: { text: string }) => void notices.push(text) } },
             { provide: ServerClock, useValue: { now: () => new Date(NOW) } },
             {
                 provide: PartySessionService,
@@ -82,7 +100,7 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
     const service = TestBed.inject(ZosmaCafePromptsService);
     const flush = () => TestBed.tick();
     flush();
-    return { service, cafe, prompts, announced, flush };
+    return { service, cafe, prompts, announced, notices, lastMeal, room, flush };
 }
 
 const offeredTo = (peer: string, until = NOW + 15_000) =>
@@ -182,10 +200,79 @@ describe('ZosmaCafePromptsService', () => {
         expect(announced).toEqual([
             'Your Steak is ordered.',
             'Your Steak is cooking.',
-            'Your Steak was served.',
             'The café is free! Volunteer within 5 seconds.',
             "You're the head chef now.",
         ]);
+    });
+
+    describe('what is put on screen, not only read out', () => {
+        const run = (chef: string, crew: string[], orders: WorldCafeServerFrame['orders'] = [], requests?: string[]) =>
+            fakeCafeState({
+                status: 'held',
+                chef: { peer: chef, since: 1 },
+                crew,
+                settings: { name: 'Bea', menu: MENU, theme: 'classic', open: 1 },
+                orders,
+                ...(requests ? { requests } : {}),
+            });
+        const mine = (st: 'placed' | 'cooking' | 'ready' | 'served') => [{ id: 'o1', from: 'w-me', dish: 'steak', st }];
+
+        it("the visitor's dish is ready, then served and what it came to, in one line", () => {
+            const { cafe, notices, announced, lastMeal, flush } = harness(run('w-bea', ['w-bea'], mine('cooking')));
+            cafe.set(run('w-bea', ['w-bea'], mine('ready')));
+            flush();
+            expect(notices).toEqual(['Your Steak is ready!']);
+            cafe.set(run('w-bea', ['w-bea'], mine('served')));
+            flush();
+            expect(notices).toHaveLength(1);
+            lastMeal.set({ order: 'o1', dish: 'steak', outcome: 'eaten' });
+            flush();
+            expect(notices[1]).toBe(
+                'Your Steak was served. You paid 80 Poké. The meal goes with you on your next expedition, in place of any meal before it.',
+            );
+            lastMeal.set({ order: 'o2', dish: 'steak', outcome: 'short' });
+            flush();
+            expect(notices[2]).toContain('You no longer had 80 Poké');
+            // The notice reads itself out: nothing is said twice.
+            expect(announced).toEqual([]);
+        });
+
+        it('an order the café dropped, and not one its visitor took back', () => {
+            const { cafe, notices, flush } = harness(run('w-bea', ['w-bea'], mine('placed')));
+            cafe.set(run('w-bea', ['w-bea'], []));
+            flush();
+            expect(notices).toEqual(['Order canceled.']);
+            cafe.set(run('w-bea', ['w-bea'], [{ id: 'o2', from: 'w-me', dish: 'steak', st: 'placed' }]));
+            flush();
+            cafe.canceledByUs.mockReturnValue('o2');
+            cafe.set(run('w-bea', ['w-bea'], []));
+            flush();
+            expect(notices).toEqual(['Order canceled.']);
+        });
+
+        it('to the crew: a new order until their kitchen cooks, and to the head chef who asks to cook', () => {
+            const { cafe, notices, room, flush } = harness(run('w-me', ['w-me']));
+            const order = { id: 'o1', from: 'w-bea', dish: 'steak', st: 'placed' as const };
+            cafe.set(run('w-me', ['w-me'], [order]));
+            flush();
+            expect(notices).toEqual(['Steak for Brave Bea #0002: Ordered']);
+            cafe.set(run('w-me', ['w-me'], [order], ['w-bea']));
+            flush();
+            expect(notices[1]).toBe('Brave Bea #0002 asks to cook');
+            room.cooking = true;
+            cafe.set(run('w-me', ['w-me'], [order, { ...order, id: 'o2' }], ['w-bea']));
+            flush();
+            expect(notices).toHaveLength(2);
+        });
+
+        it('to a visitor taken onto the crew, and only spoken with a dialog up', () => {
+            const { cafe, notices, announced, room, flush } = harness(run('w-bea', ['w-bea']));
+            room.dialogOpen = true;
+            cafe.set(run('w-bea', ['w-bea', 'w-me']));
+            flush();
+            expect(notices).toEqual([]);
+            expect(announced).toEqual([expect.stringContaining('joined the crew.')]);
+        });
     });
 
     it('does nothing at all with no café', () => {

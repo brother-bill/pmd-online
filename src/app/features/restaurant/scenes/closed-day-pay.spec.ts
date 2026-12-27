@@ -104,4 +104,19 @@ describe('a closed day is a café shift worked together (doc 107 §2)', () => {
         await settled();
         expect(did).not.toHaveBeenCalled();
     });
+
+    it("is not told for a Zosma café service its head chef cooked alone, though it ran over the crew's room", async () => {
+        const service = (peers: string[]): KitchenState => ({
+            ...initKitchen({ seed: 7, blueprintId: 'open', menu: MENU, chefs: peers.map(peer => ({ peer, species: 'Pikachu' })) }),
+            phase: 'ended',
+        });
+        const alone = cafe();
+        alone.apply(service(['me']));
+        await settled();
+        expect(alone.did).not.toHaveBeenCalled();
+        const crew = cafe();
+        crew.apply(service(['me', 'bea']));
+        await settled();
+        expect(crew.did.mock.calls).toEqual([['cafe']]);
+    });
 });

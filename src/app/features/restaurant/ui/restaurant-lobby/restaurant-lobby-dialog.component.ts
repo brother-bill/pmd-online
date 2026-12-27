@@ -328,14 +328,16 @@ type AssistKey = keyof KitchenAssists;
                     <p class="problem">{{ t(problemKey()!) }}</p>
                 }
                 @if (!lobby.atTable()) {
-                    <button
-                        type="button"
-                        libGameBtn
-                        [attr.aria-disabled]="!!lobby.draftProblem() || null"
-                        (click)="solo()">
-                        {{ t('story.restaurant.lobby.solo') }}
-                    </button>
-                    <button type="button" libGameBtn variant="secondary" (click)="together()">
+                    @if (soloOffered()) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            [attr.aria-disabled]="!!lobby.draftProblem() || null"
+                            (click)="solo()">
+                            {{ t('story.restaurant.lobby.solo') }}
+                        </button>
+                    }
+                    <button type="button" libGameBtn [variant]="soloOffered() ? 'secondary' : 'primary'" (click)="together()">
                         {{ t('story.restaurant.lobby.together') }}
                     </button>
                 } @else {
@@ -371,7 +373,7 @@ type AssistKey = keyof KitchenAssists;
                             {{ t('story.restaurant.lobby.veto') }}
                         </button>
                     }
-                    @if (alone()) {
+                    @if (alone() && soloOffered()) {
                         <button
                             type="button"
                             libGameBtn variant="secondary"
@@ -525,6 +527,11 @@ export class RestaurantLobbyDialogComponent {
     protected readonly hostId = computed(() => this.lobby.state()?.hostId ?? '');
     protected readonly hostName = computed(() => this.seatName(this.hostId()));
     protected readonly alone = computed(() => this.lobby.seats().length <= 1);
+    /**
+     * Solo, unless this is the Zosma café's crew with somebody else in its
+     * room: a second kitchen there would answer the same orders (doc 75 §3.6).
+     */
+    protected readonly soloOffered = computed(() => !this.cafeLocked() || this.lobby.partyOfOne());
     protected readonly seatsFull = computed(
         () => this.lobby.seats().length >= BALANCE.restaurant.maxChefs,
     );
