@@ -541,11 +541,13 @@ export class TableSessionService {
             // to receive now; the log's watermark says which of it landed.
             this.rebase(this._state()!, true);
             this.maybeTakeNpcTurn();
-        } else if (wasHost) {
-            // We were hosting a table of our own until we heard of this one:
-            // the elected host's log is the table now, so take its state
-            // (and our seat back, in the snapshot handler) rather than keep
-            // a log nobody else is reducing.
+        } else if (wasHost || seatIndexOf(state, elected) < 0) {
+            // We were hosting a table of our own until we heard of this one,
+            // or the one elected never sat at ours: they opened a table of
+            // their own after us. Either way the elected host's log is the
+            // table now, so take its state (and our seat back, in the
+            // snapshot handler) rather than keep a log nobody else is
+            // reducing.
             this.session.requestTableSnapshot(state.tableId);
         }
     }
