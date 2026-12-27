@@ -79,7 +79,7 @@ function fixture() {
         clearBazaarStalls: vi.fn(),
         stockKecleonShop: vi.fn(), placeSealedStairs: vi.fn(),
         placeStairSprites: vi.fn(), drawVisibleTraps: vi.fn(),
-        entityGrid: new EntityGrid(), pokemonLoader: {}, enemies: [],
+        entityGrid: new EntityGrid(), pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined, enemies: [],
         turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn(), refreshMinimap: vi.fn(), regenerateOnLeaving: vi.fn() },
         dungeonTurnStore: {
             turnNumber: () => turn, phase: () => phase,

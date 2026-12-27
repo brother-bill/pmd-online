@@ -11,7 +11,9 @@ import {
     TAB_CRASH_MARKER_KEY,
     TAB_CRASH_REPORT,
     TabCrashMarkerService,
+    isRestoredSession,
     parseTabCrashMarker,
+    spanTag,
     type TabCrashMarker,
 } from './tab-crash-marker';
 
@@ -100,10 +102,68 @@ describe('TabCrashMarkerService (docs/ios-compat-audit.md, section 7)', () => {
                     pixel_ratio: '3',
                     build: '2026.12.24+abc1234',
                     navigation: expect.any(String),
+                    ran: '<30s',
+                    away: '<30s',
                 },
             ],
         ]);
     });
+
+    /** How the browser says this page was reached, and which browser it is. */
+    function arrivedBy(type: string, userAgent: string): void {
+        vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    }
+    const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+    const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0';
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1';
+    const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0.0.0 Mobile/15E148 Safari/604.1';
+
+    it.each([
+        ['Chrome', CHROME, 'back_forward', 0],
+        ['Firefox', FIREFOX, 'back_forward', 0],
+        ['Chrome', CHROME, 'reload', 1],
+        ['Safari on an iPhone', IPHONE, 'back_forward', 1],
+        ['Safari on an iPhone', IPHONE, 'navigate', 1],
+        ['Chrome on an iPhone', IPHONE_CHROME, 'back_forward', 1],
+    ])('%s (%#): a marker met by a %s', async (_name, userAgent, type, reports) => {
+        arrivedBy(type, userAgent);
+        sessionStorage.setItem(TAB_CRASH_MARKER_KEY, JSON.stringify(DIED));
+        const page = boot();
+        page.stamp();
+        await settled();
+        expect(isRestoredSession(type, userAgent)).toBe(reports === 0);
+        expect(page.captureDegradation).toHaveBeenCalledTimes(reports);
+        // Taken off all the same, and this page marked as its own.
+        expect(stored()).not.toMatchObject({ build: DIED.build });
+    });
+
+    it('says how long the page had run and how long it was gone', async () => {
+        const now = Date.now();
+        sessionStorage.setItem(TAB_CRASH_MARKER_KEY, JSON.stringify({ ...DIED, since: now - 25 * 60_000, at: now - 5_000 }));
+        const page = boot();
+        page.stamp();
+        await settled();
+        expect(page.captureDegradation.mock.calls[0][2]).toMatchObject({ ran: '<30m', away: '<30s' });
+    });
+
+    it('notes that it is alive while it is on screen, and never puts a cleared marker back', () => {
+        vi.useFakeTimers();
+        try {
+            boot();
+            const first = stored()!.at!;
+            vi.advanceTimersByTime(60_000);
+            expect(stored()!.at! - first).toBe(60_000);
+            window.dispatchEvent(new Event('pagehide'));
+            vi.advanceTimersByTime(60_000);
+            expect(stored()).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it.each([[0, '<30s'], [60_000, '<2m'], [20 * 60_000, '<30m'], [9e9, 'longer'], [-1, 'unknown'], [undefined, 'unknown']])(
+        'a span of %s ms is tagged %s', (ms, tag) => expect(spanTag(ms)).toBe(tag));
 
     it('is reported once: the load after that says nothing', async () => {
         sessionStorage.setItem(TAB_CRASH_MARKER_KEY, JSON.stringify(DIED));
@@ -172,6 +232,8 @@ describe('TabCrashMarkerService (docs/ios-compat-audit.md, section 7)', () => {
                             pixel_ratio: DIED.pixelRatio,
                             build: DIED.build,
                             navigation: expect.any(String),
+                            ran: 'unknown',
+                            away: 'unknown',
                         },
                     },
                 ],
@@ -221,13 +283,13 @@ describe('TabCrashMarkerService (docs/ios-compat-audit.md, section 7)', () => {
     it('follows the scene, the phone being turned and the build stamp', async () => {
         const page = boot();
         setWindow(390, 844, 3);
-        expect(stored()).toEqual({ scene: 'none', orientation: 'portrait', pixelRatio: '3', build: 'main-ABC.js' });
+        expect(stored()).toMatchObject({ scene: 'none', orientation: 'portrait', pixelRatio: '3', build: 'main-ABC.js' });
 
         page.scenes.setCurrentScene(sceneNamed('BeachIntro'));
         setWindow(844, 390, 2.6250001);
         page.stamp();
         await settled();
-        expect(stored()).toEqual({ scene: 'BeachIntro', orientation: 'landscape', pixelRatio: '2.63', build: '2026.12.24+abc1234' });
+        expect(stored()).toMatchObject({ scene: 'BeachIntro', orientation: 'landscape', pixelRatio: '2.63', build: '2026.12.24+abc1234' });
     });
 
     it('a browser that refuses sessionStorage boots as before, and reports nothing', async () => {

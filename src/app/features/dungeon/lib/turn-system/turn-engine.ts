@@ -227,6 +227,7 @@ import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { isPhoneDevice } from '../../../../shared/lib/rendering/district-texture-budget';
 import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
     felledByRegularOnly,
@@ -282,7 +283,7 @@ import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
 import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
-import { EnemySpawner, spawnArtDeadline } from './enemy-spawner';
+import { EnemySpawner, likeliestSpawns, spawnArtDeadline } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { moveRankPpBonus, moveRankPpBonuses } from './body-move-ranks';
@@ -2079,6 +2080,8 @@ export class TurnEngine implements TurnEngineContext {
      * warmed here plus whatever its moves name, and Phaser's loader skips
      * every file it already holds. The hitch this exists to prevent stays
      * prevented.
+     *
+     * A phone warms only the likeliest few (`likeliestSpawns`).
      */
     /**
      * The floor's spawn table as the scene handed it over
@@ -2100,7 +2103,8 @@ export class TurnEngine implements TurnEngineContext {
         void loader
             .loadPokemon(scene, DecoyEntity.SPRITE_ID, DecoyEntity.SPECIES, { animations: DECOY_ANIMATIONS })
             .catch(() => undefined);
-        for (const species of pool) {
+        const ahead = isPhoneDevice() ? likeliestSpawns(pool, BALANCE.phoneSpawnPrewarm) : pool;
+        for (const species of ahead) {
             void loader
                 .loadPokemon(scene, species.id, species.name, {
                     animations: DUNGEON_ACTOR_ANIMATIONS,
