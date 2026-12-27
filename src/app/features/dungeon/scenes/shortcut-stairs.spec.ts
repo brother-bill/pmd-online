@@ -159,6 +159,7 @@ function visit(floor: number, over: { def?: typeof DEF; row?: PmdRunState; jobs?
             tilesetStandIns: () => [],
             placeStairSprites: () => undefined,
             fadeToBlack: async () => true,
+            pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
             persistLeader: async () => undefined,
             handEscortToParty: () => undefined,
             captureCarryOver: () => undefined,

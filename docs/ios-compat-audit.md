@@ -651,8 +651,59 @@ Composited layers, MiB, one buffer each:
   browser restores the tab. So does a tab opened with a copy of
   `sessionStorage` while the first is on screen: in Chromium that one says
   `navigation: navigate`, and a killed tab that was reloaded says `reload`.
+  Safari differs (the first reports, below).
 - **For a real iPhone:** take the quiz to the partner pick with the phone on
   its side, on a build before this and on one after.
+
+### The first reports: what was real, and what a dungeon holds (2026-12-27)
+
+Sentry PMD-ONLINE-HA, the 21 reports from 2026-12-27 02:39 to 15:50 UTC. The
+marker first shipped in the release of 02:38 UTC, 29 seconds before the first
+one, so the start date is the marker's, not the crash's.
+
+| Reports | Browser | `navigation` | Scene | What they are |
+|---|---|---|---|---|
+| 10 | Safari 26.4, iPhone, upright | `navigate` | dungeon 9, plot 1 | Real by every sign there is. All ten share one language and time zone, so they may be one phone; from 12:59 UTC they came 20 to 32 minutes apart |
+| 1 | Safari 27.2, iPhone, upright | `back_forward` | dungeon | Probably real: see below |
+| 1 | Safari 27.0, Mac | `navigate` | square | Unknown |
+| 9 | Chrome 5, Firefox 4, desktop | `back_forward` | none 4, square 3, dungeon 2 | False: a closed browser that brought its tabs back |
+
+- **The false ones, measured.** A small page with the same marker, the browser
+  closed the normal way and opened again: Chromium 148 never sent `pagehide`;
+  Firefox ESR sent it, and restored the `sessionStorage` it had saved before.
+  Both came back with the marker and said `back_forward`. These are no longer
+  reported.
+- **Safari is not filtered.** WebKit's source reloads a killed page as a
+  back/forward load (`WebPageProxy::launchProcessForReload`), so there a real
+  one may say `back_forward`. New tags sort them: `ran` (how long the page had
+  been up) and `away` (how long it was gone; a killed page is back in seconds).
+- **What a dungeon holds** (`e2e/perf/dungeon-floors-memory.spec.ts`, Temporal
+  Tower floors 1 to 16, 390×844, DPR 3, Chromium with an iPhone's user agent),
+  MiB:
+
+| Floor | Pokémon sheets, before | Now | All counted at its peak, before | Now |
+|---|---|---|---|---|
+| 1 | 63 | 67 | 185 | 193 |
+| 2 | 210 | 103 | 480 | 266 |
+| 11 | 257 | 118 | 577 | 351 |
+| 16 | 372 | 100 | 804 | 322 |
+
+- **Two causes.** Every floor loaded its whole spawn pool ahead of any
+  reinforcement, up to 28 species at about 11 MiB each, and nothing was freed
+  until the run ended (`unloadAllExcept` leaves a running scene alone). Each
+  sheet also has a decoded image beside it, which doubles it in this count.
+- **What changed.** A phone loads the 6 likeliest species ahead
+  (`BALANCE.phoneSpawnPrewarm`); another is fetched as it arrives, within the
+  4 seconds a turn already allowed. On every device, a floor gives back what
+  the floors before it loaded and it did not ask for
+  (`PokemonLoaderService.sweepStretch`).
+- **Flat from floor to floor, so not the cause:** the canvas's own buffers (22),
+  composited layers (128), sounds (1.5), GL buffers (5.5). The JS heap went
+  from 74 to 99 before and to 86 now. The 128 of layers is the largest thing
+  left that is not a Pokémon.
+- **Not shown:** that memory is what ends the tab. Nothing here ran on an
+  iPhone. The reports after the release say: fewer from dungeons, and `ran`
+  no longer bunched at 10 to 30 minutes, would confirm it.
 
 ### Checking the killed-tab report on an iPhone
 

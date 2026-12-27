@@ -98,6 +98,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
                 drawVisibleTraps: vi.fn(),
                 drawShopCarpet: vi.fn(),
                 fadeToBlack: vi.fn(async () => true),
+                pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
                 persistLeader: vi.fn(async () => undefined),
                 recheckRescueReward: vi.fn(async () => undefined),
                 crashReports: { reportRejection: () => () => undefined },
