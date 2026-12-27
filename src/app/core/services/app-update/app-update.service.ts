@@ -122,6 +122,11 @@ export interface StaleBuildCheck {
     readonly verdict: BuildVerdict;
 }
 
+/** One name for a served build: its code when the stamp says, else its version. */
+function buildName(build: BuildIdentity | null): string | null {
+    return build?.main ?? build?.version ?? null;
+}
+
 /** How the prompt reloads the page; specs pass their own. */
 export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELOAD', {
     providedIn: 'root',
@@ -138,6 +143,12 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   one is fully downloaded (Angular's hash-checked manifest, `ngsw.json`).
  *   This asks for one at start, every `BALANCE.appUpdate.checkIntervalMs`,
  *   and whenever the tab comes back into view.
+ * - **A tab no worker controls** (a hard refresh, a browser without workers,
+ *   a worker taken away) compares `version.json` with its own build at those
+ *   same moments ({@link checkServedBuild}). `checkForUpdate` only ever asks a
+ *   controlling worker, and an old tab's chunks may go on loading (#8125), so
+ *   nothing else would tell it. A controlled tab leaves it to the worker:
+ *   before the worker holds the new build, a reload is answered with the old.
  * - **"A new version is ready".** `VERSION_READY` raises the prompt
  *   (`AppUpdatePromptComponent`): Reload now, or Later, and the next load is
  *   the new build either way (a navigation always gets the latest version).
@@ -222,35 +233,44 @@ export class AppUpdateService {
     private readonly ready = signal(false);
     private readonly dismissed = signal(false);
     private started = false;
+    /** The served build last offered: Later holds for it, until the server names another. */
+    private offeredBuild: string | null = null;
+    /** The server, not the worker, named the newer build: a worker still registered may hold only the old one. */
+    private reloadPastWorker = false;
 
     /** A newer build is waiting for a reload, and the player has not said Later. */
     readonly prompting = computed(() => this.ready() && !this.dismissed());
 
     start(): void {
-        const updates = this.updates;
-        if (this.started || !updates?.isEnabled) return;
+        if (this.started) return;
         this.started = true;
+        const updates = this.updates?.isEnabled ? this.updates : null;
 
-        const versions = updates.versionUpdates.subscribe(event => {
+        const versions = updates?.versionUpdates.subscribe(event => {
             if (event.type === 'VERSION_READY') void this.versionReady();
             else if (event.type === 'VERSION_INSTALLATION_FAILED') void this.workerFailed(event.type, event.error);
         });
-        const broken = updates.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
+        const broken = updates?.unrecoverable.subscribe(event => void this.workerFailed(event.type, event.reason));
 
+        const askWorker = () => {
+            if (updates && !this.workerRetired) void updates.checkForUpdate().catch(() => undefined);
+        };
         const check = () => {
-            if (!this.workerRetired) void updates.checkForUpdate().catch(() => undefined);
+            askWorker();
+            if (!updates || this.workerRetired || !this.serviceWorkers()?.controller) void this.checkServedBuild();
         };
         const timer = setInterval(check, BALANCE.appUpdate.checkIntervalMs);
         const onVisible = () => {
             if (this.document.visibilityState === 'visible') check();
         };
         this.document.addEventListener('visibilitychange', onVisible);
-        check();
-        void this.retireIfFailedHere();
+        // The boot has just read version.json, so only the worker is asked now.
+        askWorker();
+        if (updates) void this.retireIfFailedHere();
 
         this.destroyRef.onDestroy(() => {
-            versions.unsubscribe();
-            broken.unsubscribe();
+            versions?.unsubscribe();
+            broken?.unsubscribe();
             clearInterval(timer);
             this.document.removeEventListener('visibilitychange', onVisible);
         });
@@ -260,8 +280,11 @@ export class AppUpdateService {
      * Reload now: the navigation is served the newest build. A worker still
      * being taken away is gone first (unregistered, its caches deleted), so
      * a press during that cannot be answered from the old worker's cache.
+     * So is one that never controlled this tab, when the server named the
+     * newer build ({@link checkServedBuild}): it would answer the reload.
      */
     async reload(): Promise<void> {
+        if (this.reloadPastWorker) this.dropping ??= this.removeWorker();
         const dropping = this.dropping;
         if (dropping) {
             // Bounded: a browser whose unregister never answers still reloads.
@@ -347,7 +370,18 @@ export class AppUpdateService {
 
     private async actOnServedBuild(given: StaleBuildCheck | undefined): Promise<void> {
         const check = given ?? (await this.compareServedBuild());
-        if (check.verdict === 'other') await this.reloadForStaleBuild();
+        if (check.verdict === 'other') await this.reloadForStaleBuild(check.served);
+    }
+
+    /**
+     * The regular check of a tab no worker controls: another build on the
+     * server puts the prompt up, once per served build, and never reloads.
+     */
+    private async checkServedBuild(): Promise<void> {
+        const { served, verdict } = await this.compareServedBuild();
+        if (verdict !== 'other' || this.staleReloading || buildName(served) === this.offeredBuild) return;
+        this.reloadPastWorker = true;
+        this.offer(served);
     }
 
     /**
@@ -363,11 +397,11 @@ export class AppUpdateService {
      *   note that it did ({@link claimStaleChunkReload}): the prompt, so it
      *   can never loop.
      */
-    private async reloadForStaleBuild(): Promise<void> {
+    private async reloadForStaleBuild(served: BuildIdentity | null): Promise<void> {
         if (this.staleReloading) return;
         const hooks = this.staleChunkHooks;
         if (this.reloadDidNotHelp() || !hooks || hooks.held() || !this.claimStaleChunkReload()) {
-            this.offer();
+            this.offer(served);
             return;
         }
         this.staleReloading = true;
@@ -415,7 +449,7 @@ export class AppUpdateService {
         const served = await this.build.servedBuild();
         const { verdict, byBundle } = compareBuilds(this.build.running(), served);
         if (byBundle && verdict === 'same') return;
-        this.offer();
+        this.offer(served);
     }
 
     /**
@@ -448,11 +482,12 @@ export class AppUpdateService {
         this.dismissed.set(true);
     }
 
-    private offer(): void {
+    private offer(served: BuildIdentity | null): void {
         if (this.reloadDidNotHelp()) {
             void this.clearStuckWorker();
             return;
         }
+        this.offeredBuild = buildName(served) ?? this.offeredBuild;
         this.dismissed.set(false);
         this.ready.set(true);
     }
@@ -535,7 +570,7 @@ export class AppUpdateService {
         // Gone for the rest of this tab: a check would wait on a worker forever.
         this.workerRetired = true;
 
-        if (this.reloadHelpsAfterDrop(servedBuild, record)) this.offer();
+        if (this.reloadHelpsAfterDrop(servedBuild, record)) this.offer(servedBuild);
     }
 
     /**

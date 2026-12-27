@@ -19,7 +19,7 @@ bitrate and box layout). Everything else is read from the code and says so._
 | `index.html` | 1 | 27.7 kB raw (a 14 kB inline WebP poster included) | DYNAMIC, `no-cache`: **origin every visit** |
 | The service worker's `shell` group, prefetched once the app is stable (`registerWhenStable:30000`) | 320 (301 of them `.js`) | **3.16 MB** compressed (sum of 319 GETs with `Accept-Encoding: br, gzip`) | HIT (`max-age=31536000, immutable`) |
 | `i18n/en.json?v=<version>` | 1 | **258 kB gzip** (1.04 MB raw) | **DYNAMIC** on 2026-12-01, `public, max-age=0, must-revalidate`: origin every visit. Edge-cached for 2 hours since the owner's Cache Rule the same day (§4a; after: not measured) |
-| `version.json` (the translation loader's stamp, then the update checks) | 1 + 1 per 15 min | 0.3 kB | DYNAMIC, `no-store`: origin |
+| `version.json` (the translation loader's stamp, then the update checks) | 1, + 1 per 15 min in a tab no service worker controls | 0.3 kB | DYNAMIC, `no-store`: origin |
 | `ngsw.json?ngsw-cache-bust=<random>` (SW install and every update check) | 1 + 1 per check | 26.7 kB | origin (a random query is never a HIT) |
 | `ngsw-worker.js` | 1 | 19 kB | `max-age=14400`, REVALIDATED: origin answers 304 |
 | `site.webmanifest` | 1 | 0.2 kB | DYNAMIC, `no-cache` |
@@ -114,8 +114,9 @@ measured**). A visitor's first load reaches the pmd-online.com origin about
 **5 times**:
 index.html, en.json, version.json, ngsw.json and the ngsw-worker.js
 revalidation. site.webmanifest makes six where the browser fetches it.
-After that, a visible tab adds one `ngsw.json` and one `version.json`
-every 15 minutes (`BALANCE.appUpdate.checkIntervalMs`). Everything else is
+After that, an open tab adds one `ngsw.json` every 15 minutes
+(`BALANCE.appUpdate.checkIntervalMs`), or one `version.json` where no
+service worker controls it. Everything else is
 an edge HIT. **en.json was the one that cost bandwidth: 258 kB of the
 origin's ~315 kB per visit.** Since the owner's Cache Rule (§4a,
 2026-12-01) it reaches the origin about once per two hours per Cloudflare

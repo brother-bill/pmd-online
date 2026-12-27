@@ -313,6 +313,130 @@ describe('AppUpdateService', () => {
         expect(service.prompting()).toBe(false);
     });
 
+    describe('an old tab whose files all still load (#8125: site images keep earlier releases)', () => {
+        const OLD: BuildIdentity = { version: '2026.12.26+0000000', main: 'main-OLD00000.js' };
+        const NEW: BuildIdentity = { version: '2026.12.27+1111111', main: 'main-NEW11111.js' };
+        const NEWER: BuildIdentity = { version: '2026.12.28+2222222', main: 'main-NEWER222.js' };
+        const interval = BALANCE.appUpdate.checkIntervalMs;
+        const ready = { type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'def' } } as const;
+
+        /** A started tab on `OLD`, armed to reload itself, with a worker in control or none, against `served`. */
+        function openTab(options: { controlled: boolean; enabled?: boolean; served?: BuildIdentity | null }) {
+            Object.defineProperty(navigator, 'serviceWorker', {
+                configurable: true,
+                value: { controller: options.controlled ? {} : null, getRegistrations: async () => [{ unregister }] },
+            });
+            const made = setup(options.enabled);
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue(OLD.version ?? '');
+            vi.spyOn(build, 'load').mockResolvedValue();
+            vi.spyOn(build, 'runningMain').mockReturnValue(OLD.main);
+            const servedBuild = vi.spyOn(build, 'servedBuild').mockResolvedValue(options.served === undefined ? NEW : options.served);
+            const chunkFailed = vi.spyOn(made.service, 'chunkFailed');
+            const save = vi.fn(async () => undefined);
+            made.service.reloadForStaleChunksWith({ held: () => false, save });
+            made.service.start();
+            return { ...made, servedBuild, chunkFailed, save };
+        }
+
+        it('a tab that never leaves the foreground keeps asking the worker, every interval', async () => {
+            const { checkForUpdate, servedBuild } = openTab({ controlled: true });
+            const returns = vi.fn();
+            document.addEventListener('visibilitychange', returns);
+            for (let turn = 1; turn <= 12; turn++) {
+                await vi.advanceTimersByTimeAsync(interval);
+                expect(checkForUpdate).toHaveBeenCalledTimes(1 + turn);
+            }
+            document.removeEventListener('visibilitychange', returns);
+            expect(document.visibilityState).toBe('visible');
+            expect(returns).not.toHaveBeenCalled();
+            // The worker is the one to say: until it holds the new build, a reload is answered with the old.
+            expect(servedBuild).not.toHaveBeenCalled();
+        });
+
+        it('the version an interval check finds puts the prompt up with no failed chunk, and hours of play never reload', async () => {
+            const { service, checkForUpdate, versionUpdates, chunkFailed, save, reload } = openTab({ controlled: true });
+            await settle();
+            expect(service.prompting()).toBe(false);
+            checkForUpdate.mockImplementationOnce(async () => {
+                versionUpdates.next(ready);
+                return true;
+            });
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(service.prompting()).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(12 * interval);
+            expect(service.prompting()).toBe(true);
+            expect(chunkFailed).not.toHaveBeenCalled();
+            expect(save).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['a hard refresh: a worker is registered, none controls the tab', true],
+            ['a browser without workers', false],
+        ])('%s: the server is asked instead, and a newer build puts the prompt up without reloading', async (_name, enabled) => {
+            const { service, servedBuild, chunkFailed, save, reload } = openTab({ controlled: false, enabled, served: OLD });
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(servedBuild).toHaveBeenCalledTimes(1);
+            expect(service.prompting()).toBe(false);
+
+            servedBuild.mockResolvedValue(NEW);
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(service.prompting()).toBe(true);
+            await vi.advanceTimersByTimeAsync(12 * interval);
+            expect(chunkFailed).not.toHaveBeenCalled();
+            expect(save).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+        });
+
+        it('Later holds for that served build; the next one asks again', async () => {
+            const { service, servedBuild } = openTab({ controlled: false });
+            await vi.advanceTimersByTimeAsync(interval);
+            service.later();
+            await vi.advanceTimersByTimeAsync(3 * interval);
+            document.dispatchEvent(new Event('visibilitychange'));
+            await settle();
+            expect(service.prompting()).toBe(false);
+
+            servedBuild.mockResolvedValue(NEWER);
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(service.prompting()).toBe(true);
+        });
+
+        it('a server that cannot say puts nothing up', async () => {
+            const { service, servedBuild } = openTab({ controlled: false, served: null });
+            await vi.advanceTimersByTimeAsync(2 * interval);
+            expect(servedBuild).toHaveBeenCalledTimes(2);
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('Reload first takes away a worker that never controlled the tab, which would answer with the old build', async () => {
+            const { service, reload } = openTab({ controlled: false });
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(unregister).not.toHaveBeenCalled();
+            await service.reload();
+            expect(unregister).toHaveBeenCalledOnce();
+            expect(deleteCache.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0]);
+            expect(reload).toHaveBeenCalledOnce();
+        });
+
+        it('a tab whose worker was taken away on the newest build still hears of the next deploy', async () => {
+            // The page keeps its controller until it unloads, so `controller` alone would say a worker is there.
+            const { service, checkForUpdate, servedBuild, versionUpdates, reload } = openTab({ controlled: true, served: OLD });
+            versionUpdates.next({ type: 'VERSION_INSTALLATION_FAILED', version, error: 'Hash mismatch' });
+            await settle();
+            expect(service.prompting()).toBe(false);
+            const checks = checkForUpdate.mock.calls.length;
+
+            servedBuild.mockResolvedValue(NEW);
+            await vi.advanceTimersByTimeAsync(interval);
+            expect(checkForUpdate).toHaveBeenCalledTimes(checks);
+            expect(service.prompting()).toBe(true);
+            expect(reload).not.toHaveBeenCalled();
+        });
+    });
+
     describe('activateLatestVersion (the static page handoff, #5123)', () => {
         const controlled = (controller: object | null) => Object.defineProperty(navigator, 'serviceWorker', {
             configurable: true,

@@ -3040,7 +3040,7 @@ export const BALANCE = {
 
     /** The service worker's update checks (doc: CLAUDE.md "Offline app shell"). */
     appUpdate: {
-        /** A long session asks for a new deploy this often, and on every return to the tab. */
+        /** An open tab asks for a new deploy this often, in view or not, and on every return to the tab. */
         checkIntervalMs: 15 * 60_000,
         /**
          * A static page the stale worker answered with the game
