@@ -6653,9 +6653,10 @@ export const BALANCE = {
      * (Protect and Soundproof still hold), with no accuracy roll on top, so
      * this number is the whole rarity. Bosses and decoys never sing.
      * 1% until 2026-12-24, when players said it only drained resources and
-     * the owner made it rarer ("Make it .25%").
+     * the owner made it rarer; 0.25% until 2026-12-27, when more players
+     * complained and the owner set it to 0.1%.
      */
-    pitFaintPerishSongChance: 0.0025,
+    pitFaintPerishSongChance: 0.001,
     /**
      * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
      * member a copy at exactly this level, with that level's learnset
