@@ -662,14 +662,14 @@ describe('TradeDialogComponent', () => {
     });
 
     it('finds a piece by its name once there are many', async () => {
-        pieces.set(Array.from({ length: 20 }, (_, i) => ({ ware: `1/R1_Lamp_${i}`, name: i === 7 ? 'Arcade Machine' : `Lamp ${i}`, free: 1 })));
+        pieces.set(Array.from({ length: 20 }, (_, i) => ({ ware: `1/R1_Lamp_${i}`, name: i === 7 ? "Children's Drawing" : `Lamp ${i}`, free: 1 })));
         shelfButton('home')!.click();
         await settle();
         const search = el.querySelector<HTMLInputElement>('lib-game-search input')!;
-        search.value = 'arcade';
+        search.value = 'children’s';
         search.dispatchEvent(new Event('input', { bubbles: true }));
         await settle();
-        expect(tiles().map(tile => tile.textContent)).toEqual([expect.stringContaining('Arcade Machine')]);
+        expect(tiles().map(tile => tile.textContent)).toEqual([expect.stringContaining("Children's Drawing")]);
     });
 
     it.each(['unknown', 'full'] as const)('holds Ready back, and says why, while their furniture is %s here', async stop => {

@@ -1,4 +1,5 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
+import { NAMELESS_PIECES, NUMBERED_ON, rightWords } from './piece-words';
 
 /**
  * The furnished rooms' decorating, as data: what stands where, on what. A
@@ -131,14 +132,31 @@ export function freshId(pieces: readonly DecorPiece[], name: string): string {
     return `${name}+${n}`;
 }
 
-/** A piece's name for people: `R10_Coffee_Bag_2` is a "Coffee Bag". */
+/** A model whose name is only a number, `R309_3_1`: its room, and its number there. */
+const NAMELESS = /^(R\d+)_(\d+)_\d+$/;
+
+/** A piece's name for people: `R10_Coffee_Bag_2` is a "Coffee Bag", and `R262_Boosk_1` a "Book". */
 export function pieceLabel(name: string): string {
-    return name.replace(/^R\d+l?_/, '').replace(/(_?\d+)+$/, '').replace(/_+/g, ' ').trim();
+    const [, room, number] = NAMELESS.exec(name) ?? [];
+    const seen = room && (NAMELESS_PIECES[`${room}_${number}`] ?? NAMELESS_PIECES[room]);
+    // A digit after a lone letter is part of the name: vitamin B2.
+    return seen || rightWords(name.replace(/^R\d+l?_/, '').replace(/([_ ]\d+|(?<=[a-z]{2})\d+)+$/i, '').replace(/_+/g, ' ').trim());
 }
 
-/** What a piece is, whichever of its kind: `R10_Coffee_Bag_2` and `Coffee_Bag` are both `coffee bag`. */
+/** The same with its number, which no other piece of its room has: `R10_Coffee_Bag_2` is "Coffee Bag 2". */
+export function numberedLabel(name: string): string {
+    const [, stem, number] = NAMELESS.exec(name) ?? /^(.*)_(\d+)$/.exec(name) ?? [name, name, ''];
+    const on = NUMBERED_ON[stem];
+    return `${pieceLabel(name)} ${on ? Number(number) + on : number}`.trim();
+}
+
+/**
+ * What a piece is, whichever of its kind: `R10_Coffee_Bag_2` and `Coffee_Bag`
+ * are both `coffee bag`. In the artist's own words, which the departments and
+ * the sorts go by: a "fried chiken" is food, and a chicken is a pet.
+ */
 export function pieceKind(name: string): string {
-    return pieceLabel(name).toLowerCase();
+    return name.replace(/^R\d+l?_/, '').replace(/(_?\d+)+$/, '').replace(/_+/g, ' ').trim().toLowerCase();
 }
 
 function isSize(value: unknown): value is readonly [number, number, number] {
@@ -207,7 +225,7 @@ export function readCatalog(value: unknown): CatalogPiece[] {
     if (!Array.isArray(pieces)) return [];
     return (pieces as readonly { id?: unknown; room?: unknown; kind?: unknown; size?: unknown; like?: unknown; hangs?: unknown }[]).flatMap(({ id, room, kind, size, like, hangs }) =>
         typeof id === 'string' && typeof room === 'number' && !isShell(id) && !NO_MODEL.has(id) ? [{
-            name: id, file: room, label: `${pieceLabel(id)} ${/_(\d+)$/.exec(id)?.[1] ?? ''}`.trim(),
+            name: id, file: room, label: numberedLabel(id),
             kind: typeof kind === 'string' ? pieceKind(kind) : pieceKind(id),
             // The list has the height second.
             size: isSize(size) ? [size[0], size[2], size[1]] as const : [0, 0, 0] as const,

@@ -382,6 +382,10 @@
             "count": 1,
             "reason": "dev-only: set names in the Dev tools room preview"
         },
+        "src/app/features/home/view-3d/rooms/piece-words.ts": {
+            "count": 7,
+            "reason": "stays-english 7: names of the packs' own pieces, which are English in every language as the rest of the pack's list is"
+        },
         "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
             "count": 2,
             "reason": "stays-english 2: multiplayer event-log line; only surfaces verbatim in the party connection report, whose event lines are \"t…"
