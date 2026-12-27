@@ -9,7 +9,7 @@ import { layoutOf } from '../app/features/restaurant/lib/kitchen/kitchen-layout'
 import { BALANCE } from '../app/shared/config/balance.config';
 import { getBlueprint } from '../app/features/restaurant/config/restaurant/blueprints';
 import { KitchenSession, nextRoster } from '../app/features/restaurant/services/restaurant-session';
-import { LoopbackKitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
+import { LoopbackKitchenTransport, type KitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
 import type { KitchenMessage } from '../app/features/restaurant/services/kitchen-transport';
 import { KitchenAutopilot } from '../app/features/restaurant/lib/kitchen/kitchen-autopilot';
 import type { RandomChefTally } from './restaurant-sync.harness';
@@ -387,9 +387,9 @@ describe('restaurant sync — the run (§16.6)', () => {
 
     it('a pause a room of one started ends even after somebody joined, and a room of two cannot start one', () => {
         let now = 0;
-        let hear: Parameters<LoopbackKitchenTransport['onMessage']>[0] = () => undefined;
+        let hear: Parameters<KitchenTransport['onMessage']>[0] = () => undefined;
         const chef = new KitchenSession({
-            transport: Object.assign(new LoopbackKitchenTransport('me'), {
+            transport: Object.assign<LoopbackKitchenTransport, Partial<KitchenTransport>>(new LoopbackKitchenTransport('me'), {
                 onMessage: (handler: typeof hear) => ((hear = handler), () => undefined),
             }),
             clock: () => now,

@@ -204,7 +204,7 @@ const TICK_MS = 500;
     `,
     styles: [
         `
-            /* Screen space (a CDK pane): type in rem (the player's own font size), explicit line-heights. */
+            /* Screen space (a CDK pane): type in rem (the player's own font size) over the phone's text floor, explicit line-heights. */
             app-pmd-dialog-frame {
                 width: 460px;
             }
@@ -215,7 +215,7 @@ const TICK_MS = 500;
             .status,
             .note {
                 margin: 0 0 4px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .look {
@@ -226,14 +226,14 @@ const TICK_MS = 500;
             }
             .heading {
                 margin: 8px 0 2px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
             .waitlist {
                 margin: 0 0 6px;
                 padding-left: 1.6em;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .actions,

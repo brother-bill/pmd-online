@@ -77,14 +77,14 @@ const SPEAK_DELAY_MS = 150;
     `,
     styles: [
         `
-            /* Screen space (a CDK pane): type in rem (the player's own font size), explicit line-heights. */
+            /* Screen space (a CDK pane): type in rem (the player's own font size) over the phone's text floor, explicit line-heights. */
             app-pmd-dialog-frame {
                 width: 380px;
             }
             .body,
             .time {
                 margin: 0 0 10px;
-                font-size: 0.8125rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.8125rem);
                 line-height: 1.5;
             }
             .time {

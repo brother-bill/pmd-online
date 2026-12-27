@@ -51,7 +51,7 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
     const announced: string[] = [];
     const notices: string[] = [];
     const lastMeal = signal<{ order: string; dish: string; outcome: CafeMealOutcome } | null>(null);
-    const room = { dialogOpen: false, cooking: false };
+    const room = { dialogOpen: false, cooking: false, beaOnRoster: true };
     TestBed.configureTestingModule({
         providers: [
             { provide: ZosmaCafeService, useValue: cafe },
@@ -90,7 +90,7 @@ function harness(initial: WorldCafeServerFrame | null, record: PmdRestaurantReco
             { provide: ServerClock, useValue: { now: () => new Date(NOW) } },
             {
                 provide: PartySessionService,
-                useValue: { worldPeerName: (peer: string) => (peer === 'w-bea' ? 'Brave Bea #0002' : null) },
+                useValue: { worldPeerName: (peer: string) => (room.beaOnRoster && peer === 'w-bea' ? 'Brave Bea #0002' : null) },
             },
             { provide: TranslationService, useValue: trans },
             { provide: LiveAnnouncer, useValue: { announce: async (text: string) => void announced.push(text) } },
@@ -273,6 +273,19 @@ describe('ZosmaCafePromptsService', () => {
             expect(notices).toEqual([]);
             expect(announced).toEqual([expect.stringContaining('joined the crew.')]);
         });
+    });
+
+    it('still names a head chef whose connection dropped: the roster has let them go, the café has not', () => {
+        const held = fakeCafeState({ status: 'held', chef: { peer: 'w-bea', since: 1 }, crew: ['w-bea'] });
+        const { service, cafe, room, flush } = harness(held);
+        room.beaOnRoster = false;
+        cafe.set({ ...held, status: 'grace' });
+        flush();
+        expect(service.aliasOf('w-bea')).toBe('Brave Bea #0002');
+        // Gone from the café too: forgotten.
+        cafe.set(fakeCafeState());
+        flush();
+        expect(service.aliasOf('w-bea')).toBe('…');
     });
 
     it('does nothing at all with no café', () => {

@@ -127,14 +127,14 @@ export const CAFE_MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> =
             }
             .heading {
                 margin: 8px 0 4px;
-                font-size: 0.8125rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.8125rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
             .note,
             .status {
                 margin: 4px 0;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .menu {
@@ -151,7 +151,7 @@ export const CAFE_MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> =
                 gap: 6px;
                 min-height: 32px;
                 padding: 2px 8px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
                 cursor: pointer;
             }

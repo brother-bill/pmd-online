@@ -2075,6 +2075,19 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
+     * The café's name on every surface while this shift runs: the run's sign,
+     * the host's (R18); in the Zosma crew's kitchen the name its head chef
+     * hung, for every cook. `null` is Spinda's own, `undefined` this save's.
+     */
+    private shiftSign(state: KitchenState): string | null | undefined {
+        if (state.run) return state.run.sign ?? null;
+        const cafe = this.zosmaKitchen.inCrewKitchen() ? this.zosmaCafe.cafe() : null;
+        if (cafe === null) return undefined;
+        const sign = cafeSignName(cafe);
+        return 'name' in sign ? sign.name : null;
+    }
+
+    /**
      * The chef the bar tags "Head chef": the shift's host, or in the Zosma
      * crew's kitchen whoever runs the café (-1 while they are not cooking).
      */
@@ -2089,8 +2102,7 @@ export class RestaurantScene extends DistrictScene {
         const state = kitchen.state;
         if (state === this.publishedState) return;
         this.publishedState = state;
-        // The café's name on every surface is the run's sign — the host's (R18).
-        this.records.showRunSign(state.run ? (state.run.sign ?? null) : undefined);
+        this.records.showRunSign(this.shiftSign(state));
         const names: Record<string, string> = {};
         if (this.session.isActive()) {
             for (const peer of this.session.peers()) names[peer.peerId] = peer.name;
@@ -2668,6 +2680,8 @@ export class RestaurantScene extends DistrictScene {
         kitchen.stop();
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
+        // A one-day service's sign goes with it (the Zosma café's); a run's stays for its summary.
+        if (kitchen.state.run === undefined) this.records.showRunSign(undefined);
         this.deck.setEightDirections(false);
         this.hud.clear();
         this.planning.clear();

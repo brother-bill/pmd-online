@@ -27,7 +27,9 @@ import type { WorldRelay } from '../helpers/world-relay';
  * wear the same party tag — then one goes away to Tiny Woods and comes back
  * (doc 50 §7.1, §7a.2, §7a.3, §5.1; #1114, replacing #1112). Last, both walk
  * into the Stadium and dance one shared run, which only the world can carry
- * here (doc 26 §10.6, `RHYTHM_TRANSPORT`).
+ * here (doc 26 §10.6, `RHYTHM_TRANSPORT`). Before the dance they meet in
+ * Zosma's café (doc 75): one takes it and cooks, alone in the crew's kitchen,
+ * and the other orders by real presses, is served, and pays.
  *
  * The wire is the subject, so this is two real clients on a real relay: a
  * local `apps/pmd-world` (`helpers/world-relay.ts`), started with a ticket
@@ -282,7 +284,8 @@ type PlayerSeat = { player: Player } | { skip: string };
 
 /** The relay a story's players are pointed at: built, started, and stopped at the end. */
 async function relaySeat(use: (seat: RelaySeat) => Promise<void>): Promise<void> {
-    const started = await startWorldRelay();
+    // Its counts every second, for the café's last word: no strike on either player.
+    const started = await startWorldRelay({ statsEveryMs: 1_000 });
     if ('unavailable' in started) {
         await use({ skip: `no local Zosma relay: ${started.unavailable}` });
         return;
@@ -390,12 +393,10 @@ async function closeRoster(roster: Locator): Promise<void> {
 }
 
 /**
- * From the square into the Stadium: the north road, then the Guild Grounds'
- * `stadium` station through its real handler (as `stadium-exit` does).
+ * From the Guild Grounds, where the café's test left both, into the Stadium:
+ * the `stadium` station through its real handler (as `stadium-exit` does).
  */
 async function enterStadium(page: Page): Promise<void> {
-    await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-    await enterNorth(page);
     await waitForPlayerControl(page, 30_000);
     // Not awaited: the handler resolves after the transition it starts.
     await page.evaluate(() => {
@@ -403,6 +404,44 @@ async function enterStadium(page: Page): Promise<void> {
     });
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'ClubScene');
     await waitForPlayerControl(page, 30_000);
+}
+
+/** `__pmdTestApi.cafeState()`: Zosma's café as the relay last sent it here (doc 75). */
+interface CafeReadout {
+    self: string | null;
+    cafe: {
+        status: string;
+        chef: { peer: string } | null;
+        settings: { menu: string[]; open: 0 | 1 };
+        orders: { id: string; from: string; dish: string; st: string }[];
+    } | null;
+}
+
+const cafe = async (page: Page) =>
+    ((await page.evaluate(() => (window as any).__pmdTestApi.cafeState())) as CafeReadout).cafe;
+/** Carried Poké. */
+const money = (page: Page) =>
+    page.evaluate(async () => ((await (window as any).__pmdTestApi.campState()) as { money: number }).money);
+
+/** Through the Guild Grounds' café door and past the title card, as `cafe-song-party` walks in. */
+async function enterCafe(page: Page): Promise<void> {
+    await enterNorth(page);
+    await waitForPlayerControl(page, 30_000);
+    await page.evaluate(() => void (window as any).__pmdTestApi.openDistrictStation('restaurant'));
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'RestaurantScene');
+    const title = page.locator('app-restaurant-title');
+    await title.getByRole('button', { name: 'Look around', exact: true }).click();
+    await expect(title).toBeHidden();
+    await waitForPlayerControl(page, 30_000);
+}
+
+/** The café's counter, through its real handler, once the relay has sent this room a café. */
+async function openCafeCounter(player: Player): Promise<Locator> {
+    await expect.poll(async () => (await cafe(player.page)) !== null, { message: `${player.alias} got no café` }).toBe(true);
+    await player.page.evaluate(() => void (window as any).__pmdTestApi.openDistrictStation('zosma-cafe'));
+    const counter = player.page.locator('app-zosma-cafe-dialog');
+    await expect(counter).toBeVisible();
+    return counter;
 }
 
 /** Is `peerId` drawn on this player's Stadium floor? */
@@ -644,7 +683,7 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
             .toBeUndefined();
     });
 
-    test('both dance in the Stadium: one shared run over the world, each on the other’s board', async () => {
+    test("A takes Zosma's café and opens it; B orders a dish by keyboard", async () => {
         const aId = await worldId(a);
         const bId = await worldId(b);
         // The step before left Tiny Woods by the debug exit, which parks the
@@ -653,6 +692,91 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         const board = a.page.locator('app-expedition-board-dialog');
         await board.locator('[data-pmd-frame-close]').click();
         await expect(board).toBeHidden();
+        // Whoever runs it has worked Spinda's shift; a visitor needs the door and the price.
+        await a.page.evaluate(() => (window as any).__pmdTestApi.restaurantTutorialDone());
+        await b.page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.markStoryBeat('square.restaurant');
+            await api.earnMoney(200);
+        });
+        await Promise.all([enterCafe(a.page), enterCafe(b.page)]);
+
+        const aCounter = await openCafeCounter(a);
+        await aCounter.getByRole('button', { name: 'Volunteer as head chef', exact: true }).click();
+        // The relay's claim window, its draw, and its offer.
+        const offer = a.page.locator('app-zosma-cafe-prompt-dialog');
+        await expect(offer).toBeVisible({ timeout: 20_000 });
+        await offer.getByRole('button', { name: 'Accept', exact: true }).click();
+        for (const { page } of [a, b]) {
+            await expect.poll(async () => (await cafe(page))?.chef?.peer, { message: 'A never became head chef' }).toBe(aId);
+        }
+        await aCounter.getByRole('button', { name: 'Take orders', exact: true }).click();
+        await expect.poll(async () => (await cafe(b.page))?.settings.open, { message: 'B never saw it open' }).toBe(1);
+
+        const bCounter = await openCafeCounter(b);
+        await expect(bCounter).toContainText(`Run by ${a.alias}`);
+        await expect(bCounter).toContainText('Every dish is 80 Poké, paid when it is served.');
+        const first = bCounter.getByRole('option').first();
+        await first.focus();
+        await b.page.keyboard.press('ArrowDown');
+        const menu = (await cafe(b.page))!.settings.menu;
+        const order = bCounter.getByRole('button', { name: /^Order / });
+        await expect(order).toHaveAccessibleName(`Order ${(await bCounter.getByRole('option').nth(1).textContent())!.replace(/[▶·]/g, '').trim()}`);
+        await order.press('Enter');
+        await expect
+            .poll(async () => (await cafe(a.page))?.orders.map(({ from, dish, st }) => ({ from, dish, st })), {
+                message: "B's order never reached A",
+            })
+            .toEqual([{ from: bId, dish: menu[1], st: 'placed' }]);
+        await closeDialog(bCounter);
+    });
+
+    test('A cooks it alone in the crew kitchen; B is served, pays 80 Poké, and nobody is struck', async () => {
+        // A shift on the real clock: the countdown, the guest's walk to a
+        // table, the cooking and the walk back, ~40s of the machine's time.
+        test.slow();
+        const before = await money(b.page);
+        const aCounter = a.page.locator('app-zosma-cafe-dialog');
+        await aCounter.getByRole('button', { name: "Go to the crew's kitchen", exact: true }).click();
+        await expect(aCounter.getByText("You're in the crew's kitchen. Cook the orders at the chef's table.")).toBeVisible();
+        await closeDialog(aCounter);
+
+        // The crew bot does the pressing, as in `restaurant.spec.ts`: the café
+        // is the subject, and one chef's shift is the case that once took no
+        // visitor's order at all.
+        await a.page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            api.restaurantBot(true);
+            void api.openDistrictStation('chef-table');
+        });
+        await a.page.locator('app-restaurant-lobby-dialog').getByRole('button', { name: 'Solo', exact: true }).click();
+        await expect
+            .poll(async () => (await cafe(b.page))?.orders[0]?.st ?? null, { message: "A's kitchen never took B's order", timeout: 45_000 })
+            .toBe('cooking');
+        const notice = b.page.locator('app-screen-notice');
+        await expect(notice).toContainText('was served. You paid 80 Poké.', { timeout: 150_000 });
+        expect(await money(b.page)).toBe(before - 80);
+
+        // Alone, the chef may still pause and leave, which gives the café up.
+        await a.page.evaluate(() => (window as any).__pmdTestApi.restaurantBot(false));
+        await a.page.keyboard.press('Escape');
+        const pause = a.page.locator('app-restaurant-pause');
+        await pause.getByRole('button', { name: 'Leave', exact: true }).click();
+        await a.page.getByRole('alertdialog').getByRole('button', { name: 'Leave', exact: true }).click();
+        await expect.poll(async () => (await cafe(b.page))?.status, { message: 'A left and still held the café' }).toBe('vacant');
+        // Every café frame of both players, and the relay read each one.
+        expect(relay!.strikes()).toEqual({});
+
+        // B walks out the way anybody does: the door's own [E], where they came in.
+        await b.page.keyboard.press('e');
+        for (const { page } of [a, b]) {
+            await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'DistrictNorthScene');
+        }
+    });
+
+    test('both dance in the Stadium: one shared run over the world, each on the other’s board', async () => {
+        const aId = await worldId(a);
+        const bId = await worldId(b);
         await Promise.all([enterStadium(a.page), enterStadium(b.page)]);
         // On the floor together, as the world's `club` room has it, before
         // anyone dances: a dancer with nobody to hear starts a run alone.

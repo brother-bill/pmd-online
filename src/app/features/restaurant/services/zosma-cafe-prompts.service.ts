@@ -80,6 +80,9 @@ export class ZosmaCafePromptsService {
         { ref: DialogRef<ZosmaCafePromptAnswer, ZosmaCafePromptDialogComponent>; until: number }
     >();
 
+    /** What the roster last called each player the café names (`noteNames`). */
+    private readonly names = new Map<string, string>();
+
     private readonly status = computed(() => this.cafe.cafe()?.status ?? null);
     private readonly chefPeer = computed(() => this.cafe.cafe()?.chef?.peer ?? null);
     private readonly myOrderNews = computed(() => {
@@ -152,6 +155,13 @@ export class ZosmaCafePromptsService {
             });
         });
 
+        // Before the news below, which names people; and again as the roster does.
+        effect(() => {
+            const cafe = this.cafe.cafe();
+            if (cafe === null) this.names.clear();
+            else this.noteNames(cafe);
+        });
+
         let lastCafe: CafeState | null = null;
         effect(() => {
             const next = this.cafe.cafe();
@@ -191,10 +201,23 @@ export class ZosmaCafePromptsService {
 
     /**
      * A world peer's name, never one a café payload carries: a party-mate's
-     * team name, anyone else's pseudonym (`worldPeerName`).
+     * team name, anyone else's pseudonym (`worldPeerName`). A player whose
+     * socket closed is off the roster at once, while the café keeps their
+     * place for a grace: they go by the name the roster last had for them.
      */
     aliasOf(peer: string): string {
-        return this.party.worldPeerName(peer) ?? '…';
+        return this.party.worldPeerName(peer) ?? this.names.get(peer) ?? '…';
+    }
+
+    /** Remember who the café names, while the roster still has them. */
+    private noteNames(cafe: CafeState): void {
+        const named = new Set([...cafe.crew, ...cafe.waitlist, ...cafe.orders.map(order => order.from)]);
+        if (cafe.chef) named.add(cafe.chef.peer);
+        for (const peer of [...this.names.keys()]) if (!named.has(peer)) this.names.delete(peer);
+        for (const peer of named) {
+            const name = this.party.worldPeerName(peer);
+            if (name !== null) this.names.set(peer, name);
+        }
     }
 
     /** Open, keep or close the `kind` prompt to match the relay's deadline for it. */
