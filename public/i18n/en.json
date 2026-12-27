@@ -1791,7 +1791,7 @@
             "withdraw": "Withdraw SOS",
             "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
-            "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
+            "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team was carrying is back in your purse.",
             "unavailable": "The guild couldn't confirm this rescue yet. It is kept, and the game keeps asking.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
