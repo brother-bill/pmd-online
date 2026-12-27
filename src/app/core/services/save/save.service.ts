@@ -206,6 +206,8 @@ import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettl
 import { parkedRunBlocksJob } from './parked-job';
 import { isSpentSosReceipt, sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
+import { saveMisfit } from './save-fit';
+import { AppUpdateService } from '../app-update/app-update.service';
 import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
@@ -480,6 +482,7 @@ export class SaveService {
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** Where a parked run the import could not write is noted (`writeCarriedRuns`). */
     private readonly logger = inject(LoggerService);
+    private readonly updates = inject(AppUpdateService);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -5279,7 +5282,9 @@ export class SaveService {
 
     /**
      * Replace the entire local save with a server snapshot. The blob was
-     * already validated against PmdSaveBlobSchema by the caller.
+     * already validated against PmdSaveBlobSchema by the caller. One this
+     * build's collections cannot hold rejects with `SaveMisfitError`, with
+     * nothing on the device changed.
      *
      * Resolves to what the import kept of the local save (`ImportBlobResult`):
      * how many known recipes the blob did not carry, and whether the local
@@ -5294,6 +5299,13 @@ export class SaveService {
         // import, with the save already gone (`withUniqueItemRows`).
         const { blob: unique, merged } = withUniqueItemRows(validated);
         if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        // And every document this build's collections would refuse: a newer
+        // build's save, met by a tab left open over the deploy (`save-fit.ts`).
+        const misfit = saveMisfit(unique);
+        if (misfit) {
+            if (misfit.newer) void this.updates.offerIfStale();
+            throw misfit;
+        }
         this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }

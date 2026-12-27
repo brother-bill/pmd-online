@@ -3,6 +3,7 @@ import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { downloadTextFile } from '../../../shared/lib/page/download-text-file';
+import { AppUpdateService } from '../../../core/services/app-update/app-update.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { readSetAsideSave } from '../../../core/services/sync/save-owner';
@@ -28,6 +29,7 @@ export class SaveFileService {
     private readonly db = inject(DatabaseService);
     private readonly slots = inject(SaveSlotsService);
     private readonly document = inject(DOCUMENT);
+    private readonly updates = inject(AppUpdateService);
 
     /**
      * Why Download save cannot happen right now, or null. Every reason a
@@ -104,7 +106,10 @@ export class SaveFileService {
         } catch {
             return { ok: false, reason: 'unreadable' };
         }
-        return parseSaveFile(text);
+        const read = parseSaveFile(text);
+        // The refusal says to reload for the update; the prompt has the button.
+        if (!read.ok && read.reason === 'newer') void this.updates.offerIfStale();
+        return read;
     }
 }
 

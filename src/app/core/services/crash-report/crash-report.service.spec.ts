@@ -111,7 +111,7 @@ describe('CrashReportService (pmd-online)', () => {
         configure();
         const version = signal('dev');
         const { load, resolve } = deferredLoader();
-        const reports = withLoader(load, [{ provide: BuildVersionService, useValue: { version } }]);
+        const reports = withLoader(load, [{ provide: BuildVersionService, useValue: { version, runningMain: () => 'main-OLD00000.js' } }]);
         reports.captureException(new Error('boom'), { tags: { where: 'test' } });
         // version.json lands while the chunk is on its way.
         version.set('2026.10.06+abc1234');
@@ -131,6 +131,11 @@ describe('CrashReportService (pmd-online)', () => {
         ]);
         // The game sends no scrubber: its reports carry no money or bodies.
         expect(sentry.init.mock.calls[0][0]).not.toHaveProperty('beforeSend');
+        // The release is what the server said at boot; the tag is the code in this tab.
+        expect(sentry.captureException).toHaveBeenCalledWith(
+            expect.any(Error),
+            expect.objectContaining({ tags: { where: 'test', running_main: 'main-OLD00000.js' } }),
+        );
     });
 
     it('an unstamped build sends no release rather than calling itself dev', async () => {
@@ -138,7 +143,7 @@ describe('CrashReportService (pmd-online)', () => {
         configure();
         const sentry = fakeSdk();
         const reports = withLoader(() => Promise.resolve(sentry), [
-            { provide: BuildVersionService, useValue: { version: signal('dev') } },
+            { provide: BuildVersionService, useValue: { version: signal('dev'), runningMain: () => null } },
         ]);
         reports.captureUnhandled(new Error('boom'));
         await flush();
