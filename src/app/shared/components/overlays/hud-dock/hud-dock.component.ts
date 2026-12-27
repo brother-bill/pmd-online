@@ -286,6 +286,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 width: max(calc(140px + 4.5em), 48%);
             }
 
+            /* One that is always over the bar starts where the bar does */
+            .hud-dock-start:has(.chat-panel.line-log) {
+                left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
+            }
+
             /* The float lane (owner 2026-12-09), out of the flow like the
                start lane, and left out of every reach publish() writes. On
                a desktop it stands over the end row, at the box's right
@@ -412,6 +417,18 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     --lane-room: calc(var(--pmd-touch-shoulder-room, 48dvh) - var(--hud-dock-host-top) - var(--lane-top));
                     top: var(--lane-top);
                     width: max(var(--lane-open), var(--lane-gap));
+                }
+
+                /* A bar layout on trial (PhoneLayoutService.logOverBar): the
+                   log's line rests on the dungeon's bar here too, between
+                   the stick and the diamond, not in the top left. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel.over-bar.resting) {
+                    position: fixed;
+                    top: auto;
+                    bottom: 12px;
+                    left: var(--pmd-touch-bar-left, 12px);
+                    width: calc((100vw - var(--pmd-touch-bar-left, 0px) - var(--pmd-touch-bar-right, 0px)) * 0.5);
+                    max-width: none;
                 }
 
                 /* Off a floor there is no party column and no HP to stand

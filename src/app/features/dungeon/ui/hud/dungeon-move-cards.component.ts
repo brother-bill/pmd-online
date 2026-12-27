@@ -129,7 +129,7 @@ interface MoveCard {
         HudIconComponent,
         MoveRankMeterComponent,
     ],
-    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()', '[class.lean]': "row() === 'lean'", '[class.tall]': "row() === 'tall'" },
+    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()', '[class.lean]': "row() === 'lean'", '[class.tall]': "row() === 'tall'", '[class.wide]': 'wide()', '[class.upright]': 'upright() !== null', '[class.beside]': "upright() === 'beside'" },
     template: `
         <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -161,6 +161,9 @@ interface MoveCard {
                      says the whole card. -->
                 <span class="name" aria-hidden="true" lang="en">{{ card.slot.name }}</span>
                 <span class="slim-facts" aria-hidden="true">
+                    @if (upright() !== null) {
+                    <span class="key">{{ card.index + 1 }}</span>
+                    }
                     <app-type-icon class="type-badge" [type]="details.type" />
                     @if (card.refusal === 'sealed') {
                     <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
@@ -591,6 +594,10 @@ interface MoveCard {
                 }
             }
 
+            :host(.tall.wide) .cards.cards {
+                grid-template-columns: repeat(4, minmax(0, 270px));
+            }
+
             :host(.lean) {
                 .card.card {
                     grid-template-rows: auto auto;
@@ -894,6 +901,70 @@ interface MoveCard {
             :host-context(.phone.portrait) {
                 display: none;
             }
+
+            /* A layout on trial (HudBarPlan.uprightMoves): the slim row's
+               buttons, the phone bar's one height, in a row of their own or
+               first in the row the items scroll in. */
+            :host(.slim.upright.upright.upright) {
+                display: block;
+                flex: none;
+                width: 100%;
+
+                .card.card {
+                    container-type: inline-size;
+                    flex: 1 1 0;
+                    width: auto;
+                    min-width: 0;
+                    height: chrome.$phone-control;
+                    padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(4 * var(--ui-real-px, 1px));
+                    row-gap: calc(1 * var(--ui-real-px, 1px));
+                    font-size: clamp(
+                        calc(12 * var(--ui-real-px, 1px)),
+                        38px,
+                        calc(20 * var(--ui-real-px, 1px))
+                    );
+                }
+
+                /* As much of the name as fits: cut, not dotted, which would
+                   take two letters more */
+                .name.name {
+                    display: block;
+                    overflow: hidden;
+                    white-space: nowrap;
+                    text-overflow: clip;
+                }
+
+                .slim-facts {
+                    gap: calc(1 * var(--ui-real-px, 1px));
+                }
+
+                .slim-facts .type-badge {
+                    --type-icon-size: clamp(calc(9 * var(--ui-real-px, 1px)), 28px, calc(16 * var(--ui-real-px, 1px)));
+                }
+
+                .key {
+                    min-width: 1.05em;
+                    height: 1.05em;
+                    padding: 0;
+                    font-size: 0.8em;
+                }
+
+                .slim-facts .pp {
+                    margin-left: auto;
+                }
+
+                /* The type's icon, the count and as much of the name as fits
+                   come before the number, which only a keyboard presses */
+                @container (max-width: 118px) {
+                    .key {
+                        display: none;
+                    }
+                }
+            }
+
+            :host(.slim.upright.beside.beside.beside) {
+                width: 61%;
+            }
         `,
     ],
 })
@@ -927,6 +998,12 @@ export class DungeonMoveCardsComponent {
 
     /** The slim row is too low for a name on two lines (`slimRowShort`). */
     readonly short = input(false);
+
+    /** `tall` cards that take the room the log gave up, for the range in full. */
+    readonly wide = input(false);
+
+    /** An upright phone's moves in a layout on trial (`HudBarPlan.uprightMoves`), drawn with `slim`. */
+    readonly upright = input<HudBarPlan['uprightMoves']>(null);
 
     /** A bar short of room (`hudBarStep`): the four cards two by two. */
     readonly paired = input(false);

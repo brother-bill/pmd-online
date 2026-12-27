@@ -79,19 +79,24 @@ export function hudBoxSnug(box: HudBox | null): boolean {
  * Which layout the bar tries where the HUD is low on space:
  * - `a`: one flat row, the four moves and the quick slots side by side;
  * - `b`: the moves at their full height, and one button that opens the eight slots;
- * - `c`: the moves in one row beside the eight slots in two rows of four.
+ * - `c`: the moves in one row beside the eight slots in two rows of four;
+ * - `d1` and `d2`: `b`'s cards with the eight slots open beside them, and the
+ *   log one line over the bar. They differ on an upright phone, where the
+ *   moves are always on screen: `d1` is one row whose items scroll sideways,
+ *   `d2` a row of moves over a row of items.
  */
-export type HudBarOption = 'a' | 'b' | 'c';
+export type HudBarOption = 'a' | 'b' | 'c' | 'd1' | 'd2';
 
 /**
  * Low on space, one rule for the whole HUD: a phone layout, a window
  * `UI_SHORT_WINDOW_MAX_HEIGHT_PX` or less tall, or a box narrower than the
  * normal text size ever has in a window of the usual shape (`hudBoxTight`: a
  * text size over normal, or a window under about 820 CSS px wide). Browser
- * zoom makes the window shorter in CSS px, so it counts by itself.
+ * zoom makes the window shorter in CSS px, so it counts by itself. So does a
+ * touch pad drawn over the picture's corners (`pad`), whatever the screen.
  */
-export function hudLowOnSpace(at: { phone: boolean; shortWindow: boolean; box: HudBox | null }): boolean {
-    return at.phone || at.shortWindow || hudBoxTight(at.box);
+export function hudLowOnSpace(at: { phone: boolean; shortWindow: boolean; box: HudBox | null; pad?: boolean }): boolean {
+    return at.phone || at.shortWindow || (at.pad ?? false) || hudBoxTight(at.box);
 }
 
 /** How one option lays the bar and the log out. */
@@ -101,16 +106,24 @@ export interface HudBarPlan {
     readonly low: boolean;
     /** The move cards in one row: `tall` with every fact, `lean` with the name, type and PP; null the usual cards. */
     readonly cards: 'tall' | 'lean' | null;
-    /** The quick slots: one row, two rows of four, or behind one button; null the usual strip. */
-    readonly slots: 'row' | 'block' | 'button' | null;
+    /**
+     * The quick slots: one row, two rows of four, or behind one button;
+     * `docked` two rows of four that a button folds; `scroll` one row that
+     * scrolls sideways with Bag and Menu; null the usual strip.
+     */
+    readonly slots: 'row' | 'block' | 'button' | 'docked' | 'scroll' | null;
     /** No room beside the bar: the log rests as one line over it. */
     readonly logOver: boolean;
     /** An upright touch phone, whose L, R and START reach everything: no bar at all. */
     readonly away: boolean;
+    /** An upright phone's moves, always drawn: in one row with the items, or in a row of their own. */
+    readonly uprightMoves: 'beside' | 'over' | null;
+    /** The one-line log has a chat button, and folds again once a line is sent. */
+    readonly lineLog: boolean;
 }
 
 /** Under this box width there is no room for the log beside the bar. */
-const LOG_BESIDE_WIDTH: Readonly<Record<HudBarOption, number>> = { a: 1500, b: 940, c: 1200 };
+const LOG_BESIDE_WIDTH: Readonly<Record<HudBarOption, number>> = { a: 1500, b: 940, c: 1200, d1: Infinity, d2: Infinity };
 /** From this box width `c` keeps the tall cards. */
 const TALL_CARDS_WIDTH = 1700;
 
@@ -118,25 +131,23 @@ export function hudBarPlan(
     option: HudBarOption,
     at: { low: boolean; width: number; upright: boolean; uprightTouch: boolean },
 ): HudBarPlan {
-    if (!at.low) return { option, low: false, cards: null, slots: null, logOver: false, away: false };
+    const rest = { option, low: at.low, cards: null, slots: null, logOver: false, away: false, uprightMoves: null, lineLog: false } as const;
+    if (!at.low) return rest;
     if (at.upright) {
-        return {
-            option,
-            low: true,
-            cards: null,
-            slots: option === 'b' ? 'button' : 'row',
-            logOver: false,
-            away: option === 'c' && at.uprightTouch,
-        };
+        if (option === 'd1' || option === 'd2') return { ...rest, slots: 'scroll', uprightMoves: option === 'd1' ? 'beside' : 'over' };
+        return { ...rest, slots: option === 'b' ? 'button' : 'row', away: option === 'c' && at.uprightTouch };
     }
     const logOver = at.width > 0 && at.width < LOG_BESIDE_WIDTH[option];
     switch (option) {
         case 'a':
-            return { option, low: true, cards: 'lean', slots: 'row', logOver, away: false };
+            return { ...rest, cards: 'lean', slots: 'row', logOver };
         case 'b':
-            return { option, low: true, cards: 'tall', slots: 'button', logOver, away: false };
+            return { ...rest, cards: 'tall', slots: 'button', logOver };
         case 'c':
-            return { option, low: true, cards: at.width >= TALL_CARDS_WIDTH ? 'tall' : 'lean', slots: 'block', logOver, away: false };
+            return { ...rest, cards: at.width >= TALL_CARDS_WIDTH ? 'tall' : 'lean', slots: 'block', logOver };
+        case 'd1':
+        case 'd2':
+            return { ...rest, cards: 'tall', slots: 'docked', logOver, lineLog: true };
     }
 }
 
@@ -163,6 +174,44 @@ export function slotRow(room: number, boxWidth: number, floor: { least: number; 
     const taken = upright ? 2 * (size + gap) + 14 : ROW.cards + 2 * (Math.max(floor.arrow, ROW.arrow) + gap) + 2 * (size + gap) + ROW.pads;
     const fit = Math.floor((room - taken + gap) / (size + gap));
     return { size, perPage: Math.min(ROW.maxSlots, Math.max(1, fit)) };
+}
+
+/** Under this box height two rows of slots over the bar would reach HP, the map or the requests. */
+const TWO_ROWS_HEIGHT = 680;
+/** And under this one, one row would. */
+const ONE_ROW_HEIGHT = 500;
+
+/** Where the block of eight slots goes when the bar has no room for it. */
+export type SlotsOverBar = 'block' | 'row' | 'popover' | null;
+
+/**
+ * Where the block of eight slots (`docked`) goes: null in the bar, beside four
+ * cards still wide enough for a twelve-letter move name (in the smaller of its
+ * two sizes); short of that room over the bar's right end, in two rows of
+ * four, in a low box in one, and in the lowest only while asked for. `room` is the bar's row, design px.
+ */
+export function slotsOverBar(room: number, boxHeight: number, slot: number): SlotsOverBar {
+    if (!(room > 0) || room >= 4 * 124 + 18 + 4 * slot + 160) return null;
+    if (boxHeight > 0 && boxHeight < ONE_ROW_HEIGHT) return 'popover';
+    return boxHeight < TWO_ROWS_HEIGHT && room >= 8 * (slot + 6) + 60 ? 'row' : 'block';
+}
+
+/** How much of the item at the edge of a row that scrolls may show: enough to see, and clearly cut. */
+const CUT = { least: 0.25, most: 0.75 } as const;
+
+/**
+ * The gap between the items of a row that scrolls sideways, design px. Where
+ * they do not all fit, the one at the edge is cut, which says that there is
+ * more: the gap grows a little when the edge would fall between two items.
+ * `view` is the row's width, `count` the items of `item` px.
+ */
+export function scrollGap(view: number, item: number, count: number, gap = 6): number {
+    if (!(view > 0) || count * (item + gap) - gap <= view) return gap;
+    const whole = Math.floor(view / (item + gap));
+    const cut = (view - whole * (item + gap)) / item;
+    if (whole < 1 || (cut >= CUT.least && cut <= CUT.most)) return gap;
+    const before = cut > CUT.most ? whole : whole - 1;
+    return before < 1 ? gap : (view - CUT.most * item) / before - item;
 }
 
 /** Where HP and Belly stand once the floor counter has the middle of the screen. */

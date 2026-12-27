@@ -8,7 +8,9 @@ import {
     hudLowOnSpace,
     hudTopNarrow,
     hudTopRow,
+    scrollGap,
     slotRow,
+    slotsOverBar,
     type HudBox,
 } from './hud-fit';
 
@@ -83,9 +85,9 @@ describe('the bar layouts on trial', () => {
     });
 
     it('leaves the bar alone with room to spare', () => {
-        for (const option of ['a', 'b', 'c'] as const) {
+        for (const option of ['a', 'b', 'c', 'd1', 'd2'] as const) {
             expect(hudBarPlan(option, { low: false, width: 1920, upright: false, uprightTouch: false })).toEqual({
-                option, low: false, cards: null, slots: null, logOver: false, away: false,
+                option, low: false, cards: null, slots: null, logOver: false, away: false, uprightMoves: null, lineLog: false,
             });
         }
     });
@@ -102,6 +104,48 @@ describe('the bar layouts on trial', () => {
         const away = (uprightTouch: boolean) => hudBarPlan('c', { low: true, width: 1000, upright: true, uprightTouch }).away;
         expect(away(true)).toBe(true);
         expect(away(false)).toBe(false);
+    });
+
+    it('d: the log over the bar at every size low on space, the slots open beside the cards, one layout on a computer', () => {
+        for (const width of [1920, 1536, 1280, 960]) {
+            const plans = (['d1', 'd2'] as const).map(option => hudBarPlan(option, { low: true, width, upright: false, uprightTouch: false }));
+            for (const plan of plans) expect(plan).toMatchObject({ cards: 'tall', slots: 'docked', logOver: true, lineLog: true, away: false });
+        }
+    });
+
+    it('d: an upright phone always draws the moves, beside the items or over them', () => {
+        const at = (option: 'd1' | 'd2') => hudBarPlan(option, { low: true, width: 1000, upright: true, uprightTouch: true });
+        expect(at('d1')).toMatchObject({ uprightMoves: 'beside', slots: 'scroll', away: false });
+        expect(at('d2')).toMatchObject({ uprightMoves: 'over', slots: 'scroll', away: false });
+    });
+
+    it('a touch pad over the picture counts as low on space, on a screen of any size', () => {
+        const box = boxOf(1180, 820, 1);
+        expect(hudLowOnSpace({ phone: false, shortWindow: false, box })).toBe(false);
+        expect(hudLowOnSpace({ phone: false, shortWindow: false, box, pad: true })).toBe(true);
+    });
+
+    it('keeps the eight slots in the bar wherever they fit, then over it in two rows, in one, or only while asked for', () => {
+        expect([1888, 1248, 928].map(room => slotsOverBar(room, 540, 48)), 'a computer at every text size').toEqual([null, null, null]);
+        expect(slotsOverBar(716, 762, 54)).toBe('block');
+        expect(slotsOverBar(672, 540, 54)).toBe('row');
+        expect(slotsOverBar(756, 443, 48)).toBe('popover');
+        expect(slotsOverBar(0, 0, 48), 'not measured').toBeNull();
+    });
+
+    it('cuts the item at the edge of a row that scrolls, so that there is clearly more', () => {
+        const shown = (view: number, gap: number) => {
+            const whole = Math.floor(view / (76 + gap));
+            return (view - whole * (76 + gap)) / 76;
+        };
+        for (let view = 180; view < 700; view += 7) {
+            const gap = scrollGap(view, 76, 10);
+            expect(gap, `${view}`).toBeGreaterThanOrEqual(6);
+            expect(shown(view, gap), `${view}`).toBeGreaterThanOrEqual(0.24);
+            expect(shown(view, gap), `${view}`).toBeLessThanOrEqual(0.76);
+        }
+        expect(scrollGap(984, 76, 10), 'all of them fit').toBe(6);
+        expect(scrollGap(0, 76, 10), 'not measured').toBe(6);
     });
 
     it('shows as many slots in a row as fit, all eight on a computer', () => {

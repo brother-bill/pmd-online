@@ -23451,7 +23451,11 @@
             "hudBarB": "Barra B: movimientos primero",
             "hudBarBHint": "Con poco espacio: los movimientos con todos sus datos y un botón que abre los ocho accesos rápidos. B manda sobre C.",
             "hudBarC": "Barra C: movimientos y bloque de ocho",
-            "hudBarCHint": "Con poco espacio: los movimientos en una fila junto a los ocho accesos rápidos en dos filas de cuatro. Sin barra en un móvil en vertical."
+            "hudBarCHint": "Con poco espacio: los movimientos en una fila junto a los ocho accesos rápidos en dos filas de cuatro. Sin barra en un móvil en vertical.",
+            "hudBarD1": "Barra D1: accesos abiertos, una fila en vertical",
+            "hudBarD1Hint": "Con poco espacio: los movimientos con todos sus datos junto a los ocho accesos rápidos, que un botón pliega, y el registro en una línea sobre la barra. En un móvil en vertical los cuatro movimientos se quedan y los objetos se desplazan a su lado. A, B y C mandan sobre D.",
+            "hudBarD2": "Barra D2: accesos abiertos, dos filas en vertical",
+            "hudBarD2Hint": "Como D1 en un ordenador. En un móvil en vertical los movimientos tienen su propia fila sobre los objetos."
         },
         "width": {
             "label": "Ancho del panel",

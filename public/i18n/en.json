@@ -23590,7 +23590,11 @@
             "hudBarB": "HUD bar B: moves first",
             "hudBarBHint": "Low on space: the moves with every fact, and one button that opens all eight quick slots. B wins over C.",
             "hudBarC": "HUD bar C: moves and a block of eight",
-            "hudBarCHint": "Low on space: the moves in one row beside the eight quick slots in two rows of four. No bar on an upright phone."
+            "hudBarCHint": "Low on space: the moves in one row beside the eight quick slots in two rows of four. No bar on an upright phone.",
+            "hudBarD1": "HUD bar D1: slots open, one row upright",
+            "hudBarD1Hint": "Low on space: the moves with every fact beside the eight quick slots, which a button folds, and the log on one line over the bar. On an upright phone the four moves stay and the items scroll beside them. A, B and C win over D.",
+            "hudBarD2": "HUD bar D2: slots open, two rows upright",
+            "hudBarD2Hint": "As D1 on a computer. On an upright phone the moves have a row of their own over the items."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",

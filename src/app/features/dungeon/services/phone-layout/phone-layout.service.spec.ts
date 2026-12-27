@@ -67,6 +67,7 @@ describe('PhoneLayoutService', () => {
         expect(at('hudBarA').barPlan()).toMatchObject({ option: 'a', low: true, slots: 'row' });
         expect(at('hudBarB').barPlan()).toMatchObject({ option: 'b', slots: 'button' });
         expect(at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true }, true).barPlan(), 'sideways').toBeNull();
+        expect(at('hudBarD1').barPlan()).toMatchObject({ option: 'd1', slots: 'docked', lineLog: true });
         const upright = at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true, [PORTRAIT_QUERY]: true }, true);
         expect(upright.barPlan()?.away).toBe(true);
         expect(upright.faceInMenu()).toBe(true);

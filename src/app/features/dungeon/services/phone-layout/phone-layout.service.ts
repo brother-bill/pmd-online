@@ -4,6 +4,7 @@ import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY, UI_SHORT_WINDOW_QUERY } f
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import type { DevToolToggle } from '../../../../core/services/dev-state/dev-tool-toggles';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { hudBarPlan, hudBoxSnug, hudBoxTight, hudLowOnSpace, hudTopNarrow, type HudBarOption, type HudBarPlan, type HudBox } from '../../ui/hud/hud-fit';
@@ -42,6 +43,15 @@ export const PORTRAIT_QUERY = '(orientation: portrait)';
  *   clock out of its corner off one.
  */
 export type ChatLogPlacement = 'corner' | 'under-canvas' | 'left';
+
+/** The developer switches of the bar layouts on trial, first wins. */
+const BAR_SWITCHES = [
+    ['hudBarA', 'a'],
+    ['hudBarB', 'b'],
+    ['hudBarC', 'c'],
+    ['hudBarD1', 'd1'],
+    ['hudBarD2', 'd2'],
+] as const satisfies readonly (readonly [DevToolToggle, HudBarOption])[];
 
 @Injectable({ providedIn: 'root' })
 export class PhoneLayoutService {
@@ -84,9 +94,20 @@ export class PhoneLayoutService {
 
     /** That box's width, 0 until measured. */
     readonly boxWidth = computed(() => this.hudBox()?.width ?? 0);
+    /** And its height. */
+    readonly boxHeight = computed(() => this.hudBox()?.height ?? 0);
 
     /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
+
+    private readonly logUp = signal(false);
+    /** The log is open: unfolded, or written in. */
+    readonly logOpen = this.logUp.asReadonly();
+
+    /** The log was opened or put away (the chat widget says so). */
+    setLogOpen(open: boolean): void {
+        this.logUp.set(open);
+    }
 
     private readonly itemWheelUp = signal(false);
 
@@ -105,12 +126,15 @@ export class PhoneLayoutService {
     private readonly shortWindow = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_WINDOW_QUERY);
 
     /** The bar layout on trial (Dev tools, off by default; the first switch that is on). */
-    readonly barOption = computed((): HudBarOption | null =>
-        this.devTools.isOn('hudBarA') ? 'a' : this.devTools.isOn('hudBarB') ? 'b' : this.devTools.isOn('hudBarC') ? 'c' : null,
-    );
+    readonly barOption = computed((): HudBarOption | null => BAR_SWITCHES.find(([id]) => this.devTools.isOn(id))?.[1] ?? null);
 
     /** The HUD is low on space (`hudLowOnSpace`). */
-    readonly lowOnSpace = computed(() => hudLowOnSpace({ phone: this.phone(), shortWindow: this.shortWindow(), box: this.hudBox() }));
+    readonly lowOnSpace = computed(() => hudLowOnSpace({
+        phone: this.phone(),
+        shortWindow: this.shortWindow(),
+        box: this.hudBox(),
+        pad: this.deck.corners() && (this.barOption()?.startsWith('d') ?? false),
+    }));
 
     /** How the layout on trial draws the bar here; null with none on, and on a touch phone on its side, which keeps its own. */
     readonly barPlan = computed((): HudBarPlan | null => {

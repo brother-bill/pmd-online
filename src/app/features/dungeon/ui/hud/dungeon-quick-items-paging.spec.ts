@@ -502,3 +502,56 @@ describe('the strip low on space (the layouts on trial)', () => {
         expect(strip.hidden).toBe(true);
     });
 });
+
+describe('the slots open beside the moves, and the row that scrolls (the layouts on trial)', () => {
+    const renderAs = (n: number, inputs: Record<string, unknown>, slots?: (string | null)[]) => {
+        const view = render(n, slots);
+        for (const [name, value] of Object.entries({ low: true, icons: true, ...inputs })) view.fixture.componentRef.setInput(name, value);
+        view.flush();
+        return view;
+    };
+
+    it('docked: open to begin with; the button asks for the fold, and picking, Escape or a press elsewhere folds nothing', () => {
+        const view = renderAs(17, { arrange: 'docked' });
+        const button = view.host.querySelector<HTMLElement>('.sys.quick')!;
+        const strip = view.host.querySelector<HTMLElement>('.strip')!;
+        let folds = 0;
+        view.comp.fold.subscribe(() => folds++);
+        expect(strip.hidden).toBe(false);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        view.cell(1).click();
+        view.cell(1).focus();
+        view.key('Escape');
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+        view.flush();
+        expect(strip.hidden).toBe(false);
+        expect(folds).toBe(0);
+        button.click();
+        expect(folds).toBe(1);
+        view.fixture.componentRef.setInput('open', false);
+        view.flush();
+        expect(strip.hidden).toBe(true);
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('docked with no room at all: only while asked for, and Escape puts them away', () => {
+        const view = renderAs(17, { arrange: 'docked', floating: 'popover' });
+        const strip = view.host.querySelector<HTMLElement>('.strip')!;
+        const button = view.host.querySelector<HTMLElement>('.sys.quick')!;
+        expect(strip.hidden).toBe(true);
+        button.focus();
+        button.click();
+        view.flush();
+        expect(strip.hidden).toBe(false);
+        view.key('Escape');
+        expect(strip.hidden).toBe(true);
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('docked in one row of eight: Up and Down stay in it', () => {
+        const view = renderAs(8, { arrange: 'docked', floating: 'row' }, OTHERS.slice(0, 8));
+        view.cell(2).focus();
+        view.key('ArrowDown');
+        expect(document.activeElement).toBe(view.cell(2));
+    });
+});

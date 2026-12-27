@@ -349,6 +349,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.snug]="phoneLayout.snug()"
             [class.lean]="phoneLayout.barPlan() !== null && store.dungeonActive()"
             [class.over-bar]="phoneLayout.logOverBar()"
+            [class.line-log]="lineLog()"
             [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
@@ -476,9 +477,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="resize" />
                 </button>
                 }
-                @if (compactRest() && !logOnly()) {
-                <!-- A phone on its side with somebody to talk to: the way
-                     into the composer, where the footer would be. -->
+                @if ((compactRest() || lineRest()) && !logOnly()) {
+                <!-- A phone on its side with somebody to talk to, or the
+                     log's one line over the bar: the way into the composer,
+                     where the footer would be. -->
                 <button type="button" libGameBtn variant="secondary" class="log-fold compact-chat"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
@@ -1821,7 +1823,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* No room beside the bar: the log stands on it. Put away it is
                one line, the newest, level with the Face button; open it is
                the whole log. */
-            .chat-panel.dock-start.over-bar {
+            .chat-panel:is(.dock-start, .dock-left).over-bar {
+                --chat-box-h: calc(var(--ui-box-h, 1080px) * var(--ui-scale, 1));
                 margin-bottom: calc(var(--hud-bar-block-size, 0px) - 12px + #{design-em(8px)});
                 /* Open, it stops under HP and Belly, which may stand over it. */
                 --chat-over-room: calc(
@@ -1829,12 +1832,21 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 );
             }
 
+            .chat-panel.dock-start.over-bar.line-log {
+                margin-left: 0;
+                width: 100%;
+            }
+
             .chat-panel.dock-start.over-bar.resting {
                 min-height: min(var(--chat-dock-floor), var(--chat-over-room));
                 max-height: min(var(--chat-dock-h), var(--chat-over-room));
             }
 
-            .chat-panel.dock-start.over-bar.resting.log-folded {
+            .chat-panel.in-dock.dock-left.over-bar.resting {
+                max-height: min(calc(var(--chat-box-h) * 0.4), var(--chat-over-room));
+            }
+
+            .chat-panel:is(.dock-start, .dock-left).over-bar.resting.log-folded {
                 flex-direction: row;
                 align-items: center;
                 gap: 6px;
@@ -1852,6 +1864,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 .log-head {
                     position: static;
                     order: 1;
+                    display: flex;
+                    flex-direction: row;
+                    align-items: center;
+                    gap: 6px;
                 }
 
                 .log-fold {
@@ -1859,12 +1875,18 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
 
                 .chat-log {
+                    display: block;
                     flex: 1 1 0;
                     min-width: 0;
                     max-height: 100%;
                     overflow: hidden;
                     padding: 0;
                     scrollbar-gutter: auto;
+                }
+
+                /* The way into chat, before the arrow */
+                .compact-chat {
+                    order: -1;
                 }
 
                 .chat-log > :not(:last-child) {
@@ -2273,6 +2295,11 @@ export class ChatWidgetComponent {
             !this.store.dungeonActive() &&
             !this.tallContent(),
     );
+
+    /** Resting as one line over the dungeon's bar, with a chat button of its own (`HudBarPlan.lineLog`). */
+    protected readonly lineRest = computed(() => this.lineLog() && this.logFolded());
+    /** That layout: a line sent folds the log again. */
+    protected readonly lineLog = computed(() => this.phoneLayout.logOverBar() && (this.phoneLayout.barPlan()?.lineLog ?? false));
 
     /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */
     protected readonly cornerPanel = computed(() => this.logPlacement() === 'corner' && !this.compactRest());
@@ -2778,6 +2805,9 @@ export class ChatWidgetComponent {
             this.logShown = box;
         });
 
+        // The dungeon's bar gives an open log room (PhoneLayoutService.logOpen).
+        effect(() => this.phoneLayout.setLogOpen(!this.logFolded()));
+
         // The desktop composer's height (#6128 item 3, chat-composer-height.ts):
         // composing in the dock's corner it takes the larger of the base caps
         // and the free height in its own column, clear of the marked HUD.
@@ -3150,10 +3180,12 @@ export class ChatWidgetComponent {
             this.openChannelMenu(true);
             return;
         }
-        if (!this.chat.sendQuickChat(pick.id)) this.sayRefused();
+        const sent = this.chat.sendQuickChat(pick.id);
+        if (!sent) this.sayRefused();
         this.quickOpen.set(false);
         this.quickGroup.set(null);
-        this.focusTalkInput();
+        if (sent && this.lineLog()) this.closePanel();
+        else this.focusTalkInput();
     }
 
     protected onQuickBack(): void {
@@ -3421,7 +3453,8 @@ export class ChatWidgetComponent {
         this.draft.set('');
         const input = this.talkInput()?.nativeElement;
         if (input) input.value = '';
-        this.focusTalkInput();
+        if (this.lineLog()) this.closePanel();
+        else this.focusTalkInput();
     }
 
     protected isMutedEntry(entry: ChatEntry): boolean {

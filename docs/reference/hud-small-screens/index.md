@@ -1,13 +1,49 @@
-# The dungeon bar on small screens: three layouts to pick from
+# The dungeon bar on small screens: the layouts to pick from
 
 Every picture is the game itself, on one pinned floor with the same party and
 the same eight items. `before` is the bar before 24 December 2026, `now` is
-the bar released on 27 December 2026. `a`, `b` and `c` are switches in the
-Dev tools hub (F3, Dungeon), off by default.
+the bar released on 27 December 2026. `a`, `b`, `c`, `d1` and `d2` are
+switches in the Dev tools hub (F3, Dungeon), off by default.
 
-**Recommended: C.** It is the old bar's own arrangement, it keeps every quick
-slot in sight on a computer, and on an upright phone it gives the whole
-picture back.
+**D is built from what was liked in the others:** B's move cards, the eight
+quick slots open beside them, and A's log on one line over the bar. On an
+upright phone the four moves are always on screen. D has two upright versions
+to pick from.
+
+**Recommended: D1.** It takes half the height of D2, every move can be read
+and pressed, and the items are one swipe away.
+
+## D
+
+| Upright phone | What it is | What it gives up |
+|---|---|---|
+| **D1: one row** | The four moves stay in place; the items, Bag and Menu scroll beside them. 30 CSS px high. | A long move name loses its last letter or two. About four items show before a swipe. |
+| **D2: two rows** | The moves with their whole names, over the eight items, Bag and Menu. | Twice the height: 62 CSS px. At the largest HUD size on a short phone picture it runs into HP and the map. |
+
+On a computer D1 and D2 are the same:
+
+- **The slots start open.** Their button folds them, and the choice is
+  remembered. They stand in the bar at every text size. Only where a window is
+  under about 800 CSS px wide, or a touch pad takes the sides, do they stand
+  over the bar's right end at larger text.
+- **The log is one line** over the bar, and the newest line replaces the one
+  before. The arrow or L opens it, and the same folds it. Enter, or its chat
+  button, opens it with the text field focused; sending or Escape folds it.
+- **On a touch tablet** the bar and the log stand between the stick and the
+  buttons, above START. Nothing of the HUD is under the pad.
+
+| | Picture |
+|---|---|
+| 1366x768, text size 1.5 | [picture](d-1366x768-large-text.jpg) |
+| 1366x768, text size 1.5, log opened | [picture](d-1366x768-log-open.jpg) |
+| 1280x720, normal text | [picture](d-1280x720.jpg) |
+| 1366x768, largest text | [picture](d-1366x768-largest-text.jpg) |
+| Upright phone, D1 | [picture](d1-393x873-phone.jpg) |
+| Upright phone, D2 | [picture](d2-393x873-phone.jpg) |
+| Touch tablet, 1366x768 | [picture](d-tablet-1366x768.jpg) |
+| Touch tablet, 1180x820 | [picture](d-tablet-1180x820.jpg) |
+
+## A, B and C, for comparison
 
 | | What it is | What it gives up |
 |---|---|---|
@@ -15,13 +51,13 @@ picture back.
 | **B: moves first** | The moves with every fact, and one button that opens all eight slots. The log always stands beside the bar. | The slots are one press away. The tallest bar of the three. |
 | **C: moves and a block of eight** | The four moves in one row beside the eight slots in two rows of four, as the bar was. | Range, power and rank words from the first larger text size. From 1.75 the log is one line over the bar until it is opened. |
 
-On an upright phone, L opens the moves and R the items in all three:
+On an upright phone, L opens the moves and R the items in A, B and C:
 
 - **A** shows only the slots that hold an item, then Bag and Menu, 30 CSS px each.
 - **B** shows three buttons: the eight slots, Bag and Menu.
 - **C** shows no bar. START has the bag and the menu.
 
-## The same in all three
+## The same in all of them
 
 - **Low on space is one rule:** a window 800 CSS px tall or less, a text size
   over normal, a window under about 820 CSS px wide, or a phone. With room to
@@ -38,7 +74,7 @@ On an upright phone, L opens the moves and R the items in all three:
   widens it.
 - A phone held sideways keeps its own layout.
 
-## The pictures
+## The pictures of A, B and C
 
 | | 1366x768, text size 1.5 | 1280x720, normal text | 1366x768, largest text | Upright phone, 393x873 |
 |---|---|---|---|---|

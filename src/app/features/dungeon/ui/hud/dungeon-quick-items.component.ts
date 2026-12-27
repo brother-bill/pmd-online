@@ -54,7 +54,7 @@ import {
     type StripCell,
     type StripPage,
 } from './quick-items';
-import type { HudBarPlan } from './hud-fit';
+import type { HudBarPlan, SlotsOverBar } from './hud-fit';
 
 /**
  * The bottom bar's right end (doc 69 §3 [I] and [J], ticket H4): the quick
@@ -135,9 +135,18 @@ import type { HudBarPlan } from './hud-fit';
         '[class.icons]': 'icons()',
         '[style.--phone-row-slots]': 'phoneRowColumns()',
         '[class.low]': 'low()',
+        '[class.docked]': "arrange() === 'docked'",
+        '[class.more-before]': 'moreBefore()',
+        '[class.more-after]': 'moreAfter()',
+        '(scroll)': 'readScroll()',
+        '(focusin)': 'scrollToFocus($event)',
         '[class.in-row]': "arrange() === 'row'",
-        '[class.in-block]': "arrange() === 'block'",
-        '[class.in-button]': "arrange() === 'button'",
+        '[class.in-block]': "arrange() === 'block' || (arrange() === 'docked' && floating() === null)",
+        '[class.in-button]': "arrange() === 'button' || (arrange() === 'docked' && floating() !== null)",
+        '[class.lifted]': "arrange() === 'docked' && (floating() === 'block' || floating() === 'row')",
+        '[class.one-row]': "arrange() === 'docked' && floating() === 'row'",
+        '[class.scrolls]': "arrange() === 'scroll'",
+        '[class.under]': 'under()',
         '[class.upright]': 'upright()',
         '[class.fly-open]': 'flyOpen()',
         '(document:pointerdown)': 'onAnyPointer($event)',
@@ -152,7 +161,7 @@ import type { HudBarPlan } from './hud-fit';
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
-            [hidden]="slimSlots() === 0 || (arrange() === 'button' && !flyOpen()) || (upright() && shownCells().length === 0)"
+            [hidden]="slimSlots() === 0 || (foldable() && !flyOpen()) || (upright() && shownCells().length === 0)"
             id="dhud-quick-strip"
             (wheel)="onWheel($event)">
             @if (arrowsShown()) {
@@ -258,9 +267,9 @@ import type { HudBarPlan } from './hud-fit';
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
         <div #system class="system" data-hud-group="system" [hidden]="slimSlots() !== null" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
-            @if (arrange() === 'button') {
+            @if (foldable()) {
             <!-- The eight slots behind one button (a layout on trial): the
-                 same strip, over the button while it is open. -->
+                 same strip, over the button or beside the moves while open. -->
             <button
                 #flyButton
                 type="button"
@@ -716,6 +725,87 @@ import type { HudBarPlan } from './hud-fit';
                 }
             }
 
+            /* Clear of the log's line and the Face button over the bar */
+            :host(.lifted) .strip.strip {
+                bottom: calc(100% + 58px);
+            }
+
+            :host(.lifted.one-row) {
+                .slots.slots {
+                    grid-template-columns: repeat(8, var(--quick-slot-size));
+                }
+
+                .pager.pager {
+                    height: var(--quick-slot-size);
+                }
+
+                .strip.strip {
+                    padding: 5px;
+                }
+            }
+
+            :host(.in-block) .sys.quick .glyph {
+                width: calc(var(--quick-slot-size) * 0.7);
+                height: calc(var(--quick-slot-size) * 0.7);
+            }
+
+            /* The column of three beside the block keeps its own size */
+            :host(.docked) .sys.sys.sys {
+                width: var(--dock-button-size, 40px);
+                height: var(--dock-button-size, 40px);
+            }
+
+            /* One row that scrolls sideways (an upright phone, a layout on
+               trial): the items, then Bag and Menu. The bar is the button's
+               own height, so there is no scrollbar: the item cut at the edge
+               and the fade say there is more. */
+            :host(.scrolls.scrolls.scrolls) {
+                flex: 1 1 0;
+                min-width: 0;
+                height: auto;
+                gap: var(--scroll-gap, 6px);
+                overflow: auto hidden;
+                overscroll-behavior-x: contain;
+                scrollbar-width: none;
+                touch-action: pan-x;
+
+                .strip {
+                    flex: none;
+                    touch-action: pan-x;
+                }
+
+                .slots,
+                .system {
+                    flex: none;
+                    gap: var(--scroll-gap, 6px);
+                }
+            }
+
+            /* Under the moves: a row of its own, at its right end while the
+               items do not fill it */
+            :host(.scrolls.scrolls.scrolls.under) {
+                flex: none;
+                width: 100%;
+                justify-content: safe flex-end;
+            }
+
+            :host(.scrolls.more-after) {
+                mask-image: linear-gradient(to right, #000 calc(100% - 26px), rgb(0 0 0 / 0.35));
+            }
+
+            :host(.scrolls.more-before) {
+                mask-image: linear-gradient(to left, #000 calc(100% - 26px), rgb(0 0 0 / 0.35));
+            }
+
+            :host(.scrolls.more-before.more-after) {
+                mask-image: linear-gradient(
+                    to right,
+                    rgb(0 0 0 / 0.35),
+                    #000 26px calc(100% - 26px),
+                    rgb(0 0 0 / 0.35)
+                );
+            }
+
             /* Nothing to open (owner 2026-11-03: "it should be greyed out
                or not clickable"): disabled, and the word dims to the text
                floor rather than an opacity a bright floor could wash out */
@@ -969,7 +1059,7 @@ export class DungeonQuickItemsComponent {
         const menu = box.querySelector<HTMLButtonElement>('.sys.menu');
         if (!bag?.disabled || !menu) return;
         bag.tabIndex = -1;
-        if (this.arrange() !== 'button') menu.tabIndex = 0;
+        if (!this.foldable()) menu.tabIndex = 0;
     }
 
     protected t(key: string, params?: object): string {
@@ -1009,7 +1099,7 @@ export class DungeonQuickItemsComponent {
     protected readonly upright = computed(() => this.phoneRowShown() && this.arrange() !== null);
 
     protected readonly arrowsShown = computed(
-        () => this.slimSlots() === null && !(this.upright() && this.arrange() === 'row'),
+        () => this.slimSlots() === null && !(this.upright() && this.arrange() !== 'button'),
     );
 
     /** How many cells a page has. */
@@ -1028,15 +1118,26 @@ export class DungeonQuickItemsComponent {
     });
 
     private readonly flyAsked = signal(false);
-    /** The eight slots are open over their button. */
-    readonly flyOpen = computed(() => this.arrange() === 'button' && this.flyAsked());
+    /** The slots fold behind a button: over it until one is picked, or (`docked`) where they stand, as the player left them. */
+    protected readonly foldable = computed(() => this.arrange() === 'button' || this.arrange() === 'docked');
+    /** `docked`: the player's own fold (`DungeonHudPrefs.quickItems`), which the overlay keeps. */
+    readonly open = input(true);
+    /** `docked` with no room in the bar: over its right end, two rows of four or, on a short screen, one of eight; on one with no room at all, only while asked for (`popover`), as `button` does. */
+    readonly floating = input<SlotsOverBar>(null);
+    /** Open over the button until one is picked, Escape, or a press elsewhere. */
+    private readonly popover = computed(() => this.arrange() === 'button' || (this.arrange() === 'docked' && this.floating() === 'popover'));
+    /** The button of `docked` was pressed. */
+    readonly fold = output<void>();
+    /** The eight slots are open. */
+    readonly flyOpen = computed(() => (this.popover() ? this.flyAsked() : this.arrange() === 'docked' && this.open()));
     private readonly flyButton = viewChild<ElementRef<HTMLButtonElement>>('flyButton');
 
     /** Opened from the keyboard or a pad (the button holds focus), focus goes on to the first cell. */
     protected toggleFly(): void {
         const open = !this.flyOpen();
         const held = this.host.ownerDocument.activeElement === this.flyButton()?.nativeElement;
-        this.flyAsked.set(open);
+        if (this.popover()) this.flyAsked.set(open);
+        else this.fold.emit();
         if (!open || !held) return;
         this.cdr.detectChanges();
         this.cellNear(0)?.focus();
@@ -1060,11 +1161,48 @@ export class DungeonQuickItemsComponent {
 
     /** Escape closes the open slots before it means the menu or the end of HUD focus mode. */
     private readonly onFlyEscape = (event: KeyboardEvent): void => {
-        if (event.key !== 'Escape' || !this.flyOpen()) return;
+        if (event.key !== 'Escape' || !this.popover() || !this.flyOpen()) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         this.closeFly();
     };
+
+    // ─── the row that scrolls (HudBarPlan.slots 'scroll') ───
+
+    /** That row stands under the moves, not beside them. */
+    readonly under = input(false);
+
+    protected readonly moreBefore = signal(false);
+    protected readonly moreAfter = signal(false);
+
+    /** Whether there is more to scroll to at either end, for the row's fade. */
+    readScroll(): void {
+        const { scrollLeft, scrollWidth, clientWidth } = this.host;
+        const at = Math.abs(scrollLeft);
+        const scrolls = this.arrange() === 'scroll' && scrollWidth > clientWidth + 1;
+        this.moreBefore.set(scrolls && at > 1);
+        this.moreAfter.set(scrolls && at < scrollWidth - clientWidth - 1);
+    }
+
+    /**
+     * Focus brings its button into the row's view, with a part of the next
+     * one: only along this row, where the browser's own way could move every
+     * box around it too.
+     */
+    protected scrollToFocus(event: FocusEvent): void {
+        const target = event.target;
+        if (this.arrange() !== 'scroll' || !(target instanceof HTMLElement) || target === this.host) return;
+        const view = this.host.getBoundingClientRect();
+        const box = target.getBoundingClientRect();
+        // The HUD is drawn scaled, and scrollLeft is not.
+        const scale = view.width / (this.host.offsetWidth || 1) || 1;
+        const peek = box.width / 3;
+        if (box.left - peek < view.left) this.host.scrollLeft -= (view.left - box.left + peek) / scale;
+        else if (box.right + peek > view.right) this.host.scrollLeft += (box.right + peek - view.right) / scale;
+    }
+
+    /** How many buttons that row holds: the slots with an item, Bag and Menu. */
+    readonly scrollCount = computed(() => this.shownCells().length + 2);
 
     /** The place of the stack at `bagIndex` in the whole strip, counted on from the eight slots. */
     protected bagCellNumber(bagIndex: number): number {
@@ -1099,7 +1237,7 @@ export class DungeonQuickItemsComponent {
     readonly pages = computed((): StripPage[] => {
         const slim = this.slimSlots();
         if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
-        if (this.upright() && this.arrange() === 'row') {
+        if (this.upright() && this.arrange() !== 'button') {
             return stripPages(this.cells().filter(cell => cell.kind !== 'empty'), [], this.perPage());
         }
         return stripPages(this.cells(), this.rest(), this.perPage());
@@ -1209,7 +1347,7 @@ export class DungeonQuickItemsComponent {
     /** Quick slot `slot`'s (0-based) button, when the page on show draws it. */
     quickSlotButton(slot: number): HTMLElement | null {
         // Behind their button, the button is what a closed menu hands focus back to.
-        if (this.arrange() === 'button' && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
+        if (this.foldable() && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
         return this.host.querySelector<HTMLElement>(`button[data-quick-slot="${slot + 1}"]`);
     }
 
@@ -1220,7 +1358,7 @@ export class DungeonQuickItemsComponent {
      */
     cellNear(at: number): HTMLElement | null {
         const spots = focusablePositions(this.pages()[this.page()]);
-        if (this.arrange() === 'button' && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
+        if (this.foldable() && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
         const to = [...spots].reverse().find(spot => spot <= at) ?? spots[0];
         return to === undefined ? null : this.cellButton(to);
     }
@@ -1283,7 +1421,7 @@ export class DungeonQuickItemsComponent {
         const move = stripMove(event.key, { page: this.page(), at }, this.pages().map(focusablePositions), {
             forward: rtl ? 'ArrowLeft' : 'ArrowRight',
             backward: rtl ? 'ArrowRight' : 'ArrowLeft',
-        }, this.arrange() === 'row' || (this.phoneRowShown() && this.arrange() === null) ? this.perPage() : this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
+        }, this.arrange() === 'row' || this.arrange() === 'scroll' || (this.arrange() === 'docked' && this.floating() === 'row') || (this.phoneRowShown() && this.arrange() === null) ? this.perPage() : this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
         if (move === null) return;
         event.preventDefault();
         if (move === 'stay') return;
@@ -1324,6 +1462,13 @@ export class DungeonQuickItemsComponent {
 
     /** A wheel event over the strip: the events inside one gesture after its first turn nothing. */
     protected onWheel(event: WheelEvent): void {
+        if (this.arrange() === 'scroll') {
+            // One page, wider than its row: the wheel moves along it.
+            if (this.host.scrollWidth <= this.host.clientWidth) return;
+            event.preventDefault();
+            this.host.scrollLeft += Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            return;
+        }
         this.wheel.onWheel(event);
     }
 

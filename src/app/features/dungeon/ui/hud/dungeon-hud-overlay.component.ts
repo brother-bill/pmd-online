@@ -79,7 +79,7 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { hudBarStep, hudTopRow, slotRow, type TopRow } from './hud-fit';
+import { hudBarStep, hudTopRow, scrollGap, slotRow, slotsOverBar, type TopRow } from './hud-fit';
 import { PHONE_BAR_CONTROL, phoneRowSlots, slimBarControlPx, slimRowShort, slimSlotCount } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
@@ -204,12 +204,16 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             [class.low]="plan()?.low ?? false"
             [class.on-trial]="plan() !== null"
             [class.log-over]="layout.logOverBar()"
+            [class.slots-float]="plan()?.slots === 'docked' && slotsOpen() && (slotsFloat() === 'block' || slotsFloat() === 'row')"
+            [class.slots-row]="slotsFloat() === 'row'"
             [attr.data-bar-layout]="plan()?.option ?? null"
             [attr.data-cards]="plan()?.cards ?? null"
+            [attr.data-upright-moves]="uprightMoves()"
             [attr.data-vitals]="topRow()?.vitals ?? null"
             [style.--dhud-vitals-shift.px]="topRow()?.shift ?? null"
             [style.--dhud-pill-max.px]="topRow()?.pillMax ?? null"
             [style.--quick-slot-size.px]="slotFit()?.size ?? null"
+            [style.--dock-button-size.px]="dockButton()"
             [class.requests-open]="requestsOpen()"
             [class.deck-corners]="corners()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
@@ -315,8 +319,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <div class="bottom-bar" data-wheel-avoid [hidden]="barAway()">
                     <app-dungeon-move-cards
                         class="bar-cell"
-                        [slim]="layout.sideways()"
-                        [short]="slimShort()"
+                        [slim]="layout.sideways() || uprightMoves() !== null"
+                        [short]="slimShort() || uprightMoves() !== null"
+                        [upright]="uprightMoves()"
+                        [wide]="plan()?.lineLog ?? false"
                         [paired]="!plan() && barStep() !== 'wide'"
                         [row]="plan()?.cards ?? null"
                         data-hud-group="moves"
@@ -330,6 +336,11 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                         [icons]="plan()?.low ?? barStep() === 'least'"
                         [low]="plan()?.low ?? false"
                         [arrange]="plan()?.slots ?? null"
+                        [open]="slotsOpen()"
+                        [floating]="slotsFloat()"
+                        (fold)="onFoldSlots()"
+                        [under]="uprightMoves() === 'over'"
+                        [style.--scroll-gap.px]="itemGap()"
                         [rowSlots]="slotFit()?.perPage ?? phoneSlots()"
                         [style.--quick-slot-size.px]="slotFit()?.size ?? null"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
@@ -791,6 +802,15 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}) - var(--dhud-party-top, 0px));
             }
 
+            /* The log's line starts where the bar does, so it is in the party
+               panel's way only where the bar is */
+            .hud-frame.on-trial[data-bar-layout^='d']:not(.sideways, .phone) .party-region {
+                max-height: calc(
+                    100% - max(0px, min(#{$log-block} - #{$gutter} + 8px, #{$bar-under-party} * 1000), #{$bar-under-party}) -
+                        var(--dhud-party-top, 0px)
+                );
+            }
+
             .hud-frame.on-trial.deck-corners:not(.sideways) .party-region {
                 max-height: calc(100% - max(0px, #{$bar-under-party}) - var(--dhud-party-top, 0px));
             }
@@ -820,6 +840,40 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
             .hud-frame.low[data-bar-layout='c'][data-cards='tall'] {
                 --dhud-bar-h: max(136px, calc(2 * var(--quick-slot-size) + 18px));
+            }
+
+            .hud-frame.low[data-bar-layout^='d'] {
+                --dhud-bar-h: max(140px, calc(3 * var(--dock-button-size, 40px) + 22px));
+            }
+
+            /* The eight slots standing over the bar are in the requests' column */
+            .hud-frame.slots-float .requests-slot.requests-slot {
+                max-height: calc(100% - 2 * var(--quick-slot-size) - 40px);
+            }
+
+            .hud-frame.slots-float.slots-row .requests-slot.requests-slot {
+                max-height: calc(100% - var(--quick-slot-size) - 22px);
+            }
+
+            /* The pad over the picture's corners: the bar stands between the
+               stick and the diamond, above START (barBand), as the slim row
+               does, and no side panel runs down to L or R. */
+            .hud-frame.low.deck-corners[data-bar-layout^='d']:not(.sideways) {
+                .bar-slot {
+                    margin-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$gutter}));
+                    margin-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$gutter}));
+                    margin-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$gutter}));
+                    justify-content: center;
+                }
+
+                .party-region.party-region {
+                    max-height: calc(
+                        min(
+                                var(--pmd-touch-shoulder-room, 50vh) / var(--ui-scale, 1) - #{$gutter},
+                                100% - max(0px, min(#{$log-block} - #{$gutter} + 8px, #{$bar-under-party} * 1000), #{$bar-under-party})
+                            ) - var(--dhud-party-top, 0px)
+                    );
+                }
             }
 
             .hud-frame.low .bottom-bar {
@@ -861,6 +915,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
             .hud-frame.low.portrait .bar-divider {
                 display: none;
+            }
+
+            /* The moves always on screen: across the whole row, the items
+               beside them or under them */
+            .hud-frame.low.portrait[data-upright-moves] .bar-slot {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .hud-frame.low.portrait[data-upright-moves] .bottom-bar:not([hidden]) {
+                gap: 6px;
+                align-items: center;
+            }
+
+            .hud-frame.low.portrait[data-upright-moves='over'] .bottom-bar:not([hidden]) {
+                flex-direction: column;
+                align-items: stretch;
             }
 
             /* The strip over the bar: the team section on the left (its
@@ -1273,6 +1343,35 @@ export class DungeonHudOverlayComponent {
     /** The least the HUD size starts from under a finger on a screen bigger than a phone, design px. */
     private readonly fingerSize = signal(0);
 
+    /** An upright phone's moves, always on screen (`HudBarPlan.uprightMoves`). */
+    protected readonly uprightMoves = computed(() => this.plan()?.uprightMoves ?? null);
+    /** The eight quick slots are open beside the moves (`docked`), as the player left them. */
+    protected readonly slotsOpen = computed(
+        () => !this.slotsAside() && this.ui.dungeonHudPrefs(this.layout.phone()).quickItems === 'expanded',
+    );
+    /** Standing over the bar, they give their place to the log while it is open. */
+    private readonly slotsAside = computed(() => this.slotsFloat() !== null && this.layout.logOverBar() && this.layout.logOpen());
+    /** No room for them in the bar: they stand over its right end. */
+    protected readonly slotsFloat = computed(() => slotsOverBar(this.barRoom(), this.layout.boxHeight(), this.slotFit()?.size ?? 48));
+    /** The side of the button that folds them, and of Bag and Menu under it. */
+    protected readonly dockButton = computed(() =>
+        this.plan()?.slots === 'docked' ? Math.ceil(Math.max(this.target(), this.fingerSize() > 0 ? 46 : 40)) : null,
+    );
+    /** Their button: folds or opens them, and where the open log has their place, puts the log away. */
+    protected onFoldSlots(): void {
+        const phone = this.layout.phone();
+        if (this.slotsAside()) this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
+        else this.ui.toggleDungeonHudFold('quickItems', phone);
+    }
+
+    /** The width of the row of items that scrolls, design px. */
+    private readonly itemView = signal(0);
+    protected readonly itemGap = computed(() =>
+        this.plan()?.slots === 'scroll'
+            ? scrollGap(this.itemView(), this.slotFit()?.size ?? PHONE_BAR_CONTROL, this.quickItems()?.scrollCount() ?? 2)
+            : null,
+    );
+
     /** The quick slots' side, and how many one row has room for. */
     protected readonly slotFit = computed(() => {
         const plan = this.plan();
@@ -1282,6 +1381,10 @@ export class DungeonHudOverlayComponent {
         switch (plan.slots) {
             case 'row':
                 return slotRow(this.barRoom(), this.layout.boxWidth(), { least, arrow: this.target() }, upright);
+            case 'scroll':
+                return { size: Math.ceil(least), perPage: 8 };
+            case 'docked':
+                return { size: Math.ceil(Math.max(this.target(), this.fingerSize() > 0 ? 54 : 48)), perPage: 8 };
             case 'button':
                 return { size: Math.ceil(Math.max(least, 40)), perPage: 8 };
             default:
@@ -1562,6 +1665,8 @@ export class DungeonHudOverlayComponent {
             const frame = this.layout.phone() && this.layout.portrait() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
             this.phoneSlots.set(frame && scale > 0 ? phoneRowSlots(frame.clientWidth, 1 / scale) : null);
             if (bar) this.barRoom.set(bar.clientWidth);
+            this.itemView.set(this.host.querySelector<HTMLElement>('app-dungeon-quick-items')?.clientWidth ?? 0);
+            this.quickItems()?.readScroll();
             const cover =
                 !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()
                     ? 0
@@ -1596,6 +1701,7 @@ export class DungeonHudOverlayComponent {
                 this.layout.phone();
                 this.plan();
                 this.topRow();
+                this.itemGap();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
                     if (bar && bar !== observed) {
@@ -1615,7 +1721,7 @@ export class DungeonHudOverlayComponent {
                         ...(pill ? [pill] : []),
                         ...(map ? [map] : []),
                         // The slot is the bar's room, whatever the bar draws.
-                        ...Array.from(this.host.querySelectorAll('.bottom-bar')),
+                        ...Array.from(this.host.querySelectorAll('.bottom-bar, app-dungeon-quick-items')),
                     ];
                     if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
                         for (const part of partyParts) observer.unobserve(part);
