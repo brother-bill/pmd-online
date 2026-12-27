@@ -4,7 +4,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { QUICK_SLOTS_SETTING, QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOTS_SETTING, QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from './quick-slots.service';
 
 /**

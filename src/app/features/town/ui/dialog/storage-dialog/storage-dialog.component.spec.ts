@@ -15,6 +15,8 @@ import {
     PORTRAIT_DETAIL_QUERY,
 } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import type { QuickSlotRefill } from '../../../../../shared/lib/quick-slots/quick-slot-refill';
+import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
@@ -114,6 +116,7 @@ describe('StorageDialogComponent', () => {
                             leftover: { kangaskhan: 0, home: 0, materials: 0 },
                             sticky: 3,
                         }),
+                        refillQuickSlots: async () => ({ slotted: 0, filled: [], noStorage: [], noRoom: [] }),
                         withdrawFromStorage: async () => true,
                         withdrawLockedFromStorage: async () => true,
                         getFavoriteItems: async () => new Set<string>(),
@@ -694,6 +697,87 @@ describe('StorageDialogComponent', () => {
         await settle();
         expect(confirm.mock.calls[0][0].body).toBe('story.storage.bulk.bodyPartial');
         expect(el.querySelector('.notice')!.textContent).toContain('story.storage.bulk.leftover');
+    });
+
+    describe('Refill quick slots (owner 2026-12-27)', () => {
+        const button = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button.refill')!;
+        const notice = (el: HTMLElement) => el.querySelector('.notice[role="status"]')?.textContent?.trim();
+
+        /** The lines with their params, and what the save answers to a press. */
+        function refillsWith(answer: QuickSlotRefill | Error) {
+            const instant = (key: string, params?: Record<string, unknown>) => (params?.['items'] ? `${key}(${params['items']})` : key);
+            (TestBed.inject(TranslateService) as unknown as { instant: typeof instant }).instant = instant;
+            return vi.spyOn(TestBed.inject(SaveService), 'refillQuickSlots').mockImplementation(async () => {
+                if (answer instanceof Error) throw answer;
+                return answer;
+            });
+        }
+
+        it.each<{ name: string; answer: QuickSlotRefill; says: string; saves: number }>([
+            {
+                name: 'what came and what fell short, and why',
+                answer: { slotted: 4, filled: [{ itemId: 'berry', qty: 12 }, { itemId: 'band', qty: 1 }], noStorage: ['orb'], noRoom: ['tea', 'seed'] },
+                says: 'story.storage.refill.filled(berry ×12, band ×1) story.storage.refill.noStorage(orb) story.storage.refill.noRoom(tea, seed)',
+                saves: 1,
+            },
+            {
+                name: 'only what is short when nothing came',
+                answer: { slotted: 1, filled: [], noStorage: ['orb'], noRoom: [] },
+                says: 'story.storage.refill.noStorage(orb)',
+                saves: 0,
+            },
+            { name: 'that all are full', answer: { slotted: 2, filled: [], noStorage: [], noRoom: [] }, says: 'story.storage.refill.full', saves: 0 },
+            { name: 'that no slot is set', answer: { slotted: 0, filled: [], noStorage: [], noRoom: [] }, says: 'story.storage.refill.unset', saves: 0 },
+        ])('says $name, and keeps focus on the button', async ({ answer, says, saves }) => {
+            refillsWith(answer);
+            const el = await render();
+            button(el).focus();
+            button(el).click();
+            await settle();
+            expect(notice(el)).toBe(says);
+            expect(TestBed.inject(SyncService).markDirty).toHaveBeenCalledTimes(saves);
+            expect(button(el).disabled).toBe(false);
+            expect(document.activeElement).toBe(button(el));
+        });
+
+        it('a double press asks the save once', async () => {
+            const refill = refillsWith({ slotted: 1, filled: [{ itemId: 'berry', qty: 1 }], noStorage: [], noRoom: [] });
+            const el = await render();
+            button(el).click();
+            button(el).click();
+            await settle();
+            expect(refill).toHaveBeenCalledTimes(1);
+        });
+
+        it('says a refill that could not be saved, and lets the player try again', async () => {
+            vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockReturnValue(() => undefined);
+            const refill = refillsWith(new Error('disk full'));
+            const el = await render();
+            button(el).click();
+            await settle();
+            expect(notice(el)).toBe('story.storage.refill.failed');
+            button(el).click();
+            await settle();
+            expect(refill).toHaveBeenCalledTimes(2);
+        });
+
+        it('keeps the pane on its pile when a new one lands before it', async () => {
+            refillsWith({ slotted: 1, filled: [{ itemId: 'aaa', qty: 1 }], noStorage: [], noRoom: [] });
+            const el = await render();
+            await openCell(el, 1);
+            expect(paneTitle(el)).toBe('apple');
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([{ itemId: 'aaa', qty: 1, stickyQty: 0 }, ...BAG]);
+            button(el).click();
+            await settle();
+            expect(cells(el)).toHaveLength(BAG.length + 1);
+            expect(paneTitle(el)).toBe('apple');
+        });
+
+        it('is on the bag tab, not the others', async () => {
+            const el = await render();
+            await openSide(el, 'vault');
+            expect(button(el)).toBeNull();
+        });
     });
 
     it('shows the empty state after depositing the last item', async () => {
@@ -2095,6 +2179,8 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
             expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
+            // Quick slots are Kangaskhan's to fill, in town
+            expect(el.querySelector('button.refill')).toBeNull();
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'materials', 'crafting', 'furniture']);
 

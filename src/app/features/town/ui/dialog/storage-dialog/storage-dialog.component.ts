@@ -66,6 +66,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../../../shared/lib/items/storage-pools';
+import type { QuickSlotRefill } from '../../../../../shared/lib/quick-slots/quick-slot-refill';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -286,6 +287,12 @@ function cellKey(cell: StorageCell): string {
  * gate's star (`favorite-items.ts`, in the save). Both item tabs list the
  * starred items first, within the kind and the search, and the make-room
  * panel does not offer to throw them away.
+ *
+ * ## Refill quick slots (owner, 2026-12-27)
+ *
+ * Kangaskhan's bag tab has one button that tops every quick slot's item up to
+ * one stack from storage (`SaveService.refillQuickSlots`), beside the one
+ * that unpacks the bag.
  */
 /**
  * The rows of tiles the shelf keeps on a short screen however little height
@@ -564,7 +571,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                     }
                     <app-pmd-cursor-rail [list]="grid" />
                     @if (short() && tab === 'bag') {
-                    <ng-container [ngTemplateOutlet]="depositBag" />
+                    <ng-container [ngTemplateOutlet]="bagButtons" />
                     }
                 </div>
 
@@ -738,20 +745,31 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 <!-- One ROW. Every authored pixel of chrome is a pixel of
                      grid. Close is the frame's X (#3392), and an item's
                      details are the pane's beside the shelf, so only the
-                     bag's tab has a row here: its unpack button. -->
+                     bag's tab has a row here: its two buttons. -->
                 @if (side() === 'bag' && !short()) {
                 <div class="foot-row">
-                    <ng-container [ngTemplateOutlet]="depositBag" />
+                    <ng-container [ngTemplateOutlet]="bagButtons" />
                 </div>
                 }
-                <!-- Unpack the bag in one go (owner playtest 2026-09-27).
-                     In the footer, because every row of chrome above the
-                     grid is a row of tiles fewer; on a short screen in the
-                     shelf's foot row, which has no footer band to pay for. -->
-                <ng-template #depositBag>
+                <!-- Fill the quick slots' items up from storage (owner
+                     2026-12-27), and unpack the bag in one go (owner
+                     playtest 2026-09-27). In the footer, because every row
+                     of chrome above the grid is a row of tiles fewer; on a
+                     short screen in the shelf's foot row, which has no
+                     footer band to pay for. The refill is never disabled:
+                     with nothing to do, a press says why. -->
+                <ng-template #bagButtons>
+                @if (scope === 'kangaskhan') {
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="deposit-bag"
+                    libGameBtn variant="secondary" class="bag-button refill"
+                    (click)="refillQuickSlots()">
+                    {{ t('story.storage.refill.button') }}
+                </button>
+                }
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="bag-button deposit-bag"
                     [disabled]="bagLoose() <= 0"
                     (click)="depositWholeBag()">
                     {{ t(voice.bulkButton) }}
@@ -1034,6 +1052,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .foot-row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 /* The bag button belongs at the end, under the X. */
                 justify-content: flex-end;
@@ -1042,7 +1061,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                    the divider and the padding (a second hr here doubled it). */
             }
 
-            .deposit-bag {
+            .bag-button {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -1128,17 +1147,21 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
 
             .shelf-foot.row {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
-                gap: var(--ui-space-4);
+                justify-content: flex-end;
+                gap: 0 var(--ui-space-4);
                 flex: 0 0 auto;
                 min-width: 0;
             }
 
-            /* The counters take what the rail and the button leave, and
-               wrap inside it rather than widen the row. */
+            /* The counters take what the rail and the buttons leave, and
+               wrap inside it rather than widen the row. Never narrower than
+               a word: at the largest text, or in Japanese, the buttons go to
+               a second row instead (measured at 844x390, 2026-12-27). */
             .shelf-foot.row .section {
                 flex: 1 1 0;
-                min-width: 0;
+                min-width: min-content;
                 margin: 0;
                 line-height: 1.2;
             }
@@ -1943,10 +1966,15 @@ export class StorageDialogComponent {
         else next.delete(itemId);
         this.favorites.set(next);
         if (!shown) return;
-        const index = this.cells().findIndex(cell => cellKey(cell) === cellKey(shown));
-        if (index >= 0) this.point(index);
+        this.keepPointing(shown);
         // The read phase, for the reason `openPanel` gives.
         if (starHeldFocus) afterNextRender({ read: () => this.starButton()?.focus() }, { injector: this.injector });
+    }
+
+    /** The list changed under the cursor: put it back on the pile it was on. */
+    private keepPointing(shown: StorageCell | null): void {
+        const index = shown ? this.cells().findIndex(cell => cellKey(cell) === cellKey(shown)) : -1;
+        if (index >= 0) this.point(index);
     }
 
     /**
@@ -2291,6 +2319,46 @@ export class StorageDialogComponent {
         } finally {
             this.moving = false;
         }
+    }
+
+    /**
+     * "Refill quick slots" (owner 2026-12-27): one press, one save, and one
+     * line that says what came and what is still short, or why nothing did.
+     * The save reads the bag and storage again, so it moves only what is
+     * missing now.
+     */
+    protected async refillQuickSlots(): Promise<void> {
+        if (this.moving) return;
+        this.moving = true;
+        const shown = this.selected();
+        try {
+            const refill = await this.save.refillQuickSlots();
+            if (refill) this.notice.set(this.refillLine(refill));
+            if (refill?.filled.length) await this.moved();
+        } catch (error) {
+            this.crashReports.reportRejection('storage/refill')(error);
+            this.notice.set(this.t('story.storage.refill.failed'));
+        }
+        try {
+            await this.refresh();
+            this.keepPointing(shown);
+        } finally {
+            this.moving = false;
+        }
+    }
+
+    /** What a refill did, in one line: what came, then what is short and why. */
+    private refillLine({ slotted, filled, noStorage, noRoom }: QuickSlotRefill): string {
+        if (slotted === 0) return this.t('story.storage.refill.unset');
+        const names = (ids: readonly string[]) => ids.map(id => this.itemName(id)).join(', ');
+        const parts: string[] = [];
+        if (filled.length > 0) {
+            const items = filled.map(({ itemId, qty }) => `${this.itemName(itemId)} ×${qty}`).join(', ');
+            parts.push(this.t('story.storage.refill.filled', { items }));
+        }
+        if (noStorage.length > 0) parts.push(this.t('story.storage.refill.noStorage', { items: names(noStorage) }));
+        if (noRoom.length > 0) parts.push(this.t('story.storage.refill.noRoom', { items: names(noRoom) }));
+        return parts.join(' ') || this.t('story.storage.refill.full');
     }
 
     /**

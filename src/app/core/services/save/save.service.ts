@@ -4,6 +4,8 @@ import { accessorySettingsKey } from '../../../shared/config/accessories.config'
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
 import { favoriteItemsOf, withFavoriteItem } from './favorite-items';
+import { QUICK_SLOTS_SETTING, parseQuickSlots } from '../../../shared/lib/quick-slots/quick-slots';
+import { planQuickSlotRefill, type QuickSlotRefill } from '../../../shared/lib/quick-slots/quick-slot-refill';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -25,7 +27,7 @@ import type {
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, refillMoves, refillReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
 import {
     pitRestockHolds,
     pitRestockIncoming,
@@ -3192,17 +3194,21 @@ export class SaveService {
     /**
      * What is in storage, without the converted furniture as `getBag`.
      * `restocks`: each row also names what a Pit restock has out of it, for
-     * the cloud copy (`storageWithRestocksBack`).
+     * the cloud copy (`storageWithRestocksBack`). `moving`, also for the copy
+     * that leaves this device: count the copies a refill has taken out and not
+     * yet put in the bag (`refillQuickSlots`, stopped by a closed tab).
      */
-    async getStorage({ converted = false, restocks = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
+    async getStorage({ converted = false, restocks = false, moving = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
+        const onTheWay = moving ? await this.refillsNotLanded(docs) : null;
+        const qtyOf = (d: { itemId: string; qty: number }) => d.qty + (onTheWay?.get(d.itemId) ?? 0);
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
         const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+        return docs.filter(d => (qtyOf(d) > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: qtyOf(d), lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
             ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
     }
@@ -3265,6 +3271,7 @@ export class SaveService {
 
     private async normalizeStorageOverflowOwned(): Promise<void> {
         await this.settlePitRestocksOwned();
+        await this.settleRefillsOwned();
         const collections = await this.db.collections();
         const [all, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
@@ -3289,6 +3296,11 @@ export class SaveService {
                 writes.push(doc.incrementalPatch({ qty, lockedQty }));
             }
         }
+        await this.allWritten(writes);
+    }
+
+    /** Every write has ended, or the first failure is thrown once all have. */
+    private async allWritten(writes: readonly Promise<unknown>[]): Promise<void> {
         const failed = (await Promise.allSettled(writes)).find(write => write.status === 'rejected');
         if (failed) throw failed.reason;
     }
@@ -4716,6 +4728,90 @@ export class SaveService {
             await existing.incrementalPatch({ qty: existing.qty - qty });
         }
         return true;
+    }
+
+    /**
+     * "Refill quick slots" at Kangaskhan's counter (owner 2026-12-27): every
+     * quick slot's item topped up from storage to one stack in the bag, in one
+     * turn of the save queue. `planQuickSlotRefill` decides on a fresh read, so
+     * a second press finds nothing left to do. A row's free copies go before
+     * its waiting ones. Null when the save was replaced under it.
+     *
+     * Storage and bag are two writes, so both carry one receipt, as in
+     * `moveBagExtrasToStorage`. Storage's is written with the copies it gives
+     * up, the bag's with the copies it gets, and `settleRefillsOwned` ends the
+     * move. A tab that closes in between leaves the marks it needs to do that
+     * on the next visit: no copy is lost, and none is added twice.
+     */
+    async refillQuickSlots(): Promise<QuickSlotRefill | null> {
+        return this.storageMutation(() => this.refillQuickSlotsOwned());
+    }
+
+    private async refillQuickSlotsOwned(): Promise<QuickSlotRefill> {
+        await this.settleRefillsOwned();
+        const [profile, bag, stored, cap] = await Promise.all([
+            this.getProfile(),
+            this.getBag(),
+            this.getStorage(),
+            this.getBagCap(),
+        ]);
+        const plan = planQuickSlotRefill(parseQuickSlots(profile.settings?.[QUICK_SLOTS_SETTING]), bag, stored, cap);
+        if (plan.filled.length === 0) return plan;
+        const { pmdStorage } = await this.db.collections();
+        const receipt = refillReceipt(mintId());
+        await this.allWritten(plan.filled.map(async ({ itemId, qty }) => {
+            const doc = await pmdStorage.findOne(itemId).exec();
+            await doc!.incrementalModify(current => {
+                const waiting = Math.max(0, qty - current.qty);
+                return {
+                    ...current,
+                    qty: current.qty - (qty - waiting),
+                    ...(waiting > 0 ? { lockedQty: (current.lockedQty ?? 0) - waiting } : {}),
+                    tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, qty, Infinity),
+                };
+            });
+        }));
+        await this.allWritten(plan.filled.map(({ itemId, qty }) =>
+            this.creditPart('bag', itemId, qty, 0, receipt, Infinity, () => true)));
+        await this.settleRefillsOwned();
+        return plan;
+    }
+
+    /**
+     * End every refill that still has a mark; the caller holds the save queue.
+     * Copies the bag has a receipt for are the bag's. The others go back to
+     * storage, in the write that takes storage's mark off. The bag's marks come
+     * off last: until storage's are gone they say where the copies are.
+     */
+    private async settleRefillsOwned(): Promise<void> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const marked = (await pmdStorage.find().exec()).filter(doc => refillMoves(doc.tutorialSkipReceipts).length > 0);
+        const back = await this.refillsNotLanded(marked);
+        const unmarked = (book: Record<string, boolean> | undefined) =>
+            refillMoves(book).reduce((left, { receipt }) => withoutReceipt(left, receipt), { ...book });
+        await this.allWritten(marked.map(doc => doc.incrementalModify(current => ({
+            ...current,
+            qty: current.qty + (back.get(current.itemId) ?? 0),
+            tutorialSkipReceipts: unmarked(current.tutorialSkipReceipts),
+        }))));
+        const landed = (await pmdBag.find().exec()).filter(doc => refillMoves(doc.tutorialSkipReceipts).length > 0);
+        await this.allWritten(landed.map(doc => doc.incrementalModify(current =>
+            ({ ...current, tutorialSkipReceipts: unmarked(current.tutorialSkipReceipts) }))));
+    }
+
+    /** Copies of each item a refill took out of these storage rows that the bag never got. */
+    private async refillsNotLanded(
+        stored: readonly { itemId: string; tutorialSkipReceipts?: Record<string, boolean> }[],
+    ): Promise<Map<string, number>> {
+        const { pmdBag } = await this.db.collections();
+        const away = new Map<string, number>();
+        for (const { itemId, tutorialSkipReceipts } of stored) {
+            for (const { receipt, copies } of refillMoves(tutorialSkipReceipts)) {
+                const held = await pmdBag.findOne(itemId).exec();
+                if (!hasReceipt(held?.tutorialSkipReceipts, receipt)) away.set(itemId, (away.get(itemId) ?? 0) + copies);
+            }
+        }
+        return away;
     }
 
     // ─── missions (doc 05) ───
