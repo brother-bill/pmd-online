@@ -31,8 +31,7 @@ export { convertFurniture, furnitureConverts } from './furniture-switch';
 
 /**
  * Switch the yard's pieces on or off for this page, as `usePacks` does the
- * packs. They stay off for players until whoever visits a camp is shown them
- * too (owner 2026-12-23, #7720); a developer has a switch.
+ * packs. A developer has a switch.
  */
 export function useYardPieces(use = true): void {
     yard = use;
