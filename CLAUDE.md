@@ -914,16 +914,6 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     largest chunks and what is in them, and then writes that closure into
     `ngsw.json`'s prefetched shell. Something new that the title screen
     does not need goes behind a dynamic import, not into a raised cap.
-- Sound in the background: `AudioGraphService` is the one owner. While
-  `AudioSettingsService.backgroundSilenced` (the page hidden, frozen or put
-  away, and "Mute when the tab is in the background" on) it pauses every media
-  element and suspends both AudioContexts, inside the page's own event: an
-  element left playing at level 0 is one an iPhone starts again with the
-  screen off (owner, 2026-12-27). So a media element is started with
-  `graph.play(el)` and stopped with `graph.pause(el)`, never `el.play()` /
-  `el.pause()`; a play asked for in the background starts at the return. A new
-  AudioContext follows `graph.onHold()`. The Stadium's song is left paused at
-  the return (`PlaybackOptions.resume`): its run seeks it to where the song is.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
