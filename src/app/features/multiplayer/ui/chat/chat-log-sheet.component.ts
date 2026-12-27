@@ -71,6 +71,12 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                 padding-bottom: 13px;
             }
 
+            /* No word for the log (owner 2026-12-27): its button is beside it,
+               and another channel has its name on the channel button. */
+            .chat-panel.chat-panel.over-picture .log-title {
+                visibility: hidden;
+            }
+
             .chat-panel.chat-panel.over-picture .channel-btn {
                 margin-left: 0;
             }

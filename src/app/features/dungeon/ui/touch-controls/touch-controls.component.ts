@@ -172,7 +172,7 @@ import {
                 libGameBtn variant="secondary"
                 data-screen-notice-avoid
                 data-hud-obstacle
-                class="pill log captioned"
+                class="pill log"
                 [class.open]="log.open()"
                 [attr.aria-label]="logLabel()"
                 [attr.aria-expanded]="log.open()"
@@ -183,7 +183,6 @@ import {
                 (click)="log.toggle()"
             >
                 <app-hud-icon [name]="log.open() ? 'chevron-down' : 'log'" />
-                <span class="pill-caption" aria-hidden="true">{{ captions.log }}</span>
                 <lib-game-count class="start-badge" [count]="log.unread()" />
             </button>
             }
@@ -386,7 +385,8 @@ import {
 
             .report, .log { min-width: 44px; }
 
-            .log { --hud-icon-size: 16px; }
+            /* Its icon alone, no word (owner 2026-12-27). */
+            .log { --hud-icon-size: 22px; }
 
             /* L and R on a floor: the letter over its wheel's word. Both are
                held to the pill's own 44px, which does not magnify, so the
@@ -934,7 +934,6 @@ export class TouchControlsComponent {
     protected readonly captions = {
         l: this.trans.instant('touch_controls.l_caption'),
         r: this.trans.instant('touch_controls.r_caption'),
-        log: this.trans.instant('dungeon.hud.log.title'),
     };
     protected readonly wheelCaptions = computed(() => this.dungeon.dungeonActive());
     /**
