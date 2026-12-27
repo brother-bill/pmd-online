@@ -223,8 +223,7 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
             await now.park();
         },
         held: () => now.held(),
-        /** An ally faints: its body leaves the floor, and the run. */
-        /** Down at 0 HP and off the board, as the engine's own faint leaves it. */
+        /** An ally faints: at 0 HP its body leaves the floor, and the run. */
         faint: (id: string) => {
             const body = now.scene.entityGrid.getAllAllies().find(ally => ally.id === id)!;
             body.stats.hp = 0;

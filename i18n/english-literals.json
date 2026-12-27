@@ -214,6 +214,10 @@
             "count": 1,
             "reason": "internal 1: load-state error field, never rendered"
         },
+        "src/app/features/dungeon/lib/missing-partners.ts": {
+            "count": 1,
+            "reason": "internal 1: the message of the missing-partner report (Sentry), never rendered"
+        },
         "src/app/features/dungeon/lib/particle/particle-loader.service.ts": {
             "count": 2,
             "reason": "internal 2: promise rejection reason, logged only"
