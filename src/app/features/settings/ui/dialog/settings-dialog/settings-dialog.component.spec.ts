@@ -108,7 +108,7 @@ function configureSettings(
             { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
             { provide: GuildMessagesService, useValue: new FakeGuildMessages() },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
-            { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+            { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null, runningMain: () => null } },
             // The account section's player card fetches the pseudonym (its own spec covers it).
             { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
             // The save slots section reads the save and the run (its own spec covers it).

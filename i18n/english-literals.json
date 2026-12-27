@@ -94,6 +94,10 @@
             "count": 1,
             "reason": "internal 1: IndexedDB database name"
         },
+        "src/app/core/services/save/save-fit.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"
+        },
         "src/app/core/services/sync/cloud-save-unreadable.ts": {
             "count": 1,
             "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"

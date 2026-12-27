@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
+import { SAVE_SAMPLES } from '../database/save-samples.testing';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
 import { recordShopSale, shopSalesRecordOf, soldThrough } from '../../../features/town/services/shop-sales';
@@ -331,21 +332,22 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
     it('round-trips home and townRecords once their collections exist', async () => {
         db.extras['pmdHome'] = new FakeCollection('id');
         db.extras['pmdTownRecords'] = new FakeCollection('id');
-        await db.extras['pmdHome'].insert({ id: 'main', theme: 'cave', furniture: ['rug'] });
-        await db.extras['pmdTownRecords'].insert({ id: 'dojo-best', value: 41 });
+        // Documents the collections hold: one they refuse is no longer imported (`save-fit.ts`).
+        const home = structuredClone(SAVE_SAMPLES['pmdHome']);
+        const town = { id: 'main', yard: { tickets: 41 }, updatedAt: '2026-09-10T00:00:00.000Z' };
+        await db.extras['pmdHome'].insert(home);
+        await db.extras['pmdTownRecords'].insert(town);
         await seedStoriedProfile();
 
         const pushed = await sync.buildSaveBlob();
-        expect(pushed.home).toEqual([{ id: 'main', theme: 'cave', furniture: ['rug'] }]);
-        expect(pushed.townRecords).toEqual([{ id: 'dojo-best', value: 41 }]);
+        expect(pushed.home).toEqual([home]);
+        expect(pushed.townRecords).toEqual([town]);
 
         const restored = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed)));
         await save.importBlob(restored);
 
-        expect(await save.getSyncExtra('home')).toEqual([
-            { id: 'main', theme: 'cave', furniture: ['rug'] },
-        ]);
-        expect(await save.getSyncExtra('townRecords')).toEqual([{ id: 'dojo-best', value: 41 }]);
+        expect(await save.getSyncExtra('home')).toEqual([home]);
+        expect(await save.getSyncExtra('townRecords')).toEqual([town]);
     });
 
     it('carries a placement field this build does not know through build, wire and import (#4859)', async () => {

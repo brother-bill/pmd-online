@@ -597,7 +597,7 @@ export class CrashReportService extends SharedCrashReportService {
     override captureMessage(message: string, context: CrashReportContext): void {
         const extra = this.degradationExtra;
         this.degradationExtra = null;
-        super.captureMessage(message, extra ? { ...context, extra: { ...context.extra, ...extra } } : context);
+        super.captureMessage(message, this.withRunningBundle(extra ? { ...context, extra: { ...context.extra, ...extra } } : context));
     }
 
     /**
@@ -703,7 +703,7 @@ export class CrashReportService extends SharedCrashReportService {
     override captureException(error: unknown, context: CrashReportContext): void {
         const where = context.tags['where'] ?? 'direct';
         // A held abort let go comes back here: recorded and judged already.
-        if (this.isReleasedAbort(error)) return super.captureException(error, context);
+        if (this.isReleasedAbort(error)) return super.captureException(error, this.withRunningBundle(context));
         if (!this.deduplicating) {
             this.recent.record(error, where);
             // A call site that sends what it caught (the road out between
@@ -715,7 +715,20 @@ export class CrashReportService extends SharedCrashReportService {
         if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, where, () => this.captureException(error, context))) {
             return;
         }
-        super.captureException(error, context);
+        super.captureException(error, this.withRunningBundle(context));
+    }
+
+    /**
+     * `context` with the main bundle this tab runs as its `running_main` tag
+     * (`main-<hash>.js`). The release is `version.json` as the server had it,
+     * which on a tab the service worker answered from its cache names a newer
+     * build than the code that failed (PMD-ONLINE-HV); the bundle is that
+     * code, and `version.json`'s `build.main` says which release shipped it.
+     * Unchanged when the page cannot name its bundle (the dev server).
+     */
+    private withRunningBundle(context: CrashReportContext): CrashReportContext {
+        const main = this.build.runningMain();
+        return main ? { ...context, tags: { ...context.tags, running_main: main } } : context;
     }
 
     /**
