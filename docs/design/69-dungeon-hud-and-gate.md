@@ -595,9 +595,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
   pressed in focus mode while slot n is not drawn hands focus back to the
   cell that held it.
 
-**On a phone** (2026-12-10): held upright a page is one row of four, in
-the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
-a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
+**On a phone** (2026-12-10): held upright a page is one row of as many as
+fit, in the same order: the quick slots, then the rest of the bag, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
 side (2026-12-23) the whole bar is put away unless the player asks
 for its slim row, which has the first one to four slots (§7).
 
@@ -1502,7 +1501,8 @@ short side ≤ 500px):
     - **Turned on** in Settings, Controls, "Moves and items on screen"
       (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
       everybody until then.
-    - **The slim row:** one row 44 CSS px high, above START, with no panel.
+    - **The slim row:** one row 42 CSS px high at the normal HUD size (31 at
+      the smallest, 83 at the largest), above START, with no panel.
       First each known move, with its name, type and PP (or the word for why
       it is shut), then the first quick slots. They are the bar's own
       buttons drawn small, with the same names for a screen reader.
@@ -1537,14 +1537,17 @@ short side ≤ 500px):
     which could only swap the two rows of slots.
   - The row is only what is drawn: Shift+5 is slot 5 whichever page shows,
     and an empty slot tapped chooses its item, as on the desktop.
-  - Every cell, ‹, ›, Bag and Menu are at least 44 CSS px
-    (`UI_TOUCH_TARGET_PX`) both ways at every UI size:
-    `max(54px, calc(44 * var(--ui-real-px)))`, design space's real px, never
-    `vw` / `vh`. Measured at 390×844 on 2026-12-09 with the flip: slots
-    44×44 CSS px from x 69 to 252, the flip 255-299, Bag and Menu to 384,
-    in a bar 325 px wide (x 62-387); ‹ adds one more 44 px cell at the
-    row's left. `ui-scale-probe.spec.ts` holds the boxes and taps › to
-    slots 5-8 and ‹ back, upright and on its side (above).
+  - Every cell, ‹, ›, Bag and Menu are 24 CSS px or more both ways
+    (WCAG 2.2 SC 2.5.8) and follow the HUD size setting (owner 2026-12-26):
+    `$phone-control`, 76 design px, is 30 CSS px at the normal size on a
+    393 px phone, 24 at the smallest and 60 at the largest. They were held
+    at 44 CSS px, so the setting did nothing to them; L, R and START open
+    the same things with big buttons. The row shows as many slots as fit
+    (`phoneRowSlots`: all eight at the normal size), Bag and Menu are
+    their icons, named and with a tooltip, and there is no page count under
+    them: the slots' numbers say which these are.
+    `ui-scale-probe.spec.ts` holds the boxes and turns the page both ways;
+    `hud-text-size.spec.ts` holds the setting on four screens.
   - The bar's cover (`hudBarCover`) and the camera framing measure the
     taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.

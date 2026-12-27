@@ -139,6 +139,7 @@ interface MoveCard {
                 variant="card"
                 libRovingToolbarItem
                 class="card"
+                [class.short]="short()"
                 [class.sealed]="card.refusal === 'sealed'"
                 [class.no-pp]="card.refusal === 'no-pp' || card.refusal === 'locked'"
                 [class.allies]="card.alliesInBlast > 0"
@@ -612,10 +613,10 @@ interface MoveCard {
             /* The slim row (a touch phone on its side, doc 69 §7): one
                finger's height, the move's name over its type and PP. The
                text is the HUD's floor, said in design space over the
-               scale, so it never drops under it. A long name takes two
-               lines rather than being cut ("Dynamic / Punch"): two lines
-               at the font's own box, the gap and the facts are 38 of the
-               44 CSS px (owner 2026-12-23: four moves with long names). */
+               scale, so it never drops under it, and grows with the HUD
+               size over it. A long name takes two lines rather than being
+               cut ("Dynamic / Punch": owner 2026-12-23), where the HUD size
+               leaves the button that tall (.short is where it does not). */
             :host(.slim) {
                 $gap: calc(3 * var(--ui-real-px, 1px));
                 height: auto;
@@ -631,13 +632,13 @@ interface MoveCard {
                     align-items: stretch;
                     justify-content: center;
                     flex: 0 1 auto;
-                    width: calc(84 * var(--ui-real-px, 1px));
-                    min-width: chrome.$touch-floor;
-                    height: chrome.$touch-floor;
+                    width: max(194px, calc(78 * var(--ui-real-px, 1px)));
+                    min-width: chrome.$slim-control;
+                    height: chrome.$slim-control;
                     padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
-                    row-gap: calc(3 * var(--ui-real-px, 1px));
-                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
-                    line-height: chrome.$line-height;
+                    row-gap: calc(2 * var(--ui-real-px, 1px));
+                    font-size: max(28px, calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)));
+                    line-height: 0.75;
                 }
 
                 .name {
@@ -653,6 +654,10 @@ interface MoveCard {
                     line-height: 0.68;
                 }
 
+                .card.short .name {
+                    -webkit-line-clamp: 1;
+                }
+
                 .slim-facts {
                     display: flex;
                     align-items: center;
@@ -662,7 +667,7 @@ interface MoveCard {
                 }
 
                 .slim-facts .type-badge {
-                    --type-icon-size: calc(14 * var(--ui-real-px, 1px));
+                    --type-icon-size: max(32px, calc(10 * var(--ui-real-px, 1px)));
                 }
 
                 .slim-facts .pp,
@@ -710,6 +715,9 @@ export class DungeonMoveCardsComponent {
 
     /** The slim row of a touch phone on its side (doc 69 §7): every known move, drawn small. */
     readonly slim = input(false);
+
+    /** The slim row is too low for a name on two lines (`slimRowShort`). */
+    readonly short = input(false);
 
     /** A bar short of room (`hudBarStep`): the four cards two by two. */
     readonly paired = input(false);

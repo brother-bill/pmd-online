@@ -3,7 +3,7 @@ import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { UI_TOUCH_TARGET_PX } from '../../../../shared/config/ui-scale.config';
+import { UI_TARGET_MIN_PX } from '../../../../shared/config/ui-scale.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import type { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 
@@ -228,20 +228,57 @@ export function quickCellLabel(cell: QuickCell, t: Translate, key: string | null
     return withKey(t('dungeon.hud.items.slot_count', { item: name, count: item.count }));
 }
 
+/** A control of a phone's bar, design px (`$phone-control` in the HUD's chrome): the HUD size scales it. */
+export const PHONE_BAR_CONTROL = 76;
+
+/** The same on its side (`$slim-control`). */
+export const SLIM_BAR_CONTROL = 96;
+
+/** That control on screen, CSS px, for a HUD drawn at `scale` CSS px to a design px. */
+export function phoneBarControlPx(scale: number): number {
+    return Math.max(UI_TARGET_MIN_PX, PHONE_BAR_CONTROL * scale);
+}
+
+/** The slim row's height on screen, CSS px. */
+export function slimBarControlPx(scale: number): number {
+    return Math.max(UI_TARGET_MIN_PX, SLIM_BAR_CONTROL * scale);
+}
+
+/** The slim row is too low for a move's name on two lines over its type and PP. */
+export function slimRowShort(controlPx: number): boolean {
+    return controlPx < 40;
+}
+
+/**
+ * An upright phone's one row, design px: how many quick slots stand between
+ * the two arrows, with Bag and Menu beside them, in a bar `room` wide where
+ * one CSS px is `realPx` design px. As many of the eight as fit.
+ */
+export function phoneRowSlots(room: number, realPx: number): number {
+    const control = Math.max(PHONE_BAR_CONTROL, UI_TARGET_MIN_PX * realPx);
+    const arrow = Math.max(PHONE_ROW.arrow, UI_TARGET_MIN_PX * realPx);
+    const taken = 2 * (arrow + PHONE_ROW.arrowGap) + 2 * (control + PHONE_ROW.gap) + PHONE_ROW.pads;
+    if (!(room > 0)) return QUICK_SLOT_COLUMNS;
+    return Math.max(1, Math.min(QUICK_SLOT_COUNT, Math.floor((room - taken + PHONE_ROW.gap) / (control + PHONE_ROW.gap))));
+}
+
+const PHONE_ROW = { arrow: 50, arrowGap: 4, gap: 6, pads: 24 } as const;
+
 /**
  * The slim row's numbers in CSS px (doc 69 §7): four moves, each wide enough
- * for its name on two lines at the text floor, a slot, and the gap.
+ * for its name at the text floor, the gap, and the slots it may have.
  */
-const SLIM_ROW = { move: 64, moves: 4, slot: UI_TOUCH_TARGET_PX, gap: 3, maxSlots: 4 } as const;
+const SLIM_ROW = { move: 64, oneLineMove: 78, moves: 4, gap: 3, maxSlots: 4 } as const;
 
 /**
  * How many quick slots stand beside four moves in a row `widthPx` CSS px
  * wide: the column the touch deck leaves, 318 at 640x360 and 522 at 844x390.
+ * `slotPx` is a slot's side there (`slimBarControlPx`), which the HUD size sets.
  * The moves come first: a slot is left out before a name is squeezed (R has
  * all eight). Always counted for four moves, so learning one moves no slot.
  */
-export function slimSlotCount(widthPx: number): number {
-    const moves = SLIM_ROW.moves * SLIM_ROW.move + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
-    const room = Math.floor((widthPx - moves) / (SLIM_ROW.slot + SLIM_ROW.gap));
+export function slimSlotCount(widthPx: number, slotPx: number): number {
+    const moves = SLIM_ROW.moves * Math.max(slimRowShort(slotPx) ? SLIM_ROW.oneLineMove : SLIM_ROW.move, 1.5 * slotPx) + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
+    const room = Math.floor((widthPx - moves) / (slotPx + SLIM_ROW.gap));
     return Math.max(0, Math.min(SLIM_ROW.maxSlots, room));
 }

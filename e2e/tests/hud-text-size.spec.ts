@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
-import { UI_SCALE_PREF_STEPS } from '@pmd-app/shared/config/ui-scale.config';
+import { UI_SCALE_PREF_STEPS, UI_TARGET_MIN_PX } from '@pmd-app/shared/config/ui-scale.config';
 import { contrastRatio } from '@pmd-app/shared/config/type-colours.config';
-import { enterDungeon } from '../helpers/boot';
+import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { installVirtualPad, restoreVirtualPad } from '../helpers/kitchen-input';
 
@@ -215,5 +215,120 @@ test.describe('the dungeon HUD at every text size', () => {
         }
         // The bar is back once the wheel is down.
         await expect(page.locator(PANELS.bar)).toBeVisible();
+    });
+});
+
+/**
+ * The setting changes the whole bottom bar, bigger and smaller, on every
+ * screen (owner 2026-12-26). A phone's slots, arrows, Bag and Menu were held
+ * at 44 CSS px, so there the setting did nothing to them. Their floor is
+ * 24 CSS px (WCAG 2.2 SC 2.5.8). The numbers are `quick-items.spec.ts`.
+ */
+const SIZES = [UI_SCALE_PREF_STEPS[0], 1, LARGEST];
+/** WCAG 2.2 SC 2.5.8, less the rounding of a scaled box. */
+const FLOOR = UI_TARGET_MIN_PX - 0.1;
+
+interface Bar {
+    /** Each kind of control's shorter side, CSS px, and the size a move's name is drawn at. */
+    sizes: Record<string, number>;
+    height: number;
+    wrong: string[];
+}
+
+async function barAt(page: Page, size: number): Promise<Bar> {
+    await page.evaluate(s => (window as any).__pmdTestApi.uiScale(s), size);
+    return page.evaluate(async () => {
+        const kinds: Record<string, string> = {
+            slot: '.slot:not(.gap)', arrow: '.pager', bag: '.sys.bag', menu: '.sys.menu', move: 'app-dungeon-move-cards .card:not(.empty)',
+        };
+        const seen = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        };
+        const all = (selector: string) => [...document.querySelectorAll(`.bottom-bar ${selector}`)].filter(seen);
+        const boxes = () => all('*').map(el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }).join(';');
+        // The bar measures its room and lays out again: wait until three frames agree.
+        for (let last = '', same = 0; same < 3; ) {
+            await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+            const now = boxes();
+            same = now === last ? same + 1 : 0;
+            last = now;
+        }
+        const bar = document.querySelector('.bottom-bar')!.getBoundingClientRect();
+        const picture = document.querySelector('#game-container')!.getBoundingClientRect();
+        const sizes: Record<string, number> = {};
+        const wrong: string[] = [];
+        for (const [kind, selector] of Object.entries(kinds)) {
+            const found = all(selector);
+            if (found.length === 0) continue;
+            sizes[kind] = Math.min(...found.map(el => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height); }));
+            for (const el of found) {
+                const r = el.getBoundingClientRect();
+                if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > picture.bottom + 0.5) wrong.push(`${kind} is out of the picture`);
+                if (r.left < bar.left - 1 || r.right > bar.right + 1) wrong.push(`${kind} is outside the bar`);
+            }
+        }
+        const name = all('.name')[0] as HTMLElement | undefined;
+        if (name) sizes['move name'] = parseFloat(getComputedStyle(name).fontSize) * (name.getBoundingClientRect().height / (name.offsetHeight || 1));
+        return { sizes, height: bar.height, wrong };
+    });
+}
+
+/** The bar at the smallest, the normal and the largest setting: every control bigger each time, and none under the floor. */
+async function expectSettingMovesBar(page: Page, screen: string, kinds: string[]): Promise<void> {
+    const bars: Bar[] = [];
+    for (const size of SIZES) bars.push(await barAt(page, size));
+    console.log(screen, JSON.stringify(bars.map(bar => ({ height: Math.round(bar.height), ...Object.fromEntries(Object.entries(bar.sizes).map(([k, v]) => [k, Math.round(v * 10) / 10])) }))));
+    const [small, normal, large] = bars;
+    for (const [i, bar] of bars.entries()) {
+        expect(bar.wrong, `${screen} at ${SIZES[i]}`).toEqual([]);
+        for (const [kind, px] of Object.entries(bar.sizes)) {
+            if (kind !== 'move name') expect(px, `${screen} at ${SIZES[i]}: ${kind}`).toBeGreaterThanOrEqual(FLOOR);
+        }
+    }
+    for (const kind of kinds) {
+        const [a, b, c] = [small, normal, large].map(bar => bar.sizes[kind] ?? NaN);
+        expect(c, `${screen}: ${kind} at the largest setting`).toBeGreaterThan(b);
+        // The floor is the one thing that may hold a control up.
+        if (a > 24.5) expect(a, `${screen}: ${kind} at the smallest setting`).toBeLessThan(b);
+        else expect(a, `${screen}: ${kind} at the smallest setting`).toBeLessThanOrEqual(b + 0.1);
+    }
+    expect(small.height, `${screen}: the bar at the smallest setting`).toBeLessThan(normal.height);
+    expect(normal.height, `${screen}: the bar at the normal setting`).toBeLessThan(large.height);
+}
+
+test('on a small laptop and at 1920x1080 the HUD size setting changes the whole bar, both ways', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    const found = await page.evaluate(() => (window as any).__pmdTestApi.uiScale() as number);
+    try {
+        await enterDungeon(page);
+        for (const viewport of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+            await page.setViewportSize(viewport);
+            await expectSettingMovesBar(page, `${viewport.width}x${viewport.height}`, ['slot', 'arrow', 'bag', 'menu', 'move name']);
+        }
+    } finally {
+        // Persisted, and `resetGame` leaves localStorage alone.
+        await page.evaluate(pref => { (window as any).__pmdTestApi.uiScale(pref); }, found);
+    }
+});
+
+// COLD BOOT: `isMobile` / `hasTouch` are context options, which the shared
+// desktop page cannot change.
+test.describe('the bar on a phone', () => {
+    test.use({ viewport: { width: 393, height: 873 }, isMobile: true, hasTouch: true });
+
+    test('upright and on its side the HUD size setting changes the whole bar, both ways', async ({ page }) => {
+        await openApp(page);
+        test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
+        await playFromMenu(page);
+        await enterDungeon(page);
+        await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu']);
+
+        await page.setViewportSize({ width: 844, height: 390 });
+        // The slim row is the player's to ask for there; until then there is no bar to size.
+        await page.evaluate(() => (window as any).__pmdTestApi.setDungeonHud('slimBar', 'expanded'));
+        await expect(page.locator('.bottom-bar')).toBeVisible();
+        await expectSettingMovesBar(page, '844x390', ['move', 'move name']);
     });
 });

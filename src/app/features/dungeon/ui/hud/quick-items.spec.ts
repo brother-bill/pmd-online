@@ -11,7 +11,19 @@ import { switchablePack } from '../../../../../testing/switchable-pack';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { PORTRAIT_QUERY } from '../../services/phone-layout/phone-layout.service';
-import { QUICK_SLOT_COLUMNS, focusablePositions, quickCells, restOfBag, slimSlotCount, stripMove, stripPages } from './quick-items';
+import {
+    QUICK_SLOT_COLUMNS,
+    focusablePositions,
+    phoneBarControlPx,
+    phoneRowSlots,
+    quickCells,
+    restOfBag,
+    slimBarControlPx,
+    slimRowShort,
+    slimSlotCount,
+    stripMove,
+    stripPages,
+} from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { HUD_ANNOUNCE_INTERVAL_MS, HudAnnouncerService } from './hud-announcer.service';
 import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
@@ -526,11 +538,31 @@ describe('the Bag and Menu buttons', () => {
 describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-23)', () => {
     it('draws as many quick slots as fit beside four moves', () => {
         // The moves keep room for a long name on two lines before a slot is drawn
-        expect(slimSlotCount(318), '640x360').toBe(1);
-        expect(slimSlotCount(396), 'a 812 px phone with a notch').toBe(2);
-        expect(slimSlotCount(522), '844x390').toBe(4);
-        expect(slimSlotCount(200), 'no room').toBe(0);
-        expect(slimSlotCount(2000), 'never past the first four').toBe(4);
+        const normal = slimBarControlPx(1.3 / 3);
+        expect(slimSlotCount(318, normal), '640x360').toBe(1);
+        expect(slimSlotCount(396, normal), 'a 812 px phone with a notch').toBe(2);
+        expect(slimSlotCount(522, normal), '844x390').toBe(4);
+        expect(slimSlotCount(200, normal), 'no room').toBe(0);
+        expect(slimSlotCount(2000, normal), 'never past the first four').toBe(4);
+        expect(slimSlotCount(522, normal * 2), 'the largest HUD size: the moves come first').toBe(0);
+    });
+
+    it("sizes a phone bar's controls by the HUD size, down to 24 CSS px (owner 2026-12-26)", () => {
+        // 393 CSS px upright: 1000 design px at the normal size
+        const upright = [0.75, 1, 1.25, 1.5, 1.75, 2].map(size => phoneBarControlPx(0.393 * size));
+        expect(upright.map(Math.round)).toEqual([24, 30, 37, 45, 52, 60]);
+        const sideways = [0.75, 1, 2].map(size => slimBarControlPx((1.3 / 3) * size));
+        expect(sideways.map(Math.round)).toEqual([31, 42, 83]);
+        expect(phoneBarControlPx(0.1)).toBe(24);
+        expect(slimRowShort(sideways[0])).toBe(true);
+        expect(slimRowShort(sideways[1])).toBe(false);
+    });
+
+    it('gives an upright phone as many quick slots a page as fit, never a set four', () => {
+        const at = (size: number) => phoneRowSlots(1000 / size - 16, 1 / (0.393 * size));
+        expect([0.75, 1, 1.25, 1.5, 2].map(at)).toEqual([8, 8, 6, 4, 2]);
+        expect(phoneRowSlots(40, 2), 'never none').toBe(1);
+        expect(phoneRowSlots(0, 2), 'not measured').toBe(4);
     });
 
     it('is the first quick slots alone: no arrows, count, Bag or Menu, and a key still presses any slot', () => {

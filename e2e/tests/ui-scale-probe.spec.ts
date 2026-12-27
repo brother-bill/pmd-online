@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
-import { UI_TOUCH_TARGET_PX, computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
+import { UI_TARGET_MIN_PX, UI_TOUCH_TARGET_PX, computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
 import {
     DEFAULT_STARTER,
     assetsReachable,
@@ -158,8 +158,8 @@ import EN from '../../public/i18n/en.json';
  *   PgUp/PgDn cue), which drew at 11.9 and 11.6px before the sheet floored
  *   them.
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
- *   four between its page arrows, each a finger's 44 CSS px with Bag and
- *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
+ *   as many as fit between its page arrows, each 24 CSS px or more with Bag
+ *   and Menu, paged on to slot 8 and back; on its side (where the log
  *   arrow's turns end, then at 640x360), the bar put away, then asked for:
  *   one slim row between the deck's corners above START.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
@@ -1252,14 +1252,16 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
 
 /**
  * A phone's quick slots (doc 69 §7; pages since the owner's 2026-12-10
- * playtest). Held upright: ONE row of four beside Bag and Menu, with the
- * page arrows at its sides: slots 1-4, then 5-8, then the rest of the bag.
+ * playtest). Held upright: ONE row beside Bag and Menu, with the page arrows
+ * at its sides: as many slots as fit, more than four at the normal HUD size
+ * (`phoneRowSlots`), then the rest of the eight, then the rest of the bag.
  * Each slot, both arrows, Bag and Menu have a box of at least
- * `UI_TOUCH_TARGET_PX` (44 CSS px) both ways, on the screen and under no
- * touch control; a tap on the next arrow shows slots 5-8 and says so once,
- * the previous arrow brings 1-4 back; and the bar stays clear of the chat
- * button (`expectHudClearOfChat`, the slots and the arrows among its
- * pieces). Ends on slots 1-4, as a floor starts.
+ * `UI_TARGET_MIN_PX` (24 CSS px, owner 2026-12-26; L, R and START open the
+ * same with big buttons) both ways, on the screen and under no touch
+ * control; a tap on the next arrow shows the slots after and says so once,
+ * the previous arrow brings the first back; and the bar stays clear of the
+ * chat button (`expectHudClearOfChat`, the slots and the arrows among its
+ * pieces). Ends on slot 1's page, as a floor starts.
  */
 const QUICK_SLOT = 'app-dungeon-quick-items button[data-quick-slot]';
 const QUICK_PAGER = 'app-dungeon-quick-items button.pager';
@@ -1321,9 +1323,9 @@ function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string
     const over = (a: ProbeRect, b: ProbeRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     for (const t of targets) {
-        // Half a CSS px of slack for subpixel layout (a slot measures 43.997).
-        if (t.w < UI_TOUCH_TARGET_PX - 0.5 || t.h < UI_TOUCH_TARGET_PX - 0.5) {
-            out.push(`${t.name} is ${t.w.toFixed(1)}x${t.h.toFixed(1)} CSS px, under ${UI_TOUCH_TARGET_PX}`);
+        // A tenth of a CSS px of slack for subpixel layout (an arrow measures 23.997).
+        if (t.w < UI_TARGET_MIN_PX - 0.1 || t.h < UI_TARGET_MIN_PX - 0.1) {
+            out.push(`${t.name} is ${t.w.toFixed(1)}x${t.h.toFixed(1)} CSS px, under ${UI_TARGET_MIN_PX}`);
         }
         if (t.left < -0.5 || t.top < -0.5 || t.right > state.viewport.width + 0.5 || t.bottom > state.viewport.height + 0.5) {
             out.push(`${t.name} is off the screen`);
@@ -1339,16 +1341,23 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
         expect.poll(async () => quickRowFaults(await readQuickSlots(page), row), { message, timeout: 15_000 }).toEqual([]);
     const next = page.locator(QUICK_NEXT);
     const prev = page.locator(QUICK_PREV);
-    await rowIs([1, 2, 3, 4], `${where}: the quick slots 1-4`);
+    await expect.poll(async () => (await readQuickSlots(page)).slots.length, { message: `${where}: more than four slots` }).toBeGreaterThan(4);
+    const fit = (await readQuickSlots(page)).slots.length;
+    const first = Array.from({ length: fit }, (_, i) => i + 1);
+    const after = Array.from({ length: 8 - fit }, (_, i) => fit + i + 1);
+    await rowIs(first, `${where}: the first quick slots`);
     await expect(prev, `${where}: no page before the first`).toBeDisabled();
     await expectHudClearOfChat(page, where, [...pieces, QUICK_SLOT, QUICK_PAGER]);
-    // The next arrow, by touch: slots 5-8, said once, then the previous one back to 1-4.
+    // The next arrow, by touch: the slots after, said once, then the previous one back.
     await next.tap();
-    await rowIs([5, 6, 7, 8], `${where}: the quick slots 5-8`);
-    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the turn is said`).toHaveText(/5\D+8/);
-    await expectHudClearOfChat(page, `${where}, slots 5-8`, [...pieces, QUICK_SLOT, QUICK_PAGER]);
+    await rowIs(after, `${where}: the quick slots after`);
+    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the turn is said`).toHaveText(
+        // All eight on one page: the next one is the rest of the bag.
+        after.length > 0 ? new RegExp(`${fit + 1}\\D+8`) : /page 2 of/,
+    );
+    await expectHudClearOfChat(page, `${where}, the slots after`, [...pieces, ...(after.length > 0 ? [QUICK_SLOT] : []), QUICK_PAGER]);
     await prev.tap();
-    await rowIs([1, 2, 3, 4], `${where}: back to slots 1-4`);
+    await rowIs(first, `${where}: back to the first slots`);
 }
 
 /** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
@@ -1358,8 +1367,8 @@ const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items
  * A phone on its side (doc 69 §7, owner 2026-12-23). The bar is put away
  * until the player asks for it, and HP, Belly and the floor stay up. Asked
  * for, it is one slim row between the touch deck's corners, above START: no
- * button of it is under a touch control or off the screen, and each is a
- * finger's 44 CSS px. Put away again at the end.
+ * button of it is under a touch control or off the screen, and each is 24
+ * CSS px or more. Put away again at the end.
  */
 async function expectSlimRow(page: Page, where: string): Promise<void> {
     const bar = page.locator('app-dungeon-hud-overlay .bottom-bar');
@@ -1373,7 +1382,7 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
     await expect
         .poll(
             () =>
-                page.evaluate((targets: string) => {
+                page.evaluate(({ targets, least }: { targets: string; least: number }) => {
                     const out: string[] = [];
                     const boxes = (sel: string) =>
                         Array.from(document.querySelectorAll(sel), el => ({ name: el.className, r: el.getBoundingClientRect() }))
@@ -1386,11 +1395,11 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
                     if (row.length === 0) out.push('no button in the row');
                     for (const { name, r } of row) {
                         for (const c of controls) if (over(c.r, r)) out.push(`${name} is under ${c.name}`);
-                        if (r.width < 43.5 || r.height < 43.5) out.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)} CSS px, under 44`);
+                        if (r.width < least - 0.1 || r.height < least - 0.1) out.push(`${name} is ${r.width.toFixed(1)}x${r.height.toFixed(1)} CSS px, under ${least}`);
                         if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${name} is off the screen`);
                     }
                     return out;
-                }, SLIM_ROW_TARGETS),
+                }, { targets: SLIM_ROW_TARGETS, least: UI_TARGET_MIN_PX }),
             { message: `${where}: the slim row beside the touch deck, not under it`, timeout: 15_000 },
         )
         .toEqual([]);

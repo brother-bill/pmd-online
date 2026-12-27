@@ -80,7 +80,7 @@ import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { hudBarStep } from './hud-fit';
-import { slimSlotCount } from './quick-items';
+import { phoneRowSlots, slimBarControlPx, slimRowShort, slimSlotCount } from './quick-items';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -305,6 +305,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-move-cards
                         class="bar-cell"
                         [slim]="layout.sideways()"
+                        [short]="slimShort()"
                         [paired]="barStep() !== 'wide'"
                         data-hud-group="moves"
                         (restore)="onMoveRestore($event)"
@@ -313,6 +314,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-quick-items
                         class="bar-cell"
                         [slimSlots]="layout.sideways() ? slimSlots() : null"
+                        [rowSlots]="phoneSlots()"
                         [half]="barStep() === 'half' || barStep() === 'least'"
                         [icons]="barStep() === 'least'"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
@@ -849,6 +851,30 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
             }
 
+            /* Upright the bar's row is the frame's own width, whatever the
+               party, HP and the map ask of the columns: at the largest HUD
+               size they ask for more than there is. Contained, so the bar
+               adds nothing to them. And HP and the floor pill take what the
+               bar leaves of the height: they pushed it out of the picture. */
+            .hud-frame.portrait {
+                grid-template-rows: minmax(0, auto) auto minmax(0, 1fr) auto;
+            }
+
+            .hud-frame.portrait .bar-slot {
+                justify-self: start;
+                contain: inline-size;
+                width: calc(var(--ui-box-w, 1000px) - 2 * #{$phone-gutter});
+                max-width: none;
+                display: grid;
+                grid-template-columns: minmax(0, max-content);
+                justify-content: end;
+            }
+
+            /* Upright the move cards are not in it: nothing to divide */
+            .hud-frame.portrait .bar-divider {
+                display: none;
+            }
+
             .bottom-bar[hidden] {
                 display: none;
             }
@@ -1091,6 +1117,10 @@ export class DungeonHudOverlayComponent {
 
     /** How many quick slots fit beside the moves on the slim row (`slimSlotCount`). */
     protected readonly slimSlots = signal(0);
+    /** The slim row is too low for a move's name on two lines (`slimRowShort`). */
+    protected readonly slimShort = signal(false);
+    /** How many quick slots fit in an upright phone's row (`phoneRowSlots`). */
+    protected readonly phoneSlots = signal<number | null>(null);
 
     /** The requests are open in a HUD short of room, where they start folded. */
     protected readonly requestsOpen = computed(
@@ -1298,7 +1328,14 @@ export class DungeonHudOverlayComponent {
             this.publishPartyEnd();
             this.publishTopLane();
             const bar = this.host.querySelector<HTMLElement>('.bar-slot');
-            if (bar && this.layout.sideways()) this.slimSlots.set(slimSlotCount(bar.getBoundingClientRect().width));
+            // CSS px to a design px, which the HUD size setting is part of.
+            const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
+            if (bar && this.layout.sideways()) {
+                this.slimSlots.set(slimSlotCount(bar.getBoundingClientRect().width, slimBarControlPx(scale)));
+                this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
+            }
+            const frame = this.layout.phone() && this.layout.portrait() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
+            this.phoneSlots.set(frame && scale > 0 ? phoneRowSlots(frame.clientWidth, 1 / scale) : null);
             if (bar) this.barRoom.set(bar.clientWidth);
             const cover =
                 !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()

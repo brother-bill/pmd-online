@@ -165,9 +165,9 @@ function ariaKeyName(token: string): string {
                 --hud-icon-size: 1.3em;
             }
 
-            /* A touch phone on its side: a finger's 44 CSS px */
+            /* A touch phone on its side: as tall as the slim row */
             :host-context(.sideways) .tool {
-                min-height: chrome.$touch-floor;
+                min-height: chrome.$slim-control;
             }
 
             .key {

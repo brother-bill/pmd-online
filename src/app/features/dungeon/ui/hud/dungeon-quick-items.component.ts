@@ -105,10 +105,11 @@ import {
  * press never takes focus, so Space after a tap is still the walker's.
  *
  * On a phone held upright (`PhoneLayoutService.phone` and `portrait`; doc
- * 69 §7) a page is ONE row of four: quick slots 1-4, then 5-8, then the
- * rest of the bag four at a time, with the same ‹ › at its sides. Every
- * cell and both arrows are a finger's 44 CSS px or more at any UI size
- * (`$touch-floor` below). On a phone on its side the strip still folds away
+ * 69 §7) a page is ONE row: the quick slots, then the
+ * rest of the bag, as many to a page as the row has room for
+ * (`phoneRowSlots`), with the same ‹ › at its sides. Every control is one
+ * size, which the HUD size setting scales, and 24 CSS px or more
+ * (`$phone-control`, the HUD's chrome). On a phone on its side the strip still folds away
  * behind the Bag's count: there the touch deck's face diamond and START
  * stand over the bar's row (measured 2026-12-09, doc 69 §7).
  */
@@ -131,6 +132,7 @@ import {
         '[class.slim]': 'slimSlots() !== null',
         '[class.half]': 'half()',
         '[class.icons]': 'icons()',
+        '[style.--phone-row-slots]': 'phoneRowShown() ? perPage() : null',
     },
     template: `
         <div
@@ -259,7 +261,7 @@ import {
                 variant="secondary"
                 class="sys menu"
                 libRovingToolbarItem
-                [libTooltip]="icons() ? t('dungeon.hud.items.menu') : ''" libTooltipPosition="above" libTooltipPassEscape
+                [libTooltip]="icons() || phoneRowShown() ? t('dungeon.hud.items.menu') : ''" libTooltipPosition="above" libTooltipPassEscape
                 (mousedown)="$event.preventDefault()"
                 (click)="openMenu.emit()">
                 <app-hud-icon class="glyph" name="menu" />
@@ -538,38 +540,86 @@ import {
                 display: none;
             }
 
-            /* Phone, portrait (doc 69 §7): one row of four cells a page,
-               with the arrows at its sides, beside Bag and Menu. Each is a
-               finger's target, 44 CSS px (UI_TOUCH_TARGET_PX): --ui-real-px
-               is one CSS px in design px whatever the scale (the player's UI
-               size included), so this is 44 real px on every phone, and
-               never under the desktop's 54 design px. Never vw / vh. */
-            $touch-floor: max(54px, calc(44 * var(--ui-real-px, 1px)));
+            /* Phone, portrait (doc 69 §7): one row of as many cells as fit
+               (phoneRowSlots), the arrows at its sides, beside Bag and Menu,
+               which are their icons there. Every control is the phone bar's
+               one size (chrome.$phone-control), which the HUD size scales. */
 
             :host-context(.phone) {
                 padding: 4px 6px;
             }
 
             :host-context(.phone.portrait) {
-                --quick-slot-size: #{$touch-floor};
+                --quick-slot-size: #{chrome.$phone-control};
             }
 
             :host-context(.phone.portrait) .strip {
                 display: grid;
             }
 
+            :host-context(.phone.portrait) .slots {
+                grid-template-columns: repeat(var(--phone-row-slots, 4), var(--quick-slot-size));
+            }
+
+            /* No page count there: it was a row of its own under the slots,
+               and their numbers say which these are (the page is in the
+               toolbar's name and said when it turns) */
+            :host-context(.phone.portrait) .page-count {
+                display: none;
+            }
+
+            :host-context(.phone.portrait) .strip {
+                row-gap: 0;
+            }
+
             :host-context(.phone.portrait) .pager {
-                width: var(--quick-slot-size);
+                width: max(50px, calc(24 * var(--ui-real-px, 1px)));
             }
 
             :host-context(.phone) .system {
                 flex-direction: row;
             }
 
-            /* Bag and Menu beside the row: as tall as a slot (the row
-               stretches them) and at least as wide */
+            /* Bag and Menu beside the row, a slot's size each: the icon
+               alone, the word in its name and its tooltip */
+            :host-context(.phone.portrait) .system {
+                align-self: flex-start;
+            }
+
             :host-context(.phone.portrait) .sys {
-                min-width: max(96px, var(--quick-slot-size));
+                width: var(--quick-slot-size);
+                min-width: 0;
+                height: var(--quick-slot-size);
+                min-height: 0;
+                padding: 0;
+                justify-content: center;
+            }
+
+            :host-context(.phone.portrait) .sys :is(.label, .bag-count) {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
+            :host-context(.phone.portrait) .glyph {
+                --hud-icon-size: calc(var(--quick-slot-size) * 0.55);
+            }
+
+            /* A short window that is not a phone (UI_SHORT_WINDOW_QUERY, a
+               laptop): smaller slots, Bag and Menu */
+            @media (max-height: 800px) {
+                :host-context(app-dungeon-hud-overlay:not(.phone)) {
+                    --quick-slot-size: 46px;
+                }
+
+                :host-context(app-dungeon-hud-overlay:not(.phone)) .sys {
+                    min-width: 86px;
+                    min-height: 46px;
+                    padding: 2px 8px;
+                }
             }
 
             /* The count follows the word, in the row: a corner badge sat
@@ -585,11 +635,11 @@ import {
             }
 
             /* The slim row (a touch phone on its side, doc 69 §7): the first
-               quick slots beside the moves, a finger's 44 CSS px each, with
+               quick slots beside the moves, the phone bar's one size, with
                no arrows, count, Bag or Menu. R has all eight slots, and
                START the bag. */
             :host(.slim) {
-                --quick-slot-size: #{chrome.$touch-floor};
+                --quick-slot-size: #{chrome.$slim-control};
                 height: auto;
                 padding: 0;
 
@@ -628,7 +678,7 @@ import {
 
                 .count,
                 .slot-no {
-                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                    font-size: max(26px, calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)));
                 }
             }
         `,
@@ -737,8 +787,13 @@ export class DungeonQuickItemsComponent {
     readonly half = input(false);
     /** A bar shorter still: Bag and Menu are their icons. */
     readonly icons = input(false);
-    /** Four cells to a page, in either shape. */
-    private readonly fourShown = computed(() => this.phoneRowShown() || this.half());
+    /** How many cells an upright phone's row has room for (`phoneRowSlots`); four until measured. */
+    readonly rowSlots = input<number | null>(null);
+    /** How many cells a page has. */
+    protected readonly perPage = computed(() => {
+        if (this.phoneRowShown()) return this.rowSlots() ?? HALF_PAGE;
+        return this.half() ? HALF_PAGE : QUICK_SLOT_COUNT;
+    });
 
     /**
      * The slim row of a touch phone on its side (doc 69 §7): how many quick
@@ -765,23 +820,23 @@ export class DungeonQuickItemsComponent {
     readonly pages = computed((): StripPage[] => {
         const slim = this.slimSlots();
         if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
-        return stripPages(this.cells(), this.rest(), this.fourShown() ? HALF_PAGE : QUICK_SLOT_COUNT);
+        return stripPages(this.cells(), this.rest(), this.perPage());
     });
 
     readonly pageCount = computed(() => this.pages().length);
 
     /**
-     * The page the player asked for, and on which layout: a page of four is
-     * not a page of eight, so a phone turned upright (or back) starts on
-     * the slots again. The HUD mounts with each floor, so a floor starts on
+     * The page the player asked for, and on which layout: a page of one
+     * size is not a page of another, so a phone turned upright (or back)
+     * starts on the slots again. The HUD mounts with each floor, so a floor starts on
      * them too.
      */
-    private readonly pageAsked = signal({ page: 0, four: false });
+    private readonly pageAsked = signal({ page: 0, per: QUICK_SLOT_COUNT });
 
     /** The page on show (0-based), held in range as the bag shrinks. */
     readonly page = computed(() => {
         const asked = this.pageAsked();
-        return asked.four === this.fourShown() ? clampPage(asked.page, this.pageCount()) : 0;
+        return asked.per === this.perPage() ? clampPage(asked.page, this.pageCount()) : 0;
     });
 
     /** The cells of the page on show. */
@@ -903,7 +958,7 @@ export class DungeonQuickItemsComponent {
 
     /** Show page `page` and say so, once ("Rest of the bag, page 2 of 3"). */
     private showPage(page: number): void {
-        this.pageAsked.set({ page, four: this.fourShown() });
+        this.pageAsked.set({ page, per: this.perPage() });
         this.announcer.announce(this.pageName(page));
     }
 
@@ -942,7 +997,7 @@ export class DungeonQuickItemsComponent {
         const move = stripMove(event.key, { page: this.page(), at }, this.pages().map(focusablePositions), {
             forward: rtl ? 'ArrowLeft' : 'ArrowRight',
             backward: rtl ? 'ArrowRight' : 'ArrowLeft',
-        }, this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
+        }, this.phoneRowShown() ? this.perPage() : this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
         if (move === null) return;
         event.preventDefault();
         if (move === 'stay') return;
