@@ -207,12 +207,10 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <span class="choose" aria-hidden="true">+</span>
                 }
                 } @else {
-                @if (shape() !== 'roomy') {
-                <!-- Low on space there is no page count: the numbers go on
+                <!-- There is no page count (owner 2026-12-26): the numbers go on
                      past the eight slots and say where in the strip this is.
                      No key presses one (the name gives none). -->
                 <span class="slot-no past" aria-hidden="true">{{ bagCellNumber(cell.stack.bagIndex) }}</span>
-                }
                 <app-item-icon class="icon" [itemId]="cell.stack.itemKey" />
                 <span class="count" aria-hidden="true">{{ cell.stack.count }}</span>
                 }
@@ -243,9 +241,6 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 (click)="pageBy(1)">
                 <app-hud-icon class="chevron" name="chevron-right" />
             </button>
-            @if (shape() === 'roomy') {
-            <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
-            }
             }
             <!-- The slim row's arrows, each on the end cell of a side with
                  more items: opaque and a whole cell, so no item shows cut. -->
@@ -363,9 +358,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 pointer-events: auto;
                 display: grid;
                 grid-template-columns: auto auto auto;
-                grid-template-areas:
-                    'prev slots next'
-                    '. count .';
+                grid-template-areas: 'prev slots next';
                 align-items: center;
                 column-gap: 4px;
                 row-gap: 2px;
@@ -400,28 +393,6 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
 
             .pager:disabled .chevron {
                 color: var(--dhud-text-dim);
-            }
-
-            /* Text only, never a target (the pointer goes through to the
-               strip's swipe). The bar has ~26 design px under the two rows
-               of slots, so the line box is the font's own (0.625,
-               UI_FONT_LINE_HEIGHT: digits and the slash are all
-               Pokemon-MD's). The floor is the HUD's 12px rendered size
-               (--pmd-hud-text-floor, raised on a touch screen for this
-               font's small capitals), said in design space over the scale. */
-            .page-count {
-                grid-area: count;
-                justify-self: center;
-                pointer-events: none;
-                color: var(--dhud-text);
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: max(
-                    calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)),
-                    calc(9px * var(--ui-font-scale, 1))
-                );
-                line-height: 0.625;
-                font-variant-numeric: tabular-nums;
-                white-space: nowrap;
             }
 
             .slots {

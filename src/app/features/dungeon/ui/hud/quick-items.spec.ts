@@ -214,11 +214,11 @@ describe('the quick item slots', () => {
         expect(view.slot(1).classList).not.toContain('empty');
         expect(view.slot(2).classList).toContain('spent');
         expect(view.slot(3).classList).toContain('empty');
-        // Every slot wears its number; the arrows are there, disabled, at 1/1
+        // Every slot wears its number; the arrows are there, disabled, and no page count is (owner 2026-12-26)
         expect(view.slot(3).querySelector('.slot-no')?.textContent?.trim()).toBe('3');
         expect(view.host.querySelector<HTMLButtonElement>('button.prev')!.disabled).toBe(true);
         expect(view.host.querySelector<HTMLButtonElement>('button.next')!.disabled).toBe(true);
-        expect(view.host.querySelector('.page-count')!.textContent!.trim()).toBe('1/1');
+        expect(view.host.querySelector('.page-count')).toBeNull();
     });
 
     it('nothing fills itself: a full bag with no slot assigned shows eight empty cells', () => {

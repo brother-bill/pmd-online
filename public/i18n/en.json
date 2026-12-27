@@ -22280,7 +22280,6 @@
                 "none_left": "No {{item}} left.",
                 "prev": "Previous items",
                 "next": "Next items",
-                "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
                 "more_slots": "More quick slots with items: {{count}}. R opens all eight.",

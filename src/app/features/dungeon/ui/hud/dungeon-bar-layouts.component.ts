@@ -77,9 +77,14 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
                 margin-top: var(--dhud-party-top, 0px);
             }
 
+            /* Beside the bar the log is in its corner, under the party panel */
+            .hud-frame.hud-frame.centered:not(.sideways, .phone, .log-over) .party-region.party-region {
+                max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}) - var(--dhud-party-top, 0px));
+            }
+
             /* The log's line starts where the bar does, so it is in the party
                panel's way only where the bar is */
-            .hud-frame.hud-frame.centered:not(.sideways, .phone) .party-region.party-region {
+            .hud-frame.hud-frame.centered.log-over:not(.sideways, .phone) .party-region.party-region {
                 max-height: calc(
                     100% - max(0px, min(#{$log-block} - #{$gutter} + 8px, #{$bar-under-party} * 1000), #{$bar-under-party}) -
                         var(--dhud-party-top, 0px)

@@ -21625,7 +21625,6 @@
                 "none_left": "No te queda: {{item}}.",
                 "prev": "Objetos anteriores",
                 "next": "Objetos siguientes",
-                "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
                 "more_slots": "Más accesos rápidos con objetos: {{count}}. R abre los ocho.",

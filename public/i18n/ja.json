@@ -21625,7 +21625,6 @@
                 "none_left": "{{item}}は もう ない！",
                 "prev": "まえの どうぐ",
                 "next": "つぎの どうぐ",
-                "page": "{{page}}/{{total}}",
                 "page_quick": "クイックスロット{{from}}〜{{to}}、{{total}}ページちゅう {{page}}ページめ",
                 "page_bag": "バッグの のこり、{{total}}ページちゅう {{page}}ページめ",
                 "more_slots": "ほかに どうぐの はいった クイックスロット：{{count}}。Rで 8つ すべてを ひらく。",

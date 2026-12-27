@@ -1553,19 +1553,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     max-height: var(--pmd-touch-dock-room, 48dvh);
                 }
 
-                /* A floor on a tall phone held upright (upright-layout.ts):
-                   the short band between the picture and the L / START / R
-                   row is the log's own, so it fills it and does not fold. */
-                .chat-panel.in-dock.fills-band {
-                    --upright-band: calc(100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px - env(safe-area-inset-bottom, 0px));
-                    height: var(--pmd-touch-dock-room, var(--upright-band));
-                    max-height: var(--pmd-touch-dock-room, var(--upright-band));
-                }
-
-                .chat-panel.fills-band .chat-log {
-                    max-height: none;
-                }
-
                 /* Composing too: a friend's name and the 44px head over the
                    log pushed the field out of a phone's panel (#7270). Not
                    under the on-screen keyboard, whose panel scrolls. */

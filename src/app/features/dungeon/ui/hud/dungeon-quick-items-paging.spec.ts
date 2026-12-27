@@ -91,7 +91,7 @@ function render(n: number, slots: (string | null)[] = SLOTS) {
         cell: (n: number) => host.querySelector<HTMLElement>(`button[data-strip-cell="${n}"]`)!,
         prev: () => host.querySelector<HTMLButtonElement>('button.prev')!,
         next: () => host.querySelector<HTMLButtonElement>('button.next')!,
-        count: () => host.querySelector('.page-count')!.textContent!.trim(),
+        count: () => `${comp.page() + 1}/${comp.pageCount()}`,
         toolbar: () => host.querySelector<HTMLElement>('[role="toolbar"]')!,
         key: (key: string) => {
             const target = (document.activeElement as HTMLElement | null) ?? document.body;
