@@ -3,8 +3,10 @@ import {
     Component,
     DestroyRef,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
@@ -19,6 +21,11 @@ import { LEVEL_UP_STAT_KEYS, type LevelUpStatKey, type LevelUpSummary } from '..
 import { DungeonHudPortraitComponent } from '../hud/leader-panel/hud-portrait.component';
 import { HudAnnouncerService } from '../hud/hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
+import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import { levelUpPanelFits } from './level-up-fit';
 
 /**
  * The panel's beats, in ms (owner brief 2026-11-04: "a very fast cute
@@ -82,9 +89,11 @@ type Phase = 'in' | 'out';
  * away early (the input still reaches the game). Input during the ~1.3 s
  * intro is ignored, so a player mid-fight still sees what grew.
  *
- * Placed centre-top of the HUD's design space, under the floor pill and its
- * banner: the team portraits are being moved (doc 69 §3) and expose no
- * stable anchor yet. The panel is `aria-hidden`: its words go once to the
+ * Placed beside the leader's portrait, in the HUD's design space. Where the
+ * game's picture is too short to hold it (a phone held upright, or a short
+ * screen at the largest text) it stands in the middle of the whole screen
+ * instead, over the touch buttons, which still take every press (`sheet`).
+ * The panel is `aria-hidden`: its words go once to the
  * HUD's live region (`HudAnnouncerService`) as one sentence, which is what
  * a screen reader should hear, rather than a region that vanishes in 3 s.
  *
@@ -96,10 +105,9 @@ type Phase = 'in' | 'out';
     selector: 'app-level-up-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DungeonHudPortraitComponent],
+    imports: [DungeonHudPortraitComponent, PmdBandSheetDirective],
     host: {
         'aria-hidden': 'true',
-        '[class.reduced]': 'reduced()',
         '(document:keydown)': 'onInput()',
         '(document:pointerdown)': 'onInput()',
     },
@@ -108,6 +116,15 @@ type Phase = 'in' | 'out';
              panel is a fresh view, so its CSS animations play from the top. -->
         @for (shown of showing(); track shown.seq) {
         @let panel = shown.panel;
+        <ng-template [appPmdBandSheet]="sheet()">
+        <div
+            class="stage"
+            aria-hidden="true"
+            [class.sheet]="sheet()"
+            [class.pmd-band-sheet]="sheet()"
+            [class.under]="sheet() && dialogs.hasOpenDialogs()"
+            [class.reduced]="reduced()"
+            [class.settled]="settled()">
         <div class="panel" [class.out]="phase() === 'out'" [attr.data-level-up]="panel.id">
             <div class="face-wrap">
                 <app-dungeon-hud-portrait class="face" [species]="panel.species" [shiny]="panel.shiny" [looks]="panel.looks" />
@@ -141,6 +158,8 @@ type Phase = 'in' | 'out';
                 }
             </ul>
         </div>
+        </div>
+        </ng-template>
         }
     `,
     styles: [
@@ -373,12 +392,109 @@ type Phase = 'in' | 'out';
                 padding: 10px 12px 12px;
             }
 
+            /* The sheet: SCREEN space, in the overlay container, where no
+               transform magnifies anything (.pmd-band-sheet makes
+               --ui-font-scale the magnification itself, so each font size
+               above means what it means in place). Over the picture and the
+               buttons, centered, and only as big as its words; every press
+               goes through it. Under a dialog it is away: the overlay
+               container stacks by who came last, and a dialog is always on
+               top of the panel in place. */
+            .stage.sheet {
+                position: fixed;
+                inset: 0;
+                box-sizing: border-box;
+                display: grid;
+                place-items: center;
+                padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px))
+                    max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+                pointer-events: none;
+            }
+
+            .stage.sheet.under {
+                visibility: hidden;
+            }
+
+            .stage.sheet .panel {
+                width: fit-content;
+                max-width: 100%;
+                padding: 12px;
+                column-gap: 12px;
+            }
+
+            .stage.sheet .face-wrap,
+            .stage.sheet .face {
+                width: 64px;
+                height: 64px;
+            }
+
+            /* Whole, on as many lines as it takes. */
+            .stage.sheet .name {
+                overflow: visible;
+                overflow-wrap: anywhere;
+                white-space: normal;
+            }
+
+            .stage.sheet .stats {
+                grid-template-columns: minmax(min-content, 1fr) repeat(4, auto);
+                column-gap: 8px;
+            }
+
+            .stage.sheet .row {
+                grid-column: 1 / -1;
+                grid-template-columns: subgrid;
+            }
+
+            .stage.sheet .sparkle {
+                right: -14px;
+            }
+
+            /* Wider than tall (a phone on its side, a short window): the
+               stats stand beside the face and the name, not under them. */
+            @media (orientation: landscape) {
+                .stage.sheet .panel {
+                    grid-template-columns: minmax(0, auto) auto;
+                    grid-template-rows: auto auto;
+                    grid-template-areas:
+                        'face stats'
+                        'body stats';
+                    align-content: center;
+                }
+
+                .stage.sheet .face-wrap {
+                    align-self: end;
+                }
+
+                .stage.sheet .body {
+                    justify-content: flex-start;
+                }
+
+                .stage.sheet .stats {
+                    align-content: center;
+                    padding: 0 0 0 12px;
+                    border-top: 0;
+                    border-left: 1px solid var(--dhud-frame-soft);
+                }
+            }
+
             /* Reduced motion: everything at once, nothing moves. */
-            :host(.reduced) .panel,
-            :host(.reduced) .title,
-            :host(.reduced) .row,
-            :host(.reduced) .level .to.ticking {
+            .reduced .panel,
+            .reduced .title,
+            .reduced .row,
+            .reduced .level .to.ticking {
                 animation: none;
+            }
+
+            /* Rebuilt in its other place after the intro (the phone was
+               turned): everything is there at once, nothing plays again. */
+            .settled .panel:not(.out),
+            .settled .title,
+            .settled .row {
+                animation: none;
+            }
+            .settled .sparkle,
+            .settled .burst {
+                display: none;
             }
             @media (prefers-reduced-motion: reduce) {
                 .panel,
@@ -406,7 +522,21 @@ export class LevelUpPanelComponent {
     private readonly announcer = inject(HudAnnouncerService);
     private readonly store = inject(DungeonTurnStore);
 
+    protected readonly dialogs = inject(DialogService);
+    private readonly touch = inject(TouchDeviceService);
+    private readonly layout = inject(PhoneLayoutService);
+
     protected readonly reduced = this.ui.reduceMotion;
+    /**
+     * In screen space instead of in the game's picture: on a phone held
+     * upright, whose picture is a strip along the top, and wherever the
+     * picture is too short for the panel at the player's text size.
+     */
+    protected readonly sheet = computed(
+        () => (this.layout.phone() && this.touch.isPortraitTouch()) || !levelUpPanelFits(this.layout.box()),
+    );
+    /** The panel changed places after its intro, so it stands there finished. */
+    protected readonly settled = signal(false);
     private readonly shown = signal<{ panel: LevelUpSummary; seq: number } | null>(null);
     protected readonly showing = computed(() => {
         const shown = this.shown();
@@ -450,6 +580,12 @@ export class LevelUpPanelComponent {
     }
 
     constructor() {
+        // Changing places rebuilds the panel's view (PmdBandSheetDirective),
+        // and with it every CSS animation.
+        effect(() => {
+            this.sheet();
+            untracked(() => this.settled.set(this.dismissible));
+        });
         const onLevelUp = (summary: LevelUpSummary) => this.enqueue(summary);
         EventBus.on(AppEvents.LEVEL_UP, onLevelUp);
         inject(LibGamepadService)
@@ -501,6 +637,7 @@ export class LevelUpPanelComponent {
     private show(panel: LevelUpSummary): void {
         this.clearTimers();
         this.dismissible = false;
+        this.settled.set(false);
         this.phase.set('in');
         this.shown.set({ panel, seq: ++this.seq });
         this.announce(panel);

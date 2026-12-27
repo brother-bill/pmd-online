@@ -76,6 +76,9 @@ export class PhoneLayoutService {
 
     private readonly hudBox = signal<HudBox | null>(null, { equal: (a, b) => a?.width === b?.width && a?.height === b?.height });
 
+    /** The dungeon HUD's design box, null until the HUD has measured it. */
+    readonly box = this.hudBox.asReadonly();
+
     /** The dungeon HUD's design box, measured by the HUD itself. */
     setHudBox(box: HudBox | null): void {
         this.hudBox.set(box);
