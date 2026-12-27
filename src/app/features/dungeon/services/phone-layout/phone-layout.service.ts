@@ -1,11 +1,12 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
-import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../shared/config/ui-scale.config';
+import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY, UI_SHORT_WINDOW_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { hudBoxSnug, hudBoxTight, hudTopNarrow, type HudBox } from '../../ui/hud/hud-fit';
+import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on
@@ -76,10 +77,24 @@ export class PhoneLayoutService {
 
     private readonly hudBox = signal<HudBox | null>(null, { equal: (a, b) => a?.width === b?.width && a?.height === b?.height });
 
-    /** The dungeon HUD's design box, measured by the HUD itself. */
-    setHudBox(box: HudBox | null): void {
+    /** The dungeon HUD's design box, null until the HUD has measured it. */
+    readonly box = this.hudBox.asReadonly();
+
+    /** The dungeon HUD's design box, measured by the HUD itself, and how wide it is drawn, CSS px. */
+    setHudBox(box: HudBox | null, widthPx = 0): void {
         this.hudBox.set(box);
+        this.roomPx.set(widthPx);
     }
+
+    private readonly roomPx = signal(0);
+    /** The picture has little room across (`hudRoomSmall`), whatever the device. Until measured, a phone held upright. */
+    readonly smallRoom = linkedSignal<number, boolean>({
+        source: this.roomPx,
+        computation: (px, before) => (px > 0 ? hudRoomSmall(px, before?.value ?? false) : this.phone() && this.portrait()),
+    }).asReadonly();
+
+    /** That box's height, 0 until measured. */
+    readonly boxHeight = computed(() => this.hudBox()?.height ?? 0);
 
     /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
@@ -94,11 +109,34 @@ export class PhoneLayoutService {
     /** The log is out of the item wheel's way: its eight cards need the width where the text is largest. */
     readonly logAway = computed(() => this.snug() && this.itemWheelUp());
 
-    /** A computer's HUD box smaller than any the normal text size has (`hudBoxTight`). */
-    readonly tight = computed(() => !this.phone() && hudBoxTight(this.hudBox()));
+    private readonly devTools = inject(DEV_TOOLS);
+    private readonly shortWindow = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_WINDOW_QUERY);
 
-    /** The same, too narrow for HP and Belly side by side (`hudTopNarrow`). */
-    readonly topNarrow = computed(() => !this.phone() && hudTopNarrow(this.hudBox()));
+    /** The bottom bar's shape (`HudBarShape`), by the room there is; null on a touch phone on its side, which has its own. */
+    readonly barShape = computed((): HudBarShape | null => {
+        if (this.sideways()) return null;
+        if (this.smallRoom()) return 'row';
+        return hudLowOnSpace({
+            phone: this.phone(),
+            shortWindow: this.shortWindow(),
+            pad: this.deck.corners(),
+            box: this.hudBox(),
+        }) ? 'cards' : 'roomy';
+    });
+
+    /** A touch phone on its side whose four moves are always in sight (Dev tools, off by default). */
+    readonly sidewaysMoves = computed(() => this.sideways() && this.devTools.isOn('hudBarSide'));
+
+    /** On a floor low on space, the log rests as one line over the bar. A touch screen held upright has the band under the picture for it. */
+    readonly logOverBar = computed(
+        () => this.store.dungeonActive() && this.barShape() !== null && this.barShape() !== 'roomy' && !this.touch.isPortraitTouch(),
+    );
+
+    /** The log starts folded, and keeps a fold of its own: a snug HUD, or the log over the bar. */
+    readonly logSnug = computed(() => this.snug() || this.logOverBar());
+
+    /** No Face button on the HUD of a touch phone, either way up: Y holds it and the START menu turns it on. */
+    readonly faceInMenu = computed(() => this.sideways() || (this.phone() && this.touch.isPortraitTouch()));
 
     /**
      * Where the chat log rests (`ChatLogPlacement`). The ONE answer: the chat

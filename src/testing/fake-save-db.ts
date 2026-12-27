@@ -9,6 +9,7 @@ import { Subject, concat, defer, filter, map, of } from 'rxjs';
  */
 
 import { DatabaseService } from '../app/core/services/database/database.service';
+import { withFakeLocal } from '../app/core/services/database/database.testing';
 
 interface FakeDoc {
     toJSON(): Record<string, unknown>;
@@ -32,6 +33,10 @@ class FakeCollection {
             toJSON: () => ({ ...this.rows.get(id) }),
             incrementalPatch: async (patch: Record<string, unknown>) => {
                 this.rows.set(id, { ...this.rows.get(id), ...patch });
+                this.written.next(id);
+            },
+            incrementalModify: async (change: (row: Record<string, unknown>) => Record<string, unknown>) => {
+                this.rows.set(id, change({ ...this.rows.get(id) }));
                 this.written.next(id);
             },
             remove: async () => {
@@ -80,7 +85,7 @@ class FakeCollection {
 }
 
 export function makeDb() {
-    const collections = {
+    const collections = withFakeLocal({
         pmdProfile: new FakeCollection('id'),
         pmdRoster: new FakeCollection('id'),
         pmdBag: new FakeCollection('itemId'),
@@ -91,7 +96,7 @@ export function makeDb() {
         // Home storage's limit follows the home tier (doc 57), so every
         // storage write reads this row.
         pmdHome: new FakeCollection('id'),
-    };
+    });
     return {
         collections,
         service: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {

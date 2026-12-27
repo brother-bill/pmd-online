@@ -274,16 +274,13 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         }).toPass({ timeout: 40_000 });
 
         // The camp's own music, not the old west road's Rescue Team Base.
-        expect(base.bgm).toBe('blue_rescue_team/1-17-friend-area-forest');
+        expect(base.bgm).toBe('custom/wayfarers-rest');
         // The forest has no water, so no pond station stands on it (the
         // picker's copy is where the player is told where it went).
         expect(base.water).toBe(false);
         expect(base.anchors).toHaveProperty('door');
         expect(base.anchors).toHaveProperty('sign');
         expect(base.anchors).not.toHaveProperty('pond');
-        // The friend plots (ticket #2018) are rows of the road sign's menu, not
-        // signposts of their own (owner 2026-11-24): no slot is a walk-up.
-        expect(Object.keys(base.anchors).filter((key) => key.startsWith('plot-'))).toEqual([]);
         // Tier 1 is a house, and its art came off the objects manifest
         // (that it DREW is polled above, with the rest of the staging).
         expect(base.house).toBe('house');
@@ -396,7 +393,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
             expect(home?.house).toBeTruthy();
         }).toPass({ timeout: 40_000 });
 
-        // Chansey's model home is on the garden (model-homes.ts). A visit is
+        // Chansey's model home is on the spring (model-homes.ts). A visit is
         // a scene restart now, because the host's base is a different MAP —
         // which is the whole thing this case exists to prove.
         // ONCE, then poll: the visit restarts the scene, and re-issuing it
@@ -408,7 +405,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect(state.status).toBe('ready');
         await expect(async () => {
             const visited = await plotBase(page);
-            expect(visited?.terrain).toBe('garden');
+            expect(visited?.terrain).toBe('spring');
             expect(visited?.house).toBeTruthy();
         }).toPass({ timeout: 60_000 });
 

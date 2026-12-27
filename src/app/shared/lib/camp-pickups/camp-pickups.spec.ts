@@ -61,7 +61,7 @@ describe('camp pickups', () => {
         it('reads one terrain’s stamps', () => {
             const stored = { forest: { 'twig-pile': DAY }, cliff: { other: NEXT } };
             expect(pickupStamps(stored, 'forest')).toEqual({ 'twig-pile': DAY });
-            expect(pickupStamps(stored, 'snow')).toEqual({});
+            expect(pickupStamps(stored, 'spring')).toEqual({});
         });
 
         it('reads nothing out of junk', () => {

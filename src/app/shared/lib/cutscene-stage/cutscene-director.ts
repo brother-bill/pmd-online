@@ -79,6 +79,12 @@ export class CutsceneDirector {
     /** The scene run this director's steps belong to, shared with every director and stage of the visit. */
     readonly run: CutsceneRun;
 
+    /**
+     * Where the last pan went. Phaser's camera stops at the map's edge short
+     * of it; a 3D view has no such edge and frames this instead.
+     */
+    aim: { readonly x: number; readonly y: number } | null = null;
+
     constructor(
         private readonly scene: Phaser.Scene,
         private readonly sfx: CutsceneDirectorSfx = {},
@@ -255,6 +261,7 @@ export class CutsceneDirector {
     panTo(point: { x: number; y: number }, durationMs = 800): Promise<void> {
         return this.run.step(() => {
             const camera = this.camera();
+            this.aim = { x: point.x, y: point.y };
             return new Promise<void>(resolve => {
                 camera.stopFollow();
                 camera.pan(point.x, point.y, durationMs, 'Sine.easeInOut', false, (_cam, t) => {

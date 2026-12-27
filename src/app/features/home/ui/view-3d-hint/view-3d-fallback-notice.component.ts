@@ -65,6 +65,9 @@ const PAD_ROW_BUTTONS: readonly number[] = [
     host: {
         '(document:keydown)': 'onKeydown($event)',
         '(document:focusin)': 'onFocusIn($event)',
+        '(document:focusout)': 'onFocusOut($event)',
+        '(document:pointerdown)': 'onPointerDown($event)',
+        '(window:blur)': 'leaveFocus(true)',
     },
     template: `
         <div class="notice" role="alert" [attr.data-surface]="surface()">
@@ -189,6 +192,29 @@ export class View3dFallbackNoticeComponent {
         this.leaveFocus(false);
     }
 
+    /**
+     * Focus going nowhere: a button gone from under it, or Tab past the page's
+     * last control. No focusin tells of that.
+     */
+    onFocusOut(event: FocusEvent): void {
+        if (!this.releaseFocus || event.relatedTarget !== null) return;
+        setTimeout(() => {
+            const active = this.document.activeElement;
+            if (active === null || active === this.document.body) this.leaveFocus(false);
+        });
+    }
+
+    /**
+     * A press anywhere but on the buttons ends the mode. The game's canvas
+     * takes no focus, so a click on it moves focus nowhere and `onFocusIn`
+     * never hears of it: the walker stood still until Escape (owner
+     * 2026-12-26: "i get soft locked from this").
+     */
+    onPointerDown(event: PointerEvent): void {
+        const target = event.composedPath()[0] ?? event.target;
+        if (this.releaseFocus && !(target instanceof Node && this.row()?.contains(target))) this.leaveFocus(true);
+    }
+
     /** Into the first button, or out of the mode when it is on. Public for specs. */
     stepFocus(): void {
         if (this.releaseFocus) {
@@ -243,7 +269,7 @@ export class View3dFallbackNoticeComponent {
     }
 
     /** End the mode; `restore` puts focus back where it was before it. */
-    private leaveFocus(restore: boolean): void {
+    protected leaveFocus(restore: boolean): void {
         const release = this.releaseFocus;
         if (!release) return;
         this.releaseFocus = null;

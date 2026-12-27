@@ -422,6 +422,62 @@ export class PartyRejoinService {
         });
     }
 
+    /**
+     * Is a teammate in THIS run (its dungeon and seed)? Asked by a member who
+     * takes their own parked copy of it up again (`ParkedRunParty`), so two
+     * members who resume the same run come back as one party under one run id.
+     *
+     * Without `ownRunId`, the first answer that names the run ends it. With
+     * it, our own start has just gone out, and a teammate's may have crossed
+     * it: every live peer is heard, and only a run whose id sorts before ours
+     * counts, the lowest of them. Both sides read the same two ids, so exactly
+     * one of them gives way.
+     *
+     * Every member answers at once, in a run or not, so this is over in one
+     * round trip; `BALANCE.partyResumeAskMs` bounds one who never does.
+     * `null` for nobody, no live peer, or a party left meanwhile.
+     */
+    partyInRun(own: Pick<RunStartPayload, 'dungeonId' | 'runSeed'>, ownRunId?: string): Promise<RunStartPayload | null> {
+        if (!this.session.isActive() || this.session.livePeerIds().length === 0) return Promise.resolve(null);
+        const epoch = this.session.connectionEpoch();
+        return new Promise(resolve => {
+            let found: RunStartPayload | null = null;
+            const answered = new Set<string>();
+            const finish = (): void => {
+                clearTimeout(wait);
+                clearInterval(resend);
+                this.locates.delete(hear);
+                const run = this.session.connectionEpoch() === epoch ? found : null;
+                this.logLocate(run ? `resumed ${run.dungeonId}` : 'resumed by nobody');
+                resolve(run);
+            };
+            const finishWhenAllHeard = (): boolean => {
+                const over = this.session.connectionEpoch() !== epoch
+                    || this.session.livePeerIds().every(id => answered.has(id));
+                if (over) finish();
+                return over;
+            };
+            const hear = ({ run }: PartyWhereabouts, fromPeerId: string): void => {
+                answered.add(fromPeerId);
+                if (run && run.dungeonId === own.dungeonId && run.runSeed === own.runSeed) {
+                    if (ownRunId === undefined) {
+                        found = run;
+                        return finish();
+                    }
+                    if (run.runId !== undefined && run.runId < (found?.runId ?? ownRunId)) found = run;
+                }
+                finishWhenAllHeard();
+            };
+            this.locates.add(hear);
+            const wait = setTimeout(finish, BALANCE.partyResumeAskMs);
+            // A peer that left meanwhile is waited for no longer.
+            const resend = setInterval(() => {
+                if (!finishWhenAllHeard()) this.session.requestWhereabouts();
+            }, BALANCE.partyWhereaboutsRetryMs);
+            this.session.requestWhereabouts();
+        });
+    }
+
     // ─── internals ───
 
     /**

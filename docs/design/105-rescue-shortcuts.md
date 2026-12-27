@@ -246,9 +246,13 @@ floor of a dungeon to the last, so a team that can walk on can also land.
 - **A party that used Save & leave:** whoever set out again is the one whose rank
   and story count. A member who comes back on a new page goes with them, as the
   same run. A member still on the page they left on is never pulled back into it
-  (`leftThisSession`) and has to resume from their own board. That is a run of
-  its own to the vote, so the question never reaches them: it runs out, and the
-  party takes the stairs together.
+  (`leftThisSession`) and has to resume from their own board. Their game then
+  asks the party first (`ParkedRunParty`): a teammate already in the run is
+  followed as after a reload, on the floor they are on by now, under the same
+  run id, jobs, rank and floor contents. Two who press Resume at the same moment
+  settle it by the lower run id. Every vote named by the run (a shortcut, a boss
+  scene's question) needs that one id. The stairs vote goes by the floor and a
+  player story's by the story, so those two never did.
 - **A run set out on alone that somebody joins:** the rank and the story are
   those of the player who set out, and the joiner is told them, the floors
   skipped and the run's open jobs.
@@ -352,7 +356,8 @@ On 2026-12-26, in Chromium, against the built game:
 
 - **Two players in one party** (`e2e/tests/rescue-shortcut-party.spec.ts`, kept): a
   no, no answer, a yes, a member who is down, a reload on the landing floor,
-  Save & leave and back, and the rescue turned in and paid. After each, both
+  Save & leave and back (each from their own board, and one on a new page), and
+  the rescue turned in and paid. After each, both
   stood on the same floor with the same map and the same floors skipped.
 - **Alone, at Diamond, to B30F** (a throwaway probe): all three answers, the same
   offer from the door and after a reload on its floor, the landing, Save & leave
@@ -441,6 +446,3 @@ Yes to every recommendation (2026-12-25).
 - #8016 done: `shortcut-words`, the results line, the rank-up lines, the wiki,
   Spanish and Japanese.
 - #8017 done: `shortcut-on`, the playtest (§10) and the switch.
-- none (a limit of every party vote, not only this one): two members who both
-  use Save & leave and both resume from their own boards, on the pages they left
-  on, are in one dungeon under two run ids, so no vote reaches the other (§7).

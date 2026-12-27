@@ -1,9 +1,8 @@
-import { PACKS_URL } from '../../../../shared/config/pack-assets';
-import { HOME_PLAN_START, homePart, makeRoom, type HomePlan, type HomeSide } from './home-plan';
+import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
-import type { RoomEffect } from './pack-set-effect';
 import type { SharedRoomStage } from './pack-room-together';
 import type { StageTime } from '../../../../shared/lib/three/stage-time';
+import type { CampMovable } from '../../lib/camp-spots';
 import type { YardPlot } from './pack-yard-plot';
 import type { SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import { SQUARE_ROOMS } from './pack-room-squares';
@@ -17,9 +16,6 @@ import { SQUARE_ROOMS } from './pack-room-squares';
  * no renderer (`pack-room-chunk.spec.ts`). The stage
  * (`pack-room-stage.ts`) is a dynamic import.
  */
-
-/** Where each `Room_<n>.glb` is. */
-export const PACK_ROOM_URL = `${PACKS_URL}rooms/`;
 
 /** Where the game opens without the browser asking about local network access. */
 export const PACK_ROOM_LOCAL_GAME = 'http://localhost:4201/?dev';
@@ -43,7 +39,7 @@ export interface PackRoomPart {
     readonly stock?: Readonly<Record<number, number>>;
     /** The pieces a home comes with, each where it stands. */
     readonly placed?: readonly DecorPiece[];
-    /** Whoever keeps the shop stands at a counter in this room, the file's own. */
+    /** Whoever keeps the shop stands at a counter in this room, the file's own; with whoever helps there. */
     readonly keeper?: { readonly room: number; readonly file: number; readonly register: string };
     /** The ground outside, in place of a file. */
     readonly yard?: YardPlot;
@@ -139,14 +135,11 @@ export const PACK_ROOM_SETS: readonly PackRoomSet[] = [
 ];
 
 /**
- * A player's own two rooms to try furniture out in (owner ask 2026-12-21):
- * one room each, of any size, seen by nobody else, with every piece there is
- * to use, whether it is owned or not.
+ * A player's template house (owner 2026-12-21, one house since 2026-12-24):
+ * a whole house to try things out in, seen by nobody else, with every piece
+ * there is to use, whether it is owned or not.
  */
-export const DESIGN_ROOMS: readonly PackRoomSet[] = [1, 2].map(number => ({
-    id: `design-${number}`, labelKey: `packRooms.design.${number}`,
-    parts: [homePart({ rooms: [makeRoom(1, 0, 0, 5, 5, number === 1 ? 'livingRoom' : 'bedroom', number === 1 ? 155 : 163)], ways: {} })],
-}));
+export const DESIGN_ROOMS: readonly PackRoomSet[] = [{ id: 'design-1', labelKey: 'packRooms.design.1', parts: [homePart(HOME_PLAN_START)] }];
 
 /** The home a player builds room by room (`home-plan.ts`). */
 export const BIG_HOME: PackRoomSet = { id: 'home-1', labelKey: 'packRooms.home.name', parts: [homePart(HOME_PLAN_START)] };
@@ -191,7 +184,8 @@ export const PACK_ROOM_SPECIES = ['Pikachu', 'Eevee', 'Charizard', 'Snorlax'] as
 export type PackRoomSpecies = (typeof PACK_ROOM_SPECIES)[number];
 
 export type PackRoomResult =
-    | { readonly kind: 'shown' }
+    /** `filled`: only the walls stand yet, and the furniture comes in after them until this answers. */
+    | { readonly kind: 'shown'; readonly filled?: Promise<void> }
     /** Nothing answered at the preview server's address, or the browser would not let the page ask. */
     | { readonly kind: 'unreachable' }
     /** The server answered without the file, or the file would not load. */
@@ -219,7 +213,10 @@ export type RoomSpot =
     /** `room` and `side` are the face that was met; `key` its stretch. */
     | { readonly kind: 'wall'; readonly key: string; readonly room: number; readonly side: HomeSide }
     | { readonly kind: 'floor'; readonly room: number }
-    | { readonly kind: 'keeper' };
+    | { readonly kind: 'keeper'; readonly who: Keeper };
+
+/** Who is of the shop: Sudowoodo at the counter, and Bonsly, who walks about it (owner 2026-12-26). */
+export type Keeper = 'keeper' | 'helper';
 
 /** A Pokémon as a room draws it. */
 export interface RoomBody {
@@ -235,6 +232,8 @@ export interface RoomStock {
     readonly files: readonly number[];
 }
 
+export type NudgeWay = 'left' | 'right' | 'up' | 'down';
+
 export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
@@ -243,10 +242,12 @@ export interface PackRoomStage extends SharedRoomStage {
     setBodies(leader: RoomBody, others: readonly RoomBody[]): void;
     /** What the player has to furnish with: `suggest` then uses nothing else. Null for everything there is. */
     setStock(stock: RoomStock | null): void;
-    /** What the finished sets do to the rooms of the home on show. */
-    setEffects(effects: readonly RoomEffect[]): void;
-    /** Keep the camera on the Pokémon, close, or on the whole room. */
-    setFollow(on: boolean): void;
+    /** Whether everyone who is here can be seen yet: their pictures come after the room. */
+    peopled(): boolean;
+    /** The rooms of the home on show whose finished set lets the team sleep there. */
+    setBedrooms(rooms: readonly number[]): void;
+    /** Keep the camera on the Pokémon, close, or on the whole room. `stay` leaves it as it is until somebody walks or moves it. */
+    setFollow(on: boolean, stay?: boolean): void;
     turn(direction: -1 | 1): void;
     /** Use what the Pokémon stands at, or get up. */
     use(): void;
@@ -255,9 +256,11 @@ export interface PackRoomStage extends SharedRoomStage {
     /** Move the furniture instead of using it. */
     setDecorating(on: boolean): void;
     decorate(act: PackRoomDecorAct): void;
-    /** Small steps for every nudge and turn. */
-    setFine(on: boolean): void;
-    /** Look at the furniture instead of using it: a press only chooses, nothing moves. */
+    /** Choose several pieces, one press after another, until this is put off again. */
+    setSeveral(on: boolean): void;
+    /** Put back what is in hand. */
+    putBack(): void;
+    /** Look at the furniture instead of using it: a press takes a copy of a piece up to be turned, and nothing in the room moves. */
     setBrowsing(on: boolean): void;
     /** Choose a piece of the room by its name in the pack, and bring the camera to it; false when it is not there. */
     showPiece(file: number, name: string): boolean;
@@ -267,8 +270,10 @@ export interface PackRoomStage extends SharedRoomStage {
     dropIdea(): void;
     /** Build the home again to another plan, its furniture put where `refit` says, or as `exactly` has it; false when it could not be. */
     reshape(set: PackRoomSet, refit: (pieces: readonly DecorPiece[]) => readonly DecorPiece[], exactly?: readonly DecorPiece[]): Promise<boolean>;
-    /** Say what each piece costs, on a tag over it, or take the tags off; `keeper` is the tag of who keeps the shop. */
-    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keeper?: string): void;
+    /** Say what each piece costs, on a tag over it, or take the tags off; `keepers` are the tags of who is of the shop. */
+    setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers?: Readonly<Partial<Record<Keeper, string>>>): void;
+    /** Bonsly stops and looks at the player while they talk, and walks on after. */
+    talkWith(on: boolean): void;
     /** What stands where, now. */
     pieces(): readonly DecorPiece[];
     /** The same with whatever is in hand where it is held: only a look, it puts nothing down. */
@@ -285,6 +290,20 @@ export interface PackRoomStage extends SharedRoomStage {
     usePiece(id: string): void;
     /** Bring in a piece of the pack; false when its file would not load, and `indoors` for one that needs a wall or a ceiling where there is none. */
     addPiece(file: number, name: string): Promise<boolean | 'indoors'>;
+    /** Fetch a piece without bringing it in, answered as `addPiece` is: `carry` then has it at once. */
+    loadPiece(file: number, name: string): Promise<boolean | 'indoors'>;
+    /** Hold a fetched piece at a spot of the page, as one dragged in from the list; null takes it out again. */
+    carry(piece: { readonly file: number; readonly name: string } | null, clientX?: number, clientY?: number): void;
+    /** Let go of what is carried: it stays where it fits, and is out again where it does not (false). */
+    land(clientX: number, clientY: number): boolean;
+    /** Take the house or the shop of the yard up to be moved, or put it back where it was. */
+    takeUp(which: CampMovable | null): void;
+    /** Move it one cell, the way it is on the screen. */
+    nudge(way: NudgeWay): void;
+    /** Hold it where the camp itself puts it. */
+    sendHome(): void;
+    /** Set it down for good; false where it may not stand. */
+    setDown(): boolean;
     /** Device px, and the ratio they were measured at. */
     resize(width: number, height: number, dpr: number): void;
     dispose(): void;
@@ -308,6 +327,13 @@ export interface FloorPoint {
     readonly z: number;
 }
 
+/** How far a body keeps off furniture. Its picture sorts almost this much nearer the lens, so a chair's arm beside it never cuts it. */
+export const BODY = 0.35;
+/** Furniture between these heights is in a body's way. */
+export const IN_THE_WAY = { from: 0.12, to: 1.4 } as const;
+/** Smaller than this, a thing on the floor is stepped over. */
+export const STEPPED_OVER = 0.25;
+
 /** Fewer cells than this is not a part of the floor worth standing on. */
 const POCKET = 30;
 
@@ -324,7 +350,11 @@ export class PackRoomFloor {
     /** Per cell: 0 blocked, else its part, 1 the largest. */
     private readonly parts: Uint16Array;
 
-    /** `blocked` says whether furniture stands over a point; `radius` is the walker's own. */
+    /**
+     * `blocked` says whether furniture stands over a point; `radius` is the
+     * walker's own. `whole`: only the largest part is floor at all, so nobody
+     * is ever put behind a counter that no key gets them out from.
+     */
     constructor(
         private readonly minX: number,
         private readonly minZ: number,
@@ -332,6 +362,7 @@ export class PackRoomFloor {
         depth: number,
         blocked: (x: number, z: number) => boolean,
         radius = 0.3,
+        whole = false,
     ) {
         const { CELL } = PackRoomFloor;
         this.cols = Math.max(1, Math.round(width / CELL));
@@ -355,12 +386,21 @@ export class PackRoomFloor {
             }
             clear[i] = free ? 1 : 0;
         }
-        this.parts = this.split(clear);
+        this.parts = this.split(clear, whole);
     }
 
     isOpen(x: number, z: number): boolean {
         const i = this.index(x, z);
         return i >= 0 && this.parts[i] > 0;
+    }
+
+    /** How much floor can be walked to from a point, square meters; 0 where nobody can stand. */
+    space(x: number, z: number): number {
+        const i = this.index(x, z);
+        const part = i < 0 ? 0 : this.parts[i];
+        let cells = 0;
+        if (part) for (const each of this.parts) if (each === part) cells++;
+        return cells * PackRoomFloor.CELL ** 2;
     }
 
     /** The open point nearest to one, on `part` if given, that keeps `clear` off each of `others`; or null on a floor with none. */
@@ -446,7 +486,7 @@ export class PackRoomFloor {
     }
 
     /** Number the connected parts, the largest first; a pocket too small to turn round in stays blocked. */
-    private split(open: Uint8Array): Uint16Array {
+    private split(open: Uint8Array, whole: boolean): Uint16Array {
         const seen = new Uint8Array(open.length);
         const found: number[][] = [];
         for (let i = 0; i < open.length; i++) {
@@ -465,7 +505,7 @@ export class PackRoomFloor {
         found.sort((a, b) => b.length - a.length);
         const out = new Uint16Array(open.length);
         found.forEach((part, n) => {
-            if (n === 0 || part.length >= POCKET) for (const i of part) out[i] = n + 1;
+            if (n === 0 || (!whole && part.length >= POCKET)) for (const i of part) out[i] = n + 1;
         });
         return out;
     }

@@ -28,12 +28,13 @@ const homeOf = (...pieces: DecorPiece[]): PackHome => ({ ...emptyPackHome(), roo
 function setup() {
     const stage = signal<object | null>(null);
     const visiting = signal(false);
+    const theirs = signal<{ yard?: object } | null>(null);
     const home = signal(emptyPackHome());
     const load = vi.fn(async () => home());
     TestBed.configureTestingModule({ providers: [
         { provide: CAMP_YARD_LOADER, useValue: async () => ({ CampYard: FakeYard }) },
         { provide: Camp3dWalkService, useValue: { stage } },
-        { provide: HomeVisitStore, useValue: { readOnly: visiting } },
+        { provide: HomeVisitStore, useValue: { readOnly: visiting, snapshot: theirs } },
         { provide: PackHomeService, useValue: { home, load } },
         { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
     ] });
@@ -42,7 +43,7 @@ function setup() {
         TestBed.tick();
         await new Promise(resolve => setTimeout(resolve, 0));
     };
-    return { service, stage, visiting, home, load, settle };
+    return { service, stage, visiting, theirs, home, load, settle };
 }
 
 describe('YardPiecesService', () => {
@@ -81,6 +82,24 @@ describe('YardPiecesService', () => {
         stage.set(null);
         await settle();
         expect(yards[0].dispose).toHaveBeenCalledOnce();
+    });
+
+    it('shows a visitor what the host sent of theirs, again when it changes, and none of the visitor’s own', async () => {
+        const { stage, visiting, theirs, home, settle } = setup();
+        visiting.set(true);
+        home.set(homeOf(piece('mine')));
+        stage.set({});
+        theirs.set({ yard: { pieces: [{ f: 9999, n: 'BirchTree_1', x: 1, z: 2 }] } });
+        await settle();
+        const last = () => yards[0].show.mock.lastCall![0].map(({ id, file, x, z }) => ({ id, file, x, z }));
+        expect(last()).toEqual([{ id: 'BirchTree_1', file: 9999, x: 1, z: 2 }]);
+        // The whole home comes again for any change to it: the same yard builds nothing.
+        theirs.set({ yard: { pieces: [{ f: 9999, n: 'BirchTree_1', x: 1, z: 2 }] } });
+        await settle();
+        expect(yards[0].show).toHaveBeenCalledOnce();
+        theirs.set({});
+        await settle();
+        expect(last()).toEqual([]);
     });
 
     it('leaves the player’s own at home in someone else’s camp', async () => {

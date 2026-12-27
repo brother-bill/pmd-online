@@ -21,6 +21,8 @@
  *     vaultEligible = !megaStone && !evolutionItem && id !== POKE_MONEY_ITEM_ID
  *                     && sellPrice > 0   (unsellable one-time buys, 2026-09-15)
  *                     && !retired        (sold and found nowhere, 2026-12-12)
+ *                     && !replaced       (old furniture, converted in the save it
+ *                                         is in: it never changes hands)
  *                     && !lookalike      (doc 06 §3.12: the lookalikes and the
  *                                         Plain Seed, #6643)
  *                     && !treasure box   (doc 88 §9 Q5: it holds nothing but
@@ -47,7 +49,7 @@
  *     wardrobe   `waresAccessories()` minus `isCraftGated('accessory', id)`
  *                id = wardrobeWareId(def.id), shelf 'wardrobe', slot = def.slot,
  *                buyPrice = wardrobePrice(def), sellPrice 0, shopWeight 1
- *     scroll     CRAFT_RECIPES with learn 'scroll'
+ *     scroll     CRAFT_RECIPES and PACK_PIECE_RECIPES with learn 'scroll'
  *                id = scrollWareId(recipe.id), shelf 'workshop',
  *                buyPrice = BALANCE.crafting.scrollPrice, sellPrice 0,
  *                shopWeight 1
@@ -79,7 +81,8 @@ import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts'
 import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
 import { waresAccessories } from '../src/app/shared/config/accessories.config.ts';
 import { BALANCE } from '../src/app/shared/config/balance.config.ts';
-import { CRAFT_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
+import { CRAFT_RECIPES, PACK_PIECE_RECIPES } from '../src/app/shared/config/craft-recipes.config.ts';
+import { isReplacedFurniture } from '../src/app/shared/config/furniture-old.config.ts';
 import {
     isCraftGated,
     isWaresRollCandidate,
@@ -117,6 +120,9 @@ const isVaultEligible = (item: ItemDef): boolean =>
     // nowhere, so the server must not mint one as a Vault or board reward.
     // Its row stays, so a copy a player already holds keeps its prices.
     item.retired !== true &&
+    // Old furniture the art packs' replaced: every copy is converted once, in
+    // the save that holds it, so none may pass from one save to another.
+    item.replaced !== true &&
     // A lookalike, or the Plain Seed only a Reviser Seed leaves behind
     // (doc 06 §3.12, #6643): never minted, never a board reward.
     !isLookalikeFamily(item) &&
@@ -222,7 +228,7 @@ const SET_MEMBER_IDS: ReadonlySet<string> = new Set(FURNITURE_SETS.flatMap(set =
  */
 const MIN_WARES_FURNITURE_ROWS = 140;
 const MIN_WARES_WARDROBE_ROWS = 30;
-const MIN_WARES_SCROLL_ROWS = 150;
+const MIN_WARES_SCROLL_ROWS = 60;
 
 const waresFurniture: WaresRow[] = Object.values(ITEM_REGISTRY)
     .filter(item => isWaresRollCandidate(item.id))
@@ -256,7 +262,8 @@ const waresWardrobe: WaresRow[] = waresAccessories()
         sellPrice: 0,
         shopWeight: 1,
     }));
-const waresScrolls: WaresRow[] = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(recipe => ({
+// None for furniture the art packs' took the place of: its recipe is made nowhere any more.
+const waresScrolls: WaresRow[] = [...CRAFT_RECIPES, ...PACK_PIECE_RECIPES].filter(recipe => recipe.learn === 'scroll' && !(recipe.output.kind === 'furniture' && isReplacedFurniture(recipe.output.id))).map(recipe => ({
     id: scrollWareId(recipe.id),
     kind: 'scroll',
     shelf: 'workshop',
@@ -332,7 +339,7 @@ const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 // The derivation rule, stated once so a reader can check the output:
 //   refBuy        = ItemDef.buyPrice
 //   refSell       = ItemDef.sellPrice
-//   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money' && refSell > 0 && !retired
+//   vaultEligible = !megaStone && !evolutionItem && id !== 'poke_money' && refSell > 0 && !retired && !replaced
 //   band          = refBuy < 100 ? common : < 500 ? uncommon : < 2000 ? rare : unique
 //
 // Crafting materials, tools and crafted-only furniture have no row at all
@@ -400,7 +407,7 @@ export function isVaultEligible(itemId: string): boolean {
 //              id = 'wardrobe:' + accessory id, shelf 'wardrobe',
 //              slot = the accessory's slot, buyPrice = its tier's
 //              BALANCE.wardrobePrice, sellPrice 0, shopWeight 1.
-//   scroll     CRAFT_RECIPES with learn 'scroll'. id = 'scroll:' + recipe id,
+//   scroll     CRAFT_RECIPES and PACK_PIECE_RECIPES with learn 'scroll'. id = 'scroll:' + recipe id,
 //              shelf 'workshop', buyPrice = BALANCE.crafting.scrollPrice,
 //              sellPrice 0, shopWeight 1.
 //

@@ -486,6 +486,14 @@ export const UI_PHONE_STORY_BOX_FRACTION = 0.35;
 export const UI_TOUCH_TARGET_PX = 44;
 
 /**
+ * The smallest any target may be, in real CSS px (WCAG 2.2 SC 2.5.8):
+ * `--ui-target-min` outside a pane. The dungeon bar's floor on every screen,
+ * a phone's included (owner 2026-12-26): L, R and START open the same with
+ * a finger's target.
+ */
+export const UI_TARGET_MIN_PX = 24;
+
+/**
  * The smallest text a dialog pane draws on a phone-sized screen
  * (`UI_PHONE_LAYOUT_QUERY`), in real CSS px: `--ui-text-floor` in
  * styles.scss, which every small font size in a pane's stylesheets floors

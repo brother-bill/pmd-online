@@ -143,7 +143,9 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // is the assertion that would fail if either stall were ever
         // re-painted as open ground. `swap`, the tutor stall's twin 112px
         // east, is the third: Smeargle's Look Studio since 2026-11-22.
-        const acrossACounter = new Set(['megashop', 'relearner', 'studio']);
+        // `music`, the same counter on the north road, is the fourth:
+        // Croagunk's Swap Shop since 2026-12-21.
+        const acrossACounter = new Set(['megashop', 'relearner', 'studio', 'swapshop']);
         for (const station of NORTH_STATIONS) {
             const point = marker(station.anchor);
             const { octants } = SOUTH_REACH.approach(point);

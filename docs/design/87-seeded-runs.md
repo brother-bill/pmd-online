@@ -297,6 +297,10 @@ filed (§10.9).
   day after the owner's deploy on 2026-12-26. A released day is
   never re-pinned. A tab still on 20 keeps its layout seeds through 21's
   first day, since the oldest live version is the day before's pin (§9.2.2).
+- **A rule that moves no floor can wait for a generator too.** Partners
+  picking up floor items (doc 06 §3.13.1) would give the later attempts of a
+  week more items than the earlier ones had, so seeded runs have it from
+  generator 23 (`ALLY_PICKUP_GENERATOR`), as they had sleepers from 22.
 - **The build holds the deploy rule** (#7345). `pnpm run build`, the
   production build the deploy publishes, runs `scripts/check-seeded-pin.ts`
   after `ng build`. It takes the game day by pmd-contracts' 02:00 New York

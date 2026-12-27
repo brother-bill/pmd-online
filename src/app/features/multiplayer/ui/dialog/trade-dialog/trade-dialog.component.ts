@@ -16,7 +16,7 @@ import type { Signal } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
-import { LibGameButtonDirective, LibGameStepperComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameSearchComponent, LibGameStepperComponent } from '@singularity/ngx-ui';
 import type { LibGameStepperValueText } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -43,9 +43,10 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isTradeable } from '../../../../../shared/lib/items/item-trade';
-import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
+import { tradeRowMost, wareOfRow, wareRow } from '../../../../../shared/lib/items/ware-trade';
 import { clampQty, pickerMax, stepQty } from '../../../../../shared/lib/items/storage-quantity';
 import { mintId } from '../../../../../shared/lib/util/mint-id';
+import { TRADE_FURNITURE } from '../../../services/trade-furniture';
 import type { TradeRow } from '../../../lib/trade-protocol';
 import type { TradeChange, TradePhase, TradeView } from '../../../lib/trade/trade-machine';
 
@@ -88,6 +89,8 @@ interface TradeCell {
     readonly offered: number;
     /** Why this stack cannot be offered, or null. */
     readonly blocked: 'untradeable' | 'sticky' | null;
+    /** The picture of a piece of the home's furniture; null for an item, whose icon shows it. */
+    readonly picture: string | null;
 }
 
 /** One row of the partner's side, resolved for display. */
@@ -95,14 +98,14 @@ interface TradeLine {
     readonly itemId: string;
     readonly name: string;
     readonly qty: number;
+    readonly picture: string | null;
 }
+
+/** So many pieces of the home get a search over them. */
+const SEARCHED_FROM = 12;
 
 /** The phases before anything moves (the machine's `NEGOTIATING`). */
 const NEGOTIATING: readonly TradePhase[] = ['asking', 'asked', 'open'];
-
-function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
-    return rows.map(([itemId, qty]) => ({ kind: 'item', itemId, qty }));
-}
 
 /**
  * The trade table (doc 54 §6.3, TR-3). Presentational: it renders a
@@ -122,6 +125,9 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
  *   `storage-quantity.ts`'s `pickerMax`, and Put on the table (Change the
  *   amount once it is there) and Remove. Pressing a tile moves focus into
  *   the pane; Escape or B comes back to the tile.
+ * - **The home's furniture** (doc 54 §12) is the other shelf of my side: two
+ *   toggles choose between them, and a search finds a piece by its name. Only
+ *   what is free to give is on it, with the packs' own pictures.
  * - **Their side** is a read-only cursor list of the same tiles.
  * - **Footer:** Ready (a toggle, `aria-pressed`, its name never changes,
  *   its description the whole trade in one sentence), Cancel while nothing
@@ -135,6 +141,7 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective,
+        LibGameSearchComponent,
         LibGameStepperComponent,
         PmdDialogFrameComponent,
         Grid,
@@ -170,10 +177,35 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
 
             <div class="sides">
                 <section class="side mine" [attr.aria-labelledby]="'trade-mine-' + view().id">
+                    <div class="mine-head">
                     <h3 class="side-head" [id]="'trade-mine-' + view().id">
                         {{ t('story.trade.mine.heading') }}
                         <span class="badge" [class.on]="view().myReady">{{ readyBadge(view().myReady) }}</span>
                     </h3>
+
+                    @if (view().furniture !== 'mine') {
+                    <div class="shelves">
+                        <div class="pair" role="group" [attr.aria-label]="t('story.trade.shelf.label')">
+                            <button type="button" libGameBtn variant="secondary" class="action" data-shelf="bag" [attr.aria-pressed]="shelf() === 'bag'" (click)="open('bag')">
+                                {{ t('story.trade.shelf.bag') }}
+                            </button>
+                            <button type="button" libGameBtn variant="secondary" class="action" data-shelf="home" [attr.aria-pressed]="shelf() === 'home'" (click)="open('home')">
+                                {{ t('story.trade.shelf.home') }}
+                            </button>
+                        </div>
+                        @if (shelf() === 'home' && searchable()) {
+                        <lib-game-search
+                            class="search"
+                            labelHidden
+                            [label]="t('packRooms.decor.search')"
+                            [placeholder]="t('packRooms.decor.search')"
+                            [clearLabel]="t('packRooms.clearSearch')"
+                            [value]="query()"
+                            (valueChange)="search($event)" />
+                        }
+                    </div>
+                    }
+                    </div>
 
                     <app-pmd-item-shelf [detail]="panelDetail()" (back)="returnToShelf()">
                         <ul
@@ -185,7 +217,7 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                             #grid="appPmdIconGrid"
                             [appPmdIconGrid]="cells()"
                             [appPmdItemTileFit]="cells().length"
-                            [ariaLabel]="t('story.trade.mine.bag')">
+                            [ariaLabel]="shelf() === 'bag' ? t('story.trade.mine.bag') : t('story.trade.shelf.home')">
                             @for (row of grid.rows(); track row.index) {
                             <li class="grid-row" ngGridRow [rowIndex]="row.index">
                                 @for (slot of row.cells; track slot.item.itemId) {
@@ -205,7 +237,7 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                                         appPmdItemTile
                                         [name]="cell.name"
                                         [iconId]="hasIcon(cell.itemId) ? cell.itemId : null"
-                                        [glyph]="hasIcon(cell.itemId) ? null : itemGlyph"
+                                        [glyph]="hasIcon(cell.itemId) || shown(cell) ? null : itemGlyph"
                                         [qty]="cell.qty"
                                         [detail]="tileNote(cell)"
                                         [mark]="cell.blocked !== null ? '🔒' : ''"
@@ -217,13 +249,17 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                                         [attr.aria-label]="cellLabel(cell)"
                                         (iconFailed)="iconFailed($event)"
                                         (focus)="point(slot.index)"
-                                        (click)="openPanel(slot.index)"></button>
+                                        (click)="openPanel(slot.index)">
+                                        @if (shown(cell); as url) {
+                                        <img class="picture" alt="" loading="lazy" [src]="url" (error)="iconFailed(cell.itemId)" />
+                                        }
+                                    </button>
                                 </span>
                                 }
                             </li>
                             } @empty {
                             <li class="grid-row" ngGridRow>
-                                <span class="cell empty" ngGridCell>{{ t('story.trade.mine.bagEmpty') }}</span>
+                                <span class="cell empty" ngGridCell>{{ emptyText() }}</span>
                             </li>
                             }
                         </ul>
@@ -235,6 +271,8 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                             @if (selected(); as cell) {
                             @if (hasIcon(cell.itemId)) {
                             <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
+                            } @else if (shown(cell); as url) {
+                            <img class="art picture" alt="" [src]="url" (error)="iconFailed(cell.itemId)" />
                             } @else {
                             <span class="art glyph">{{ itemGlyph }}</span>
                             }
@@ -314,12 +352,16 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                                 [appPmdCursorRow]="slot"
                                 [name]="line.name"
                                 [iconId]="hasIcon(line.itemId) ? line.itemId : null"
-                                [glyph]="hasIcon(line.itemId) ? null : itemGlyph"
+                                [glyph]="hasIcon(line.itemId) || shown(line) ? null : itemGlyph"
                                 [qty]="line.qty"
                                 [attr.aria-label]="t('story.tradeSummary.line.item', { name: line.name, qty: line.qty })"
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (iconFailed)="iconFailed($event)"
-                                (focus)="theirList.pointTo(slot.index)"></li>
+                                (focus)="theirList.pointTo(slot.index)">
+                                @if (shown(line); as url) {
+                                <img class="picture" alt="" [src]="url" (error)="iconFailed(line.itemId)" />
+                                }
+                            </li>
                             } @empty {
                             <li class="row empty">{{ t('story.trade.theirs.empty', { name: view().peer.name }) }}</li>
                             }
@@ -493,6 +535,47 @@ function summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
                 border-color: var(--pmd-gold);
             }
 
+            /* The heading, which of the two my side shows, and the search over
+               the home's: one line where there is room, so the list keeps its
+               height on a short window. */
+            .mine-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                column-gap: var(--ui-space-4);
+                margin-bottom: var(--ui-space-2);
+            }
+
+            .mine-head .side-head {
+                margin-bottom: 0;
+            }
+
+            .shelves {
+                display: flex;
+                flex: 1 1 auto;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-2) var(--ui-space-3);
+            }
+
+            .pair {
+                display: flex;
+                gap: var(--ui-space-2);
+            }
+
+            .search {
+                flex: 1 1 calc(120px * var(--ui-font-scale, 1));
+                min-width: 0;
+            }
+
+            /* The packs' pictures are photographs of a model, not pixel art. */
+            .picture {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                image-rendering: auto;
+            }
+
             /* The pane's large icon, projected into the shelf's thumbnail. */
             .art {
                 width: 100%;
@@ -623,6 +706,12 @@ export class TradeDialogComponent {
         this.t('story.trade.qty.valuetext', { count, max: max ?? count });
 
     protected readonly view = this.data.view;
+    private readonly furniture = inject(TRADE_FURNITURE);
+    /** Which of my things the shelf shows. */
+    protected readonly shelf = signal<'bag' | 'home'>('bag');
+    protected readonly query = signal('');
+    /** The home has more to give than one look finds. */
+    protected readonly searchable = computed(() => (this.furniture.pieces()?.length ?? 0) > SEARCHED_FROM);
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
@@ -630,6 +719,8 @@ export class TradeDialogComponent {
 
     /** In the player's language; the offer on the wire is ids. */
     private itemName(itemId: string): string {
+        const ware = wareOfRow(itemId);
+        if (ware !== null) return this.furniture.name(ware);
         return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
@@ -641,10 +732,12 @@ export class TradeDialogComponent {
     private readonly offeredQty = computed(() => new Map(this.view().mine));
 
     protected readonly theirs = computed<TradeLine[]>(() =>
-        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: this.itemName(itemId), qty })),
+        this.view().theirs.map(([itemId, qty]) => ({ itemId, name: this.itemName(itemId), qty, picture: this.pictureOf(itemId) })),
     );
 
-    protected readonly cells = computed<TradeCell[]>(() => {
+    protected readonly cells = computed<TradeCell[]>(() => (this.shelf() === 'home' && this.view().furniture !== 'mine' ? this.homeCells() : this.bagCells()));
+
+    private readonly bagCells = computed<TradeCell[]>(() => {
         const offered = this.offeredQty();
         const cells: TradeCell[] = this.data.bag().map(stack => {
             const loose = Math.max(0, stack.qty - stack.stickyQty);
@@ -657,6 +750,7 @@ export class TradeDialogComponent {
                 offerable: blocked === null ? loose : 0,
                 offered: offered.get(stack.itemId) ?? 0,
                 blocked,
+                picture: null,
             };
         });
         // A row on the table whose stack is no longer in the bag (the bag
@@ -664,16 +758,66 @@ export class TradeDialogComponent {
         // could take it off again.
         const inBag = new Set(cells.map(cell => cell.itemId));
         for (const [itemId, qty] of this.view().mine) {
-            if (inBag.has(itemId)) continue;
-            cells.push({ itemId, name: this.itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null });
+            if (inBag.has(itemId) || wareOfRow(itemId) !== null) continue;
+            cells.push({ itemId, name: this.itemName(itemId), qty: 0, stickyQty: 0, offerable: 0, offered: qty, blocked: null, picture: null });
         }
         return cells;
     });
 
+    /** What the home has to give, and what of it is on the table, whether or not it still has it. */
+    private readonly homeCells = computed<TradeCell[]>(() => {
+        const offered = this.offeredQty();
+        const cell = (itemId: string, name: string, free: number): TradeCell => ({
+            itemId, name, qty: free, stickyQty: 0, offerable: free, offered: offered.get(itemId) ?? 0, blocked: null, picture: this.pictureOf(itemId),
+        });
+        const free = this.view().furniture === 'yes' ? this.furniture.pieces() ?? [] : [];
+        const cells = free.map(({ ware, name, free: count }) => cell(wareRow(ware), name, count));
+        const listed = new Set(cells.map(({ itemId }) => itemId));
+        for (const [itemId] of this.view().mine) if (wareOfRow(itemId) !== null && !listed.has(itemId)) cells.push(cell(itemId, this.itemName(itemId), 0));
+        const wanted = this.query().trim().toLowerCase();
+        return wanted ? cells.filter(({ name }) => name.toLowerCase().includes(wanted)) : cells;
+    });
+
+    /** Why the shelf is bare. */
+    protected readonly emptyText = computed(() => {
+        if (this.shelf() === 'bag') return this.t('story.trade.mine.bagEmpty');
+        if (this.view().furniture === 'theirs') return this.t('story.trade.furniture.theirGame', { name: this.view().peer.name });
+        if (this.furniture.pieces() === null) return this.t('story.trade.furniture.unreachable');
+        if (this.furniture.decorating()) return this.t('story.trade.furniture.decorating');
+        return this.t(this.query().trim() ? 'story.trade.furniture.noMatch' : 'story.trade.furniture.none');
+    });
+
+    protected open(shelf: 'bag' | 'home'): void {
+        this.shelf.set(shelf);
+        this.point(0);
+    }
+
+    protected search(query: string): void {
+        this.query.set(query);
+        this.point(0);
+    }
+
+    private pictureOf(itemId: string): string | null {
+        const ware = wareOfRow(itemId);
+        return ware === null ? null : this.furniture.picture(ware);
+    }
+
+    /** Its picture, unless that would not load. */
+    protected shown({ itemId, picture }: Pick<TradeCell, 'itemId' | 'picture'>): string | null {
+        return this.brokenIcons().has(itemId) ? null : picture;
+    }
+
+    private summaryLines(rows: readonly TradeRow[]): TradeSummaryLine[] {
+        return rows.map(([itemId, qty]) => {
+            const ware = wareOfRow(itemId);
+            return ware === null ? { kind: 'item', itemId, qty } : { kind: 'piece', name: this.itemName(itemId), picture: this.furniture.picture(ware), qty };
+        });
+    }
+
     // ─── the summary and the Ready sentence ───
 
-    protected readonly giveLines = computed(() => summaryLines(this.view().mine));
-    protected readonly getLines = computed(() => summaryLines(this.view().theirs));
+    protected readonly giveLines = computed(() => this.summaryLines(this.view().mine));
+    protected readonly getLines = computed(() => this.summaryLines(this.view().theirs));
 
     /**
      * Where the trade stands, for the summary's status cell: not ready, ready
@@ -739,12 +883,13 @@ export class TradeDialogComponent {
     /** Ready says no while nothing can be edited, the table is bare, or a side would take in too much today. */
     protected readonly readyBlocked = computed(() => {
         const view = this.view();
-        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0) || view.overLimit !== null;
+        return !view.canEdit || (view.mine.length === 0 && view.theirs.length === 0) || view.overLimit !== null || view.stop !== null;
     });
 
-    /** Why the day's limit on goods from other players holds Ready back (doc 100 §4.8), or ''. */
+    /** Why the day's limit on goods from other players (doc 100 §4.8) or my home holds Ready back, or ''. */
     protected readonly limitText = computed(() => {
-        const over = this.view().overLimit;
+        const { overLimit: over, stop } = this.view();
+        if (over === null && stop !== null) return this.t(`story.trade.furniture.stop.${stop}`);
         if (over === null) return '';
         const params = {
             name: this.view().peer.name,
@@ -780,7 +925,7 @@ export class TradeDialogComponent {
     protected readonly pickMax = computed(() => {
         const cell = this.selected();
         if (!cell) return 0;
-        return pickerMax(cell.offerable, stackCapFor(cell.itemId) * BALANCE.trade.maxRows);
+        return pickerMax(cell.offerable, tradeRowMost(cell.itemId, BALANCE.trade.maxRows));
     });
 
     /**
@@ -818,7 +963,7 @@ export class TradeDialogComponent {
             label: this.t('story.trade.pane.label', { item: cell.name }),
             title: cell.name,
             sub: this.paneFacts(cell),
-            description: describeItem(cell.itemId),
+            description: wareOfRow(cell.itemId) === null ? describeItem(cell.itemId) : '',
             itemId: cell.itemId,
         };
     });
@@ -886,7 +1031,7 @@ export class TradeDialogComponent {
 
     /** The pane's facts under the name: the count, the table, and any reason. */
     private paneFacts(cell: TradeCell): string {
-        const parts = [this.t('story.trade.pane.inBag', { count: cell.qty })];
+        const parts = [this.t(wareOfRow(cell.itemId) === null ? 'story.trade.pane.inBag' : 'story.trade.furniture.free', { count: cell.qty })];
         if (cell.offered > 0) parts.push(this.t('story.trade.mine.onTable', { count: cell.offered }));
         if (cell.blocked !== null) {
             parts.push(this.reasonText(cell));
@@ -927,7 +1072,7 @@ export class TradeDialogComponent {
                     ? this.t('story.trade.result.done')
                     : null;
             case 'refunded':
-                return this.t('story.trade.result.refunded');
+                return this.t(this.view().mine.some(([row]) => wareOfRow(row) !== null) ? 'story.trade.furniture.refunded' : 'story.trade.result.refunded');
             case 'reclaimed':
                 return this.t('story.trade.result.reclaimed');
             case 'void':

@@ -55,11 +55,11 @@ import { CAMP_3D } from '../../config/camp-3d.config';
  *    (`camp-3d-exit-hit.ts`) and the pointing hand (`camp-3d-walk-hover.ts`),
  *    2026-12-06; the chunk is asked for on the first drawn frame, while
  *    the camp's curtain is still down.
- *    So is the cover's clump layout and the Garden's hedges
- *    (`camp-3d-clumps.ts`, `camp-3d-hedge.ts`, #4818): they ride the
+ *    So is the cover's clump layout
+ *    (`camp-3d-clumps.ts`, #4818): they ride the
  *    bushes' and shrubs' builds' chunk (`camp-3d-crowns.ts`, loaded beside
  *    the heightmap and handed to `CampFoliage` as `crowns`), and the wild
- *    flowers' keep-out (`campFlowerKeepOut`, round the hedges' whole depth)
+ *    flowers' keep-out (`campFlowerKeepOut`)
  *    lives in the flowers' own chunk; the camp chunk carries neither.
  *    Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up to the next 5 KB (held both ways, so it stays a measure), never above
  *    175 KB.
@@ -108,6 +108,8 @@ const LAKE_GRASS = join('src', 'app', 'features', 'fishing', 'view-3d', 'lakesid
 
 /** The camp's season (`camp-3d-season.ts`), a chunk of its own: its loader is a dynamic import and a type. */
 const SEASON_LOADER = join('src', 'app', 'features', 'home', 'lib', 'camp-season-load.ts');
+/** A camp's layout reads its noise function alone: plain numbers, no three.js. */
+const LAYOUT = 'src/app/features/home/config/camp-layout.ts';
 const YARD_PIECES = 'src/app/features/home/services/yard-pieces.service.ts';
 
 const BUNDLE_SCRIPT = String.raw`
@@ -220,9 +222,9 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         const rings = readFileSync(join(THREE_LIB_DIR, 'object-outline-rings.ts'), 'utf-8');
         for (const word of ['uAxisU', 'alphaAt']) expect(rings, word).toContain(word);
         expect(readFileSync(join(THREE_LIB_DIR, 'object-outline.ts'), 'utf-8')).not.toMatch(/ShaderMaterial|glsl/);
-        // And the cover's clumps and the Garden's hedges (`CampCrowns.clumps` and `.hedges`, #4818), in the crowns' chunk,
+        // And the cover's clumps (`CampCrowns.clumps`, #4818), in the crowns' chunk,
         // with the flowers' keep-out round them in the flowers' chunk (`campFlowerKeepOut`, `camp-3d-wild-flowers.ts`).
-        expect(inputs.filter(input => /camp-3d-clumps\.ts|camp-3d-hedge\.ts|camp-3d-crowns\.ts/.test(input))).toEqual([]);
+        expect(inputs.filter(input => /camp-3d-clumps\.ts|camp-3d-crowns\.ts/.test(input))).toEqual([]);
         // The probe's own half (`camp-3d-probe.ts`: doc 79's look switches, the walker clearance) is its dynamic import, a chunk no player fetches.
         expect(inputs.filter(input => /look-switches\.ts|camp-3d-probe\.ts/.test(input))).toEqual([]);
     }, 60_000);
@@ -235,7 +237,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
             .filter(path => !path.startsWith(FEATURE_DIR + sep))
             .filter(path => imports.test(appSourceText(path)))
             .map(path => relative(APP_ROOT, path));
-        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER, YARD_PIECES].sort());
+        expect(importers.sort()).toEqual([HOST, OVERLAY, MODEL_VIEWER_STAGE, LAKE_VIEW, LAKE_GRASS, SEASON_LOADER, LAYOUT, YARD_PIECES].sort());
+        expect(readFileSync(join(APP_ROOT, LAYOUT), 'utf-8').match(/view-3d\/camp\/[\w-]+/g)).toEqual(['view-3d/camp/camp-noise']);
         // The yard of the packs' pieces: its own chunk (`camp-yard.ts`), asked for when something stands there.
         const yard = readFileSync(join(APP_ROOT, YARD_PIECES), 'utf-8');
         expect(yard.match(/^.*view-3d\/camp\/.*$/gm)).toEqual(["import type * as YardDrawing from '../view-3d/camp/camp-yard';", "    factory: () => () => import('../view-3d/camp/camp-yard'),"]);

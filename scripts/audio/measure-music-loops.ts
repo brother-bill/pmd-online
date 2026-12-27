@@ -83,6 +83,7 @@ const REVIEWED: Readonly<Record<string, number>> = {
  * length (`TITLE_SCREEN_LOOP_FRAMES`).
  */
 const LEFT_ALONE: Readonly<Record<string, string>> = {
+    'custom/wayfarers-rest': 'starts over under its own fade (`BALANCE.musicLoop.wayfarersRest`)',
     'custom/realm-of-sovereign-grimoire': 'cut to loop, at its own points (`BALANCE.musicLoop.sovereignGrimoire`)',
     'original/night-town': 'its own seam already (`BALANCE.musicLoop.nightTown`)',
     'original/sacred-shrine': 'its own seam already (`BALANCE.musicLoop.sacredShrine`)',
@@ -255,7 +256,7 @@ async function onWorkers<T>(jobs: readonly Job[]): Promise<T[]> {
 async function library(base: string): Promise<string[]> {
     const manifest = (await (await fetch(`${base}/sound/manifest.json`)).json()) as Record<string, { music?: { file: string }[] }>;
     const ids = Object.entries(manifest).flatMap(([game, { music }]) => (music ?? []).map(({ file }) => `${game}/${file.replace(/\.mp3$/, '')}`));
-    ids.push('custom/realm-of-sovereign-grimoire', 'original/night-town', 'original/sacred-shrine', 'feature/personality-quiz/quiz-music.mp3');
+    ids.push('custom/realm-of-sovereign-grimoire', 'custom/wayfarers-rest', 'original/night-town', 'original/sacred-shrine', 'feature/personality-quiz/quiz-music.mp3');
     return ids;
 }
 

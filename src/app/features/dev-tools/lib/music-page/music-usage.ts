@@ -207,7 +207,7 @@ function buildIndex(): UsageIndex {
     }
     for (const [track, ids] of campNights) {
         const grounds = ids.length === CAMPS.length ? 'every ground' : ids.join(', ');
-        index.add(track, { kind: 'place', where: 'Base camp at night', detail: `${grounds}, in place of the ground's own track` });
+        index.add(track, { kind: 'place', where: 'Base camp at night', detail: `${grounds}, in place of the camp's day song` });
     }
     const zones = new Map<string, string[]>();
     for (const zone of ZONE_REGISTRY) {

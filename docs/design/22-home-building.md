@@ -16,7 +16,7 @@ decorations … you don't start out with a house immediately."_
 
 **The offline rule binds this document.** The house is your save. Everything
 in §1–§5 and §7 for your own house is a local RxDB write with no network on
-the path; §6 (visiting and friend plots) is networked, and it opens onto an
+the path; §6 (visiting) is networked, and it opens onto an
 authored offline face.
 
 ---
@@ -168,12 +168,9 @@ CDN, under the hand-managed `feature/` prefix the hub map already uses
 (`hub-world.scene.ts:186-188` loads `feature/hub-world/5327.png` and
 `pokemon-square-final.json`). Authored 40×28 tiles (640×448 px) — a road
 entering from the east, **your plot** center-left, and **three neighbor
-plots** which become **friend-plot slots** (ticket #2018; §6.4). An unsold
-slot keeps its authored model home as a **show home**, with a **"For sale"**
-sign, visible to everyone from the start. These layouts still serve as the
-tutorial and the offline face of the directory (doc 19 §7). Once sold, the
-slot is the friend's lot, with a sign showing their name; it replaces that
-slot's show home.
+plots**, authored model homes. These layouts serve as the tutorial and the
+offline face of the directory (doc 19 §7). _(From 2026-10-16 to 2026-12-25
+they were slots a friend could buy; §6.4.)_
 
 Ground and edges come from the hub tileset where the picture matches (the
 5327.png sheet is the whole square, so grass/path/fence fragments exist), and
@@ -674,9 +671,7 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 ## §6 Visiting (T2c)
 
 Two flavors, two transports, one rule: **visitors render, they never write
-the host's save** (MP-1). Ticket #2018 adds exactly one exception to the
-read-only visit: a deed holder may write **their own friend plot through
-api-time** (§6.4), never the host's save.
+the host's save** (MP-1).
 
 ### 6.1 Live visits — the party layer
 
@@ -800,116 +795,42 @@ it to friends by default.
 
 Doc 19 §7's row, made concrete: with no network the Directory tab shows
 "The road is quiet today." and the three model homes (§3.1), which are always
-walkable because they are authored layouts; sold slots use their friend lots
-when the server data is available (§3.1). Ordinary live visits need no server
-at all. Your own house editor, tiers, Persian deeds and residents never
-notice the network; friend deeds and friend-plot editing require api-time.
+walkable because they are authored layouts. Ordinary live visits need no
+server at all. Your own house editor, tiers, Persian deeds and residents never
+notice the network.
 
 ### 6.4 Friend plots — ticket #2018 design
 
-This is the recorded design, not a claim that the routes or editor have
-shipped. The three neighbor positions in §3.1 are the host's three slots.
-A signed-in friend buys a deed to one slot in that home world:
+**Removed 2026-12-25 (owner).** From 2026-10-16 a friend could buy a deed to
+one of three slots in a host's home world and furnish it. What it was for,
+owner's words, was that "players trade furniture pieces with each other", and
+the trade window does that now
+([doc 54 §12](54-player-trade.md)). The design and its code are in the git
+history of this file (ticket #2018).
 
-- **Limits:** 3 slots per home, one deed per friend per world, at most 3
-  deeds per player across worlds, and 40 furniture pieces per plot.
-- **Price:** paid in local Poké as a sink, like Persian's deeds. Giving up a
-  deed voluntarily never refunds the price.
-- **Permission:** "May decorate" starts off; the host grants it. With it,
-  the deed holder can edit their own plot during either a live or an async
-  visit. Revoking it leaves the furniture visible but frozen; the deed
-  holder can still pack up their own items.
-- **Eviction:** the host may evict, and either side unfriending also evicts.
-  The deed row is deleted. Items come back because the furniture loan is
-  derived from the server's deeds, rather than a permanent transfer into
-  the host's save. Refund the price when the host caused the eviction
-  (including the host unfriending); no refund when the deed holder unfriends
-  or gives up the deed. The empty slot returns to its show home.
-- **Privacy:** a private home blocks deed holders from visiting too. The
-  Friends tab's **My deeds** list can still pack up or give up a deed without
-  visiting; decoration permission and visit access do not gate those exits.
-- **Arrival:** take the world map's `home` path, a party invite, or
-  **Friends → My deeds → Visit**. A deed holder arrives at the host's road
-  sign, whose Friend plots row leads to their slot.
+The client has no way to buy, look at, furnish, pack up or give up a slot, and
+sends nothing about one. What is left, until the server holds no deed and owes
+no refund:
 
-_(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
-no room for three show houses beside a yard that grows to 13×13 cells, so
-§3.1's neighbor lots are **three signs** near the road sign instead —
-`FRIEND_PLOT_SIGNS` in `features/home/config/friend-plots.ts`, one row per terrain,
-held to the shipped collision by `friend-plot-reach.spec.ts`. A sign reads
-"For sale" or the holder's name; **Tour the show home** / **Look around**
-opens the slot as its own yard-shaped view in the house's room scene: model
-home `n`'s yard and house while unsold, the holder's pieces on a 9×9 lot
-once sold. Read-only for everyone in this ticket; live and model-home
-visits show no slots, having no account id to read them by.)_
+- **Refunds are still collected.** `PlotRefundsService` reads
+  `GET /pmd/plots/mine` when the home map stands, credits each refund into the
+  save once (`SaveService.creditPlotRefund`, by the refund's id), acks it, and
+  says why the Poké came (`story.home.plotRefund.text`). It reads a refund
+  whatever its `reason` is.
+- **The furniture loan still counts** (`features/home/lib/plot-loans.ts`).
+  A piece on a deed never left the owner's storeroom, so while the server lists
+  the deed the piece can't be placed at home as well, and the storage dialog
+  says where it is. The answer that no longer lists the deed frees it, and so
+  does a 404, once the route itself is gone. No answer changes nothing: the
+  last list is kept per account for offline.
+- **Older clients in a party.** `homeSnap.plots` is not read, and `plotDirty`
+  has a listener that drops it: Trystero queues a kind nobody listens to.
 
-_(decided 2026-11-24, owner: the three slot signs are folded into the road
-sign's menu, so a camp shows one signpost instead of four. The road sign
-asks "Where to?" with a **Friend plots** row (beside Friend Areas and
-visiting at home, beside visiting on a visit whose road can be read); the row
-lists the three slots by their state ("For sale: plot n", or the holder's
-team) and Back, and each opens the same slot sign dialog with every action it
-had. `FRIEND_PLOT_SIGNS` and `friend-plot-reach.spec.ts` are gone with the
-signposts; no route, limit or price changed.)_
-
-_(shipped 2026-10-16, the decorate flow: a deed holder with "May decorate"
-furnishes their OWN slot from their own inventory, live or async.)_
-
-- **The gate** is `plotEditTarget()` (`features/home/lib/plot-edit-gate.ts`):
-  the viewer's own slot, by account id, on a road with an account behind it.
-  The slot view hands it to `HomeEditorStore.setPlotTarget`, and only the
-  view does (`loadForView` clears it). `openEditor` opens **plot mode**
-  there and nowhere else, so MP-1 holds for the host's house, yard, chest
-  and every other slot. Plot mode is the same overlay and keyboard/pad/touch
-  verbs on one room: the `FRIEND_PLOT_LOT` (9×9) at
-  `maxPlacedPerPlot`, with no swatches, residents or 3D. The home's own
-  rooms are set aside and come back on close.
-- **Saving** is `FriendPlotsService.saveLayout`, which PUTs
-  `/pmd/homes/:host/plots/:slot/layout` with `baseVersion`. No plot-mode
-  path reaches `SaveService`. Each commit is passed as a change, so on a 409
-  the slot is re-read and the same change reapplied, at most twice. If the
-  change no longer fits, it is refused out loud and the newer copy shown.
-  Pack up rides the same path.
-- **The loan** (`features/home/lib/plot-loans.ts`) is available = owned −
-  placed at home − pieces on deeds. Placing at home is already a transfer,
-  so the storeroom plus the bag is "owned − placed at home", and placing on a
-  deed moves nothing. Pack up, eviction and give-up return pieces with no
-  credit, because the deed list (`GET /pmd/plots/mine`, kept per account in
-  localStorage by `PlotLoansService` for offline) is what changed. The home
-  editor subtracts the loan too, and the storage dialog says "N on loan at
-  <host>".
-- **Revoked**: a 403 `decoration-forbidden`, a re-read, or a live host's
-  re-sent snapshot closes the editor. The pieces stay where they are and
-  the Decorate door shuts. Pack up (sign, My deeds) needs no permission.
-- **Live**: after a save the deed holder sends `plotDirty { slot, version }`
-  to the host. It is a party-only action, targeted and parsed by
-  `parsePlotDirty`, and not on `WORLD_ACTIONS`. The host believes it only
-  as "read again": it must come from a peer standing on the plot and name a
-  newer version, and the read waits for the host tick and
-  `BALANCE.plotDirtyRefetchMinMs`. The host then re-reads its plots and
-  sends them as `homeSnap.plots` (trimmed first under the 12 KB budget),
-  which also gives live visits their signs. Peers draw only `homeSnap`.
-
-**Authority and live updates.** This is MP-1's one visit exception: a deed
-holder writes their own plot through api-time, never the host's `pmdHome` or
-save snapshot. Commit to the server first, then send a P2P `plotDirty` hint
-to the host. The host re-fetches the server plots and sends `homeSnap` to
-visitors. The hint is only a request to refresh, never authoritative plot
-content or a command to persist a peer's claim. Ordinary visitors remain
-read-only and a deed confers no write access to the host's house.
-
-**Async reads.** Alongside the host layout, async visits read
-`GET /pmd/homes/:userId/plots` (under the API's `/api` prefix), with the
-home's visibility enforced. Edits go through the same server authority as
-live visits. Friend routes and the deed-list entry point belong to
-[doc 19 §4](19-town-features.md#4-identity-sign-in-and-the-two-social-layers).
-Friend plots never use Zosma; `homeSnap` and `plotDirty` are party traffic
-([doc 50 §5.1](50-zosma-world-server.md#51-a-room-is-the-presence-location)).
-The 3D view renders these plots read-only
-([doc 58 §1.6](58-home-3d-walk-and-base-loop.md#16-visitors)): walk mode
-draws a slot's own view — the show home and a "For sale" sign, or the
-holder's pieces and their name sign — and deed interactions stay on the 2D
-road's signs.
+**What the server does, and in which order.** First this client ships. Then
+api-time refuses new deeds, and a one-time job goes through the sold ones: in
+one transaction per deed it writes the refund of the price paid and deletes
+the deed. Running it twice pays nothing twice, because the second run finds no
+deed. `GET /pmd/plots/mine` and the ack stay until every refund is collected.
 
 ---
 
@@ -1220,8 +1141,11 @@ standard gates green in both repos; Playwright skipped; `git status
 
 ## Open items
 
-- #2018 done: friend plots, deeds, permission, eviction and the decorate
-  flow (§6.4).
+- #2018 superseded by the removal of friend plots (§6.4).
+- none (server work the owner has to schedule after the client ships) Refuse
+  new deeds, then the one-time refund and delete of the sold ones (§6.4).
+- none (after that job) Delete `PlotRefundsService`, `PlotLoansService` and the
+  `plotDirty` listener once no deed and no refund is left on the server.
 - none (proposed as a fleet ticket by job 10667) The guestbook (§6.2): a
   friends-only `pmd_home_visit` row (visitor, owner, one closed-vocabulary
   Quick Chat phrase), deferred until "the friends list exists and can gate

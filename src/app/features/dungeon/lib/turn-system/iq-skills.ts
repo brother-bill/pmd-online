@@ -70,6 +70,10 @@ import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
  * House Avoider IS wired (2026-07-19): armed-house tiles join the ally hazard
  * avoider via context.isArmedMonsterHouseAt.
  *
+ * Item Gatherer (owner 2026-12-26) is this game's own, beside the 62
+ * (`OWN_IQ_SKILL_ROWS`): an ally picks up what it steps on. Its rule is in
+ * `TileInteractionHandler.allyTakesFloorItem` and `ally-pickup.ts`.
+ *
  * No-Charger IS wired (2026-09-21): the "no charge system" note it used to
  * carry went stale the day two-turn charge moves shipped. See `iqNoCharger`.
  */
@@ -171,6 +175,11 @@ export function applyIqStatTrades(stats: EntityStats): void {
         stats.atk = Math.round(stats.atk * STAT_TRADE_DOWN);
         stats.spAtk = Math.round(stats.spAtk * STAT_TRADE_DOWN);
     }
+}
+
+/** Item Gatherer — as an ally, the holder picks up the floor item it ends a step on. */
+export function iqItemGatherer(entity: DungeonEntity): boolean {
+    return active(entity, 'Item Gatherer');
 }
 
 /** Critical Dodger — the holder can't be struck by a critical hit. */

@@ -156,12 +156,12 @@ describe('CampPickupsService', () => {
 
     it('keeps each terrain’s stamps apart, and drops a stale read when the base moves', async () => {
         await pickups.take(twigs.id);
-        terrain.set('canyon');
-        // The last read was Forest's; the base stands on the canyon now.
+        terrain.set('cavestop');
+        // The last read was Forest's; the base stands on the Cave Stop now.
         expect(pickups.available()).toEqual([]);
         terrain.set('forest');
         expect(pickups.available()).not.toContain(twigs);
-        records.home!['pickups'] = { ...(records.home!['pickups'] as object), canyon: { [twigs.id]: '2026-10-01' } };
+        records.home!['pickups'] = { ...(records.home!['pickups'] as object), cavestop: { [twigs.id]: '2026-10-01' } };
         await pickups.refresh();
         expect((records.home!['pickups'] as Record<string, unknown>)['forest']).toEqual({ [twigs.id]: day });
         expect(pickups.available()).not.toContain(twigs);

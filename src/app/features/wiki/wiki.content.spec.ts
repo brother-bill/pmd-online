@@ -16,7 +16,7 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -750,7 +750,7 @@ describe('player wiki derived tables', () => {
 
     it('tells each lookalike’s truth in one table, and in no category table (doc 06 §3.12)', () => {
         const lookalikes = Object.values(ITEM_REGISTRY).filter(item => item.lookalike);
-        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for']);
+        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for', 'Per bag slot']);
         expect(LOOKALIKE_TABLE.rows.map(row => row[0])).toEqual(lookalikes.map(item => item.name).sort((a, b) => a.localeCompare(b)));
         for (const item of lookalikes) {
             const row = LOOKALIKE_TABLE.rows.find(r => r[0] === item.name)!;
@@ -808,8 +808,7 @@ describe('player wiki derived tables', () => {
             expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
             const limits = new Map(table.rows.map(row => [row[0], row[2]]));
             expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
-            // Rows and columns of the table before stay where they were
-            expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
+            expect(table).toEqual(SEED_ORB_TABLE);
             expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
         });
 
@@ -845,15 +844,16 @@ describe('player wiki derived tables', () => {
         });
     });
 
-    it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
-        expect(BALANCE.bagLimits.enabled).toBe(false);
-        expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
-        expect(prose('items')).toContain(bagSlotSentence());
-        expect(setOutStackBullets()).toEqual([]);
-        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
-        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
-        expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
-        expect(pitRestockBullets()).toEqual([]);
+    describe('with bag limits off (doc 104 §8)', () => {
+        useBagLimits(false);
+
+        it('says a slot takes 99 and shows no limits', () => {
+            expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
+            expect(setOutStackBullets()).toEqual([]);
+            expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+            expect(itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb').headings).toEqual(['Item', 'What it does']);
+            expect(pitRestockBullets()).toEqual([]);
+        });
     });
 
     it('finds the Specs by the flags the engine gates on, not by id', () => {
@@ -959,7 +959,7 @@ describe('player wiki derived tables', () => {
             const names = scrollRecipes.map(nameOf);
             for (const recipe of scrollRecipes) expect(nameOf(recipe), recipe.id).toContain(outputName(recipe));
             // Two recipes make String: each says what it is made from.
-            expect(names).toContain('String (from Wool Tuft)');
+            expect(names).toContain('String (from Plant Fiber)');
             // One name a recipe, or a cell could not say which of two it means; no name may hold the list's comma.
             expect(new Set(names).size).toBe(names.length);
             for (const name of names) expect(name, name).not.toMatch(/,|_/);
@@ -1000,17 +1000,6 @@ describe('player wiki derived tables', () => {
             expect(text).toContain('The Pit teaches none');
         });
 
-        it('names the basics a scroll favors and their weight, both from BALANCE', () => {
-            const { basicRecipes, basicRecipeWeight } = BALANCE.crafting.haul;
-            expect(BASIC_SCROLL_RECIPES).toHaveLength(basicRecipes.length);
-            for (const id of basicRecipes) {
-                expect(BASIC_SCROLL_RECIPES, id).toContain(nameOf(CRAFT_RECIPES.find(r => r.id === id)!));
-            }
-            const text = prose('crafting');
-            expect(text).toContain(`The ${listAnd(BASIC_SCROLL_RECIPES)} recipes make what most other recipes need`);
-            expect(text).toContain(`${basicRecipeWeight} times as likely to be picked as any other`);
-            expect(RECIPE_SCROLL_TABLE.caption).toContain(`${basicRecipeWeight} times as often as the rest`);
-        });
     });
 
     it('names each furniture set and its effect as the game does', () => {
@@ -2368,4 +2357,25 @@ describe('Fishing at Whiscash Pond', () => {
             expect(pick.opensAtLevel).toBe(0);
         }
     });
+});
+
+describe('the guide once the old furniture is converted', () => {
+    afterEach(() => vi.resetModules());
+
+    it('describes the new home, and only the recipes that are left', async () => {
+        vi.resetModules();
+        const switches = await import('../../shared/config/pack-assets');
+        switches.usePacks();
+        switches.convertFurniture();
+        const wiki = await import('./wiki.content');
+        const text = (id: string): string => JSON.stringify(wiki.WIKI_SECTIONS.find(section => section.id === id));
+
+        expect(text('home')).toContain('Every furnished room at Sudowoodo Wares is a set.');
+        expect(text('home')).not.toMatch(/Sets tab|A tent cannot be decorated|same in 2D/);
+        expect(wiki.CRAFT_STATION_TABLE.rows.reduce((sum, row) => sum + Number(row[2]), 0)).toBeLessThan(CRAFT_RECIPES.length);
+        expect(wiki.STORY_RECIPES).toEqual(['Guild badge']);
+        expect(wiki.RANK_RECIPES).toEqual([]);
+        expect(text('crafting')).not.toMatch(/goes on: \.|teaches these/);
+        expect(JSON.stringify(wiki.RECIPE_SCROLL_TABLE.rows)).not.toContain('Statue');
+    }, 30_000);
 });

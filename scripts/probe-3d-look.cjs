@@ -11,8 +11,6 @@
  *  - the ROOM (the house walked in 3D): three pieces on the floor, the
  *    leader beside the first, at day and night, in the plain house and in
  *    a second home style (the dome, `setHomeHouse`);
- *  - the YARD SHELL (`Home3dScene` outdoors, the friend-plot slot's view):
- *    tried by touring plot-0's show home; the run records which view drew it;
  *
  * each at High, Low and the software row (Auto under SwiftShader). At each
  * of those it builds MASKS first: with the shadow map, the contact blobs
@@ -50,7 +48,7 @@
  * what it measured), the table to stdout, and JPEG pairs (shipped left,
  * switched right) `<view>-<preset>-<time>-<switch>.jpg` at High, plus each
  * view's shipped sheet per preset. Raw PNGs go to `PROBE_RAW` (default
- * `/tmp/pmd-3d-look-raw`), never committed. `PROBE_VIEWS=camp,house,dome,yard`,
+ * `/tmp/pmd-3d-look-raw`), never committed. `PROBE_VIEWS=camp,house,dome`,
  * `PROBE_PRESETS=high,low,auto` and `PROBE_PAIRS=high` narrow a run, and
  * `PROBE_MERGE=1` keeps the other views already in `results.json`.
  * `node scripts/probe-3d-look.cjs --table [results.json]` prints doc 79's
@@ -76,7 +74,7 @@ const RAW = path.resolve(process.env.PROBE_RAW || '/tmp/pmd-3d-look-raw');
  */
 const VIEWPORT = { width: Number(process.env.PROBE_WIDTH || 640), height: Number(process.env.PROBE_HEIGHT || 360) };
 const SETTLE = Number(process.env.PROBE_SETTLE || 2);
-const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome,yard').split(',');
+const VIEWS = (process.env.PROBE_VIEWS || 'camp,house,dome').split(',');
 /** Auto under SwiftShader is the software row; Ultra is left out (it never drew in time there, doc 79 §2). */
 /** Empty (`PROBE_PRESETS=`): no captures, for a bench-only run (`PROBE_BENCH`). */
 const PRESETS = (process.env.PROBE_PRESETS ?? 'high,low,auto').split(',').filter(Boolean);
@@ -88,7 +86,6 @@ const PAIRS = new Set((process.env.PROBE_PAIRS || 'high').split(','));
 const TIMES = {
     camp: (process.env.PROBE_CAMP_TIMES || 'day,golden,night').split(','),
     room: (process.env.PROBE_ROOM_TIMES || 'day,night').split(','),
-    yard: ['day', 'night'],
 };
 /**
  * One capture per entry: the switch and the state it is flipped to (`LOOK_SWITCHES`).
@@ -734,44 +731,6 @@ if (require.main === module) (async () => {
             await saveResults(results);
         }
         await page.evaluate(() => window.__pmdTestApi.camp3d.setTimeOfDay(null));
-    }
-
-    if (VIEWS.includes('yard')) {
-        // The room's yard shell is the friend-plot slot's view: tour plot-0's show home and see which view draws it.
-        const tour = { drawnBy: null, note: null };
-        results.yard = tour;
-        try {
-            const plot = base.anchors?.['plot-0'];
-            if (!plot) throw new Error('the Forest has no plot-0 sign');
-            await page.evaluate(({ x, y }) => window.__pmdTestApi.placeWalker(x, y + 20), plot);
-            const interact = await page.evaluate(() => window.__pmdTestApi.inputBindings()['home.interact'].keys[0]);
-            await page.keyboard.press('ArrowUp');
-            const dialog = page.locator('app-friend-plot-sign-dialog');
-            for (let i = 0; i < 15 && !(await dialog.isVisible()); i++) {
-                await page.keyboard.press(interact);
-                await page.waitForTimeout(1000); // a command: press again in a second
-            }
-            await dialog.getByRole('button', { name: 'Tour the show home', exact: true }).click({ timeout: 10_000 });
-            await page.waitForFunction(() => window.__pmdTestApi.currentScene() === 'HomeRoomScene', undefined, { timeout: 60_000 });
-            await page.waitForFunction(() => !!window.__pmdTestApi.home3d || !!window.__pmdTestApi.camp3d, undefined, { timeout: 120_000 });
-            await page.waitForFunction(() => !document.querySelector('app-scene-loading-curtain .curtain'), undefined, { timeout: 60_000 });
-            tour.drawnBy = await page.evaluate(() => ({
-                home3d: !!window.__pmdTestApi.home3d,
-                outdoorsRoom: window.__pmdTestApi.home3d?.state().lighting?.outdoors ?? null,
-                camp3d: !!window.__pmdTestApi.camp3d,
-                campTerrain: window.__pmdTestApi.camp3d?.state().terrain ?? null,
-            }));
-            await shoot(page, path.join(RAW, 'yard-tour.png'));
-            fs.copyFileSync(path.join(RAW, 'yard-tour.png'), path.join(RAW, 'yard-tour-kept.png'));
-            await pair(page, path.join(RAW, 'yard-tour.png'), path.join(RAW, 'yard-tour.png'), path.join(OUT, 'yard-tour.jpg'), 'friend-plot slot tour (Forest plot-0)', `drawn by ${tour.drawnBy.home3d ? 'home3d' : 'camp3d'}`);
-        } catch (error) {
-            tour.note = String(error).slice(0, 300);
-        }
-        console.log('yard tour:', JSON.stringify(tour));
-        await saveResults(results);
-        // Back to the hub with the save as it stands: a reload, as the front door does.
-        await auto.bootToHub(page);
-        await openPlotCamp(page);
     }
 
     if (VIEWS.includes('house')) await roomView(page, results, 'house');

@@ -16,6 +16,9 @@ nothing was run.
 All paths are relative to `src/app/features/home/` unless they start with
 `shared/`, `core/` or `docs/`.
 
+_Friend plots were removed on 2026-12-25 ([doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-design)):
+what this page says of a slot, a lot, plot mode or C1 is history._
+
 ## §0 In one screen
 
 - **The yard has never been edited on the camp, in 2D or in 3D.** The

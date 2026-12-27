@@ -1,4 +1,4 @@
-import { DESIGN_ROOMS, PACK_ROOM_ACTIONS, PACK_ROOM_DECOR_ACTS, PACK_ROOM_HOMES, PACK_ROOM_KINDS } from './features/home/view-3d/rooms/pack-room';
+import { PACK_ROOM_ACTIONS, PACK_ROOM_DECOR_ACTS, PACK_ROOM_HOMES, PACK_ROOM_KINDS } from './features/home/view-3d/rooms/pack-room';
 import { ROOM_CONTROLS } from './features/home/ui/rooms/room-controls/room-controls.component';
 import { PACK_ROOM_EXTRA_NAMES } from './features/home/view-3d/rooms/pack-room-extras';
 import { HOME_KINDS, HOME_SIDES, HOME_WAYS } from './features/home/view-3d/rooms/home-plan';
@@ -11,6 +11,7 @@ import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
+import type { TradeFurnitureStop } from './features/multiplayer/lib/trade-protocol';
 import type { PlayerStoryPlayOutcome } from './features/story/services/scene-ledger.service';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
 import { readFileSync } from 'node:fs';
@@ -18,7 +19,6 @@ import { join, relative } from 'node:path';
 import { appSourceFiles, appSourceText } from '../testing/app-sources';
 import {
     FRIEND_ERROR_CODES,
-    FRIEND_PLOT_ERROR_CODES,
     MARKET_ERROR_CODES,
     WARES_SEASON_IDS,
     WARES_WEEKDAYS,
@@ -43,7 +43,6 @@ import type { ExitDirection } from './core/scenes/district-kit/district-exit-sig
 import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
 import type { IceRoute } from './features/multiplayer/lib/connection-diagnostics';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
-import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
 import type { GardenToolRefusal } from './features/home/services/garden.service';
 import { GARDEN_REFUSALS } from './features/home/lib/garden-verbs';
@@ -58,7 +57,7 @@ import type { HudStage } from './features/restaurant/ui/hud/restaurant-hud.model
 import { BOARD_NOTICES } from './features/town/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/lib/camp-housing/camps.config';
 import type { FriendAreasMode } from './core/dialogs/friend-areas.dialog';
-import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
+import { CRAFT_STATIONS, PACK_PIECE_RECIPES } from './shared/config/craft-recipes.config';
 import { CRAFT_CATEGORIES } from './shared/lib/craft-resolver/craft-catalog';
 import { BALANCE } from './shared/config/balance.config';
 import { KITCHEN_INGREDIENTS, RECIPES } from './shared/config/cafe/recipes.config';
@@ -266,11 +265,6 @@ const FRIENDS_OUTCOMES = members<FriendsOutcomeCode>()([
     'success', 'signed-out', 'offline', 'invalid-response', 'unavailable',
 ]);
 
-const FRIEND_PLOTS_OUTCOMES = members<FriendPlotsOutcomeCode>()([
-    ...FRIEND_PLOT_ERROR_CODES,
-    'success', 'signed-out', 'offline', 'invalid-response', 'unavailable', 'not-enough-poke',
-]);
-
 /** Every value of every hole, in order. */
 interface Enumerated {
     readonly holes: readonly Values[];
@@ -331,16 +325,25 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.name.*': one([...new Set([...PACK_ROOM_KINDS, ...PACK_ROOM_HOMES, ...HOME_KINDS, 'hall'])]),
     // …the packs on show, and the nature pack's scenes.
     'packRooms.controls.*': one(Object.entries(ROOM_CONTROLS).flatMap(([device, rows]) => rows.flatMap(row => [`${device}.${row}.does`, `${device}.${row}.press`]))),
-    'packRooms.sets.does.*': one(['sleep', 'petals', 'fireflies', 'sparkles', 'music']),
     'packRooms.extra.*': one(PACK_ROOM_EXTRA_NAMES),
     // …and what a press would do to the thing in front.
     'packRooms.use.*': one(PACK_ROOM_ACTIONS),
+    'packRooms.yard.move.*': one([
+        'title', 'info', 'pick.house', 'pick.shop', 'name.house', 'name.shop', 'ways.label', 'ways.left', 'ways.right', 'ways.up', 'ways.down',
+        'down', 'home', 'cancel', 'fits', 'trouble.outside', 'trouble.blocked', 'trouble.near', 'trouble.way', 'trouble.pieces', 'keys',
+    ]),
+    'packRooms.yard.beds.*': one([
+        'title', 'info', 'guide', 'list', 'none', 'seeds', 'owned', 'away', 'plant', 'down', 'turn', 'putAway', 'cancel', 'fits',
+        'giveUp.title', 'giveUp.body', 'giveUp.keep',
+    ]),
+    'packRooms.yard.beds.trouble.*': one(['out-of-bounds', 'slots-full', 'not-your-ground']),
+    'packRooms.converted.*': one(['title', 'body', 'became', 'refunded', 'ok', 'paid.money', 'paid.yard', 'paid.fishing']),
     'packRooms.tap.*': one(PACK_ROOM_ACTIONS),
     'packRooms.pad.*': one(PACK_ROOM_ACTIONS),
     'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
     'packRooms.wares.*': one([
-        'title', 'talk', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'shelves', 'choose',
-        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked',
+        'title', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'choose', 'row', 'exit', 'shut', 'retry', 'broken', 'counterComing', 'counterFailed', 'goIn', 'ready', 'plainInfo',
+        'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked', 'shelf.emotes', 'shelf.outfits', 'shelf.ground', 'shelf.more',
     ]),
     'packRooms.home.*': one([
         'label', 'hint', 'roomIs', 'kindInfo', 'size', 'sizeInfo', 'wallsInfo', 'slide', 'wide', 'deep', 'meters', 'walls', 'floor', 'kind', 'toRoom', 'remove', 'kept', 'has', 'slideBack', 'slideOn', 'move', 'out', 'in', 'windows', 'looks', 'everywhere',
@@ -349,8 +352,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ]),
     'packRooms.menu.act.*': one(['open', 'close', 'turn', 'sit', 'lie', 'rise', 'seated', 'face', 'talk', 'lightOn', 'lightOff']),
     'packRooms.home.nth.*': one(['wall', 'floor']),
+    'story.trade.furniture.*': one(['wall', 'floor']),
+    'story.trade.furniture.stop.*': one(members<TradeFurnitureStop>()(['unknown', 'full'])),
     'packRooms.aisles.*': one(WARES_DEPARTMENTS),
-    'packRooms.design.*': one(DESIGN_ROOMS.map(({ labelKey }) => labelKey.slice(-1))),
     'packRooms.decor.act.*': one(PACK_ROOM_DECOR_ACTS),
     // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
     // words, every one listed in pmd-contracts (retired ones still read), the
@@ -498,7 +502,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.shop.wares.season.*': one(WARES_SEASON_IDS),
     'story.shop.wares.season_name.*': one(WARES_SEASON_IDS),
     'story.friends.outcome.*': one(FRIENDS_OUTCOMES),
-    'story.home.plots.outcome.*': one(FRIEND_PLOTS_OUTCOMES),
     'story.rhythm.grade.*': one(members<RhythmGrade>()(['s', 'a', 'b', 'c', 'd'])),
     'story.rhythm.lane.*': one(RHYTHM_LANES),
     'story.rhythm.ui.judge.*': one(members<RhythmJudgement>()(['perfect', 'great', 'good', 'miss'])),
@@ -569,6 +572,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
+    'story.crafting.piece.*': one(PACK_PIECE_RECIPES.map(({ id }) => id)),
     'story.crafting.upgrade.opens.*': one(['2', '3']),
     // The crafting dialog's filter, its undiscovered rows and its source lines (doc 53 §15).
     'story.crafting.category.*': one(['all', ...CRAFT_CATEGORIES]),

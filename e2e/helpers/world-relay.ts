@@ -113,6 +113,9 @@ export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<
             // two pods behind one hostname, and its default, spelled out so
             // the suite never tests a standby.
             WORLD_LEASE: 'off',
+            // The page's own address: the relay's default knows 4200 and 4201
+            // alone, and refused every socket of a run on `PMD_E2E_PORT`.
+            WORLD_ALLOWED_ORIGINS: `http://localhost:${process.env['PMD_E2E_PORT'] || 4201}`,
             ...(options.capacity === undefined ? {} : { WORLD_CAPACITY: String(options.capacity) }),
         }),
         stdio: ['ignore', 'pipe', 'pipe'],

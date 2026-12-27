@@ -9,7 +9,7 @@ import { LIMITS, parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import type { SitePage } from '../../core/page.ts';
 import { spaLinkTargets } from '../../core/site.ts';
-import { discussLinks } from '../../core/spec-fixtures.ts';
+import { discussButtons } from '../../core/spec-fixtures.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as movePages } from '../moves/page.ts';
 import {
@@ -294,14 +294,14 @@ function assertFullRows(of: Document): void {
     }
 }
 
-test('the Discuss links are exactly the topics, one a row, and a Pokémon row has none', async () => {
+test('the Discuss buttons are exactly the topics, one a row, and a Pokémon row has none', async () => {
     const topics = await openTopics();
     assert.ok(topics.length > 0);
-    assert.deepEqual(discussLinks(doc), topics.map(topic => ({ key: topic.key, row: topic.name })));
+    assert.deepEqual(discussButtons(doc), topics.map(topic => ({ key: topic.key, row: topic.name })));
     assertFullRows(doc);
 });
 
-test('every kind of table draws the Discuss link, the ones empty in the shipped game too', async () => {
+test('every kind of table draws the Discuss button, the ones empty in the shipped game too', async () => {
     const kecleon = holder('Kecleon', ['Strong Jaw', 'Tough Claws']);
     const abilities = [
         abilityRow('Frisk', 'declined', [kecleon], { reason: 'Nothing acts on it.' }),
@@ -312,6 +312,6 @@ test('every kind of table draws the Discuss link, the ones empty in the shipped 
     const fixture: OpenData = { ...moveSections(MOVE_FIXTURE, TRACKING), withheld: data.withheld, ...abilitySections(abilities, [kecleon], TRACKING) };
     const fixturePage: SitePage = { ...page, body: context => openBody(fixture, context) };
     const rendered = parseHtml(renderPage(fixturePage, createSiteContext([fixturePage, ...movePages()], spa), { stylesheet: '/s.css' }));
-    assert.deepEqual(discussLinks(rendered).map(link => link.key), topicsOf(fixture).map(topic => topic.key));
+    assert.deepEqual(discussButtons(rendered).map(button => button.key), topicsOf(fixture).map(topic => topic.key));
     assertFullRows(rendered);
 });

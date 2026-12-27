@@ -1791,7 +1791,7 @@ describe('PlayerCardComponent', () => {
             const sheet = /\n\s*\.player-card\.sheet\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
             expect(sheet).toMatch(/\n\s*top:\s*auto;/);
             expect(sheet).toMatch(/\n\s*bottom:\s*0;/);
-            expect(sheet).toContain('min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));');
+            expect(sheet).toContain('min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)));');
             expect(sheet).toContain('max-height: calc(100% - env(safe-area-inset-top, 0px));');
             expect(sheet).toMatch(/\n\s*overflow-y:\s*auto;/);
         });

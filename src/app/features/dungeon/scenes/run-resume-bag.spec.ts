@@ -27,6 +27,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
     pmdBagSchema,
+    pmdLocalSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
@@ -68,6 +69,7 @@ async function harness(rankPoints = 0) {
     await opened.addCollections({
         pmdProfile: { schema: pmdProfileSchema, migrationStrategies: identity(pmdProfileSchema.version) },
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
+        pmdLocal: { schema: pmdLocalSchema, migrationStrategies: identity(pmdLocalSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
     });

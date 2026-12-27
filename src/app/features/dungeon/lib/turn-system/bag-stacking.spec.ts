@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../../testing/bag-limits-switch';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter; the real bundle can't boot under
@@ -10,6 +11,9 @@ vi.mock('phaser', async () =>
 import { TestBed } from '@angular/core/testing';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { BALANCE } from '../../../../shared/config/balance.config';
+
+// The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+useBagLimits(false);
 
 /**
  * Bag pressure in the run store (doc 30 §1.4). The old `addToInventory`

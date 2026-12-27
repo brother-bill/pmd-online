@@ -609,6 +609,12 @@ export const BALANCE = {
     partyRejoinWindowCapMs: 90_000,
     partyWhereaboutsWaitMs: 6_000,
     partyWhereaboutsRetryMs: 1_500,
+    /**
+     * How long a member who resumes a parked run waits for the party to say
+     * whether it is in that run already (`PartyRejoinService.partyInRun`).
+     * Every member answers at once, so only a dead link runs it out.
+     */
+    partyResumeAskMs: 4_000,
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**
@@ -3144,6 +3150,14 @@ export const BALANCE = {
          */
         sacredShrine: { leadMs: 2500, fadeInMs: 0 },
         /**
+         * Wayfarer's Rest (217.2 s) fades out from 211 s, and its opening
+         * takes a second to rise. The next pass starts at 212.7 s, so its first
+         * notes arrive while the last ones still ring: the join never gets
+         * quieter than the opening's own soft bars. No two places inside the
+         * song share a pulse, so it cannot jump back mid-song.
+         */
+        wayfarersRest: { leadMs: 4500, fadeInMs: 0 },
+        /**
          * Realm of Sovereign Grimoire stops mid-phrase, 157.503 s after its
          * opening theme comes back. The file is cut so that the return runs
          * into the opening in the near-silence before a downbeat, and then
@@ -3602,10 +3616,10 @@ export const BALANCE = {
      * The bag's own stack size for each item (doc 104 §8). Off, the bag stacks
      * 99 to a slot. On, a slot holds `bagLimitFor` copies (`bag-limits.config.ts`,
      * the one table of numbers) and the next copy opens another slot, and a team
-     * sets out with one stack of each item (`setOutExtras`). Off until the last
-     * ticket of doc 104 §10.
+     * sets out with one stack of each item (`setOutExtras`). On since 2026-12-26
+     * (owner); it stays as the way back.
      */
-    bagLimits: { enabled: false as boolean },
+    bagLimits: { enabled: true as boolean },
     /**
      * How far one PageUp/PageDown or trigger press moves Kangaskhan's
      * quantity picker (owner playtest 2026-09-27, "a lot of button presses
@@ -8215,6 +8229,47 @@ export const BALANCE = {
     /** Native 16px interior cells, using the shared fixed-zoom camera. */
     homeRoomZoom: 8,
     homeRoomFadeMs: 300,
+    /**
+     * What whoever lives in the home does all day (`pack-room-residents.ts`,
+     * owner 2026-12-26): mostly nothing, now and then a walk, a seat, a nap or
+     * a look into a cupboard. `weights` are how often each is chosen.
+     */
+    homeResidents: {
+        firstSeconds: [1.5, 9],
+        idleSeconds: [5, 14],
+        sitSeconds: [20, 50],
+        sleepSeconds: [40, 90],
+        openSeconds: [1.6, 3],
+        weights: { turn: 3, stroll: 4, sit: 3, sleep: 1.5, open: 2.5 },
+        /** The share of them found in a seat or a bed by whoever comes in. */
+        seatedAtFirst: 0.35,
+        walkMetersPerSecond: 1.5,
+        /** How many of them walk at once. */
+        walkersMost: 2,
+        strollMeters: [1.5, 5],
+        /** They end a walk at least this far from anyone else. */
+        apartMeters: 1.1,
+        /** A piece is chosen among this many of the nearest. */
+        nearestOf: 3,
+    },
+    /** Bonsly about Sudowoodo's shop (owner 2026-12-26), in the same terms: short walks, and a look at something now and then. */
+    waresHelper: {
+        firstSeconds: [4, 7],
+        idleSeconds: [3, 9],
+        sitSeconds: [0, 0],
+        sleepSeconds: [0, 0],
+        openSeconds: [2, 4],
+        weights: { turn: 3, stroll: 4, sit: 0, sleep: 0, open: 2 },
+        seatedAtFirst: 0,
+        walkMetersPerSecond: 1.2,
+        walkersMost: 1,
+        /** Far enough to come back to the hall from the rooms round it. */
+        strollMeters: [1.2, 4.5],
+        apartMeters: 1.1,
+        nearestOf: 4,
+    },
+    /** Sudowoodo's shop not standing after this long is a list to buy from meanwhile (owner 2026-12-26: "longer than 10 seconds"). */
+    waresRoomPatienceMs: 10_000,
     homeTentSize: { w: 8, h: 6 },
     homeLoanTier1: 3500,
     homeLoanTier2: 9000,
@@ -8366,7 +8421,7 @@ export const BALANCE = {
         doorGapPx: 20,
         pieceInsetPx: 3,
         reachStepPx: 4,
-        houseFitScales: [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6] as readonly number[],
+        houseFitScales: [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5] as readonly number[],
     },
     /**
      * Re-picking the ground your base stands on, at the Wares counter
@@ -8536,9 +8591,9 @@ export const BALANCE = {
     /** Directory page size for `GET /pmd/homes?cursor&limit` (doc 22 §6.2). */
     homeDirectoryPageSize: 12,
     /**
-     * Give up on a home or friend-plot request this fast (the `pmdHome`
-     * routes through `pmdRoute`: publish, take down, the directory, a visit, and every
-     * `/pmd/plots` and `/pmd/homes/…/plots` route). One api-time hop, like a
+     * Give up on a home request this fast (the `pmdHome`
+     * routes through `pmdRoute`: publish, take down, the directory, a visit, and the
+     * two `/pmd/plots` routes the refunds still use). One api-time hop, like a
      * gift's or the Post's, and the bound covers a 401's renewal and retry.
      * Every caller already reads a lost answer as offline.
      */
@@ -8558,13 +8613,6 @@ export const BALANCE = {
     homeVisitSnapTimeoutMs: 9000,
     /** How often the owner re-checks who is standing on their plot. */
     homeVisitHostTickMs: 1500,
-    /**
-     * The fastest a host re-reads its friend plots on a `plotDirty` hint
-     * (doc 22 §6.4). A deed holder saves once per commit; the hint is a
-     * peer's word, so a burst of them (or a hostile peer's flood) costs one
-     * `GET /pmd/homes/mine/plots` per window, never one per message.
-     */
-    plotDirtyRefetchMinMs: 2000,
     /**
      * Publish throttle for `PUT /pmd/homes/mine` — the editor's Done marks
      * dirty, this coalesces the bursts, mirroring SyncService's 5-minute
@@ -8664,16 +8712,6 @@ export const BALANCE = {
              * was very low. The wiki's crafting page prints this number.
              */
             scrollChance: 0.12,
-            /**
-             * The refining recipes the rest of crafting is built on (most
-             * recipes need an ingot, cloth, glass or string), so a clear that
-             * teaches a scroll picks each of these this many times as often
-             * as any other unknown recipe while it is unknown. Plank and
-             * nails are starters, so they are not here. `material-haul.spec.ts`
-             * fails on an id that is not a scroll recipe.
-             */
-            basicRecipes: ['cloth', 'glass', 'iron_ingot', 'string'] as readonly string[],
-            basicRecipeWeight: 3,
             weight: { common: 6, uncommon: 3, rare: 1 },
             rollsBase: 2,
             floorsPerExtraRoll: 5,
@@ -8983,16 +9021,17 @@ export const BALANCE = {
             honeyQty: 1,
         },
         /**
-         * Seasons, by the game day's month (northern; the game day is New
-         * York's). On top of the rain, never instead of it: spring breeds a
+         * Seasons, the camps' own: a week each (`week-season.ts`; by the
+         * month until 2026-12-25, when the camp and the garden could name
+         * two). On top of the rain, never instead of it: spring breeds a
          * little more, summer grows more weeds, autumn turns up more clover,
          * and winter breeds a little less and grows no weeds.
          */
         seasons: {
-            spring: { months: [3, 4, 5], breedBonus: 0.05, weedFactor: 1, cloverFactor: 1 },
-            summer: { months: [6, 7, 8], breedBonus: 0, weedFactor: 1.5, cloverFactor: 1 },
-            autumn: { months: [9, 10, 11], breedBonus: 0, weedFactor: 1, cloverFactor: 2 },
-            winter: { months: [12, 1, 2], breedBonus: -0.05, weedFactor: 0, cloverFactor: 1 },
+            spring: { breedBonus: 0.05, weedFactor: 1, cloverFactor: 1 },
+            summer: { breedBonus: 0, weedFactor: 1.5, cloverFactor: 1 },
+            autumn: { breedBonus: 0, weedFactor: 1, cloverFactor: 2 },
+            winter: { breedBonus: -0.05, weedFactor: 0, cloverFactor: 1 },
         },
         /** Seed bags a save keeps (dug-up seeds, gifts), so a bred line is never lost to a full yard. */
         seedBagCap: 24,
@@ -9622,8 +9661,6 @@ export const BALANCE = {
         party: 40,
         guild: 38,
         visitor: 38,
-        /** Croagunk's Swap Shop on v5, 98 px from Xatu: clear of his 56 (doc 88 §5). */
-        swapshop: 38,
     },
     /**
      * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`

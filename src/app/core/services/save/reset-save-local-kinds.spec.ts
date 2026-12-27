@@ -77,3 +77,23 @@ describe('SaveService.resetSave: the local-only rows, by kind (doc 74 §4.4)', (
         expect(LOCAL_KINDS.slice().sort()).toEqual(decided);
     });
 });
+
+describe('SaveService.resetAllButTeam', () => {
+    afterEach(async () => {
+        await opened?.remove();
+        opened = undefined;
+        TestBed.resetTestingModule();
+    });
+
+    it('starts over with the Pokémon there are, who leads them and the team\'s name', async () => {
+        const { save } = await harness();
+        const hero = await save.completeQuiz('Hardy', 'Eevee');
+        await save.updateProfile({ teamName: 'Embers', rankPoints: 500, storyFlags: { seen: true } });
+        const { quizNature, quizCompletedAt } = await save.getProfile();
+
+        await save.resetAllButTeam();
+
+        expect((await save.getRoster()).map(({ id }) => id)).toEqual([hero.id]);
+        expect(await save.getProfile()).toMatchObject({ teamName: 'Embers', heroRosterId: hero.id, quizNature, quizCompletedAt, money: 0, rankPoints: 0, storyFlags: {} });
+    });
+});

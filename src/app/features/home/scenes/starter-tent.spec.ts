@@ -37,6 +37,7 @@ function scene(opts: {
         anchors: { door: { x: 200, y: 300 } },
         scene: { isActive: () => true },
         yardSize: () => ({ w: 8, h: 4 }),
+        structureDepth: () => 0,
         time: { now: 0 },
         sheetLoader: {
             exists: (_category: string, sheet: string) => opts.live.includes(sheet),

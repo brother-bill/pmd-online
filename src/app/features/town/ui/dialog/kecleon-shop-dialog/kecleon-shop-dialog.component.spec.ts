@@ -31,6 +31,7 @@ import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config
 import { usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { EmoteService } from '../../../../multiplayer/services/emote.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { HomeTerrainService } from '../../../../home/services/home-terrain.service';
@@ -39,11 +40,14 @@ import { SWATCH_LIST } from '../../../../../shared/config/swatch-registry';
 import type { SwatchFitTable } from '../../../../../shared/config/swatch-fit.config';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
+import { ModelPictureService } from '../../../../../shared/components/item-icon/model-picture.service';
+import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf } from '../../../../../shared/config/flower-genetics';
 import { DailyCycleService } from '../../../../../core/services/daily-cycle/daily-cycle.service';
 import {
     SHOP_PRICING,
     WARES_CATEGORIES,
     dailyShopStock,
+    flowerSeedShelf,
     scrollWareId,
     scrollWareRecipe,
     wardrobeWareAccessory,
@@ -130,6 +134,7 @@ describe('KecleonShopDialogComponent', () => {
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
                         addToBag: async () => true,
+                        deliverToBag: async (_itemId: string, qty: number) => ({ toBag: qty, toStorage: 0, locked: 0 }),
                         removeFromBag: async () => true,
                         earnMoney: async () => undefined,
                         getTownRecords: async () => ({}),
@@ -586,7 +591,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -658,13 +663,14 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
             pending = action.run() as Promise<void>;
         }
         fixture.detectChanges();
+        await vi.waitFor(() => expect(open).toHaveBeenCalled());
         // No card, ever, and a second F while the picker is up does nothing.
         expect(hover.isOpen()).toBe(false);
         hover.runPrimary();
         expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ data: { price: BALANCE.terrainRepickPrice } }));
         expect(restore).not.toHaveBeenCalled();
-        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('snow');
+        if (outcome === 'changed') vi.spyOn(TestBed.inject(HomeTerrainService), 'terrain').mockReturnValue('cliff');
         closed.next(undefined);
         closed.complete();
         await pending;
@@ -693,6 +699,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
         // Exercise the shared async action wrapper, not only buyGround():
         // it previously registered afterNextRender after this view died.
         hover.runPrimary();
+        await vi.waitFor(() => expect(TestBed.inject(DialogService).open).toHaveBeenCalled());
         fixture.destroy();
         await new Promise(resolve => setTimeout(resolve, 0));
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -804,6 +811,10 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1012,6 +1023,10 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         getStorage = async () => [];
         getHome = async () => ({ id: 'main' });
         addToBag = vi.fn(async () => true);
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1055,7 +1070,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -1161,6 +1176,10 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             else this.bag.push({ itemId, qty });
             return true;
         });
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1215,7 +1234,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -1330,7 +1349,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
      * on either page.
      */
     it('pages a new player\'s shelf of eight scrolls, and every scroll can be reached', async () => {
-        const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll')
+        const scrollRows = WARES_CATALOG.filter(row => row.kind === 'scroll' && scrollWareRecipe(row.id))
             .slice(0, 8)
             .map(row => ({ itemKey: row.id, shelf: row.shelf, buyPrice: row.buyPrice, qty: 1, seasonal: false }));
         expect(scrollRows).toHaveLength(8);
@@ -1409,6 +1428,10 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
             else this.bag.push({ itemId, qty, stickyQty: 0 });
             return true;
         });
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = vi.fn(async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1570,6 +1593,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         getHome = async (): Promise<{ id: string; rooms: Record<string, unknown>[] }> => ({ id: 'main', rooms: [] });
         canAddToBag = async () => true;
         addToBag = vi.fn(async () => true);
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         removeFromBag = vi.fn(async () => true);
         earnMoney = vi.fn(async () => undefined);
         spendMoney = vi.fn(async (amount: number) => {
@@ -1630,7 +1657,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
             ],
         }).compileComponents();
@@ -2232,7 +2259,7 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
                 {
                     provide: EmotePreviewArtService,
@@ -2306,6 +2333,27 @@ describe('KecleonShopDialogComponent — Wares emote shelf', () => {
         const el = await openShelf('story.shop.tab.emotes');
         expect(asked).toHaveBeenCalledWith(expect.objectContaining({ species: 'Pikachu' }), expect.anything());
         expect(el.querySelector('.grid [data-emote-art="loading"]')).toBeNull();
+    });
+
+    it('has a Play button for the emote only where nothing moves by itself', async () => {
+        const reduced = signal(true);
+        TestBed.overrideProvider(UiSettingsService, { useValue: { reduceMotion: reduced } });
+        const el = await openShelf('story.shop.tab.emotes');
+        await select(el, 'portrait.happy');
+        const play = () => el.querySelector<HTMLButtonElement>('[data-testid="emote-play"]');
+        const stage = () => el.querySelector('app-emote-preview.stage')!.classList;
+        expect(play()!.getAttribute('aria-label')).toContain('story.shop.emote.play_aria');
+        expect(stage()).not.toContain('pops');
+        play()!.click();
+        fixture.detectChanges();
+        expect(stage()).toContain('pops');
+        expect(play()!.getAttribute('aria-label')).toContain('story.shop.emote.stop_aria');
+        // Another emote is still until it is asked for too.
+        await select(el, 'anim.bounce');
+        expect(stage()).not.toContain('pops');
+        reduced.set(false);
+        fixture.detectChanges();
+        expect(play()).toBeNull();
     });
 
     it('lists every face before any other emote (owner, 2026-12-21)', async () => {
@@ -2495,6 +2543,10 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                             bag.push({ itemId, qty, stickyQty: 0 });
                             return true;
                         }),
+                        deliverToBag: async (itemId: string, qty: number) => {
+                            bag.push({ itemId, qty, stickyQty: 0 });
+                            return { toBag: qty, toStorage: 0, locked: 0 };
+                        },
                         getTownRecords: async () => town,
                         mutateTownRecords: async <T>(
                             mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,
@@ -2514,7 +2566,7 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                 { provide: TownRecordsService, useValue: { garden: async () => ({ wild: [] }) } },
                 {
                     provide: HomeTerrainService,
-                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow' },
+                    useValue: { def: () => ({ nameKey: 'terrain' }), terrain: () => 'meadow', pickOwed: async () => false },
                 },
                 { provide: PlantingGuideService, useValue: { maybeShow } },
             ],
@@ -2542,6 +2594,21 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
     const cells = (el: HTMLElement): HTMLButtonElement[] => [
         ...el.querySelectorAll<HTMLButtonElement>('.grid [role="gridcell"] button'),
     ];
+
+    it('shows the flower a bed of seeds grows into, in its own color, and nothing for a can', async () => {
+        const flower = vi.spyOn(TestBed.inject(ModelPictureService), 'flower').mockResolvedValue('blob:flower');
+        const el = await openPlants();
+        const press = async (name: string) => {
+            cells(el).find(cell => cell.getAttribute('aria-label')!.startsWith(name))!.click();
+            await settle();
+        };
+        const [seeds] = flowerSeedShelf(DAY), species = flowerSpeciesOf(seeds.itemKey)!;
+        await press(seeds.name);
+        expect(el.querySelector('[data-testid="seed-preview"] img')?.getAttribute('src')).toBe('blob:flower');
+        expect(flower).toHaveBeenLastCalledWith(species, flowerColour(species, FLOWER_ROW_SEED_GENES[seeds.itemKey]));
+        await press(ITEM_CONFIGS[WATERING_CAN_ID]?.name ?? getItemDef(WATERING_CAN_ID)!.name);
+        expect(el.querySelector('[data-testid="seed-preview"]')).toBeNull();
+    });
 
     it('asks for the guide once a watering can is bought, after focus is back on the shelf', async () => {
         const el = await openPlants();

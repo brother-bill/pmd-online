@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { html } from './html.ts';
 import type { SitePage } from './page.ts';
-import { API_LINK_PREFIX } from './site.ts';
+import { API_POST_PREFIX } from './site.ts';
 
 export const FIXTURE_SPA: Readonly<Record<string, readonly string[]>> = { '/': [], '/wiki': ['items', 'moves'] };
 
@@ -70,8 +70,8 @@ export function fixtureBuild({ ngsw = true }: { ngsw?: boolean } = {}): string {
     return dir;
 }
 
-/** One Discuss link found in a rendered page. */
-export interface FoundDiscussLink {
+/** One Discuss button found in a rendered page. */
+export interface FoundDiscussButton {
     /** `move:tackle`, as `openTopics()` and api-time key a topic. */
     key: string;
     /** The heading cell of the row it stands in. */
@@ -79,21 +79,22 @@ export interface FoundDiscussLink {
 }
 
 /**
- * Every Discuss link in `<main>`, in page order, each held to the rules they
- * share: the words, the accessible name of its own row, `nofollow`, a cell
- * other than the heading's (the search reads a row's name there), and an id
- * of lowercase letters and digits.
+ * Every Discuss button in `<main>`, in page order, each held to the rules they
+ * share: the words, the accessible name of its own row, a form that posts, a
+ * cell other than the heading's (the search reads a row's name there), and an
+ * id of lowercase letters and digits. No link goes where they post.
  */
-export function discussLinks(doc: Document): FoundDiscussLink[] {
-    return [...doc.querySelectorAll(`main a[href^="${API_LINK_PREFIX}"]`)].map(link => {
-        const href = link.getAttribute('href')!;
-        const row = (link.closest('tr')?.querySelector('th[scope="row"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-        assert.equal(link.textContent, 'Discuss', href);
-        assert.equal(link.getAttribute('aria-label'), `Discuss ${row} on Discord`, href);
-        assert.equal(link.getAttribute('rel'), 'nofollow', href);
-        assert.equal(link.parentElement?.localName, 'td', href);
-        const match = /^(move|ability)\/([a-z0-9]+)$/.exec(href.slice(API_LINK_PREFIX.length));
-        assert.ok(match, href);
+export function discussButtons(doc: Document): FoundDiscussButton[] {
+    assert.equal(doc.querySelectorAll(`[href*="${API_POST_PREFIX}"]`).length, 0, 'no link to a Discuss address');
+    return [...doc.querySelectorAll<HTMLButtonElement>(`main button[formaction^="${API_POST_PREFIX}"]`)].map(button => {
+        const path = button.getAttribute('formaction')!;
+        const row = (button.closest('tr')?.querySelector('th[scope="row"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        assert.equal(button.textContent, 'Discuss', path);
+        assert.equal(button.getAttribute('aria-label'), `Discuss ${row} on Discord`, path);
+        assert.equal(button.form?.getAttribute('method'), 'post', path);
+        assert.equal(button.parentElement?.localName, 'td', path);
+        const match = /^(move|ability)\/([a-z0-9]+)$/.exec(path.slice(API_POST_PREFIX.length));
+        assert.ok(match, path);
         return { key: `${match[1]}:${match[2]}`, row };
     });
 }

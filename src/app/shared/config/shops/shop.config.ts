@@ -9,7 +9,7 @@ import { SWATCH_FIT, compareSwatchFit, swatchOffered, type SwatchFitTable } from
 import { emotePrice, getEmoteDef, shopEmotes } from '../emotes/emote-registry';
 import type { EmoteDef } from '../emotes/emote-registry';
 import { CRAFTING_TABLE_ID, getFurnitureDef } from '../furniture-registry';
-import { CRAFT_RECIPES, getCraftRecipe } from '../craft-recipes.config';
+import { CRAFT_RECIPES, getCraftRecipe, isCraftOffered } from '../craft-recipes.config';
 import type { CraftRecipeDef } from '../craft-recipes.config';
 import type { FurnitureCategory } from '../furniture-registry';
 import { ACCESSORIES, WARDROBE_WARES, isEarnedAccessory } from '../accessories.config';
@@ -841,7 +841,7 @@ export interface WaresStockShelves {
  * dropped AFTER the server's roll, so it never changes what anyone else is
  * offered. A row this build cannot name (an id from a newer catalogue, which
  * this client could neither draw nor grant) is left off rather than shown as
- * a bare id.
+ * a bare id, and so is a retired one: older builds still sell it.
  */
 export function waresStockShelves(
     rows: WaresStockResponse['rows'],
@@ -869,7 +869,7 @@ export function waresStockShelves(
         }
         const recipe = scrollWareRecipe(row.itemKey);
         if (recipe) {
-            if (have.knownRecipes.has(recipe.id)) continue;
+            if (have.knownRecipes.has(recipe.id) || !isCraftOffered(recipe)) continue;
             shelves.scrolls.push({
                 itemKey: row.itemKey,
                 name: recipe.id,
@@ -882,7 +882,7 @@ export function waresStockShelves(
             continue;
         }
         const item = ITEM_REGISTRY[row.itemKey];
-        if (item?.category !== 'furniture') continue;
+        if (item?.category !== 'furniture' || item.retired) continue;
         shelves.furniture.push({
             itemKey: row.itemKey,
             name: ITEM_CONFIGS[row.itemKey]?.name ?? item.name,

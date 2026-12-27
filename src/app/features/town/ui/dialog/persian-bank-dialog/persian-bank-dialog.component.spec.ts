@@ -251,10 +251,10 @@ describe('PersianBankDialogComponent — the yard (#4606)', () => {
     });
 
     it('names the ground when the camp is what stops the yard (#6142)', async () => {
-        const { root } = await setup({ current: { w: 15, h: 15 }, stoppedBy: 'garden' });
+        const { root } = await setup({ current: { w: 15, h: 15 }, stoppedBy: 'spring' });
         expect(root.querySelector('button.yard-buy')).toBeNull();
         expect(root.querySelector('.yard-maxed')?.textContent?.trim())
-            .toBe('story.home.yard.maxed-ground(15,15,225,story.home.terrain.garden.name)');
+            .toBe('story.home.yard.maxed-ground(15,15,225,story.home.terrain.spring.name)');
     });
 
     it('buys on Enter and on Space alike', async () => {

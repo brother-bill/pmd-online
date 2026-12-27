@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { carry, familyOf, freshId, isShell, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
+import { carry, familyOf, freshId, inPlaceOf, isShell, nextIn, parseDecor, pieceLabel, pieceName, putAway, readCatalog, type DecorPiece } from './pack-room-decor';
 
 const piece = (id: string, x: number, y: number, z: number, on: string | null = null): DecorPiece => ({ id, file: 1, name: `R1_${id}`, x, y, z, turn: 0, on });
 /** A cup on a tray on a table, and a chair by itself. */
@@ -61,6 +61,8 @@ describe('decorating: names', () => {
         expect(readCatalog({ pieces: [{ id: 'R2_Painting_1', room: 2, hangs: true }, { id: 'R2_Table_1', room: 2 }] }).map(({ hangs }) => hangs)).toEqual([true, undefined]);
         expect(pieceName({ label: 'Coffee Bag 2' })).toBe('Coffee Bag');
         expect(readCatalog(null)).toEqual([]);
+        // Its room has no model of it: nobody could put it down.
+        expect(readCatalog({ pieces: [{ id: 'R8_Pencil_5', room: 8 }, { id: 'R8_Pencil_4', room: 8 }] }).map(({ name }) => name)).toEqual(['R8_Pencil_4']);
     });
 });
 
@@ -68,5 +70,41 @@ describe('decorating: a kept arrangement', () => {
     it('reads back what was kept, and nothing that is not an arrangement', () => {
         expect(parseDecor(JSON.parse(JSON.stringify(ROOM)))).toEqual(ROOM);
         for (const bad of [null, {}, [null], [{ ...ROOM[0], x: 'left' }], [{ ...ROOM[0], on: 4 }], [ROOM[0], ROOM[0]]]) expect(parseDecor(bad)).toBeNull();
+    });
+});
+
+describe('furniture coming into a room that is already walked in', () => {
+    const size: Record<string, number> = { table: 5, tray: 1, cup: 0.1, chair: 2 };
+    const pack = (...here: string[]) => ({ has: (_file: number, name: string) => here.includes(name.slice(3)), bulk: ({ id }: DecorPiece) => size[id] });
+    const ids = (pieces: readonly DecorPiece[]) => pieces.map(({ id }) => id);
+
+    it('comes as its files land, the large pieces first, and nothing before what it stands on', () => {
+        expect(ids(nextIn(ROOM, new Set(), pack('chair', 'tray', 'cup'), false))).toEqual(['chair']);
+        expect(ids(nextIn(ROOM, new Set(), pack('chair', 'table', 'tray'), false))).toEqual(['table', 'chair']);
+        expect(ids(nextIn(ROOM, new Set(['table', 'chair']), pack('chair', 'table', 'tray', 'cup'), false))).toEqual(['tray']);
+    });
+
+    it('leaves only a piece whose file never came behind, once nothing more is to come', () => {
+        expect(ids(nextIn(ROOM, new Set(['chair']), pack('chair', 'tray', 'cup'), true))).toEqual(['tray', 'cup']);
+    });
+});
+
+describe('two pieces in one place', () => {
+    const piece = (id: string, name: string, x: number, y = 0): DecorPiece => ({ id, file: 1, name, x, y, z: 0, turn: 0, on: null });
+
+    it('is only the very same place; anything else overlaps', () => {
+        const sign = piece('a', 'R1_Sign_1', 1);
+        expect(inPlaceOf(sign, [sign])).toBe(false);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1)])).toBe(true);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1.05)])).toBe(false);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Bush_1', 1, 0.5)])).toBe(false);
+        // Two of one model keep further off, however they are turned.
+        expect(inPlaceOf(sign, [{ ...piece('b', 'R1_Sign_1', 1.05), turn: 90 }])).toBe(true);
+        expect(inPlaceOf(sign, [piece('b', 'R1_Sign_1', 1.1)])).toBe(false);
+    });
+
+    it('leaves the middle of a carpet to what stands on it', () => {
+        expect(inPlaceOf(piece('a', 'R1_Table_1', 1), [piece('b', 'R1_Carpet_1', 1)])).toBe(false);
+        expect(inPlaceOf(piece('a', 'R1_Carpet_2', 1), [piece('b', 'R1_Carpet_1', 1)])).toBe(true);
     });
 });

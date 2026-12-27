@@ -112,6 +112,12 @@ export function bellyAlertFor(level: number): HudMeterAlert | null {
                 padding: 4px 10px;
             }
 
+            /* Stacked under a centered floor counter (hud-fit.ts) */
+            :host-context(.hud-frame.centered.phone[data-vitals='under-stack']) .vitals {
+                gap: 0;
+                padding: 0 10px;
+            }
+
             :host-context(.phone) .meter {
                 width: 180px;
                 --dhud-meter-track: 6px;

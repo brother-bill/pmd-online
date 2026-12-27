@@ -4,6 +4,7 @@ import type { PlotFacts, PlotPoint, PlotSceneSource, PlotTap } from '../../servi
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER, CAMP_FALLS_KIND } from '../../config/camp-3d-water.config';
 import type { CampSeasonSet } from './camp-3d-season';
+import type { RoomLayout } from '../../../../shared/lib/home-layout/placement';
 import { campBiome, type CampBiomeDrop, type CampBiomeLightColumn, type CampBiomeSnowfall } from '../../config/camp-biome.config';
 import { campSceneryFor } from '../../config/camp-scenery.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -22,7 +23,6 @@ import {
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../../../shared/lib/graphics/graphics-settings';
-import { PMD_GOLD } from '../../../../shared/config/ui-colours.config';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
@@ -47,10 +47,9 @@ import { home3dQualityOf, home3dSurfaceAnisotropy } from '../home/home-3d-decal'
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import type { Home3dActorReach } from '../home/home-3d-actors';
 import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
-import type { Camp3dDigOutline, Camp3dWater } from './camp-3d-effects';
+import type { CampWalkEffects } from './camp-3d-walk-effects';
 import type { Camp3dEditor, Camp3dEditorDrawn, Camp3dPlotRect } from './camp-3d-editor';
 import type * as Camp3dEditorChunk from './camp-3d-editor';
-import type { EmoteParticles } from '../home/home-3d-emote-particles';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import type * as Camp3dBladeGrassChunk from './camp-3d-blade-grass';
@@ -214,7 +213,7 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly wildFlowers: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
     readonly scenery: CampSceneryCounts;
-    /** Snowflakes falling now (the Snow's): none on the software row, a share on Low. */
+    /** Snowflakes falling now (winter's): none on the software row, a share on Low. */
     readonly snowflakes: number;
     /** The furniture lights now (`Camp3dLights`): the pool in the light count, the lights handed out, the glows drawn. */
     readonly lamps: Home3dLampState;
@@ -303,6 +302,8 @@ export class Camp3dScene {
     private lensBounds: readonly FoliageBound[] = [];
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
+    private readonly houseBox = new THREE.Box3();
+    private readonly sight = new THREE.Ray();
     /** The actors' rim, aimed at the sun or moon every draw (`aimBillboardRim`). */
     private readonly rim: BillboardRim = { color: new THREE.Color(0, 0, 0), step: new THREE.Vector2(0, 1) };
     /** The standing cards' rim, the same light at `CAMP_3D.look.cardRim` (`rimCard`). */
@@ -336,7 +337,7 @@ export class Camp3dScene {
     private readonly lightColumn: CampLightColumn | null;
     /** The ways off the camp, marked (`PlotFacts.exits`). */
     private readonly exits: CampExits;
-    /** The biome's falling snow (the Snow's), once its chunk lands (`startSnowfall`), or none. */
+    /** The biome's falling snow (winter's), once its chunk lands (`startSnowfall`), or none. */
     private snowfall: Camp3dSnowfallChunk.CampSnowfall | null = null;
     private snowfallLoading: Promise<void> | null = null;
     /** The sea of cloud under the Cliff's drop, once its chunk lands (`startClouds`), or none. */
@@ -385,7 +386,7 @@ export class Camp3dScene {
      * lights on the tiers that afford them, a glow on the ground below them.
      * Built once with the scene, so a restaged yard only hands the pool on.
      */
-    private readonly lamps = new Camp3dLights();
+    readonly lamps = new Camp3dLights();
     /** Scratch: an actor's tint from the glows near it. */
     private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -425,7 +426,7 @@ export class Camp3dScene {
      * ride in the editor's chunk, which the camp asks for after its first
      * drawn frame, so they stand from then on; null until it lands.
      */
-    private walkEffects: { readonly dig: Camp3dDigOutline; readonly water: Camp3dWater; readonly emotes: EmoteParticles } | null = null;
+    private walkEffects: CampWalkEffects | null = null;
     /**
      * The yard editor's layer (doc 77 §2.2, A2): the cursor, pick and
      * see-through, built on the editor's first call. Null for the walk,
@@ -482,7 +483,7 @@ export class Camp3dScene {
     private readonly leaderShown: Promise<void>;
     /** The lawn growing in after it lands (`uGrow`). */
     private readonly grow = new CampLawnGrow();
-    /** The model library, each model compiled (`precompile`) before it is handed on to stand, so its arrival draws without a hitch. */
+    /** The model library, each model compiled (`CampCompileQueue.arrive`) before it is handed on to stand, so its arrival draws without a hitch. */
     private readonly compiledModels: Camp3dModelSource = {
         load: (id, placeholder) => this.models.load(id, placeholder).then(model => (model === placeholder ? model : this.compiles.arrive(model, () => !this.disposed).then(() => model))),
     };
@@ -561,7 +562,7 @@ export class Camp3dScene {
             // solid prop has the forest stand a rock on its box until it ships.
             const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
             this.ledges = sceneryPlacements.filter(p => p.kind === CAMP_FALLS_KIND);
-            this.stepField = options.crowns.stepField(sceneryPlacements, this.world);
+            this.stepField = options.season?.stepField?.(this.world) ?? this.field;
             // The yard's grid, the ways off and Sudowoodo's stall: no shrub or tuft grows there. Nor at a
             // ledge's foot (it stands square: yaw 0), where its falls come down the bank: blades stood over them.
             const keepOut = [
@@ -569,7 +570,7 @@ export class Camp3dScene {
                 ...this.ledges.map(p => ({ x0: p.x - p.hx * 0.75, z0: p.z, x1: p.x + p.hx * 0.75, z1: p.z + p.hz * 1.3 })),
             ];
             this.foliage = new CampFoliage(
-                this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
+                this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, biome.world.shape ? [] : sceneryStandIns(sceneryPlacements, this.field.worldPerPx),
                 { seed: this.facts.terrainId, keepOut, crowns: options.crowns },
             );
             built.push(this.foliage);
@@ -578,7 +579,7 @@ export class Camp3dScene {
             const ground = options.ground ?? CAMP_3D.world;
             const mesh = { size: ground.size, coarseStep: ground.coarseStep * this.groundStepScale };
             // The blades (owner 2026-11-23) load as their own chunk, in the camp's own
-            // look; a camp without grass (the Snow) asks for none and draws none.
+            // look; a camp without grass asks for none and draws none.
             const blades = biome.grass.blades;
             // Where the camp's row is on, the blades' chunk asks for the ground cover's
             // beside them (`campLawn`), on their ground reading.
@@ -601,7 +602,7 @@ export class Camp3dScene {
                     chunk.scatterWildFlowers(this.world, wild, {
                         seed: this.facts.terrainId,
                         keepOut,
-                        clear: chunk.campFlowerKeepOut(this.facts, this.field.worldPerPx, biome.cover.hedges),
+                        clear: chunk.campFlowerKeepOut(this.facts, this.field.worldPerPx),
                         detail: (options.foliage ?? FULL_FOLIAGE).cover,
                         lawn: biome.grass.blades,
                     }),
@@ -699,7 +700,7 @@ export class Camp3dScene {
      * and the rest of what is drawn is queued for once the reveal is drawn.
      */
     start(): void {
-        if (this.raf || this.disposed) return;
+        if (this.raf || this.disposed || this.resting) return;
         if (!this.staging.isOpen) {
             this.staging.backstop();
             // Once the reveal is drawn: the rest of what is drawn, one program a
@@ -724,7 +725,7 @@ export class Camp3dScene {
             this.props.houseSettled(),
             this.cloudsLoading,
             this.seasonWorn && settledWithin(this.seasonWorn, limitMs),
-        ]).then(() => this.precompile(this.drawnObjects(this.camera)));
+        ]).then(() => this.compiles.ahead(this.drawnObjects(this.camera), false, () => !this.disposed));
         return this.reveal;
     }
 
@@ -754,11 +755,6 @@ export class Camp3dScene {
         compile: (objects, whole) => this.compileNow(objects, whole),
         program: material => (this.renderer.properties?.get(material) as { currentProgram?: { isReady(): boolean } } | undefined)?.currentProgram,
     }, CAMP_3D.reveal, () => this.staged);
-
-    /** `CampCompileQueue.ahead` for this scene: the list as it is. */
-    private precompile(objects: readonly THREE.Object3D[]): Promise<void> {
-        return this.compiles.ahead(objects, false, () => !this.disposed);
-    }
 
     /**
      * Ask for `objects`' programs now, as they will be drawn: into the post
@@ -848,11 +844,34 @@ export class Camp3dScene {
         if (this.grow.growing) this.uniforms.uGrow.value.z = this.grow.step(nowMs, this.reducedMotion) ?? LAWN_GROWN;
     }
 
+    private resting = false;
+
+    /**
+     * The player is indoors: nothing is drawn, and the pictures, the shadow
+     * map and the buffers of the draw leave the graphics card, which the room
+     * needs. The shaders and the models stay, for linking and building them
+     * again is most of what coming back into a new view took (2.7 s of black).
+     */
+    rest(on: boolean): void {
+        const { lastSize } = this;
+        if (on === this.resting) return;
+        if (on) {
+            this.resize(1, 1, 1);
+            this.lastSize = lastSize;
+            // Late or never, no harm: a camp drawn again is only given its pictures once more.
+            import('./camp-3d-rest').then(chunk => chunk.freePictures(this.scene, this.shadows), () => null);
+        }
+        this.resting = on;
+        if (!on && lastSize) this.resize(...lastSize);
+        this.start();
+    }
+
     /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
         const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
         this.lastSize = [width, height, devicePixelRatio];
+        if (this.resting) return;
         const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);
@@ -1195,12 +1214,11 @@ export class Camp3dScene {
         const target = home3dOutlineTarget(editing, this.editor?.highlighted ?? null, prompt);
         if (!target) return [];
         if (target.kind === 'piece') return this.props.pieceObjects(target.instanceId);
-        const object = target.kind === 'house' ? this.props.houseObject()
+        // A ring round the house drawn see-through would fill it: its hull shows through the walls.
+        const object = target.kind === 'house' ? (this.props.houseSeeThrough ? null : this.props.houseObject())
             : target.kind === 'sign' ? this.props.signObject()
                 : target.kind === 'wares' ? this.props.wares
-                    // A slot's sign stands only in its own lot view (`Home3dScene`), never on the camp.
-                    : target.kind === 'lot' ? null
-                        : this.props.pickupObject(target.id);
+                    : this.props.pickupObject(target.id);
         return object ? [object] : [];
     }
 
@@ -1441,6 +1459,16 @@ export class Camp3dScene {
         castShadows(this.props);
     }
 
+    /** The yard as its editor has it, which is not what is saved yet (`CampStage`); the camp's next frame shows the saved one again. */
+    async showYard(yard: RoomLayout): Promise<void> {
+        const next = this.disposed ? null : this.garden.sync({ yard, day: null });
+        if (!next) return;
+        const stood = this.props.restage(next.facts, next.gardenDay);
+        castShadows(this.props);
+        await stood;
+        castShadows(this.props);
+    }
+
     /** A restaged piece came or went: the pool lights the yard on screen, and a campfire's light moves the light count. */
     private restood(fires: boolean): void {
         if (this.disposed) return;
@@ -1555,7 +1583,7 @@ export class Camp3dScene {
             this.ensureEditor();
             return null;
         }
-        this.outline = new chunk.ObjectOutline({ colour: PMD_GOLD, widthPx: HOME_3D.highlight.outlinePx, name: 'camp-3d-outline' });
+        this.outline = chunk.campOutline();
         return this.outline;
     }
 
@@ -1572,13 +1600,7 @@ export class Camp3dScene {
             if (wanted) this.ensureEditor();
             return null;
         }
-        const sheet = (key: string) => this.options.particleSheet?.(key) ?? null;
-        const texture = (art: ParticleFlipbookSheet) => this.textures.image(particleSheetPath(art));
-        const dig = new chunk.Camp3dDigOutline(this.field);
-        const water = new chunk.Camp3dWater(this.field, { sheet, texture });
-        const emotes = new chunk.EmoteParticles({ name: 'camp-3d-emote', sheet, texture, place: effect => this.field.toWorld(effect.x, effect.y) });
-        this.scene.add(dig.mesh, water.group, emotes.group);
-        this.walkEffects = { dig, water, emotes };
+        this.walkEffects = chunk.campWalkEffects(this.scene, this.field, this.textures, this.options.particleSheet);
         return this.walkEffects;
     }
 
@@ -1633,8 +1655,8 @@ export class Camp3dScene {
     }
 
     /**
-     * The Snow's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
-     * the Snow's biome asks for it, so no other camp downloads it. It
+     * Winter's falling snow (`camp-3d-snowfall.ts`), its own chunk: only
+     * a winter biome asks for it, so no other camp downloads it. It
      * takes the light, the setting and the viewport as they stand when it
      * lands. A chunk that fails leaves the camp without snow.
      */
@@ -1726,6 +1748,8 @@ export class Camp3dScene {
             chunk => {
                 this.editorLoading = false;
                 this.editorChunk = chunk;
+                // After the reveal, so the house has had its answer (`revealReady`).
+                void this.staging.opened.then(() => this.compiles.parallel && chunk.compileWalkLooks(this.props, this.outlineLayer(!this.disposed), this.compileNow.bind(this)));
                 const asked = this.editorAsked;
                 this.editorAsked = null;
                 if (this.disposed || !asked) return;
@@ -1827,8 +1851,8 @@ export class Camp3dScene {
      * (the home scene's rule: a silent throw froze the view).
      */
     private readonly frame = (nowMs: number): void => {
-        if (this.disposed) return;
         this.raf = 0;
+        if (this.disposed || this.resting) return;
         // A tick the fps cap says is early draws nothing and waits for the next.
         if (!this.frameCap.due(nowMs)) {
             this.raf = requestAnimationFrame(this.frame);
@@ -1975,6 +1999,15 @@ export class Camp3dScene {
             this.camera.updateMatrixWorld();
         }
         this.uniforms.uFocus.value.copy(this.pivot);
+        // Turned round behind it, the house stands before the leader: see-through while it does, unless the leader is in it.
+        if (!this.editor?.active) {
+            this.props.setHouseSeeThrough(house => {
+                const box = this.houseBox.setFromObject(house);
+                this.sight.set(this.pivot, this.lensAt.copy(this.camera.position).sub(this.pivot).normalize());
+                const hit = box.containsPoint(this.pivot) ? null : this.sight.intersectBox(box, this.lensAt);
+                return !!hit && hit.distanceTo(this.pivot) < this.camera.position.distanceTo(this.pivot);
+            });
+        }
         const { uFadeOn } = this.uniforms;
         const inside = insideAnyBound(this.camera.position, this.foliage.solidBounds, fade.beside) ? 2 : 1;
         uFadeOn.value = this.reducedMotion || !uFadeOn.value ? inside : uFadeOn.value + (inside - uFadeOn.value) * (1 - Math.exp(-2 * arm.easeOut * dt));
@@ -2007,7 +2040,7 @@ function castShadows(props: Camp3dProps): void {
  * else none.
  */
 function campYardSquareOf(facts: PlotFacts): Camp3dPlotRect | null {
-    if (facts.house) return campYardSquare(facts.house.door, facts.terrainId);
+    if (facts.house) return campYardSquare(facts.home ?? facts.house.door, facts.terrainId);
     const { yard, yardOrigin } = facts;
     return yard ? { x: yardOrigin.x, y: yardOrigin.y, w: yard.w * CELL_PX, h: yard.h * CELL_PX } : null;
 }

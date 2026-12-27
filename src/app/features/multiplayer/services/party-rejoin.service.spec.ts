@@ -51,6 +51,7 @@ class FakeSession {
     refusedFull = this._refusedFull.asReadonly();
     isActive = () => this._shareCode() !== null;
     hasLivePeers = () => this._peers().length > 0;
+    livePeerIds = () => this._peers().map(peer => peer.peerId);
     connectionEpoch = () => this.epoch;
     /** What the join came to (`MpEventLogService.joinUnanswered`), and the attempts begun. */
     readonly joinUnanswered = signal<'no-peer' | 'no-signaling' | 'no-route' | null>(null);
@@ -867,6 +868,61 @@ describe('PartyRejoinService', () => {
             session.onWhereabouts?.({ location: 'dungeon', run: dungeonAnswer }, FRIEND);
             expect(follow).toHaveBeenLastCalledWith(dungeonAnswer);
             expect(follow).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('is a teammate in the run we take up again (doc 105 §7)', () => {
+        const ours = { dungeonId: 'tiny-woods', runSeed: 99 };
+        const theirs = (runId: string, over: Partial<RunStartPayload> = {}): RunStartPayload => ({ ...ours, floor: 3, runId, ...over });
+        const say = (from: string, run?: RunStartPayload) =>
+            session.onWhereabouts?.(run ? { location: 'dungeon', run } : { location: 'hub' }, from);
+
+        beforeEach(() => {
+            session.joinParty('QK7PW3');
+            (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([{ peerId: FRIEND }, { peerId: 'ccc-third' }]);
+        });
+
+        it('the first who is ends it; nobody does, once everybody has answered', async () => {
+            const found = rejoin.partyInRun(ours);
+            say(FRIEND, theirs('b', { runSeed: 7 }));
+            say('ccc-third', theirs('c'));
+            await expect(found).resolves.toMatchObject({ runId: 'c' });
+            const nobody = rejoin.partyInRun(ours);
+            say(FRIEND);
+            say('ccc-third', theirs('b', { dungeonId: 'thunderwave-cave' }));
+            await expect(nobody).resolves.toBeNull();
+        });
+
+        it('beside our own start, the lowest id before ours, with everybody heard', async () => {
+            const found = rejoin.partyInRun(ours, 'm');
+            say(FRIEND, theirs('c'));
+            say('ccc-third', theirs('b'));
+            await expect(found).resolves.toMatchObject({ runId: 'b' });
+            const ourOwn = rejoin.partyInRun(ours, 'm');
+            say(FRIEND, theirs('m'));
+            say('ccc-third', theirs('x'));
+            await expect(ourOwn).resolves.toBeNull();
+        });
+
+        it('asks again, waits for nobody who left, and gives up on one who never answers', async () => {
+            const left = rejoin.partyInRun(ours);
+            say(FRIEND);
+            session.peerAppears();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsRetryMs);
+            await expect(left).resolves.toBeNull();
+            const asked = session.whereRequests;
+            const silent = rejoin.partyInRun(ours);
+            await vi.advanceTimersByTimeAsync(BALANCE.partyResumeAskMs);
+            await expect(silent).resolves.toBeNull();
+            expect(session.whereRequests).toBeGreaterThan(asked + 1);
+        });
+
+        it('is null at once with nobody to ask, and for a party left meanwhile', async () => {
+            const asked = rejoin.partyInRun(ours);
+            session.leaveParty();
+            say(FRIEND, theirs('a'));
+            await expect(asked).resolves.toBeNull();
+            await expect(rejoin.partyInRun(ours)).resolves.toBeNull();
         });
     });
 

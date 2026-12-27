@@ -83,6 +83,12 @@ describe('cosmetic seats: the per-facing anchor choice', () => {
         expect(piplup.hat![up]!.y).toBeGreaterThan(DEFAULT_SLOT_SEATS.hat.up.y);
     });
 
+    it('keeps the seats set by eye through a rewrite of the table: Exeggutor\'s hat on its leaves, Pidgeot\'s glasses on its eye', () => {
+        const [exeggutor, pidgeot] = ['0103', '0018'].map(key => decodeBodyFit(COSMETIC_FIT[key])!);
+        expect(exeggutor.hat![0]).toEqual({ x: 0, y: -14 });
+        expect(pidgeot.face![2]).toEqual({ x: -3, y: 0 });
+    });
+
     it('rides each slot\'s own dot', () => {
         for (const def of ACCESSORIES) expect(def.anchor).toBe(SLOT_ANCHOR[def.slot]);
     });

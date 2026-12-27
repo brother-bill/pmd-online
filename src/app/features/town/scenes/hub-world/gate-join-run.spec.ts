@@ -86,6 +86,7 @@ function standIn(options: StandInOptions = {}) {
     };
     const sceneActive = { value: true };
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         hubVisitId: 4,
         scene: { isActive: () => sceneActive.value },
         rejoin: { locatePartyRun, noteFollowBlocked: vi.fn() },
@@ -291,6 +292,7 @@ describe('the gate hands a Join to the square', () => {
         const joinPartyRunFromGate = vi.fn(async (_dungeonId: string | null) => undefined);
         const launchRun = vi.fn(async () => undefined);
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            bagExtras: { moveOnSetOut: async () => undefined },
             selectOpen: false,
             cutsceneActive: false,
             dialogService: { hasOpenDialogs: () => false },

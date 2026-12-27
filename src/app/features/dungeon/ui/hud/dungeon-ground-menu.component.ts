@@ -1759,7 +1759,7 @@ export class DungeonGroundMenuComponent {
         // Face in place, stay-on (doc 69 §7): on a touch phone on its side
         // the bar that holds the toggle is put away, and holding Y is the
         // only other way to turn on the spot.
-        if (this.phoneLayout.sideways()) rows.push(this.faceOption());
+        if (this.phoneLayout.faceInMenu()) rows.push(this.faceOption());
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
         // on a floor, behind the developer gate (F3 is the keyboard's).
         if (this.debugTools.canUseDevTools()) {
@@ -3603,7 +3603,8 @@ export class DungeonGroundMenuComponent {
      * Park the run on the expedition board and head home (doc 05 §4), after
      * saying what a park keeps (owner ruling 2026-12-09/10): nothing gained
      * on this floor, so the prompt names what would stay behind and opens on
-     * the answer that costs nothing when anything would. A tutorial run, a
+     * the answer that costs nothing when anything would, and the wallet, which
+     * stays with the run (owner 2026-12-27). A tutorial run, a
      * dojo bout and a spar take the row too, and none of them parks, so they
      * leave as before, unasked.
      */
@@ -3643,11 +3644,16 @@ export class DungeonGroundMenuComponent {
                 return count > 1 ? `${name} ×${count}` : name;
             })
             .join(', ');
+        const poke = this.walletPoke();
+        const note = [
+            ...(poke > 0 ? [this.t('dungeon.hud.rest.poke', { money: String(poke) })] : []),
+            ...(items ? [this.t('dungeon.hud.rest.left', { items })] : []),
+        ].join(' ');
         void this.dialogService
             .confirm({
                 title: this.t('dungeon.hud.rest.title'),
                 body: this.t('dungeon.hud.rest.body'),
-                ...(items ? { note: this.t('dungeon.hud.rest.left', { items }) } : {}),
+                ...(note ? { note } : {}),
                 confirmLabel: this.t('dungeon.hud.rest.yes'),
                 cancelLabel: this.t('dungeon.hud.rest.no'),
                 defaultTo: items ? 'cancel' : 'confirm',

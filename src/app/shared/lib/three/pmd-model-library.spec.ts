@@ -422,6 +422,14 @@ describe('PmdModelLibrary', () => {
             expect(manifest).toHaveBeenCalledTimes(1);
         });
 
+        it('asks for no tier a row does not name, and checks for none it does', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.desktop.glb`]: 200 });
+            const named = { ...TIERED, tree: { ...TIERED['tree'], tiers: ['phone', 'desktop'] as const } };
+            const { lib } = library(fetch, { registry: named, tier: 'high', manifest: async () => null });
+            await lib.load('tree', new THREE.Object3D());
+            expect(urls(fetch)).toEqual([`GET ${CDN}models/tree.desktop.glb`]);
+        });
+
         it('falls back a tier when the higher one is missing from the manifest, or from the CDN', async () => {
             const listed = cdn({ [`${CDN}models/tree.phone.glb`]: 200 });
             const a = library(listed, { registry: TIERED, tier: 'high', manifest: async () => ({ models: { tree: { phone: 100 } } }) });

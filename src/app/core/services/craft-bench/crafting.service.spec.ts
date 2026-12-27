@@ -1,3 +1,5 @@
+import { PIECE_HOME, type PieceHome } from './piece-home';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -38,7 +40,7 @@ interface Seed {
     townRecords?: Row[];
 }
 
-function setup(seed: Seed = {}) {
+function setup(seed: Seed = {}, pieceHome?: PieceHome) {
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '', ...seed.profile }],
         bag: seed.bag ?? [],
@@ -52,6 +54,7 @@ function setup(seed: Seed = {}) {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DatabaseService, useValue: fake.service },
+                ...(pieceHome ? [{ provide: PIECE_HOME, useValue: pieceHome }] : []),
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 // Dismissed: an interactive grant with no room stays owed.
                 { provide: DialogService, useValue: { open: () => ({ closed: of(undefined) }) } },
@@ -181,11 +184,11 @@ describe('CraftingService.craft — refusals write nothing', () => {
 
     it('refuses a recipe the player has not learned', async () => {
         const h = setup({
-            bag: [{ itemId: 'iron_ore', qty: 3 }, { itemId: 'tongs', qty: 1 }],
+            bag: [{ itemId: 'plank', qty: 3 }, { itemId: 'nails', qty: 2 }, { itemId: 'saw', qty: 1 }, { itemId: 'hammer', qty: 1 }],
             townRecords: [{ id: 'main', crafting: { v: 1, known: TOP_TABLE } }],
         });
         const before = snapshot(h.collections);
-        const result = await h.crafting.craft('iron_ingot');
+        const result = await h.crafting.craft('plank_shelf');
         expect(result).toMatchObject({ ok: false, reason: 'not-known' });
         expect(snapshot(h.collections)).toBe(before);
     });
@@ -310,7 +313,7 @@ describe('CraftingService.craft — spend and deliver', () => {
             storage: [{ itemId: Object.keys(FURNITURE_REGISTRY)[0], qty: BALANCE.homeStorageStacksByTier[0] }],
         });
         expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'bag' });
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(bagOf(h.collections)).toMatchObject([{ itemId: 'hammer', qty: 1 }]);
         expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(0);
         expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
     });
@@ -514,5 +517,42 @@ describe('SaveService.spendItems', () => {
             ]),
         ).toBe(true);
         expect(storageOf(h.collections)).toEqual([]);
+    });
+});
+
+describe('CraftingService — furniture of the art packs', () => {
+    const stock = () => ({ bag: [{ itemId: 'plank', qty: 25 }, { itemId: 'twigs', qty: 16 }, { itemId: 'saw', qty: 1 }] });
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        usePacks(false);
+        convertFurniture(false);
+    });
+
+    it('goes home, two of them at once, and is owed nowhere', async () => {
+        const home: [string, number][] = [];
+        const h = setup(stock(), { addPieces: async (ware, count) => home.push([ware, count]) > 0 });
+        expect(await h.crafting.craft('pack_low_stool', { count: 2 })).toMatchObject({ ok: true, delivery: 'home', count: 2 });
+        expect(home).toEqual([['268/R268_Stool_1', 2]]);
+        expect(['plank', 'twigs', 'saw'].map(id => qtyIn(bagOf(h.collections), id))).toEqual([5, 0, 1]);
+        expect(ledgerOf(h.collections)).toEqual([]);
+    });
+
+    it('spends nothing when the home is full, or could not be written', async () => {
+        const full = setup(stock(), { addPieces: async () => false });
+        const before = snapshot(full.collections);
+        expect(await full.crafting.craft('pack_low_stool')).toMatchObject({ ok: false, reason: 'home-full' });
+        expect(snapshot(full.collections)).toBe(before);
+        const broken = setup(stock(), { addPieces: () => Promise.reject(new Error('no write')) });
+        await expect(broken.crafting.craft('pack_low_stool')).rejects.toThrow('no write');
+        expect(snapshot(broken.collections)).toBe(before);
+    });
+
+    it('is not made while the old furniture stands', async () => {
+        convertFurniture(false);
+        const h = setup(stock(), { addPieces: async () => true });
+        expect(await h.crafting.craft('pack_low_stool')).toMatchObject({ ok: false, reason: 'unknown' });
     });
 });

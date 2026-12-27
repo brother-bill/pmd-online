@@ -74,6 +74,7 @@ import { drawableHouse, houseDoorX, houseForTier } from '../../../shared/config/
 import type { HouseDef } from '../../../shared/config/home/house-registry';
 import { camp3dHouseModelId } from '../lib/camp-model-ids';
 import { houseModelFootprintPx } from '../lib/house-model-footprint';
+import { packHouseFor } from '../config/pack-houses.config';
 import {
     confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../lib/house-visual';
@@ -88,14 +89,13 @@ import {
     starterGardenPlacements,
     yardOrigin,
 } from './base-ground';
-import { lotCampFacts, lotCampFrame, lotCampToRoom } from './lot-camp-view';
+import { campSpotsCheck, houseScaleOn, type CampSpotsCheck, type StandingSpots } from './camp-spots-check';
 import { campDoor, campExitFacts, campPlotFacts, campStations, yardCampFacts } from './yard-camp-view';
 import type { CampHouse } from './yard-camp-view';
-import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { PlacedArtLoader } from './placed-art';
 import { drawPlacedItem } from './placed-props';
-import { fitHouseModel, liesFlat, plotPropColliders, scaleHouseModel, type PlotHouse } from './plot-prop-colliders';
+import { doorstep, houseColliderBoxes, liesFlat, plotPropColliders, reachesDoor, scaleHouseModel, type PlotHouse, type PlotPropColliderInput } from './plot-prop-colliders';
 import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
@@ -104,7 +104,9 @@ import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
+import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
+import { RoomCurtain } from '../services/room-curtain.service';
 import { View2dOnlyService, plainRoom } from '../services/view-2d-only.service';
 import { View3dHandoverService } from '../services/view-3d-handover.service';
 import type { PlotFacts, PlotFrame, PlotSceneSource, PlotTap } from '../services/camp-3d-walk.service';
@@ -117,9 +119,12 @@ import { HomeEditorStore } from '../services/home-editor.store';
 import { HomePieceToolbarService, samePieceToolbarAnchor, type PieceToolbarAnchor } from '../services/home-piece-toolbar.service';
 import { pieceArtEdges, pieceToolbarBox2d, roomBoxToClient, type Edges2d } from '../lib/piece-toolbar-anchor-2d';
 import type { HomeStay } from '../ui/dialog/pack-room-dialog/pack-room-dialog.component';
+import { PackHomeService } from '../services/pack-home.service';
 import { YardPiecesService } from '../services/yard-pieces.service';
-import { takenGround } from '../view-3d/rooms/pack-yard';
-import type { YardPlot } from '../view-3d/rooms/pack-yard-plot';
+import { YardBedsService } from '../services/yard-beds.service';
+import { readSpots, type CellsAway } from '../lib/camp-spots';
+import { coveredCells, inTheWay, takenGround } from '../view-3d/rooms/pack-yard';
+import type { YardBox, YardMoves, YardNeeds, YardPiece, YardPlot, YardSpots } from '../view-3d/rooms/pack-yard-plot';
 import type { RoomBody } from '../view-3d/rooms/pack-room';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { packsOn, yardPiecesOn } from '../../../shared/config/pack-assets';
@@ -221,7 +226,7 @@ import {
 } from './interior-set';
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home-draw/yard-ground';
-import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts, Home3dYardHouse } from '../services/home-3d-overlay.service';
+import type { Home3dRoomFrame, Home3dYardFacts } from '../services/home-3d-overlay.service';
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import { FlowerStripSway } from './flower-strip-sway';
 import { placedPropName } from './placed-props';
@@ -243,6 +248,7 @@ import {
     digTargetCell,
     flowerVerbs,
     gardenRefusalKey,
+    yardRefusalKey,
 } from '../lib/garden-verbs';
 import type { FlowerVerb } from '../lib/garden-verbs';
 import { gardenStatusLine, gardenStatusPlant, gardenWaterPrompt, renderGardenPhrase, renderGardenStatus } from '../lib/garden-status';
@@ -264,23 +270,12 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { districtArtVisit } from '../../../core/scenes/district-kit/district-lighting';
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { FriendPlotsService } from '../services/friend-plots.service';
-import type { FriendLotView, FriendPlotsRead } from '../services/friend-plots.service';
-import { plotEditTarget } from '../lib/plot-edit-gate';
-import type { PlotEditTarget } from '../lib/plot-edit-gate';
+import { PlotRefundsService } from '../services/plot-refunds.service';
 import { houseDoor, type HouseDoor } from '../lib/decorate-entry';
 import { parseYardSpot, readDecorateWalkIn, type YardSpot } from '../lib/decorate-return';
-import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
-import { FriendPlotSignDialogComponent } from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
-import type {
-    FriendPlotHost,
-    FriendPlotSignData,
-    FriendPlotSignResult,
-} from '../ui/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
-import { friendCardName } from '../../multiplayer/ui/dialog/friend-action/friend-action.component';
-import { FRIEND_PLOT_SLOTS, PLOT_SIGN_ART, friendLotRoom, showHouseFor } from '../config/friend-plots';
-import { WARES_KEEPER, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
+import { PLOT_SIGN_ART } from '../config/road-sign';
+import { WARES_KEEPER, WARES_PROMPT_LIFT_WORLD, WARES_STALL_ART, waresKeeper3dPoint, waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 
@@ -289,6 +284,8 @@ import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 const HOME_BELL_SFX = 'EVT_Assembly_Bell';
 /** Where a rung piece keeps its running rock, so a second ring restarts it. */
 const BELL_SWAY_DATA = 'bell-sway';
+/** How near one of the packs' seats is sat on from, cells of the yard. */
+const YARD_SEAT_REACH = 0.9;
 
 const HOME_DIALOG = { backdropClass: 'cdk-overlay-transparent-backdrop' } as const;
 
@@ -310,12 +307,8 @@ interface WaresStallDrawn {
     destroy(): void;
 }
 
-/** The road sign's question (doc 65): Friend Areas, friends' homes or the friend plots. */
+/** The road sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
-/** The road sign's Friend plots list (owner 2026-11-24): one row per slot, and Back. */
-const PLOT_LIST_CHOICE = 'plot-list';
-/** The Friend plots list's row that goes back to the road sign's question. */
-const PLOT_LIST_BACK = 'back';
 /** The flower bed's verb choice and the carried flower's set-down choice (v2). */
 const FLOWER_VERB_CHOICE = 'flower-verb';
 const FLOWER_DIG_CHOICE = 'flower-dig';
@@ -449,10 +442,6 @@ function residentFromSnap(
  * until the owner moved the shop to Sudowoodo on the square on 2026-10-13;
  * this is that shop coming back to the base with its new keeper.)
  *
- * The friend-plot slots (doc 22 §6.4, ticket #2018) are no walk-up of their
- * own: they are rows of the road sign's menu (owner 2026-11-24,
- * `openPlotList`), so a camp stands one signpost, not four.
- *
  * `pickup:<id>` are the camp's ground pickups (ticket #3303, step 6), one per
  * node `CampPickupsService.available()` lists and the scene has drawn. They
  * are not on the maps either: `camp-pickups.config.ts` authors them, held a
@@ -542,7 +531,7 @@ interface Walk3dUse {
  * plot" and doc 33 re-founded on one of PMD's friend-area camps.
  *
  * The scene key and presence tag are still the plot's: there is ONE west
- * road, and where it leads is the owner's choice out of seven camps. So the
+ * road, and where it leads is the owner's choice out of four camps. So the
  * descriptor is resolved per visit (`resolveDescriptor`), the three anchors
  * come off that camp's own map, and the yard is the ground within
  * `yardRadiusByTier` cells of the door instead of a painted 8×4 rectangle.
@@ -576,7 +565,9 @@ export class PlotScene extends DistrictScene {
     private narration?: object;
     private homeWelcome?: object;
     private rescueThanks?: object;
-    private groundOffer?: object;
+    private campAsk?: object;
+    /** The save whose camp window was closed without a pick, until the game is started again. */
+    private campAskPutOff?: number;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly tutorialReward = inject(TutorialRewardService);
     private readonly battleSfx = inject(BattleSfxService);
@@ -590,7 +581,10 @@ export class PlotScene extends DistrictScene {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly roomCurtain = inject(RoomCurtain);
     private readonly yardPieces = inject(YardPiecesService);
+    private readonly yardBeds = inject(YardBedsService);
+    private readonly packHomes = inject(PackHomeService);
     /** 2D-only mode (owner 2026-12-21): the one default camp and room, nothing customizable. */
     private readonly view2d = inject(View2dOnlyService);
     private readonly waresShop = inject(WARES_SHOP);
@@ -619,7 +613,7 @@ export class PlotScene extends DistrictScene {
     /** A developer map preview: the plot is shown, its day roll and seeding are not run. */
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly injector = inject(Injector);
-    private readonly friendPlots = inject(FriendPlotsService);
+    private readonly plotRefunds = inject(PlotRefundsService);
     private readonly campPickups = inject(CampPickupsService);
 
     /** The plot's ground is a save read, so `preload` cannot know it. */
@@ -635,6 +629,14 @@ export class PlotScene extends DistrictScene {
      * is the point of authoring the points onto the maps.
      */
     private anchors: Partial<Record<PlotAnchorKey, MapPoint>> = {};
+    /** The map's own `house` point, the middle of the yard: `anchors.door` is where the house stands. */
+    private homePoint: MapPoint | undefined;
+    /** Where the house and the shop stand on this staging. */
+    private spots: StandingSpots | null = null;
+    /** What says where they should stand may have changed since. */
+    private spotsUnchecked = false;
+    private spotsWatcher?: EffectRef;
+    private spotsCheck?: { readonly key: string; readonly check: CampSpotsCheck };
     /** Which camp this visit is standing on — the descriptor's own row. */
     private terrain: TerrainDef = terrainFor(DEFAULT_TERRAIN);
     /** The structure on the plot this visit (tier 0 is always a tent). */
@@ -815,6 +817,8 @@ export class PlotScene extends DistrictScene {
     // ─── walk-up verbs (doc 31 §2.3, D2) ───
     /** The yard piece the leader is standing next to, recomputed per frame. */
     private yardInteraction?: HomeInteraction;
+    /** The seat of the packs' the key reaches, when nothing else does. */
+    private yardSeat?: YardPiece;
     /** What the walk-up prompt is about now (`updatePrompt`), for a 3D view's outline; null for nothing drawn as one object. */
     private promptTarget: WalkPromptTarget | null = null;
     /**
@@ -830,6 +834,8 @@ export class PlotScene extends DistrictScene {
         shadowDepth: number;
         visible: boolean;
         at: number;
+        /** On a seat of the packs' in the yard: how high (`YardSeat.lift`). */
+        lift?: number;
     };
 
     // ─── the editor cursor + residents (T2b) ───
@@ -856,38 +862,6 @@ export class PlotScene extends DistrictScene {
     private detachYardCamp?: () => void;
     /** Follows the editor opening and closing, and publishes the yard's camp while it is open (`syncYardCamp`). */
     private yardCampWatcher?: EffectRef;
-
-    // ─── friend plots (doc 22 §6.4, ticket #2018) ───
-    /** The three slots of the road on screen as last read; null where none can be. */
-    private plotRead: FriendPlotsRead | null = null;
-    /** Bumped per read, so an older answer never overwrites a newer one. */
-    private plotReadTicket = 0;
-    /**
-     * In a sold slot's view, its holder's card name once read, for the slot
-     * it was read for: the plot scene's read stayed with that scene, and the
-     * 3D view's sign names them (`home3dLot`). A signal, because the view may
-     * be up before it lands; keyed on the slot view, because this scene is
-     * reused for the next one.
-     */
-    private readonly lotHolder = signal<{ readonly lot: FriendLotView; readonly name: string | null } | null>(null);
-    /**
-     * The visit operation whose arrival at the deed holder's own sign has
-     * been spent. NOT reset per staging: a restart onto the host's ground is
-     * the arrival, and coming back out of the host's house is not another.
-     */
-    private plotArrivalOperation = -1;
-    /**
-     * The server's `viewer` block for a live host's road, once per visit:
-     * the slots themselves come from `homeSnap` (the only thing a peer
-     * draws), but who may buy one is still api-time's to say.
-     */
-    private liveViewer: { operation: number; viewer: FriendPlotsResponse['viewer'] } | null = null;
-    /** Follows a live host's re-sent plots for "May decorate" while a lot view is up. */
-    private plotPermissionWatcher?: EffectRef;
-    /** The last live slot drawn as a lot, so a redraw reuses one room object per copy. */
-    private liveLotMemo: { plot: FriendPlot; room: RoomLayout } | null = null;
-    /** The live host's plots the signs were last stood up from (see `followLivePlots`). */
-    private signedLivePlots: unknown = undefined;
 
     // ─── visiting (T2c) ───
     /** True while the visit dialog / a visit transition owns the scene. */
@@ -1015,6 +989,12 @@ export class PlotScene extends DistrictScene {
         return snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
+    }
+
+    /** The level of the home that stands here, the host's while visiting: what the packs' house goes by. */
+    private homeLevel(): number {
+        if (!packsOn()) return 0;
+        return this.visits.snapshot()?.tier ?? this.editor.tier();
     }
 
     /**
@@ -1207,6 +1187,9 @@ export class PlotScene extends DistrictScene {
         if (this.cache.json.get('particle_manifest')) this.particles.initFromCache(this);
         this.restaging = false;
         this.anchors = {};
+        this.homePoint = undefined;
+        this.spots = null;
+        this.spotsUnchecked = false;
         this.structure = undefined;
         this.structureSprite = undefined;
         // The door and flicker belong to this staging; the last one's swing
@@ -1222,7 +1205,7 @@ export class PlotScene extends DistrictScene {
         this.visitBusy = false;
         this.visitCursor = { x: 1, y: 1 };
         this.sitting = undefined;
-        this.yardInteraction = undefined;
+        this.yardInteraction = this.yardSeat = undefined;
         this.yardSet = undefined;
         // The garden's pointer belongs to whoever's plot this is: arriving at
         // a visited home must not draw THEIR flowers against OUR day (MP-1 —
@@ -1235,8 +1218,6 @@ export class PlotScene extends DistrictScene {
         // The last staging's effects end here: a fresh log, and ids keep
         // rising across logs, so a stale timer's end finds nothing to end.
         this.walkEffectLog = undefined;
-        this.plotRead = null;
-        this.plotReadTicket++;
         // The stall went with the last staging's display list too.
         this.waresStall = undefined;
         // The last staging's sprites went with its display list.
@@ -1263,7 +1244,7 @@ export class PlotScene extends DistrictScene {
         this.anchors = {};
         for (const station of map.stations) {
             const point = { x: station.x, y: station.y };
-            if (station.name === 'house') this.anchors.door = point;
+            if (station.name === 'house') this.anchors.door = this.homePoint = point;
             else if (station.name === 'sign') this.anchors.sign = point;
             else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
         }
@@ -1281,10 +1262,15 @@ export class PlotScene extends DistrictScene {
             );
         }
         // The yard follows the door, and the door is on the map.
-        this.yardOrigin = yardOrigin(this.doorPoint(), this.editor.tier(), this.yardSize());
+        this.yardOrigin = yardOrigin(this.yardMiddle(), this.editor.tier(), this.yardSize());
     }
 
-    /** Where the structure stands. The map's `house` point, or the spawn. */
+    /** The middle of the yard: where the camp itself puts the house. */
+    private yardMiddle(): MapPoint {
+        return this.homePoint ?? this.spawnPoint;
+    }
+
+    /** Where the structure stands: where its owner moved it, the map's `house` point, or the spawn. */
     private doorPoint(): MapPoint {
         return this.anchors.door ?? this.spawnPoint;
     }
@@ -1299,7 +1285,7 @@ export class PlotScene extends DistrictScene {
 
     protected override isUiCaptured(): boolean {
         // A Decorate swap's held 3D picture ignores input (`View3dHandoverService`),
-        // and so does the walk while the 3D camp's buttons hold focus (F6 / R↑).
+        // and so does the walk while the 2D-only notice's buttons hold focus (F6 / R↑).
         return super.isUiCaptured() || this.editor.open() || this.handover.holding() || this.camp3dWalk.hudFocus();
     }
 
@@ -1338,6 +1324,8 @@ export class PlotScene extends DistrictScene {
         // therefore where its grid sits on the camp.
         await this.editor.loadForView();
         if (!this.stillStaging(stage)) return;
+        await this.standSpots();
+        if (!this.stillStaging(stage)) return;
         this.refreshYardGeometry();
 
         if (this.arrivedFrom === 'room' && this.returnSpot) {
@@ -1346,7 +1334,6 @@ export class PlotScene extends DistrictScene {
             // for the camp's view to mount on. They never walked through the
             // door, so the house stays shut.
             const spot = this.returnSpot;
-            this.friendPlots.lot.set(null);
             this.placeLeader(spot.x, spot.y);
             this.player.face(spot.facing, spot.heading);
             this.camp3dWalk.resumeFraming(spot.camera);
@@ -1355,27 +1342,18 @@ export class PlotScene extends DistrictScene {
             // itself while the player stayed inside, `updateRoomWalker`).
             if (this.editor.room()?.id === EXTERIOR_ID && !this.editor.open()) this.editor.selectRoom(0);
         } else if (this.arrivedFrom === 'room') {
-            // Out of a slot's view, the walker is back at the road sign, whose
-            // menu it was entered from (`openPlotList`).
-            const lot = this.friendPlots.lot();
-            this.friendPlots.lot.set(null);
-            const back = lot ? this.anchors.sign : undefined;
             const door = this.doorPoint();
-            if (back) this.placeLeader(back.x, back.y + CELL_PX);
-            else this.placeLeader(door.x, door.y + CELL_PX);
+            this.placeLeader(door.x, door.y + CELL_PX);
             this.player.face('down');
             // Just walked out of the house: it is revealed with its door still
-            // open, and shuts once the fade-in is over (`onDistrictReady`). Out
-            // of a slot's view the player stands at the road sign, so the
-            // house never opened and stays shut.
-            if (!lot) this.houseVisuals?.stage('open');
+            // open, and shuts once the fade-in is over (`onDistrictReady`).
+            this.houseVisuals?.stage('open');
         }
         this.createSignpost();
         // Deliberately NOT awaited: a camp is a camp without a shopkeeper's
         // sprite on it, and his atlas is a CDN fetch that must not hold the
         // fade-in. The stall's sheets and its collider are up at once.
         void this.createWaresStall(stage);
-        this.arriveAtPlotSign();
         // Back from a Friend Area (doc 65): the road there starts at the sign.
         if (this.arrivedFrom === 'camp' && this.anchors.sign && !this.visits.visit()) {
             this.placeLeader(this.anchors.sign.x, this.anchors.sign.y + CELL_PX);
@@ -1411,15 +1389,19 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * The first arrival's two scenes, in order: the family's thank-you while
+     * The camp window while a pick is owed (`maybeAskForCamp`), then the first
+     * arrival's two scenes, in order: the family's thank-you while
      * it is owed, then the Partner's welcome. The welcome waits for a
      * thank-you that did not finish, so the next arrival plays them in the
-     * same order again. After both, the free Change of Ground a save on an
-     * old ground is owed (`maybeOfferNewGround`), and last the planting
-     * guide for a save that has a watering can and has never seen it
+     * same order again. Last the planting guide for a save that has a watering can and has never seen it
      * (`maybeShowPlantingGuide`, #4607).
      */
     private async playHomeStory(stage: StagingTicket): Promise<void> {
+        const stays = await this.maybeAskForCamp(stage).catch((error: unknown) => {
+            this.crashReports.reportRejection('PlotScene.askForCamp')(error);
+            return true;
+        });
+        if (!stays) return;
         try {
             if (!(await this.maybeThankForRescue(stage))) return;
         } catch (error) {
@@ -1430,7 +1412,6 @@ export class PlotScene extends DistrictScene {
             if (error instanceof SceneLoadCancelled) return;
             this.crashReports.reportRejection('PlotScene.homeArrival')(error);
         });
-        await this.maybeOfferNewGround(stage).catch(this.crashReports.reportRejection('PlotScene.offerNewGround'));
         await this.maybeShowPlantingGuide(stage).catch(this.crashReports.reportRejection('PlotScene.plantingGuide'));
     }
 
@@ -1448,36 +1429,42 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * A save that still stands on a ground no longer offered — a friend area,
-     * from before only the seven camps were (owner 2026-11-05) — arrives on
-     * the camp nearest it (`HomeTerrainService.stale`). Here, on the owner's
-     * own plot and after the arrival scenes, it is offered ONE free Change
-     * of Ground. Picking moves the base, and the yard watcher restages the
-     * plot on the new camp; leaving the picker writes the camp it is
-     * standing on. Either way the old ground is gone from the save, so the
-     * offer is never made twice. The yard layout is not touched by either
-     * (`HomeTerrainService.choose`).
+     * "Choose your camp": every save is asked once, free, which of the four
+     * camps it wants to live in (owner 2026-12-25), the first time its player
+     * stands on their own plot. Before the arrival scenes, so the tutorial's
+     * thank-you and the welcome play on the camp that was picked: picking
+     * another camp restages the plot on it, and that stage plays them.
+     *
+     * Closing the window picks nothing. It is asked again the next time the
+     * game is started, not on every walk home.
+     *
+     * Resolves false when the plot is about to be restaged, so this stage
+     * plays nothing more.
      */
-    private async maybeOfferNewGround(stage: StagingTicket): Promise<void> {
-        if (this.groundOffer) return;
+    private async maybeAskForCamp(stage: StagingTicket): Promise<boolean> {
+        if (this.campAsk) return false;
         const attempt = {};
-        this.groundOffer = attempt;
+        this.campAsk = attempt;
         try {
+            const generation = this.interactionDb.saveGeneration;
             // No picker in 2D-only mode (`View2dOnlyService.camp`): the camp is not customizable there.
-            const owned = () => this.groundOffer === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp();
-            if (!owned() || !this.terrains.stale()) return;
-            const data: TerrainPickerData = { moved: true };
+            const owned = () => this.campAsk === attempt && this.stageOwns(stage) && !this.roomScene &&
+                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d() && !this.view2d.camp() &&
+                generation === this.interactionDb.saveGeneration;
+            if (!owned() || this.campAskPutOff === generation) return true;
+            if (!(await this.terrains.pickOwed())) return true;
+            const lived = await this.storyState.hasBeat(HOME_ARRIVAL_BEAT);
+            if (!owned()) return true;
+            const data: TerrainPickerData = { welcome: lived ? 'again' : 'first', moved: this.terrains.stale() };
             const ref = this.dialogService.open<TerrainPickerDialogComponent, TerrainPickerData, BaseTerrainId | undefined>(
                 TerrainPickerDialogComponent,
                 { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
             );
-            await firstValueFrom(ref.closed, { defaultValue: undefined });
-            // The offer was made, so it is spent whether or not this stage
-            // still owns the plot: a no-op once a pick has landed.
-            if (this.terrains.stale()) await this.terrains.settleStale();
+            const picked = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            if (!picked) this.campAskPutOff = generation;
+            return !picked || picked === this.terrain.id;
         } finally {
-            if (this.groundOffer === attempt) this.groundOffer = undefined;
+            if (this.campAsk === attempt) this.campAsk = undefined;
         }
     }
 
@@ -1707,6 +1694,7 @@ export class PlotScene extends DistrictScene {
             if (!this.stillStaging(stage)) return;
             this.watchYard();
             this.watchYardPieces();
+            this.watchSpots();
             // The yard's Decorate, now that the walker is the player's.
             this.watchYardDoor();
             // The camp's 3D view (ticket #3303): on a pilot camp only, and
@@ -1717,9 +1705,8 @@ export class PlotScene extends DistrictScene {
             // holding the fade-in on two CDN fetches trades a visible delay for a
             // ripple and a flower.
             void this.createCampScenery().catch(this.crashReports.reportRejection('PlotScene.createCampScenery'));
-            // The friend plots are a network read: the signs stand up when it
-            // answers, and the fade-in never waits on it.
-            void this.loadFriendPlots(stage).catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
+            // What the friend plots of before still owe the player; the fade-in never waits on it.
+            void this.plotRefunds.refresh().catch(this.crashReports.reportRejection('PlotScene.plotRefunds'));
             // The Escape menu's Friends list begins a visit here, in place,
             // as the road sign does (`HomeVisitRequestService`).
             this.releaseVisitDoor?.();
@@ -1860,8 +1847,8 @@ export class PlotScene extends DistrictScene {
     /**
      * Walked in by the yard's Decorate (`decorateFromYard`): open on the
      * Yard, the press the player would otherwise make again on arriving.
-     * Once per walk in, and only through a door that opens (a frozen lot or
-     * a tent never armed it, but a door can change on the way).
+     * Once per walk in, and only through a door that opens (a tent never
+     * armed it, but a door can change on the way).
      */
     private decorateIfWalkedIn(): void {
         if (!this.roomScene || !this.decorateOnArrival) return;
@@ -1934,19 +1921,14 @@ export class PlotScene extends DistrictScene {
     // ─── the Decorate entry (decorate-entry.ts) ───
 
     /**
-     * The door this room publishes: my own house (a tent's is blocked), my
-     * own deed's lot (frozen without "May decorate"), or none — a visit, a
-     * show home, another player's lot. `edit` is a lot's gate just re-read
-     * from a live host (`watchPlotPermission`); otherwise the one the view
-     * was entered with.
+     * The door this room publishes: my own house (a tent's is blocked), or
+     * none on a visit.
      */
-    private roomDoor(edit?: PlotEditTarget | null): HouseDoor | null {
+    private roomDoor(): HouseDoor | null {
         if (!this.interiorOpen) return null;
-        const lot = this.lotView();
         return houseDoor({
             place: 'room',
             visiting: this.visits.readOnly(),
-            lot: lot ? { edit: edit !== undefined ? edit : lot.edit } : null,
             hasRooms: !!this.viewRoom(),
             preview: this.mapPreview.active(),
         });
@@ -1977,7 +1959,6 @@ export class PlotScene extends DistrictScene {
         const door = houseDoor({
             place: 'yard',
             visiting: this.visits.readOnly(),
-            lot: null,
             hasRooms: this.editor.rooms().length > 0,
             preview: this.mapPreview.active(),
         });
@@ -1995,23 +1976,16 @@ export class PlotScene extends DistrictScene {
     private async decorateFromYard(): Promise<void> {
         if (this.roomScene || this.dialogBusy || this.departing || this.visitBusy || this.isUiCaptured()) return;
         if (!this.player?.sprite || this.player.inputLocked) return;
-        this.friendPlots.lot.set(null);
-        if (this.livesInPacks() && yardPiecesOn() && this.camp3dWalk.stage()) await this.enterPackHome('yard');
-        else await this.decorateGarden();
+        if (!this.livesInPacks() || !yardPiecesOn()) await this.decorateGarden();
+        // A camp that is still coming up has no yard to show yet: never the old editor in its place.
+        else if (this.camp3dWalk.stage()) await this.enterPackHome('yard');
     }
 
-    /** The old editor, on the Yard: where its beds and the pieces from before the packs are moved. */
+    /** The old editor, on the Yard: only where there are no packs. */
     private async decorateGarden(): Promise<void> {
         if (!this.player?.sprite) return;
         // Where the player is, so the editor's close puts them back here.
-        const sprite = this.player.sprite;
-        const back: YardSpot = {
-            x: sprite.x,
-            y: sprite.y,
-            facing: this.player.direction,
-            heading: this.player.heading,
-            camera: this.camp3dWalk.framing(),
-        };
+        const back = this.walkerSpot(this.player.sprite);
         await this.enterInterior({ decorate: back });
         // Called off and still here: the yard's door stands again.
         if (this.scene.isActive() && !this.departing) this.publishYardDoor();
@@ -2077,7 +2051,7 @@ export class PlotScene extends DistrictScene {
         const origin = this.houseOrigin;
         const piece = at.piece ? pieceWalkTarget(room, origin, at.piece) : null;
         if (piece) {
-            this.walk3dTo(this.pieceUse(piece, room, origin, this.visits.readOnly() || !!this.lotView()));
+            this.walk3dTo(this.pieceUse(piece, room, origin, this.visits.readOnly()));
             return;
         }
         // The door to the other room (owner playtest 2026-11-21): a tap on it,
@@ -2106,18 +2080,6 @@ export class PlotScene extends DistrictScene {
             return;
         }
         this.walk3dTo({ key: null, point: roomTileToWorld(origin, at.point), arrive: () => undefined });
-    }
-
-    /** A tap on a slot's lot drawn on its camp (`attachLotCamp3d`): the camp's point back in this room's world, then the room's walk. */
-    private lotCampWalkTap(lot: FriendLotView, camp: LotCamp, at: PlotTap | null): void {
-        if (this.standUpOnInput() || !at) return;
-        const room = this.lotRoom(lot);
-        const piece = at.piece ? pieceWalkTarget(room, this.houseOrigin, at.piece) : null;
-        if (piece) {
-            this.walk3dTo(this.pieceUse(piece, room, this.houseOrigin, true));
-            return;
-        }
-        this.walk3dTo({ key: null, point: lotCampToRoom(at.point, camp, room), arrive: () => undefined });
     }
 
     /**
@@ -2392,7 +2354,7 @@ export class PlotScene extends DistrictScene {
             .setOrigin(houseDoorX(house) / house.art.w, 1)
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
-            .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+            .setDepth(this.structureDepth());
         // The controller puts it on the staged pose (open, just back from the
         // room) BEFORE it is lit, so the lighting pairs that frame's night twin.
         if (visual) this.houseVisuals?.attach(this.structureSprite, visual);
@@ -2474,7 +2436,7 @@ export class PlotScene extends DistrictScene {
     private refreshYardGeometry(): void {
         const tier = this.visits.snapshot()?.tier ?? this.editor.tier();
         const door = this.doorPoint();
-        this.yardOrigin = yardOrigin(door, tier, this.yardSize());
+        this.yardOrigin = yardOrigin(this.yardMiddle(), tier, this.yardSize());
         const house = this.viewStructure();
         this.structure = house;
         // The walker's depth scale moved with the origin; the stall's follows.
@@ -2484,14 +2446,18 @@ export class PlotScene extends DistrictScene {
         // `blockedGround` describes — but a visitor never places, so the
         // editor is not told about it (MP-1: render, never write).
         if (this.visits.readOnly()) return;
+        this.editor.setBlockedGround(this.blockedGround(door, house, this.anchors.wares));
+    }
+
+    /** The yard's cells nothing may be put on, with the house and Sudowoodo's stall standing there. */
+    private blockedGround(door: MapPoint, house: HouseDef | null, stall: MapPoint | null | undefined): Set<string> {
         const blocked = blockedYardCells({
             size: this.yardSize(),
             origin: this.yardOrigin,
             door,
             house,
-            // Sudowoodo's stall is solid ground too: on the one camp whose
-            // bigger yards reach it (Spring), its cells are never the owner's.
-            colliders: this.campColliders(),
+            // Sudowoodo's stall is solid ground too, wherever the yard reaches it.
+            colliders: stall ? [...this.map.colliders, waresStallCollider(stall)] : this.map.colliders,
             mapWidthPx: this.map.widthPx,
             mapHeightPx: this.map.heightPx,
             // A yard bigger than this camp holds builds only inside its limit (#6142).
@@ -2499,7 +2465,87 @@ export class PlotScene extends DistrictScene {
         });
         // The camp's own campfire's cells are never the owner's to build on.
         for (const cell of footprintYardCells(this.campDressing())) blocked.add(cell);
-        this.editor.setBlockedGround(blocked);
+        return blocked;
+    }
+
+    /** The house's depth among the yard's rows: by the row its feet are on. */
+    private structureDepth(): number {
+        return yardStructureDepth(yardDoorCell(this.yardSize()).y + (this.spots?.house.y ?? 0));
+    }
+
+    // ─── where the house and Sudowoodo's shop stand (owner 2026-12-25) ───
+
+    /**
+     * Stand the two where whoever's camp this is has them, before anything
+     * is drawn or walked here. A save that cannot be read leaves them where
+     * the camp puts them.
+     */
+    private async standSpots(): Promise<void> {
+        if (yardPiecesOn() && !this.visits.readOnly()) await this.packHomes.read().catch(this.crashReports.reportRejection('PlotScene.standSpots'));
+        if (!this.scene.isActive()) return;
+        this.spots = this.wantedSpots();
+        if (!this.spots) return;
+        this.anchors.door = { ...this.spots.door };
+        if (this.anchors.wares && this.spots.shop) this.anchors.wares = { ...this.spots.shop };
+    }
+
+    /** Where they are to stand now, only where nobody is locked in or out by it (`camp-spots-check.ts`); null without a camp's map. */
+    private wantedSpots(): StandingSpots | null {
+        const check = this.checkOfSpots();
+        if (!check) return null;
+        // The camp in 2D is the default one, nothing of it moved.
+        if (!yardPiecesOn() || this.view2d.camp()) return check.stand(null);
+        if (!this.visits.readOnly()) return check.stand(this.packHomes.home().spots);
+        const spots = this.visits.snapshot()?.spots;
+        return check.stand(spots && { camp: this.viewTerrain().id, ...spots });
+    }
+
+    private checkOfSpots(): CampSpotsCheck | null {
+        const terrain = this.viewTerrain();
+        const map = this.roomScene ? this.cachedCampMap() : this.map;
+        const home = map && (this.roomScene ? campDoor(map) : this.homePoint);
+        if (!map || !home) return null;
+        const drawn = this.viewStructure();
+        const { house, id } = this.houseOf(drawn);
+        const stands = this.sheetLoader.exists('objects', drawn.sheet);
+        const key = `${terrain.id}|${drawn.id}|${id}|${stands}`;
+        if (this.spotsCheck?.key !== key) this.spotsCheck = { key, check: campSpotsCheck(terrain, map, home, stands ? house : null) };
+        return this.spotsCheck.check;
+    }
+
+    /** They stand somewhere else now: moved in the yard's editor, by the host of a visit, or by a bigger house. */
+    private watchSpots(): void {
+        this.spotsWatcher?.destroy();
+        this.spotsWatcher = this.sceneEffect(() => {
+            this.packHomes.home();
+            this.visits.snapshot();
+            this.editor.tier();
+            this.terrains.house();
+            this.terrains.heroTheme();
+            this.view2d.camp();
+            this.spotsUnchecked = true;
+        });
+        this.onFrame('update', () => {
+            if (this.spotsUnchecked) this.followSpots();
+        });
+    }
+
+    /** The scene is staged anew round them, with the walker where they were, once nothing else has the player. */
+    private followSpots(): void {
+        if (this.roomScene || !this.stagingSettled || this.restaging || this.departing || this.handingOff || this.dialogBusy || this.visitBusy || this.interiorOpen) return;
+        if (this.isUiCaptured() || this.dialogService.hasOpenDialogs() || !this.player?.sprite || this.player.inputLocked) return;
+        this.spotsUnchecked = false;
+        const now = this.wantedSpots();
+        if (!now || !this.spots || (now.door.x === this.spots.door.x && now.door.y === this.spots.door.y && now.stall.x === this.spots.stall.x && now.stall.y === this.spots.stall.y)) return;
+        const back = this.walkerSpot(this.player.sprite);
+        this.restaging = true;
+        this.destroyGhosts();
+        void this.camp3dWalk.leavePlot();
+        this.restartVisit({ from: 'room', back });
+    }
+
+    private walkerSpot({ x, y }: { readonly x: number; readonly y: number }): YardSpot {
+        return { x, y, facing: this.player.direction, heading: this.player.heading, camera: this.camp3dWalk.framing() };
     }
 
     /**
@@ -2864,7 +2910,7 @@ export class PlotScene extends DistrictScene {
             const result = await work();
             if (!this.scene.isActive()) return false;
             if (!result.ok) {
-                await this.sayLines([gardenRefusalKey(result.reason)]);
+                await this.sayLines([(this.interiorOpen ? gardenRefusalKey : yardRefusalKey)(result.reason)]);
                 return false;
             }
             this.gardenDay = result.dayKey;
@@ -3009,8 +3055,7 @@ export class PlotScene extends DistrictScene {
     private canWaterAsVisitor(target: InteractTarget): boolean {
         return target.verb.verb === 'water'
             && !!asFlower(target.item)
-            && this.visits.visit()?.kind === 'live'
-            && !this.lotView();
+            && this.visits.visit()?.kind === 'live';
     }
 
     /**
@@ -3257,13 +3302,12 @@ export class PlotScene extends DistrictScene {
                     this.yardSet = undefined;
                 }
                 if (changed) void this.createStructure().catch(this.crashReports.reportRejection('PlotScene.createStructure'));
-                else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
+                else this.structureSprite?.setDepth(this.structureDepth());
                 void this.refreshYard().catch(this.crashReports.reportRejection('PlotScene.refreshYard'));
                 this.refreshPropColliders();
                 // A visit begun or ended on this same ground: a guest has no
                 // pickups (`available()` is empty), the owner has theirs back.
                 this.syncPickups();
-                this.followLivePlots();
             });
         });
     }
@@ -3275,6 +3319,10 @@ export class PlotScene extends DistrictScene {
         this.yardPiecesWatcher?.destroy();
         this.yardPiecesWatcher = this.sceneEffect(() => {
             const walls = this.yardPieces.walls();
+            untracked(() => {
+                const { w, h } = this.yardSize();
+                this.editor.setCoveredGround(coveredCells(walls, { w, h }), walls.map(({ minX, maxX, minZ, maxZ }) => ({ x: (minX + maxX + w) / 2, y: (minZ + maxZ + h) / 2 })));
+            });
             if (walls === before) return;
             before = walls;
             untracked(() => {
@@ -3308,7 +3356,7 @@ export class PlotScene extends DistrictScene {
         }
         this.standCampWalls();
         const house = this.viewStructure();
-        const props = plotPropColliders({
+        const input: PlotPropColliderInput = {
             door: this.doorPoint(),
             // With the ground its 3D model stands on, at the size the camp's view stands it (owner 2026-11-21).
             house: this.sheetLoader.exists('objects', house.sheet) ? this.fittedHouse(house).house : null,
@@ -3324,18 +3372,19 @@ export class PlotScene extends DistrictScene {
             map: { colliders: this.campColliders(this.standingWalls ?? this.map.colliders), widthPx: this.map.widthPx, heightPx: this.map.heightPx },
             // The road's own arrival point, whichever door this visit came in by.
             spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
-            // The sign, the pond and the friend plots' signs; the door is its own.
+            // The sign and the pond; the door is its own.
             stations: Object.entries(this.anchors)
                 .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1])
                 .map(([, point]) => point),
             exit: this.exitRects.get('hub'),
             dressing: this.campDressing(),
-        });
+        };
+        const props = plotPropColliders(input);
         // The stall's box stands with the props: solid in either view.
         const solid = this.anchors.wares ? [...props.colliders, waresStallCollider(this.anchors.wares)] : props.colliders;
         if (solid.length > 0) this.propObstacles = buildColliders(this, solid);
         this.attachPropCollider();
-        this.settleReturnSpot();
+        this.settleReturnSpot(spot => reachesDoor(input, props, spot));
         const standing = new Set(props.dressing.map(piece => piece.instanceId));
         this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
     }
@@ -3343,15 +3392,16 @@ export class PlotScene extends DistrictScene {
     /**
      * Back from the yard's Decorate onto the spot it was pressed on: if the
      * editor stood a solid piece (or a bigger house) there, the walker would
-     * be inside its box, so they come out at the door instead, the one place
-     * `plotPropColliders` always keeps open. Checked once, against the first
+     * be inside its box, or walled in between several (`reaches`), so they
+     * come out at the door instead, the one place `plotPropColliders` always
+     * keeps open. Checked once, against the first
      * set of boxes the arrival stands up.
      */
-    private settleReturnSpot(): void {
+    private settleReturnSpot(reaches: (spot: MapPoint) => boolean = () => true): void {
         if (!this.returnSpotUnchecked) return;
         this.returnSpotUnchecked = false;
         const sprite = this.player?.sprite;
-        if (!sprite || !this.propObstacles || !this.physics.overlap(sprite, this.propObstacles)) return;
+        if (!sprite || !this.propObstacles || (!this.physics.overlap(sprite, this.propObstacles) && reaches(sprite))) return;
         const door = this.doorPoint();
         this.placeLeader(door.x, door.y + CELL_PX);
         this.player.face('down');
@@ -3367,32 +3417,21 @@ export class PlotScene extends DistrictScene {
      * once per camp, structure and door: it reads the map, never the yard.
      */
     private fittedHouse(drawn: HouseDef): { readonly house: PlotHouse; readonly scale: number } {
-        const intended = this.standingStructure();
-        const id = camp3dHouseModelId({ structure: drawn.id, ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
-        const door = this.doorPoint();
-        const key = `${this.terrain.id}|${drawn.id}|${id}|${door.x},${door.y}`;
+        const { house, id } = this.houseOf(drawn);
+        const home = this.yardMiddle();
+        const key = `${this.terrain.id}|${drawn.id}|${id}|${home.x},${home.y}`;
         if (this.houseFit?.key === key) return this.houseFit;
-        const house: PlotHouse = { ...drawn, model: houseModelFootprintPx(id) };
         // Fitted on the camp's own map only: a room scene's map is the room.
-        // The camp's stall counts whether or not it stands on this staging
-        // (a visit shows none), so the house stands at one size on the camp.
-        const stall = waresStallFor(this.terrain.id);
-        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? fitHouseModel({
-            door,
-            house,
-            map: { colliders: stall ? [...this.map.colliders, waresStallCollider(stall)] : this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
-            spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
-            // The map's own walk-ups: a ground pickup comes and goes, the house's size does not.
-            stations: [
-                ...Object.entries(this.anchors)
-                    .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && entry[0] !== 'wares' && !!entry[1] && pickupNodeOf(entry[0]) === null)
-                    .map(([, point]) => point),
-                ...(stall ? [stall] : []),
-            ],
-            exit: this.exitRects.get('hub'),
-        }) : 1;
+        const scale = !this.roomScene && hasPlotPropColliders(this.terrain.id) ? houseScaleOn(this.terrain, this.map, home, house) : 1;
         this.houseFit = { key, house: scaleHouseModel(house, scale), scale };
         return this.houseFit;
+    }
+
+    /** A structure with the ground its 3D model stands on, at the model's full size. */
+    private houseOf(drawn: HouseDef): { readonly house: PlotHouse; readonly id: string } {
+        const intended = this.standingStructure();
+        const id = camp3dHouseModelId({ structure: drawn.id, packModel: packHouseFor(this.homeLevel()), ...(intended.id !== drawn.id ? { intended: intended.id } : {}) });
+        return { house: { ...drawn, model: houseModelFootprintPx(id) }, id };
     }
 
     /** `fittedHouse`'s last answer and what it was for. */
@@ -3585,7 +3624,7 @@ export class PlotScene extends DistrictScene {
      * a FALLBACK, not a competitor: the door and the sign are the way into the
      * house and off the plot (doc 31 §2.3), so an anchor in reach keeps the
      * key unless the walker is nearer the piece than the anchor — standing
-     * at the door always gives the door (`yardPieceNearerThanAnchor`).
+     * at the door always gives the door (`nearerThanAnchor`).
      */
     protected override promptTargets(): DistrictPromptTarget[] {
         return (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
@@ -3640,7 +3679,7 @@ export class PlotScene extends DistrictScene {
 
         if (this.interiorOpen) {
             this.nearestTarget = null;
-            this.yardInteraction = undefined;
+            this.yardInteraction = this.yardSeat = undefined;
             const verb = this.interiorInteraction();
             // The front door says Leave and leads outside, always; an inner
             // door names the room it leads to (owner playtest 2026-11-21).
@@ -3658,13 +3697,16 @@ export class PlotScene extends DistrictScene {
         // Outside: the shared nearest-within-radius pass over the anchors.
         super.updatePrompt();
         const yard = this.yardInteractionAt(sprite.x, sprite.y);
+        const seat = yard ? undefined : this.yardSeatAt(sprite.x, sprite.y);
+        this.yardSeat = undefined;
         if (this.nearestTarget) {
             // An anchor in reach keeps the key — unless the walker is plainly
             // at a yard piece instead. A tier-1 yard (7x7, door in the middle)
             // lies largely inside the door's walkUpPromptRadiusPx, so
             // "anchor always wins" left every yard piece dead there (#3590).
             // Standing nearer the door than the piece still gives the door.
-            if (!yard || !this.yardPieceNearerThanAnchor(yard, sprite.x, sprite.y)) {
+            const at = yard ? this.yardCellMiddle(yard.target.cell) : seat && this.yardToWorld((seat.minX + seat.maxX) / 2, (seat.minZ + seat.maxZ) / 2);
+            if (!at || !this.nearerThanAnchor(at, sprite.x, sprite.y)) {
                 this.yardInteraction = undefined;
                 this.promptTarget = anchorPromptTarget(this.nearestTarget);
                 return;
@@ -3680,6 +3722,9 @@ export class PlotScene extends DistrictScene {
             this.interactPrompt
                 .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
                 .setVisible(true);
+        } else if (seat) {
+            this.yardSeat = seat;
+            this.interactPrompt.setText(this.interactionPrompt(this.storyText('story.home.interact.verb.sit'))).setVisible(true);
         }
     }
 
@@ -4021,7 +4066,7 @@ export class PlotScene extends DistrictScene {
         const planted = starterGardenPlacements({
             room,
             tier: this.editor.tier(),
-            blocked: this.editor.blockedGround(),
+            blocked: this.editor.closedGround(),
             rows,
         }).map(bed => plantedFlower(bed, day));
         if (planted.length === 0) return { planted: 0, reason: 'no-room' };
@@ -4139,6 +4184,10 @@ export class PlotScene extends DistrictScene {
         }
         if (this.nearestTarget && this.openAnchor(this.nearestTarget)) return;
         // Outside, with no anchor in reach: the yard's own furniture answers.
+        if (this.yardSeat) {
+            this.sitOutside(this.yardSeat);
+            return;
+        }
         this.dispatch(this.yardInteraction, this.yardOrigin);
     }
 
@@ -4174,8 +4223,6 @@ export class PlotScene extends DistrictScene {
         }
         switch (key) {
             case 'door':
-                // The house's own door: no slot's view rides along (`enterLot`).
-                this.friendPlots.lot.set(null);
                 void (this.livesInPacks() ? this.enterPackHome() : this.visitsInPacks() ? this.visitPackHome() : this.enterInterior());
                 return true;
             case 'sign':
@@ -4299,313 +4346,8 @@ export class PlotScene extends DistrictScene {
         }
     }
 
-    // ─── friend plots (doc 22 §6.4, ticket #2018) ───
-
     /**
-     * Whose road the slots on screen belong to. At home they are mine — a
-     * guest's too, whose sign then says to sign in. On an account visit they
-     * are the host's, by account id. A live or model visit has no account
-     * road behind it, so it shows no slots at all rather than signs that
-     * could never be read.
-     */
-    private plotHost(): FriendPlotHost | null {
-        const visit = this.visits.visit();
-        if (!visit) return { mine: true };
-        // A live host who is signed in sends its road with its house
-        // (`homeSnap.plots`, doc 22 §6.4): the slots are on that account.
-        if (visit.kind === 'live') {
-            const plots = visit.snapshot?.plots;
-            return plots ? { mine: false, userId: plots.host, teamName: visit.teamName } : null;
-        }
-        if (visit.kind !== 'async') return null;
-        const userId = visit.owner?.userId ?? Number(visit.plotKey.replace(/^async:/, ''));
-        if (!Number.isSafeInteger(userId) || userId <= 0) return null;
-        return { mine: false, userId, teamName: visit.owner ? friendCardName(visit.owner) : visit.teamName };
-    }
-
-    /** Read the host's three slots, for the road sign's Friend plots list and a slot's sign. */
-    private async loadFriendPlots(stage?: StagingTicket): Promise<void> {
-        const host = this.plotHost();
-        const ticket = ++this.plotReadTicket;
-        // Once per staging, my deeds too — for the loan (doc 22 §6.4): what
-        // stands on a friend's plot is not free to place at home, and the
-        // list is kept offline for when this read cannot be made.
-        if (stage) void this.friendPlots.refreshDeeds().catch(this.crashReports.reportRejection('PlotScene.refreshDeeds'));
-        const live = this.livePlots();
-        const read = !host ? null
-            : live && !host.mine ? await this.livePlotRead(host.userId, live.plots)
-                : await this.friendPlots.plots(host.mine ? 'mine' : host.userId);
-        if (ticket !== this.plotReadTicket || !this.scene.isActive()) return;
-        if (stage && !this.stageOwns(stage)) return;
-        this.plotRead = read;
-    }
-
-    /** A live host's road as its latest `homeSnap` carried it; undefined on any other visit. */
-    private livePlots() {
-        const visit = this.visits.visit();
-        return visit?.kind === 'live' ? visit.snapshot?.plots : undefined;
-    }
-
-    /**
-     * A live host's slots as its `homeSnap` drew them, with the server's
-     * `viewer` block beside them (read once per visit). Offline, the viewer
-     * is what the slots themselves can say — which slot is mine — and
-     * nobody is offered a purchase the server has not agreed to.
-     */
-    private async livePlotRead(host: number, plots: FriendPlot[]): Promise<FriendPlotsRead> {
-        const operation = this.visits.operation();
-        if (this.liveViewer?.operation !== operation) {
-            const read = await this.friendPlots.plots(host);
-            if (read.ok) this.liveViewer = { operation, viewer: read.viewer };
-        }
-        const me = this.friendPlots.viewerId();
-        const viewer = this.liveViewer?.operation === operation ? this.liveViewer.viewer : {
-            isFriend: false,
-            canBuy: false,
-            ownedSlot: plots.find(plot => plot.owner !== null && plot.owner.userId === me)?.slot ?? null,
-        };
-        return { ok: true, plots, viewer };
-    }
-
-    /**
-     * A live host re-sent its road (a deed holder saved, a sign sold, a
-     * permission changed): the list follows it. The first copy is the
-     * staging's own read, so only a CHANGE reads it again.
-     */
-    private followLivePlots(): void {
-        const plots = this.livePlots();
-        const previous = this.signedLivePlots;
-        this.signedLivePlots = plots;
-        if (previous === undefined || previous === plots || this.roomScene) return;
-        void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
-    }
-
-    /** The slot as last read; null when unsold or unknown. */
-    private plotOwnerName(slot: number): string | null {
-        const plot = this.plotRead?.ok ? this.plotRead.plots.find(row => row.slot === slot) : undefined;
-        return plot?.owner ? friendCardName(plot.owner) : null;
-    }
-
-    private plotSignLabel(slot: number): string {
-        const owner = this.plotOwnerName(slot);
-        return owner
-            ? this.storyText('story.home.plots.sign.owned', { team: owner })
-            : this.storyText('story.home.plots.sign.for-sale', { slot: String(slot + 1) });
-    }
-
-    /**
-     * The road sign's Friend plots list (owner 2026-11-24): the three slots
-     * as rows of the sign's own story box, each saying what it is now ("For
-     * sale: plot 2", or the holder's team), and Back. A row opens that slot's
-     * sign (`openPlotSign`); a sign closed with nothing done (its X, B or
-     * Escape) comes back to the list, read again, so a deed bought or an
-     * eviction shows. Resolves true for Back, which returns to the road
-     * sign's question, and false once anything else ended the list.
-     *
-     * A read that failed is retried first, so a list opened after signing in
-     * (or after the network came back) says what is true now.
-     */
-    private async openPlotList(): Promise<boolean> {
-        for (;;) {
-            if (!this.plotHost() || this.visitBusy || this.dialogBusy) return false;
-            this.dialogBusy = true;
-            let pick: string | undefined;
-            try {
-                if (!this.plotRead?.ok) await this.loadFriendPlots();
-                if (!this.scene.isActive()) return false;
-                const answer = await this.sayStory([{
-                    text: this.storyText('story.camp.sign.plots-prompt'),
-                    choice: {
-                        id: PLOT_LIST_CHOICE,
-                        options: [
-                            ...FRIEND_PLOT_SLOTS.map(slot => ({ key: String(slot), label: this.plotSignLabel(slot) })),
-                            { key: PLOT_LIST_BACK, label: this.storyText('story.camp.sign.back') },
-                        ],
-                    },
-                }]);
-                pick = answer[PLOT_LIST_CHOICE];
-            } finally {
-                this.dialogBusy = false;
-            }
-            if (!this.scene.isActive() || pick === undefined) return false;
-            if (pick === PLOT_LIST_BACK) return true;
-            const slot = Number(pick);
-            if (!FRIEND_PLOT_SLOTS.includes(slot)) return false;
-            if (!(await this.openPlotSign(slot))) return false;
-        }
-    }
-
-    /**
-     * Read one slot's sign, from the road sign's Friend plots list. Anything
-     * the sign changed is read back from the server, never patched in
-     * locally. Resolves true when the sign was closed with nothing to do
-     * after it (its X, B or Escape), which is the list's cue to come back.
-     */
-    private async openPlotSign(slot: number): Promise<boolean> {
-        const host = this.plotHost();
-        if (!host || this.visitBusy || this.dialogBusy) return false;
-        this.dialogBusy = true;
-        try {
-            if (!this.plotRead?.ok) await this.loadFriendPlots();
-            if (!this.scene.isActive()) return false;
-            const ref = this.dialogService.open<FriendPlotSignDialogComponent, FriendPlotSignData, FriendPlotSignResult>(
-                FriendPlotSignDialogComponent,
-                { data: { host, slot, read: this.plotRead }, backdropClass: 'cdk-overlay-transparent-backdrop' },
-            );
-            // The X, B and Escape close with no result, and the CDK drops its
-            // instance on close: hold the sign to ask it what moved.
-            const sign = ref.componentInstance;
-            const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
-            if (!this.scene.isActive()) return false;
-            if (result?.changed || sign?.changed) await this.loadFriendPlots();
-            if (!result) return this.scene.isActive();
-            if (!this.scene.isActive()) return false;
-            if (result.doneKey) await this.sayLines([result.doneKey]);
-            else if (result.enter) {
-                this.dialogBusy = false;
-                await this.enterLot(slot);
-            }
-            return false;
-        } finally {
-            this.dialogBusy = false;
-        }
-    }
-
-    /**
-     * Walk into a slot's view (option A): the show home while it is for
-     * sale, the holder's lot once sold. It is the house's own room scene,
-     * handed the slot's ground instead of a room — read-only for everyone,
-     * and its door leads back out to the road sign.
-     */
-    private async enterLot(slot: number): Promise<void> {
-        if (this.roomScene || this.departing || !this.player?.sprite) return;
-        const plot = this.plotRead?.ok ? this.plotRead.plots.find(row => row.slot === slot) ?? null : null;
-        this.friendPlots.lot.set({
-            slot,
-            room: friendLotRoom(slot, plot),
-            sold: !!plot?.owner,
-            operation: this.visits.operation(),
-            edit: this.plotEditGate(slot, plot),
-            // The camp this road runs through: the slot's 3D view is drawn in
-            // its theme (owner 2026-11-05), on camps the 3D view draws.
-            ...(this.camp3dWalk.pilots(this.terrain.id) ? { camp: this.lotCamp() } : {}),
-        });
-        // Through the road sign, not the house: the house's door stays shut.
-        await this.enterInterior({ door: false });
-        // Still standing here, not on the way out (a handoff that failed, a
-        // walk called off): the slot's view goes with it, or the house's
-        // own door would lead into the show home next, with no Decorate.
-        if (this.scene.isActive() && !this.departing && !this.roomScene) this.friendPlots.lot.set(null);
-    }
-
-    /** The camp on screen as a slot's 3D view borrows it (`lot-camp-view.ts`). */
-    private lotCamp(): LotCamp {
-        return { terrainId: this.terrain.id, painting: this.campFacts().painting, door: this.doorPoint() };
-    }
-
-    /**
-     * The decorate gate for one slot of the road on screen: the viewer's
-     * own deed (frozen or not), or null — every other slot, the host's own
-     * road, a guest, a model home. MP-1 stays whole around it.
-     */
-    private plotEditGate(slot: number, plot: Pick<FriendPlot, 'owner' | 'mayDecorate'> | null): PlotEditTarget | null {
-        const host = this.plotHost();
-        return plotEditTarget({
-            viewerUserId: this.friendPlots.viewerId(),
-            hostUserId: host && !host.mine ? host.userId : null,
-            hostName: host && !host.mine ? host.teamName : '',
-            slot,
-            plot,
-        });
-    }
-
-    /**
-     * The lot to draw for a slot view: my own deed as the editor holds it
-     * (the working copy, or what my last save left), else a live host's
-     * latest `homeSnap` copy, else the copy the view was entered with.
-     */
-    private lotRoom(lot: FriendLotView): RoomLayout {
-        const mine = this.editor.plotView();
-        if (mine && lot.edit && mine.host === lot.edit.host && mine.slot === lot.slot) return mine.room;
-        const live = this.livePlots()?.plots.find(plot => plot.slot === lot.slot);
-        if (!live) return lot.room;
-        if (this.liveLotMemo?.plot !== live) this.liveLotMemo = { plot: live, room: friendLotRoom(lot.slot, live) };
-        return this.liveLotMemo.room;
-    }
-
-    /**
-     * On a live road, the host's re-sent plots are where "May decorate"
-     * changes arrive: follow them into the editor's door, so a revoke
-     * freezes an open editor and a grant opens the door, without a re-read.
-     */
-    private watchPlotPermission(lot: FriendLotView): void {
-        this.plotPermissionWatcher?.destroy();
-        this.plotPermissionWatcher = undefined;
-        if (!lot.edit || this.visits.visit()?.kind !== 'live') return;
-        this.plotPermissionWatcher = this.sceneEffect(() => {
-            const live = this.livePlots()?.plots.find(plot => plot.slot === lot.slot) ?? null;
-            untracked(() => {
-                if (!live || !this.lotView()) return;
-                const edit = this.plotEditGate(lot.slot, live);
-                this.editor.setPlotTarget(edit);
-                this.editor.setHouseDoor(this.roomDoor(edit), this);
-            });
-        });
-    }
-
-    /** The slot view this room scene is showing, if it is one. */
-    private lotView() {
-        const lot = this.friendPlots.lot();
-        return this.roomScene && lot && lot.operation === this.visits.operation() ? lot : null;
-    }
-
-    /** The slot view as the 3D view names its sign (`Home3dSceneSource.lot`). */
-    private home3dLot(): Home3dLotSign | null {
-        const lot = this.lotView();
-        if (!lot) return null;
-        const holder = this.lotHolder();
-        return { slot: lot.slot, sold: lot.sold, holder: lot.sold && holder?.lot === lot ? holder.name : null };
-    }
-
-    /**
-     * Read whose a sold slot is, for its sign in 3D. The 2D road read it, but
-     * in its own scene; this room reads the same slots again, and a failed
-     * read leaves the sign saying "Sold" rather than a wrong name.
-     */
-    private async loadLotHolder(lot: FriendLotView): Promise<void> {
-        await this.loadFriendPlots();
-        if (!this.scene.isActive() || this.lotView() !== lot) return;
-        this.lotHolder.set({ lot, name: this.plotOwnerName(lot.slot) });
-    }
-
-    /**
-     * A slot's ground: plain grass (no camp is cut under it — it is not the
-     * base's yard), with the show home standing on its centre cell while the
-     * slot is for sale, exactly where the base's own house stands in its yard.
-     */
-    private lotGroundArt(slot: number, room: RoomLayout): YardGroundArt {
-        if (this.lotView()?.sold) return { ground: null, supports: [], house: null };
-        const door = yardDoorCell(room);
-        return {
-            ground: null,
-            supports: [],
-            house: this.yardHouseArt(drawableOnCdn(showHouseFor(slot), this.sheetLoader),
-                { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 }),
-        };
-    }
-
-    /** The show home's sheets; true when they landed and the view should redraw. */
-    private async loadLotArt(slot: number): Promise<boolean> {
-        if (this.lotView()?.sold) return false;
-        const visit = this.stagingGeneration;
-        const house = drawableOnCdn(showHouseFor(slot), this.sheetLoader);
-        const had = this.yardHouseLevel(house);
-        await this.loadYardHouse(house, () => this.scene.isActive() && visit === this.stagingGeneration);
-        return this.yardHouseLevel(house) > had;
-    }
-
-    /**
-     * A yard pane's structure (the base's own, or a slot's show home) off the
+     * A yard pane's structure off the
      * same resolved contract as the camp's: the confirmed sheets as the
      * registry holds them now, the night key only with them. Null with no
      * sheet loaded.
@@ -4640,24 +4382,6 @@ export class PlotScene extends DistrictScene {
         await this.loadHouseVisual(house);
     }
 
-    /**
-     * Friends → My deeds → Visit puts the deed holder down at the host's
-     * road sign (doc 19 §4), whose Friend plots list is the way into their
-     * plot, once per visit, whichever way the visit arrived: a restart onto
-     * the host's ground, or a fade on the same one.
-     */
-    private arriveAtPlotSign(): void {
-        const slot = this.visits.visit()?.plotSlot;
-        if (slot === undefined || this.roomScene || this.arrivedFrom === 'room') return;
-        const operation = this.visits.operation();
-        if (this.plotArrivalOperation === operation) return;
-        const at = this.anchors.sign;
-        if (!at) return;
-        this.plotArrivalOperation = operation;
-        this.placeLeader(at.x, at.y + CELL_PX);
-        this.player.face('up');
-    }
-
     // ─── the walk-up verbs (doc 31 §2.3, D2) ───
 
     /**
@@ -4670,7 +4394,7 @@ export class PlotScene extends DistrictScene {
         const room = this.viewRoom();
         if (!room) return undefined;
         return resolveHomeInteract(room, this.cursorCell(), {
-            readOnly: this.visits.readOnly() || !!this.lotView(),
+            readOnly: this.visits.readOnly(),
         });
     }
 
@@ -4680,17 +4404,53 @@ export class PlotScene extends DistrictScene {
      * anchor the shared pass chose — the one case a piece outranks an anchor
      * (see `updatePrompt`). Measured to the centre of the cell the search hit.
      */
-    private yardPieceNearerThanAnchor(interaction: HomeInteraction, worldX: number, worldY: number): boolean {
+    private nearerThanAnchor(piece: MapPoint, worldX: number, worldY: number): boolean {
         // The winner may be the road home, which is not one of the camp's anchors.
         const anchor = this.promptTargets().find(target => target.key === this.nearestTarget) ??
             (this.exitSignFor(this.nearestTarget) ? this.nearestExitTarget(worldX, worldY) : null);
         if (!anchor) return true;
-        const { cell } = interaction.target;
-        const topLeft = cellToWorld(this.yardOrigin, cell.x, cell.y);
-        const bottomRight = cellToWorld(this.yardOrigin, cell.x + 1, cell.y + 1);
-        const pieceX = (topLeft.x + bottomRight.x) / 2;
-        const pieceY = (topLeft.y + bottomRight.y) / 2;
-        return Math.hypot(pieceX - worldX, pieceY - worldY) < Math.hypot(anchor.x - worldX, anchor.y - worldY);
+        return Math.hypot(piece.x - worldX, piece.y - worldY) < Math.hypot(anchor.x - worldX, anchor.y - worldY);
+    }
+
+    private yardCellMiddle(cell: MapPoint): MapPoint {
+        const { x, y } = cellToWorld(this.yardOrigin, cell.x, cell.y);
+        return { x: x + CELL_PX / 2, y: y + CELL_PX / 2 };
+    }
+
+    /** Meters from the yard's middle, as the packs' pieces out there are measured, as a point of the camp. */
+    private yardToWorld(x: number, z: number): MapPoint {
+        const { w, h } = this.yardSize();
+        return { x: this.yardOrigin.x + (x + w / 2) * CELL_PX, y: this.yardOrigin.y + (z + h / 2) * CELL_PX };
+    }
+
+    private worldToYard({ x, y }: MapPoint): { x: number; z: number } {
+        const { w, h } = this.yardSize();
+        return { x: (x - this.yardOrigin.x) / CELL_PX - w / 2, z: (y - this.yardOrigin.y) / CELL_PX - h / 2 };
+    }
+
+    /** The nearest of the packs' seats out here that is within a step. */
+    private yardSeatAt(worldX: number, worldY: number): YardPiece | undefined {
+        const at = this.worldToYard({ x: worldX, y: worldY });
+        let best: YardPiece | undefined;
+        let least = YARD_SEAT_REACH;
+        for (const piece of this.yardPieces.walls()) {
+            if (!piece.seat) continue;
+            const far = Math.hypot(Math.max(piece.minX - at.x, 0, at.x - piece.maxX), Math.max(piece.minZ - at.z, 0, at.z - piece.maxZ));
+            if (far >= least) continue;
+            least = far;
+            best = piece;
+        }
+        return best;
+    }
+
+    /** Sit down on it where it is nearest, back to its back. */
+    private sitOutside(piece: YardPiece): void {
+        const sprite = this.player?.sprite;
+        const spot = sprite && piece.seat?.(this.worldToYard(sprite));
+        if (!spot) return;
+        const at = this.yardToWorld(spot.x, spot.z);
+        this.sitAt(at, yardWalkerDepth(this.yardOrigin.y, at.y), spot.lift);
+        if (spot.faceX || spot.faceZ) this.faceToward({ x: at.x + spot.faceX * CELL_PX, y: at.y + spot.faceZ * CELL_PX });
     }
 
     private yardInteractionAt(worldX: number, worldY: number): HomeInteraction | undefined {
@@ -4905,10 +4665,18 @@ export class PlotScene extends DistrictScene {
      * it from, including the Arcade body and the follow camera.
      */
     private sitOn(target: InteractTarget, origin: { x: number; y: number }): void {
-        const sprite = this.player?.sprite;
-        if (!sprite || this.sitting) return;
         const cell = seatCell(target);
         const world = cellToWorld(origin, cell.x, cell.y);
+        const at = { x: world.x + CELL_PX / 2, y: world.y + CELL_PX / 2 };
+        // Indoors a sitter is one of the room's people, so they sort exactly
+        // like a resident — in front of the seat they are on, behind the
+        // shelf on the row below it.
+        this.sitAt(at, this.interiorOpen ? residentDepth(cell.y) : yardWalkerDepth(this.yardOrigin.y, at.y));
+    }
+
+    private sitAt(at: MapPoint, depth: number, lift?: number): void {
+        const sprite = this.player?.sprite;
+        if (!sprite || this.sitting) return;
         this.sitting = {
             x: sprite.x,
             y: sprite.y,
@@ -4916,6 +4684,7 @@ export class PlotScene extends DistrictScene {
             shadowDepth: this.player.shadow?.depth ?? sprite.depth - 1,
             visible: sprite.visible,
             at: Date.now(),
+            lift,
         };
         // The camera follows the leader; moving them onto a chair across the
         // room would pan the whole house. Doc 31 §2.3: "the camera holds".
@@ -4924,13 +4693,7 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene && this.playerCollider) this.playerCollider.active = false;
         // Outdoors the seat is a solid yard piece on a pilot camp.
         if (this.propCollider) this.propCollider.active = false;
-        this.placeLeader(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
-        // Indoors a sitter is one of the room's people, so they sort exactly
-        // like a resident — in front of the seat they are on, behind the
-        // shelf on the row below it.
-        const depth = this.interiorOpen
-            ? residentDepth(cell.y)
-            : yardWalkerDepth(this.yardOrigin.y, world.y + CELL_PX / 2);
+        this.placeLeader(at.x, at.y);
         sprite.setDepth(depth).setVisible(true);
         this.player.shadow?.setDepth(depth - 0.001).setVisible(true);
         // Out of the screen is `down` everywhere in this game, and in an
@@ -4990,30 +4753,44 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         this.player.inputLocked = true;
         try {
-            const ok = await this.dialogService.confirm({
-                title: this.storyText('story.home.interact.sleep.title'),
-                body: this.storyText('story.home.interact.sleep.confirm'),
-                confirmLabel: this.storyText('story.home.interact.sleep.yes'),
-                cancelLabel: this.storyText('story.home.interact.sleep.no'),
-            });
-            if (!ok || !this.scene.isActive()) return;
+            if (!(await this.asksToSleep()) || !this.scene.isActive()) return;
             await this.fadeOut(600);
-            const { advanced } = await this.records.recordHomeSleep();
-            // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
-            // the day → the flower timer ticks"), and only on a real advance:
-            // `recordHomeSleep` is idempotent within a game day, so a second
-            // nap reports `advanced: false` and the garden does not age twice.
-            let report: GardenRollReport | undefined;
-            if (advanced) {
-                report = await this.garden.rollForSleep();
-                this.gardenDay = report.dayKey;
-                this.lastRoll = report;
-                this.refreshInterior();
-                await this.refreshYard();
-                await this.refreshPickups();
-            }
+            const tell = await this.passNight();
             if (!this.scene.isActive()) return;
             this.cameras.main.fadeIn(600, 0, 0, 0);
+            await tell();
+        } finally {
+            this.dialogBusy = false;
+            this.player.inputLocked = false;
+        }
+    }
+
+    private asksToSleep(): Promise<boolean> {
+        return this.dialogService.confirm({
+            title: this.storyText('story.home.interact.sleep.title'),
+            body: this.storyText('story.home.interact.sleep.confirm'),
+            confirmLabel: this.storyText('story.home.interact.sleep.yes'),
+            cancelLabel: this.storyText('story.home.interact.sleep.no'),
+        });
+    }
+
+    /** The night itself, wherever it is slept; answers what tells of it once there is light again. */
+    private async passNight(): Promise<() => Promise<void>> {
+        const { advanced } = await this.records.recordHomeSleep();
+        // A night in a bed IS a day for the garden (doc 31 §2.3: "passes
+        // the day → the flower timer ticks"), and only on a real advance:
+        // `recordHomeSleep` is idempotent within a game day, so a second
+        // nap reports `advanced: false` and the garden does not age twice.
+        let report: GardenRollReport | undefined;
+        if (advanced) {
+            report = await this.garden.rollForSleep();
+            this.gardenDay = report.dayKey;
+            this.lastRoll = report;
+            this.refreshInterior();
+            await this.refreshYard();
+            await this.refreshPickups();
+        }
+        return async () => {
             // A real night also marked Well rested (doc 58 §4.2, item 5) —
             // `recordHomeSleep` wrote it in the same mutation — so say so.
             await this.sayLines(
@@ -5022,9 +4799,26 @@ export class PlotScene extends DistrictScene {
                     : ['story.home.interact.slept-already'],
             );
             if (report?.rolled) await this.narrateRoll(report);
+        };
+    }
+
+    /**
+     * Through a door into a room of the packs: black over the camp before any
+     * of the room is fetched, and until the camp is drawn again. Nothing of
+     * the camp is drawn meanwhile; its scene goes on unseen.
+     */
+    private async throughDoor(indoors: () => Promise<void>): Promise<void> {
+        await this.roomCurtain.drop();
+        // In 2D it is Phaser that would go on drawing.
+        const park = new PhaserLoopPark();
+        park.simulate(this.game, { hideCanvas: true });
+        const wake = this.camp3dWalk.rest();
+        try {
+            await indoors();
         } finally {
-            this.dialogBusy = false;
-            this.player.inputLocked = false;
+            park.wake();
+            await wake(HOME_3D_WALK.campDoorHoldMs).catch(this.crashReports.reportRejection('PlotScene.throughDoor'));
+            await this.roomCurtain.lift();
         }
     }
 
@@ -5045,9 +4839,14 @@ export class PlotScene extends DistrictScene {
         this.dialogBusy = true;
         try {
             const visit = this.visits.operation();
-            const [{ PackVisitDialogComponent }, look] = await Promise.all([import('../ui/dialog/pack-visit-dialog/pack-visit-dialog.component'), this.packLook()]);
-            if (!look || !this.scene.isActive() || visit !== this.visits.operation()) return;
-            await firstValueFrom(this.dialogService.open(PackVisitDialogComponent, { data: { leader: look } }).closed, { defaultValue: undefined });
+            await this.throughDoor(async () => {
+                const [{ PackVisitDialogComponent }, look] = await Promise.all([import('../ui/dialog/pack-visit-dialog/pack-visit-dialog.component'), this.packLook()]);
+                if (!look || !this.scene.isActive() || visit !== this.visits.operation()) return;
+                await firstValueFrom(this.dialogService.open(PackVisitDialogComponent, {
+                    data: { leader: look },
+                    closePredicate: (_result, _config, instance) => !(instance instanceof PackVisitDialogComponent) || instance.mayClose(),
+                }).closed, { defaultValue: undefined });
+            });
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.visitPackHome')(error);
         } finally {
@@ -5065,8 +4864,17 @@ export class PlotScene extends DistrictScene {
     private async openWares(): Promise<void> {
         this.dialogBusy = true;
         try {
-            const shop = this.livesInPacks() ? await this.waresShop() : null;
-            this.busyUntilClosed(shop ?? this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
+            let walkedIn = false;
+            if (this.livesInPacks()) {
+                await this.throughDoor(async () => {
+                    const shop = await this.waresShop();
+                    if (!shop) return;
+                    walkedIn = true;
+                    await firstValueFrom(shop.closed, { defaultValue: undefined });
+                });
+            }
+            if (walkedIn) this.dialogBusy = false;
+            else this.busyUntilClosed(this.dialogService.openDialog(SHOP_DIALOG, { ...HOME_DIALOG, data: { kind: 'wares' } }));
         } catch (error) {
             // The shop's own files did not come: the walker is let go, to try again.
             this.dialogBusy = false;
@@ -5080,51 +4888,125 @@ export class PlotScene extends DistrictScene {
         const room = this.yardRoom();
         if (!around || !room) return null;
         const { w, h: d } = this.yardSize();
-        // A path or a rug is stood on; the rest of the old pieces, and every bed, keep their ground.
-        const solid = room.placed.filter(item => !liesFlat(item.furnitureId));
-        // The doorstep stays free: whatever stood there would be walked through (`plotPropColliders`).
-        const { x, y } = yardDoorCell(this.yardSize());
-        return { w, d, taken: takenGround([...this.editor.blockedGround(), ...footprintYardCells(solid), cellKey(x, y), cellKey(x, y + 1)], { w, d }), around };
+        // A path or a rug is stood on; the rest of the old pieces, and every bed, can be overlapped but not stood in the place of.
+        const old = (): YardBox[] => (this.yardRoom()?.placed ?? []).flatMap(item => {
+            const def = getFurnitureDef(item.furnitureId);
+            if (!def || liesFlat(item.furnitureId)) return [];
+            const box = footprintBox(def, item);
+            return [{ minX: box.x - w / 2, maxX: box.x + box.w - w / 2, minZ: box.y - d / 2, maxZ: box.y + box.h - d / 2 }];
+        });
+        const moves = this.yardMoves(old);
+        const spots = () => this.wantedSpots() ?? { house: { x: 0, y: 0 }, stall: { x: 0, y: 0 } };
+        const blocked = (): Set<string> => {
+            const { house, stall } = spots();
+            return this.blockedGround(this.awayFrom(this.yardMiddle(), house), this.viewStructure(), this.stallAt(stall));
+        };
+        const ground = (): YardBox[] => {
+            const { house, stall } = spots();
+            // The ways in stay free: whatever stood there would be walked through (`plotPropColliders`).
+            const { x, y } = yardDoorCell(this.yardSize());
+            const land = this.blockedGround(this.awayFrom(this.yardMiddle(), house), null, null);
+            return [...takenGround([...land, cellKey(x + house.x, y + house.y), cellKey(x + house.x, y + house.y + 1)], { w, d }), ...this.groundOf({ house, shop: stall }).ways];
+        };
+        const limit = campYardLimit(this.viewTerrain().id);
+        await this.yardBeds.open({ blocked, shown: yard => yardWithinLimit(yard, limit) });
+        const bodies = (): readonly YardBox[] => {
+            const { house, stall } = spots();
+            return this.groundOf({ house, shop: stall }).bodies;
+        };
+        return { w, d, get taken() { return ground(); }, get stands() { return { bodies: bodies(), beds: old() }; }, around, beds: this.yardBeds, ...(moves && { moves }) };
     }
 
-    /** The home of the packs' furniture, over the camp; what it is left for is done out here. */
+    private awayFrom(point: MapPoint, cells: CellsAway): MapPoint {
+        return { x: point.x + cells.x * CELL_PX, y: point.y + cells.y * CELL_PX };
+    }
+
+    private stallAt(cells: CellsAway): MapPoint | null {
+        const stall = waresStallFor(this.terrain.id);
+        return stall ? this.awayFrom(stall, cells) : null;
+    }
+
+    /** The ground the house and the shop take up there, and the ground in front of the door and the counter. */
+    private groundOf({ house, shop }: YardSpots): YardNeeds {
+        const { w, h } = this.yardSize();
+        const inYard = ({ x, y, w: wide, h: deep }: MapRect): YardBox => {
+            const [minX, minZ] = [(x - this.yardOrigin.x) / CELL_PX - w / 2, (y - this.yardOrigin.y) / CELL_PX - h / 2];
+            return { minX, minZ, maxX: minX + wide / CELL_PX, maxZ: minZ + deep / CELL_PX };
+        };
+        const door = this.awayFrom(this.yardMiddle(), house);
+        const stall = this.stallAt(shop);
+        const counter = stall && waresStallCollider(stall);
+        return {
+            bodies: [...houseColliderBoxes(door, this.fittedHouse(this.viewStructure()).house), ...(counter ? [counter] : [])].map(inYard),
+            ways: [doorstep(door), ...(stall && counter ? [doorstep({ x: stall.x, y: counter.y + counter.h })] : [])].map(inYard),
+        };
+    }
+
+    /** What the yard's editor moves the house and the shop with; `old` answers what else of the player's stands there. */
+    private yardMoves(old: () => readonly YardBox[]): YardMoves | null {
+        const { spots } = this;
+        const check = this.checkOfSpots();
+        if (!spots || !check) return null;
+        const drawn = { house: spots.house, shop: spots.stall };
+        return {
+            drawn,
+            now: () => {
+                const now = this.wantedSpots();
+                return now ? { house: now.house, shop: now.stall } : drawn;
+            },
+            needs: at => this.groundOf(at),
+            trouble: at => {
+                const needs = this.groundOf(at);
+                return check.trouble(at.house, at.shop) ?? (old().some(box => inTheWay(box, needs)) ? 'blocked' : null);
+            },
+            keep: ({ house, shop }) => this.packHomes.keepSpots(readSpots({ camp: this.terrain.id, house, shop })),
+        };
+    }
+
+    /** Into the home of the packs' furniture; what it is left for is done out here. */
     private async enterPackHome(start: 'home' | 'yard' = 'home'): Promise<void> {
         if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
         this.dialogBusy = true;
         try {
-            const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
-            const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
-            const [{ PackRoomDialogComponent }, leader, housemates, yard] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others(), this.packYard()]);
-            if (!leader || !this.scene.isActive()) return;
-            const stay: HomeStay = {
-                rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
-                key: this.visits.plotKey(),
-                leader,
-                others: housemates,
-                ...(yard && { yard }),
-                start,
-                acts: [
-                    { key: 'sleep', label: this.storyText('packRooms.stay.sleep'), icon: 'night' },
-                    { key: 'storage', label: this.storyText('packRooms.stay.storage'), icon: 'save', run: async () => { await over(this.dialogService.openDialog(STORAGE_DIALOG, { data: { scope: 'home' } })); } },
-                    { key: 'log', label: this.storyText('packRooms.stay.log'), icon: 'track', run: async () => { await over(this.dialogService.open(TeamLogDialogComponent)); } },
-                    { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
-                    { key: 'old', label: this.storyText('packRooms.stay.old'), icon: 'kind' },
-                ],
-            };
-            const left = await over(this.dialogService.open(PackRoomDialogComponent, {
-                data: stay,
-                closePredicate: (_result, _config, instance) => !(instance instanceof PackRoomDialogComponent) || instance.mayClose(),
-            }));
+            await this.throughDoor(async () => { await this.stayInPackHome(start); });
             if (!this.scene.isActive()) return;
             this.dialogBusy = false;
-            if (left === 'sleep') await this.sleepHere();
-            else if (left === 'old') await this.enterInterior();
-            else if (left === 'garden') await this.decorateGarden();
         } catch (error) {
             this.crashReports.reportRejection('PlotScene.enterPackHome')(error);
         } finally {
             this.dialogBusy = false;
         }
+    }
+
+    /** Until the player goes out again; answers what for. */
+    private async stayInPackHome(start: 'home' | 'yard'): Promise<unknown> {
+        const others = async (): Promise<RoomBody[]> => (await this.residentsService.residents()).map(entry => ({ species: entry.species, variant: spriteVariantFor(entry) }));
+        const over = (ref: Pick<DialogRef<unknown>, 'closed'>): Promise<unknown> => firstValueFrom(ref.closed, { defaultValue: undefined });
+        const [{ PackRoomDialogComponent }, leader, housemates, yard] = await Promise.all([import('../ui/dialog/pack-room-dialog/pack-room-dialog.component'), this.packLook(), others(), this.packYard()]);
+        if (!leader || !this.scene.isActive()) return undefined;
+        const stay: HomeStay = {
+            rooms: BALANCE.packHomeRoomsByTier[clampHomeTier(this.editor.tier())],
+            key: this.visits.plotKey(),
+            leader,
+            others: housemates,
+            ...(yard && { yard, beds: this.yardBeds }),
+            start,
+            night: {
+                ask: () => this.asksToSleep(),
+                pass: async () => {
+                    const tell = await this.passNight();
+                    // Saying it lets the camp's walker go, who is still indoors.
+                    return () => tell().finally(() => { this.dialogBusy = true; });
+                },
+            },
+            acts: [
+                { key: 'residents', label: this.storyText('packRooms.stay.residents'), icon: 'talk', run: async () => { await over(this.dialogService.open(HomeResidentsDialogComponent)); return others(); } },
+            ],
+        };
+        return over(this.dialogService.open(PackRoomDialogComponent, {
+            data: stay,
+            closePredicate: (_result, _config, instance) => !(instance instanceof PackRoomDialogComponent) || instance.mayClose(),
+        }));
     }
 
     /**
@@ -5175,51 +5057,37 @@ export class PlotScene extends DistrictScene {
      */
     /**
      * The road sign's menu (doc 65; owner 2026-11-24). At home it points to
-     * the Friend Areas your Pokémon live in, to friends' homes, and to the
-     * three friend plots beside this home (`openPlotList`), which used to be
-     * three signposts of their own. On a visit it is the host's sign: it goes
-     * visiting, and shows the host's plots when their road can be read (an
-     * account visit, or a live host who sent theirs); a visit with no road
-     * behind it has nothing but visiting, so the visit dialog opens at once,
-     * as it always has.
-     *
-     * The plots' Back returns to this question; every other row ends it.
+     * the Friend Areas your Pokémon live in and to friends' homes. On a visit
+     * it is the host's sign and has nothing but visiting, so the visit dialog
+     * opens at once.
      */
     private async openSign(): Promise<void> {
         if (this.visitBusy || this.dialogBusy) return;
-        const visiting = !!this.visits.visit();
-        const plots = this.plotHost() !== null;
-        if (visiting && !plots) {
+        if (this.visits.visit()) {
             await this.openVisitDialog();
             return;
         }
-        for (;;) {
-            if (this.visitBusy || this.dialogBusy) return;
-            this.dialogBusy = true;
-            let pick: string | undefined;
-            try {
-                const answer = await this.sayStory([{
-                    text: this.storyText('story.camp.sign.prompt'),
-                    choice: {
-                        id: CAMP_SIGN_CHOICE,
-                        options: [
-                            ...(visiting ? [] : [{ key: 'camps', label: this.storyText('story.camp.sign.camps') }]),
-                            { key: 'friends', label: this.storyText('story.camp.sign.friends') },
-                            ...(plots ? [{ key: 'plots', label: this.storyText('story.camp.sign.plots') }] : []),
-                            { key: 'stay', label: this.storyText('story.camp.sign.stay') },
-                        ],
-                    },
-                }]);
-                pick = answer[CAMP_SIGN_CHOICE];
-            } finally {
-                this.dialogBusy = false;
-            }
-            if (!this.scene.isActive()) return;
-            if (pick === 'plots' && (await this.openPlotList())) continue;
-            if (pick === 'friends') await this.openVisitDialog();
-            else if (pick === 'camps') await this.openCampList();
-            return;
+        this.dialogBusy = true;
+        let pick: string | undefined;
+        try {
+            const answer = await this.sayStory([{
+                text: this.storyText('story.camp.sign.prompt'),
+                choice: {
+                    id: CAMP_SIGN_CHOICE,
+                    options: [
+                        { key: 'camps', label: this.storyText('story.camp.sign.camps') },
+                        { key: 'friends', label: this.storyText('story.camp.sign.friends') },
+                        { key: 'stay', label: this.storyText('story.camp.sign.stay') },
+                    ],
+                },
+            }]);
+            pick = answer[CAMP_SIGN_CHOICE];
+        } finally {
+            this.dialogBusy = false;
         }
+        if (!this.scene.isActive()) return;
+        if (pick === 'friends') await this.openVisitDialog();
+        else if (pick === 'camps') await this.openCampList();
     }
 
     /** The owned camps; choosing one walks there (`visitCamp`). */
@@ -5362,8 +5230,6 @@ export class PlotScene extends DistrictScene {
             // arrival rather than this call's.
             if (this.restageForTerrain('visit')) return;
             this.destroyGhosts();
-            this.arriveAtPlotSign();
-            void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
             this.cameras.main.fadeIn(300, 0, 0, 0);
             await this.sayLines([this.visitArrivalKey(state.source)]);
         } finally {
@@ -5463,7 +5329,6 @@ export class PlotScene extends DistrictScene {
             this.pendingLineKey = lineKey;
             if (this.restageForTerrain('visit')) return;
             this.pendingLineKey = undefined;
-            void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
             this.cameras.main.fadeIn(300, 0, 0, 0);
             if (lineKey) await this.sayLines([lineKey]);
         } finally {
@@ -5499,14 +5364,12 @@ export class PlotScene extends DistrictScene {
     private viewRoom(): RoomLayout | undefined {
         const room = this.standingRoom();
         // 2D-only mode (`View2dOnlyService.room`): the default room, nothing
-        // placed, ours, a host's or a slot's. The save keeps every piece.
+        // placed, ours or a host's. The save keeps every piece.
         return room && this.view2d.room() ? plainRoom(room) : room;
     }
 
     /** The room on screen as saved (`viewRoom` before 2D-only mode). */
     private standingRoom(): RoomLayout | undefined {
-        const lot = this.lotView();
-        if (lot) return this.lotRoom(lot);
         const snapshot = this.visits.snapshot();
         if (snapshot) {
             const interiors = snapshot.rooms.filter(room => room.id !== EXTERIOR_ID && room.id !== TENT_ROOM_ID);
@@ -5535,8 +5398,7 @@ export class PlotScene extends DistrictScene {
         this.player.inputLocked = true;
         // The door opens on the house the player can see — closed, ajar, open
         // — and only then the fade. A house with no authored door (or none
-        // drawn), or a way in that is not its door (a slot's sign), skips
-        // straight to the fade.
+        // drawn), or a way in that is not its door, skips straight to the fade.
         //
         // The staging and the visit are read at the press, not off the stage
         // ticket: a settled stage keeps standing through a visit that changed
@@ -5636,16 +5498,13 @@ export class PlotScene extends DistrictScene {
             // screen (the host's while visiting, doc 58 §1.6), the
             // structure's skin and where everybody is standing — once when
             // the view opens, and every frame while it draws (doc 58 §1.2).
-            // A slot's view is somebody's lot or a show home: drawn in 3D
-            // too, read-only (doc 58 §1.6), but no editor and no residents
-            // (the editor and the residents are the house's).
             this.detachHome3d = this.home3d.attachScene({
                 room: () => this.walkRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
                     // The main room's door to the back room is drawn once the
-                    // house has one (`backRoomDoor`); a slot's lot has none.
-                    backRoom: !this.lotView() && houseHasBackRoom(this.interiorRooms()),
+                    // house has one (`backRoomDoor`).
+                    backRoom: houseHasBackRoom(this.interiorRooms()),
                     yard: this.home3dYardFacts(),
                     residents: [...this.residentSprites.values()].map(resident => ({
                         species: resident.name,
@@ -5657,29 +5516,19 @@ export class PlotScene extends DistrictScene {
                     ...(this.gardenDay ? { gardenDay: this.gardenDay } : {}),
                 }),
                 frame: () => this.home3dFrame(),
-                lot: () => this.home3dLot(),
                 tap: at => this.roomWalkTap(at),
                 face: point => this.walk3dFace(roomTileToWorld(this.houseOrigin, point)),
             });
             this.watchYardCamp();
-            const lot = this.lotView();
-            if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
             this.applyRoomEffects();
-            // The editor's door (`roomDoor`): my own house, or my own deed's
-            // lot (frozen without "May decorate", doc 22 §6.4) — never
-            // anything else on a visit. The target is set either way: the
-            // house clears a lot's that a refused `loadForView` (a save in
-            // flight) left standing, or Decorate in my own room would open
-            // the lot and Residents would stay hidden.
-            this.editor.setPlotTarget(lot ? lot.edit : null);
-            if (lot) this.watchPlotPermission(lot);
+            // The editor's door (`roomDoor`): my own house, never a visit's.
             this.editor.setHouseDoor(this.roomDoor(), this);
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             // Every room walks in 3D, the tent included (owner 2026-11-04:
             // "in the house, its only in 2d"): a tier-0 tent has no saved
             // room, and walk mode used to wait for one.
-            if (!isOutdoorRoom(room) || this.lotView()) {
+            if (!isOutdoorRoom(room)) {
                 // Walk mode would only be built behind the curtain for the
                 // editor to take down: it waits until the editor is done.
                 if (this.decorateOnArrival) {
@@ -5726,10 +5575,10 @@ export class PlotScene extends DistrictScene {
                     // A failed handoff publishes nothing it held: the watcher
                     // hands the camp over again when the editor next opens.
                     this.leaveYardCamp();
-                    // The same door `mountRoom` opened: my house, or my own deed's lot.
+                    // The same door `mountRoom` opened.
                     this.editor.setHouseDoor(this.roomDoor(), this);
                     const room = this.walkRoom();
-                    if (room && (!isOutdoorRoom(room) || this.lotView()) && !this.attachLotCamp3d()) this.home3dWalk.enterRoom();
+                    if (room && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
@@ -5750,11 +5599,9 @@ export class PlotScene extends DistrictScene {
     /**
      * The door to the other room on screen, or null (owner playtest
      * 2026-11-21): the main room's in its back wall once the house has a
-     * back room, and the back room's way back. Never a slot's lot, which is
-     * one yard-shaped room, nor the tent.
+     * back room, and the back room's way back. Never the tent's.
      */
     private innerDoor(): InnerDoor | null {
-        if (this.lotView()) return null;
         const room = this.viewRoom();
         return room ? innerDoorOf(room, this.interiorRooms()) : null;
     }
@@ -5896,7 +5743,6 @@ export class PlotScene extends DistrictScene {
             // Each view resolves only once its overlay has unmounted, which
             // nothing else bounds: past `leaveViewMs` the walk has failed.
             await boundDoorStep('Home3dWalkService.leaveRoom', this.home3dWalk.leaveRoom(true), HOME_3D_WALK.leaveViewMs);
-            await boundDoorStep('Camp3dWalkService.leavePlot', this.leaveLotCamp3d(), HOME_3D_WALK.leaveViewMs);
         } catch (error) {
             if (stillHere()) this.giveBackAfterFailedLeave();
             throw error;
@@ -5934,7 +5780,7 @@ export class PlotScene extends DistrictScene {
         this.player.inputLocked = false;
         this.editor.setHouseDoor(this.roomDoor(), this);
         const room = this.walkRoom();
-        if (room && (!isOutdoorRoom(room) || this.lotView())) this.enterWalk();
+        if (room && !isOutdoorRoom(room)) this.enterWalk();
     }
 
     /**
@@ -5970,13 +5816,7 @@ export class PlotScene extends DistrictScene {
         // house's inside under the closing fade.
         if (!this.editor.open() && !this.departing) {
             const shown = this.viewRoom()?.id;
-            if (this.lotView()) {
-                // A slot's lot is yard-shaped, and kept as it always was.
-                if (shown === EXTERIOR_ID) {
-                    this.editor.selectRoom(0);
-                    return;
-                }
-            } else if (!this.visits.readOnly() && shown && shown !== this.standingRoomId) {
+            if (!this.visits.readOnly() && shown && shown !== this.standingRoomId) {
                 const index = this.editor.rooms().findIndex(room => room.id === this.standingRoomId);
                 if (this.standingCell) this.pendingRoomSpawn = { cell: this.standingCell };
                 this.editor.selectRoom(index >= 0 ? index : 0);
@@ -6036,8 +5876,6 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
-        this.plotPermissionWatcher?.destroy();
-        this.plotPermissionWatcher = undefined;
         this.yardCampWatcher?.destroy();
         this.yardCampWatcher = undefined;
         // A walk back out armed on this room's editor goes with the room.
@@ -6200,7 +6038,7 @@ export class PlotScene extends DistrictScene {
             flowerSway: this.flowerSway,
             yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
             houseVisuals: this.houseVisuals,
-            backDoor: this.lotView() ? null : innerDoorOf(room, this.interiorRooms())?.wall ?? null,
+            backDoor: innerDoorOf(room, this.interiorRooms())?.wall ?? null,
         });
 
         // The cells you are placing ON, drawn only while the editor is open.
@@ -6414,7 +6252,6 @@ export class PlotScene extends DistrictScene {
      * true only once HomeRoomScene has actually staged the room.
      */
     async openDebugInterior(): Promise<boolean> {
-        this.friendPlots.lot.set(null);
         await this.enterInterior();
         return this.houseOpen;
     }
@@ -6471,8 +6308,6 @@ export class PlotScene extends DistrictScene {
      */
     private async loadYardArt(): Promise<boolean> {
         const visit = this.stagingGeneration;
-        const lot = this.lotView();
-        if (lot) return this.loadLotArt(lot.slot);
         const current = () => this.scene.isActive() && visit === this.stagingGeneration;
         const descriptor = this.viewTerrain().descriptor;
         const house = this.viewStructure();
@@ -6503,7 +6338,7 @@ export class PlotScene extends DistrictScene {
         const map = this.cachedCampMap();
         const door = map ? campDoor(map) : undefined;
         if (!door) return undefined;
-        return { descriptor, door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
+        return { descriptor, door: this.wantedSpots()?.door ?? door, origin: yardOrigin(door, this.editor.tier(), { w: room.w, h: room.h }) };
     }
 
     /** The camp on screen's map as the tilemap cache holds it, read; undefined while it is not cached. */
@@ -6529,6 +6364,7 @@ export class PlotScene extends DistrictScene {
             tier: this.editor.tier(),
             yard: this.yardRoom() ?? null,
             house: this.campHouse(),
+            spots: this.wantedSpots() ?? undefined,
         });
     }
 
@@ -6547,8 +6383,6 @@ export class PlotScene extends DistrictScene {
 
     /** The yard pane's ground and structure, for `interior-set.ts`. */
     private yardGroundArt(room: RoomLayout): YardGroundArt {
-        const lot = this.lotView();
-        if (lot) return this.lotGroundArt(lot.slot, room);
         const camp = this.yardOnCamp(room);
         if (!camp) return { ground: null, house: null };
         const cut = this.yardCut(room, camp.descriptor, camp.origin);
@@ -6563,12 +6397,9 @@ export class PlotScene extends DistrictScene {
     /**
      * The same yard for the 3D view, as CDN paths: the camp's painting and
      * the cut of it, and the structure's sheet, size and door. Null while
-     * visiting, where the yard pane is never shown, or without a yard. A
-     * friend-plot slot's view has its own ground, visiting or not.
+     * visiting, where the yard pane is never shown, or without a yard.
      */
     private home3dYardFacts(): Home3dYardFacts | null {
-        const lot = this.lotView();
-        if (lot) return this.home3dLotFacts(lot.slot, lot.room);
         const room = this.visits.readOnly() ? undefined : this.yardRoom();
         const camp = room ? this.yardOnCamp(room) : undefined;
         if (!room || !camp) return null;
@@ -6580,25 +6411,7 @@ export class PlotScene extends DistrictScene {
             // `intended` as the camp's facts carry it: the 3D yard asks the camp's model chain (doc 77 §3.2, B1).
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                    this.loadedHouseVisual(house), this.standingStructure())
-                : null,
-        };
-    }
-
-    /**
-     * A slot's ground for the 3D view, as `lotGroundArt` draws it in 2D:
-     * plain grass, and the show home on its centre cell while for sale.
-     */
-    private home3dLotFacts(slot: number, room: RoomLayout): Home3dYardFacts {
-        if (this.lotView()?.sold) return { ground: null, supports: [], house: null };
-        const house = showHouseFor(slot);
-        const door = yardDoorCell(room);
-        return {
-            ground: null,
-            supports: [],
-            house: this.sheetLoader.exists('objects', house.sheet)
-                ? home3dYardHouse(house, { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 },
-                    this.loadedHouseVisual(house))
+                    this.loadedHouseVisual(house), this.standingStructure(), 1, this.homeLevel())
                 : null,
         };
     }
@@ -6892,7 +6705,6 @@ export class PlotScene extends DistrictScene {
      * room is still its room.
      */
     private async spawnResidents(room: RoomLayout): Promise<void> {
-        if (this.lotView()) return;
         const visit = this.stagingGeneration;
         // `look` is a visited resident's, off the host's snapshot; an owned
         // resident's is read from its saved appearance as it is staged.
@@ -7192,8 +7004,6 @@ export class PlotScene extends DistrictScene {
 
     /** Which room presence says we are in: a saved room's id, 'tent', or '' (the yard). */
     private presenceRoom(): string {
-        const lot = this.lotView();
-        if (lot) return `lot-${lot.slot}`;
         return this.roomScene ? (this.viewRoom()?.id ?? TENT_ROOM_ID) : '';
     }
 
@@ -7271,33 +7081,6 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
-     * A slot's view walks in the camp's own 3D view, themed as the camp its
-     * sign stands on (`lot-camp-view.ts`, owner 2026-11-05), instead of the
-     * room's plain 3D view: its pieces as the yard, the show home on the
-     * base's door while for sale. True when it attached; false (a lot view
-     * entered without a camp, or a camp the 3D view does not draw) leaves
-     * the room's walk mode to the caller.
-     */
-    private attachLotCamp3d(): boolean {
-        const lot = this.lotView();
-        const camp = lot?.camp;
-        if (!lot || !camp || !this.camp3dWalk.pilots(camp.terrainId)) return false;
-        this.detachCamp3d?.();
-        this.camp3dSource = {
-            facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
-            frame: () => this.lotCampFrame(lot, camp),
-            tap: at => this.lotCampWalkTap(lot, camp, at),
-            // A slot's view has no road of its own: the hand points at its pieces.
-            pointsAt: at => !!at?.piece && this.walk3dAllowed() && pieceWalkTarget(this.lotRoom(lot), this.houseOrigin, at.piece) !== null,
-            face: at => this.walk3dFace(lotCampToRoom(at, camp, this.lotRoom(lot))),
-            shade: () => cameraShade(this.cameras.main),
-        };
-        this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
-        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn(), HOME_3D_WALK.campDoorHoldMs);
-        return true;
-    }
-
-    /**
      * Publish the camp under the yard to the docked editor while it is open
      * here (doc 77 §2.2, A4). Armed with the interior (`mountRoom`) and gone
      * with it (`teardownInterior`). It follows the editor's room as well as
@@ -7331,26 +7114,12 @@ export class PlotScene extends DistrictScene {
      * facts, no walker (`frame()` null: the editor has none), and the
      * editor's yard as the garden, so the camp restages on each commit.
      *
-     * On a deed holder's lot, the lot's camp (`lotCampFacts`) over the
-     * store's working copy, on the camp the sign was entered from. At home,
-     * the owner's camp (`yardCampFacts`). Null on a camp the 3D view does
+     * The owner's camp (`yardCampFacts`). Null on a camp the 3D view does
      * not draw (`Camp3dWalkService.pilots`), and while the camp's map is not
      * cached. Facts are read when the view opens; a cache that has dropped
      * the map since keeps the ones read here.
      */
     private yardCampSource(): PlotSceneSource | null {
-        const lot = this.lotView();
-        if (lot) {
-            const camp = lot.camp;
-            if (!camp || !this.camp3dWalk.pilots(camp.terrainId)) return null;
-            // The store's working copy while it edits the lot; the lot as read before that.
-            const room = () => (this.editor.plotMode() ? this.editor.room() : undefined) ?? this.lotRoom(lot);
-            return {
-                facts: () => lotCampFacts(camp, room(), this.lotCampHouse(lot, camp)),
-                frame: () => null,
-                garden: () => ({ yard: room(), day: null }),
-            };
-        }
         if (!this.camp3dWalk.pilots(this.viewTerrain().id)) return null;
         const first = this.yardCampFacts();
         if (!first) return null;
@@ -7370,8 +7139,7 @@ export class PlotScene extends DistrictScene {
     /**
      * Hand the walker the camp 3D camera's azimuth (`HubWorldPlayer.inputYaw`),
      * so up walks away from the camera as the screen shows it: for this
-     * camp's own source and a slot's lot camp alike (`attachLotCamp3d`),
-     * since both attach as `camp3dSource`. 0 while the view is down, while
+     * camp's own source (`camp3dSource`). 0 while the view is down, while
      * nothing of ours is attached, and while another scene's source holds it.
      */
     private syncWalkerInputYaw(): void {
@@ -7380,47 +7148,6 @@ export class PlotScene extends DistrictScene {
         const mine = this.camp3dSource;
         const shown = !!mine && this.camp3dWalk.isOpen() && !this.camp3dWalk.holdsOther(mine);
         player.inputYaw = shown ? this.camp3dWalk.inputYaw() : 0;
-    }
-
-    /** The show home on the camp's door while the slot is for sale; none once sold. */
-    private lotCampHouse(lot: FriendLotView, camp: LotCamp): Home3dYardHouse | null {
-        if (lot.sold) return null;
-        const house = showHouseFor(lot.slot);
-        return this.sheetLoader.exists('objects', house.sheet)
-            ? home3dYardHouse(house, camp.door, this.loadedHouseVisual(house))
-            : null;
-    }
-
-    /** The room's frame as `campFrame` reports the camp's, moved onto the camp (`lotCampFrame`). */
-    private lotCampFrame(lot: FriendLotView, camp: LotCamp): PlotFrame | null {
-        const leader = this.leaderFrame();
-        if (!leader) return null;
-        const camera = this.cameras.main;
-        const room = this.lotRoom(lot);
-        return lotCampFrame(plotFrame({
-            ...this.peerFilter(),
-            terrainId: camp.terrainId,
-            leader,
-            peers: this.session.peers(),
-            residents: [],
-            prompt: this.promptFrameInput(),
-            chat: this.chatLines(),
-            pickups: [],
-            stageActors: this.stageActorFrames(),
-            camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
-            garden: { yard: room, day: null },
-            effects: this.walkEffects.active(),
-            dig: this.digFrame(),
-            ...this.walkFrameExtras(),
-        }), camp, room);
-    }
-
-    /** The slot's camp view goes, awaited as `leaveRoom` is; nothing when it never attached. */
-    private async leaveLotCamp3d(): Promise<void> {
-        if (!this.roomScene || !this.detachCamp3d) return;
-        this.detachCamp3d();
-        this.detachCamp3d = undefined;
-        await this.camp3dWalk.leavePlot();
     }
 
     /**
@@ -7451,7 +7178,6 @@ export class PlotScene extends DistrictScene {
 
     /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */
     private enterWalk(): void {
-        if (this.attachLotCamp3d()) return;
         this.home3dWalk.enterRoom();
         if (this.home3dWalk.willShow()) this.hold3dReveal(this.home3dWalk.whenDrawn());
     }
@@ -7461,7 +7187,7 @@ export class PlotScene extends DistrictScene {
      * (tier 0 has no saved room, `tentRoom()`) while the interior is up.
      */
     private walkRoom(): RoomLayout | undefined {
-        return this.viewRoom() ?? (this.interiorOpen && !this.lotView() ? this.tentLayout : undefined);
+        return this.viewRoom() ?? (this.interiorOpen ? this.tentLayout : undefined);
     }
 
     /** J / L3, after 3D failed: try it again, the room's inside and the camp's outside; neither while UI owns input. */
@@ -7490,6 +7216,7 @@ export class PlotScene extends DistrictScene {
                 h: this.map.heightPx,
             },
             door: this.doorPoint(),
+            ...(this.spots && (this.spots.house.x || this.spots.house.y) ? { home: this.yardMiddle() } : {}),
             sign: this.anchors.sign ?? null,
             exits: campExitFacts(this.exitSignsHere),
             stations: campStations(this.terrain, this.map),
@@ -7510,7 +7237,7 @@ export class PlotScene extends DistrictScene {
     private campHouse(): CampHouse | null {
         const house = this.viewStructure();
         return this.sheetLoader.exists('objects', house.sheet)
-            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale }
+            ? { def: house, visual: this.loadedHouseVisual(house), intended: this.standingStructure(), modelScale: this.fittedHouse(house).scale, level: this.homeLevel() }
             : null;
     }
 
@@ -7535,7 +7262,8 @@ export class PlotScene extends DistrictScene {
             chat: this.chatLines(),
             pickups: this.drawnPickups(),
             stageActors: this.stageActorFrames(),
-            camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
+            // 2D's camera holds still under a sitter; only a story's own hold is the 3D view's to follow.
+            camera: { ...(this.sceneDirector?.aim ?? cameraCentre(camera)), following: !!this.sitting || cameraFollowing(camera) },
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
@@ -7600,7 +7328,9 @@ export class PlotScene extends DistrictScene {
             moving: this.player.isMoving,
             ...(anim ? { anim } : {}),
             running: this.player.running,
-            sitting: !!this.sitting,
+            // Up on a seat of the packs' there is nothing to be drawn over: it stands on it, looking its own way.
+            sitting: !!this.sitting && this.sitting.lift === undefined,
+            ...(this.sitting?.lift !== undefined && { lift: this.sitting.lift }),
         };
     }
 
@@ -7630,10 +7360,11 @@ export class PlotScene extends DistrictScene {
      * Sudowoodo behind his stall while his 2D sprite stands, for the camp's
      * frame: idle, facing the road, and stood back from his 2D point so the
      * 3D stand's whole counter is in front of him (`waresKeeper3dPoint`).
+     * Nobody with the packs on: their hut has a door, and he is behind it.
      */
     private waresKeeperFrames(): (WorldActor & { id: string })[] {
         const keeper = this.waresStall?.keeper;
-        if (!keeper?.sprite.scene) return [];
+        if (!keeper?.sprite.scene || packsOn()) return [];
         const at = waresKeeper3dPoint({ x: keeper.sprite.x, y: keeper.sprite.y });
         return [{
             id: WARES_KEEPER.id,
@@ -7649,7 +7380,9 @@ export class PlotScene extends DistrictScene {
     /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */
     private promptFrameInput() {
         const prompt = this.interactPrompt;
-        return prompt ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor, target: this.promptTarget } : null;
+        if (!prompt) return null;
+        const lift = packsOn() && this.promptTarget?.kind === 'wares' ? { lift: WARES_PROMPT_LIFT_WORLD } : {};
+        return { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor, target: this.promptTarget, ...lift };
     }
 
     /** The 2D scene's bubbles, so a 3D view hangs the same lines (doc 23 §2). */
@@ -7671,7 +7404,7 @@ export class PlotScene extends DistrictScene {
         // starts a room scene, and it carries afresh.
         if (this.roomScene) void this.home3dWalk.leaveRoom(true);
         // Phaser may shut this scene down after the next one attached its
-        // own source (the camp entering a slot's view): that one stays.
+        // own source (the camp entering the house): that one stays.
         if ((!this.roomScene || this.detachCamp3d) && !this.camp3dWalk.holdsOther(this.camp3dSource)) {
             void this.camp3dWalk.leavePlot();
         }
@@ -7690,6 +7423,8 @@ export class PlotScene extends DistrictScene {
             this.yardDoorWatcher = undefined;
             this.yardPiecesWatcher?.destroy();
             this.yardPiecesWatcher = undefined;
+            this.spotsWatcher?.destroy();
+            this.spotsWatcher = undefined;
             this.roomWatcher?.destroy();
             this.roomWatcher = undefined;
             // Only this scene's own door: Phaser may shut it down after the
@@ -7706,7 +7441,7 @@ export class PlotScene extends DistrictScene {
             this.houseVisuals?.dispose();
             this.teardownInterior();
             this.sitting = undefined;
-            this.yardInteraction = undefined;
+            this.yardInteraction = this.yardSeat = undefined;
             this.yardSet?.destroy();
             this.yardSet = undefined;
             // The pickups' sprites are the display list's; only the index is ours.

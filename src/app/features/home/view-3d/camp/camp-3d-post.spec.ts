@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { StageAoPass } from '../../../../shared/lib/three/stage-ao';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_MIST } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_WATER } from '../../config/camp-3d-water.config';
@@ -61,31 +61,23 @@ interface ComposerLike {
     renderTarget2: THREE.WebGLRenderTarget;
 }
 
-interface GtaoHooks {
-    enabled: boolean;
-    blendIntensity: number;
-    _overrideVisibility(): void;
-    _restoreVisibility(): void;
-}
-
-/** Build the chain, catching its GTAO and bloom passes as they set themselves up. */
+/** Build the chain, catching its composer and its bloom pass as they set themselves up. */
 async function build(hidden: THREE.Object3D[] = [], mist = mistState()) {
-    const gtao = vi.spyOn(GTAOPass.prototype, 'updateGtaoMaterial');
     const bloom = vi.spyOn(UnrealBloomPass.prototype, 'setSize');
     const addPass = vi.spyOn(EffectComposer.prototype, 'addPass');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();
     const post = (await createCampPost(renderer(), scene, camera, () => hidden, mist, 0.4))!;
-    const passes = { gtao: gtao.mock.contexts[0] as unknown as GtaoHooks, bloom: bloom.mock.contexts[0] as UnrealBloomPass };
     const composer = addPass.mock.contexts[0] as unknown as ComposerLike;
+    const passes = { ao: composer.passes.find(pass => pass instanceof StageAoPass) as unknown as StageAoPass, bloom: bloom.mock.contexts[0] as UnrealBloomPass };
     vi.restoreAllMocks();
     return { post, scene, camera, mist, composer, ...passes };
 }
 
 describe('createCampPost', () => {
     it('sets GTAO and bloom at the slice\'s values', async () => {
-        const { post, gtao, bloom } = await build();
-        expect(gtao.blendIntensity).toBe(CAMP_3D.post.ambientOcclusion.blend);
+        const { post, ao, bloom } = await build();
+        expect(ao.apply.uniforms['uBlend'].value).toBe(CAMP_3D.post.ambientOcclusion.blend);
         expect([bloom.strength, bloom.radius, bloom.threshold]).toEqual([0.42, 0.55, 0.92]);
         post.dispose();
     });
@@ -120,11 +112,11 @@ describe('createCampPost', () => {
     });
 
     it('switches AO and bloom on and off by setting', async () => {
-        const { post, gtao, bloom } = await build();
+        const { post, ao, bloom } = await build();
         post.setEffects({ ambientOcclusion: false, bloom: true });
-        expect([gtao.enabled, bloom.enabled]).toEqual([false, true]);
+        expect([ao.enabled, bloom.enabled]).toEqual([false, true]);
         post.setEffects({ ambientOcclusion: true, bloom: false });
-        expect([gtao.enabled, bloom.enabled]).toEqual([true, false]);
+        expect([ao.enabled, bloom.enabled]).toEqual([true, false]);
         post.dispose();
     });
 
@@ -133,26 +125,26 @@ describe('createCampPost', () => {
         const box = new THREE.Mesh();
         const hiddenAlready = new THREE.Mesh();
         hiddenAlready.visible = false;
-        const { post, scene, gtao } = await build([card, hiddenAlready]);
+        const { post, scene, ao, composer } = await build([card, hiddenAlready]);
         scene.add(card, box, hiddenAlready);
-        gtao._overrideVisibility();
-        expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([false, true, false]);
-        gtao._restoreVisibility();
+        const seen: boolean[][] = [];
+        const gl = {
+            getClearColor: () => undefined, getClearAlpha: () => 1, setClearColor: () => undefined, clear: () => undefined, setRenderTarget: () => undefined,
+            render: (root: THREE.Object3D) => root === scene && seen.push([card.visible, box.visible, hiddenAlready.visible]),
+        };
+        ao.render(gl as unknown as THREE.WebGLRenderer, composer.renderTarget1, composer.renderTarget2);
+        expect(seen).toEqual([[false, true, false]]);
         // A card the scene had hidden stays hidden.
         expect([card.visible, box.visible, hiddenAlready.visible]).toEqual([true, true, false]);
         post.dispose();
     });
 
     it('runs the height mist first after the scene, while the scene\'s depth is the buffer it reads', async () => {
-        const { post, composer, gtao } = await build();
-        const [scenePass, mist, ao] = composer.passes;
+        const { post, composer, ao } = await build();
+        const [scenePass, mist, second] = composer.passes;
         expect(scenePass).toBeInstanceOf(RenderPass);
         expect(mist).toBeInstanceOf(ShaderPass);
-        expect(ao).toBe(gtao);
-        // Both of the composer's buffers carry a depth texture of their own.
-        expect(composer.renderTarget1.depthTexture).toBeInstanceOf(THREE.DepthTexture);
-        expect(composer.renderTarget2.depthTexture).toBeInstanceOf(THREE.DepthTexture);
-        expect(composer.renderTarget2.depthTexture).not.toBe(composer.renderTarget1.depthTexture);
+        expect(second).toBe(ao);
         expect(mist.uniforms!['uFalloff'].value).toBe(CAMP_3D_MIST.falloff);
         expect(mist.uniforms!['uMax'].value).toBe(CAMP_3D_MIST.maxOpacity);
         expect(mist.uniforms!['uStart'].value).toBe(CAMP_3D_MIST.start);
@@ -180,7 +172,7 @@ describe('createCampPost', () => {
         // The pass reads the depth of the buffer the scene drew into, from the camera as it stood.
         camera.position.set(2, 9, 14);
         camera.updateMatrixWorld();
-        const read = composer.renderTarget2;
+        const read = new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) });
         // The pass's own draw is its full-screen quad's: held, with a stand-in renderer it only binds a target on.
         const fsQuad = (mist as unknown as { _fsQuad: { render: (r: unknown) => void } })._fsQuad;
         const quadDraw = vi.spyOn(fsQuad, 'render').mockImplementation(() => undefined);

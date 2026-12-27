@@ -9,7 +9,7 @@ import { LEADER_WORLD } from './model-scale.config';
  *
  * ONE rule, read off what is DRAWN: a thing is solid when its top stands
  * more than `solidAboveL` leader heights over the ground it is on. Anything
- * lower is walked over, the walker stepping up on it (`campStepLift`).
+ * lower is walked over.
  * `kinds` holds the exceptions, for a kind whose height says the wrong thing:
  * a plant taller than that is still walked THROUGH, a fence lower than that
  * still marks an edge.
@@ -32,7 +32,6 @@ export const CAMP_WALK = {
         fern: 'walk',
         grass_clump: 'walk',
         mushroom_cluster: 'walk',
-        canyon_shrub: 'walk',
         rail_fence: 'solid',
         torch_post: 'solid',
     } satisfies Partial<Record<SceneryKind, 'walk' | 'solid'>> as Partial<Record<SceneryKind, 'walk' | 'solid'>>,
@@ -58,12 +57,6 @@ export const CAMP_WALK = {
     closed: {
         spring: [{ x: 0, y: 0, w: 600, h: 312 }],
     } as Partial<Record<CampId, readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[]>>,
-    /**
-     * The step up onto a low solid: `rise` of its height at its middle,
-     * eased in from `reachPx` outside its foot to `flat` of the foot's half
-     * width.
-     */
-    step: { rise: 0.9, reachPx: 6, flat: 0.45 },
 } as const;
 
 /** Does a landscape piece stop the walker? `top` is its highest point over the ground under it, world units. */

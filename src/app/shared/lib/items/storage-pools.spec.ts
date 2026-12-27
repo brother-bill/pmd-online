@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import EN from '../../../../../public/i18n/en.json';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
@@ -77,6 +78,9 @@ describe('storage pools (doc 57)', () => {
     });
 
     describe('storageCost', () => {
+        // The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+        useBagLimits(false);
+
         it('counts 22 Gravelerocks as one stack and 100 as two', () => {
             expect(storageCost('gravelerock', 22)).toBe(1);
             expect(storageCost('gravelerock', 100)).toBe(2);

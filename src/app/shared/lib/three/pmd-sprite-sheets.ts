@@ -6,6 +6,7 @@ import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-mani
 import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
 import { atlasFrameCell } from '../pokemon-sprite/sheet-directions';
 import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
+import { fetchJson, loadImage } from './fetch-asset';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
 /**
@@ -129,8 +130,8 @@ export class PmdSpriteSheets {
     private readonly readPixels: (image: SheetImage, rect: FrameRect) => RgbaBlock | null;
 
     constructor(private readonly options: PmdSpriteSheetsOptions) {
-        this.fetchJson = options.fetchJson ?? defaultFetchJson;
-        this.loadImage = options.loadImage ?? defaultLoadImage;
+        this.fetchJson = options.fetchJson ?? fetchJson;
+        this.loadImage = options.loadImage ?? loadImage;
         this.readPixels = options.readPixels ?? defaultReadPixels;
     }
 
@@ -308,24 +309,6 @@ export class PmdSpriteSheets {
         const block = first ? this.readPixels(body, first) : null;
         return block ? feetFromLowestOpaqueRow(block) : 0;
     }
-}
-
-async function defaultFetchJson(url: string): Promise<unknown> {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`sprite fetch failed (${response.status}): ${url}`);
-    return response.json();
-}
-
-function defaultLoadImage(url: string): Promise<SheetImage> {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        // The CDN serves access-control-allow-origin: *; without this the
-        // image taints the canvas the feet are read from and cannot upload.
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error(`sprite atlas failed to load: ${url}`));
-        img.src = url;
-    });
 }
 
 function defaultReadPixels(image: SheetImage, rect: FrameRect, settings?: CanvasRenderingContext2DSettings): RgbaBlock | null {

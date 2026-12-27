@@ -30,6 +30,10 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../story/services/progression.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
+import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { PackHomeService } from '../../../home/services/pack-home.service';
+import { SyncService } from '../../../../core/services/sync/sync.service';
+import { TEAM_NAMED_FLAG } from '../../../../shared/lib/team/team-name';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
 import type { SquareWeather } from '../../../story/lib/square-weather';
 import { DatabaseService } from '../../../../core/services/database/database.service';
@@ -41,7 +45,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { CRAFTING_TABLE_ID, FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES } from '../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, CRAFT_TABLE_UPGRADES, offeredCraftRecipes } from '../../../../shared/config/craft-recipes.config';
 import { CraftingService } from '../../../../core/services/craft-bench/crafting.service';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
@@ -253,15 +257,17 @@ const DUNGEON_TOGGLES: readonly HubToggle[] = [
     { id: 'generatorKey', labelKey: 'devTools.toggle.generatorKey', hintKey: 'devTools.toggle.generatorKeyHint', hotkey: 'Esc' },
     { id: 'damageTrace', labelKey: 'devTools.toggle.damageTrace', hintKey: 'devTools.toggle.damageTraceHint', hotkey: null },
     { id: 'bossPhaseScenes', labelKey: 'devTools.toggle.bossPhaseScenes', hintKey: 'devTools.toggle.bossPhaseScenesHint', hotkey: null },
+    { id: 'hudBarSide', labelKey: 'devTools.toggle.hudBarSide', hintKey: 'devTools.toggle.hudBarSideHint', hotkey: null },
 ];
 
 const MAPS_TOGGLES: readonly HubToggle[] = [
     { id: 'colliderMarkers', labelKey: 'devTools.toggle.colliderMarkers', hintKey: 'devTools.toggle.colliderMarkersHint', hotkey: null },
     { id: 'classicCamp', labelKey: 'devTools.toggle.classicCamp', hintKey: 'devTools.toggle.classicCampHint', hotkey: null },
+    { id: 'convertFurniture', labelKey: 'devTools.toggle.convertFurniture', hintKey: 'devTools.toggle.convertFurnitureHint', hotkey: null },
     { id: 'yardPieces', labelKey: 'devTools.toggle.yardPieces', hintKey: 'devTools.toggle.yardPiecesHint', hotkey: null },
 ];
 
-/** Which season the camps wear: the calendar's, or one held for a look at it. */
+/** Which season the camps wear: the week's, or one held for a look at it. */
 const SEASON_ROWS: readonly { readonly season: CampSeason | null; readonly labelKey: string }[] = [
     { season: null, labelKey: 'devTools.season.calendar' },
     { season: 'spring', labelKey: 'devTools.season.spring' },
@@ -495,6 +501,9 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         </button>
                         <button type="button" libGameBtn variant="secondary" (click)="run('Deeds bought', buyAllDeeds)">
                             {{ t('devTools.home.deeds') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="grant-every-piece" [attr.aria-pressed]="packHome.hasEveryPiece()" (click)="run('Every piece', toggleEveryPiece)">
+                            {{ t('devTools.home.everyPiece') }}
                         </button>
                         <button type="button" libGameBtn variant="secondary" (click)="run('Furniture granted', grantFurniture)">
                             {{ t('devTools.home.furniture') }}
@@ -928,6 +937,13 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                         <button type="button"
                             libGameBtn variant="secondary"
                             class="danger"
+                            data-testid="reset-all-but-team"
+                            (click)="teamResetArmed() ? run('Progress reset', resetAllButTeam) : teamResetArmed.set(true)">
+                            {{ t(teamResetArmed() ? 'devTools.session.resetTeamArmed' : 'devTools.session.resetTeam') }}
+                        </button>
+                        <button type="button"
+                            libGameBtn variant="secondary"
+                            class="danger"
                             (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
                             {{ t(wipeArmed() ? 'devTools.session.wipeArmed' : 'devTools.session.wipe') }}
                         </button>
@@ -1221,6 +1237,9 @@ export class DebugMenuComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
     private readonly save = inject(SaveService);
+    protected readonly packHome = inject(PackHomeService);
+    private readonly runs = inject(DungeonRunService);
+    private readonly sync = inject(SyncService);
     private readonly crafting = inject(CraftingService);
     private readonly progress = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
@@ -1263,7 +1282,7 @@ export class DebugMenuComponent {
     protected readonly dungeonToggles = DUNGEON_TOGGLES;
     protected readonly mapsToggles = MAPS_TOGGLES;
     protected readonly seasonRows = SEASON_ROWS;
-    /** The season the camps are held in, or null: the calendar's. */
+    /** The season the camps are held in, or null: the week's. */
     protected readonly season = signal(pinnedSeason());
     protected readonly networkToggles = NETWORK_TOGGLES;
 
@@ -1305,6 +1324,7 @@ export class DebugMenuComponent {
 
     protected readonly status = signal<string | null>(null);
     protected readonly wipeArmed = signal(false);
+    protected readonly teamResetArmed = signal(false);
     protected readonly assetMapOpen = signal(false);
     protected readonly zoneBrowserOpen = signal(false);
 
@@ -1674,6 +1694,7 @@ export class DebugMenuComponent {
     /** Run one action; report success/failure inline (actions may override the label). */
     protected async run(label: string, action: () => Promise<void | string>): Promise<void> {
         this.wipeArmed.set(false);
+        this.teamResetArmed.set(false);
         try {
             const detail = await action();
             this.status.set(`✔ ${detail ?? label} — applies on next scene entry`);
@@ -1982,7 +2003,7 @@ export class DebugMenuComponent {
             const need = upgrades.reduce((sum, { itemId, qty }) => (itemId === id ? sum + qty : sum), 0);
             if (!await this.save.storeGranted(id, need + CRAFTING_KIT_SPARE)) refused++;
         }
-        const learned = await this.crafting.learn(CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll').map(({ id }) => id));
+        const learned = await this.crafting.learn(offeredCraftRecipes().filter(recipe => recipe.learn === 'scroll').map(({ id }) => id));
         return `${granted}; ${learned.length} recipes learned${refused ? `; ${refused} materials REFUSED (no room)` : ''}`;
     };
 
@@ -2044,6 +2065,24 @@ export class DebugMenuComponent {
         }
         const report = await this.garden.rollForSleep();
         return `Slept — garden at ${report.dayKey}`;
+    };
+
+    /** Every piece, wall and floor of the art packs to furnish with, inside and out; pressed again, only what is owned. */
+    protected readonly toggleEveryPiece = async (): Promise<string> => {
+        const count = await this.packHome.useEveryPiece(!this.packHome.hasEveryPiece());
+        return count ? `${count.toLocaleString('en')} pieces, walls and floors to furnish with` : 'Only what this save owns';
+    };
+
+    /** Everything from the start, with the Pokémon this save has: to walk into the first camp again. */
+    protected readonly resetAllButTeam = async (): Promise<void> => {
+        await this.db.clearRunState();
+        await this.save.resetAllButTeam();
+        this.runs.clearLastRunLog();
+        await this.progress.reset();
+        await this.storyState.resetStory();
+        await this.save.setStoryFlag(TEAM_NAMED_FLAG);
+        this.sync.markDirty();
+        window.location.reload();
     };
 
     protected readonly wipeSave = async (): Promise<void> => {

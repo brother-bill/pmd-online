@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
+import { CAMP_BIOMES, campBiome, WINTER_BIOME } from '../../config/camp-biome.config';
 import { luminance } from '../../../../shared/lib/three/card-lighting';
 import {
     gradeColour,
@@ -33,7 +33,7 @@ describe('the camp\'s time-of-day grade', () => {
     const biomes = Object.entries(CAMP_BIOMES).map(([id, biome]) => ({ id, times: biome!.look.times }));
 
     it('gives every biome row its grade: day near neutral, golden hour warm and richer, the night gray and never warm', () => {
-        expect(biomes.length).toBeGreaterThanOrEqual(7);
+        expect(biomes.map(({ id }) => id).sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
         const gray = new THREE.Color(0.4, 0.4, 0.4);
         for (const { id, times } of biomes) {
             for (const time of CAMP_TIMES) expect(times[time].grade, `${id} ${time}`).toBeDefined();
@@ -69,7 +69,7 @@ describe('the camp\'s time-of-day grade', () => {
         const column = new CampLightColumn(campBiome('spring').lightColumn!, new THREE.Vector3());
         const smoke = new CampSmokeColumn({ kind: 'campfire', height: 2, seed: 1, time });
         const flame = new CampFlame({ kind: 'torch', size: 0.2, seed: 1, time });
-        const snow = new CampSnowfall(campBiome('snow').snowfall!);
+        const snow = new CampSnowfall(WINTER_BIOME.snowfall!);
         const cases: [string, THREE.ShaderMaterial, Record<string, string>][] = [
             ['flame', flame.mesh.material, { [STAGE_GRADE_NO_CURVE]: '' }],
             ['fire flame', layer('camp-3d-fire-flames').material, { [STAGE_GRADE_NO_CURVE]: '' }],

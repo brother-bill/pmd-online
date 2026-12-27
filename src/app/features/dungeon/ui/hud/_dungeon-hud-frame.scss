@@ -1,0 +1,62 @@
+// The dungeon HUD frame's lengths, shared by its two sheets
+// (dungeon-hud-overlay.component.ts, dungeon-bar-layouts.component.ts).
+
+@use './dungeon-hud-chrome' as chrome;
+
+$gutter: 16px;
+$phone-gutter: 8px;
+$side-width: chrome.$side-width;
+/* The requests card keeps its own width (it is not the party
+   panel's column any more). */
+$requests-width: 320px;
+$phone-side-width: 240px;
+/* How far the bottom-right HUD dock (the chat's resting log and
+   its open button, app-hud-dock) reaches into the canvas, in
+   design px. The dock publishes it in SCREEN px on
+   #game-container (HUD_DOCK_BLOCK_SIZE_VAR, hud-dock.service.ts);
+   over --ui-scale it is design px. 0 when the dock sits outside
+   the canvas (a portrait phone). The battle log docks in the
+   OTHER corner on a floor (doc 69 §3 [F], H8), so in a dungeon
+   this is 0 on a desktop. */
+$dock-reach: calc(var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
+/* The battle log's corner (bottom-left): how far it reaches in
+   from the left and up from the bottom, in design px. The bar
+   keeps right of the first; the team column stops above the
+   second (less the bar row's own height, which it already
+   leaves). A touch screen on its side docks the log along the
+   TOP-left instead while its touch buttons are up (owner
+   2026-12-09), where neither reserve applies: its media block
+   below sets them aside. */
+$log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
+$log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
+/* Where the bar's row begins, right of the log. */
+$bar-start: max(0px, #{$log-inline} - #{$gutter} + 10px);
+/* A touch phone on its side (doc 69 §7): how far the bar keeps in
+   from each edge of the frame to stand between the deck's
+   corners, above START and ! (barBand in touch-deck-band.ts, on
+   :root in client px; the canvas box is the viewport there, so
+   over --ui-scale it is design px from the box's edges, less the
+   frame's own gutter). 0 with no deck drawn. */
+$deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+$deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+$deck-bar-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+/* The bar row: the bar and the Face strip over it. */
+$bar-row: calc(var(--dhud-bar-h, #{chrome.$bar-height}) + 56px);
+/* The party column's right edge (the open panel and its tab),
+   design px from the box's left. */
+$party-edge: $gutter + $side-width + 26px + 12px;
+/* What the party column keeps clear at the frame's foot: the
+   bar row, but only where the bar comes in under the column.
+   The overlay publishes the bar's left edge on #game-container
+   (HUD_BAR_INLINE_START_VAR, screen px); past the column's edge
+   the clamp is the whole reserve and this is 0, short of it the
+   clamp is 0 and this is the bar row. No bar on screen (a
+   scene folds it) publishes nothing, which reads as far right. */
+$bar-under-party: calc(
+    #{$bar-row} + 8px -
+        clamp(
+            0px,
+            (var(--hud-bar-inline-start, 100000px) / var(--ui-scale, 1) - #{$party-edge}) * 1000,
+            #{$bar-row} + 8px
+        )
+);

@@ -46,6 +46,14 @@ describe('camp3dActors', () => {
         expect(ghost.seated).toBe(false);
     });
 
+    it('stands a leader on a seat of the packs\' as high as it is, looking its own way', () => {
+        const base = frame({ x: 10, y: 10 });
+        const [ground] = camp3dActors(campTestField(), base);
+        const [leader] = camp3dActors(campTestField(), { ...base, leader: { ...base.leader, dir: 'left', lift: 0.25 } });
+        expect(leader.feetY).toBeCloseTo(ground.feetY + 0.25);
+        expect(leader).toMatchObject({ animation: 'Idle', dir: 'left', seated: false });
+    });
+
     it('draws nobody without a frame', () => {
         expect(camp3dActors(campTestField(), null)).toEqual([]);
     });
@@ -143,7 +151,7 @@ describe('camp3dCinematic (B3D-12)', () => {
         stage.cinematic(goal);
         expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.startAzimuth, polar: CAMP_3D.cinematic.pitch, dist: CAMP_3D.cinematic.dist });
         stage.release();
-        expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.stops[2], polar: CAMP_3D.camera.pitch, dist: CAMP_3D.camera.minDistance });
+        expect(stage.step(1 / 60, null)).toEqual({ az: CAMP_3D.camera.free.step, polar: CAMP_3D.camera.pitch, dist: CAMP_3D.camera.minDistance });
     });
 
     it('is nothing while the camera follows, with no frame, or off any point', () => {

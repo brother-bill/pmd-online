@@ -24,6 +24,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { injectActivityBusy } from './activity-busy';
 import { SaveService } from '../../../core/services/save/save.service';
+import { TRADE_FURNITURE } from './trade-furniture';
 import { TradeLedgerService } from './trade-ledger.service';
 import { TradeSessionService, type TradeRequestOutcome } from './trade-session.service';
 
@@ -67,6 +68,7 @@ export class TradePromptService {
     private readonly dialogs = inject(DialogService);
     private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
+    private readonly furniture = inject(TRADE_FURNITURE);
     private readonly isBusy = injectActivityBusy();
 
     /** The open request prompt and the trade it asks about. */
@@ -213,5 +215,6 @@ export class TradePromptService {
             .getBag()
             .then(rows => bag.set(rows))
             .catch(this.crashReports.reportRejection(`TradePromptService.readBag(${phase})`));
+        if (this.furniture.on()) this.furniture.load().catch(this.crashReports.reportRejection(`TradePromptService.furniture(${phase})`));
     }
 }

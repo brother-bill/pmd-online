@@ -4,7 +4,7 @@ _Provenance: **approved by the owner on 2026-12-24, all six recommendations**
 ("these all look good, go with recommended"), **and Q1 changed by the owner on
 2026-12-25: a limit is for one stack, not for the whole bag, and a team sets
 out with one stack of each item** (§1). §10 marks
-what is built, all of it behind the switch of §8. A plan written by an
+what is built. The switch of §8 has been on since 2026-12-26 (owner). A plan written by an
 automated job (fleet job 11698, 2026-12-24). The direction is the owner's
 (2026-12-23 and 24, from a Discord thread): different limits for different
 items, starting with what most players hold a lot of; storage keeps
@@ -195,6 +195,13 @@ and 10 Max Elixirs. **A restock fills each item back to one stack** (owner,
 2026-12-25, page row w323, §6), so what ships is the row "1 stack, every 100".
 The rows with 3 and 5 stacks show what the other choice was worth. The other
 three items go back up to one stack in every row:
+
+**The last run before the switch went on** (2026-12-26, the same 12 teams and
+5 seeds) has the row that ships at 104 ± 15: 83% past floor 50, 40% past 100,
+5% past 200 and 5% at floor 300, with 17 of 60 runs restocked. Without a
+restock it is 90 ± 8, and with the 99-stack bag from before 265 or more. The
+tables below are from the day before; every row moved by less than its margin
+or close to it, and none changed places.
 
 | A restock fills Reviver Seeds up to | Restock | Average floor | Past 50 | Past 100 | Past 200 | Reach floor 300 | Restocked |
 |---|---|---|---|---|---|---|---|
@@ -404,8 +411,8 @@ carries 99 to a slot; nothing breaks for either side.
   no limit, so a new item cannot be forgotten. The bag, the item tiles, the
   wiki and the Pit simulator all read this table. The item registry carries
   no limit.
-- **One switch turns it all on:** `BALANCE.bagLimits.enabled`, off until the
-  last ticket. While it is off, the bag works exactly as today. It covers the
+- **One switch turns it all on:** `BALANCE.bagLimits.enabled`, on since
+  2026-12-26. While it is off, the bag works as it did before. It covers the
   limits, the move to storage, the Pit restock and the Pit's resume rule, so
   none of them can go live without the others. The bigger bags do not wait
   for it.
@@ -549,13 +556,13 @@ neither the bag sizes nor the limits.
 | `pit-rules` | Where the restock is, the once-only move, and a resume that leaves the town bag in town. Built | `deliveries` |
 | `restock-room` | Kangaskhan, her dialog and the party's wait. Built | `pit-rules` |
 | `pit-sim` | `pnpm sim:pit` learns bags, limits and the restock. Built | `pit-rules` |
-| `switch-on` | The final simulator numbers and any limit the data changed go to the owner, then the switch goes on | all of them |
+| `switch-on` | The final simulator numbers and any limit the data changed go to the owner, then the switch goes on. **Done 2026-12-26** (#7903) | all of them |
 
 Only `bigger-bags` changes anything for players before `switch-on`.
 
 ## §11 The new lines in town, the bag and the wiki
 
-All of them wait behind the switch (`town-and-text`, §10). The numbers in
+All of them show while the switch is on (`town-and-text`, §10). The numbers in
 `{{ }}` come from the limits table. "Before" is a wording that was never shown to
 players: the whole-bag rule's, or the last draft's.
 

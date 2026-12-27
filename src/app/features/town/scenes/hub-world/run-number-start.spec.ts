@@ -68,6 +68,7 @@ describe('a run\'s number, from the square', () => {
                 broadcastRunStart: (_id: string, _seed: number, extras: Partial<RunStartPayload>) => told.push(extras),
             },
             missionPlanAnswer: { acceptedMissions: async () => [], isCleared: async () => true },
+            rejoin: { partyInRun: async () => null },
             settleFloorBoosts: async () => undefined,
             packForRun: async () => undefined,
             pitPartyReady: async () => true,

@@ -77,7 +77,10 @@ function square(states: PmdRunState[] = []) {
         // The rest of the entry: what runs after a choice that sat out.
         homeDeeds: { healGrantedPlot: async () => undefined, recoverInterruptedPurchase: async () => 'none' },
         save: { ensureCampLedger: async () => undefined, pruneFreedPokemonRecords: async () => 0 },
-        // The first step after the repairs; the test ends the visit there.
+        awaitRejoinFollow: async () => undefined,
+        rescueTurnIn: { turnInCompleted: async () => [] },
+        arrivalTurnIn: { turnInFinished: async () => [] },
+        // The first step after the repairs and the turn-ins; the test ends the visit there.
         resolveFrozenRun: vi.fn(async () => { active = false; }),
     }) as Fake;
     const call = <A extends unknown[]>(name: string, ...args: A) =>

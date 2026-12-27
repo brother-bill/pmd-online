@@ -12,7 +12,7 @@ import { rasterWaterRegions } from '../../src/app/core/scenes/district-kit/ambie
  *
  * These two were native HOMES when this proof was written: a base stood on
  * them, so the spec arrived on the plot. Since 2026-11-05 a base stands only
- * on the seven camps (owner), and these maps are Friend Areas (doc 65) drawn
+ * on the four camps (owner), and these maps are Friend Areas (doc 65) drawn
  * by the zone scene. So the spec walks into them there, through the same
  * `DistrictScene` water renderer, and asserts the same things.
  *

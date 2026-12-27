@@ -1,6 +1,8 @@
 import type { HouseDef, HouseId } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { houseModelId } from '../../../shared/config/model-registry';
+import { packsOn } from '../../../shared/config/pack-switch';
+import { packHouseFor } from '../config/pack-houses.config';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 
 /*
@@ -20,6 +22,8 @@ export interface Home3dYardHouse {
      * starter lines' own models (`camp3dHouseModelIds`).
      */
     readonly intended?: HouseId;
+    /** The packs' house of this home's level (`packHouseFor`), asked for first; absent for the tent and the tiny house. */
+    readonly packModel?: string;
     readonly sheet: string;
     readonly w: number;
     readonly h: number;
@@ -52,14 +56,15 @@ export interface Home3dYardHouse {
  * resolved authored sheets — copied, with no clock and no pose in them.
  * `intended` is the structure before 2D's stand-in (`drawableHouse`),
  * carried only when it differs from `house`; `modelScale` only when it is
- * not 1.
+ * not 1. `level` is the home's, for the packs' house.
  */
 export function home3dYardHouse(
     house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null, intended?: HouseDef,
-    modelScale = 1,
+    modelScale = 1, level = 0,
 ): Home3dYardHouse {
+    const packModel = packsOn() ? packHouseFor(level) : undefined;
     const slots = [intended && intended.id !== house.id ? intended.id : undefined, house.id]
-        .filter((id): id is HouseId => id !== undefined).map(houseModelId);
+        .filter((id): id is HouseId => id !== undefined).map(houseModelId).concat(packModel ?? []);
     const modelSetbacks = Object.fromEntries(slots.flatMap(id => {
         const setback = houseModelSetbackWorld(id);
         return setback > 0 ? [[id, setback]] : [];
@@ -69,6 +74,7 @@ export function home3dYardHouse(
         ...(modelScale !== 1 ? { modelScale } : {}),
         ...(Object.keys(modelSetbacks).length ? { modelSetbacks } : {}),
         ...(intended && intended.id !== house.id ? { intended: intended.id } : {}),
+        ...(packModel ? { packModel } : {}),
         sheet: house.sheet,
         w: house.art.w,
         h: house.art.h,

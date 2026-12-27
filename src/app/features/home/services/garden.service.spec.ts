@@ -9,6 +9,7 @@ import { TownRecordsService } from '../../../core/services/town-ledger/town-reco
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
@@ -83,6 +84,15 @@ describe('GardenService daily watering and save recovery', () => {
                     revivers += qty;
                     return true;
                 },
+                // The save places a grant and settles its row (doc 104 §7)
+                deliverGrant: async (id: string) => {
+                    const store = TestBed.inject(PendingGrantStore);
+                    const row = await store.get(id);
+                    if (row?.status !== 'queued') return null;
+                    revivers += row.qty;
+                    await store.settle(id, 'bag');
+                    return { toBag: row.qty, toStorage: 0, owed: 0 };
+                },
                 mutateTownRecords: async <T>(fn: (current: {
                     home: Record<string, unknown>; yard: { tickets: number };
                 }) => { patch: { home?: Record<string, unknown>; yard?: { tickets: number } }; result: T }) => {
@@ -109,7 +119,7 @@ describe('GardenService daily watering and save recovery', () => {
             } },
             { provide: HomeResidentsService, useValue: { residents: async () => residents } },
             { provide: HomeEditorStore, useValue: {
-                rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), applyRooms,
+                rooms: () => rooms, tier: () => 4, blockedGround: () => new Set(), coveredSpots: () => [], closedGround: () => new Set(), applyRooms,
                 setFlowerState: async (roomId: string, id: string, state: FlowerState) => {
                     rooms = rooms.map(room => room.id !== roomId ? room : {
                         ...room, placed: room.placed.map(item => item.instanceId !== id ? item : { ...item, state: copy(state) }),

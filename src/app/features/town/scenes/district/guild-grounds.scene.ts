@@ -940,6 +940,16 @@ export class GuildGroundsScene extends DistrictScene {
             case 'studio':
                 await this.visitLookStudio('studio', STUDIO_GREETINGS);
                 return;
+            // Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items in, a
+            // rarer one out. Lazily imported like the relearner's: the swap
+            // tables are nothing a player who never trades should pay for.
+            case 'swapshop': {
+                const { SwapShopDialogComponent } = await import(
+                    '../../ui/dialog/swap-shop-dialog/swap-shop-dialog.component'
+                );
+                if (this.scene.isActive()) this.openSimpleDialog(SwapShopDialogComponent);
+                return;
+            }
             case 'quiz':
                 await this.openQuizTent();
                 return;

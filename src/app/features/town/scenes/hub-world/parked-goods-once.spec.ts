@@ -87,6 +87,7 @@ async function harness() {
     const confirm = vi.fn(async (_prompt: { note?: string }) => true);
     const partyRun: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 4242, runId: 'party-run' };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         db,
         save,
         run: TestBed.inject(DungeonRunService),
@@ -343,19 +344,23 @@ describe("a parked run's bag comes home once", () => {
         expect(await h.parked()).toBeNull();
     });
 
-    it('what neither the bag nor storage has room for is owed once', async () => {
-        const h = await harness();
-        const room = vi.spyOn(h.save, 'canAddToBag').mockResolvedValue(false);
-        const qty = await h.room('oran_berry') + 1;
-        const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: qty }]);
-        h.failNextDelete();
-        await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+    describe('bag limits off', () => {
+        useBagLimits(false);
 
-        // Room opens before the retry: the grant already owes these
-        room.mockResolvedValue(true);
-        await h.returnUnresumable(state);
-        expect(await h.goods()).toEqual({ bag: {}, storage: {} });
-        expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+        it('what neither the bag nor storage has room for is owed once', async () => {
+            const h = await harness();
+            const room = vi.spyOn(h.save, 'canAddToBag').mockResolvedValue(false);
+            const qty = await h.room('oran_berry') + 1;
+            const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: qty }]);
+            h.failNextDelete();
+            await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+
+            // Room opens before the retry: the grant already owes these
+            room.mockResolvedValue(true);
+            await h.returnUnresumable(state);
+            expect(await h.goods()).toEqual({ bag: {}, storage: {} });
+            expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+        });
     });
 
     describe('with bag limits on (doc 104 §7)', () => {

@@ -6,8 +6,8 @@ import { TouchDeviceService } from '../../../../../core/services/touch-device/to
 
 /** What each way of playing lists, in reading order. The words are `packRooms.controls.<device>.<row>`. */
 export const ROOM_CONTROLS = {
-    keys: ['walk', 'use', 'turnPiece', 'raise', 'away', 'undo', 'turnView', 'slideView', 'zoom'],
-    touch: ['choose', 'turnView', 'zoom', 'walk'],
+    keys: ['bring', 'walk', 'use', 'turnPiece', 'raise', 'fine', 'away', 'undo', 'turnView', 'slideView', 'zoom'],
+    touch: ['bring', 'choose', 'turnView', 'zoom', 'walk'],
     pad: ['walk', 'turnView', 'zoom', 'reset'],
 } as const;
 

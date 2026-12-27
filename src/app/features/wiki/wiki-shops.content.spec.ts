@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.config';
@@ -165,12 +165,6 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         it('links the Friend Areas row to its own section', () => {
             const links = topic('Who sells what').links ?? [];
             expect(links.map(l => l.href)).toContain('/wiki#friend-areas');
-        });
-
-        it('sells a friend’s plot for FRIEND_PLOT_CONFIG.deedPrice of carried Poké', () => {
-            expect(row('friend-plot').what).toContain(poke(FRIEND_PLOT_CONFIG.deedPrice));
-            expect(source('features/home/services/friend-plots.service.ts'))
-                .toMatch(/FRIEND_PLOT_CONFIG\.deedPrice[\s\S]{0,1600}money: Math\.max\(0, current\.money - price\)/);
         });
     });
 
@@ -356,14 +350,14 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(TM_MATERIAL_ROUTE).toContain(`${name('cloth')} from ${name('plant_fiber')}`);
             expect(recipe('glass').station).toBe('potter');
             expect(TM_MATERIAL_ROUTE).toContain(`${name('glass')} from ${name('sand')}`);
-            // Every material any price names is on the route, and the scroll recipes are named as such.
+            // Every material any price names is on the route, and none waits on a scroll.
             const asked = new Set(Object.values(BALANCE.tmSupply.tutorCost).flat().map(i => name(i.itemId)));
             for (const material of asked) expect(TM_MATERIAL_ROUTE.some(line => line.startsWith(`${material} from `)), material).toBe(true);
             for (const id of ['iron_ingot', 'cloth', 'glass']) {
-                expect(recipe(id).learn).toBe('scroll');
-                expect(TM_SCROLL_MATERIALS).toContain(name(id));
+                expect(recipe(id).learn).toBe('starter');
             }
-            expect(TM_SCROLL_MATERIALS).not.toContain(name('nails'));
+            expect(TM_SCROLL_MATERIALS).toEqual([]);
+            expect(text).not.toContain('A recipe scroll teaches the');
             for (const line of TM_MATERIAL_ROUTE) expect(text).toContain(line);
         });
 
@@ -394,7 +388,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(new Set(YARD_PRIZES.map(p => p.kind))).toEqual(new Set(['furniture', 'phrase']));
             expect(row('yard-prizes').what).toContain('Quick Chat phrases');
             for (const kind of new Set(FISHING_PRIZES.map(p => p.kind))) {
-                expect(row('pond-prizes').what).toContain({ 'rod-skin': 'rod skins', furniture: 'furniture', emote: 'emotes' }[kind]);
+                expect(row('pond-prizes').what).toContain({ 'rod-skin': 'rod skins', furniture: 'furniture', ware: 'furniture', emote: 'emotes' }[kind]);
             }
         });
     });

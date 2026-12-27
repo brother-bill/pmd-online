@@ -1475,6 +1475,51 @@ describe('BulletinBoardDialogComponent', () => {
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 
+    it.each([
+        ['the Pit', 'the-pit', 1],
+        ['another dungeon', 'mt-thunder', 1],
+        ["the rescue's own dungeon", 'tiny-woods', 0],
+    ])('with a run saved in %s, the SOS is claimed only when that run is elsewhere', async (_where, dungeonId, asked) => {
+        const h = rescueProviders([], [{ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] }]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledTimes(asked);
+        expect(noticeOf()).toBe(asked
+            ? enInstant('story.board.notice.claim-failed')
+            : 'You have a saved expedition in Tiny Woods. Finish or abandon it before taking jobs there.');
+    });
+
+    it.each([
+        ['elsewhere', 'mt-thunder', []],
+        ["in the rescue's own dungeon", 'tiny-woods', []],
+        ['elsewhere, a Pit run saved beside it', 'mt-thunder', ['the-pit']],
+        ['elsewhere, an expedition saved beside it', 'mt-thunder', ['mt-blaze']],
+    ])('with the own team waiting for a rescue %s, no SOS is claimed', async (_where, downIn, savedToo) => {
+        const h = rescueProviders([], [
+            ...savedToo.map(dungeonId => ({ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] })),
+            { id: downIn, dungeonId: downIn, status: 'awaiting-rescue', floorNumber: 2, rescueJobId: 41, inventory: [] },
+        ]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77 }) });
+        const acceptMission = vi.fn().mockResolvedValue('accepted');
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], acceptMission } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(acceptMission).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe('story.rescue_code.mission.refusal.sos');
+    });
+
     it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
@@ -1588,9 +1633,9 @@ describe('BulletinBoardDialogComponent', () => {
         [undefined, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [0, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [undefined, true, null, 'Reward claimed: rescue points only', ['story.board.aria.claim-rescue-points-only', {}]],
-        [1, false, '1 rescuer already on the way', 'Set out before the first rescue lands and you get the item too',
+        [1, false, '1 rescuer already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-one', {}]],
-        [3, false, '3 rescuers already on the way', 'Set out before the first rescue lands and you get the item too',
+        [3, false, '3 rescuers already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-many', { count: 3 }]],
         [1, true, '1 rescuer already on the way', 'Reward claimed: rescue points only',
             ['story.board.aria.claim-rescue-points-only-on-the-way-one', {}]],
@@ -1615,7 +1660,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(aria).toBe(enInstant(ariaKey, { team: 'Team Race', ...ariaParams }));
         // The name replaces the row text, so it says what the row says.
         if (onTheWay) expect(aria).toContain(onTheWay);
-        if (count && !rewardClaimed) expect(aria).toContain('Set out before the first rescue lands and you get the item too');
+        if (count && !rewardClaimed) expect(aria).toContain('Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
         if (rewardClaimed) expect(aria).toContain('reward claimed, rescue points only');
         // Accept stays enabled in every case.
         expect(button.getAttribute('aria-disabled')).toBeNull();
@@ -1666,7 +1711,7 @@ describe('BulletinBoardDialogComponent', () => {
             expect(rows.map(row => row.querySelector('app-guild-emblem') !== null)).toEqual([true, true, false, false]);
             const names = rows.map(row => row.querySelector('button')!.getAttribute('aria-label')!);
             expect(names[0]).toBe('Your guildmate. Claim rescue for Team Five: 1 rescuer already on the way. ' +
-                'Set out before the first rescue lands and you get the item too');
+                'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
             expect(names[1]).toBe('Your guildmate. Claim rescue for Team Six');
             expect(names[2]).toBe('Claim rescue for Team One');
             expect(loadMine).toHaveBeenCalledOnce();

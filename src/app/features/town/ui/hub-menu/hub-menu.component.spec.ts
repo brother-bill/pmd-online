@@ -387,8 +387,8 @@ describe('hub menu — rank line', () => {
 
 describe('hub menu — Bag counter', () => {
     it('titles the Bag page with slots used out of the rank cap, counting stacks rather than rows', async () => {
-        // 120 Oran Berries are two slots, three Power Bands are three, and a
-        // stuck Pecha never shares a slot with its clean twin: 2 + 3 + 2 = 7
+        // 120 Oran Berries are six slots of 20, three Power Bands are three, and a
+        // stuck Pecha never shares a slot with its clean twin: 6 + 3 + 2 = 11
         // slots from three rows. Bronze (100 RP) carries 32.
         const fixture = harness({
             scene: sceneStream(Scenes.HubWorld),
@@ -415,8 +415,8 @@ describe('hub menu — Bag counter', () => {
             const counter = root.querySelector('.menu-title .capacity')!;
             expect(counter, root.innerHTML).not.toBeNull();
             // The glyphs are hidden from a screen reader, which hears the sentence
-            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/32');
-            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/32');
+            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:11/32');
+            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:11/32');
             expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
         } finally {
             fixture.destroy();
@@ -458,7 +458,7 @@ describe('hub menu — Bag rows (doc 85 BM-4)', () => {
                 // The art is aria-hidden with alt="": the name from content is unchanged
                 expect(row.querySelector('app-bag-row .art')?.getAttribute('aria-hidden')).toBe('true');
             });
-            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}×3`.replace(/\s+/g, ''));
+            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}story.bag.limit.stack×3`.replace(/\s+/g, ''));
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -747,7 +747,7 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
 
             expect(names()).toEqual(['Baya Aranja', 'MT Energy Ball']);
             expect(langs()).toEqual([null, null]);
-            expect(labels()[0]).toBe('Baya Aranja, 3');
+            expect(labels()[0]).toBe('Baya Aranja, 3, 20 por pila');
             expect(labels()[1]).toMatch(/^MT Energy Ball, 1, Grass/);
             expect(box().textContent!.trim()).toBe('Baya Aranja');
             expect(box().hasAttribute('lang')).toBe(false);
@@ -758,7 +758,7 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             fixture.detectChanges();
             expect(names()).toEqual(['Oran Berry', 'TM Energy Ball']);
             expect(langs()).toEqual(['en', 'en']);
-            expect(labels()[0]).toBe('Oran Berry, 3');
+            expect(labels()[0]).toBe('Oran Berry, 3, ひとまとめ 20こ');
             expect(box().textContent!.trim()).toBe('TM Energy Ball');
             expect(box().getAttribute('lang')).toBe('en');
         } finally {
@@ -841,8 +841,8 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             // The town Use marker: on what town can use, never on the berry,
             // and said in the row's name too.
             expect(rows.map(row => !!row.querySelector('.mark.town'))).toEqual([false, true, true]);
-            expect(rows[0].getAttribute('aria-label')).toBe('Oran Berry, 2');
-            expect(rows[1].getAttribute('aria-label')).toBe('Grass Gummi, 1, story.bag.row.town_aria');
+            expect(rows[0].getAttribute('aria-label')).toBe('Oran Berry, 2, story.bag.limit.stack');
+            expect(rows[1].getAttribute('aria-label')).toBe('Grass Gummi, 1, story.bag.limit.stack, story.bag.row.town_aria');
             // A TM's row carries its move's type badge, and says the type.
             expect(rows[2].querySelector<HTMLElement>('app-type-icon')!.dataset['type']).toBe('Grass');
             expect(rows[2].getAttribute('aria-label')).toBe('TM Energy Ball, 1, Grass, story.bag.row.town_aria');
@@ -2956,7 +2956,7 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
     it('before the stacks, with the holder named, the cursor on the first row, and says what a press does', async () => {
         const view = setup({ mate: { heldItem: 'power_band', nickname: 'Ember' } });
         await view.open();
-        expect(view.labels()).toEqual(['Power Band, Held by Ember', 'Oran Berry, 3']);
+        expect(view.labels()).toEqual(['Power Band, Held by Ember', 'Oran Berry, 3, 20 a stack']);
         expect(view.root.querySelector('app-bag-holder .words')?.textContent).toBe('Held by Ember');
         expect(view.selected()).toBe('Power Band, Held by Ember');
         expect(view.box('town')).toBe('Tap, Enter or Ⓐ to take it back into the bag.');
@@ -3034,10 +3034,10 @@ describe('hub menu — the Bag lists what the team is holding (owner 2026-12-24)
         });
         await view.open();
         view.key('ArrowDown');
-        expect(view.selected()).toBe('Reviver Seed, 1');
+        expect(view.selected()).toBe('Reviver Seed, 1, 10 a stack');
         view.key('s');
-        expect(view.labels()).toEqual(['Power Band, Held by Charmander', 'Oran Berry, 3', 'Reviver Seed, 1']);
-        expect(view.selected()).toBe('Reviver Seed, 1');
+        expect(view.labels()).toEqual(['Power Band, Held by Charmander', 'Oran Berry, 3, 20 a stack', 'Reviver Seed, 1, 10 a stack']);
+        expect(view.selected()).toBe('Reviver Seed, 1, 10 a stack');
     });
 
     it('an empty bag still opens on what the team holds', async () => {

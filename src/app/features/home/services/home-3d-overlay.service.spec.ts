@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { drawableHouse, getHouse, heroHouseFor } from '../../../shared/config/home/house-registry';
 import type { ResolvedHouseVisual } from '../lib/house-visual';
 import { Home3dOverlayService, home3dYardHouse, type Home3dRoomFrame, type Home3dSceneFacts } from './home-3d-overlay.service';
@@ -100,6 +101,18 @@ describe('the yard house as the 3D view reads it', () => {
         expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
         expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
         expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');
+    });
+
+    it('names the packs\' house of the home\'s level, and how far behind the door it stands, with the packs on only', () => {
+        const at = (level: number) => home3dYardHouse(house, { x: 0, y: 0 }, null, undefined, 1, level);
+        expect(at(3)).not.toHaveProperty('packModel');
+        usePacks(true);
+        try {
+            expect(at(1)).not.toHaveProperty('packModel');
+            expect(at(3)).toMatchObject({ packModel: 'house_farm_2', modelSetbacks: { house_farm_2: houseModelSetbackWorld('house_farm_2') } });
+        } finally {
+            usePacks(false);
+        }
     });
 
     it('carries the structure the plot stands only when the CDN draws a stand-in for it (#2474)', () => {

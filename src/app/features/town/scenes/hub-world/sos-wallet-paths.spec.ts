@@ -157,7 +157,7 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
         await vi.waitFor(() => expect(h.seen).toHaveLength(2));
         expect(h.seen).toEqual([['thank-you', 50, 700, 200], ['into the dungeon', 200, 750, 0]]);
         expect(h.armed()).toBe(true);
-        expect(h.said()).toBe('Your 50 Poké from town is safe in the Persian Bank. The 200 Poké your team went down with is back in your purse.');
+        expect(h.said()).toBe('Your 50 Poké from town is safe in the Persian Bank. The 200 Poké your team was carrying is back in your purse.');
     });
 
     it('S06 with nothing in the purse nothing is banked, and nothing is said', async () => {
@@ -171,7 +171,7 @@ describe('a run holding the wallet, through the square and the dungeon door (doc
     it('names all the run went down with, what it found included, as the board and the SOS window do', async () => {
         const h = await harness({ status: 'rescued' });
         await h.resume({ ...await h.row(), money: 30 });
-        expect(h.said()).toContain('The 230 Poké your team went down with');
+        expect(h.said()).toContain('The 230 Poké your team was carrying');
     });
 
     it('S21 a wallet that came out just before the tab closed is not on the board as held', async () => {

@@ -204,6 +204,18 @@ describe('PmdTabStripComponent', () => {
         expect(fixture.componentInstance.tab()).toBe('buy');
     });
 
+    it('leaves E to a room that says what E does there', async () => {
+        const room = root().querySelector<HTMLButtonElement>('.in-panel')!;
+        room.setAttribute('data-pmd-interact-owner', '');
+        room.focus();
+        const event = await type('e');
+        expect(event.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.tab()).toBe('buy');
+        // The other way is nobody else's.
+        await type('q');
+        expect(fixture.componentInstance.tab()).not.toBe('buy');
+    });
+
     it('leaves the letter alone in a text field', async () => {
         const field = root().querySelector<HTMLInputElement>('.name')!;
         field.focus();

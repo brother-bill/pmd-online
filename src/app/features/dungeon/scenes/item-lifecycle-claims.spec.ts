@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The turn engine's Give emits on EventBus, which wraps a Phaser emitter, so
@@ -134,6 +135,9 @@ afterEach(async () => {
 // ─── Stacks ───
 
 describe('stacks and slots', () => {
+    // The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+    useBagLimits(false);
+
     it('BALANCE.itemStackCap doc: a stackable fills a slot to 99 and the 100th opens a new slot', () => {
         expect(BALANCE.itemStackCap).toBe(99);
         const full = addStacked([], 'oran_berry', 99, 16).stacks;
@@ -197,6 +201,9 @@ describe('stacks and slots', () => {
 // ─── The run bag (dungeon-turn.store.ts) ───
 
 describe('the run bag', () => {
+    // The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+    useBagLimits(false);
+
     it('doc 57 §3 (STALE TEXT, fixed: it pointed at line 519) / dungeon-turn.store.ts addToInventory: addStacked under the rank slots, all-or-nothing', () => {
         const store = runStore();
         store.setBagCap(1);
@@ -354,6 +361,9 @@ describe('rank caps and the storage limits', () => {
 // ─── The town bag (save.service.ts) ───
 
 describe('the town bag', () => {
+    // The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+    useBagLimits(false);
+
     it('save.service.ts addToBag: enforceCap refuses past the rank slots, a reward grant goes over them', async () => {
         const { save } = await saveHarness();
         expect(await save.getBagCap()).toBe(RANK_TIERS[0].bagSlots);
@@ -556,7 +566,7 @@ describe('collapse', () => {
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 4, stickyQty: 0 }]).lostQty).toBe(2);
     });
 
-    it('save.service.ts settleFrozenCollapse (DEFECT, ticketed): halves each STACK, so 99 + 1 Oran Berries keep 49, and stuck copies land in storage unstuck', async () => {
+    it('save.service.ts settleFrozenCollapse (FIXED 2026-12-26): halves each ITEM, not each stack, so 99 + 1 Oran Berries keep 50 (DEFECT, ticketed): stuck copies land in storage unstuck', async () => {
         const { db, save } = await saveHarness();
         await db.saveRunState({
             dungeonId: 'tiny-woods', runSeed: 7, floorNumber: 2, belly: 50, status: 'awaiting-rescue',
@@ -572,8 +582,8 @@ describe('collapse', () => {
         const frozen = (await db.getRunState())!;
         expect(await save.settleFrozenCollapse(frozen, () => true)).toBe(true);
         const storage = Object.fromEntries((await save.getStorage()).map(r => [r.itemId, r.qty + r.lockedQty]));
-        // A live collapse would keep 50 Orans and send the stuck seed home to the bag, still stuck.
-        expect(storage).toEqual({ oran_berry: 49, reviver_seed: 1, joy_seed: 1 });
+        // As a live collapse keeps them; it would send the stuck seed home to the bag, still stuck.
+        expect(storage).toEqual({ oran_berry: 50, reviver_seed: 1, joy_seed: 1 });
         expect(await save.getBag()).toEqual([]);
     });
 });

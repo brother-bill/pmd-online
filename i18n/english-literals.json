@@ -163,7 +163,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/ui/debug-menu/debug-menu.component.ts": {
-            "count": 25,
+            "count": 27,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts": {
@@ -259,8 +259,8 @@
             "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 41,
-            "reason": "internal 40: IQ skill id passed to the skill lookup"
+            "count": 42,
+            "reason": "internal 41: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
             "count": 150,
@@ -327,7 +327,7 @@
             "reason": "data-known 1: boarded model home leaderSpecies 'Unknown' shows in the directory card detail line (\"Unknown · <tier>\") lik…"
         },
         "src/app/features/home/config/model-scale.config.ts": {
-            "count": 23,
+            "count": 22,
             "reason": "internal 23: doc what/reason fields of scale classes, never rendered"
         },
         "src/app/features/home/lib/flower-pose-fit.ts": {
@@ -651,7 +651,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
-            "count": 93,
+            "count": 90,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
@@ -659,7 +659,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1604,
+            "count": 1623,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -673,6 +673,10 @@
         "src/app/shared/config/catalog/releases.ts": {
             "count": 1,
             "reason": "dev-only: the item manifest's hand-declared grant sites, shown only in the Dev tools asset map"
+        },
+        "src/app/shared/config/craft-recipes.config.ts": {
+            "count": 61,
+            "reason": "data-known 32: keyed already: the game shows story.crafting.piece.* (craftOutputName); name is only the English wiki's, held equal by craft-pack-pieces.spec.ts"
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
@@ -721,6 +725,10 @@
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
+        },
+        "src/app/shared/config/furniture-old.config.ts": {
+            "count": 2,
+            "reason": "internal 2: the ids of the old furniture, one string each"
         },
         "src/app/shared/config/furniture-palette.config.ts": {
             "count": 11,
@@ -787,7 +795,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 337,
+            "count": 342,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -855,7 +863,11 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-effects.ts": {
-            "count": 105,
+            "count": 107,
+            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
+        },
+        "src/app/shared/lib/pokemon-data/pmd-iq.ts": {
+            "count": 1,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-mega.ts": {
@@ -924,7 +936,7 @@
         },
         "src/app/shell/phaser-game/webgl-support.ts": {
             "count": 11,
-            "reason": "internal 11: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
+            "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
             "count": 16,

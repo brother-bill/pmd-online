@@ -20,6 +20,7 @@ import type { PmdRunState } from '../../../core/services/database/database.servi
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
+import { teamAwaitingRescue } from '../../../core/services/save/parked-job';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -102,6 +103,8 @@ export type AcceptSosOutcome =
     | 'wrong-kind'
     | 'own-run'
     | 'locked'
+    /** This player's own team is down and waiting for a rescue. */
+    | 'sos'
     | 'duplicate'
     | 'full'
     | 'rescues-full'
@@ -320,9 +323,10 @@ export class RescueCodeService {
      * the payout all ride the paths a board rescue already uses.
      *
      * Refuses a code for a dungeon this save hasn't unlocked (doc 05 §4
-     * rule 2 — a rescue is not a shortcut past the unlock chain) and a code
+     * rule 2 — a rescue is not a shortcut past the unlock chain), a code
      * for one of THIS player's own frozen runs (somebody else has to come
-     * and get you).
+     * and get you), and any code while a team of theirs is waiting for a
+     * rescue itself (`teamAwaitingRescue`).
      */
     async acceptSosCode(reading: RescueCodeReading): Promise<AcceptSosOutcome> {
         if (reading.code.kind !== 'sos') return 'wrong-kind';
@@ -334,6 +338,7 @@ export class RescueCodeService {
         if (states.some(s => s.dungeonId === reading.dungeon.id && namesRun(reading, s))) {
             return 'own-run';
         }
+        if (teamAwaitingRescue(states)) return 'sos';
         const accepted = await this.save.acceptMission(this.missionFor(reading));
         return accepted === 'accepted' ? 'accepted' : accepted;
     }

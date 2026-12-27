@@ -2,7 +2,7 @@ import { ReceiptRequestItemSchema } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, isPitBossFloor, pitSegmentDef } from '../../../../shared/config/pit-config';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor } from './boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from './boss-receipt';
 
 /** Which bosses and Pit prizes the Guild Register is asked about (doc 28 §3.1.16). */
 const NUMBER = crypto.randomUUID();
@@ -36,6 +36,20 @@ describe('the prize of a Pit trial', () => {
         for (let floor = 100; floor <= 5200; floor += 100) {
             expect(bossReceiptAsk(pit, prize(floor)), `floor ${floor}`).not.toBeNull();
         }
+    });
+});
+
+describe('a mini boss of the Pit', () => {
+    it.each([true, false])('is asked about by name and floor, shiny %s, and the request takes it', shiny => {
+        const ask = pitMiniReceiptAsk(pit, { species: 'Dwebble', shiny, floor: 10 });
+        expect(ask).toEqual({ kind: 'pit-mini', floor: 10, species: 'Dwebble', shiny, gender: null });
+        expect(ReceiptRequestItemSchema.safeParse({ ...ask, entryId: 'one', runKey: crypto.randomUUID() }).success).toBe(true);
+    });
+
+    it('has none on a run with no number, nor anywhere but in the Pit', () => {
+        const met = { species: 'Dwebble', shiny: true, floor: 10 };
+        expect(pitMiniReceiptAsk({ ...pit, numberKey: undefined }, met)).toBeNull();
+        expect(pitMiniReceiptAsk({ numberKey: NUMBER }, met)).toBeNull();
     });
 });
 

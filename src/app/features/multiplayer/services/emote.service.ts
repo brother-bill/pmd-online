@@ -31,7 +31,7 @@ import {
 import type { BoughtFaces } from '../lib/emote/emote-faces';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
-import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
+import { getPMDSpecies, loadPmdDex } from '../../../shared/lib/pokemon-data';
 import type { SpriteVariantSource } from '../../../shared/lib/sprites/sprite-variant';
 
 /**
@@ -288,6 +288,9 @@ export class EmoteService {
         return deriveOwnedEmotes({ ...this.derived, purchased: [...purchased, ...facesForAnyone(readFaces(faces))] });
     }
 
+    /** The dex chunk; a spec holds it back. */
+    loadDex: () => Promise<void> = loadPmdDex;
+
     /**
      * Settle a save from before faces were per Pokémon: each face it bought
      * goes to everyone on its roster, once (`settledFaces`). Decided again
@@ -298,6 +301,8 @@ export class EmoteService {
         const { owned, faces } = this.stored;
         if (faces[FACES_SETTLED_SETTING] === true || !splitIds(owned).some(isSoldFace)) return;
         try {
+            // `refresh` runs at the front door, before the dex that `settledFaces` reads is there.
+            await this.loadDex();
             const roster = await this.save.getRoster();
             const settled = await this.save.mutateProfile(current => {
                 const patch = settledFaces(current.settings, splitIds(storedEmoteSettings(current).owned), roster);

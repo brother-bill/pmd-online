@@ -983,7 +983,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                third row is the gap, painted by the two halves behind it. */
             .ground-menu.sheet.bag-sheet.over-map {
                 @include clock.vars;
-                --bag-sheet-low: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+                --bag-sheet-low: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)));
                 --bag-sheet-rail: 52px;
                 top: calc(var(--hub-clock-foot) + 4px);
                 display: grid;

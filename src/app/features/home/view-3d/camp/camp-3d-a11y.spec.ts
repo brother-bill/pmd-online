@@ -53,7 +53,7 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
         expect(canvas.getAttribute('aria-label')).toBe(
             'Forest Clearing in three dimensions, a preview. Leader at column 8, row 9. Current prompt: none.',
         );
-        r.frame.set(campFrame({ prompt: { text: '[E] Craft', x: 150, y: 120 } }));
+        r.frame.set(campFrame({ prompt: { text: '[E] Craft', x: 150, y: 120, lift: 0.25 } }));
         r.draw();
         expect(canvas.getAttribute('aria-label')).toContain('Current prompt: [E] Craft.');
         // A camera turn changes nothing the name says.
@@ -101,7 +101,7 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
 
     it('hides the prompt and chat chips from the tree: the canvas and the chat log already say them', async () => {
         const r = await mounted();
-        r.frame.set(campFrame({ prompt: { text: '[E] Craft', x: 150, y: 120 }, chat: [{ speaker: 'self', text: 'hi' }] }));
+        r.frame.set(campFrame({ prompt: { text: '[E] Craft', x: 150, y: 120, lift: 0.25 }, chat: [{ speaker: 'self', text: 'hi' }] }));
         r.draw();
         const chips = [...r.el.querySelectorAll('.prompt-chip, .chat-chip')];
         expect(chips).toHaveLength(2);
@@ -120,13 +120,14 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
             ['Zoom in', '='],
             ['Zoom out', '-'],
             ['Recenter camera', 'C'],
+            ['[F] Decorate', 'F'],
         ]);
         for (const button of buttons) {
             expect(button.type).toBe('button');
             expect(button.hasAttribute('libgamebtn')).toBe(true);
         }
         // The icons are decoration; the name is the words, and an icon-only button's title says them too.
-        const icons = [...group.querySelectorAll('lib-icon')];
+        const icons = [...group.querySelectorAll('app-hud-icon, lib-icon')];
         expect(icons).toHaveLength(buttons.length);
         for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true');
         for (const button of buttons.filter(b => b.hasAttribute('aria-label'))) expect(tooltipText(button)).toBe(button.getAttribute('aria-label'));

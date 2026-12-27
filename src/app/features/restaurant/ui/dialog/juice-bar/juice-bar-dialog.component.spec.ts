@@ -278,6 +278,28 @@ describe('juice bar dialog — the item shelf', () => {
         }
     });
 
+    it('steps back from the pane to the pile it shows on Escape', async () => {
+        const ui = open({ bag: [{ itemId: 'zinc', qty: 1, stickyQty: 0 }, { itemId: 'iron', qty: 1, stickyQty: 0 }], storage: [], roster });
+        document.body.appendChild(ui.el);
+        try {
+            await ui.ready();
+            await ui.fixture.whenStable();
+            ui.itemTiles()[1].focus();
+            ui.fixture.detectChanges();
+            // The pane has no button here; its text takes focus once it scrolls.
+            const pane = ui.el.querySelector<HTMLElement>('.panel-body')!;
+            pane.tabIndex = 0;
+            pane.focus();
+            expect(document.activeElement).toBe(pane);
+            pane.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await ui.fixture.whenStable();
+            expect(document.activeElement).toBe(ui.itemTiles()[1]);
+            expect(ui.close).not.toHaveBeenCalled();
+        } finally {
+            ui.el.remove();
+        }
+    });
+
     it('says there is nothing to blend in the empty grid, with no pane', async () => {
         const ui = open({ bag: [{ itemId: 'apple', qty: 3, stickyQty: 0 }], storage: [], roster });
         await ui.ready();

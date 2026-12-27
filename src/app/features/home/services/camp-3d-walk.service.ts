@@ -99,13 +99,13 @@ export class Camp3dWalkService extends FullViewHost {
     readonly coming = this._coming.asReadonly();
     private readonly _hudFocus = signal(false);
     /**
-     * The walk's on-screen buttons hold the keyboard and the pad
-     * (`Camp3dWalkHostComponent`, F6 / the right stick up): the walker stands
+     * The 2D-only notice's buttons hold the keyboard and the pad
+     * (`View3dFallbackNoticeComponent`, F6 / the right stick up): the walker stands
      * still and the town menu stays shut until focus goes back to the walk.
      * The plot scene reads it in `isUiCaptured` and `hubMenuAllowed`.
      */
     readonly hudFocus = this._hudFocus.asReadonly();
-    /** The host's half of `hudFocus`: on while its focus mode holds the row. */
+    /** The notice's half of `hudFocus`: on while its focus mode holds its buttons. */
     setHudFocus(held: boolean): void {
         this._hudFocus.set(held);
     }
@@ -117,6 +117,9 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly _stage = signal<CampStage | null>(null);
     /** The mounted walk view's scene, for the yard of the packs' pieces (`YardPiecesService`); null with none. */
     readonly stage = this._stage.asReadonly();
+    private readonly _resting = signal(false);
+    /** The player is indoors: the mounted view draws nothing, and gives up what it can have again at once (`Camp3dScene.rest`). */
+    readonly resting = this._resting.asReadonly();
     /** The framing the next walk view mounts on (`resumeFraming`), once. */
     private resumeAt: CampCameraFraming | null = null;
     /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
@@ -153,8 +156,7 @@ export class Camp3dWalkService extends FullViewHost {
             stopListening();
             this.deadline.disarm();
         });
-        // The camp's walk mode is a surface a Decorate swap hands over to
-        // (Done on a deed holder's lot, `View3dHandoverService`).
+        // The camp's walk mode is a surface a Decorate swap hands over to (`View3dHandoverService`).
         this.handover.addHost(this);
         effect(() => {
             const show = this.shows();
@@ -216,6 +218,23 @@ export class Camp3dWalkService extends FullViewHost {
         return untracked(() => this.shows());
     }
 
+    /**
+     * The player went in at a door, under a curtain. The returned function
+     * brings the camp back: it answers once the camp is drawn again, at once
+     * where no 3D view is up, and after `maxMs` at the latest.
+     */
+    rest(): (maxMs: number) => Promise<void> {
+        this._resting.set(true);
+        return async maxMs => {
+            if (!untracked(this._resting)) return;
+            this._resting.set(false);
+            if (!untracked(this.isOpen)) return;
+            // The view takes it up at the first of these frames, and has drawn by the last.
+            const drawn = (async () => { for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame); })();
+            await Promise.race([drawn, new Promise(done => setTimeout(done, maxMs))]);
+        };
+    }
+
     private shows(): boolean {
         return this.offered() && this.preference.renderer() === '3d' && !this._held();
     }
@@ -268,6 +287,7 @@ export class Camp3dWalkService extends FullViewHost {
         this.source.set(null);
         this._coming.set(false);
         this.resumeAt = null;
+        this._resting.set(false);
         this.interrupted.set(false);
         this.noticed = false;
         // Once the leaving view is gone nobody draws under that cover: the
@@ -281,7 +301,7 @@ export class Camp3dWalkService extends FullViewHost {
 
     /**
      * Is a source other than `mine` attached now? A plot scene shutting down
-     * after the next scene (a room, a slot's view, the camp again) already
+     * after the next scene (a room, the camp again) already
      * attached its own must leave that one standing, not `leavePlot` it.
      */
     holdsOther(mine: PlotSceneSource | undefined): boolean {
@@ -349,18 +369,18 @@ export class Camp3dWalkService extends FullViewHost {
      */
     private resumeOn(camera: WalkCamera, framing: CampCameraFraming): void {
         camera.setReducedMotion(true);
-        for (let turns = 0; camera.stop !== framing.stop && turns < 16; turns++) camera.turn(framing.stop > camera.stop ? 1 : -1);
+        camera.turnTo(framing.az);
         camera.zoomTo(framing.dist);
         camera.step(0, null);
         camera.setReducedMotion(this.ui.reduceMotion());
     }
 
-    /** The open view's camera framing now (its stop and its goal's distance), or null while the camp is not drawn in 3D. */
+    /** The open view's camera framing now (its goal's azimuth and distance), or null while the camp is not drawn in 3D. */
     framing(): CampCameraFraming | null {
         const camera = this.camera;
         if (!camera || !untracked(this.isOpen)) return null;
-        const framing = { stop: camera.stop, dist: camera.goal.dist };
-        return Number.isFinite(framing.stop) && Number.isFinite(framing.dist) ? framing : null;
+        const framing = { az: camera.goal.az, dist: camera.goal.dist };
+        return Number.isFinite(framing.az) && Number.isFinite(framing.dist) ? framing : null;
     }
 
     /**
@@ -457,9 +477,8 @@ export class Camp3dWalkService extends FullViewHost {
  */
 export interface WalkCamera {
     readonly azimuth: number;
-    readonly stop: number;
-    readonly goal: { readonly dist: number };
-    turn(direction: -1 | 1): void;
+    readonly goal: { readonly az: number; readonly dist: number };
+    turnTo(azimuth: number): void;
     zoomTo(dist: number): void;
     step(dtSec: number, follow: null): unknown;
     setReducedMotion(on: boolean): void;

@@ -1,14 +1,14 @@
 import {
     ACCESSORY_FIT_SLOTS,
-    FRIEND_PLOT_CONFIG,
-    FriendPlotSchema,
     HOME_LAYOUT_RULES_MAX,
     HOME_LIMITS,
     HomePackSchema,
+    HomeSpotsSchema,
+    HomeYardSchema,
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
 } from '@singularity/pmd-contracts';
-import type { AccessoryFit, FriendPlot, HomePack } from '@singularity/pmd-contracts';
+import type { AccessoryFit, HomePack, HomeSpots, HomeYard } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -142,19 +142,6 @@ export function publishableHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
     };
 }
 
-/**
- * A live host's friend plots (doc 22 §6.4): its account id — the road the
- * slots are on, and the `:host` a deed holder saves to — and the three slots
- * as the host last read them from api-time. Only a live `homeSnap` carries
- * this; an async visit reads the slots from the server itself. A peer draws
- * these and nothing else: the `plotDirty` hint that made the host re-read
- * them is never drawn.
- */
-export interface SnapshotPlots {
-    host: number;
-    plots: FriendPlot[];
-}
-
 /** Everything a visitor needs to draw somebody else's home. */
 export interface HomeSnapshot {
     tier: number;
@@ -168,7 +155,7 @@ export interface HomeSnapshot {
      * them: `sanitizeHomeSnapshot` fills the default, which means every
      * consumer reads a terrain that exists rather than branching on absence.
      *
-     * Always one of the seven camps: a host whose save still names a home
+     * Always one of the four camps: a host whose save still names a home
      * zone (picked before 2026-11-05) is stood on the camp nearest it
      * (`sanitizeBaseTerrain`), never on the zone and never on nothing.
      */
@@ -188,10 +175,12 @@ export interface HomeSnapshot {
     rankTier: number;
     visibility: HomeVisibility;
     updatedAt: string;
-    /** A signed-in live host's friend plots; absent everywhere else. */
-    plots?: SnapshotPlots;
     /** The home built of the furniture packs, once there is something in it: shown in place of `rooms` where its art is. */
     pack?: HomePack;
+    /** What stands in its yard from the packs: drawn in the camp where its art is. */
+    yard?: HomeYard;
+    /** Where its house and Sudowoodo's shop stand on `terrain`, when the owner moved either. */
+    spots?: HomeSpots;
 }
 
 /**
@@ -325,8 +314,8 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
  * perching came in under) up to the contract's ceiling, kept as sent, which
  * is what lets a later build's stamp reach a later build's editor. Anything
  * else gets `PERCH_RULES`. That fallback is for the rows api-time stored
- * before #4876, when its schema stripped the field: a visited home or a
- * friend plot saved then still says `layer: 'surface'` and nothing more.
+ * before #4876, when its schema stripped the field: a visited home
+ * saved then still says `layer: 'surface'` and nothing more.
  *
  * A row that is not perched carries no stamp, whatever was sent: on the
  * floor it is today's rules, which is what an absent stamp says.
@@ -365,40 +354,6 @@ function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
         floor: sanitizeSwatch(raw['floor']),
         placed,
     };
-}
-
-/**
- * A live host's plots, through the server's own schema (bounds on slots,
- * pieces and cells) and then with every free-text field cut to a label's
- * length — the schema bounds the shape, not how long a team name may be.
- * Pieces stay plot-local here; `friendLotRoom` clamps them to the lot and to
- * this build's registry when one is drawn, as it does for a server read.
- */
-function sanitizePlots(value: unknown): SnapshotPlots | undefined {
-    if (typeof value !== 'object' || value === null) return undefined;
-    const raw = value as Record<string, unknown>;
-    const host = int(raw['host'], 0);
-    if (!Number.isSafeInteger(host) || host <= 0) return undefined;
-    const rows = Array.isArray(raw['plots']) ? raw['plots'].slice(0, FRIEND_PLOT_CONFIG.maxPlotsPerHome) : [];
-    const plots: FriendPlot[] = [];
-    for (const row of rows) {
-        const parsed = FriendPlotSchema.safeParse(row);
-        if (!parsed.success || plots.some(plot => plot.slot === parsed.data.slot)) continue;
-        const { owner } = parsed.data;
-        plots.push({
-            ...parsed.data,
-            owner: owner && {
-                ...owner,
-                teamName: owner.teamName.slice(0, MAX_NAME_LENGTH),
-                alias: owner.alias.slice(0, MAX_NAME_LENGTH),
-                aliasAvatar: owner.aliasAvatar.slice(0, MAX_NAME_LENGTH),
-                leaderSpecies: owner.leaderSpecies?.slice(0, MAX_NAME_LENGTH) ?? null,
-            },
-            updatedAt: parsed.data.updatedAt.slice(0, 32),
-        });
-    }
-    if (plots.length === 0) return undefined;
-    return { host, plots: plots.sort((a, b) => a.slot - b.slot) };
 }
 
 /**
@@ -469,9 +424,10 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
     }
 
     const tier = int(raw['tier'], 0);
-    const plots = sanitizePlots(raw['plots']);
     // A pack home that is not one is left out, and the visitor sees the old rooms.
     const pack = HomePackSchema.safeParse(raw['pack']);
+    const yard = HomeYardSchema.safeParse(raw['yard']);
+    const spots = HomeSpotsSchema.safeParse(raw['spots']);
     return {
         tier: clampHomeTier(tier),
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
@@ -492,8 +448,9 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         rankTier: Math.max(0, Math.min(RANK_TIERS.length, int(raw['rankTier'], 0))),
         visibility: normalizeVisibility(raw['visibility']),
         updatedAt: str(raw['updatedAt'], 32),
-        ...(plots ? { plots } : {}),
         ...(pack.success ? { pack: pack.data } : {}),
+        ...(yard.success ? { yard: yard.data } : {}),
+        ...(spots.success ? { spots: spots.data } : {}),
     };
 }
 
@@ -517,14 +474,13 @@ export function homeSnapshotBytes(snapshot: HomeSnapshot): number {
  * the ROOM; the rooms themselves are never dropped, so the worst case is a
  * bare house rather than a failed visit.
  *
- * The home of the furniture packs has a budget of its own
- * (`HOME_LIMITS.packBytes`, held by its sender and by the schema), and takes
- * nothing from the old rooms'. Trystero sends a message of any size in
+ * The home of the furniture packs and its yard have a budget of their own
+ * (`HOME_LIMITS.packBytes` and `yardBytes`, held by their sender and by the
+ * schema), and take nothing from the old rooms'. Trystero sends a message of any size in
  * frames of 16 KB, so a client from before it reads this and drops the key.
  */
-export function boundHomeSnapshot({ pack, ...rest }: HomeSnapshot): HomeSnapshot {
-    const bounded = boundRooms(rest);
-    return pack ? { ...bounded, pack } : bounded;
+export function boundHomeSnapshot({ pack, yard, spots, ...rest }: HomeSnapshot): HomeSnapshot {
+    return { ...boundRooms(rest), ...(pack && { pack }), ...(yard && { yard }), ...(spots && { spots }) };
 }
 
 function boundRooms(snapshot: HomeSnapshot): HomeSnapshot {
@@ -533,18 +489,6 @@ function boundRooms(snapshot: HomeSnapshot): HomeSnapshot {
 
     let out: HomeSnapshot = { ...snapshot, residents: [] };
     if (homeSnapshotBytes(out) <= cap) return out;
-
-    // A friend's pieces next, last slot first (doc 22 §6.4): the visitor
-    // came for the house, and a deed holder edits from api-time's copy, so
-    // a short lot here only shortens what the other guests see.
-    if (out.plots) {
-        const plots = out.plots.plots.map(plot => ({ ...plot, placed: [...plot.placed] }));
-        out = { ...out, plots: { ...out.plots, plots } };
-        for (const plot of [...plots].reverse()) {
-            while (plot.placed.length > 0 && homeSnapshotBytes(out) > cap) plot.placed.pop();
-            if (homeSnapshotBytes(out) <= cap) return out;
-        }
-    }
 
     // Drop furniture a piece at a time, yard first, then the last room in.
     const order = [...out.rooms]

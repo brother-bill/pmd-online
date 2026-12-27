@@ -26,8 +26,9 @@ export interface ArrivalTurnInHost {
 /**
  * Finished daily jobs and story quests, turned in on arrival in the square
  * (doc 82 §2–§8). The square calls `turnInFinished` once per quiet entry,
- * after the gift arrivals and before the owed-grant drain; rescues keep
- * their own pass (`RescueTurnInService`) and are not listed here.
+ * before its expedition board opens and before the owed-grant drain; rescues
+ * keep their own pass (`RescueTurnInService`), just before this one, and are
+ * not listed here.
  *
  * 1. The walker is held and a polite status line says how many jobs are
  *    being turned in, while their server words are out
@@ -51,9 +52,10 @@ export interface ArrivalTurnInHost {
  * it recorded (`StoryQuestService.recordMissedClaims`), with nothing shown.
  *
  * The scenes are presentation: every job was paid in step 1, and nothing
- * here pays; step 5 adds a Pokémon only on the player's Yes. Items are
- * owed, never placed here: the drain that follows places them, with at most
- * one make-room panel. Nothing is shown when nothing finished.
+ * here pays; step 5 adds a Pokémon only on the player's Yes. An item with
+ * no room is owed: the drain that follows places it, with at most one
+ * make-room panel, on the next visit if a Resume at the board came between.
+ * Nothing is shown when nothing finished.
  */
 @Injectable({ providedIn: 'root' })
 export class ArrivalTurnInService {

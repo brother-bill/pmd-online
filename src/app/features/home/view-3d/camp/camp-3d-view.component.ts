@@ -37,6 +37,7 @@ import { Home3dOverlayService } from '../../services/home-3d-overlay.service';
 import { HomeEditorStore } from '../../services/home-editor.store';
 import { HomePieceToolbarService } from '../../services/home-piece-toolbar.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PageOwnerService, type PageOwner } from '../../../../core/services/input/page-owner.service';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -104,7 +105,7 @@ import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import type { CampCrowns } from './camp-3d-foliage-geometry';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
-import { promptChipFootY } from '../../../../shared/lib/three/prompt-chip';
+import { campPromptFoot } from '../../lib/camp-hud-focus';
 import { ScreenShade, sameEmoteChips, type EmoteChip } from '../home/home-3d-walk-overlay';
 import { editorCursorWords } from '../../lib/editor-cursor-words';
 import { DOCUMENT } from '@angular/common';
@@ -170,8 +171,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * chat log already reads the lines, and the canvas's name says the prompt.
  * The prompt is `app-view-3d-label`, the room's too: a HUD panel with the
  * key drawn for the player's device. The camp has one signpost, the road
- * sign, whose menu lists the friend-plot slots (owner 2026-11-24), so no
- * sign words float over the camp.
+ * sign, and no sign words float over the camp.
  *
  * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
  * cast is in the frame and the scene draws it, and while the director's
@@ -235,7 +235,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * - **Focus.** The canvas is ngx-ui's stage (`libGameStage`): in the tab
  *   order, its ring the library's, and focused once the camp is up.
  * - **Names.** The canvas is named for the yard as it stands (the room
- *   view's description, a deed's lot by its sign), described by the
+ *   view's description), described by the
  *   editor's keys and the turns, and `aria-keyshortcuts` lists them, all
  *   from the bindings.
  * - **Framing.** The camera frames the yard in what the docked palette
@@ -267,11 +267,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - The framed area: the canvas less the docked palette's inset, which the
      *   overlay publishes. Measured, never seen.
      *
-     * - A friend-plot slot's sign, its words over it as the 2D road paints them
-     *   (doc 76 P4), only while the leader is near and the prompt is not already
-     *   saying them. The canvas's name reads the prompt; this is the painted
-     *   words' visual twin, aria-hidden, never read a second time.
-     *
      * - The yard piece the editor's cursor is on, over its top. The docked
      *   editor already says it (its "On:" line); this is that line's visual
      *   twin, and is never read a second time. Not while the piece toolbar
@@ -297,7 +292,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
     template: `
         <div class="stage-corner" [class.touch]="touchDevice()" [class.row]="phoneRow()" data-screen-notice-avoid>
             <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-                [tools]="cameraButtons()" (pressed)="pressTool($event)" [panel]="phoneRow()"
+                [tools]="cameraButtons()" drawn (pressed)="pressTool($event)" [panel]="phoneRow()"
                 [collapsible]="touchEditing()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
                 [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
             @if (touchDevice()) {
@@ -361,8 +356,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      *   scrolls sideways instead of wrapping. Its px are real px through
      *   --view3d-px (the zoom's inverse, editing).
      *
-     * - The prompt and the slot signs are app-view-3d-label, which sizes and
-     *   draws itself.
+     * - The prompt is app-view-3d-label, which sizes and draws itself.
      *
      * - A speech bubble: the 2D camp's own (`app-pmd-speech-bubble`, light:
      *   navy on cream, well over 4.5:1, box and tail one outline).
@@ -391,6 +385,7 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
      * - The stage ring's frame is exactly the canvas's box; the ring's width is
      *   3 real px through the zoom (ngx-ui's token).
      */
+    // .chat-chip hangs from the head point by its bottom, the bubble's tail included (said here: a comment in the template ships).
     styles: [`
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
@@ -398,7 +393,6 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         .stage-corner:is(.touch, .row) { top: calc(0.4em + var(--view3d-safe-top, 0px)); left: calc(0.4em + var(--view3d-safe-left, 0px)); align-items: flex-start; }
         .stage-corner.touch { max-width: none; --view3d-tool-min: 32px; }
         .stage-corner.row { max-width: calc(100% - 0.8em - var(--view3d-safe-left, 0px) - var(--view3d-safe-right, 0px)); }
-        /* The wrapper hangs from the head point by its bottom, the bubble's tail included. */
         .chat-chip { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; }
         .chat-bubble { display: block; padding: 0.3em 0.65em; color: #1d1f3e; overflow-wrap: anywhere; text-align: center; }
         .chat-chip .ink-shift { position: relative; }
@@ -436,6 +430,7 @@ export class Camp3dViewComponent implements OnInit {
     private readonly crashReports = inject(CrashReportService);
     private readonly dialogs = inject(DialogService);
     private readonly bindings = inject(InputBindingsService);
+    private readonly input = inject(InputDeviceService);
     private readonly sheets = inject(SheetLoaderService);
     /** The 2D plot's particle manifest: a watering's drops and splash play its sheets. */
     private readonly particles = inject(ParticleLoaderService);
@@ -543,13 +538,6 @@ export class Camp3dViewComponent implements OnInit {
 
     /** A phone (`View3dPhoneService`): a touch screen, or a window as narrow as one. */
     private readonly phone = inject(View3dPhoneService).isPhone;
-    /**
-     * The phone row (owner 2026-11-23, 2026-11-30): walking on a phone, every
-     * camera button and Decorate are icons in ONE row
-     * (`View3dCameraToolsComponent.panel`). Walking only: the HUD's buttons
-     * are the row's while it stands.
-     */
-    protected readonly touchPanel = computed(() => this.phone() && !this.editing());
     /** Editing on a touch screen: the two turns behind their fold toggle, as before. */
     protected readonly touchEditing = computed(() => this.touchDevice() && this.editing());
     /** The camera buttons as the one icon row: the walk on a phone, or editing in a narrow window. */
@@ -557,34 +545,32 @@ export class Camp3dViewComponent implements OnInit {
 
     /**
      * The camera buttons, named, with the key each stands for (the lake's
-     * strip is the same table): all five on a desktop, Recenter with its
-     * words; all five as icons, then the row's own Decorate walking, on the phone
-     * row; the turns alone editing on touch.
+     * strip is the same table): all five as icons, then Decorate while
+     * walking; the turns alone editing on touch.
      */
     protected readonly cameraButtons = computed((): readonly View3dCameraTool[] => {
         this.bindings.bindings();
-        const panel = this.touchPanel();
         const camera = camp3dCameraTools({
             turnsOnly: this.touchEditing(),
-            iconOnly: this.phoneRow(),
+            iconOnly: true,
             name: key => this.t(key),
             keysFor: action => this.bindings.keysFor(action),
         });
-        return panel ? [...camera, ...this.panelHudTools()] : camera;
+        return this.editing() ? camera : [...camera, ...this.panelHudTools()];
     });
 
 
     /**
      * Decorate (where the house editor's entry shows it at all: refused,
-     * described by its reason, where it cannot open), as the phone row's
-     * icon, with its key for `aria-keyshortcuts`. No
-     * Residents: nobody lives in the camp.
+     * described by its reason, where it cannot open), an icon on the
+     * phone's row and in words elsewhere, with its key for
+     * `aria-keyshortcuts`. No Residents: nobody lives in the camp.
      */
     private panelHudTools(): View3dCameraTool[] {
         return view3dHudTools({
             residents: false,
             decorate: this.editor.entry(),
-            team: this.editor.plotTarget()?.hostName ?? '',
+            prompt: this.phone() ? undefined : label => this.input.boundPrompt(label, INPUT_ACTIONS.HOME_EDITOR),
             name: (key, params) => this.t(key, params),
             shortcut: action => {
                 const key = this.bindings.keysFor(action)[0];
@@ -641,21 +627,13 @@ export class Camp3dViewComponent implements OnInit {
     /**
      * Editing, the canvas's name: the yard as it stands (the room editor
      * view's words, which change as the yard does and never with the
-     * camera), or a deed's lot by its sign. Nobody is home on the camp's
+     * camera). Nobody is home on the camp's
      * yard, so its residents are "none".
      */
     private readonly yardDescription = computed(() => {
         const room = this.editor.room();
         if (!room) return this.t('story.home.view3d.no-room');
         const pieces = home3dPieceList(room, (key, params) => this.t(key, params));
-        const lot = this.editor.plotMode() ? this.overlay.sceneLot() : null;
-        if (lot) {
-            const sign = !lot.sold
-                ? this.t('story.home.plots.sign.for-sale', { slot: lot.slot + 1 })
-                : lot.holder ? this.t('story.home.plots.sign.owned', { team: lot.holder }) : this.t('story.home.view3d.lot-sold');
-            const said = this.t('story.home.view3d.lot-description', { slot: lot.slot + 1, w: room.w, h: room.h, sign, pieces });
-            return lot.sold ? said : `${said} ${this.t('story.home.plots.sign.show-home')}`;
-        }
         return this.t('story.home.view3d.description', {
             room: this.roomName(room),
             w: room.w,
@@ -697,6 +675,11 @@ export class Camp3dViewComponent implements OnInit {
         effect(() => {
             const reducedMotion = this.ui.reduceMotion();
             untracked(() => this.scene?.setReducedMotion(reducedMotion));
+        });
+        // Indoors nothing of the camp is drawn.
+        effect(() => {
+            const resting = this.walk.resting();
+            untracked(() => this.scene?.rest(resting));
         });
         // Editing, the scene follows the store: the cursor and the piece in
         // hand, the highlight, and a yard that changed (what the pointer was
@@ -781,10 +764,10 @@ export class Camp3dViewComponent implements OnInit {
         }
         this.facts = this.walk.plotFacts();
         this.detach = this.walk.attach();
-        // The phone row carries Decorate while it stands, so the dock
+        // The row carries Decorate (owner 2026-12-26), so the dock
         // leaves its own out; walking only, given back on the way out.
         effect(() => {
-            const held = this.touchPanel();
+            const held = !this.editing();
             untracked(() => this.hudPanel.hold(held));
         }, { injector: this.injector });
     }
@@ -1167,17 +1150,16 @@ export class Camp3dViewComponent implements OnInit {
         const canvas = this.canvas().nativeElement;
         const width = canvas.clientWidth;
         const height = canvas.clientHeight;
-        const at = prompt ? scene.plotToCanvas(prompt.x, prompt.y, CAMP_3D.promptLiftWorld, width, height) : null;
+        const at = prompt && scene.plotToCanvas(prompt.x, prompt.y, prompt.lift, width, height);
         if (!prompt || !at) {
             this.promptChip.set(null);
         } else {
             // Whole px: a camera easing to rest moves the point by fractions
             // of one for many frames, and each would be a change-detection pass.
             const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
-            const chipX = Math.round(at.x);
-            const chipY = Math.round(promptChipFootY(at.y, head?.y ?? null));
+            const { x, y } = campPromptFoot(at, head, canvas);
             const chip = this.promptChip();
-            if (chip?.text !== prompt.text || chip.x !== chipX || chip.y !== chipY) this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
+            if (chip?.text !== prompt.text || chip.x !== x || chip.y !== y) this.promptChip.set({ text: prompt.text, x, y });
         }
         const chips: ChatChip[] = [];
         for (const line of frame.chat) {

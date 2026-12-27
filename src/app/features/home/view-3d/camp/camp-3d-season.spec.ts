@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { MODEL_REGISTRY } from '../../../../shared/config/model-registry';
 import { CAMP_SEASONS } from '../../../../shared/config/pack-seasons.config';
+import { PACK_HOUSES } from '../../config/pack-houses.config';
 import { campBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
 import { FISHING_3D } from '../../../fishing/config/fishing-3d.config';
-import { campRegistry, pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { pondRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { campSeasonSet, SeasonDress } from './camp-3d-season';
 import type { CampFoliage } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
@@ -63,16 +64,7 @@ describe('a camp in its season', () => {
         expect(rows[SEASON_FOLIAGE_MODEL].path).toContain('autumn/');
         expect(rows['sudowoodo_stand'].path).toContain('camp/sudowoodo_stand.glb');
         expect(rows['campfire']).toBe(MODEL_REGISTRY.campfire);
-        for (const id of Object.keys(rows)) if (id !== SEASON_FOLIAGE_MODEL) expect(id in MODEL_REGISTRY, id).toBe(true);
-    });
-
-    it('leaves the Canyon its own ground and plants, with the pack’s landmarks', async () => {
-        const { campSeasonSet } = await import('./camp-3d-season');
-        const set = campSeasonSet('canyon', null);
-        expect(set.biome).toBe(campBiome('canyon'));
-        expect(set.registry).toEqual(campRegistry());
-        expect(set.registry['scenery_dead_tree'].path).toContain('camp/scenery_dead_tree.glb');
-        expect(set.registry['scenery_boulder']).toBe(MODEL_REGISTRY.scenery_boulder);
+        for (const id of Object.keys(rows)) if (id !== SEASON_FOLIAGE_MODEL && !(id in PACK_HOUSES) && !id.startsWith('decor_')) expect(id in MODEL_REGISTRY, id).toBe(true);
     });
 
     it('gives Whiscash Pond its own props, and nowhere else', () => {

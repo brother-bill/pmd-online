@@ -319,7 +319,7 @@
             "story_quests_action": "Take side quest(s) ({{count}})",
             "story_quests_action_label": "Take {{count}} side quest(s) for {{dungeon}}",
             "story_quest_accepted": "Quest accepted: {{title}}",
-            "story_quest_expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+            "story_quest_expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
             "story_quest_full": "You already carry {{max}} missions. Finish or abandon one first.",
             "story_quest_duplicate": "Already accepted.",
             "under_level": "Your team is Lv {{team}}; this dungeon is recommended for Lv {{recommended}}+.",
@@ -705,7 +705,13 @@
             "shops": "Kecleon shops and Secret Bazaar keepers inside dungeons take it as payment. Poké you pick up on the way is spent first.",
             "snooze": "Don't show again for 24 hours",
             "go": "Set out",
-            "back": "Not yet"
+            "back": "Not yet",
+            "saved": {
+                "title": "Go back to your saved run?",
+                "body": "Your run in {{place}} is saved on B{{floor}}F with the {{money}} Poké you left in it. If your team is defeated, you lose that Poké.",
+                "purse": "The {{purse}} Poké you carry now goes to the Persian Bank first.",
+                "go": "Resume"
+            }
         },
         "seeded": {
             "time_left_days": "{{days}} d {{hours}} h left",
@@ -1791,7 +1797,7 @@
             "withdraw": "Withdraw SOS",
             "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
-            "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
+            "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team was carrying is back in your purse.",
             "unavailable": "The guild couldn't confirm this rescue yet. It is kept, and the game keeps asking.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
@@ -2089,7 +2095,8 @@
                 "owed": "Crafted {{qty}} {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
                 "declined": "Crafted {{qty}} {{item}}, and left it behind.",
                 "wardrobe": "Crafted {{item}}. It is in your wardrobe now.",
-                "upgraded": "The Crafting Table is now level {{level}}!"
+                "upgraded": "The Crafting Table is now level {{level}}!",
+                "home": "Crafted {{qty}} {{item}}. It is at your home now."
             },
             "refused": {
                 "owned": "You already own {{item}}.",
@@ -2177,6 +2184,76 @@
             "taught": {
                 "learned": "📜 Learned: {{names}}",
                 "dismiss": "OK"
+            },
+            "piece": {
+                "pack_low_stool": "Low stool",
+                "pack_barrel": "Barrel",
+                "pack_water_barrel": "Water barrel",
+                "pack_wooden_bucket": "Wooden bucket",
+                "pack_log": "Log",
+                "pack_log_with_a_branch": "Log with a branch",
+                "pack_garden_fence": "Garden fence",
+                "pack_low_fence": "Low fence",
+                "pack_garden_bench": "Garden bench",
+                "pack_step_ladder": "Step ladder",
+                "pack_round_table": "Round table",
+                "pack_carved_table": "Carved table",
+                "pack_open_shelf": "Open shelf",
+                "pack_wall_shelf": "Wall shelf",
+                "pack_bookcase": "Bookcase",
+                "pack_treasure_chest": "Treasure chest",
+                "pack_red_birdhouse": "Red birdhouse",
+                "pack_blue_birdhouse": "Blue birdhouse",
+                "pack_flower_box": "Flower box",
+                "pack_seedling_stand": "Seedling stand",
+                "pack_twig_basket": "Twig basket",
+                "pack_carrying_basket": "Carrying basket",
+                "pack_yellow_basket": "Yellow basket",
+                "pack_clay_pot": "Clay pot",
+                "pack_white_vase": "White vase",
+                "pack_orange_vase": "Orange vase",
+                "pack_blue_vase": "Blue vase",
+                "pack_garden_stone": "Garden stone",
+                "pack_flat_garden_stone": "Flat garden stone",
+                "pack_candle": "Candle",
+                "pack_three_candles": "Three candles",
+                "pack_plant_on_a_stand": "Plant on a stand",
+                "pack_wall_clock": "Wall clock",
+                "pack_red_lantern": "Red lantern",
+                "pack_striped_cushion": "Striped cushion",
+                "pack_soft_bed": "Soft bed",
+                "pack_ringed_planet": "Ringed planet",
+                "pack_striped_planet": "Striped planet",
+                "pack_glowing_meteor": "Glowing meteor",
+                "pack_planet_lamp": "Planet lamp",
+                "pack_neon_falling_star": "Neon falling star",
+                "pack_neon_moon": "Neon moon",
+                "pack_rocket_statue": "Rocket statue",
+                "pack_satellite_dish": "Satellite dish",
+                "pack_moon_seat": "Moon seat",
+                "pack_star_seat": "Star seat",
+                "pack_piano": "Piano",
+                "pack_red_electric_guitar": "Red electric guitar",
+                "pack_painted_ukulele": "Painted ukulele",
+                "pack_red_synthesizer": "Red synthesizer",
+                "pack_record_player": "Record player",
+                "pack_grandfather_clock": "Grandfather clock",
+                "pack_giant_ruby": "Giant ruby",
+                "pack_stack_of_gold_bars": "Stack of gold bars",
+                "pack_safe": "Safe",
+                "pack_knights_shield": "Knight's shield",
+                "pack_dragon_banner": "Dragon banner",
+                "pack_glass_display_case": "Glass display case",
+                "pack_circus_cannon": "Circus cannon",
+                "pack_toy_train": "Toy train",
+                "pack_bunch_of_balloons": "Bunch of balloons",
+                "pack_horned_toy_monster": "Horned toy monster",
+                "pack_spiky_toy_monster": "Spiky toy monster",
+                "pack_popcorn_machine": "Popcorn machine",
+                "pack_pizza_oven": "Pizza oven",
+                "pack_star_lights": "Star lights",
+                "pack_street_lamp": "Street lamp",
+                "pack_palm_tree": "Palm tree"
             }
         },
         "wardrobe": {
@@ -2563,6 +2640,7 @@
                 "unfinished": {
                     "title": "Unfinished expedition",
                     "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "body_pit": "You have a saved run on B{{floor}}F of {{dungeon}}, with its bag (items: {{count}}). It will wait for you. Go back to it now?",
                     "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
                     "resume": "Resume {{dungeon}}",
                     "proceed": "Set out for {{target}}"
@@ -4082,7 +4160,6 @@
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu",
                 "stairs": "The Lampkeepers' Guild",
-                "swapshop": "Swap Shop",
                 "team_open": "{{label}} · {{count}} to register"
             },
             "restaurant": {
@@ -4249,61 +4326,6 @@
             },
             "stairs": {
                 "dark": "Stairs. Going down. Dark all the way."
-            },
-            "swapshop": {
-                "title": "Croagunk Swap Shop",
-                "lede": "Kekeke! Hand me exclusive items and I'll swap them for a rarer one. Items in your bag and in storage both count.",
-                "tabs": "Swap lists",
-                "tab": {
-                    "named": "Swaps",
-                    "any": "Any five"
-                },
-                "list": {
-                    "named": "Swaps for items you hold",
-                    "any": "Items that any five exclusive items buy"
-                },
-                "empty": {
-                    "named": "You hold none of the items a swap here takes.",
-                    "any": "None of these items helps a Pokémon on your team."
-                },
-                "row": {
-                    "ready": "Ready",
-                    "not-ready": "Not ready",
-                    "any": "Any five"
-                },
-                "stars": {
-                    "1": "1★ (one star)",
-                    "2": "2★ (two stars)",
-                    "3": "3★ (three stars)"
-                },
-                "takes": "Takes",
-                "held": "Held",
-                "missing": "Missing",
-                "any": {
-                    "pay": "Pay with any {{need}} exclusive items",
-                    "less": "One fewer {{item}}",
-                    "more": "One more {{item}}",
-                    "count": "{{chosen}} of {{held}}",
-                    "chosen": "Chosen: {{count}} of {{need}}",
-                    "none-held": "You hold no exclusive items."
-                },
-                "swap": "Swap",
-                "why": {
-                    "none": "Choose a swap from the list.",
-                    "loading": "Checking your bag and storage…",
-                    "short": "Missing: {{items}}.",
-                    "picks": "Choose {{need}} items to pay with ({{count}} chosen)."
-                },
-                "announce": {
-                    "bag": "Swapped for {{item}}.",
-                    "storage": "Swapped for {{item}}. It went to storage.",
-                    "owed": "Swapped for {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
-                    "declined": "Swapped for {{item}}, and left it behind."
-                },
-                "refused": {
-                    "unknown": "Croagunk does not swap for that."
-                },
-                "error": "The swap did not go through. Please try again."
             }
         },
         "daily": {
@@ -5555,7 +5577,7 @@
                 "list_label": "IQ skills, each a switch",
                 "on": "On",
                 "off": "Off",
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
+                "none": "No other IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             },
             "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
             "no-account": {
@@ -5869,6 +5891,34 @@
                 },
                 "punching-bag": {
                     "name": "Punching bag",
+                    "blurb": "Practice your form between games. It never hits back."
+                },
+                "dance-machine": {
+                    "name": "Dance machine",
+                    "blurb": "The whole yard will hear you practice."
+                },
+                "arcade-machine": {
+                    "name": "Pink arcade machine",
+                    "blurb": "A piece of the yard for your home. It is only for show."
+                },
+                "robot": {
+                    "name": "Smiling robot",
+                    "blurb": "It smiles at everyone, winners and losers alike."
+                },
+                "arcade-sign": {
+                    "name": "Arcade sign",
+                    "blurb": "For the wall. Nobody will ask which room to go to."
+                },
+                "red-lanterns": {
+                    "name": "Red lanterns",
+                    "blurb": "For the ceiling. Three lanterns on one string."
+                },
+                "sea-painting": {
+                    "name": "Painting of the sea",
+                    "blurb": "For the wall. Munchlax swears the big one is in there somewhere."
+                },
+                "training-dummy": {
+                    "name": "Training dummy",
                     "blurb": "Practice your form between games. It never hits back."
                 }
             },
@@ -6672,115 +6722,9 @@
                     "2": "I told the neighbors about you. At length. They were very patient."
                 }
             },
-            "plots": {
-                "sign": {
-                    "for-sale": "For sale: plot {{slot}}",
-                    "owned": "{{team}}'s plot",
-                    "yours": "Your plot",
-                    "show-home": "A show home stands here until somebody buys the plot.",
-                    "price": "Deed: {{price}} Poké",
-                    "host-unsold": "Your friends can buy a deed to this plot for {{price}} Poké.",
-                    "host-signed-out": "Sign in from Settings so your friends can buy this plot.",
-                    "host-unshared": "Let friends visit your home (the road sign, Who may visit) and they can buy this plot.",
-                    "unread": "The plot office could not be reached. Try again later.",
-                    "buyable": "This plot beside {{team}}'s home is yours if you buy the deed.",
-                    "not-friend": "Only {{team}}'s friends can buy this plot.",
-                    "already-owns": "You already hold a deed on this road.",
-                    "deed-limit": "You already hold {{max}} deeds, the most one team can.",
-                    "may-decorate": "May decorate",
-                    "on": "On",
-                    "off": "Off",
-                    "decorate-on": "{{team}} may decorate their plot.",
-                    "decorate-off": "{{team}} may not decorate their plot yet.",
-                    "owner-decorate-on": "{{team}} has said you may decorate.",
-                    "owner-decorate-off": "{{team}} has not said you may decorate yet.",
-                    "neighbour": "{{team}} holds the deed to this plot.",
-                    "tour": "Tour the show home",
-                    "look": "Look around",
-                    "close": "Close"
-                },
-                "buy": {
-                    "label": "Buy deed",
-                    "name": "Buy the deed to plot {{slot}}",
-                    "title": "Buy this plot?",
-                    "body": "A deed to plot {{slot}} beside {{team}}'s home costs {{price}} Poké. You have {{money}} Poké.",
-                    "confirm": "Buy",
-                    "cancel": "Not now",
-                    "short": "The deed costs {{price}} Poké. You have {{money}}."
-                },
-                "evict": {
-                    "label": "Evict",
-                    "name": "Evict {{team}}",
-                    "title": "Evict {{team}}?",
-                    "body": "{{team}} loses this plot. They get their {{price}} Poké back, and their furniture goes home with them.",
-                    "confirm": "Evict",
-                    "cancel": "Keep them"
-                },
-                "give-up": {
-                    "label": "Give up deed",
-                    "name": "Give up your deed at {{team}}'s home",
-                    "title": "Give up this deed?",
-                    "body": "You will not get your {{price}} Poké back. Your furniture comes home with you, and the plot beside {{team}}'s home goes back on sale.",
-                    "confirm": "Give up",
-                    "cancel": "Keep it"
-                },
-                "pack-up": {
-                    "label": "Pack up",
-                    "name": "Pack up your plot at {{team}}'s home",
-                    "title": "Pack up this plot?",
-                    "body": "Every piece on your plot beside {{team}}'s home comes back to you. You keep the deed.",
-                    "confirm": "Pack up",
-                    "cancel": "Leave it",
-                    "empty": "Your plot at {{team}}'s home has nothing on it to pack up."
-                },
-                "visit": {
-                    "label": "Visit",
-                    "name": "Visit your plot at {{team}}'s home"
-                },
-                "deeds": {
-                    "title": "My deeds",
-                    "none": "You hold no deeds. A friend's For sale sign is where to buy one.",
-                    "loading": "Checking your deeds…",
-                    "unknown": "Your deeds have not loaded yet.",
-                    "stale": "Could not refresh your deeds. Showing the last list we had.",
-                    "row": "Plot {{slot}} at {{team}}'s home",
-                    "decorate-on": "May decorate",
-                    "decorate-off": "May not decorate yet"
-                },
-                "done": {
-                    "bought": "The deed is yours. Your friends will see your name on the sign.",
-                    "evicted": "The plot is for sale again, and its price went back to your friend.",
-                    "given-up": "You gave up the deed. The plot is for sale again.",
-                    "packed": "Packed up. Everything on the plot came back to you."
-                },
-                "editor": {
-                    "title": "Your plot at {{team}}'s home",
-                    "opened": "Decorating your plot at {{team}}'s home. Everything you place here stays yours.",
-                    "frozen": "{{team}} has not said you may decorate. Your pieces stay as they are, and you can still pack up.",
-                    "not-yours": "This plot is not yours to decorate.",
-                    "conflict": "Your plot changed somewhere else, and that no longer fits. This is how it stands now.",
-                    "reapplied": "Your plot had changed somewhere else. Saved on top of the newer copy."
-                },
-                "outcome": {
-                    "not-friends": "Only friends can do that.",
-                    "own-home": "You cannot buy a plot beside your own home.",
-                    "home-gone": "That home is no longer shared.",
-                    "plot-gone": "That plot has changed hands. Read the sign again.",
-                    "slot-taken": "Somebody bought this plot first.",
-                    "deed-limit": "You already hold as many deeds as one team can.",
-                    "already-owns-plot": "You already hold a deed on this road.",
-                    "not-plot-owner": "That deed is not yours.",
-                    "not-home-owner": "Only the owner of this home can do that.",
-                    "decoration-forbidden": "The host has not said you may decorate.",
-                    "version-conflict": "The plot changed while you were away. Try again.",
-                    "rate-limited": "Please wait before trying again.",
-                    "success": "Done.",
-                    "signed-out": "Sign in from Settings to hold a deed.",
-                    "offline": "Could not reach the plot office. Please try again.",
-                    "invalid-response": "The plot office sent an unexpected answer. Please try again.",
-                    "unavailable": "Plots are unavailable right now. Please try again.",
-                    "not-enough-poke": "You do not have enough Poké for the deed."
-                }
+            "plotRefund": {
+                "text": "Friend plots have closed. You get {{amount}} Poké back for the deed you bought. The furniture you put there stayed yours.",
+                "ok": "OK"
             },
             "visit": {
                 "title": "The Road Sign",
@@ -7090,21 +7034,25 @@
             },
             "terrain": {
                 "title": "Which ground?",
+                "title-welcome": "Choose your camp",
+                "later": "Want to move later? Just ask Sudowoodo.",
                 "list": "Camps",
                 "intro": {
+                    "first": "Pick a camp to live in.",
+                    "again": "Pick a camp to live in. Your home comes with you.",
                     "free": "Persian: “Deed’s signed, meow. Now… where do you want it? First pick is on me.”",
                     "paid": "Sudowoodo: “Moving the whole base? {{price}} Poké, and it will be standing there by morning. Roots and all.”",
-                    "moved": "Sudowoodo: “Bases go on the seven camps now, friend. I moved yours to {{camp}}. Pick any camp you like, free this once.”"
+                    "moved": "Sudowoodo: “Bases go on four camps now, friend. I moved yours to {{camp}}. Pick any camp you like, free this once.”"
                 },
                 "here": "(you are here)",
                 "close": "Leave it where it is",
-                "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
+                "pond-elsewhere": "No pond here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
-                "yard-smaller": "Holds a yard of {{lw}} by {{lh}} cells; yours is {{w}} by {{h}}. Pieces kept out of sight here: {{hidden}}. They stay saved and come back on a camp that holds them.",
+                "yard-smaller": "Pieces that won’t fit here: {{hidden}}. They stay saved.",
                 "ware": {
                     "name": "Change of Ground",
-                    "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
+                    "info": "Move the whole base to another of the four camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
                     "kept": "Sudowoodo: “Staying put, then. Sensible. I never move either.”",
                     "moved": "Sudowoodo: “Moved! Mind the step: it is {{ground}} now.”"
                 },
@@ -7113,31 +7061,19 @@
                 },
                 "forest": {
                     "name": "Forest Clearing",
-                    "blurb": "A torch-lit clearing walled by conifers. Sheltered, quiet, and all lawn: the roomiest ground on offer."
+                    "blurb": "A sheltered clearing in an old forest, with a waterfall behind it and a brook along one side. Plenty of lawn."
                 },
                 "cliff": {
                     "name": "Cliff Camp",
-                    "blurb": "A grass plateau above a long drop, a dirt road across the middle of it and fences along the edge."
+                    "blurb": "A grassy ledge above a long drop, with a waterfall, a river and a wooden bridge across it."
                 },
                 "cavestop": {
                     "name": "Cave Rest Stop",
-                    "blurb": "A grass oval ringed by pale boulders, with a cave mouth open at the top of it."
-                },
-                "snow": {
-                    "name": "Snowfield",
-                    "blurb": "A snowfield under ice pillars, a snowflake dais at its heart. Cold, wide and very still."
-                },
-                "canyon": {
-                    "name": "Canyon Camp",
-                    "blurb": "Sand banks and mesas along a river with a wooden bridge over it. The largest ground there is."
+                    "blurb": "A vast, dark cavern lit by glowing crystals and mushrooms, with room for a big yard."
                 },
                 "spring": {
                     "name": "Luminous Spring",
                     "blurb": "A meadow below the glowing evolution pool. The water moves, and it lights the whole camp after dark."
-                },
-                "garden": {
-                    "name": "Gracidea Garden",
-                    "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow: room for a house and very little else."
                 },
                 "beau-plains": {
                     "name": "Beau Plains"
@@ -7443,8 +7379,6 @@
                     "pinch-hint": "Pinch to zoom",
                     "toggle": "Camera buttons"
                 },
-                "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
-                "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
                 "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact.",
                 "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
@@ -7568,7 +7502,8 @@
             "prize": {
                 "skinReed": "Reed-wrapped rod skin",
                 "skinGilded": "Gilded rod skin",
-                "aquarium": "Aquarium"
+                "aquarium": "Aquarium",
+                "telescope": "Orange telescope"
             },
             "ui": {
                 "active": "Fishing",
@@ -9394,6 +9329,10 @@
             },
             "emote": {
                 "who": "your {{species}}",
+                "play": "Play",
+                "play_aria": "Play {{name}}",
+                "stop": "Stop",
+                "stop_aria": "Stop {{name}}",
                 "whoAny": "your Pokémon",
                 "portrait": "An emote: {{who}}’s own portrait pops up in a speech bubble over its head, making a {{emote}}. The face is this Pokémon’s alone: another one needs its own.",
                 "face": "{{species}}’s face",
@@ -9841,7 +9780,7 @@
                 "Locator_Owner": {
                     "1": "I always know which way is north. Always. It's the one thing I know, and I know it hard.",
                     "2": "People ask me where they left things. I say: north. I'm right more often than you'd think.",
-                    "3": "The music stall beside me plays in the wrong key. I can't prove it. I can feel it."
+                    "3": "The musician next door plays in the wrong key. I can't prove it. I can feel it."
                 },
                 "Music_Owner": {
                     "1": "Every evening I play for the lawn. The lawn has never once complained.",
@@ -10629,7 +10568,7 @@
                 "lumGuard": "Cannot be put to sleep, poisoned, burned, paralyzed, frozen or confused."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "none": "No other IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
                 "off": "(off)"
             }
         },
@@ -12197,7 +12136,7 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
                 "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first."
             },
             "redeem": {
@@ -12389,7 +12328,7 @@
                 "colosseumItem": "Colosseum: use a seed or orb next turn",
                 "campCameraTurnLeft": "3D camera: turn left",
                 "campCameraTurnRight": "3D camera: turn right",
-                "campHudFocus": "3D camp: go to the on-screen buttons",
+                "campHudFocus": "2D camp or house: go to the buttons of the notice",
                 "dungeonTalk": "Talk to who the prompt names",
                 "dungeonMapWalk": "Walk to a spot on the map",
                 "dungeonBag": "Open the bag",
@@ -12966,6 +12905,26 @@
                 "mineNone": "You've already taken {{max}} items from other players today, the most in one day. You can still give items away: {{name}} has to take theirs off the table first.",
                 "theirs": "Too many for {{name}} today. This brings them {{items}}, and they can still take {{room}} from other players today, out of {{max}} a day. Offer fewer before you press Ready.",
                 "theirsNone": "{{name}} has already taken {{max}} items from other players today, the most in one day. Take yours off the table before you press Ready."
+            },
+            "shelf": {
+                "label": "What to offer from",
+                "bag": "Your bag",
+                "home": "Your home's furniture"
+            },
+            "furniture": {
+                "wall": "Wall look",
+                "floor": "Floor",
+                "free": "{{count}} free to give",
+                "none": "Nothing here is free to give. Pieces that stand in your rooms, walls and floors in use, and the ones every home starts with can't be traded.",
+                "noMatch": "Nothing you can give has that name.",
+                "theirGame": "{{name}}'s game is an older version that can't trade furniture. {{name}} has to reload the game first.",
+                "unreachable": "Your furniture can't be looked up right now. Close this trade and try again later.",
+                "decorating": "You're decorating a room. Close it before you trade furniture.",
+                "refunded": "The hand-over didn't go through. Everything you offered is yours again.",
+                "stop": {
+                    "unknown": "Your game can't take a piece of furniture on the other side. Reload the game to get the newest version, or have it taken off the table.",
+                    "full": "Your home can't keep any more kinds of furniture. Have the new ones taken off the table before you press Ready."
+                }
             }
         },
         "tradeSummary": {
@@ -13535,10 +13494,7 @@
                 "prompt": "The sign points down the road. Where to?",
                 "camps": "Friend Areas",
                 "friends": "Visit a friend's home",
-                "plots": "Friend plots",
-                "stay": "Stay here",
-                "plots-prompt": "Three plots stand beside this home. Which one?",
-                "back": "Back"
+                "stay": "Stay here"
             },
             "resident": {
                 "label": "Talk to {{name}}",
@@ -18832,8 +18788,8 @@
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
                 "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
-                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
-                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
+                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
+                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
                 "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way",
                 "claim-rescue-guildmate": "Your guildmate. {{claim}}"
@@ -18861,7 +18817,7 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "set-out-in-time": "Set out before the first rescue lands and you get the item too",
+                "set-out-in-time": "Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
                 "guildmate": "Your guildmate"
             },
             "empty": {
@@ -18875,7 +18831,7 @@
             "notice": {
                 "rescue-taken": "Rescue taken on! Enter {{dungeon}}: the floors will match theirs exactly.",
                 "rescue-revived": "Your team is safe. Resume the expedition in {{dungeon}} from the Expeditions tab.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
                 "full": "You already carry {{count}} missions. Finish or abandon one first.",
                 "claim-failed": "Could not claim: someone may have beaten you to it.",
                 "rescue-claimed": "Rescue claimed! Enter {{dungeon}}: the floors will match theirs exactly.",
@@ -20788,6 +20744,62 @@
             "bag-over": "Free slots your bag still needs: {{count}}. Store more or take less.",
             "storage-over": "Storage has no room for all of this. Store less or take more.",
             "confirm": "Confirm"
+        },
+        "swapshop": {
+            "station": "Swap Shop",
+            "title": "Croagunk Swap Shop",
+            "lede": "Kekeke! Hand me exclusive items and I'll swap them for a rarer one. Items in your bag and in storage both count.",
+            "tabs": "Swap lists",
+            "tab": {
+                "named": "Swaps",
+                "any": "Any five"
+            },
+            "list": {
+                "named": "Swaps for items you hold",
+                "any": "Items that any five exclusive items buy"
+            },
+            "empty": {
+                "named": "You hold none of the items a swap here takes.",
+                "any": "None of these items helps a Pokémon on your team."
+            },
+            "row": {
+                "ready": "Ready",
+                "not-ready": "Not ready",
+                "any": "Any five"
+            },
+            "stars": {
+                "1": "1★ (one star)",
+                "2": "2★ (two stars)",
+                "3": "3★ (three stars)"
+            },
+            "takes": "Takes",
+            "held": "Held",
+            "missing": "Missing",
+            "any": {
+                "pay": "Pay with any {{need}} exclusive items",
+                "less": "One fewer {{item}}",
+                "more": "One more {{item}}",
+                "count": "{{chosen}} of {{held}}",
+                "chosen": "Chosen: {{count}} of {{need}}",
+                "none-held": "You hold no exclusive items."
+            },
+            "swap": "Swap",
+            "why": {
+                "none": "Choose a swap from the list.",
+                "loading": "Checking your bag and storage…",
+                "short": "Missing: {{items}}.",
+                "picks": "Choose {{need}} items to pay with ({{count}} chosen)."
+            },
+            "announce": {
+                "bag": "Swapped for {{item}}.",
+                "storage": "Swapped for {{item}}. It went to storage.",
+                "owed": "Swapped for {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
+                "declined": "Swapped for {{item}}, and left it behind."
+            },
+            "refused": {
+                "unknown": "Croagunk does not swap for that."
+            },
+            "error": "The swap did not go through. Please try again."
         }
     },
     "species": {
@@ -21078,7 +21090,9 @@
                 "poke-picked-up": "Picked up {{amount}} Poké!",
                 "item-picked-up": "You picked up {{item}}!",
                 "ally-picked-up": "{{name}} pulled {{item}} out of the wall!",
-                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!"
+                "ally-poke-picked-up": "{{name}} pulled {{amount}} Poké out of the wall!",
+                "ally-floor-picked-up": "{{name}} picked up {{item}}!",
+                "ally-floor-poke-picked-up": "{{name}} picked up {{amount}} Poké!"
             },
             "trap": {
                 "floated-over": "{{name}} floated over {{trap}}!",
@@ -22157,6 +22171,7 @@
             "rest": {
                 "title": "Save & leave?",
                 "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "poke": "The {{money}} Poké you brought in stays with the expedition until you come back.",
                 "left": "Left behind: {{items}}.",
                 "yes": "Save & leave",
                 "no": "Keep exploring"
@@ -22215,8 +22230,6 @@
                 "power": "{{category}} · {{power}}",
                 "pp_aria": "{{current}} of {{max}} PP",
                 "pp": "PP",
-                "more": "More",
-                "more_aria": "More moves: open the move wheel",
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
@@ -22273,7 +22286,6 @@
                 "none_left": "No {{item}} left.",
                 "prev": "Previous items",
                 "next": "Next items",
-                "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
                 "more_slots": "More quick slots with items: {{count}}. R opens all eight.",
@@ -23501,8 +23513,8 @@
         "home": {
             "plot": "Unlock the plot (campsite)",
             "deeds": "Buy every home deed (→ yard)",
-            "furniture": "Grant every furniture piece",
-            "swatches": "Grant starter wall / floor swatches",
+            "furniture": "Grant every OLD furniture piece (to test the conversion)",
+            "swatches": "Grant OLD wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
             "craftingKit": "Grant the Crafting Table, tools, recipes and materials",
             "plant": "Plant a starter garden (needs the plot open)",
@@ -23514,7 +23526,8 @@
             "furniture3d": "Furniture in 3D",
             "modelViewer": "Model viewer (any 3D model by name)",
             "modelViewerHint": "Every model in the registry by name and kind. Nothing loads until you choose one, and then only that one.",
-            "exclusiveItems": "Grant a test set of exclusive items"
+            "exclusiveItems": "Grant a test set of exclusive items",
+            "everyPiece": "Furnish with every piece, wall and floor (inside and out)"
         },
         "cafe": {
             "unlock": "Unlock everything (top level, every dish, layout, record and cosmetic)",
@@ -23584,7 +23597,11 @@
             "yardPieces": "Yard decorating",
             "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
-            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
+            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
+            "convertFurniture": "Convert old furniture",
+            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save.",
+            "hudBarSide": "HUD bar, phone on its side: moves in sight",
+            "hudBarSideHint": "The four moves always stand in one slim row between the stick and the buttons."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
@@ -23601,7 +23618,9 @@
         "session": {
             "reload": "Reload page (apply resets)",
             "wipe": "Wipe save",
-            "wipeArmed": "Press again to WIPE SAVE"
+            "wipeArmed": "Press again to WIPE SAVE",
+            "resetTeam": "Reset everything but my Pokémon",
+            "resetTeamArmed": "Press again to RESET everything but your Pokémon"
         },
         "refusal": {
             "gate": "Dev tools are closed.",
@@ -23853,7 +23872,7 @@
         },
         "season": {
             "label": "Season",
-            "calendar": "Calendar",
+            "calendar": "By the week",
             "spring": "Spring",
             "summer": "Summer",
             "autumn": "Fall",
@@ -24026,8 +24045,19 @@
             "holding": "In hand: {{name}}",
             "notAdded": "{{name}} did not load",
             "full": "This home holds {{most}} pieces. Put one away to add another.",
-            "fine": "Fine steps",
-            "keys": "Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Click the floor to walk there, and a wall to change it. Keys, with the button in the corner chosen: arrows or WASD walk, or move a chosen piece; Enter uses what is in front, or picks up and puts down; N next piece; comma and period turn a piece, Q and E the view; Page Up and Page Down raise and lower; Delete puts away; Ctrl+Z undoes; Escape lets go.",
+            "several": {
+                "label": "Select several",
+                "key": "Add / remove",
+                "count": "Selected: {{count}}",
+                "how": "Click or tap pieces, or drag a box around them",
+                "at": "{{name}}: selected.",
+                "notAt": "{{name}}: not selected.",
+                "acts": "Move the selected pieces",
+                "wall": "A piece on a wall only slides along it",
+                "away": "Put {{count}} pieces away?",
+                "awayBody": "What stands on them goes too. You can undo this."
+            },
+            "keys": "Drag a piece from the list into the view to put it there, or click it to take it in hand. Click a piece to choose it, then drag it, or drag what is on it: an arrow slides it one way, a square across two, the ring turns it. What stands on it comes along. Ctrl and click adds a piece or takes it out, and Ctrl and drag draws a box around several. Click the floor to walk there, and a wall to change it. Keys, with the picture chosen: arrows or WASD walk, or move a chosen piece; Enter or your interact key picks up and puts down; N next piece; comma and period turn a piece, Z and X the view; Page Up and Page Down raise and lower; Shift with any of these makes the step small; Delete puts away; Ctrl+Z undoes; Escape lets go.",
             "act": {
                 "next": "Next piece",
                 "turnLeft": "Turn piece left",
@@ -24059,8 +24089,7 @@
             "notShuffled": "The furniture did not load",
             "actsBack": "Earlier buttons",
             "actsOn": "More buttons",
-            "fineInfo": "Fine steps: every nudge and turn is much smaller",
-            "choose": "Click a piece in the room to see it here."
+            "view": "Room view"
         },
         "leave": {
             "title": "Save your changes?",
@@ -24075,13 +24104,16 @@
             "hint": "How the furniture pack could be sold: flip through its rooms, choose anything in them for its price, and see any piece in the room it belongs to. Nothing can be bought here.",
             "title": "Sudowoodo Wares",
             "next": "Next piece",
-            "keys": "Click the floor to walk, or a piece to see it. Arrows or WASD walk, N or Enter goes to the next piece, comma and period turn it, Q and E turn the view, - and + zoom.",
+            "keys": "Click the floor to walk, or a piece to pick it up and turn it. Hold Shift to run. Arrows or WASD walk, your interact key talks or uses what is in front, N or Enter goes to the next piece, comma and period turn it, Z and X turn the view, - and + zoom.",
             "details": "The chosen piece",
-            "shelves": "What to browse",
             "shelf": {
-                "today": "Today's shop",
+                "today": "Today's furniture",
                 "rooms": "Showrooms",
-                "tracked": "Tracked"
+                "tracked": "Tracked",
+                "emotes": "Emotes",
+                "outfits": "Outfits",
+                "ground": "Ground",
+                "more": "Seeds, craft, sell"
             },
             "choose": "Choose a piece to see its price.",
             "price": "{{price}} Poké",
@@ -24095,10 +24127,12 @@
                 "later": "Not for sale today. Back in {{days}} days.",
                 "owned": "You own this one already. It works in every room.",
                 "money": "You need {{short}} more Poké.",
-                "full": "You own {{most}} kinds of furniture, the most a home can keep."
+                "full": "You own {{most}} kinds of furniture, the most a home can keep.",
+                "yardPrize": "A prize of the Play Yard. Sudowoodo does not sell it.",
+                "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it.",
+                "crafted": "This item needs to be crafted. Sudowoodo does not sell it."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
-            "talk": "Emotes, outfits and seeds",
             "buy": "Buy",
             "looks": "Walls and floors",
             "looksInfo": "Tried on the room you are in, until you leave this floor.",
@@ -24117,7 +24151,30 @@
             "elsewhere": "Look in the showrooms",
             "forSale": "For sale today",
             "inDays": "In {{days}} d",
-            "roomsOnly": "Only to look at"
+            "roomsOnly": "Only to look at",
+            "prize": "Prize",
+            "crafted": "Must be crafted",
+            "back": "Back to the shop",
+            "desk": {
+                "keeper": "Sudowoodo: today's furniture"
+            },
+            "bonsly": {
+                "talk": "Papa says I talk too much",
+                "busy": "I like to make myself look busy when we have customers",
+                "quiet": "Papa says if I stay quiet long enough, I'll evolve!",
+                "home": "We live here!"
+            },
+            "row": "The shop",
+            "exit": "Exit",
+            "shut": "Close the list",
+            "retry": "Try again",
+            "broken": "{{name}} did not load.",
+            "counterComing": "Loading…",
+            "counterFailed": "This did not load.",
+            "goIn": "Go in",
+            "ready": "The shop is ready.",
+            "plainInfo": "You can buy from this list meanwhile.",
+            "buyNamed": "Buy {{name}} for {{price}}"
         },
         "panel": {
             "label": "The side panel",
@@ -24178,9 +24235,8 @@
             "here": "This room"
         },
         "design": {
-            "1": "My design room 1",
-            "2": "My design room 2",
-            "note": "Only you see this room. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
+            "1": "Template house",
+            "note": "Only you see this house. Every piece the shop has is free to use here: mark the ones you want, and the shop shows them."
         },
         "allKinds": "All rooms",
         "kindCount": "{{kind}} ({{count}})",
@@ -24247,7 +24303,7 @@
             "kindInfo": "What this room is for. \"Decorate for me\" fills it with furniture of this type. It changes nothing else.",
             "size": "Size",
             "sizeInfo": "Half a meter a press. A wall between two rooms moves for both of them.",
-            "wallsInfo": "Choose a wall here, or click it in the room. Each side of a wall can have its own look.",
+            "wallsInfo": "Choose a wall here, or in the room. Each side of a wall can have its own look.",
             "slide": "Move the opening"
         },
         "roomBack": "Previous room: {{name}}",
@@ -24273,20 +24329,23 @@
                 "rise": "Get up",
                 "seated": "Get up",
                 "face": "Look the other way",
-                "talk": "Talk to Sudowoodo"
-            },
-            "noUse": "Nothing to use here"
+                "talk": "Talk"
+            }
         },
         "about": "About: {{name}}",
         "clearSearch": "Clear the search",
         "controls": {
             "keys": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Drag it from the list"
+                },
                 "walk": {
                     "does": "Walk, or move a piece",
                     "press": "Arrows, WASD"
                 },
                 "use": {
-                    "does": "Use, pick up, put down",
+                    "does": "Pick up, put down",
                     "press": "Enter"
                 },
                 "turnPiece": {
@@ -24296,6 +24355,10 @@
                 "raise": {
                     "does": "Raise or lower a piece",
                     "press": "Page Up, Page Down"
+                },
+                "fine": {
+                    "does": "Move a piece by a little",
+                    "press": "Shift with those keys"
                 },
                 "away": {
                     "does": "Put a piece away",
@@ -24307,7 +24370,7 @@
                 },
                 "turnView": {
                     "does": "Turn the view",
-                    "press": "Drag, or Q and E"
+                    "press": "Drag, or Z and X"
                 },
                 "slideView": {
                     "does": "Slide the view",
@@ -24319,6 +24382,10 @@
                 }
             },
             "touch": {
+                "bring": {
+                    "does": "Bring in a piece",
+                    "press": "Hold it in the list, then drag"
+                },
                 "choose": {
                     "does": "Choose a piece",
                     "press": "Tap it, then drag"
@@ -24357,39 +24424,89 @@
         },
         "yard": {
             "name": "Your yard",
-            "tab": "Garden",
-            "garden": "Move garden beds",
-            "gardenInfo": "Flower and berry beds, and the outdoor pieces you had before, are moved in the garden editor. New pieces can't stand on them.",
+            "tab": "House and garden",
+            "beds": {
+                "title": "Garden",
+                "info": "Click a flower or berry bed to pick it up, or choose one here to plant. A plant keeps growing when you move its bed. Every change here is saved right away.",
+                "guide": "How to grow plants",
+                "list": "What you can plant or put in the yard",
+                "none": "You have no seeds or garden pieces. Kecleon Shop sells seeds.",
+                "seeds": "Seed bag ×{{count}}",
+                "owned": "×{{count}} in storage",
+                "away": "Not in the yard",
+                "plant": "Plant it here",
+                "down": "Set it down",
+                "turn": "Turn",
+                "putAway": "Put away",
+                "cancel": "Cancel",
+                "fits": "It can stand here.",
+                "trouble": {
+                    "out-of-bounds": "This is past the edge of your yard.",
+                    "slots-full": "Your yard is full. Put something away first.",
+                    "not-your-ground": "Nothing can stand here."
+                },
+                "giveUp": {
+                    "title": "Put away {{name}}?",
+                    "body": "It goes back to storage as a new seed. What it has grown, and any color you bred, is lost.",
+                    "keep": "Keep it"
+                }
+            },
             "indoors": "{{name}} needs a wall or a ceiling, so it can't go outside.",
-            "choose": "Choose a piece in your yard to see it here.",
             "whole": "The whole yard",
             "track": "Track this yard",
-            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day."
+            "trackInfo": "Everything in your yard that Sudowoodo sells is marked in the shop, and the shop tells you how much of it is for sale each day.",
+            "move": {
+                "title": "House and shop",
+                "info": "Pick up your house or Sudowoodo's shop and set it down somewhere else in the yard. You can drag it, too.",
+                "pick": {
+                    "house": "Move the house",
+                    "shop": "Move the shop"
+                },
+                "name": {
+                    "house": "The house",
+                    "shop": "The shop"
+                },
+                "ways": {
+                    "label": "{{name}}: move it one step",
+                    "left": "Move left",
+                    "right": "Move right",
+                    "up": "Move away from you",
+                    "down": "Move toward you"
+                },
+                "down": "Set it down",
+                "home": "Back to its own place",
+                "cancel": "Cancel",
+                "fits": "It can stand here.",
+                "trouble": {
+                    "outside": "{{name}} has to stay on the camp's level ground.",
+                    "blocked": "Something is already standing here.",
+                    "near": "This is too close to another door, sign or path.",
+                    "way": "{{name}} would block the way here.",
+                    "pieces": "Your furniture is standing here. Move it first."
+                },
+                "keys": "Arrow keys or the left stick: move it one step. Enter: set it down. Escape: put it back where it was."
+            }
         },
         "stay": {
             "title": "Your home",
             "tab": "At home",
             "sleep": "Sleep",
-            "storage": "Storage",
-            "log": "Team Log",
             "residents": "Who lives here",
-            "old": "The old rooms",
             "left": "{{count}} left",
             "bare": "You have no furniture to put here. Sudowoodo Wares at the camp sells it.",
-            "unread": "Your home could not be read from the save. Leave and come in again."
+            "unread": "Your home could not be read from the save. Leave and come in again.",
+            "decorate": "Decorate",
+            "finish": "Done",
+            "keys": "Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Shift runs, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. F opens the editor. Escape goes outside.",
+            "out": "Go outside"
         },
         "sets": {
             "title": "Furniture sets",
             "info": "Every furnished room at Sudowoodo Wares is a set. Put enough different pieces of one in the same room at home to finish it.",
             "none": "No set started yet. Put a few pieces from the same Wares room together.",
             "progress": "{{placed}} of {{needed}}",
-            "does": {
-                "sleep": "Finished: your team sleeps here",
-                "petals": "Finished: petals drift here",
-                "fireflies": "Finished: fireflies drift here",
-                "sparkles": "Finished: sparkles drift here",
-                "music": "Finished: music notes drift here"
-            }
+            "sleep": "Finished: your team sleeps here",
+            "finished": "Finished"
         },
         "split": {
             "grip": "Resize the list"
@@ -24400,13 +24517,27 @@
         },
         "visit": {
             "title": "{{team}}'s home",
-            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter uses what is in front, Q and E turn the view, plus and minus zoom."
+            "keys": "You are visiting, so nothing here can be moved. Click the floor to walk there, and a door, a lamp or a seat to use it. Keys, with the button in the corner chosen: arrows or WASD walk, Enter or your interact key uses what is in front, Z and X turn the view, plus and minus zoom. Escape goes outside."
         },
         "titlePlace": "Decorating: {{name}}. Choose another place",
         "discard": {
             "title": "Discard all changes?",
             "body": "Everything you changed since the last save goes back to how it was. You can't undo this."
-        }
+        },
+        "converted": {
+            "title": "New furniture",
+            "body": "Your old furniture has been replaced. The new pieces are yours, and wait in your home's list.",
+            "became": "{{old}} is now {{now}}",
+            "refunded": "{{old}} has no new version, so you were paid back",
+            "recipes": "Recipes you can no longer use: {{count}}. You were paid back for each.",
+            "ok": "OK",
+            "paid": {
+                "money": "You also got {{amount}} Poké.",
+                "yard": "You also got {{amount}} Play Yard tickets.",
+                "fishing": "You also got {{amount}} pond tickets."
+            }
+        },
+        "tapTo": "Tap: {{act}}"
     },
     "site_home": {
         "title": "PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game",

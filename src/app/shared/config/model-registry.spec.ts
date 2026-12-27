@@ -231,11 +231,11 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
             expect(row.yOffset).toBeGreaterThan(0);
             expect(row.yOffset).toBeLessThanOrEqual(row.scale / 2);
         }
-        expect(SCENERY_KINDS).toHaveLength(15 + 18);
+        expect(SCENERY_KINDS).toHaveLength(15 + 7);
         // One kind, one camp: no camp shares another's model.
         expect(new Set(SCENERY_KINDS).size).toBe(SCENERY_KINDS.length);
         expect(Object.keys(CAMP_SCENERY_KINDS).sort()).toEqual(CAMPS.map(camp => camp.id).sort());
-        // All 33 uploaded with their credit rows (2026-11-05).
+        // All uploaded with their credit rows (2026-11-05).
         expect(SCENERY_KINDS.filter(kind => MODEL_REGISTRY[sceneryModelId(kind)].status !== 'shipped')).toEqual([]);
     });
 });
@@ -278,9 +278,16 @@ const STAGED_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/s
 const STAGED_CAMP_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-camps-2026-11/models');
 
 // Vitest still runs a skipped suite's body to collect it, so the read waits on the same check.
+/** Files of the camps removed on 2026-12-25: they stay staged, and nothing loads them. */
+const RETIRED_CAMP_MODELS: ReadonlySet<string> = new Set([
+    'scenery_ice_pillar', 'scenery_ice_arch', 'scenery_snowflake_dais', 'scenery_snow_rock',
+    'scenery_gracidea_stump', 'scenery_garden_boulder', 'scenery_plank_bridge', 'scenery_dead_tree',
+    'scenery_red_rocks', 'scenery_mesa_wall', 'scenery_canyon_shrub',
+]);
+
 describe.each([
     { folder: STAGED_MODELS, expected: ['house_tent_mudkip', 'house_house', 'campfire', 'well', 'stump_table', 'barrel', 'scenery_boulder', 'bed', 'plant_leafy'] },
-    { folder: STAGED_CAMP_MODELS, expected: ['scenery_snowflake_dais', 'scenery_spring_ledge', 'scenery_cave_mouth'] },
+    { folder: STAGED_CAMP_MODELS, expected: ['scenery_spring_ledge', 'scenery_cave_mouth'] },
 ])('MODEL_REGISTRY — shipped rows are staged in $folder', ({ folder, expected }) => {
     const present = existsSync(join(folder, 'manifest.json'));
     const staged = (present ? JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8')) : { models: {} }) as {
@@ -289,9 +296,9 @@ describe.each([
     // Rows another batch staged elsewhere are theirs to check; these are this folder's.
     const ids = MODEL_IDS.filter(id => MODEL_REGISTRY[id].status === 'shipped' && staged.models[id]);
 
-    it.skipIf(!present)('stages its models, every one shipped', () => {
+    it.skipIf(!present)('stages its models, every one shipped but the removed camps\'', () => {
         expect(ids).toEqual(expect.arrayContaining(expected));
-        expect(Object.keys(staged.models).filter(id => !ids.includes(id as (typeof ids)[number]))).toEqual([]);
+        expect(Object.keys(staged.models).filter(id => !ids.includes(id as (typeof ids)[number]) && !RETIRED_CAMP_MODELS.has(id))).toEqual([]);
     });
 
     it.skipIf(!present).each(ids)('%s has every tier on disk, at the size the manifest says', id => {

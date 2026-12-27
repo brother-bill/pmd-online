@@ -7,7 +7,7 @@ import type { TestRequest } from '@angular/common/http/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PlayerAliasService } from '../../../../../core/services/alias/player-alias.service';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY } from '../../../../../core/services/auth/pmd-auth.service';
@@ -50,16 +50,10 @@ describe('Settings → Account section over the cookie session', () => {
     };
 
     // jsdom has no layout, so no `scrollIntoView`, which the menu's overlay
-    // calls on the item it focuses. Added for this file only.
-    const hadScrollIntoView = 'scrollIntoView' in Element.prototype;
+    // calls on the item it focuses. It stays: on a
+    // busy machine a menu's frame can run after the last test, and the page is this file's own.
     beforeAll(() => {
-        if (!hadScrollIntoView) Element.prototype.scrollIntoView = () => undefined;
-    });
-    afterAll(async () => {
-        // The menu scrolls a frame after it focuses: a busy machine runs that frame after the last test.
-        await nextFrame();
-        await nextFrame();
-        if (!hadScrollIntoView) delete (Element.prototype as Partial<Element>).scrollIntoView;
+        Element.prototype.scrollIntoView ??= () => undefined;
     });
 
     const status = (): HTMLElement => host.querySelector<HTMLElement>('#account-section-state')!;

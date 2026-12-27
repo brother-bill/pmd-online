@@ -276,7 +276,7 @@ describe('StorageDialogComponent', () => {
         ]);
         const el = await render();
         const [apple, iron] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
-        expect(apple.getAttribute('aria-label')).toContain('story.storage.stacks');
+        expect(apple.getAttribute('aria-label')).toContain('story.bag.limit.stack');
         expect(apple.getAttribute('aria-label')).not.toContain('story.storage.no-stack');
         expect(iron.getAttribute('aria-label')).toContain('story.storage.no-stack');
         // Three Irons are three slots, and the label says why.
@@ -284,7 +284,7 @@ describe('StorageDialogComponent', () => {
         for (const tile of [apple, iron]) {
             expect(tile.querySelector('.detail')?.textContent ?? '').not.toMatch(/story\.storage\.(stacks|no-stack)/);
         }
-        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.storage.stacks');
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
     });
 
     /**
@@ -327,9 +327,8 @@ describe('StorageDialogComponent', () => {
         // A piece on a friend's plot never left the pile (placing on a deed
         // moves nothing), so the count includes it and the words say where.
         TestBed.inject(PlotLoansService).record(5, [{
-            host: { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
-            slot: 1, mayDecorate: true, version: 2,
-            placed: [{ instanceId: 'oran-berry-1', furnitureId: 'oran-berry', x: 1, y: 1, rot: 0, layer: 'object' }],
+            host: { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328' },
+            slot: 1, placed: [{ furnitureId: 'oran-berry' }],
         }]);
         const el = await render();
         const label = cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
@@ -1029,6 +1028,54 @@ describe('StorageDialogComponent', () => {
             tick();
         }
 
+        /**
+         * The counter in a real dialog, with the pane of its first pile open
+         * and focus on the pane's first move: one step back is the pile, and
+         * only the next one is out of the window.
+         */
+        for (const [key, back] of [
+            ['the pad’s B', () => press('pmdDialogCancel')],
+            ['Escape', () => {
+                document.activeElement!.dispatchEvent(
+                    // The CDK's overlays read keyCode.
+                    new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+                );
+                tick();
+            }],
+        ] as const) {
+            it(`steps back from the pane to the open item on ${key}, and closes only from the list`, async () => {
+                const dialogs = wirePad();
+                const ref = dialogs.open(StorageDialogComponent);
+                onTestFinished(() => dialogs.closeAll());
+                const closed = vi.fn();
+                ref.closed.subscribe(closed);
+                const el = ref.overlayRef.overlayElement;
+                // `tick` and `settle` look after a fixture; this dialog is the app's.
+                fixture = { detectChanges: () => TestBed.inject(ApplicationRef).tick() } as typeof fixture;
+                await settle();
+                // The vault's third pile, so "the first tile" cannot pass for it.
+                el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(2)')!.click();
+                await settle();
+                widget(el, 2).focus();
+                tick();
+                press('pmdDialogConfirm');
+                await vi.waitFor(() => expect(document.activeElement).toBe(actions(el)[0]));
+                // Any control of the pane, not only the one it opens on.
+                press('pmdDialogRight');
+                expect(el.querySelector('.panel')!.contains(document.activeElement)).toBe(true);
+
+                back();
+                await settle();
+                expect(closed).not.toHaveBeenCalled();
+                expect(document.activeElement).toBe(widget(el, 2));
+                expect(paneTitle(el)).toBe('reviver-seed');
+
+                back();
+                await settle();
+                expect(closed).toHaveBeenCalledTimes(1);
+            });
+        }
+
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
         }
@@ -1129,7 +1176,7 @@ describe('StorageDialogComponent', () => {
         }
 
         it('counts the bag in slots against its cap on "Your bag"', async () => {
-            // 120 berries are two slots and a stool is one: three, not 121.
+            // 120 berries are six slots of 20 and a stool is one: seven, not 121.
             vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
                 { itemId: 'oran_berry', qty: 120, stickyQty: 0 },
                 { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
@@ -1137,10 +1184,10 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             const head = el.querySelector('h3.section')!;
             expect(head.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe(
-                logText('capacity.bag', { used: 3, max: 40 }),
+                logText('capacity.bag', { used: 7, max: 40 }),
             );
             expect(head.querySelector('.sr-only')!.textContent!.trim()).toBe(
-                logText('capacity.aria.bag', { used: 3, max: 40 }),
+                logText('capacity.aria.bag', { used: 7, max: 40 }),
             );
             // The storage limits are the other tab's.
             expect(counters(el)).toEqual([]);

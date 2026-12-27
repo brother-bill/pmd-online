@@ -42,6 +42,10 @@ import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.conf
  * side wherever the box is taller than the phone is wide (390x844: a 495 px
  * box against a 390 px landscape screen).
  *
+ * A dungeon floor on a phone held upright is sized to its box the same way,
+ * but its zoom follows the shape, so that it shows no more of the floor than
+ * the phone does on its side (`touch-device/upright-layout.ts`).
+ *
  * **The narrow window** (`NARROW_PORTRAIT_QUERY`): a browser window held
  * upright and no wider than a phone, with no touch screen behind it (a
  * desktop browser squeezed to 390x844, or a capture of one, which is what

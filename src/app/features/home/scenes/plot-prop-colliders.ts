@@ -42,7 +42,7 @@ import { houseModelGroundRect, type HouseModelFootprint } from '../lib/house-mod
  * the owner may put a crate on the porch. `plotPropColliders` is therefore
  * also the guard: it floods the camp from the arrival spawn and skips any
  * piece whose box would cut a route the bare camp has: the door, the sign,
- * a friend plot's sign, the road home. The piece is still drawn and still
+ * the road home. The piece is still drawn and still
  * the owner's; it just is not solid.
  */
 
@@ -141,8 +141,8 @@ export interface PlotPropColliderInput {
     /** Where the road from the square puts the walker down: the flood's start. */
     spawn: MapPoint;
     /**
-     * Walk-up points that must stay walk-up-able: the sign, a friend plot's
-     * signs, the pond. The door is always one. Each also keeps the spot one
+     * Walk-up points that must stay walk-up-able: the sign, the
+     * pond. The door is always one. Each also keeps the spot one
      * cell below it standable, which is where the game puts a walker that
      * arrives there (out of the house, back from a friend's plot).
      */
@@ -231,7 +231,8 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     const fixed = [...house];
     for (const item of input.dressing ?? []) {
         const box = yardPieceBox(item, input.origin);
-        if (!box || input.placed.some(piece => footprintsOverlap(piece, item))) continue;
+        // …and so does one a moved house stands on (`camp-spots-check.ts`), or its doorstep.
+        if (!box || input.placed.some(piece => footprintsOverlap(piece, item)) || (input.house && [...houseBoxes, doorstep(input.door)].some(other => overlaps(other, box)))) continue;
         if (!covers(flood.routes([...fixed, box]), goal)) continue;
         fixed.push(box);
         dressing.push({ instanceId: item.instanceId, box });
@@ -261,6 +262,20 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     };
 }
 
+/** Can a walker standing there get to the door, or do the pieces, side by side or one in another, wall it in? */
+export function reachesDoor(input: PlotPropColliderInput, { colliders }: Pick<PlotPropColliders, 'colliders'>, spot: MapPoint): boolean {
+    return new PropFlood(input).joined(colliders, spot, { x: input.door.x, y: input.door.y + CELL_PX });
+}
+
+/** The ground in front of a door, which is walked out onto. */
+export function doorstep(door: MapPoint): MapRect {
+    return { x: door.x - WALKER_BODY_PX / 2, y: door.y, w: WALKER_BODY_PX, h: CELL_PX };
+}
+
+function overlaps(a: MapRect, b: MapRect): boolean {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
 /** Do two placements' footprint boxes share any area (touching edges do not)? */
 function footprintsOverlap(
     a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
@@ -273,7 +288,7 @@ function footprintsOverlap(
 }
 
 /** Which routes are open: one flag per requirement, in a fixed order. */
-type Routes = readonly boolean[];
+export type Routes = readonly boolean[];
 
 /** Does `now` keep every route `goal` had open? */
 function covers(now: Routes, goal: Routes): boolean {
@@ -291,7 +306,7 @@ function covers(now: Routes, goal: Routes): boolean {
  * never calls a sealed gap open; it may call a 17px gap shut, and a piece
  * there is skipped rather than kept.
  */
-class PropFlood {
+export class PropFlood {
     private readonly step = BALANCE.plotPropColliders.reachStepPx;
     private readonly body = walkerBodyBox(WALKER_BODY_PX, WALKER_BODY_PX);
     private readonly cols: number;
@@ -317,14 +332,41 @@ class PropFlood {
      * Each requirement's state with these boxes standing: the spawn, the
      * door's own point, then per walk-up point (the door first) "offered from
      * somewhere reachable" and "the spot below it reachable", then the road
-     * home.
+     * home. `at` asks it with the door and the walk-up points elsewhere
+     * (`camp-spots-check.ts`).
      */
-    routes(boxes: readonly MapRect[]): Routes {
+    routes(boxes: readonly MapRect[], at: Pick<PlotPropColliderInput, 'door' | 'stations'> = this.input): Routes {
+        const { open, startOpen } = this.from(this.input.spawn, boxes);
+        const stands = (point: MapPoint): boolean => {
+            const cell = this.cellAt(point);
+            return cell >= 0 && !!open[cell] && !this.blocksExactly(point, boxes);
+        };
+        const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
+        // The door twice over: on its own point, which a piece in the
+        // doorway would take, and on the porch the walker comes out onto.
+        const out: boolean[] = [startOpen, stands(at.door)];
+        for (const point of [at.door, ...at.stations]) {
+            out.push(this.offered(open, point), stands(below(point)));
+        }
+        if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));
+        return out;
+    }
+
+    /** Can a walker get from one to the other? A spot the coarse grid just misses counts by the open ground beside it. */
+    joined(boxes: readonly MapRect[], from: MapPoint, to: MapPoint): boolean {
+        const { open, startOpen } = this.from(to, boxes);
+        if (!startOpen) return true;
+        const near = [0, -this.step, this.step];
+        return near.some(dx => near.some(dy => !!open[this.cellAt({ x: from.x + dx, y: from.y + dy })]));
+    }
+
+    /** All the ground a walker gets to from there. */
+    private from(point: MapPoint, boxes: readonly MapRect[]): { readonly open: Uint8Array; readonly startOpen: boolean } {
         const walkable = this.ground.slice();
         for (const box of boxes) this.clear(walkable, box);
         const open = new Uint8Array(walkable.length);
-        const start = this.cellAt(this.input.spawn);
-        const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(this.input.spawn, boxes);
+        const start = this.cellAt(point);
+        const startOpen = start >= 0 && !!walkable[start] && !this.blocksExactly(point, boxes);
         if (startOpen) {
             open[start] = 1;
             const queue = [start];
@@ -345,19 +387,7 @@ class PropFlood {
                 }
             }
         }
-        const stands = (point: MapPoint): boolean => {
-            const cell = this.cellAt(point);
-            return cell >= 0 && !!open[cell] && !this.blocksExactly(point, boxes);
-        };
-        const below = (point: MapPoint): MapPoint => ({ x: point.x, y: point.y + CELL_PX });
-        // The door twice over: on its own point, which a piece in the
-        // doorway would take, and on the porch the walker comes out onto.
-        const out: boolean[] = [startOpen, stands(this.input.door)];
-        for (const point of [this.input.door, ...this.input.stations]) {
-            out.push(this.offered(open, point), stands(below(point)));
-        }
-        if (this.input.exit) out.push(this.overlapsExit(open, this.input.exit));
-        return out;
+        return { open, startOpen };
     }
 
     /** Is a reachable sample within the walk-up radius of this point? */

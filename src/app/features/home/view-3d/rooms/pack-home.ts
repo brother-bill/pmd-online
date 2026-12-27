@@ -1,5 +1,7 @@
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { HOME_PLAN_START, type HomePlan } from './home-plan';
+import { NOTHING_CONVERTED, readConverted, type Converted } from '../../lib/furniture-conversion';
+import { readSpots, type CampSpots } from '../../lib/camp-spots';
 import { parseDecor, type DecorPiece } from './pack-room-decor';
 import { YARD_ID } from './pack-yard';
 
@@ -15,10 +17,11 @@ const PACK_HOME_ID = 'pack-home';
  * The most each list may hold, so that the home always fits the save
  * (`SAVE_LIMITS.homeBytes`, which the old home shares): the editor takes no
  * more pieces than this into a room, the shop sells no more kinds than this
- * to one player, and a new mark in the shop takes the oldest one's place.
+ * to one player (the conversion of the old furniture adds up to `converted`
+ * on top), and a new mark in the shop takes the oldest one's place.
  * `pack-home.spec.ts` weighs it all full.
  */
-export const PACK_HOME_MOST = { pieces: 500, yardPieces: 140, wares: 2000, tracked: 300, designs: 12, designWares: 120 } as const;
+export const PACK_HOME_MOST = { pieces: 500, yardPieces: 140, wares: 2000, tracked: 300, designs: 8, designWares: 120, converted: 400, trades: 40 } as const;
 
 /** How many pieces a room may hold; the yard, which the camp draws all the time, holds fewer. */
 export function mostPieces(room: string): number {
@@ -47,10 +50,16 @@ export interface PackHome {
     /** Single wares marked in the shop, and rooms marked whole. */
     readonly tracked: readonly string[];
     readonly designs: readonly TrackedDesign[];
+    /** The old furniture that was turned into the packs' (`furniture-conversion.ts`). */
+    readonly converted: Converted;
+    /** The last moves of a trade that this record took part in (`<trade id>:out`, `:in`, `:back`), so that none is done twice. Older ones are settled in the trades' own ledger. */
+    readonly trades?: readonly string[];
+    /** Where the player moved their house and Sudowoodo's shop on the camp; absent, where the camp puts them. */
+    readonly spots?: CampSpots;
 }
 
 export function emptyPackHome(): PackHome {
-    return { id: PACK_HOME_ID, rooms: {}, owned: {}, tracked: [], designs: [] };
+    return { id: PACK_HOME_ID, rooms: {}, owned: {}, tracked: [], designs: [], converted: NOTHING_CONVERTED };
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string';
@@ -67,11 +76,13 @@ export function readPackHome(placed: readonly Record<string, unknown>[] | undefi
     }
     const owned = Object.entries(isRecord(raw['owned']) ? raw['owned'] : {})
         .filter((each): each is [string, number] => Number.isInteger(each[1]) && (each[1] as number) > 0)
-        .slice(0, PACK_HOME_MOST.wares);
+        .slice(0, PACK_HOME_MOST.wares + PACK_HOME_MOST.converted);
     const designs = (Array.isArray(raw['designs']) ? raw['designs'] : [])
         .flatMap(value => (isRecord(value) && isText(value['id']) ? [{ id: value['id'], wares: texts(value['wares']).slice(0, PACK_HOME_MOST.designWares) }] : []))
         .slice(-PACK_HOME_MOST.designs);
-    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']).slice(-PACK_HOME_MOST.tracked), designs };
+    const trades = texts(raw['trades']).slice(-PACK_HOME_MOST.trades);
+    const spots = readSpots(raw['spots']);
+    return { id: PACK_HOME_ID, rooms, owned: Object.fromEntries(owned), tracked: texts(raw['tracked']).slice(-PACK_HOME_MOST.tracked), designs, converted: readConverted(raw['converted']), ...(trades.length && { trades }), ...(spots && { spots }) };
 }
 
 /** A wall or a floor of the shop, as a ware. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { MeshBox } from './pack-room';
-import { partKind, partMotion, seatKind, SeatTop, type PartMotion } from './pack-room-parts';
+import { partKind, partMotion, seatKind, SeatTop, sleepsOn, type PartMotion } from './pack-room-parts';
 
 const box = (x: [number, number], y: [number, number], z: [number, number]): MeshBox => ({
     min: { x: x[0], y: y[0], z: z[0] },
@@ -34,8 +34,16 @@ describe('the furnished rooms: what a name says', () => {
 
     it.each([
         ['R2_Bed_1', 'lie'], ['R5_Bunk_Bed_1', 'lie'], ['R1_Sofa_1', 'sit'], ['R1_Armchair_with_Blanket_1', 'sit'], ['R4_Toilet_1', 'sit'],
+        ['R458_Bench_1', 'sit'], ['R268_Stool_1', 'sit'], ['R3_Workbench_1', null],
         ['R12_Bedside_Table_1', null], ['R17_Couch_Pillow_1', null], ['R4_Toilet_Paper_1', null],
     ])('%s: %s', (name, kind) => expect(seatKind(name)).toBe(kind));
+});
+
+describe('the furnished rooms: where a night can be slept', () => {
+    it.each([
+        ['R2_Bed_1', true], ['R5_Bunk_Bed_1', true], ['R11_Couch', true], ['R1_Sofa_1', true],
+        ['R1_Chair_1', false], ['R17_Couch_Pillow', false], ['R2_Bedside_Tablee_1', false], ['R1_Lamp_1', false],
+    ])('%s: %s', (name, sleeps) => expect(sleepsOn(name)).toBe(sleeps));
 });
 
 describe('the furnished rooms: how a part opens', () => {

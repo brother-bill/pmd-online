@@ -100,6 +100,14 @@ describe('the furnished rooms: the walk', () => {
         expect(split.path({ x: 3, z: 1 }, { x: 1.7, z: 1 }).cut).toBe(false);
     });
 
+    it('is only what can be walked to where nobody may be shut in: the shop', () => {
+        const cut = (x: number): boolean => x > 1.5 && x < 1.8;
+        expect(new PackRoomFloor(0, 0, 4, 2, cut).isOpen(0.7, 1)).toBe(true);
+        const shop = new PackRoomFloor(0, 0, 4, 2, cut, undefined, true);
+        expect(shop.isOpen(0.7, 1)).toBe(false);
+        expect(shop.path({ x: 3, z: 1 }, { x: 0.7, z: 1 }).cut).toBe(false);
+    });
+
     it('leaves a pocket too small to turn round in blocked', () => {
         const nook = new PackRoomFloor(0, 0, 4, 2, (x, z) => x < 1.2 && (x > 0.9 || z > 0.9));
         expect(nook.isOpen(0.45, 0.45)).toBe(false);

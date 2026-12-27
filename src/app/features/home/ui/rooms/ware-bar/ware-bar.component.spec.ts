@@ -47,6 +47,18 @@ describe('the bar of the chosen ware', () => {
         expect(tracked.toggle).toHaveBeenCalledWith(SOFA);
     });
 
+    it('is put away by the X in its corner while it is a card, and as a bar has none', async () => {
+        const { root, fixture, press } = await mount({ piece: SOFA, ware: CHOSEN, canBuy: true });
+        expect(root.querySelector('[data-testid="wares-close"]')).toBeNull();
+        fixture.componentRef.setInput('card', true);
+        const left = vi.fn();
+        fixture.componentInstance.left.subscribe(left);
+        await fixture.whenStable();
+        expect(root.querySelector('[data-testid="wares-close"]')!.getAttribute('aria-label')).toBe('Close');
+        press('wares-close');
+        expect(left).toHaveBeenCalledOnce();
+    });
+
     it('says how the purchase went where it said whether it was for sale', async () => {
         const { root, fixture } = await mount({ piece: SOFA, ware: CHOSEN, canBuy: true });
         fixture.componentRef.setInput('notice', 'Sofa 1 is yours.');

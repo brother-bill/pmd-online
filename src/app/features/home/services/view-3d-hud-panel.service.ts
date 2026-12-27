@@ -2,11 +2,12 @@ import { Injectable, signal } from '@angular/core';
 import { Subject, type Observable } from 'rxjs';
 
 /**
- * Whether the mounted walking 3D view's phone row draws the house's HUD
+ * Whether the mounted walking 3D view's own row draws the house's HUD
  * buttons itself (owner 2026-11-23 for the camp: on a phone they "should
  * also just be icon buttons in the same panel" as the camera's; 2026-11-30
  * for the house: Residents and Decorate consolidated with the camera's
- * buttons), so the HUD dock does not draw them a second time: the house
+ * buttons; 2026-12-26 for the camp on every screen: "Just move the decorate
+ * button to the top left"), so the HUD dock does not draw them a second time: the house
  * editor leaves its Decorate and Residents out.
  *
  * Only a WALKING view sets it (`Camp3dViewComponent`, `Home3dViewComponent`

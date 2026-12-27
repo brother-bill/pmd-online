@@ -7,7 +7,7 @@ import { CAMP_3D } from '../../config/camp-3d.config';
 import { dressingHasFire } from '../../config/camp-dressing.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
 import { campHouseChimney } from '../../config/camp-house-chimneys.config';
-import { PLOT_SIGN_ART } from '../../config/friend-plots';
+import { PLOT_SIGN_ART } from '../../config/road-sign';
 import { flatModelAsk } from '../../../../shared/config/flat-furniture-3d.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../../shared/config/furniture-registry';
 import { flowerSpeciesOf } from '../../../../shared/config/flower-genetics';
@@ -29,11 +29,10 @@ import { expandByVisibleObject } from '../../../../shared/lib/three/visible-boun
 import { seatItemAt } from '../../lib/home-interact';
 import {
     home3dFurnitureArt,
-    home3dHouseArt,
     home3dLotSignArt,
     type Home3dSheetLookup,
 } from '../home/home-3d-art';
-import { Home3dHouseFacade, type Home3dHouseLook } from '../home/home-3d-house';
+import type { Home3dHouseFacade, Home3dHouseLook } from '../home/home-3d-house';
 import { home3dOpaqueAt } from '../home/home-3d-pick';
 import { home3dHoldToTop, home3dModelBlob, home3dSeat, home3dStandModel, type Home3dModelSpot } from '../home/home-3d-models';
 import { furniture3dOwnSize, furniture3dSpotPlan, furniture3dTuck, type Furniture3dStandOf } from '../../lib/furniture-3d-fit';
@@ -553,6 +552,8 @@ export class Camp3dProps {
     private standingCache: Map<string, THREE.Object3D> | null = null;
     /** The house as drawn see-through now (`setHouseSeeThrough`), or null. */
     private fadedHouse: THREE.Object3D | null = null;
+    /** What leaves it one pane deep while it is (`nearestFaceMasks`). */
+    private readonly houseMasks: THREE.Mesh[] = [];
     /**
      * A model's own copies of the library's materials (the house's, a yard
      * piece's), made the first time it fades and freed with it: a fade
@@ -663,15 +664,10 @@ export class Camp3dProps {
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
             this.houseAt = at;
-            const authored = facts.house.visual ? home3dHouseArt(facts.house.visual, options.sheets) : null;
-            let houseMesh: THREE.Mesh | null;
-            if (authored) {
-                this.facade = new Home3dHouseFacade(at, authored, textures, alive);
-                this.facade.setLight(0xffffff, 0);
-                houseMesh = this.facade.mesh;
-            } else {
-                houseMesh = this.plainHouse(at, home3dFurnitureArt(facts.house.sheet, true, options.sheets));
-            }
+            const { visual, sheet } = facts.house;
+            const plain = () => this.plainHouse(at, home3dFurnitureArt(sheet, true, options.sheets));
+            // The authored picture stands only where no model comes: its chunk and its sheets are asked for then.
+            const houseMesh = visual ? new THREE.Group() : plain();
             if (houseMesh) {
                 houseMesh.name = 'camp-3d-house';
                 houseMesh.position.y = at.y;
@@ -679,7 +675,7 @@ export class Camp3dProps {
                 this.house = houseMesh;
             }
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
-            // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
+            // A themed house asks its own model first (`camp3dHouseModelIds`).
             this.houseAsk = this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
                 // Its front on the door line and its body behind it, on the ground the
                 // plot's walker collides with (`houseColliderBoxes`, owner 2026-11-21):
@@ -691,8 +687,14 @@ export class Camp3dProps {
                 standing.position.set(at.x, at.y, at.z - (typeof id === 'string' ? (facts.house?.modelSetbacks?.[id] ?? 0) * scale : 0));
                 standing.name = 'camp-3d-house';
                 this.house = standing;
-                this.facade = null;
-            }, undefined, true);
+            }, undefined, true).then(async () => {
+                if (!visual || this.house !== houseMesh || this.disposed) return;
+                const { home3dHouseFacade } = await import('../home/home-3d-house');
+                if (this.disposed) return;
+                this.facade = home3dHouseFacade(at, visual, options.sheets, textures, alive);
+                const picture = this.facade?.mesh ?? plain();
+                if (picture) houseMesh?.add(picture);
+            });
         }
 
         if (facts.sign) {
@@ -723,6 +725,7 @@ export class Camp3dProps {
             const feet = field.toWorld(wares.x, wares.y);
             void this.swapIn(WARES_STALL_MODEL, new THREE.Object3D(), model => {
                 model.position.set(feet.x, feet.y, feet.z);
+                model.name = 'camp-3d-wares';
                 this.wares = model;
             });
         }
@@ -1213,7 +1216,11 @@ export class Camp3dProps {
         if (fade === this.fadedHouse) return;
         // A house its model replaced went with its materials; the one standing is opaque.
         if (this.fadedHouse && this.fadedHouse === house) this.fadeModel(house, false);
-        if (fade) this.fadeModel(fade, true);
+        for (const mask of this.houseMasks.splice(0)) freeMask(mask);
+        if (fade) {
+            this.fadeModel(fade, true);
+            this.houseMasks.push(...nearestFaceMasks(fade));
+        }
         this.fadedHouse = fade;
     }
 
@@ -1504,6 +1511,8 @@ export class Camp3dProps {
      */
     async settled(): Promise<void> {
         while (!this.disposed && this.asking.size > 0) await Promise.all([...this.asking]);
+        // Then the picture of a house no model came for.
+        if (!this.disposed) await this.houseSettled();
     }
 
     /**
@@ -1648,6 +1657,7 @@ export class Camp3dProps {
         // A faded model's material copies are the props' own too.
         for (const copies of this.modelCopies.values()) for (const material of copies) material.dispose();
         this.modelCopies.clear();
+        for (const mask of this.houseMasks.splice(0)) freeMask(mask);
         this.signStanding = null;
         this.fadedHouse = null;
         this.standingCache = null;
@@ -1996,6 +2006,44 @@ function seeThroughMaterial(material: THREE.Material, faded: boolean, release = 
     if (uniform && walk.uOpacity !== null) uniform.value = walk.uOpacity * share;
     material.needsUpdate = true;
     if (release) delete material.userData[WALK_LOOK];
+}
+
+/** The house's draw order while it is see-through: its masks, then itself, after all the rest it may stand before. */
+const MASK_ORDER = 20;
+
+/**
+ * Only a see-through house's nearest faces may show: its walls, beams and
+ * roof one behind the other added up to a solid house again. Each mesh gets
+ * a twin that writes depth and no color, drawn just before it.
+ */
+function nearestFaceMasks(house: THREE.Object3D): THREE.Mesh[] {
+    const meshes: THREE.Mesh[] = [];
+    house.traverse(node => {
+        if ((node as THREE.Mesh).isMesh && !isOutlineMesh(node)) meshes.push(node as THREE.Mesh);
+    });
+    return meshes.map(mesh => {
+        const only = (material: THREE.Material) => {
+            const mask = material.clone();
+            mask.colorWrite = false;
+            mask.depthWrite = true;
+            return mask;
+        };
+        const mask = new THREE.Mesh(mesh.geometry, Array.isArray(mesh.material) ? mesh.material.map(only) : only(mesh.material));
+        mask.raycast = () => {};
+        mask.renderOrder = MASK_ORDER;
+        mesh.userData['walkOrder'] = mesh.renderOrder;
+        mesh.renderOrder = MASK_ORDER + 1;
+        mesh.add(mask);
+        return mask;
+    });
+}
+
+function freeMask(mask: THREE.Mesh): void {
+    const mesh = mask.parent!;
+    mesh.renderOrder = mesh.userData['walkOrder'] as number;
+    delete mesh.userData['walkOrder'];
+    mask.removeFromParent();
+    for (const material of [mask.material].flat()) material.dispose();
 }
 
 /** A yard piece's picture faded or not, over its walk look. */

@@ -52,6 +52,15 @@ describe('modelFileCandidates', () => {
         expect(modelFileCandidates('bench', SINGLE, 'high', null)).toEqual([{ path: 'models/bench.glb', tier: null, bytes: null }]);
     });
 
+    it('a row that names its tiers has those, whatever the manifest says of its id', () => {
+        const row = { ...TIERED, tiers: ['phone', 'desktop'] as const };
+        const manifest = { models: { house_house: { high: 300 } } };
+        for (const listed of [null, manifest]) {
+            expect(modelFileCandidates('house_house', row, 'high', listed).map(({ tier }) => tier)).toEqual(['desktop', 'phone']);
+            expect(modelFileCandidates('house_house', row, 'phone', listed).map(({ tier }) => tier)).toEqual(['phone']);
+        }
+    });
+
     it('with no manifest, tries the tier and each below it, HEAD-checked', () => {
         expect(modelFileCandidates('house_house', TIERED, 'high', null)).toEqual([
             { path: 'models/house_house.high.glb', tier: 'high', bytes: null },

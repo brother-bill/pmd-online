@@ -7,6 +7,7 @@ import { Subject, NEVER } from 'rxjs';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../services/chat.service';
+import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -3286,6 +3287,42 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
  * other". Pinned on the stylesheet, since jsdom lays nothing out; the
  * layout itself is measured by the dungeon HUD (HUD_BAR_INLINE_START_VAR).
  */
+describe('ChatWidgetComponent — one line over the dungeon’s bar (PhoneLayoutService.logOverBar)', () => {
+    /** A floor in a window short of room. */
+    async function onALineFloor() {
+        const ui = await onAFloor();
+        TestBed.inject(PhoneLayoutService).setHudBox({ width: 1280, height: 720 });
+        ui.detect();
+        return ui;
+    }
+
+    it('rests folded, with a chat button that opens it on the text field', async () => {
+        const ui = await onALineFloor();
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('over-bar')).toBe(true);
+        expect(panel.classList.contains('log-folded')).toBe(true);
+        panel.querySelector<HTMLButtonElement>('.compact-chat')!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('Enter opens it, and a line sent puts it back to one line', async () => {
+        const ui = await onALineFloor();
+        ui.press('Enter');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        const input = ui.input()!;
+        input.value = 'hello floor';
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
+        expect(ui.panel()!.querySelector('.chat-log')!.textContent).toContain('hello floor');
+    });
+});
+
 describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner 2026-11-04)', () => {
     const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
     const source = readFileSync(

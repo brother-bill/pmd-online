@@ -3038,6 +3038,27 @@
       }
     },
     {
+      "path": "sound/custom/wayfarers-rest.mp3",
+      "title": "Wayfarer's Rest",
+      "kind": "music",
+      "contributors": [
+        {
+          "role": "composer",
+          "credit": "Olde World Melodies"
+        }
+      ],
+      "missingRoles": [
+        "ripper"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "d739ea1ae797891b6bd049b11ff6993f01b537bd064ec1342a6cbb18c68be4db",
+        "use": "The base camp's music by day, on every ground (src/app/shared/config/music-registry.ts, CAMP_BGM)",
+        "note": "The first song of \"Campfire in the Woods - Relaxing 90s RPG Fantasy Ambience & Music\" by Olde World Melodies, picked by the owner on 2026-12-26; the name is the one the owner's file carries. Cut from the longer recording and leveled to the library's loudness for this game. 217.2 s, VBR, no embedded tags. sha256 of the file prepared for upload. A credit is not a license."
+      }
+    },
+    {
       "path": "sound/custom/realm-of-sovereign-grimoire.mp3",
       "title": "Realm of Sovereign Grimoire",
       "kind": "music",

@@ -7,7 +7,8 @@ import { ACT1_KEEPER_SCENES } from '../../dungeon/scenes/keeper-scenes.act1';
 import { ACT2_KEEPER_SCENES } from '../../dungeon/scenes/keeper-scenes.act2';
 import { ACT3_KEEPER_SCENES } from '../../dungeon/scenes/keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES } from '../../dungeon/scenes/keeper-scenes.act4';
-import { KEEPER_ONE_SHOT_ANIMATIONS, SCENE_PACK_ANIMATIONS, gameScenePackRegistries, isScenePackEmotion, packHasKey } from './pack-registries';
+import { mapPreviewEntry } from '../../../shared/config/maps/map-preview-registry';
+import { KEEPER_ONE_SHOT_ANIMATIONS, SCENE_PACK_ANIMATIONS, gameScenePackRegistries, isScenePackEmotion, mapStageAnchorsOf, packHasKey } from './pack-registries';
 
 /**
  * The game's registries as a pack is checked against them. The Keeper
@@ -78,6 +79,14 @@ describe('gameScenePackRegistries', () => {
     it('spells species as the game does', () => {
         for (const name of ['Ho-Oh', 'Nidoran-F', 'Farfetch’d', 'Deoxys-Attack', 'Pecharunt']) expect(REGISTRIES.isSpecies(name), name).toBe(true);
         for (const name of ['ho-oh', 'Nidoran♀', 'Pikablu', '', '__proto__']) expect(REGISTRIES.isSpecies(name), name).toBe(false);
+    });
+});
+
+describe('a story on a camp removed on 2026-12-25', () => {
+    it.each([['camps:snow', 'camps:cliff'], ['camps:canyon', 'camps:cliff'], ['camps:garden', 'camps:forest']])('%s still checks, and plays on %s', (id, now) => {
+        expect(REGISTRIES.maps.has(id)).toBe(true);
+        expect(mapPreviewEntry(id)?.id).toBe(now);
+        expect(mapStageAnchorsOf(id)).toContain('sign');
     });
 });
 

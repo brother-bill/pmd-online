@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { usePacks } from '../../../shared/config/pack-switch';
 import { terrainFor, type TerrainId } from '../../../shared/config/terrain-registry';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { CAMP_WALK_SOLIDS } from '../config/camp-walk-ground.generated';
+import { CAMP_LAID_SOLIDS, CAMP_WALK_SOLIDS } from '../config/camp-walk-ground.generated';
 import { campWalls } from './camp-walls';
 import { PlotScene } from './plot.scene';
 
@@ -68,6 +69,15 @@ describe('PlotScene.standCampWalls', () => {
         f.stand();
         expect(f.groups[1].size).toBe(terrainObstacles('forest').colliders.length);
         expect(f.placeLeader).toHaveBeenCalledExactlyOnceWith(100, 216);
+    });
+
+    it('a camp laid out by hand has its own boxes wherever the packs are drawn', () => {
+        for (const [camp, solids] of Object.entries(CAMP_LAID_SOLIDS)) {
+            expect(campWalls(camp as TerrainId)).toHaveLength(CAMP_WALK_SOLIDS[camp as keyof typeof CAMP_WALK_SOLIDS].length);
+            usePacks();
+            expect(campWalls(camp as TerrainId)).toHaveLength(solids.length);
+            usePacks(false);
+        }
     });
 
     it('reads every camp\'s boxes as map colliders', () => {

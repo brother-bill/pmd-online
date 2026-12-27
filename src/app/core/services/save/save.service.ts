@@ -104,6 +104,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
@@ -202,7 +203,8 @@ import {
     type BagWayHome,
 } from './suspended-runs';
 import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
-import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
+import { parkedRunBlocksJob } from './parked-job';
+import { isSpentSosReceipt, sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
@@ -1195,7 +1197,7 @@ export class SaveService {
 
     /** Copies of one item the player holds, bag + storeroom, locked included. */
     async ownedFurnitureCopies(itemId: string): Promise<number> {
-        const [bag, storage] = await Promise.all([this.getBag(), this.getStorage()]);
+        const [bag, storage] = await Promise.all([this.getBag({ converted: true }), this.getStorage({ converted: true })]);
         return ownedCopies(itemId, [...bag, ...storage]);
     }
 
@@ -2860,15 +2862,20 @@ export class SaveService {
     // ─── bag ───
 
     /**
-     * The bag's rows. `moving` is for the copy of the save that leaves this
-     * device: it counts the copies a move to storage has taken out of the bag
-     * and not yet put in storage (`moveBagExtrasToStorage`, stopped by a
-     * closed tab), which are otherwise in neither list.
+     * What is in the bag. An old piece of furniture whose place the art
+     * packs' took (`isConvertedFurniture`) stays in the save, but is listed
+     * nowhere, fills no slot and goes into no dungeon: only the upload, the
+     * conversion and what a retired station was worth ask for it (`converted`).
+     *
+     * `moving` is for the copy of the save that leaves this device: it counts
+     * the copies a move to storage has taken out of the bag and not yet put in
+     * storage (`moveBagExtrasToStorage`, stopped by a closed tab), which are
+     * otherwise in neither list.
      */
-    async getBag(opts: { moving?: boolean } = {}): Promise<BagRow[]> {
+    async getBag({ converted = false, moving = false } = {}): Promise<BagRow[]> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdBag.find().exec();
-        if (opts.moving) {
+        const docs = (await collections.pmdBag.find().exec()).filter(d => converted || !isConvertedFurniture(d.itemId));
+        if (moving) {
             const rows: BagRow[] = [];
             for (const doc of docs) {
                 let qty = doc.qty;
@@ -3171,16 +3178,20 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    /** `restocks`: each row also names what a Pit restock has under way in it, for the cloud copy (`storageWithRestocksBack`). */
-    async getStorage(opts: { restocks?: boolean } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
+    /**
+     * What is in storage, without the converted furniture as `getBag`.
+     * `restocks`: each row also names what a Pit restock has out of it, for
+     * the cloud copy (`storageWithRestocksBack`).
+     */
+    async getStorage({ converted = false, restocks = false } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
-        const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (opts.restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+        const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId) && (converted || !isConvertedFurniture(d.itemId))).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
             ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
     }
@@ -3244,10 +3255,11 @@ export class SaveService {
     private async normalizeStorageOverflowOwned(): Promise<void> {
         await this.settlePitRestocksOwned();
         const collections = await this.db.collections();
-        const [docs, caps] = await Promise.all([
+        const [all, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
             this.getStorageCaps(),
         ]);
+        const docs = all.filter(d => !isConvertedFurniture(d.itemId));
         const balanced = balanceStorage(
             docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 })),
             caps,
@@ -3694,18 +3706,21 @@ export class SaveService {
     }
 
     /**
-     * Move the wallet of every team waiting on an SOS into its frozen run, or
-     * finish a move a closed tab left halfway (`sos-wallet.ts`). Called with
-     * the freeze and before anything reads a frozen run in town; a run whose
-     * wallet already moved is left as it is, and one whose wallet is already
-     * out again is told so.
+     * Move the wallet of every team waiting on an SOS, or left with Save &
+     * leave, into its run, or finish a move a closed tab left halfway
+     * (`sos-wallet.ts`). Called with the freeze or the leave, and before
+     * anything reads such a run in town; a run whose wallet already moved is
+     * left as it is, and one whose wallet is already out again is told so.
+     * Receipts no run answers to any more go here too.
      */
     async holdSosWallets(accountActive: () => boolean = () => true): Promise<void> {
         await this.db.withSaveMutation(this.db.saveGeneration, accountActive, owned => this.holdSosWalletsOwned(owned));
     }
 
     private async holdSosWalletsOwned(owned: () => boolean): Promise<void> {
-        for (const run of await this.db.listRunStates()) {
+        const runs = await this.db.listRunStates();
+        await this.dropSpentSosReceipts(runs, owned);
+        for (const run of runs) {
             const id = run.collapseSettlementId;
             if (!id || !run.walletAtCollapse) continue;
             let held = run.walletAtCollapse;
@@ -3726,6 +3741,21 @@ export class SaveService {
                 if (held === 0) break;
             }
         }
+    }
+
+    /**
+     * Drop the wallet receipts of runs that are gone, or hold nothing under
+     * that id any more, so a player who leaves often keeps a pair a parked
+     * run and not a pair a leave. The caller holds the save queue, which
+     * every write of a new settlement id goes through.
+     */
+    private async dropSpentSosReceipts(runs: readonly PmdRunState[], owned: () => boolean): Promise<void> {
+        const live = new Set(runs.map(run => run.collapseSettlementId));
+        const spent = (flag: string) => isSpentSosReceipt(flag, live);
+        if (!Object.keys((await this.findProfile())?.storyFlags ?? {}).some(spent)) return;
+        await this.mutateProfile(({ storyFlags }) => (owned()
+            ? { patch: { storyFlags: Object.fromEntries(Object.entries(storyFlags).filter(([flag]) => !spent(flag))) }, result: null }
+            : { patch: {}, result: null }));
     }
 
     /**
@@ -3806,9 +3836,13 @@ export class SaveService {
         if (!debit) return false;
         const done = await this.getStoryFlag(completed);
         const goods = new Map<string, number>();
-        for (const item of frozen.inventory) {
-            const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
-            if (qty > 0) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + qty);
+        // The cut is an item's, not a stack's, as in a live collapse: with bag
+        // limits a stack holds few copies, and each would round down alone.
+        for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
+        for (const [itemId, held] of goods) {
+            const kept = Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            if (kept > 0) goods.set(itemId, kept);
+            else goods.delete(itemId);
         }
         if (frozen.rescueRewardItem) goods.set(frozen.rescueRewardItem, (goods.get(frozen.rescueRewardItem) ?? 0) + 1);
         if (!done) {
@@ -4151,6 +4185,11 @@ export class SaveService {
     /** The run parked under `dungeonId`, or null. */
     async parkedRun(dungeonId: string): Promise<PmdRunState | null> {
         return (await this.db.listRunStates()).find(row => row.dungeonId === dungeonId) ?? null;
+    }
+
+    /** Is `itemId` in a parked run's bag? A run takes the town bag in with it, so neither bag nor storage says. */
+    async inParkedBag(itemId: string): Promise<boolean> {
+        return (await this.db.listRunStates()).some(run => run.inventory.some(slot => slot.itemKey === itemId && slot.count > 0));
     }
 
     /** The parked rows whose bag is on its way home (`bagWayHome`). */
@@ -4767,12 +4806,12 @@ export class SaveService {
      * player rescue counts toward neither (`holdsJobPlace`).
      */
     async acceptMission(mission: Mission): Promise<MissionAcceptance> {
-        // A parked expedition freezes the mission ledger (2026-07-15):
-        // a job accepted now would ride a run quicksaved BEFORE it existed
-        // — resuming could complete it retroactively against old floors.
-        // Finish or abandon the expedition first. Applies to EVERY board
-        // (daily/story/rescue all accept through here).
-        if ((await this.db.listRunStates()).length > 0) return 'expedition';
+        // A run parked in the job's OWN dungeon was saved before the job
+        // existed: resuming it could complete the job against old floors.
+        // Finish or abandon that run first. A run parked anywhere else has
+        // nothing to do with it (`parkedRunBlocksJob`). Applies to EVERY
+        // board (daily/story/rescue all accept through here).
+        if (parkedRunBlocksJob(await this.db.listRunStates(), mission.dungeonId)) return 'expedition';
         return this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
             const missions = await this.readMissions();
@@ -5556,7 +5595,30 @@ export class SaveService {
         return this.db.replaceSave(() => this.resetLocalSave());
     }
 
-    private async resetLocalSave(): Promise<void> {
+    /**
+     * Dev tools (owner 2026-12-24): start over with the Pokémon there are.
+     * The roster stays, with who leads and who partners, the team's name,
+     * the quiz's answer and the settings; everything else goes as in
+     * `resetSave`.
+     */
+    resetAllButTeam(): Promise<void> {
+        return this.db.replaceSave(async () => {
+            const { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings } = await this.queueProfileWrite(() => this.readOrCreateProfile());
+            await this.resetLocalSave(['pmdRoster']);
+            await this.queueProfileWrite(async () => {
+                const collections = await this.db.collections();
+                await this.readOrCreateProfile();
+                const kept = { teamName, quizCompletedAt, quizNature, heroRosterId, partnerRosterId, settings };
+                // The document may not hold a field at undefined.
+                await (await collections.pmdProfile.findOne(PROFILE_ID).exec())?.incrementalPatch({
+                    ...Object.fromEntries(Object.entries(kept).filter(([, value]) => value !== undefined)),
+                    updatedAt: new Date().toISOString(),
+                });
+            });
+        });
+    }
+
+    private async resetLocalSave(keep: readonly string[] = []): Promise<void> {
         const collections = (await this.db.collections()) as unknown as Record<
             string,
             { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
@@ -5591,7 +5653,7 @@ export class SaveService {
             'pmdHome',
             'pmdTownRecords',
         ]) {
-            await wipe(name);
+            if (!keep.includes(name)) await wipe(name);
         }
         for (const kind of RESET_WIPES_LOCAL_KINDS) await wipeKind(kind);
     }
@@ -5629,8 +5691,7 @@ export class SaveService {
     }
 
     /**
-     * Credit a friend-plot refund (doc 22 §6.4: the host evicted us, or
-     * unfriended us) into carried Poké, once per server refund id.
+     * Credit a friend-plot refund (doc 22 §6.4: a deed of before ended) into carried Poké, once per server refund id.
      *
      * The claim and the credit run under one save-ownership barrier, claim
      * first, exactly like a Vault hand-off: a crash between the two loses
@@ -5697,8 +5758,8 @@ export class SaveService {
     /**
      * Credit a parked run's locked Poké into carried Poké, once per parked
      * row, when the run ends from town or is replaced: what it found, and
-     * the wallet it still holds from its SOS (`sos-wallet.ts`; a rescued run
-     * is not a lost one, so nothing of it is). The amounts and their
+     * the wallet it still holds from its SOS or its Save & leave
+     * (`sos-wallet.ts`; neither run is a lost one, so nothing of it is). The amounts and their
      * receipts (`parkedRunMoneyFlag`, `sosWalletBackFlag`) land in ONE
      * profile commit, as a money gift's do, so a retry after the row's
      * delete failed finds the receipts and adds nothing. Resolves to whether

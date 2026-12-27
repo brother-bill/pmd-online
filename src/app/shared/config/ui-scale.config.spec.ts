@@ -1936,10 +1936,8 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // makes its authored width a readable one. The leader block is a
         // row of the party panel since the 2026-11-04 rework (its own
         // min-width before), so the width is the panel's phone width.
-        const overlay = read(
-            'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts',
-        );
-        const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(overlay);
+        const frame = read('src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss');
+        const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(frame);
         expect(minWidth, '$phone-side-width').not.toBeNull();
         const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
         expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);
@@ -2221,7 +2219,7 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
     };
 
     it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
-        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-wheel', 'performance', 'screen-notice', 'view-handover', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
+        const order = ['hud-readout', 'hud', 'intro', 'intro-skip', 'dock', 'hud-menu', 'touch-deck', 'wheel', 'banner', 'full-view', 'view-wheel', 'performance', 'screen-notice', 'view-handover', 'room-curtain', 'connection', 'dev-tools', 'render-failure', 'boot-notice'];
         expect([...scale.keys()]).toEqual(order);
         for (let i = 1; i < order.length; i++) {
             expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));

@@ -47,7 +47,7 @@ function withoutComments(text: string): string {
 function token(name: string): string {
     const alias = new RegExp(`^\\s*--${name}:\\s*var\\(--([a-z0-9-]+)\\);`, 'im').exec(STYLES)?.[1];
     if (alias) return token(alias);
-    const value = new RegExp(`^\\s*--${name}:\\s*(#[0-9a-f]{6});`, 'im').exec(STYLES)?.[1];
+    const value = new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1];
     expect(value, `styles.scss declares --${name}`).toBeDefined();
     return value!.toLowerCase();
 }
@@ -259,6 +259,64 @@ describe('game button text contrast', () => {
             expect(file).not.toContain('<app-view-3d-hint');
             expect(file).not.toMatch(/class="walk-toggle"/);
         }
+    });
+
+    it('gives the camp the near-black of the home and the shop, one copy, only while the camp is up (owner 2026-12-26)', () => {
+        const css = withoutComments(STYLES);
+        const panel = /--pmd-place-panel: rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\);/.exec(css)!.slice(1).map(Number);
+        for (const scene of [0, 255]) {
+            const fill = panel.slice(0, 3).map(channel => channel * panel[3] + scene * (1 - panel[3])) as Rgb;
+            for (const ink of [TEXT, rgb(GOLD!), rgb(token('pmd-warn'))]) expect(contrast(ink, fill), `over ${scene}`).toBeGreaterThanOrEqual(4.5);
+        }
+        const rules = [...css.matchAll(/^(\[data-pmd-place\][^{]*)\{([^}]*)\}/gm)];
+        expect(rules).toHaveLength(3);
+        // The chat keeps the color it has everywhere else (owner 2026-12-26), docked or on its own.
+        for (const [, selector] of rules) {
+            expect(selector).not.toContain('app-chat-widget');
+            const docks = [...selector.matchAll(/app-hud-dock(?!\))[^,]*?\.hud-dock-item(:not\(:has\([^)]*\)\))?/g)].map(([, except]) => except);
+            for (const except of docks) expect(except).toBe(':not(:has(.chat-panel, .chat-icon, .log-rest))');
+            expect(selector).not.toMatch(/#game-container(?! > :not\(app-hud-dock\))/);
+        }
+        const buttons = rules.find(([, selector]) => selector.includes('.pmd-hud-btn'))![2];
+        for (const name of ['bg', 'bg-hover', 'bg-active', 'bg-selected', 'bg-selected-hover']) {
+            expect(contrast(TEXT, rgb(fillOf(buttons, name)!)), name).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(rgb(GOLD!), rgb(fillOf(buttons, name)!)), `the ring on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        expect(CAMP_HOST).toContain("setAttribute('data-pmd-place'");
+        expect(CAMP_HOST).toContain("removeAttribute('data-pmd-place')");
+        for (const file of ['ui/rooms/room-view/room-view', 'ui/rooms/room-switcher/room-switcher', 'ui/dialog/pack-room-dialog/pack-room-dialog', 'ui/dialog/pack-visit-dialog/pack-visit-dialog']) {
+            expect(source(`app/features/home/${file}.component.ts`), file).not.toMatch(/rgb\(8 14 34/);
+        }
+    });
+
+    it('holds the party tab and Face at 3:1 for the icon and 4.5:1 for words in every state, over any floor (owner 2026-12-26)', () => {
+        // Both stand on the floor itself. On the lib's see-through hover and
+        // pressed fills the tab's gold arrow measured 1.0:1 over snow.
+        const HUD = source('app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts');
+        const TOOLBAR = source('app/features/dungeon/ui/hud/dungeon-hud-toolbar.component.ts');
+        expect(HUD).toMatch(/class="pmd-hud-btn side-collapse"/);
+        expect(TOOLBAR.match(/class="pmd-hud-btn tool"/g)).toHaveLength(2);
+        const token = (name: string) => new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1];
+        // At rest: the panel's gradient, both ends of it.
+        const rest = ['dhud-panel-top', 'dhud-panel-bg'].map(name => {
+            const alias = /^var\(--([\w-]+)\)$/.exec(token(name) ?? '')?.[1];
+            return token(alias ?? name)!;
+        });
+        for (const [file, label] of [[HUD, 'the tab'], [TOOLBAR, 'Face']] as const) {
+            expect(file, label).toMatch(/--lib-game-btn-bg: linear-gradient\(175deg, var\(--dhud-panel-top\) 0%, var\(--dhud-panel-bg\) 70%\)/);
+        }
+        for (const fill of [...rest, fillOf(HUD_BTN, 'bg-hover')!, fillOf(HUD_BTN, 'bg-active')!]) {
+            expect(contrast(rgb(GOLD!), rgb(fill)), `the arrow on ${fill}`).toBeGreaterThanOrEqual(3);
+            expect(contrast(TEXT, rgb(fill)), `words on ${fill}`).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    it('leaves no hover look behind a finger: where nothing hovers, hovered is drawn as at rest', () => {
+        const touch = /@media \(hover: none\) \{\s*\.lib-game-btn \{([^}]*)\}/.exec(withoutComments(STYLES))?.[1] ?? '';
+        for (const [hover, rest] of [['bg-hover', 'bg'], ['bg-primary-hover', 'bg-primary'], ['bg-selected-hover', 'bg-selected']]) {
+            expect(touch, hover).toContain(`--lib-game-btn-${hover}: var(--lib-game-btn-${rest});`);
+        }
+        expect(touch).not.toContain('bg-active');
     });
 
     it('backs the chat / dungeon log head controls with the solid HUD fills wherever the panel renders (owner 2026-12-10)', () => {

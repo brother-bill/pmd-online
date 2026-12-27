@@ -270,6 +270,23 @@ describe('taking on a rescue from a code', () => {
         expect(await kit.codes.acceptSosCode(reading)).toBe('own-run');
     });
 
+    it('takes on nobody else\'s rescue while a team of your own waits for one, a Pit run saved beside it or not', async () => {
+        const down = runState({ id: 'tiny-woods', dungeonId: 'tiny-woods', floorNumber: 2, runSeed: 9 });
+        const pit = runState({ id: 'the-pit', dungeonId: 'the-pit', floorNumber: 1050, runSeed: 7, status: 'active' });
+        for (const states of [[down], [pit, down]]) {
+            const kit = harness({ states });
+            const reading = kit.codes.read(sos());
+            if (!reading.ok) throw new Error('unreadable');
+            expect(await kit.codes.acceptSosCode(reading)).toBe('sos');
+            expect(kit.missions).toHaveLength(0);
+        }
+        // Any other saved run stands in nobody's way
+        const kit = harness({ states: [pit, { ...down, status: 'active' }] });
+        const reading = kit.codes.read(sos());
+        if (!reading.ok) throw new Error('unreadable');
+        expect(await kit.codes.acceptSosCode(reading)).toBe('accepted');
+    });
+
     it('passes the save layer’s own refusals straight through', async () => {
         const code = sos();
         const kit = harness();

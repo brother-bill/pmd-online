@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RoomLightGrid, type RoomBulb } from './pack-room-light';
+import { RoomLightGrid, sunThrough, type RoomBulb } from './pack-room-light';
 
 const bulb = (x: number, color: [number, number, number] = [1, 1, 1]): RoomBulb => ({ x, y: 1.5, z: 2, color, power: 1 });
 const at = (grid: RoomLightGrid, x: number, y = 1.5): number => grid.at(x, y, 2, [0, 0, 0])[0];
@@ -76,5 +76,54 @@ describe('the lamplight after a small change', () => {
         const furthest = (a: Float32Array, b: Float32Array): number => a.reduce((most, value, i) => Math.max(most, Math.abs(value - b[i])), 0);
         expect(furthest(again.open, fresh.open)).toBe(0);
         expect(furthest(again.light, fresh.light)).toBeLessThan(0.02);
+    });
+
+    describe('the sun through a window', () => {
+        // In the left wall, half a meter off the floor's edge, a meter wide and high.
+        const window = { x: -2, y: 1.5, z: 0, axis: 'x', inward: 1, wide: 0.5, high: 0.5, toward: sunThrough('x', 1, { down: 0.62, along: 0.28 }) } as const;
+        const sunned = (stands?: (grid: RoomLightGrid) => void): RoomLightGrid => {
+            const grid = new RoomLightGrid({ min: { x: -2.3, y: -0.15, z: -2.3 }, max: { x: 2.3, y: 3, z: 2.3 } });
+            stands?.(grid);
+            grid.addSun([window]);
+            return grid;
+        };
+        /** Where the middle of the pane's light lands. */
+        const [tx, ty, tz] = window.toward;
+        const land = { x: -2 - tx * (1.5 / ty), z: -tz * (1.5 / ty) };
+
+        it('falls on whoever stands in its patch, and on no one else', () => {
+            const grid = sunned();
+            expect(grid.sunAt(land.x, 0.05, land.z)).toBe(1);
+            expect(grid.sunAt(land.x, 0.05, land.z + 1.5)).toBe(0);
+            expect(grid.sunAt(-1.8, 0.05, 0)).toBe(0);
+        });
+
+        it('is stopped by what stands in it', () => {
+            const half = { x: (land.x - 2) / 2, y: 0.75, z: land.z / 2 };
+            const grid = sunned(into => {
+                for (let y = -0.4; y <= 0.4; y += 0.1) for (let z = -0.6; z <= 0.6; z += 0.1) for (const x of [0, 0.15, 0.3]) into.block(half.x + x, half.y + y, half.z + z);
+            });
+            expect(grid.sunAt(land.x, 0.05, land.z)).toBeLessThan(0.1);
+        });
+
+        it('moves on when the sun does', () => {
+            const grid = sunned();
+            grid.addSun([{ ...window, toward: sunThrough('x', 1, { down: 0.62, along: -0.6 }) }]);
+            expect(grid.sunAt(land.x, 0.05, land.z)).toBe(0);
+        });
+
+        it('is more on a body in the middle of it than on one at its edge, and none on one beside it', () => {
+            const grid = sunned();
+            const on = (z: number): number => grid.onBody(land.x - 0.4, 0, z, [0, 0, 0, 0])[3];
+            expect(on(land.z)).toBeGreaterThan(0.5);
+            expect(on(land.z + 0.55)).toBeLessThan(on(land.z));
+            expect(on(land.z + 1.5)).toBe(0);
+        });
+
+        it('gets in less where something hangs right behind the pane', () => {
+            const curtain = (into: RoomLightGrid): void => { for (let y = 0.9; y <= 2.1; y += 0.1) for (let z = -0.6; z <= 0; z += 0.1) into.block(-1.4, y, z); };
+            expect(sunned().openShare(window)).toBe(1);
+            expect(sunned(curtain).openShare(window)).toBeLessThan(0.8);
+        });
     });
 });

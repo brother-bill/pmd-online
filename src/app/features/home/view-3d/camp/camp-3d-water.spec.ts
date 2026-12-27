@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { CAMP_BIOMES, campBiome } from '../../config/camp-biome.config';
+import { campBiome } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CAMP_3D_WATER } from '../../config/camp-3d-water.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
@@ -147,30 +147,6 @@ describe('CampPond', () => {
         // Fully faded inside the draw distance of every preset that draws it, and never at the camera's own reach.
         expect(fade.to).toBeLessThan(graphicsPreset('medium').drawDistance);
         expect(fade.from).toBeGreaterThan(CAMP_3D.camera.maxDistance);
-    });
-
-    it('runs each of the Canyon\'s river tiles along its axis, and leaves still water still', () => {
-        const flowOf = (id: string) => {
-            const body = { id, rect: { x: 0, z: 0, w: 4, h: 4 }, waterY: world.waterY, inCamp: true };
-            const pond = new CampPond(world, body);
-            const flow = (pond.mesh.material.uniforms['uFlow'].value as THREE.Vector2).clone();
-            pond.dispose();
-            return flow;
-        };
-        const canyon = campBiome('canyon').world.pools;
-        expect(canyon.map(pool => pool.id).sort()).toEqual(Object.keys(CAMP_3D_WATER.flows).sort());
-        for (const pool of canyon) {
-            const flow = flowOf(pool.id);
-            expect(flow.length(), pool.id).toBeGreaterThan(0);
-            // Along the tile's long side: west to east, and south under the bridge.
-            if (pool.w > pool.h) expect(Math.abs(flow.x), pool.id).toBeGreaterThan(Math.abs(flow.y));
-            else expect(Math.abs(flow.y), pool.id).toBeGreaterThan(Math.abs(flow.x));
-        }
-        expect(flowOf('spring-pool').length()).toBe(0);
-        expect(new CampPond(world).mesh.material.uniforms['uFlow'].value).toEqual(new THREE.Vector2(0, 0));
-        // Every flow names a real pool.
-        const ids = new Set(Object.values(CAMP_BIOMES).flatMap(biome => biome?.world.pools.map(pool => pool.id) ?? []));
-        for (const id of Object.keys(CAMP_3D_WATER.flows)) expect(ids.has(id), id).toBe(true);
     });
 
     it('keeps the Spring\'s foam teal, never white (a white rim read as an outline)', () => {

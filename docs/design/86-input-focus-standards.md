@@ -186,9 +186,14 @@ restored with `BALANCE.quickBarWheelGapMs` / `quickBarSwipeMinPx`.
   one that was pressed; a bag stack that ran out hands it to the nearest
   stack before it, and Shift+n with slot n not drawn to the cell that held
   focus.
-- **A phone held upright** pages one row of four in the same order (slots
-  1-4, 5-8, then the bag), every control 44 CSS px or more; on its side
-  the strip folds behind the Bag's count (doc 69 §7).
+- **The slim row** (small room, a phone held upright included; doc 69 §7)
+  is the same one stop: the arrows walk its items and scroll them into
+  sight, clear of its two arrow buttons, which are Tab stops of their own.
+  An arrow button that goes away under focus hands it to the last item on
+  that side. On its side a phone's strip is put away.
+- **The panel of quick slots** (doc 69 §7): opened with Enter, Space or A it
+  takes focus to its first slot; Escape or B shuts it and hands focus back to
+  its button, before either means the menu or the end of focus mode.
 - **No double firing.** Checked on 2026-12-04: the floor's own pad polling
   (`dungeon-player.ts`) reads the stick, the d-pad and A, never the
   triggers or bumpers, and the whole floor stands down in focus mode

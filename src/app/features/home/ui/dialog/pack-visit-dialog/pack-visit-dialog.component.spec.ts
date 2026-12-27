@@ -3,6 +3,7 @@ import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { HomePack } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
+import { By } from '@angular/platform-browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { enTranslation } from '../../../../../../testing/fakes/translation';
@@ -10,6 +11,7 @@ import { AssetService } from '../../../../../core/services/asset.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { GraphicsSettingsService } from '../../../../../core/services/graphics/graphics-settings.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { HomeVisitStore } from '../../../services/home-visit.store';
 import { RoomSyncService } from '../../../services/room-sync.service';
 import { BIG_HOME, planOf, type PackRoomSet } from '../../../view-3d/rooms/pack-room';
@@ -43,7 +45,7 @@ async function mount() {
             { provide: PACK_ROOM_STAGE_LOADER, useValue: async () => create },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
-            { provide: UiSettingsService, useValue: { reduceMotion: () => false } },
+            { provide: UiSettingsService, useValue: { reduceMotion: () => false, touchButtonsHidden: () => false, scale: () => 1 } },
             { provide: DialogService, useValue: { walkFocus: vi.fn(), drivesInput: () => true } },
             { provide: DIALOG_DATA, useValue: { leader: LEADER } },
             { provide: DialogRef, useValue: { close } },
@@ -60,13 +62,16 @@ async function mount() {
         }
     };
     await settle();
-    return { root, stage, create, close, attach, detach, snapshot, hostLeft, settle, fixture };
+    return { root, stage, create, close, attach, detach, snapshot, hostLeft, settle, fixture, frame: () => fixture.debugElement.query(By.directive(PmdDialogFrameComponent)).componentInstance as PmdDialogFrameComponent };
 }
 
 describe('a visit to a home of the packs', () => {
     it('shows the host\'s rooms and who lives there, shared with whoever is in them, and nothing to change', async () => {
-        const { root, stage, create, attach, detach, fixture } = await mount();
-        expect(root.querySelector('h2')?.textContent).toBe('Team Bidoof\'s home');
+        const { root, stage, create, attach, detach, fixture, frame } = await mount();
+        // A place, not a dialog: its name is only said, and there is a way out.
+        expect(root.querySelector('h2')).toBeNull();
+        expect(frame().label()).toBe('Team Bidoof\'s home');
+        await vi.waitFor(() => expect(root.querySelector('app-room-cover')!.hasAttribute('data-covering')).toBe(false));
         const [set] = stage.show.mock.lastCall!;
         expect(set.id).toBe(BIG_HOME.id);
         expect(planOf(set)!.rooms).toHaveLength(1);
@@ -90,14 +95,25 @@ describe('a visit to a home of the packs', () => {
     });
 
     it('lets the visitor out when the host leaves or the visit ends', async () => {
-        const { close, hostLeft, snapshot, settle } = await mount();
+        const { close, hostLeft, settle } = await mount();
         expect(close).not.toHaveBeenCalled();
         hostLeft.set(true);
         await settle();
-        expect(close).toHaveBeenCalledOnce();
-        hostLeft.set(false);
-        snapshot.set(null);
-        await settle();
-        expect(close).toHaveBeenCalledTimes(2);
+        await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+        TestBed.resetTestingModule();
+        const ended = await mount();
+        ended.snapshot.set(null);
+        await ended.settle();
+        await vi.waitFor(() => expect(ended.close).toHaveBeenCalledOnce());
+    });
+
+    it('goes outside once it is black in here, by its button or by whatever closes a dialog, and once', async () => {
+        const { root, close, fixture } = await mount();
+        expect(fixture.componentInstance.mayClose()).toBe(false);
+        root.querySelector<HTMLButtonElement>('[data-testid="visit-out"]')!.click();
+        expect(close).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+        expect(root.querySelector('app-room-cover')!.hasAttribute('data-covering')).toBe(true);
+        expect(fixture.componentInstance.mayClose()).toBe(true);
     });
 });

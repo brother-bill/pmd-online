@@ -367,10 +367,19 @@ describe('what one player’s move does to another player’s Pokémon', () => {
         },
     };
 
-    it('every move that reaches another player leaves on their own game what it did on the caster’s', async () => {
+    it('names no move that lands nothing which does not reach another player', () => {
+        const names = new Set(reaching.map(move => move.name));
+        expect(Object.keys(NOTHING_LANDS).filter(name => !names.has(name))).toEqual([]);
+    });
+
+    /** A few moves to a test, so that a busy machine has the time for each. */
+    const groups = Array.from({ length: Math.ceil(reaching.length / 10) }, (_, at) => reaching.slice(at * 10, at * 10 + 10))
+        .map(moves => ({ moves, from: moves[0].name, to: moves[moves.length - 1].name }));
+
+    it.each(groups)('every move that reaches another player leaves on their own game what it did on the caster’s: $from to $to', async ({ moves }) => {
         const wrong: string[] = [];
         const landed = new Set<string>();
-        for (const { name, veil } of reaching) {
+        for (const { name, veil } of moves) {
             for (const [setup, scenario] of Object.entries(SETUPS)) {
                 const outcome = async (caster: string, owner: string) => {
                     net = new FakeNet();
@@ -402,7 +411,8 @@ describe('what one player’s move does to another player’s Pokémon', () => {
             }
         }
         expect(wrong).toEqual([]);
-        expect(reaching.map(move => move.name).filter(name => !landed.has(name)).sort()).toEqual(Object.keys(NOTHING_LANDS).sort());
+        const names = moves.map(move => move.name);
+        expect(names.filter(name => !landed.has(name)).sort()).toEqual(names.filter(name => name in NOTHING_LANDS).sort());
     });
 
     describe('on a spar, where each seat resolves its own moves', () => {

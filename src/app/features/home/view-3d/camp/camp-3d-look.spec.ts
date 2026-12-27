@@ -162,7 +162,8 @@ describe('CampLook', () => {
         const camera = new THREE.PerspectiveCamera();
         camera.position.set(3, 9, 20);
         look.follow({ x: 4, y: 0.5, z: 6 }, camera);
-        expect(look.sun.target.position.toArray()).toEqual([4, 0.5, 6]);
+        // In steps (`followInSteps`), so within one of the pivot.
+        expect(look.sun.target.position.distanceTo(new THREE.Vector3(4, 0.5, 6))).toBeLessThan(1);
         expect(look.sun.position.clone().sub(look.sun.target.position).normalize().dot(look.sunDir)).toBeCloseTo(1, 9);
         expect(look.sky.position.toArray()).toEqual([3, 9, 20]);
         expect(look.sky.material.depthWrite).toBe(false);
@@ -236,7 +237,7 @@ describe('CampLook — the night\'s floor (2026-11-20)', () => {
     const presets = Object.entries(GRAPHICS.presets);
 
     it('holds every camp\'s lit surfaces at deep night at or above the floor, on every preset', () => {
-        expect(biomes.length).toBeGreaterThanOrEqual(7);
+        expect(biomes.map(({ id }) => id).sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
         expect(presets.map(([name]) => name)).toEqual(expect.arrayContaining(['software', 'low', 'high', 'ultra']));
         for (const { id, look: rows } of biomes) {
             const look = new CampLook(new THREE.Scene(), foliageUniforms(), rows);
@@ -389,6 +390,8 @@ describe('CampLook — the values recorded before the stage rig moved out', () =
         const camera = new THREE.PerspectiveCamera();
         camera.position.set(3, 9, 20);
         look.follow({ x: 4, y: 0.5, z: 6 }, camera);
+        // Where the light stands for a target, without the camp's steps (`followInSteps`): what was recorded.
+        look.rig.follow({ x: 4, y: 0.5, z: 6 }, CAMP_3D.look.sunDistance);
         const fog: number[] = [];
         for (const draw of [45, 130]) {
             look.setDrawDistance(draw);
@@ -469,9 +472,8 @@ describe('CampLook — the haze by time of day', () => {
     /** sRGB components, 0..1, of a hex colour. */
     const rgb = (hex: number) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => c / 255);
 
-    it('gives every camp a row, the Garden the Forest\'s', () => {
+    it('gives every camp a row', () => {
         expect(Object.keys(CAMP_ATMOSPHERES).sort()).toEqual(Object.keys(CAMP_BIOMES).sort());
-        expect(campAtmosphere('garden')).toBe(campAtmosphere('forest'));
         expect(campAtmosphere('no-such-camp')).toBe(campAtmosphere('forest'));
     });
 

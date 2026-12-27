@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { usePacks } from '../../../shared/config/pack-switch';
 import { HOUSES } from '../../../shared/config/home/house-registry';
 import { MODEL_REGISTRY, houseModelId, type ModelRow } from '../../../shared/config/model-registry';
 import { CAMP_HOUSE_CHIMNEYS, campHouseChimney } from './camp-house-chimneys.config';
@@ -40,6 +41,16 @@ describe('CAMP_HOUSE_CHIMNEYS', () => {
     it('records the one flue the shipped models have: the clay pot on Phanpy\'s tent', () => {
         expect(Object.keys(CAMP_HOUSE_CHIMNEYS)).toEqual(['house_tent_phanpy']);
         expect(campHouseChimney('house_tent_phanpy')?.top).toEqual([0, 0.396, 0]);
+    });
+
+    it('smokes from the packs\' house for each plain one, and from no tent of theirs', () => {
+        usePacks(true);
+        try {
+            for (const id of ['house_house', 'house_hut', 'house_dome']) expect(campHouseChimney(id)?.top[1], id).toBeGreaterThan(0.4);
+            expect(campHouseChimney('house_tent')).toBeNull();
+        } finally {
+            usePacks(false);
+        }
     });
 
     it('answers null for a house with no chimney and for a name that is no row', () => {

@@ -6,6 +6,7 @@ import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { departments, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import type { WaresDepartment } from '../../../view-3d/rooms/wares-departments';
 import { LeftOffService } from '../../../services/left-off.service';
+import type { PieceLift } from '../piece-drag';
 import { PieceGridComponent } from '../piece-grid/piece-grid.component';
 import { roomLabel } from '../room-view/room-view.component';
 
@@ -42,7 +43,7 @@ type Aisle = WaresDepartment | 'here' | 'looks';
         @if (open() === 'looks') {
             <ng-content />
         } @else if (found().length) {
-            <app-piece-grid [place]="spot()" [pieces]="found()" [chosen]="chosen()" [note]="note()" [later]="later()" (picked)="picked.emit($event)" />
+            <app-piece-grid [place]="spot()" [pieces]="found()" [chosen]="chosen()" [note]="note()" [later]="later()" (picked)="picked.emit($event)" (lifted)="lifted.emit($event)" />
         } @else {
             <p class="none" role="status">{{ t('packRooms.aisles.none') }}</p>
             <ng-content select="[aislesNone]" />
@@ -53,7 +54,7 @@ type Aisle = WaresDepartment | 'here' | 'looks';
             :host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-space-2); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.35; }
             .search { display: flex; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1))); line-height: 1.2; }
             .none { margin: 0; }
-            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { flex: none; } }
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) { :host { gap: var(--ui-space-1); } }
             .aisles { flex: none; --lib-game-scroll-strip-gap: 3px; --lib-game-scroll-strip-arrow-width: 14px; --lib-game-btn-padding: 3px 7px; --lib-game-btn-min-height: var(--ui-target-min); }
             .aisles button { flex: none; font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1))); line-height: 1.2; }
         `,
@@ -73,6 +74,7 @@ export class WareAislesComponent {
     /** The dialog has its own search box, and gives what is typed there. */
     readonly searchless = input(false, { transform: booleanAttribute });
     readonly picked = output<CatalogPiece>();
+    readonly lifted = output<PieceLift>();
 
     /** Names the list, so it opens again in the department it was left in. */
     readonly place = input('aisles');

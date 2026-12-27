@@ -69,6 +69,7 @@ import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wal
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
+import { isKeptForLeader } from '../lib/ally-pickup';
 import { runFloorLootKey } from '../lib/run-loot-key';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
@@ -525,7 +526,7 @@ import { deltaToDir, dirToDelta, rotateStepQuarterTurns } from '../../../shared/
 import { dungeonTalkReach, facedTarget, isStairsSpot, stairsSpot, talkMove, talkSpot } from './dungeon-talk-prompt';
 import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor } from '../lib/boss/boss-receipt';
+import { bossReceiptAsk, isPitReceiptFloor, nextPitReceiptFloor, pitMiniReceiptAsk } from '../lib/boss/boss-receipt';
 import { BALANCE, getSecondaryTerrainDensity } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
 import { parkedBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
@@ -648,6 +649,8 @@ import type {
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
+import { uprightRestZoom } from '../../../core/services/touch-device/upright-layout';
+import { UprightLayoutService } from '../../../core/services/touch-device/upright-layout.service';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost, type BossGroupMember } from './boss-floor';
@@ -913,6 +916,7 @@ export class DungeonScene extends BaseScene {
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
+    private readonly uprightLayout = inject(UprightLayoutService);
     /**
      * True from RETURN_TO_HUB until the settlement's results are up (or it
      * returned without any). The settlement awaits its save writes, and on a
@@ -2236,6 +2240,13 @@ export class DungeonScene extends BaseScene {
         this.peerMegaWatch.clear();
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
+        // The last visit's jobs too. A Save & leave ends a visit without
+        // settling them, and the Pit, a raid and a bout never load their own:
+        // a run resumed there went on paying the jobs of the dungeon before.
+        this.activeMissions = [];
+        this.sharedMissionsDone = new Set();
+        this.foundMissionItems = new Set();
+        this.settledMissionItemClaims = new Map();
     }
 
     override async onCreate() {
@@ -2331,7 +2342,7 @@ export class DungeonScene extends BaseScene {
         // a `startFollow` of your own here (a raw one silently puts the
         // camera back on the world-pixel grid, which is the walk judder).
         this.followLeader();
-        this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
+        this.cameras.main.setZoom(this.dungeonBaseZoom());
         this.zoomWasUnlocked = false;
 
         // Click or tap to walk, the right button held to face (#4540); bound
@@ -3578,6 +3589,8 @@ export class DungeonScene extends BaseScene {
      */
     private onItemDropped(data: EventMap[typeof AppEvents.ITEM_DROPPED]): void {
         this.redrawFloorItems();
+        // The partners leave it where the leader put it (Item Gatherer).
+        if (data.fromBag) this.dungeonState.markPutDown(data.x, data.y);
         if (!this.session.isActive() || data.replicated || data.shopReturn) return;
         // What a trade refuses cannot change hands on the floor either (doc
         // 100 §4.8): it stays on ours, and no other game hears of it.
@@ -3625,6 +3638,21 @@ export class DungeonScene extends BaseScene {
         return room === 0
             ? logLine('dungeon.log.mp.goods-limit', { item, max: BALANCE.partyGoods.itemsPerDay })
             : logLine('dungeon.log.mp.goods-limit-room', { item, count: goods.count, room });
+    }
+
+    /** Is what lies on `at` the leader's to pick up, not an ally's with Item Gatherer (`ally-pickup.ts`)? */
+    private keepsForLeader(at: GridPosition, itemKey: string): boolean {
+        return isKeptForLeader(at, itemKey, {
+            seeded: this.run.isSeeded?.() === true,
+            jobs: this.activeMissions.map(entry => ({ mission: entry.mission, done: DungeonScene.jobDone(this, entry) })),
+            party: this.session.isActive() && this.playerAdapter
+                ? {
+                    leaderAt: this.playerAdapter.position,
+                    leaderDown: this.floorSync.isSelfDowned(),
+                    reach: this.floorSync.isHosting() ? Infinity : this.session.throwReach(),
+                }
+                : null,
+        });
     }
 
     /**
@@ -5163,6 +5191,7 @@ export class DungeonScene extends BaseScene {
         // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
         // modifier, handed to the engine as one value. Null everywhere else.
         this.turnEngine.setSeededModifier(this.seededModifier());
+        this.turnEngine.keepsForLeader = (at, itemKey) => this.keepsForLeader(at, itemKey);
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
@@ -7249,15 +7278,21 @@ export class DungeonScene extends BaseScene {
         const arena = this.miniArena();
         if (arena) return this.arenaRestZoom(arena);
         const painted = this.bossBackdrop?.paintedRect();
-        if (!painted || this.secretRoom) return BALANCE.dungeonZoom.base;
+        if (!painted || this.secretRoom) return this.dungeonBaseZoom();
         const camera = this.cameras.main;
-        return arenaFillZoom(painted, { width: camera.width, height: camera.height });
+        return arenaFillZoom(painted, { width: camera.width, height: camera.height }, this.dungeonBaseZoom());
+    }
+
+    /** `dungeonZoom.base`, or for a picture taller than wide the one that shows no more of the floor than the phone does sideways. */
+    private dungeonBaseZoom(): number {
+        const { width, height } = this.cameras.main;
+        return uprightRestZoom({ width, height }, () => this.uprightLayout.sideways(), BALANCE.dungeonZoom.base, DungeonConfig.TILE.TILE_SIZE);
     }
 
     /** A mini boss's arena at rest: `arenaZoom` with its shout up, then without, eased between the two. */
     private arenaRestZoom(arena: PitMiniArena): number {
         const now = this.time?.now ?? 0;
-        const target = arenaZoom(arena, zoom => this.arenaOverhead(arena, zoom), this.cameras.main.height, this.arenaCovers());
+        const target = arenaZoom(arena, zoom => this.arenaOverhead(arena, zoom), this.cameras.main.height, this.arenaCovers(), this.dungeonBaseZoom());
         const view = (this.arenaView ??= { shoutUntil: 0 });
         const eased = (): number => {
             const { ease } = view;
@@ -7913,7 +7948,7 @@ export class DungeonScene extends BaseScene {
             // The parked bag holds what never reached the floor host (#6482);
             // `cleanupTurnSystem` below would refund it after the park.
             this.refundUnsentItems();
-            const parked = await this.quicksaveRun();
+            const parked = await this.quicksaveRun(undefined, true);
             // From here on the roster says what the team holds, in the copy
             // of the run sent up below too (`parked-hands.ts`).
             await this.saveService.settleParkedHands()
@@ -11747,6 +11782,14 @@ export class DungeonScene extends BaseScene {
         return ask ? { run: open.ask, ask } : undefined;
     }
 
+    /** The same for the Pit's mini boss `met`, on whichever floor it fell. */
+    private miniBossReceiptWanted({ floor }: ShinyMet, { species, shiny }: Pick<RecruitJoin, 'species' | 'shiny'>): ReceiptWanted | undefined {
+        const open = this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return undefined;
+        const ask = pitMiniReceiptAsk(open.ask, { species, shiny: shiny === true, floor });
+        return ask ? { run: open.ask, ask } : undefined;
+    }
+
     /** That shiny is this save's: say so on the save, then take its question off the run. */
     private async settleJoinedShiny(met: ShinyMet): Promise<void> {
         await this.saveService.noteShinyTaken(met)
@@ -11804,6 +11847,13 @@ export class DungeonScene extends BaseScene {
             inParty: () => this.session.isActive() && entrantPeers(this.session.peers()).length > 0,
             sameVisit: () => this.run.isActive() && this.run.runInstanceId() === visit,
             close: () => this.closeRecruitAsk(met),
+            receipt: boss => this.miniBossReceiptWanted(met, boss)?.ask,
+            joinOnce: async (id, recruit) => {
+                if (!BALANCE.recruitReceipts) return false;
+                await this.recruitReceipts.join({ id, join: recruit, shiny: met }, this.miniBossReceiptWanted(met, recruit));
+                return true;
+            },
+            sayNoAccount: async () => { if (BALANCE.recruitReceipts) await this.registerList.sayNoAccount(); },
             settle: () => this.settleJoinedShiny(met),
         }, met, ask);
     }
@@ -15169,12 +15219,15 @@ export class DungeonScene extends BaseScene {
      * square offers it first on the expedition board and resumes it through
      * `launchStoryRun`. Nothing else attaches to it: a story run carries no
      * mission, posts no SOS (`endRun`'s defeat) and records no clear.
+     *
+     * `leaving`: the player chose Save & leave, so the wallet stays with the
+     * run (`saveLeftRun`). Every other save leaves the wallet alone.
      */
     private async quicksaveRun(entry?: {
         party: PmdRunPartyMember[];
         turnsOnFloor: number;
         storyGuest: PmdRunStoryGuest | null;
-    }): Promise<boolean> {
+    }, leaving = false): Promise<boolean> {
         // A seeded run parks nothing (doc 87 §4.1): its def is a borrowed
         // segment skin, so a row saved under it would sit on that dungeon's
         // own parked run.
@@ -15183,7 +15236,7 @@ export class DungeonScene extends BaseScene {
         if (!def) return false;
         const isPit = this.run.isPit();
         const raidWeek = this.run.raidWeekKey();
-        await this.db.saveRunState({
+        const row: Omit<PmdRunState, 'id' | 'updatedAt'> = {
             ...DungeonScene.parkedRow(this, def, entry),
             // What the team holds goes with this bag (`parked-hands.ts`); the Pit says it on its copies
             ...(isPit ? {} : { party: entry ? vitalsWithoutHands(entry.party) : DungeonScene.handsToSave(this) }),
@@ -15205,11 +15258,29 @@ export class DungeonScene extends BaseScene {
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
-        });
+        };
+        await (leaving ? DungeonScene.saveLeftRun(this, row) : this.db.saveRunState(row));
         if (DungeonScene.treasures(this).carrying) await DungeonScene.treasures(this).parked();
         // A saved run holds the bag now, the carried rows included
         this.carriedBagCustody?.release();
         return true;
+    }
+
+    /**
+     * Save & leave's own save (owner 2026-12-27): the whole wallet stays with
+     * the run, as with an SOS (`save/sos-wallet.ts`). What an earlier step
+     * left halfway is finished first, so this leave gets receipts of its own.
+     * A wallet that could not follow is moved by the hub's next look at the
+     * run, so a failure there is reported and never undoes the save. Static,
+     * as `parkedRow` is.
+     */
+    private static async saveLeftRun(scene: DungeonScene, row: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        const account = scene.auth.accountVersion;
+        const hold = () => scene.saveService.holdSosWallets(() => scene.auth.accountVersion === account)
+            .catch(scene.crashReports.reportRejection('dungeon/left-wallet'));
+        await hold();
+        await scene.db.saveRunState(row, true);
+        await hold();
     }
 
     /**
@@ -15232,6 +15303,10 @@ export class DungeonScene extends BaseScene {
      *   handed back. The run is not armed and must not be entered; null would
      *   start it afresh, and its entry save would write over the row.
      *
+     * A run armed to be resumed gets the wallet it holds back here, unless the
+     * square already did it: every kind comes through this door, the Pit, the
+     * raid and a story run too.
+     *
      * A run that was already played out, with its bag still on the way home
      * when the page closed, is finished first (`finishBagReturns`). One armed
      * to be resumed is over, so it is `'refused'`, and so is any entry while
@@ -15250,16 +15325,16 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/finish-bag-return')(error);
             return 'refused';
         }
-        if (this.run.hasResume()) return null;
         try {
             const saved = await this.db.getRunState(id);
             if (!saved) return null;
+            if (this.run.hasResume()) return (await this.walletHandedBack(saved)) ? null : 'refused';
             const decision = entryOverParked(saved, this.run.runSeed());
             if (decision === 'none') return null;
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse && !(await this.sosWallet.handBack(saved))) return 'refused';
+                if (!(await this.walletHandedBack(saved))) return 'refused';
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -15273,6 +15348,15 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
             return null;
         }
+    }
+
+    /** The wallet a saved run holds is the player's again (`SosWalletReturnService`). False: the run must not be entered. */
+    private async walletHandedBack(saved: PmdRunState): Promise<boolean> {
+        if (!saved.walletAtCollapse) return true;
+        return this.sosWallet.handBack(saved).catch((error: unknown) => {
+            this.crashReports.reportRejection('dungeon/wallet-back')(error);
+            return false;
+        });
     }
 
     /**
@@ -16222,7 +16306,7 @@ export class DungeonScene extends BaseScene {
         );
     }
 
-    /** The leader picked an item up: its party claim, and any find-item job it satisfies. */
+    /** The leader, or an ally for the team, picked an item up: its party claim, and any find-item job it satisfies. */
     private onItemPickedUp(data: EventMap[typeof AppEvents.ITEM_PICKED_UP]): void {
         const tagged = data.missionId
             ? this.activeMissions.find(entry => entry.mission.id === data.missionId)

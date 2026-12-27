@@ -1,4 +1,5 @@
 import { EMOTE_REGISTRY, emotePrizeId } from '../../../shared/config/emotes/emote-registry';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
 import {
     FISHING_JUNK,
     FISHING_PRIZES,
@@ -104,6 +105,7 @@ describe('the pond only records ownership of things that exist (doc 27 §7.3 × 
         // that cannot be checked against the furniture registry.
         const emoteIds = new Set(EMOTE_REGISTRY.map(def => emotePrizeId(def.id)));
         for (const row of fishingOwnables()) {
+            if (row.kind === 'ware') expect(PACK_PRIZES[row.id]?.wall, row.id).toBe('pond');
             if (row.kind === 'rod-skin') expect(row.id).toMatch(/^skin-/);
             if (row.kind === 'emote') expect(emoteIds.has(row.id), row.id).toBe(true);
         }

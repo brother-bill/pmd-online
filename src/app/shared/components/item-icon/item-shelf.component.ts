@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { PmdScrollShellComponent } from '../scrollbar/pmd-scroll-shell.component';
@@ -100,7 +101,10 @@ export interface ItemShelfDetail {
  * auto-overflow region the pad and the keyboard reach.
  *
  * Escape (and the pad's B) inside the pane emits `back` rather than closing
- * the dialog: the consumer puts focus back on the cursor's cell.
+ * the dialog: the consumer puts focus back on the cursor's cell, so every
+ * consumer binds it. Escape is stopped at the pane; a pad press has no target
+ * to stop, so B is an input claim held while the player is in the pane
+ * (`onFocusIn`).
  */
 @Component({
     selector: 'app-pmd-item-shelf',
@@ -110,6 +114,8 @@ export interface ItemShelfDetail {
     host: {
         class: 'pmd-item-shelf',
         '[class.stacked]': 'stacked()',
+        '[class.under]': 'under()',
+        '(document:focusin)': 'onFocusIn($event)',
     },
     template: `
         <div class="shelf">
@@ -123,6 +129,7 @@ export interface ItemShelfDetail {
             class="panel"
             thin
             [class.compact]="compact()"
+            [class.pictured]="under() && preview()"
             (keydown)="onPanelKeydown($event)">
             <!-- Named by reference: appPmdDialogScroll owns this host's role
                  and label (a region only while it overflows) and reads its
@@ -264,6 +271,11 @@ export interface ItemShelfDetail {
                 max-height: 50%;
             }
 
+            /* In a panel the shelf is what is short of room. */
+            :host(.stacked.under) .panel {
+                max-height: 40%;
+            }
+
             /* Short: name and buttons on one row, the description under
                them, and no thumbnail (the cursor's tile already shows the
                icon). A row that WRAPS rather than a two-column grid: a
@@ -312,6 +324,116 @@ export interface ItemShelfDetail {
 
             .panel.compact .panel-hint-line.empty {
                 display: none;
+            }
+
+            /* In a panel, with a large picture: the picture on the left and
+               all there is to read and press on its right, so nothing of it
+               has to be scrolled to (owner 2026-12-26). */
+            :host(.stacked.under) .panel.pictured {
+                min-height: 0;
+                /* What it needs, once there is a row of wares and its pager. */
+                max-height: calc(100% - 74px);
+                padding: var(--ui-space-3);
+            }
+
+            .panel.pictured .panel-body {
+                display: grid;
+                grid-template-columns: minmax(0, 52%) minmax(0, 1fr);
+                grid-template-rows: auto auto auto 1fr;
+                align-items: start;
+                gap: var(--ui-space-1) var(--ui-space-4);
+            }
+
+            .panel.pictured .panel-body > * {
+                grid-column: 2;
+            }
+
+            .panel.pictured .panel-body > .panel-preview {
+                grid-column: 1;
+                grid-row: 1 / span 4;
+                align-self: stretch;
+            }
+
+            .panel.pictured .panel-foot {
+                display: flex;
+                grid-row: 4;
+                align-self: end;
+            }
+
+            /* A narrow panel (its line is dragged): a column beside the
+               picture is too thin to read in, so only the name and the
+               buttons stay there, and the words go under both. */
+            :host(.stacked.under) {
+                container-type: inline-size;
+            }
+
+            @container (max-width: 400px) {
+                :host(.stacked.under) .panel.pictured .panel-body {
+                    grid-template-rows: auto 1fr;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > * {
+                    grid-column: 1 / -1;
+                    grid-row: auto;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-preview {
+                    grid-column: 1;
+                    grid-row: 1 / span 2;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-head {
+                    grid-column: 2;
+                    grid-row: 1;
+                }
+
+                :host(.stacked.under) .panel.pictured .panel-body > .panel-foot {
+                    display: flex;
+                    flex-flow: row wrap;
+                    align-items: center;
+                    grid-column: 2;
+                    grid-row: 2;
+                    align-self: start;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                /* What the piece is matters more than which key also buys it. */
+                :host(.stacked.under) .panel.pictured .panel-hint-line {
+                    display: none;
+                }
+            }
+
+            /* A phone held sideways: the pane is a column beside the shelf,
+               and the picture has what the words and the button leave. */
+            :host(.under:not(.stacked)) .panel.pictured {
+                padding: var(--ui-space-2);
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body {
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: minmax(48px, 1fr) auto auto;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > * {
+                grid-column: 1 / -1;
+                grid-row: auto;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-head {
+                grid-column: 1;
+                grid-row: 2;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-foot {
+                grid-column: 2;
+                grid-row: 2;
+            }
+
+            :host(.under:not(.stacked)) .panel.pictured .panel-body > .panel-preview {
+                grid-row: 1;
+                min-height: 0;
+                height: 100%;
             }
 
             /* The full width of a compact pane, under its name row. */
@@ -453,6 +575,10 @@ export class PmdItemShelfComponent {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslateService);
     private readonly language = inject(PAGE_LANGUAGE);
+    private readonly dialogs = inject(DialogService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    /** Gives B back to the dialog; null while the player is not in the pane. */
+    private releaseBack: (() => void) | null = null;
 
     /** The cursor's pile, or null for an empty shelf (no pane at all). */
     readonly detail = input<ItemShelfDetail | null>(null);
@@ -470,6 +596,8 @@ export class PmdItemShelfComponent {
      * Trade Post, the bag) keeps exactly the markup it had.
      */
     readonly preview = input(false);
+    /** The shelf is in a narrow panel: the pane goes under it, as on a tall screen. */
+    readonly under = input(false);
     /** Escape or B inside the pane: put focus back on the cursor's cell. */
     readonly back = output<void>();
 
@@ -479,10 +607,10 @@ export class PmdItemShelfComponent {
         return facts ? describeExclusiveEffectOnly(facts) : null;
     });
 
+    /** A phone held sideways, or a panel: the pane's compact row. */
+    protected readonly compact = computed(() => this.media.shortScreen() || this.under());
     /** Tall and narrow: the pane goes under the shelf. */
-    protected readonly stacked = this.media.portraitDetail;
-    /** A phone held sideways: the pane's compact row. */
-    protected readonly compact = this.media.shortScreen;
+    protected readonly stacked = computed(() => this.media.portraitDetail() || (this.under() && !this.media.shortScreen()));
 
     /** The pane's name, for its scroll region to read by reference. */
     protected readonly panelLabelId = `item-shelf-panel-${mintId()}`;
@@ -507,6 +635,40 @@ export class PmdItemShelfComponent {
 
     protected whoCanUse(itemId: string): string {
         return exclusiveWhoLine(itemId, (key, params) => this.trans.instant(key, params) as string, this.language());
+    }
+
+    constructor() {
+        // An emptied shelf draws no pane, so there is nothing to step back from.
+        effect(() => {
+            if (!this.detail()) this.dropBackClaim();
+        });
+        inject(DestroyRef).onDestroy(() => this.dropBackClaim());
+    }
+
+    /**
+     * Focus in the pane takes B for one step back (`DialogService.claimInput`);
+     * focus anywhere else in the dialog gives it back. Focus that leaves the
+     * dialog changes nothing: a pressed button that went with its item drops
+     * focus on the page, and the touch deck's own B can take it, and in both
+     * cases B still means "back to the item".
+     *
+     * The claim is on the whole dialog, not the pane, so the d-pad, the tab
+     * strip and the page buttons reach everything they did without it.
+     */
+    protected onFocusIn(event: FocusEvent): void {
+        const target = event.target;
+        const dialog = this.host.nativeElement.closest<HTMLElement>('cdk-dialog-container');
+        if (!(target instanceof Node) || !dialog?.contains(target)) return;
+        if (!this.host.nativeElement.querySelector('.panel')?.contains(target)) {
+            this.dropBackClaim();
+            return;
+        }
+        this.releaseBack ??= this.dialogs.claimInput({ element: dialog, cancel: () => this.back.emit() });
+    }
+
+    private dropBackClaim(): void {
+        this.releaseBack?.();
+        this.releaseBack = null;
     }
 
     /**

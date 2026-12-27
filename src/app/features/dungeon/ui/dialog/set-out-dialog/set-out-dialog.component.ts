@@ -3021,18 +3021,23 @@ export class SetOutDialogComponent {
      */
     private async carriedMoneyCleared(place: string, result: SetOutResult): Promise<boolean> {
         let money = 0;
+        let saved: CarriedMoneyWarningData['saved'];
         try {
-            // Entering a rescued run that still holds its wallet banks the
+            // Entering a rescued or left run that still holds its wallet banks the
             // purse and takes the held Poké in instead (`save/sos-wallet.ts`).
             const held = 'id' in result ? await this.save.heldSosWallet(result.id) : 0;
-            money = held || ((await this.save.findProfile())?.money ?? 0);
+            const purse = (await this.save.findProfile())?.money ?? 0;
+            money = held || purse;
+            // Said as a way back in, not as a new run (owner 2026-12-27).
+            const run = held > 0 && 'id' in result ? await this.save.parkedRun(result.id) : null;
+            if (run) saved = { floor: run.floorNumber, purse };
         } catch {
             return true;
         }
         if (!shouldWarnCarriedMoney(money, Date.now(), readMoneyWarnSnoozedUntil())) return true;
         const ref = this.dialogs.open<CarriedMoneyDialogComponent, CarriedMoneyWarningData, CarriedMoneyWarningAnswer>(
             CarriedMoneyDialogComponent,
-            { data: { place, money }, role: 'alertdialog' },
+            { data: { place, money, ...(saved ? { saved } : {}) }, role: 'alertdialog' },
             { prompt: true },
         );
         const answer = await firstValueFrom(ref.closed);
@@ -3130,7 +3135,7 @@ export class SetOutDialogComponent {
         try {
             for (const quest of quests) {
                 const result = await this.storyQuestService.accept(quest);
-                this.storyNotice.set(this.storyQuestService.notice(result, this.t(quest.titleKey)));
+                this.storyNotice.set(this.storyQuestService.notice(result, quest));
                 if (result === 'expedition' || result === 'full') break;
             }
             await this.refreshRequests();

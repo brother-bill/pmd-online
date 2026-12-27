@@ -42,9 +42,9 @@ const { flow, foam, mist } = CAMP_3D_FALLS;
 
 const NOISE = /* glsl */ `
 float fallsHash(vec2 p) {
-    p = fract(p * vec2(131.71, 337.13));
-    p += dot(p, p + 37.61);
-    return fract(p.x * p.y);
+    p = mod(p, 289.0);
+    float h = mod((34.0 * p.x + 1.0) * p.x + p.y, 289.0);
+    return mod((34.0 * h + 10.0) * h, 289.0) / 289.0;
 }
 float fallsNoise(vec2 p) {
     vec2 i = floor(p);

@@ -11,6 +11,9 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { ghostFrames, walkExtras } from './room-frame';
 import type { RoomPeerFilter, WalkExtrasInput, WorldActor } from './room-frame';
 
+/** A walk-up prompt hangs this little above the point it anchors to, world units. */
+export const PROMPT_LIFT_WORLD = 0.25;
+
 /** Everything `plotFrame` reads, in the outdoor plot's WORLD px — which is the frame's own space. */
 export interface PlotFrameInput extends RoomPeerFilter, WalkExtrasInput {
     readonly terrainId: TerrainId;
@@ -28,6 +31,8 @@ export interface PlotFrameInput extends RoomPeerFilter, WalkExtrasInput {
         readonly anchor: { readonly x: number; readonly y: number } | null;
         /** What it is about, for a 3D view's outline (`WalkPromptTarget`); absent or null for nothing drawn as one object. */
         readonly target?: WalkPromptTarget | null;
+        /** Its height in a 3D view (`WalkPromptFrame.lift`). */
+        readonly lift?: number;
     } | null;
     /** The plot's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly WalkChatLine[];
@@ -58,7 +63,7 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
         ghosts: ghostFrames(input.peers, input, input),
         residents: input.residents.map((resident): WalkKeyedActorFrame => ({ ...resident })),
         prompt: prompt?.visible && prompt.text.trim()
-            ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}) }
+            ? { text: prompt.text, x: anchor.x, y: anchor.y, ...(prompt.target ? { target: prompt.target } : {}), lift: prompt.lift ?? PROMPT_LIFT_WORLD }
             : null,
         chat: input.chat ?? [],
         // Only what the frame names, and copies: a node is authored config,

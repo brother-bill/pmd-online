@@ -4,13 +4,12 @@
 
 /**
  * The camps a player may build on, and the only ground a base stands on
- * (`BaseTerrainId`). `peak` is absent — the dump has no collision for it.
+ * (`BaseTerrainId`). Three more stood here until the big update (owner
+ * 2026-12-25): `RETIRED_CAMPS` in the terrain registry says where a base on
+ * one of them went. `peak` is absent — the dump has no collision for it.
  */
 export type CampId =
     | 'forest'
-    | 'canyon'
     | 'cliff'
-    | 'snow'
-    | 'garden'
     | 'spring'
     | 'cavestop';

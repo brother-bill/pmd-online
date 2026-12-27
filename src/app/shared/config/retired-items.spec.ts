@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_REWARD_POOLS, tradeRuleFor } from '@singularity/pmd-contracts';
+import { BOARD_REWARD_POOLS, isGiftPlainItem, isRescueGiftItemId, tradeRuleFor } from '@singularity/pmd-contracts';
 import { ITEM_REGISTRY, getItemDef } from './item-registry';
 import { SHOP_PRICING, dailyShopCandidates } from './shops/shop.config';
 import { allTms, tmStallPool } from './shops/tm-stall.config';
@@ -49,5 +49,19 @@ describe('retired items', () => {
             expect(rule?.refSell, item.id).toBe(item.sellPrice);
             expect(pooled.has(item.id), item.id).toBe(false);
         }
+    });
+});
+
+/** pmd-contracts' generated lists: red means they are older than this registry, and are generated again with the release. */
+describe('the old furniture the art packs\' replaced, on the server\'s lists', () => {
+    const replaced = Object.values(ITEM_REGISTRY).filter(item => item.replaced).map(({ id }) => id);
+
+    it('is neither sold on the market, handed out by the board, given by an admin nor sent as a rescue\'s thanks', () => {
+        const pooled = new Set(Object.values(BOARD_REWARD_POOLS).flat());
+        expect(replaced.length).toBeGreaterThan(300);
+        expect(replaced.filter(id => tradeRuleFor(id)?.vaultEligible)).toEqual([]);
+        expect(replaced.filter(id => pooled.has(id))).toEqual([]);
+        expect(replaced.filter(isGiftPlainItem)).toEqual([]);
+        expect(replaced.filter(isRescueGiftItemId)).toEqual([]);
     });
 });

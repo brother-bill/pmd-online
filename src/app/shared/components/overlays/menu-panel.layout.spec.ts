@@ -193,12 +193,12 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         const sheet = capture(PANEL, /\n\.ground-menu\.sheet\s*\{([^}]*)\}/, 'the sheet');
         expect(sheet).toMatch(/\n\s*top:\s*auto;/);
         expect(sheet).toMatch(/\n\s*bottom:\s*0;/);
-        expect(sheet).toMatch(/min-height:\s*calc\(100% - 100vw \/ var\(--pmd-game-aspect, 1\.78\) - var\(--pmd-touch-shoulder-h, 64px\)\);/);
+        expect(sheet).toMatch(/min-height:\s*calc\(100% - 100vw \/ var\(--pmd-game-aspect, 1\.78\) - var\(--pmd-touch-sheet-gap, var\(--pmd-touch-shoulder-h, 64px\)\)\);/);
         expect(sheet).toMatch(/max-height:\s*calc\(100% - env\(safe-area-inset-top, 0px\)\);/);
         expect(sheet).toMatch(/overflow-y:\s*auto;/);
         // The Bag's page is the exception: its list fills a box, so the box is definite.
         expect(capture(PANEL, /\n\.ground-menu\.sheet\.bag-sheet\s*\{([^}]*)\}/, 'the bag sheet')).toMatch(
-            /\n\s*top:\s*calc\(100vw \/ var\(--pmd-game-aspect, 1\.78\) \+ var\(--pmd-touch-shoulder-h, 64px\)\);/,
+            /\n\s*top:\s*calc\(100vw \/ var\(--pmd-game-aspect, 1\.78\) \+ var\(--pmd-touch-sheet-gap, var\(--pmd-touch-shoulder-h, 64px\)\)\);/,
         );
     });
 

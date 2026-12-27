@@ -27,6 +27,8 @@ const WALL: Mark = { d: 'M2.5 4.5h19v15h-19z', fill: CREAM };
  */
 export const ROOM_ICONS = {
     info: [{ d: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Z', fill: SKY }, { d: 'M12 11v6M12 7h.1', line: DUSK, wide: 2.8 }],
+    /** Two pieces in one dashed box. */
+    several: [{ d: 'M2.5 2.5h19v19h-19z', line: GOLD, wide: 2, dash: '3.4 2.4' }, { d: 'M6 6.5h5.5V12H6z', fill: SKY }, { d: 'M12.5 12H18v5.5h-5.5z', fill: MINT }],
     done: [{ d: 'm4 12.5 5 5L20 6.5', line: MINT, wide: 3.4 }],
     plan: [{ d: 'M3 3h18v18H3z', fill: DUSK, line: CREAM, wide: 2 }, { d: 'M12 3v6m0 5v7M3 13h5m5 0h8', line: GOLD, wide: 2 }],
     sofa: [{ d: 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5V13h-17V7A1.5 1.5 0 0 1 5 5.5Z', fill: '#e9b43f' }, { d: 'M2 11a2.2 2.2 0 0 1 4.4 0v2.5h11.2V11a2.2 2.2 0 0 1 4.4 0v6.5H2Z', fill: GOLD }, { d: 'M4 17.5h2.5V20H4zm13.5 0H20V20h-2.5z', fill: WOOD }],
@@ -39,6 +41,7 @@ export const ROOM_ICONS = {
     discard: [{ d: 'M5.5 7h13l-1.2 14H6.7Z', fill: CORAL }, { d: 'M4 4.5h5L10 3h4l1 1.5h5V7H4Z', fill: CREAM }, { d: 'M10 10v8m4-8v8', line: '#8c3b30', wide: 1.6 }],
     size: [{ d: 'M2.5 8.5h19v7h-19z', fill: GOLD }, { d: 'M6 8.5v3m3-3v4.5m3-4.5v3m3-3v4.5m3-4.5v3', line: '#7a5a14', wide: 1.4 }],
     kind: [{ d: 'M12 2.5 22 11h-3v10H5V11H2Z', fill: CORAL }, { d: 'M9.5 14h5v7h-5z', fill: CREAM }],
+    plant: [{ d: 'M12 20v-9', line: MINT, wide: 2.4 }, { d: 'M12 12.5C5.5 12.5 3 9 3 4.5c6 0 9 3 9 8Zm0 0c0-4.6 3-7 9-7 0 4.5-2.5 7-9 7Z', fill: MINT }, { d: 'M4.5 18.5h15V22h-15z', fill: WOOD }],
     walls: [WALL, { d: 'M2.5 9.5h19m-19 5h19M9 4.5v5m6 0v5M9 14.5v5', line: '#c9a78a', wide: 1.3 }],
     floor: [{ d: 'm12 5 10 6-10 6L2 11Z', fill: WOOD }, { d: 'm7 8 10 6M12 5l10 6-10 6L2 11Zm5 3L7 14', line: '#8a5b30', wide: 1.1 }],
     whole: [WALL],
@@ -48,6 +51,8 @@ export const ROOM_ICONS = {
     none: [{ d: 'M2.5 4.5h3v15h-3zm16 0h3v15h-3z', fill: CREAM }, { d: 'M7 5h10M7 19h10', line: CREAM, wide: 1.3, dash: '2 2' }],
     out: [{ d: 'M3 3.5h3.5v17H3z', fill: CREAM }, { d: 'M9 12h8', line: GOLD, wide: 2.6 }, { d: 'M15.5 7 22 12l-6.5 5Z', fill: GOLD }],
     in: [{ d: 'M3 3.5h3.5v17H3z', fill: CREAM }, { d: 'M14 12h8', line: GOLD, wide: 2.6 }, { d: 'M15.5 7 9 12l6.5 5Z', fill: GOLD }],
+    /** Through a doorway, to somewhere else. */
+    visit: [{ d: 'M9 2.5h12.5v19H9z', fill: CREAM }, { d: 'M12 5.5h6.5v16H12z', fill: DUSK }, { d: 'M1.5 13.5h9', line: GOLD, wide: 2.8 }, { d: 'M9.5 8.5 16.5 13.5l-7 5Z', fill: GOLD }],
     paint: [{ d: 'M3 3h13v6H3z', fill: SKY }, { d: 'M16 5h4v6h-8v3', line: CREAM, wide: 1.8 }, { d: 'M10.2 14h3.6v7.5h-3.6z', fill: WOOD }],
     remove: [{ d: 'M3 3h18v18H3z', fill: DUSK, line: CORAL, wide: 2, dash: '3 2' }, { d: 'm8 8 8 8m0-8-8 8', line: CORAL, wide: 2.4 }],
     shop: [{ d: 'M4 10h16v11H4z', fill: CREAM }, { d: 'M3 3h18l1.5 6a2.9 2.9 0 0 1-5.2 1 3 3 0 0 1-5.3 0 3 3 0 0 1-5.3 0A2.9 2.9 0 0 1 1.5 9Z', fill: CORAL }, { d: 'M8.5 3h3.5v7.9A3 3 0 0 1 6.7 10Zm7 0H21l1.5 6a2.9 2.9 0 0 1-5.2 1Z', fill: '#fff' }, { d: 'M9.5 14h5v7h-5z', fill: WOOD }],

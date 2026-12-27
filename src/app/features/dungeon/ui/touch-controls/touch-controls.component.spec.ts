@@ -192,6 +192,17 @@ describe('TouchControlsComponent floating stick', () => {
         expect(gameSaw).toEqual([]);
     });
 
+    it("leaves a dialog's own picture its taps: a room walked into covers the stick", () => {
+        const overlay = document.createElement('div');
+        overlay.className = 'cdk-overlay-container';
+        const room = overlay.appendChild(document.createElement('canvas'));
+        document.body.append(overlay);
+        const down = pointer('pointerdown', room, 100, 500);
+        expect(down.defaultPrevented).toBe(false);
+        expect(base.classList.contains('planted')).toBe(false);
+        overlay.remove();
+    });
+
     it('leaves the canvas outside the zone box, and DOM UI inside it, to their owners', () => {
         pointer('pointerdown', canvas, 600, 500); // right of the zone
         expect(base.classList.contains('planted')).toBe(false);

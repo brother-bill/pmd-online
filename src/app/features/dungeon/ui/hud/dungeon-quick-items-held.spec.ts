@@ -208,7 +208,7 @@ describe.each([0, 1, 4])('quick slots with %i held items', held => {
         await view.key('Escape');
         await view.key('Escape');
         await shift(view, 3);
-        expect(view.cursorRow()).toBe('Iron Thorn, 5, in quick slot 3');
+        expect(view.cursorRow()).toBe('Iron Thorn, 5, in quick slot 3, 99 a stack');
         expect(view.bagRows().join()).not.toContain('Held by');
     });
 
@@ -217,6 +217,6 @@ describe.each([0, 1, 4])('quick slots with %i held items', held => {
         await view.key('i');
         expect(view.bagRows().filter(label => label?.includes('Held by'))).toHaveLength(held);
         expect(view.bagRows().slice(0, held).every(label => label?.includes('Held by'))).toBe(true);
-        expect(view.cursorRow()).toBe('Iron Thorn, 5, in quick slot 3');
+        expect(view.cursorRow()).toBe('Iron Thorn, 5, in quick slot 3, 99 a stack');
     });
 });

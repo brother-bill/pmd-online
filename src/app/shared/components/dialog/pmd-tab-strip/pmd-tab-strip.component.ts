@@ -890,6 +890,8 @@ export class PmdTabStripComponent<K extends string = string> implements OnInit {
         if (acceptsTypedText(event.target)) return;
         const action = this.bindings.actionFor(event, DIALOG_TAB_ACTIONS);
         if (!action) return;
+        // A room walked in says what the same key does there ("E Sit down"), and then it does that.
+        if (event.target instanceof Element && event.target.hasAttribute('data-pmd-interact-owner') && this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_INTERACT])) return;
         event.preventDefault();
         event.stopPropagation();
         this.cycle(action === INPUT_ACTIONS.DIALOG_TAB_NEXT ? 1 : -1);

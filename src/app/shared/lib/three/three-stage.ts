@@ -147,6 +147,13 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         this.raf = requestAnimationFrame(this.frame);
     }
 
+    /** Draw a running stage at once, before the page is painted: a canvas that was given another size would show its last picture stretched. */
+    redraw(): void {
+        if (!this.raf || this.disposed) return;
+        cancelAnimationFrame(this.raf);
+        this.frame(performance.now(), true);
+    }
+
     /**
      * `width`/`height` in device pixels; the pixel ratio is the owner's rule
      * (`pixelRatio`), else the quality's cap. The size taken, or null when
@@ -244,11 +251,11 @@ export class ThreeStage<Q extends string = ThreeQuality> {
      * an uncaught throw here used to end the loop in silence, with Phaser
      * still headless and hidden behind a frozen room.
      */
-    private readonly frame = (nowMs: number): void => {
+    private readonly frame = (nowMs: number, now = false): void => {
         if (this.disposed) return;
         this.raf = 0;
         try {
-            this.tick(nowMs);
+            this.tick(nowMs, now);
         } catch (error) {
             this.options.onFrameError(error);
             return;
@@ -256,9 +263,9 @@ export class ThreeStage<Q extends string = ThreeQuality> {
         if (!this.disposed) this.raf = requestAnimationFrame(this.frame);
     };
 
-    private tick(nowMs: number): void {
+    private tick(nowMs: number, now: boolean): void {
         // A frame not due leaves `lastMs` on the last drawn one, so the next draw takes its seconds.
-        if (this.options.frameDue && !this.options.frameDue(nowMs)) return;
+        if (!now && this.options.frameDue && !this.options.frameDue(nowMs)) return;
         const dt = Math.min(MAX_FRAME_SEC, Math.max(0, nowMs - this.lastMs) / 1000);
         this.lastMs = nowMs;
         for (const sample of this.benches.values()) sample.frames += 1;

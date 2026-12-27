@@ -17,7 +17,7 @@ import { swatchOffered, type SwatchFitTable } from '../../../shared/config/swatc
 import { SWATCH_FIT_TABLE } from '../../../shared/lib/home-layout/swatch-fit.token';
 import { SHOVEL_ITEM_ID } from '../../../shared/config/flower-genetics';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
-import { FURNITURE_REGISTRY } from '../../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 
 /**
  * An in-memory stand-in for the save layer with the SAME cap semantics the
@@ -445,26 +445,6 @@ describe('HomeEditorStore — the Decorate entry (decorate-entry.ts)', () => {
         expect(store.doorNotice()).toBeNull();
     });
 
-    it('a frozen lot names its host in the reason', () => {
-        const { store } = setup();
-        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
-        store.setHouseDoor({ place: 'room', access: 'frozen' }, {});
-        store.pressDecorate();
-        expect(store.doorNotice()).toMatchObject({ key: 'story.home.plots.editor.frozen', params: { team: 'Team 328' } });
-    });
-
-    it('a revoked lot keeps its entry, frozen, rather than taking it away (it is still my lot)', () => {
-        const { store } = setup();
-        const room = {};
-        store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
-        store.setHouseDoor(ROOM, room);
-        store.revokePlot();
-        expect(store.entry()).toEqual({ kind: 'blocked', block: 'frozen' });
-        // …and it is still the room's door: the room's late leave takes it down.
-        store.leaveHouse(room);
-        expect(store.entry()).toEqual({ kind: 'hidden' });
-    });
-
     it('an open whose home read spans a walk out does not open over the camp (F, then the door)', async () => {
         let release!: () => void;
         const held = new Promise<void>(resolve => { release = resolve; });
@@ -865,6 +845,21 @@ describe('HomeEditorStore — refusals are announced', () => {
         store.setCursor({ x: 7, y: 5 });
         expect(await store.place()).toBe(false);
         expect(store.announcement()?.key).toBe('story.home.editor.blocked.slots-full');
+    });
+
+    it('lets a bed overlap the art packs\' pieces, but not be where one is, in the yard alone', async () => {
+        const { store } = setup(s => stock(s, 'flowers_town_1', 1));
+        await store.openEditor();
+        const { w, h } = getFurnitureDef('flowers_town_1')!.footprint;
+        const middle = { x: 1 + w / 2, y: 1 + h / 2 };
+        store.setCoveredGround(new Set(['1,1']), [middle]);
+        store.selectRoom(1);
+        store.select('flowers_town_1');
+        store.setCursor({ x: 1, y: 1 });
+        expect(await store.place()).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.blocked.occupied');
+        store.setCoveredGround(new Set(['1,1']), [{ ...middle, x: middle.x + 0.1 }]);
+        expect(await store.place()).toBe(true);
     });
 
     it('refuses an indoors piece in the yard', async () => {

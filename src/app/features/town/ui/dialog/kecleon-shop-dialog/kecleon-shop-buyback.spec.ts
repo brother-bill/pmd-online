@@ -41,6 +41,10 @@ describe('KecleonShopDialogComponent — Buy back', () => {
             else this.bag.push({ itemId, qty, stickyQty: 0 });
             return true;
         };
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         removeFromBag = async (itemId: string, qty: number) => {
             const row = this.bag.find(r => r.itemId === itemId);
             if (!row || row.qty < qty) return false;

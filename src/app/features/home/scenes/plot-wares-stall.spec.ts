@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Subject } from 'rxjs';
 import { PlotScene } from './plot.scene';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { SHOP_DIALOG } from '../../../core/dialogs/shop.dialog';
 import { WARES_KEEPER, WARES_KEEPER_3D_OFFSET, WARES_STALLS, WARES_STALL_ART, waresStallBox } from '../config/wares-stall';
 
@@ -68,6 +69,33 @@ describe("Sudowoodo's stall on the plot scene", () => {
         expect(scene.dialogBusy).toBe(false);
     });
 
+    it('is walked into as through a door, black before any of it is fetched, and the walker is held until the player is out', async () => {
+        const steps: string[] = [];
+        const { scene, closed } = subject({
+            livesInPacks: () => true,
+            waresShop: async () => { steps.push('shop'); return { closed }; },
+            throughDoor: async (indoors: () => Promise<void>) => { steps.push('black'); await indoors(); steps.push('camp'); },
+        });
+        call(scene, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(steps).toEqual(['black', 'shop']));
+        expect(scene.dialogBusy).toBe(true);
+        closed.next(undefined);
+        await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
+        expect(steps).toEqual(['black', 'shop', 'camp']);
+        expect(scene.dialogService.openDialog).not.toHaveBeenCalled();
+    });
+
+    it('lets the walker go when that shop fails, and opens the counter where there is only that', async () => {
+        const throughDoor = async (indoors: () => Promise<void>) => indoors();
+        const failed = subject({ livesInPacks: () => true, throughDoor, waresShop: async () => { throw new Error('no chunk'); } }).scene;
+        call(failed, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(failed.dialogBusy).toBe(false));
+        const counter = subject({ livesInPacks: () => true, throughDoor, waresShop: async () => null }).scene;
+        call(counter, 'openAnchor', 'wares');
+        await vi.waitFor(() => expect(counter.dialogService.openDialog).toHaveBeenCalled());
+        expect(counter.dialogBusy).toBe(true);
+    });
+
     it('opens nothing where no stall stands (a visit, a home zone)', () => {
         const { scene } = subject({ anchors: { door: { x: 228, y: 204 } } });
         expect(call(scene, 'openAnchor', 'wares')).toBe(false);
@@ -113,5 +141,9 @@ describe("Sudowoodo's stall on the plot scene", () => {
             expect.objectContaining({ id: WARES_KEEPER.id, species: 'Sudowoodo', x: back.x, y: back.y, dir: 'down', moving: false }),
         ]);
         expect(call(subject().scene, 'waresKeeperFrames')).toEqual([]);
+        // The packs' shop is a hut with a door: he is inside it.
+        usePacks();
+        onTestFinished(() => usePacks(false));
+        expect(call(scene, 'waresKeeperFrames')).toEqual([]);
     });
 });

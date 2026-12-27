@@ -158,7 +158,7 @@ describe('yardCampFacts', () => {
 });
 
 describe('campPlotFacts', () => {
-    it('copies every point, keeps the yard room by identity, and carries slot signs only when given', () => {
+    it('copies every point, keeps the yard room by identity', () => {
         const ground = {
             terrainId: 'forest' as const,
             painting: { key: 'k', image: null, w: 10, h: 20 },

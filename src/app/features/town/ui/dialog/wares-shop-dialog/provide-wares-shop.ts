@@ -11,8 +11,8 @@ export function provideWaresShop(): Provider {
             const dialogs = inject(DialogService);
             return async () => {
                 if (!packsOn()) return null;
-                const { WaresShopDialogComponent } = await import('./wares-shop-dialog.component');
-                return dialogs.open(WaresShopDialogComponent);
+                const { WARES_SHOP_DIALOG, WaresShopDialogComponent } = await import('./wares-shop-dialog.component');
+                return dialogs.open(WaresShopDialogComponent, WARES_SHOP_DIALOG);
             };
         },
     };

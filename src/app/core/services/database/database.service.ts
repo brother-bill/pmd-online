@@ -612,8 +612,9 @@ export interface PmdRunState {
     /** Persistent identity of this particular frozen run, not its reusable seed. */
     collapseSettlementId?: string;
     /**
-     * The whole wallet, in the run from its SOS until the player resumes it
-     * (v23, owner 2026-12-23): named with the freeze (`writeRunState`), moved
+     * The whole wallet, in the run from its SOS, or from a chosen Save &
+     * leave (owner 2026-12-27), until the player resumes it (v23, owner
+     * 2026-12-23): named with the row (`writeRunState`), moved
      * by `SaveService.holdSosWallets` (`save/sos-wallet.ts`). A run an
      * all-clear code thawed keeps it. Absent = frozen before v23, whose
      * wallet never moved.
@@ -2026,10 +2027,15 @@ export class DatabaseService {
         return states.find(s => s.dungeonId === dungeonId) ?? null;
     }
 
-    /** Snapshot a run at a floor boundary (or freeze it awaiting rescue). */
-    async saveRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+    /**
+     * Snapshot a run at a floor boundary (or freeze it awaiting rescue).
+     * `leaving`: the player chose Save & leave, so the row names the wallet
+     * as an SOS does, for `SaveService.holdSosWallets` to move. No other save
+     * of a run in play does.
+     */
+    async saveRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>, leaving = false): Promise<void> {
         await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
-            if (owned()) await this.writeRunState(state);
+            if (owned()) await this.writeRunState(state, leaving);
         });
     }
 
@@ -2163,7 +2169,7 @@ export class DatabaseService {
         return written ?? 0;
     }
 
-    private async writeRunState(written: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+    private async writeRunState(written: Omit<PmdRunState, 'id' | 'updatedAt'>, leaving = false): Promise<void> {
         let state = written;
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
         const { pmdRunState, pmdProfile, pmdStorage } = await this.collections();
@@ -2176,10 +2182,12 @@ export class DatabaseService {
             state = { ...state, walletAtCollapse: own.walletAtCollapse, collapseSettlementId: own.collapseSettlementId };
         }
         // (`?.`: some specs open the run-state collection alone.)
-        const walletAtCollapse = frozen
+        const named = frozen || leaving
             ? (state.walletAtCollapse ?? (await pmdProfile?.findOne('main').exec())?.money)
             // Rescued by a code and not yet resumed: still holding it.
-            : (state.walletAtCollapse || undefined);
+            : state.walletAtCollapse;
+        // 0 says something of an SOS alone: this one was not from before v23.
+        const walletAtCollapse = frozen ? named : (named || undefined);
         if (own && !runHoldsRestock([state], { runSeed: own.runSeed, floor: own.pitParty?.[0]?.restockFloor ?? 0 })) {
             await closeRestocksOf(pmdStorage, own);
         }

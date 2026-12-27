@@ -39,19 +39,19 @@ export const DEFAULT_SHARE_IMAGE = Object.freeze({
 export const SEARCH_PATH = '/wiki/search/';
 
 /**
- * The one API prefix a static page may link to: api-time's Discuss route,
- * `<prefix><kind>/<id>`. A plain GET redirects to the topic's Discord post
- * and creates the post on the first press, so `check.ts` accepts such a link
- * only with `rel="nofollow"`, and `public/robots.txt` disallows the prefix.
+ * The one API prefix a static page may name: api-time's Discuss route,
+ * `<prefix><kind>/<id>`. A press redirects to the topic's Discord post and
+ * creates the post if it is the first, so `check.ts` accepts the prefix only
+ * as where a form posts, never in a link, and `public/robots.txt` disallows it.
  */
-export const API_LINK_PREFIX = '/api/pmd/wiki/discuss/';
+export const API_POST_PREFIX = '/api/pmd/wiki/discuss/';
 
-/** What a Discuss link can be about. */
+/** What a Discuss button can be about. */
 export type DiscussKind = 'move' | 'ability';
 
-/** The Discuss link of a move (`moveAnchor(name)`) or an ability (its id). Draw it with `discussLink` (`discuss-link.ts`). */
-export function discussHref(kind: DiscussKind, id: string): string {
-    return `${API_LINK_PREFIX}${kind}/${id}`;
+/** Where the Discuss button of a move (`moveAnchor(name)`) or an ability (its id) posts. Draw it with `discussButton` (`discuss-button.ts`). */
+export function discussPath(kind: DiscussKind, id: string): string {
+    return `${API_POST_PREFIX}${kind}/${id}`;
 }
 
 /** The About page (`pages/about/`), linked from every page's footer. */

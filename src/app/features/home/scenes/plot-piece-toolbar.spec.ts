@@ -160,7 +160,6 @@ function tapSetup(opts: { drawable?: boolean; underCursor?: boolean; held?: stri
         visitCursor: null,
         editor,
         visits: { readOnly: () => opts.readOnly ?? false, snapshot: () => null },
-        lotView: () => null,
         pieceToolbar: { drawable: () => opts.drawable ?? true },
         crashReports: { reportRejection: () => () => undefined },
     });

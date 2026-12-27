@@ -14,7 +14,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { cropOf } from '../../../../../shared/config/crops.config';
-import { isFlowerRow } from '../../../../../shared/config/flower-genetics';
 import { packsOn } from '../../../../../shared/config/pack-assets';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslateService } from '@ngx-translate/core';
@@ -79,6 +78,7 @@ import { CraftingService } from '../../../../../core/services/craft-bench/crafti
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
@@ -124,11 +124,15 @@ import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/l
 import { LibGameButtonDirective, LibGamepadButton, LibToolTipDirective } from '@singularity/ngx-ui';
 import { EmotePreviewComponent } from '../../../../multiplayer/ui/emote-preview/emote-preview.component';
 import { FurniturePictureComponent } from '../../../../../shared/components/item-icon/furniture-picture.component';
+import { FlowerPictureComponent } from '../../../../../shared/components/item-icon/flower-picture.component';
+import { FLOWER_ROW_SEED_GENES, flowerColour, flowerSpeciesOf, isFlowerRow, type FlowerColour, type FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { pictureModelId } from '../../../../../shared/components/item-icon/model-picture.service';
 import { WornPreviewComponent } from '../../worn-preview/worn-preview.component';
 import type { EmotePreviewSpeaker } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
+import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
+import { ITEM_TILE_HEIGHT, ITEM_TILE_MIN_WIDTH, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/components/item-icon/item-tile-fit';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { PmdItemShelfComponent } from '../../../../../shared/components/item-icon/item-shelf.component';
 import type { ItemShelfDetail } from '../../../../../shared/components/item-icon/item-shelf.component';
@@ -500,6 +504,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '[class.beside]': 'beside' },
     imports: [LibToolTipDirective,
         OnlineUnavailableComponent,
         LibGameButtonDirective,
@@ -519,9 +524,10 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
         EmotePreviewComponent,
         WornPreviewComponent,
         FurniturePictureComponent,
+        FlowerPictureComponent,
     ],
     template: `
-        <app-pmd-dialog-frame [label]="title" size="full" fillBody="rest" [scroll]="closedShort() ? 'body' : 'none'">
+        <app-pmd-dialog-frame [label]="title" [size]="beside ? 'panel' : 'full'" fillBody="rest" [quietFooter]="beside && !notice()" [scroll]="closedShort() ? 'body' : 'none'">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <!-- Sudowoodo's day (#4598): the server's weekday set, or
                  the season's line on a seasonal day, and when the stock next
@@ -554,6 +560,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                 #strip="pmdTabStrip"
                 class="tabs"
                 [class.shelves]="kind === 'wares'"
+                [class.single]="beside && tabs().length < 2"
                 pmdDialogHeader
                 [overflow]="kind === 'wares' && phone() ? 'scroll' : 'wrap'"
                 [tabs]="tabs()"
@@ -614,6 +621,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                      (owner playtest 2026-11-13). Pressing a cell moves focus
                      onto its button; Escape or B comes back (back). -->
                 <app-pmd-item-shelf
+                    [under]="beside"
                     [detail]="panelDetail()"
                     [shortcutAction]="shortcutAction()"
                     [preview]="selectedHasStage()"
@@ -631,6 +639,8 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     #grid="appPmdIconGrid"
                     [appPmdIconGrid]="rows()"
                     [appPmdItemTileFit]="rows().length"
+                    [appPmdItemTileMinWidth]="beside ? TILE_BESIDE : TILE_MIN"
+                    [appPmdItemTileHeight]="tileHeight"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailPreview]="false"
                     [hoverDetailDisabled]="terrainPickerOpen()"
@@ -726,14 +736,18 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                     <app-emote-preview
                         class="stage-preview"
                         mode="stage"
+                        [play]="playing() === row.key"
                         [emoteId]="row.key"
                         [speaker]="shownOn()" />
+                    } @else if (flowerOf(row.key); as flower) {
+                    <!-- A seed shows what it grows into. -->
+                    <app-flower-picture class="stage-preview furniture" data-testid="seed-preview" [species]="flower.species" [colour]="flower.colour" />
                     } @else if (isPictured(row.key)) {
                     <app-furniture-picture class="stage-preview furniture" [itemId]="row.key" (failed)="iconFailed(row.key)" />
                     } @else if (pieceFor(row.key); as piece) {
                     <app-worn-preview
                         class="stage-preview"
-                        [layout]="phone() ? 'rows' : 'compass'"
+                        [layout]="phone() || beside ? 'rows' : 'compass'"
                         [piece]="piece"
                         [wearer]="shownOn()">
                         @if (previewFor(row.key); as preview) {
@@ -758,6 +772,16 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                         (click)="act(row)">
                         {{ row.action }}
                     </button>
+                    @if (reduceMotion() && isEmote(row.key)) {
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        data-testid="emote-play"
+                        [attr.aria-label]="t(playing() === row.key ? 'story.shop.emote.stop_aria' : 'story.shop.emote.play_aria', { name: row.name })"
+                        (click)="playing.set(playing() === row.key ? null : row.key)">
+                        {{ t(playing() === row.key ? 'story.shop.emote.stop' : 'story.shop.emote.play') }}
+                    </button>
+                    }
                     }
                 </ng-container>
                 </app-pmd-item-shelf>
@@ -806,6 +830,55 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                its upper bound (item-tile-fit.ts). */
             app-pmd-dialog-frame {
                 --pmd-icon-gap: var(--ui-space-2, 4px);
+            }
+
+            /* In a panel (ShopDialogData.beside): no window, only what is in it. */
+            :host(.beside) {
+                display: flex;
+                flex: 1 1 auto;
+                min-width: 0;
+                min-height: 0;
+            }
+
+            :host(.beside) .footer:empty {
+                display: none;
+            }
+
+            /* The shelf and the picture share a panel: one more row of wares. */
+            :host(.beside) .stage-preview {
+                --stage-height: 96px;
+                --worn-height: 96px;
+            }
+
+            /* A narrow panel (item-shelf's container): as high as the name and Buy beside it. */
+            @container (max-width: 400px) {
+                :host(.beside) .stage-preview {
+                    --stage-height: 72px;
+                    --worn-height: 72px;
+                }
+            }
+
+            /* A phone held sideways: what the words and Buy leave of the pane. */
+            @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+                :host(.beside) .stage-preview {
+                    --stage-height: 100%;
+                    --worn-height: 100%;
+                    height: 100%;
+                    min-height: 0;
+                }
+            }
+
+            :host(.beside) .money {
+                flex: 1 1 auto;
+            }
+
+            :host(.beside) .tabs {
+                flex: 1 0 100%;
+            }
+
+            :host(.beside) .title,
+            :host(.beside) .tabs.single {
+                display: none;
             }
 
             /* Grid mode is size="full" — a counter is a workspace, and the
@@ -1190,6 +1263,15 @@ export class KecleonShopDialogComponent {
         this.kind === 'wares' ? 'story.shop.keeper.sudowoodo' : 'story.shop.keeper.kecleon';
     protected readonly title = this.t(TITLE_KEYS[this.kind]);
 
+    /** Its shelves are in a panel of the walk-in shop. */
+    protected readonly beside = !!this.data?.beside;
+    protected readonly reduceMotion = inject(UiSettingsService).reduceMotion;
+    /** The emote the player asked to see move, where nothing moves by itself. */
+    protected readonly playing = signal<string | null>(null);
+    protected readonly TILE_MIN = ITEM_TILE_MIN_WIDTH;
+    protected readonly TILE_BESIDE = 106;
+    protected readonly tileHeight = this.beside ? ITEM_TILE_SHORT_HEIGHT : ITEM_TILE_HEIGHT;
+
     /**
      * The furniture is the art packs', sold in the shop the player walks
      * round: this counter keeps what is no furniture, and the old pieces are
@@ -1209,7 +1291,7 @@ export class KecleonShopDialogComponent {
      */
     private readonly openTabs: readonly { key: ShopTab; label: string }[] =
         this.kind === 'wares'
-            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].map(({ key }) => ({
+            ? [...WARES_CATEGORIES.filter(({ key }) => !this.besidePacks || BESIDE_PACKS.has(key)), { key: 'sell' as const }, { key: 'buyback' as const }].filter(({ key }) => this.shows(key)).map(({ key }) => ({
                   key,
                   label: this.t(TAB_LABEL_KEYS[key]),
               }))
@@ -1231,13 +1313,24 @@ export class KecleonShopDialogComponent {
                   { key: 'emotes', label: this.t(TAB_LABEL_KEYS.emotes) },
                   { key: 'sell', label: this.t(TAB_LABEL_KEYS.sell) },
                   { key: 'buyback', label: this.t(TAB_LABEL_KEYS.buyback) },
-              ]
+              ].filter((entry): entry is { key: ShopTab; label: string } => this.closedShows(entry.key as ShopTab))
             : this.openTabs,
     );
 
+    /** Whether a shelf is one of those this counter was opened for; all of them are, but in a panel. */
+    private shows(key: ShopTab): boolean {
+        const { beside } = this.data ?? {};
+        return !beside || (beside as readonly ShopTab[]).includes(key);
+    }
+
+    /** At a closed stall: "closed" stands for the shelves that need its stock, where one of those was asked for. */
+    private closedShows(key: ShopTab): boolean {
+        return key === 'closed' ? !this.beside || this.openTabs.some(({ key: open }) => open !== 'emotes' && open !== 'sell' && open !== 'buyback') : this.shows(key);
+    }
+
     /** Just the keys, for the loop that rebuilds the pane (see the template). */
     protected readonly tabKeys = computed<readonly ShopTab[]>(() => this.tabs().map(entry => entry.key));
-    protected readonly tab = signal<ShopTab>((this.openTabs.find(({ key }) => key === this.data?.tab) ?? this.openTabs[0]).key);
+    protected readonly tab = signal<ShopTab>(this.openTabs[0].key);
     /** Try again is asking api-time; a second press joins it. */
     protected readonly retrying = signal(false);
     /** Sudowoodo's face for the closed stall; null until (or unless) the CDN answers. */
@@ -2276,10 +2369,16 @@ export class KecleonShopDialogComponent {
         return this.kind === 'wares' && !this.brokenIcons().has(key) && pictureModelId(key) !== null;
     }
 
+    /** The flower a bed of seeds grows into, in the color it blooms (owner, 2026-12-24); null for any other ware. */
+    protected flowerOf(key: string): { readonly species: FlowerSpecies; readonly colour: FlowerColour } | null {
+        const species = flowerSpeciesOf(key), genes = FLOWER_ROW_SEED_GENES[key];
+        return species && genes ? { species, colour: flowerColour(species, genes) } : null;
+    }
+
     /** The cursor is on a ware the Buy panel shows large: on your Pokémon, or as its model (`[pmdShelfPreview]`). */
     protected readonly selectedHasStage = computed(() => {
         const row = this.selected();
-        return !!row && (this.isEmote(row.key) || !!this.pieceFor(row.key) || this.isPictured(row.key));
+        return !!row && (this.isEmote(row.key) || !!this.pieceFor(row.key) || !!this.flowerOf(row.key) || this.isPictured(row.key));
     });
 
     /** "Pikachu's face" for a face emote, which is sold per Pokémon; nothing for any other ware. */
@@ -2664,7 +2763,11 @@ export class KecleonShopDialogComponent {
         this.terrainPickerOpen.set(true);
         try {
             const before = this.terrains.terrain();
-            const data: TerrainPickerData = { price: BALANCE.terrainRepickPrice };
+            // A player who closed the camp window without a pick still has the free one.
+            const data: TerrainPickerData = await this.terrains.pickOwed()
+                ? { welcome: 'again' }
+                : { price: BALANCE.terrainRepickPrice };
+            if (this.destroyRef.destroyed) return;
             const ref = this.dialogs.open<TerrainPickerDialogComponent, unknown>(
                 TerrainPickerDialogComponent,
                 { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
@@ -2791,9 +2894,7 @@ export class KecleonShopDialogComponent {
         if (piece) return this.t(wardrobeKey(piece.id));
         const recipe = scrollWareRecipe(itemKey);
         if (recipe) {
-            const output = recipe.output.kind === 'accessory'
-                ? this.t(wardrobeKey(recipe.output.id))
-                : this.itemName(recipe.output.id);
+            const output = craftOutputName(recipe.id, (key, params) => this.t(key, params));
             return this.t('story.shop.workshop.scroll.name', { item: output });
         }
         const emote = getEmoteDef(itemKey);

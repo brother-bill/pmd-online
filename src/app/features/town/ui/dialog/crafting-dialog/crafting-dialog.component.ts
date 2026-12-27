@@ -15,11 +15,13 @@ import { CRAFTING_TABLE_ID } from '../../../../../shared/config/furniture-regist
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
-import { wardrobeKey } from '../../../../../shared/config/accessories.config';
-import { CRAFT_RECIPES, CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
-import type { CraftOutput, CraftRecipeDef, CraftStationId, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
+import { warePicture } from '../../../../../shared/config/pack-assets';
+import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
+import { CRAFT_STATIONS, CRAFT_TABLE_UPGRADES, craftLevelOf, nextCraftTableUpgrade, offeredCraftRecipes, upgradeLevelOf } from '../../../../../shared/config/craft-recipes.config';
+import type { CraftRecipeDef, CraftStationId, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
 import { craftability, craftCountLimit, craftCounts, recipeNeeds } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import type { Craftability, CraftCountLimit } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import { craftOutputName } from '../../../../../shared/lib/craft-resolver/craft-output-name';
 import { CRAFT_CATEGORIES, craftCategory, materialSources } from '../../../../../shared/lib/craft-resolver/craft-catalog';
 import type { CraftCategory, MaterialSource } from '../../../../../shared/lib/craft-resolver/craft-catalog';
 import type { ThemeTag } from '../../../../../shared/config/dungeon-registry';
@@ -99,6 +101,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     declined: 'story.crafting.announce.declined',
     wardrobe: 'story.crafting.announce.wardrobe',
     level: 'story.crafting.announce.upgraded',
+    home: 'story.crafting.announce.home',
 };
 
 /**
@@ -197,7 +200,9 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
              shape, never the name. -->
         <ng-template #thumb let-row let-lazy="lazy">
             <span class="thumb" [class.silhouette]="!row.known" aria-hidden="true">
-                @if (hasIcon(iconOf(row))) {
+                @if (pictureOf(row); as picture) {
+                <img class="art" alt="" [src]="picture" [attr.loading]="lazy ? 'lazy' : null" (error)="iconFailed(row.recipe.output.id)" />
+                } @else if (hasIcon(iconOf(row))) {
                 <app-item-icon class="art" [itemId]="iconOf(row)" [lazy]="!!lazy" (failed)="iconFailed(iconOf(row))" />
                 } @else { ? }
             </span>
@@ -319,7 +324,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             <ng-container [ngTemplateOutlet]="thumb" [ngTemplateOutletContext]="{ $implicit: row }" />
                             <span class="output-lines">
                                 <h3 class="output-name" [id]="detailId">
-                                    {{ row.known ? outputName(row.recipe.output) : rowLabel(row) }}
+                                    {{ row.known ? outputName(row.recipe) : rowLabel(row) }}
                                 </h3>
                                 <span class="output-qty">
                                     {{ row.upgradesTo ? opensLine(row.upgradesTo) : t('story.crafting.makes', { qty: row.recipe.output.qty }) }}
@@ -998,7 +1003,7 @@ export class CraftingDialogComponent {
 
     /** Every recipe of this trade, with its category. */
     private readonly stationRows = computed(() =>
-        CRAFT_RECIPES.filter(recipe => recipe.station === this.station()).map(recipe => ({
+        offeredCraftRecipes().filter(recipe => recipe.station === this.station()).map(recipe => ({
             recipe,
             category: craftCategory(recipe),
         })),
@@ -1049,7 +1054,7 @@ export class CraftingDialogComponent {
         if (!row || !counts) return null;
         const space = this.space();
         const outputId = row.recipe.output.id;
-        return craftCountLimit(row.recipe, counts, qty => !space || grantDestination(space, outputId, qty) !== null);
+        return craftCountLimit(row.recipe, counts, qty => !space || row.recipe.output.kind === 'ware' || grantDestination(space, outputId, qty) !== null);
     });
 
     /** The picker's top: never below one, so a short recipe still says what one craft needs. */
@@ -1215,6 +1220,11 @@ export class CraftingDialogComponent {
         return row.upgradesTo ? CRAFTING_TABLE_ID : row.recipe.output.id;
     }
 
+    /** The picture of a piece of the art packs; null for all else, which an item's icon shows. */
+    protected pictureOf({ recipe: { output } }: RecipeRow): string | null {
+        return output.kind === 'ware' && !this.brokenIcons().has(output.id) ? warePicture(output.id) : null;
+    }
+
     protected rowState(row: RecipeRow): string {
         if (row.needsLevel) return this.t('story.crafting.row.level', { level: row.needsLevel });
         if (!row.known) return this.lockedState(row.recipe);
@@ -1233,7 +1243,7 @@ export class CraftingDialogComponent {
      * only what kind of thing it makes ("Undiscovered statue").
      */
     protected rowLabel(row: RecipeRow): string {
-        if (row.known) return this.outputLabel(row.recipe.output);
+        if (row.known) return this.outputLabel(row.recipe);
         return this.t('story.crafting.row.undiscovered', { category: this.t(`story.crafting.kind.${row.category}`) });
     }
 
@@ -1319,13 +1329,13 @@ export class CraftingDialogComponent {
     /** The recipe that makes a craftable item: a known one before one still to learn. */
     private recipeMaking(itemId: string): string {
         const known = this.crafting.known();
-        const makes = CRAFT_RECIPES.filter(recipe => recipe.output.kind === 'item' && recipe.output.id === itemId);
+        const makes = offeredCraftRecipes().filter(recipe => recipe.output.kind === 'item' && recipe.output.id === itemId);
         return (makes.find(recipe => known.has(recipe.id)) ?? makes[0]).id;
     }
 
     /** Go to the recipe that makes a material: its station, every category, focus on its row. */
     protected goToRecipe(recipeId: string): void {
-        const recipe = CRAFT_RECIPES.find(row => row.id === recipeId);
+        const recipe = offeredCraftRecipes().find(row => row.id === recipeId);
         if (!recipe) return;
         this.station.set(recipe.station);
         this.category.set('all');
@@ -1349,14 +1359,15 @@ export class CraftingDialogComponent {
     }
 
     /** The row's label: the output's name, with its count when a craft makes more than one. */
-    protected outputLabel(output: CraftOutput): string {
-        const name = this.outputName(output);
+    protected outputLabel(recipe: CraftRecipeDef): string {
+        const { output } = recipe;
+        const name = this.outputName(recipe);
         return output.qty > 1 ? this.t('story.crafting.row.many', { item: name, qty: output.qty }) : name;
     }
 
-    protected outputName(output: CraftOutput): string {
-        if (output.kind === 'level') return this.t('story.crafting.upgrade.name', { level: this.level() + 1 });
-        return output.kind === 'accessory' ? this.t(wardrobeKey(output.id)) : this.itemName(output.id);
+    protected outputName(recipe: CraftRecipeDef): string {
+        if (recipe.output.kind === 'level') return this.t('story.crafting.upgrade.name', { level: this.level() + 1 });
+        return craftOutputName(recipe.id, (key, params) => this.t(key, params));
     }
 
     private itemName(itemId: string): string {
@@ -1429,7 +1440,7 @@ export class CraftingDialogComponent {
         if (result.ok) {
             const output = result.recipe.output;
             if (result.delivery === 'level') return this.t(DELIVERED.level, { level: this.level() });
-            return this.t(DELIVERED[result.delivery], { item: this.outputName(output), qty: output.qty * result.count });
+            return this.t(DELIVERED[result.delivery], { item: this.outputName(result.recipe), qty: output.qty * result.count });
         }
         switch (result.reason) {
             case 'not-known':
@@ -1440,8 +1451,10 @@ export class CraftingDialogComponent {
                 return this.t('story.crafting.why.level', { level: result.recipe ? craftLevelOf(result.recipe) : this.maxLevel });
             case 'owned':
                 return this.t('story.crafting.refused.owned', {
-                    item: result.recipe ? this.outputName(result.recipe.output) : '',
+                    item: result.recipe ? this.outputName(result.recipe) : '',
                 });
+            case 'home-full':
+                return this.t('packRooms.wares.whyNot.full', { most: PACK_HOME_MOST.wares });
             case 'unknown':
                 return this.t('story.crafting.refused.unknown');
         }

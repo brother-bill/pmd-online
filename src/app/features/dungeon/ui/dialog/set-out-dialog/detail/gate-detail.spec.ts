@@ -299,7 +299,8 @@ describe('gateDetail', () => {
             pitRest.enabled = false;
             const off = entryInfo(infoContext(), { kind: 'pit' }).rules;
             expect(off).toEqual(pitDetail.rules.filter(rule => !rule.includes('rest floor')));
-            expect(off).toHaveLength(pitDetail.rules.length - 1);
+            // The restock is on a rest floor, so its line goes too
+            expect(off).toHaveLength(pitDetail.rules.length - 2);
         } finally {
             pitRest.enabled = shipped;
         }

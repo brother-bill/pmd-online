@@ -335,7 +335,8 @@ export class ControlsDialogComponent {
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting, and so
      * is a key refused for its sake. Today that is only the home's 3D view
-     * key and its camera, the camp's camera and its row's focus key
+     * key and its camera, the camp's camera and the way to the
+     * notice a failed 3D view leaves
      * (`BALANCE.home3dEnabled`, and a camp in `CAMP_3D_TERRAINS`), and the
      * lake's Cheer (`BALANCE.sharedPier`).
      */

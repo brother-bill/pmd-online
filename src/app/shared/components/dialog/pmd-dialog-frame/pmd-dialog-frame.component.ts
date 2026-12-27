@@ -240,6 +240,8 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
  * whole viewport, for the 3D editors of the Dev tools. Everything said of
  * `full` here and below holds for it.
  *
+ * `size="place"` is `screen` without the window: see the input.
+ *
  * Opt IN per state, not per dialog: `table-dialog` binds it to the board
  * phase only, because a full-screen panel holding four menu buttons reads
  * as broken. The input is a string union rather than a boolean for exactly
@@ -369,8 +371,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
     host: {
         '[class.scroll-child]': "scroll() === 'child'",
         '[class.scroll-none]': "scroll() === 'none'",
-        '[class.size-full]': "size() !== 'auto'",
-        '[class.size-screen]': "size() === 'screen'",
+        '[class.size-full]': "size() !== 'auto' && size() !== 'panel'",
+        '[class.size-screen]': "whole()",
+        '[class.size-place]': "size() === 'place'",
+        '[class.size-panel]': "size() === 'panel'",
         '[class.closable]': 'showClose()',
         '[class.classic]': "variant() === 'classic'",
         '[class.quiet-foot]': 'quietFooter()',
@@ -392,7 +396,7 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
              fills a phone's screen, where it is the ONE scroller and the
              title pins to its top (see "Filling a phone's screen"). -->
         <app-pmd-scroll-shell class="frame-column-shell" fill>
-            <div class="frame-column" [appPmdDialogScroll]="filled() && !(size() === 'screen' && scroll() === 'child')">
+            <div class="frame-column" [appPmdDialogScroll]="filled() && size() !== 'place' && !(whole() && scroll() === 'child')">
                 <div class="frame-head">
                     @if (title()) {
                         <h2 class="frame-title">{{ title() }}</h2>
@@ -1088,6 +1092,73 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 min-height: 0;
             }
 
+            :host(.size-place) {
+                --pmd-frame-pad-y: 0px;
+                --pmd-dialog-pad-x: 0px;
+                --pmd-frame-edge: 0px;
+                --pmd-frame-radius: 0px;
+                background: #000;
+                border: 0;
+                box-shadow: none;
+            }
+
+            :host(.size-place) .frame-head,
+            :host(.size-place) .frame-head-band {
+                display: none;
+            }
+
+            :host(.size-panel) {
+                flex: 1 1 auto;
+                width: auto;
+                min-width: 0;
+                max-width: none;
+                height: auto;
+                min-height: 0;
+                max-height: none;
+                padding: 0;
+                border: 0;
+                border-radius: 0;
+                background: none;
+                box-shadow: none;
+                --pmd-frame-edge: 0px;
+                --pmd-frame-pad-y: 0px;
+                --pmd-dialog-pad-x: 0px;
+            }
+
+            /* The frame around a panel has these class names too, and its
+               fill and place rules reach in: the class is repeated to
+               outrank them. */
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-column-shell,
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-column {
+                display: contents;
+            }
+
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-head {
+                display: flex;
+                flex-flow: row wrap;
+                align-items: center;
+                column-gap: var(--ui-space-4, 8px);
+            }
+
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-head-band {
+                display: none;
+            }
+
+            :host(.size-panel) .frame-foot {
+                border: 0;
+                background: none;
+            }
+
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-body-shell {
+                height: auto;
+                min-height: 0;
+                margin-top: 0;
+            }
+
+            :host(.size-panel.size-panel.size-panel.size-panel) .frame-body {
+                height: 100%;
+            }
+
             /* An editor (size="screen") windows itself to the box it is
                given, so the column has no bar to leave room for. */
             :host(.pmd-frame-fill.size-screen.scroll-child) .frame-column {
@@ -1160,9 +1231,14 @@ export class PmdDialogFrameComponent {
      * dialog whose content is a workspace (a board, a canvas, a map)
      * rather than a column of controls. See the class doc. 'screen': the
      * whole safe area on every device, as a phone's fill is: for an editor,
-     * which wants all the room there is (owner 2026-12-21).
+     * which wants all the room there is (owner 2026-12-21). 'place': the
+     * same with no window about it at all, for somewhere the player walks
+     * (owner 2026-12-26): no edge, header row or X, and black behind it. Its
+     * content has the way out. 'panel': one dialog's content shown inside
+     * another's, in the box it is given and with nothing of a window.
      */
-    readonly size = input<'auto' | 'full' | 'screen'>('auto');
+    readonly size = input<'auto' | 'full' | 'screen' | 'place' | 'panel'>('auto');
+    protected readonly whole = computed(() => this.size() === 'screen' || this.size() === 'place');
     /**
      * The panel's look. 'modern' (default): a soft hairline edge, rounded
      * corners, and a header and footer band. 'classic': the main menu's
@@ -1249,7 +1325,7 @@ export class PmdDialogFrameComponent {
      * its layout (`phoneLayout`).
      */
     protected readonly filled = computed(
-        () => !!this.dialogRef && (this.size() === 'screen' || (this.phoneLayout() === 'fill' && this.phoneScreen())),
+        () => !!this.dialogRef && (this.whole() || (this.phoneLayout() === 'fill' && this.phoneScreen())),
     );
 
     /**
@@ -1260,6 +1336,7 @@ export class PmdDialogFrameComponent {
         () =>
             !!this.dialogRef &&
             this.closable() &&
+            this.size() !== 'place' &&
             (this.explicitClose() || !this.dialogRef.config?.disableClose),
     );
 

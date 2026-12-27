@@ -695,6 +695,15 @@ way:
   the server. A descent fought against a crew has none: none of a crew joins.
 - A server from before `floor` ignores it and refuses such a shiny for good, so
   a build that sends it ships after the server that reads it.
+- A mini boss of the Pit that joins ([doc 103](103-pit-mini-bosses.md) §2.3), in
+  either coat, on a run with a number (`pitMiniReceiptAsk`, the kind
+  `pit-mini`). It is asked about under the id its question names
+  (`shinyRosterId`), as the Pokémon that joined. The receipt comes back as a
+  boss's.
+- A server from before `pit-mini` refuses a whole request that holds one. So
+  that kind goes in requests of its own, after the others, and once refused it
+  is not asked for again until the page is loaded anew. It waits in the save
+  until then.
 
 - A run the register has not opened yet waits in the same list and is opened
   under the key it was first asked with, however long that takes.
@@ -741,9 +750,9 @@ on the list, or leaves it when it is final. Any other answer keeps the pick.
 registered after the run, and how many places are left today.
 
 - The yes or no is the rule its receipt is asked under: `receiptWanted` for a
-  wild one, `bossReceiptAsk` for a boss. A rescued Pokémon that asks in town
-  and a wild shiny or a mini boss of the Pit get no receipt, so the line says
-  no and leaves the number out.
+  wild one, `bossReceiptAsk` for a boss, `pitMiniReceiptAsk` for a mini boss of
+  the Pit. A rescued Pokémon that asks in town and a wild shiny of the Pit get
+  no receipt, so the line says no and leaves the number out.
 - A boss that is not shiny is told the boss places left (`placesFor`).
 - The number is the one the open list came with (`OpenReceiptsService.placesToday`),
   read in town or as the run opens. The question never waits for it: one

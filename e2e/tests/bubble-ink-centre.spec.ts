@@ -120,6 +120,18 @@ async function sendLine(page: Page, line: (typeof LINES)[number]): Promise<void>
         return (l.chat ? api.sendChat(l.chat) : api.playEmote(l.emote)) as boolean;
     }, line);
     expect(sent, `${line.label}: the line was refused`).toBe(true);
+    if (!line.emote) return;
+    // The body acts the emote out too (the heart's is a Hop), and the bubble
+    // stands on the pose's own drawn top, so it rises with the gesture and
+    // comes down after it. The gesture runs on the sprite's clock, not the
+    // frozen one: seen to start and to end, the bubble is where it stays.
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        while (api.walkerAnimation() === 'Idle') await frame();
+        while (api.walkerAnimation() !== 'Idle') await frame();
+        await frame();
+    });
 }
 
 /**

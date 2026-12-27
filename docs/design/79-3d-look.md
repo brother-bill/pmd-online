@@ -288,10 +288,9 @@ Each is a run of the same script, merged into the same `results.json`
   on: `PROBE_VIEWS=house PROBE_PRESETS=high`.
 - **The second home style** (the dome, `setHomeHouse`): `PROBE_VIEWS=dome`.
 - **The room's yard shell.** All seven camps draw in 3D
-  (`CAMP_3D_TERRAINS`), and `camp-3d-default.spec.ts` asserts that a friend
-  plot's show home is toured in the camp's view. So the room's outdoor shell
-  (`Home3dScene` with `shell.outdoors`) may be unreachable for a player.
-  `PROBE_VIEWS=yard` tours plot-0 and records which view draws it.
+  (`CAMP_3D_TERRAINS`), and the friend plots whose slots it drew are gone
+  (2026-12-25). So the room's outdoor shell (`Home3dScene` with
+  `shell.outdoors`) may be unreachable for a player.
 - Ultra, which needs a GPU box rather than SwiftShader.
 
 A full run is about five hours here. Run it in parts, under `setsid`, so a
@@ -1080,9 +1079,8 @@ of #4819 (§6–§13). What is left:
 - none (proposed as a fleet ticket by job 10667) The probe runs §5 lists and
   no later section took: the software row for the camp and the room, the
   camp at High (golden's last four switches and the night row), the room at
-  High with every switch, the dome (`PROBE_VIEWS=dome`), and the yard shell
-  (`PROBE_VIEWS=yard`, which also answers whether a player can reach the
-  room's outdoor shell), merged into `results.json` with `PROBE_MERGE=1`.
+  High with every switch, and the dome (`PROBE_VIEWS=dome`), merged into
+  `results.json` with `PROBE_MERGE=1`.
 - none (needs a GPU box, which the fleet does not have) Ultra, and a GPU
   bench of the room's AO at High (§5, §12, "Bench").
 - none (conditional: only if fix orders 1–4 leave a gap) Fix order 5's

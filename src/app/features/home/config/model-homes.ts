@@ -126,7 +126,7 @@ const CHANSEY: ModelHome = {
     teamNameKey: 'story.home.visit.model_team.chansey',
     snapshot: {
         tier: 2,
-        terrain: 'garden',
+        terrain: 'spring',
         house: 'house',
         rooms: [
             room('main', 12, 8, [

@@ -26,10 +26,10 @@ import type { PlacedItem, RoomLayout } from '../home-layout/placement';
  *  3. **The radiant chain is a chain**: no gold can on a hybrid, no radiant.
  */
 
-const SPRING = '2026-04-10';
-const SPRING_NEXT = '2026-04-11';
-const WINTER = '2026-01-10';
-const WINTER_NEXT = '2026-01-11';
+const SPRING = '2026-04-22';
+const SPRING_NEXT = '2026-04-23';
+const WINTER = '2026-01-21';
+const WINTER_NEXT = '2026-01-22';
 
 function yard(placed: PlacedItem[]): RoomLayout {
     return { id: 'yard', w: 8, h: 4, placed };
@@ -55,7 +55,7 @@ describe('v2 off is D4, draw for draw', () => {
             const room = yard([
                 bloom('a', 2, 1, { wateredDay: SPRING }),
                 bloom('b', 3, 1, { wateredDay: SPRING }),
-                bloom('c', 6, 2, { wateredDay: '2026-04-08' }),
+                bloom('c', 6, 2, { wateredDay: '2026-04-20' }),
             ]);
             const plain = rollGarden({ room, tier: 4, plotSeed: seed, from: SPRING, to: SPRING_NEXT });
             const neutral = rollGarden({
@@ -85,7 +85,7 @@ describe('friends, cans, residents and seasons raise the breed chance', () => {
     it('reads the better can from either parent, on that night only', () => {
         const can = rate(3000, pair({ b: { day: SPRING, can: 2 } }));
         expect(can).toBeGreaterThan(BALANCE.flowerBreedChance + BALANCE.gardenV2.wateringCans[2].breedBonus - 0.04);
-        const stale = rate(3000, pair({ b: { day: '2026-04-09', can: 2 } }));
+        const stale = rate(3000, pair({ b: { day: '2026-04-21', can: 2 } }));
         expect(stale).toBeCloseTo(rate(3000, pair()), 5);
     });
 
@@ -133,8 +133,8 @@ describe('Grass-type residents water a bed a night', () => {
 
     it('waters the thirstiest flower that would not drink, and says who did', () => {
         const room = yard([
-            bloom('fresh', 1, 1, { wateredDay: '2026-04-09' }),
-            bloom('dry', 4, 1, { wateredDay: '2026-04-08' }),
+            bloom('fresh', 1, 1, { wateredDay: '2026-04-21' }),
+            bloom('dry', 4, 1, { wateredDay: '2026-04-20' }),
             bloom('drank', 6, 1, { wateredDay: SPRING }),
         ]);
         const result = roll(room, SPRING, SPRING_NEXT, 3, { helpers: grass });
@@ -145,14 +145,14 @@ describe('Grass-type residents water a bed a night', () => {
     });
 
     it('stays in on a rainy night, when everything drank anyway', () => {
-        const room = yard([bloom('dry', 4, 1, { wateredDay: '2026-04-08' })]);
+        const room = yard([bloom('dry', 4, 1, { wateredDay: '2026-04-20' })]);
         expect(rollGarden({ room, tier: 4, plotSeed: 3, from: SPRING, to: SPRING_NEXT, rain: true, helpers: grass })
             .events.filter(e => e.kind === 'helped')).toEqual([]);
     });
 
     it('saves a wilt from dying', () => {
         // Three dry days already: without help it dies tonight.
-        const room = yard([bloom('w', 4, 1, { stage: 'wilted', wateredDay: '2026-04-07' })]);
+        const room = yard([bloom('w', 4, 1, { stage: 'wilted', wateredDay: '2026-04-19' })]);
         expect(roll(room, SPRING, SPRING_NEXT, 3).events.map(e => e.kind)).toContain('died');
         const saved = roll(room, SPRING, SPRING_NEXT, 3, { helpers: grass });
         expect(saved.events.map(e => e.kind)).not.toContain('died');
@@ -236,7 +236,7 @@ describe('the radiant chain', () => {
 });
 
 describe('weeds in a neglected bed', () => {
-    const neglected = () => yard([bloom('a', 3, 1, { wateredDay: '2026-04-08' })]);
+    const neglected = () => yard([bloom('a', 3, 1, { wateredDay: '2026-04-20' })]);
 
     it('sprout beside a flower left dry, on a free cell, about as often as the knob says', () => {
         const sprouted = rate(3000, seed => {
@@ -257,7 +257,7 @@ describe('weeds in a neglected bed', () => {
     it('never sprout off, in winter, or beside a flower that drank', () => {
         for (let seed = 1; seed <= 500; seed++) {
             expect(roll(neglected(), SPRING, SPRING_NEXT, seed).events.some(e => e.kind === 'weeds')).toBe(false);
-            const winter = yard([bloom('a', 3, 1, { wateredDay: '2026-01-08' })]);
+            const winter = yard([bloom('a', 3, 1, { wateredDay: '2026-01-19' })]);
             expect(roll(winter, WINTER, WINTER_NEXT, seed, { weeds: true, seasons: true }).events.some(e => e.kind === 'weeds')).toBe(false);
             const tended = yard([bloom('a', 3, 1, { wateredDay: SPRING })]);
             expect(roll(tended, SPRING, SPRING_NEXT, seed, { weeds: true }).events.some(e => e.kind === 'weeds')).toBe(false);
@@ -274,8 +274,8 @@ describe('weeds in a neglected bed', () => {
     it('come up as a clover patch about as often as the knob says, twice as often in autumn', () => {
         // The clover is decided when the patch comes up and drawn on it, so a
         // player can see which patch is worth pulling.
-        const AUTUMN = '2026-10-10';
-        const AUTUMN_NEXT = '2026-10-11';
+        const AUTUMN = '2026-10-22';
+        const AUTUMN_NEXT = '2026-10-23';
         const clovers = (from: string, to: string, dry: string) => {
             let patches = 0;
             let clover = 0;
@@ -291,10 +291,10 @@ describe('weeds in a neglected bed', () => {
             return clover / patches;
         };
         const odds = BALANCE.gardenV2.weeds.luckyCloverChance;
-        const spring = clovers(SPRING, SPRING_NEXT, '2026-04-08');
+        const spring = clovers(SPRING, SPRING_NEXT, '2026-04-20');
         expect(spring).toBeGreaterThan(odds * 0.6);
         expect(spring).toBeLessThan(odds * 1.4);
-        const autumn = clovers(AUTUMN, AUTUMN_NEXT, '2026-10-08');
+        const autumn = clovers(AUTUMN, AUTUMN_NEXT, '2026-10-20');
         const autumnOdds = odds * BALANCE.gardenV2.seasons.autumn.cloverFactor;
         expect(autumn).toBeGreaterThan(autumnOdds * 0.7);
         expect(autumn).toBeLessThan(autumnOdds * 1.3);

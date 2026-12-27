@@ -81,8 +81,7 @@ export interface PlotExitFact {
  *    the Forest's campfire), on the yard's grid like `yard.placed`; the
  *    view draws them with the yard's builders. Absent or empty: none.
  *  - `exits`: the ways off the camp (`PlotExitFact`): a dirt trail down
- *    each road patch and a marker on each trigger. Absent or empty: none
- *    (a friend plot's lot view has no road of its own).
+ *    each road patch and a marker on each trigger. Absent or empty: none.
  *  - `stations`: every point the map lets a player walk up to or arrive
  *    on (`campStations`: the map's stations but the house, whose door is
  *    the yard's, and its arrival spot), so a 3D view keeps its tall cover
@@ -105,6 +104,8 @@ export interface PlotFacts {
         readonly h: number;
     };
     readonly yardOrigin: PlotPoint;
+    /** Where the camp itself puts the house, the middle of its yard; absent, where the house stands. */
+    readonly home?: PlotPoint;
     readonly yard: RoomLayout | null;
     readonly house: Home3dYardHouse | null;
     readonly sign: PlotPoint | null;
@@ -167,7 +168,7 @@ export interface PlotFrame {
     readonly leader: WalkLeaderFrame;
     readonly ghosts: readonly WalkKeyedActorFrame[];
     readonly residents: readonly WalkKeyedActorFrame[];
-    readonly prompt: WalkPromptFrame | null;
+    readonly prompt: (WalkPromptFrame & Required<Pick<WalkPromptFrame, 'lift'>>) | null;
     readonly chat: readonly WalkChatLine[];
     readonly pickups: readonly WalkPickupFrame[];
     readonly stageActors: readonly WalkStageActorFrame[];

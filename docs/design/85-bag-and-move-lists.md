@@ -268,7 +268,10 @@ The choices made while building it:
   dungeon floor the game is a strip, so the bag's pages leave it for the same
   sheet in the free screen below: eight rows at 390x844, five at 360x640,
   where the description stands over the strip. The row itself stays clear and
-  live. Desktop and a phone on its side are unchanged.
+  live. Desktop and a phone on its side are unchanged. (Since 2026-12-27 a tall
+  phone's floor is a tall picture with the row just over the stick: there the
+  bag covers the row, goes up over the picture to keep its rows, and leaves
+  240 px of the picture; `docs/reference/dungeon-upright-phone/index.md`.)
 - **Behavior (decided):** the learners line is the purple counter's
   (`story.shop.tm-learners.*`): who in the party can learn the disc, then
   who already knows it, or "Checking…" while the learnset is read.
@@ -336,7 +339,8 @@ The choices made while building it:
   | ![The actions page before, 390x844](previews/dungeon-menu-phone/before-390x844.jpg) | ![The actions page after, 390x844](previews/dungeon-menu-phone/after-390x844.jpg) |
 
 - **Behavior (decided):** the sheet stands under the picture and never over
-  it. A page taller than the band (the actions page at 360x640) covers the
+  it, except on a tall phone since 2026-12-27, whose picture is tall: there it
+  goes up over the picture as far as its rows need and leaves 240 px. A page taller than the band (the actions page at 360x640) covers the
   deck's L / START / R row, and a longer one scrolls its rows while the title,
   the way back and the description stay. The button reads Close on the
   actions page and Back on the rest. At a large text size a move's row takes

@@ -110,7 +110,7 @@ the Pit and the Colosseum). None of them links to the wiki.
 | Who learns it, by level, TM or tutor | The game knows all three | Shown on no page |
 | Links from Pokémon | Level-up moves link to the row | TM and egg moves |
 | Links from TMs and the in-game move info | None | Both |
-| Discuss links (#7321) | On each row of the type pages, `/wiki/open-moves/` and the abilities table, and on each move page (`core/discuss-link.ts`) | Nothing |
+| Discuss buttons (#7321) | On each row of the type pages, `/wiki/open-moves/` and the abilities table, and on each move page (`core/discuss-button.ts`) | Nothing |
 
 ## §4 The new structure
 
@@ -300,9 +300,10 @@ Each is one pull request. 1 and 2 need no answer from the owner.
 | 12 | **My team** in that list | It agrees with what a TM and Electivire really accept | Q4, 11 |
 | 13 | **Open the wiki from the game.** "Read more in the wiki" at Electivire's counter, on a TM in the bag and in the Team box; a Wiki row in the dungeon menu | Each opens on that move, and closing it goes back to where you were | Q5, 11 |
 
-The Discuss links are #7321's own work, and landed after ticket 8: #7321 adds
-the link to the move page too, with `discussLink`
-(`scripts/site-pages/core/discuss-link.ts`). The discussion key is the one
+The Discuss buttons are #7321's own work, and landed after ticket 8: #7321 adds
+the button to the move page too, with `discussButton`
+(`scripts/site-pages/core/discuss-button.ts`), a form's POST and never a link,
+since crawlers follow links and a first visit makes a Discord post. The discussion key is the one
 `/wiki/open-moves/` makes, `move:flamethrower`.
 
 **Left out (decided):** Spanish and Japanese pages. The public wiki is
@@ -386,6 +387,6 @@ English only today, and this plan does not change that.
 - #7910 done: 24 Explorers moves lacked an effect their own description
   promises, found while building ticket 9. #7915 and #7916 built them, or the
   owner kept them, and the sentences follow the moves as they play now
-- #7321 done: the Discuss links on every move row of the type pages, every
+- #7321 done: the Discuss buttons on every move row of the type pages, every
   ability row, every open-moves row and each move page (`body` in
   `pages/move/page.ts`)

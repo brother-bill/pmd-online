@@ -19,6 +19,7 @@ import { WATERING_CAN_ID } from '../../../../../shared/config/item-registry';
 import { stackCapFor } from '../../../../../shared/lib/items/item-stacking';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { TradeView } from '../../../lib/trade/trade-machine';
+import { TRADE_FURNITURE, type TradePiece } from '../../../services/trade-furniture';
 
 /**
  * The trade table (doc 54 §6.3, TR-3), driven the way TR-5 drives it: one
@@ -53,6 +54,8 @@ function view(over: Partial<TradeView> = {}): TradeView {
         handingOver: false,
         readyDeadline: null,
         overLimit: null,
+        furniture: 'yes',
+        stop: null,
         lastChange: null,
         ...over,
     };
@@ -74,6 +77,8 @@ describe('TradeDialogComponent', () => {
     let actions: { [K in keyof TradeDialogActions]: Mock<TradeDialogActions[K]> };
     let fixture: ComponentFixture<TradeDialogComponent>;
     let el: HTMLElement;
+    /** The home's furniture that can be given; null until the packs' lists are there. */
+    let pieces: WritableSignal<readonly TradePiece[] | null>;
 
     beforeEach(async () => {
         tradeView = signal(view());
@@ -84,6 +89,7 @@ describe('TradeDialogComponent', () => {
             cancel: vi.fn<TradeDialogActions['cancel']>(),
             done: vi.fn<TradeDialogActions['done']>(),
         };
+        pieces = signal([{ ware: '1/R1_Chair_1', name: 'Chair', free: 2 }, { ware: 'Wall/500', name: 'Wall look 9', free: 1 }]);
         const data: TradeDialogData = { view: tradeView, bag, actions };
         await TestBed.configureTestingModule({
             imports: [
@@ -94,6 +100,10 @@ describe('TradeDialogComponent', () => {
             ],
             providers: [
                 new FakeMediaMatcher().provider(),
+                {
+                    provide: TRADE_FURNITURE,
+                    useValue: { pieces, decorating: signal(false), name: (ware: string) => `name of ${ware}`, picture: (ware: string) => `https://packs/${ware}.webp` },
+                },
                 { provide: DIALOG_DATA, useValue: data },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
             ],
@@ -604,5 +614,71 @@ describe('TradeDialogComponent', () => {
         await settle();
         el.querySelector<HTMLButtonElement>('.panel-actions .put')!.click();
         expect(actions.setOffer.mock.lastCall![0].map(([itemId]) => itemId)).toEqual(['oran_berry']);
+    });
+
+    // ─── the home's furniture (doc 54 §12) ───
+
+    const shelfButton = (which: 'bag' | 'home') => el.querySelector<HTMLButtonElement>(`[data-shelf="${which}"]`);
+
+    it('has the home’s furniture on a shelf of its own, with its pictures, and offers it beside the bag’s', async () => {
+        expect(shelfButton('bag')!.getAttribute('aria-pressed')).toBe('true');
+        pressActivationKey(shelfButton('home')!, ' ');
+        await settle();
+        expect([shelfButton('bag')!.getAttribute('aria-pressed'), shelfButton('home')!.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
+        expect(tiles()).toHaveLength(2);
+        expect(tiles()[0].textContent).toContain('Chair');
+        expect(tiles()[0].querySelector('img')!.getAttribute('src')).toBe('https://packs/1/R1_Chair_1.webp');
+        tiles()[1].click();
+        await settle();
+        el.querySelector<HTMLButtonElement>('.panel-actions .put')!.click();
+        expect(actions.setOffer.mock.lastCall![0]).toEqual([['oran_berry', 4], ['pack:Wall/500', 1]]);
+    });
+
+    it('names furniture of both sides in the summary, and keeps what is offered on the shelf when it is no longer free', async () => {
+        pieces.set([]);
+        tradeView.set(view({ mine: [['pack:1/R1_Chair_1', 1]], theirs: [['pack:Floor/3', 2]] }));
+        shelfButton('home')!.click();
+        await settle();
+        expect(tiles()).toHaveLength(1);
+        expect(text(el.querySelector('app-pmd-trade-summary [data-field="get"]'))).toContain('"name":"name of Floor/3","qty":2');
+        expect(text(el.querySelector('app-pmd-trade-summary [data-field="give"]'))).toContain('name of 1/R1_Chair_1');
+    });
+
+    it('says why there is no furniture to give: an older game, no lists, nothing free', async () => {
+        shelfButton('home')!.click();
+        const empty = async (over: Partial<TradeView>, free: readonly TradePiece[] | null): Promise<string> => {
+            pieces.set(free);
+            tradeView.set(view({ mine: [], ...over }));
+            await settle();
+            return text(el.querySelector('.cell.empty'));
+        };
+        expect(await empty({ furniture: 'theirs' }, [{ ware: '1/R1_Chair_1', name: 'Chair', free: 2 }])).toContain('furniture.theirGame {"name":"Teddiursa"}');
+        expect(await empty({}, null)).toContain('furniture.unreachable');
+        expect(await empty({}, [])).toContain('furniture.none');
+        tradeView.set(view({ furniture: 'mine' }));
+        await settle();
+        expect(shelfButton('home')).toBeNull();
+        expect(tiles()[0].textContent).toContain('Oran');
+    });
+
+    it('finds a piece by its name once there are many', async () => {
+        pieces.set(Array.from({ length: 20 }, (_, i) => ({ ware: `1/R1_Lamp_${i}`, name: i === 7 ? 'Arcade Machine' : `Lamp ${i}`, free: 1 })));
+        shelfButton('home')!.click();
+        await settle();
+        const search = el.querySelector<HTMLInputElement>('lib-game-search input')!;
+        search.value = 'arcade';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+        expect(tiles().map(tile => tile.textContent)).toEqual([expect.stringContaining('Arcade Machine')]);
+    });
+
+    it.each(['unknown', 'full'] as const)('holds Ready back, and says why, while their furniture is %s here', async stop => {
+        tradeView.set(view({ theirs: [['pack:1/R1_Chair_1', 1]], stop }));
+        await settle();
+        const ready = el.querySelector<HTMLButtonElement>('.ready')!;
+        expect(ready.getAttribute('aria-disabled')).toBe('true');
+        ready.click();
+        expect(actions.toggleReady).not.toHaveBeenCalled();
+        expect(el.textContent).toContain(`story.trade.furniture.stop.${stop}`);
     });
 });

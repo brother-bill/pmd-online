@@ -12,6 +12,7 @@ import { EXTERIOR_ID, yardShape } from '../../../shared/lib/home-layout/placemen
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { yardOrigin } from './base-ground';
 import { campWalls } from './camp-walls';
+import type { StandingSpots } from './camp-spots-check';
 import { plotPropColliders } from './plot-prop-colliders';
 
 /*
@@ -24,9 +25,6 @@ import { plotPropColliders } from './plot-prop-colliders';
  * its ground from (`PlotScene.yardOnCamp`), through `yardCampFacts`. Both
  * end in `campPlotFacts`, so the two cannot drift: what differs is only
  * where the map's numbers came from.
- *
- * A friend-plot slot's view has its own builder (`lotCampFacts`): a slot
- * is not the owner's yard and carries none of the camp's own pieces.
  */
 
 import { waresStallCollider, waresStallFor, waresStandPoint } from '../config/wares-stall';
@@ -38,14 +36,18 @@ export interface CampHouse {
     readonly intended?: HouseDef;
     /** The size its 3D model stands at on this camp (`fitHouseModel`); absent, full size. */
     readonly modelScale?: number;
+    /** The home's level (`packHouseFor`). */
+    readonly level?: number;
 }
 
 /** What the camp's map says, in plot-world px: the painting, the door, the road sign and the ways off. */
 export interface CampGround {
     readonly terrainId: TerrainId;
     readonly painting: PlotFacts['painting'];
-    /** The map's `house` point: the structure's feet, and the yard's centre. */
+    /** The structure's feet. */
     readonly door: PlotPoint;
+    /** The map's `house` point, the yard's centre, when the house was moved off it. */
+    readonly home?: PlotPoint;
     readonly sign: PlotPoint | null;
     readonly exits: readonly PlotExitFact[];
     /** Every walk-up and arrival point of the map (`campStations`); absent, none. */
@@ -78,9 +80,10 @@ export function campPlotFacts(ground: CampGround, yard: CampYard, house: CampHou
         terrainId: ground.terrainId,
         painting: { ...ground.painting },
         yardOrigin: { ...yard.origin },
+        ...(ground.home ? { home: { ...ground.home } } : {}),
         yard: yard.room ?? (yard.dressing.length ? { id: EXTERIOR_ID, w: yard.size.w, h: yard.size.h, placed: [] } : null),
         dressing: yard.dressing.map(item => ({ ...item })),
-        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale) : null,
+        house: house ? home3dYardHouse(house.def, ground.door, house.visual, house.intended, house.modelScale, house.level) : null,
         sign: ground.sign ? { ...ground.sign } : null,
         exits: ground.exits.map(exit => ({ dir: exit.dir, trigger: { ...exit.trigger }, path: { ...exit.path } })),
         ...(ground.stations ? { stations: ground.stations.map(point => ({ x: point.x, y: point.y })) } : {}),
@@ -136,7 +139,7 @@ export function campGround(terrain: Pick<TerrainDef, 'id' | 'descriptor'>, map: 
  * yields, one that would cut a route goes), from the map's own collision,
  * spawn, walk-up points and road home.
  *
- * One difference, said here: off the seven camps (`campWalls`), the map's RAW
+ * One difference, said here: off the four camps (`campWalls`), the map's RAW
  * colliders, since the room scene mounts no ground supports
  * (`activeGroundSurfaces`). A support only ever opens ground, so this can
  * only keep fewer pieces than the camp does.
@@ -149,6 +152,8 @@ export function standingCampDressing(input: {
     readonly size: { readonly w: number; readonly h: number };
     readonly placed: readonly PlacedItem[];
     readonly house: HouseDef | null;
+    /** Where Sudowoodo's stall stands; absent, where the camp puts it. */
+    readonly shop?: MapPoint | null;
 }): PlacedItem[] {
     const { terrain, map } = input;
     // Empty off the solid-prop camps (`campDressingFor`).
@@ -159,7 +164,7 @@ export function standingCampDressing(input: {
         if (station.name === 'sign' || (station.name === 'pond' && terrain.water)) stations.push({ x: station.x, y: station.y });
     }
     // Sudowoodo's stall, a walk-up and solid, as the outdoor plot has it on the owner's camp.
-    const wares = waresStallFor(terrain.id);
+    const wares = input.shop ?? waresStallFor(terrain.id);
     if (wares) stations.push({ ...wares });
     // The walls the walker meets on the camp (`campWalls`), as the outdoor plot guards its routes with.
     const walls = campWalls(terrain.id) ?? map.colliders;
@@ -188,6 +193,8 @@ export interface YardCampInput {
     readonly yard: RoomLayout | null;
     /** The structure drawn on the door, or null while its sheet is not up. */
     readonly house: CampHouse | null;
+    /** Where the owner has the house and the shop; absent, where the camp puts them. */
+    readonly spots?: Pick<StandingSpots, 'door' | 'shop'>;
 }
 
 /**
@@ -198,10 +205,12 @@ export interface YardCampInput {
  * the camp would stand there. Undefined on a map with no door.
  */
 export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
-    const ground = campGround(input.terrain, input.map);
-    if (!ground) return undefined;
+    const camp = campGround(input.terrain, input.map);
+    if (!camp) return undefined;
+    const { spots } = input;
+    const ground: CampGround = spots ? { ...camp, door: spots.door, ...(spots.door.x !== camp.door.x || spots.door.y !== camp.door.y ? { home: camp.door } : {}), wares: spots.shop && waresStandPoint(spots.shop) } : camp;
     const size = input.yard ? { w: input.yard.w, h: input.yard.h } : yardShape(input.tier);
-    const origin = yardOrigin(ground.door, input.tier, size);
+    const origin = yardOrigin(camp.door, input.tier, size);
     const dressing = standingCampDressing({
         terrain: input.terrain,
         map: input.map,
@@ -210,6 +219,7 @@ export function yardCampFacts(input: YardCampInput): PlotFacts | undefined {
         size,
         placed: input.yard?.placed ?? [],
         house: input.house?.def ?? null,
+        shop: spots?.shop,
     });
     return campPlotFacts(ground, { origin, size, room: input.yard, dressing }, input.house);
 }

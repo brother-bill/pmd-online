@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BOARD } from '../../../shared/config/balance.config';
+import { dungeonNameById } from '../../../shared/config/dungeon-registry';
 import {
     STORY_QUESTS,
     storyQuestToMission,
@@ -52,15 +53,18 @@ export class StoryQuestService {
      * to storage, or the make-room panel asks. One grant per ACCEPTANCE (the
      * id carries the doc's acceptance time), so a keepsake dropped on a floor
      * comes back with the job abandoned and taken again, and a save that
-     * still holds one is not handed a second.
+     * still holds one is not handed a second, one in the bag of a parked
+     * run included.
      */
     private async handOver(itemId: string, missionId: string): Promise<void> {
-        const [missions, bag, storage] = await Promise.all([
+        const [missions, bag, storage, parked] = await Promise.all([
             this.save.getMissions(),
             this.save.getBag(),
             this.save.getStorage(),
+            this.save.inParkedBag(itemId),
         ]);
         const held =
+            parked ||
             bag.some(row => row.itemId === itemId && row.qty > 0) ||
             storage.some(row => row.itemId === itemId && row.qty + row.lockedQty > 0);
         if (held) return;
@@ -112,12 +116,16 @@ export class StoryQuestService {
     }
 
     /** The notice wording must stay identical on the board and at the gate. */
-    notice(result: StoryQuestAcceptance, title?: string): string {
+    notice(result: StoryQuestAcceptance, quest: Pick<StoryQuestDef, 'titleKey' | 'mission'>): string {
         switch (result) {
             case 'accepted':
-                return this.text('dungeon_select.info.story_quest_accepted', { title: title ?? '' });
-            case 'expedition':
-                return this.text('dungeon_select.info.story_quest_expedition');
+                return this.text('dungeon_select.info.story_quest_accepted', { title: this.text(quest.titleKey) });
+            case 'expedition': {
+                const { dungeonId } = quest.mission;
+                return this.text('dungeon_select.info.story_quest_expedition', {
+                    dungeon: dungeonNameById(key => this.text(key), dungeonId) ?? dungeonId,
+                });
+            }
             case 'full':
                 return this.text('dungeon_select.info.story_quest_full', {
                     max: BOARD.maxAcceptedMissions,

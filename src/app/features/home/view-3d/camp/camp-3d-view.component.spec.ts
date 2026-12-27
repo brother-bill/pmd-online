@@ -179,7 +179,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             rig.frame.set(campFrame({
-                prompt: { text: '[E] Craft', x: 150, y: 120 },
+                prompt: { text: '[E] Craft', x: 150, y: 120, lift: 0.25 },
                 chat: [{ speaker: 'self', text: 'hi' }, { speaker: 'friend', text: 'yo' }, { speaker: 'gone', text: 'lost' }],
             }));
             rig.draw();
@@ -187,7 +187,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(prompt.querySelector('.words')?.textContent).toBe('Craft');
             expect(prompt.querySelector('lib-game-glyph')?.textContent?.trim()).toBe('E');
             expect(prompt.getAttribute('aria-hidden')).toBe('true');
-            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, CAMP_3D.promptLiftWorld, expect.any(Number), expect.any(Number));
+            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, 0.25, expect.any(Number), expect.any(Number));
             expect(prompt.style.left).toBe('150px');
             // The point (95) is below the leader's head (136 - 87.5): the
             // chip's foot goes over the head instead, never on the walker.
@@ -262,7 +262,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('floats no slot words over the camp: the road sign is its one signpost (owner 2026-11-24)', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            rig.frame.set(campFrame({ prompt: { text: '[E] The Road Sign', x: 100, y: 200 } }));
+            rig.frame.set(campFrame({ prompt: { text: '[E] The Road Sign', x: 100, y: 200, lift: 0.25 } }));
             rig.draw();
             expect(rig.el.querySelectorAll('.sign-chip')).toHaveLength(0);
             expect(rig.el.querySelector('.prompt-chip .words')?.textContent).toBe('The Road Sign');
@@ -271,10 +271,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('keeps the prompt on its point when that is already above the walker\'s head', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            rig.frame.set(campFrame({ prompt: { text: '[E] Door', x: 120, y: 20 } }));
+            rig.frame.set(campFrame({ prompt: { text: '[E] Door', x: 120, y: 20, lift: 0.25 } }));
             rig.draw();
             const prompt = rig.el.querySelector<HTMLElement>('.prompt-chip')!;
-            expect(prompt.style.top).toBe(`${Math.round(20 - CAMP_3D.promptLiftWorld * 100)}px`);
+            expect(prompt.style.top).toBe(`${Math.round(20 - 0.25 * 100)}px`);
         });
 
         it('asks the town\'s clock for the time of day now and then, not every frame', async () => {
@@ -330,14 +330,18 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = undefined;
         });
 
-        it('a desktop keeps the whole strip, Recenter with its words: no fold toggle, no pinch hint, and Decorate stays the dock\'s', async () => {
+        it('a desktop keeps the whole strip, drawn as the row in the home and the shop: no fold toggle, no pinch hint, and Decorate last, in words with its key', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
-            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
-            expect(rig.el.querySelector('.stage-tools button[data-command="recentre"] .label')?.textContent).toBe('story.home.view3d.recentre');
+            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre', PANEL_DECORATE]);
+            expect(rig.el.querySelector(`.stage-tools button[data-command="${PANEL_DECORATE}"]`)?.textContent?.trim()).toBe('[F] story.home.editor.action.decorate');
+            expect(rig.el.querySelector('.stage-tools button[data-command="recentre"]')?.getAttribute('aria-label')).toBe('story.home.view3d.recentre');
+            expect(rig.el.querySelectorAll('.stage-tools app-hud-icon')).toHaveLength(5);
+            expect(rig.el.querySelectorAll('.stage-tools lib-icon')).toHaveLength(1);
             expect(rig.el.querySelector('app-view-3d-camera-tools')!.classList).not.toContain('touch-panel');
-            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(false);
+            // The dock leaves its own out (owner 2026-12-26: "move the decorate button to the top left").
+            expect(TestBed.inject(View3dHudPanelService).holdsHud()).toBe(true);
             expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
             expect(rig.el.querySelector('app-view-3d-pinch-hint')).toBeNull();
         });
@@ -584,7 +588,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         it('shows no prompt chip while the cast is on stage or the camera is away; the chat still floats', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            const prompt = { text: '[E] Craft', x: 150, y: 120 };
+            const prompt = { text: '[E] Craft', x: 150, y: 120, lift: 0.25 };
             const chat = [{ speaker: 'self', text: 'hi' }];
             rig.frame.set(campFrame({ prompt, chat, stageActors: [cast] }));
             rig.draw();
@@ -795,7 +799,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             // The probe is its own chunk (`camp-3d-probe.ts`): it stands once that lands.
             await vi.waitFor(() => expect(api['camp3d']).toBeDefined());
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
-            expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
+            expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', heading: 0, inputYaw: STAGE_SET_CAMERA.stops[start], interrupted: false });
             // The facts the camp was built from, its yard among them (#4606).
             expect(probe.state()['facts']).toMatchObject({ terrainId: 'forest', yard: null, yardOrigin: { x: 96, y: 96 } });
             await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41, textures: 9, phaser: 'headless', preset: 'high', quality: 'full' });
