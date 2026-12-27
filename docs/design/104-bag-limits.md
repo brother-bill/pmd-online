@@ -196,6 +196,13 @@ and 10 Max Elixirs. **A restock fills each item back to one stack** (owner,
 The rows with 3 and 5 stacks show what the other choice was worth. The other
 three items go back up to one stack in every row:
 
+**The last run before the switch went on** (2026-12-26, the same 12 teams and
+5 seeds) has the row that ships at 104 ± 15: 83% past floor 50, 40% past 100,
+5% past 200 and 5% at floor 300, with 17 of 60 runs restocked. Without a
+restock it is 90 ± 8, and with the 99-stack bag from before 265 or more. The
+tables below are from the day before; every row moved by less than its margin
+or close to it, and none changed places.
+
 | A restock fills Reviver Seeds up to | Restock | Average floor | Past 50 | Past 100 | Past 200 | Reach floor 300 | Restocked |
 |---|---|---|---|---|---|---|---|
 | | none | 87 ± 7 | 85% | 33% | 0% | 0% | |
