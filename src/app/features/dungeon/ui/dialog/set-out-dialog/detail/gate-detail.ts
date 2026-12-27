@@ -67,7 +67,7 @@ export interface GateTile {
 
 /** One flag chip, icon + text (doc 69 §4 [P] 4). */
 export interface GateFlag {
-    readonly key: 'recruit' | 'recruit-boss' | 'recruit-none' | 'monster-house' | 'story' | 'side-trip';
+    readonly key: 'recruit' | 'recruit-boss' | 'recruit-pit' | 'recruit-none' | 'monster-house' | 'story' | 'side-trip';
     readonly glyph: string;
     readonly text: string;
 }
@@ -171,6 +171,7 @@ const TILE_GLYPH: Readonly<Record<string, string>> = {
 const FLAG_GLYPH: Readonly<Record<GateFlag['key'], string>> = {
     recruit: '♡',
     'recruit-boss': '♡',
+    'recruit-pit': '♡',
     'recruit-none': '⊘',
     'monster-house': '⌂',
     story: '▤',
@@ -181,6 +182,7 @@ function flag(t: GateTranslate, key: GateFlag['key'], act = 0): GateFlag {
     const text: Record<GateFlag['key'], string> = {
         recruit: t('set_out.detail.flag.recruit'),
         'recruit-boss': t('set_out.detail.flag.recruit_boss'),
+        'recruit-pit': t('set_out.detail.flag.recruit_pit'),
         'recruit-none': t('set_out.detail.flag.recruit_none'),
         'monster-house': t('set_out.detail.flag.monster_house'),
         story: t('set_out.detail.flag.story'),
@@ -342,7 +344,7 @@ export function gateDetail(input: GateDetailInput): GateDetail {
             subtitle: info.band,
             regionId: null,
             kickers: [{ key: 'trials', text: t('set_out.detail.kicker.trials') }],
-            glance: glanceLine(t, factTiles(info), null, flag(t, 'recruit-none')),
+            glance: glanceLine(t, factTiles(info), null, flag(t, 'recruit-pit')),
             wildFacts: wildFacts(factTiles(info)),
             flags: [],
         };

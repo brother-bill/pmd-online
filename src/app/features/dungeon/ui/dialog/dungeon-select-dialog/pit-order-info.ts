@@ -1,4 +1,4 @@
-import { PIT_ORDER_DAILY, PIT_ORDER_FIXED, type PitRunOrder } from '@singularity/pmd-contracts';
+import { PIT_ORDER_DAILY, PIT_ORDER_FIXED } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, pitFloorDef } from '../../../../../shared/config/pit-config';
 import { parkedPitOrder } from '../../../../../shared/lib/pit-order/pit-order';
@@ -36,7 +36,7 @@ export interface PitOrderAsk {
  */
 export function pitOrderInfo({ parked, alike, today, locale }: PitOrderAsk): PitOrderInfo | null {
     if (!BALANCE.pitOrder.enabled) return null;
-    const kept: PitRunOrder | null = parked && parkedPitOrder(parked);
+    const kept = parked && parkedPitOrder(parked);
     if (kept ? (kept.pitRule ?? PIT_ORDER_FIXED) === PIT_ORDER_FIXED : !alike()) return null;
     const guardian = (floor: number): TrialGuardian => ({
         species: pitFloorDef(floor, { pitDay: today, pitRule: PIT_ORDER_DAILY }).boss.species,

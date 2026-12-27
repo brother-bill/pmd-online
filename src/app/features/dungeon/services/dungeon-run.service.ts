@@ -73,6 +73,7 @@ import {
     pitFloorDef,
     pitSegmentSlot,
     PIT_ID,
+    type PitMiniBossRule,
     type PitRestRule,
 } from '../../../shared/config/pit-config';
 import {
@@ -2035,26 +2036,27 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * Does the floor, and not the dungeon it wears, say how strong this run's
-     * foes are (doc 106 §2)? Only in the Pit, and only on a run in the order
-     * of the day: the main quest's order is played with its Pokémon as they
-     * are. The run's own order says which, and never the switch: that is for
-     * new runs, and a run under way when it turns keeps its foes.
+     * Is this a Pit run in the order of the day (doc 106)? The floor, and not
+     * the dungeon it wears, then says how strong its foes are (§2), and mini
+     * bosses guard its tens (`miniBosses`). The main quest's order is played
+     * as it was before either. The run's own order says which, and never the
+     * switch: that is for new runs, and one under way when it turns keeps its
+     * foes and its floors.
      */
-    private floorSetsStrength(): boolean {
+    private inOrderOfTheDay(): boolean {
         return (this.pitOrder().pitRule ?? PIT_ORDER_FIXED) !== PIT_ORDER_FIXED;
     }
 
     /** What `floorNumber` makes of the wild Pokémon of its own `pool` (`buildEnemyPool`), or undefined to leave them as they are. */
     foeStrengthOn(floorNumber: number, pool: readonly (PokemonConfig & { weight?: number })[]): FoeStrength | undefined {
-        if (!this.floorSetsStrength()) return undefined;
+        if (!this.inOrderOfTheDay()) return undefined;
         return pitWildStrength(floorNumber, pool.map(({ name, weight }) => ({ species: name, weight: weight ?? 1 })));
     }
 
     /** What this trial makes of its guardian, whichever forme it is in, or undefined to leave it as it is. */
     guardianStrength(): FoeStrength | undefined {
         const def = this._dungeon();
-        return def && this.floorSetsStrength() ? pitGuardianStrength(def.id, this._pitFloor()) : undefined;
+        return def && this.inOrderOfTheDay() ? pitGuardianStrength(def.id, this._pitFloor()) : undefined;
     }
 
     /**
@@ -2178,12 +2180,24 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * The mini bosses of this run, whose floors the rest floors and the spawn
+     * bands make room for. A run on the main quest's order has none, whatever
+     * the switch says: it was parked before there were any, or somebody in its
+     * party has a game without them (`PIT_ORDER_VERSION`). So the order a run
+     * names is all its party and its parked row need to lay the same floors.
+     */
+    private miniBosses(): PitMiniBossRule {
+        const { enabled, ...rule } = BALANCE.pitMiniBoss;
+        return { ...rule, enabled: enabled && this.inOrderOfTheDay() };
+    }
+
+    /**
      * Whether `floor` of this run is a rest floor (doc 97 §1,
      * `isPitRestFloor`): the Pit's alone. A seeded run borrows the Pit's
      * shape and never this rule. Off while `BALANCE.pitRest.enabled` is.
      */
     isRestFloor(floor: number, rule: PitRestRule = BALANCE.pitRest): boolean {
-        return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule);
+        return this.isPit() && isPitRestFloor(this._runSeed(), floor, rule, this.miniBosses());
     }
 
     /**
@@ -2192,16 +2206,16 @@ export class DungeonRunService implements RunInPlay {
      * none while `BALANCE.bagLimits` is off.
      */
     isRestockFloor(floor: number): boolean {
-        return BALANCE.bagLimits.enabled && this.isPit() && isPitRestockFloor(this._runSeed(), floor);
+        return BALANCE.bagLimits.enabled && this.isPit() && isPitRestockFloor(this._runSeed(), floor, undefined, undefined, this.miniBosses());
     }
 
     /**
      * Whether a mini boss guards the stairs of `floor` (doc 103 §2,
-     * `isPitMiniBossFloor`): the Pit's alone, as the rest floors are. Off
-     * while `BALANCE.pitMiniBoss.enabled` is.
+     * `isPitMiniBossFloor`): the Pit's alone, as the rest floors are, and
+     * only on a run that has them (`miniBosses`).
      */
     isMiniBossFloor(floor: number): boolean {
-        return this.isPit() && isPitMiniBossFloor(floor);
+        return this.isPit() && isPitMiniBossFloor(floor, this.miniBosses());
     }
 
     /**
@@ -2214,7 +2228,7 @@ export class DungeonRunService implements RunInPlay {
 
     /** How many times over `floor` is stocked with wild Pokémon: more than once only in the Pit, below a rest floor (`pitFoeScale`). */
     foeScaleOn(floor: number, rule: PitRestRule = BALANCE.pitRest): number {
-        return this.isPit() ? pitFoeScale(this._runSeed(), floor, rule) : 1;
+        return this.isPit() ? pitFoeScale(this._runSeed(), floor, rule, this.miniBosses()) : 1;
     }
 
     /**
@@ -2281,7 +2295,7 @@ export class DungeonRunService implements RunInPlay {
         // A seeded run's segments are the Pit's 5 floors (pmd-contracts'
         // `SEEDED_SEGMENT_FLOORS`), so the same reading fits them.
         const pit = this.isPit() || this.isSeeded();
-        const slot = this.isPit() && floor !== undefined ? pitSegmentSlot(this._runSeed(), floor, rest) : undefined;
+        const slot = this.isPit() && floor !== undefined ? pitSegmentSlot(this._runSeed(), floor, rest, this.miniBosses()) : undefined;
         const inBand = (entry: SpawnEntry): boolean => {
             if (!entry.floors || floor === undefined) return true;
             if (pit) return pitFloorInBand(floor, entry.floors, def.floors, slot);
