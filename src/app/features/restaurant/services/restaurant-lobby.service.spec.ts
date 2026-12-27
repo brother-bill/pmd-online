@@ -83,6 +83,16 @@ describe('RestaurantLobbyService — the Zosma café card (doc 75 §3.6)', () =>
         expect(start.setup.blueprintId).toBe(DEFAULT_BLUEPRINT_ID);
     });
 
+    it('deals the café card to one chef cooking alone as that same one service', () => {
+        const { lobby } = rig();
+        lobby.setCafeCard({ menu: CAFE_MENU }, () => true);
+        const start = lobby.solo('0025', { dishes: CAFE_MENU, playlist: ['a'] })!;
+        expect(start.setup.run).toBeUndefined();
+        expect(start.setup.menu).toEqual(CAFE_MENU);
+        lobby.setCafeCard(null);
+        expect(lobby.solo('0025', { dishes: CAFE_MENU, playlist: ['a'] })!.setup.run).toBeDefined();
+    });
+
     it('seats only who the crew rule allows, read live by the table host, and anyone without the card', () => {
         const { lobby, table, options } = rig();
         const crew = new Set(['me']);

@@ -130,7 +130,7 @@ let nextId = 0;
             }
             .label {
                 margin: 0;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
             .field-row,
@@ -142,7 +142,9 @@ let nextId = 0;
             }
             .field {
                 flex: 1;
-                min-width: 10em;
+                box-sizing: border-box;
+                /* Never wider than the row: 10em is, on a phone at the largest text. */
+                min-width: min(10em, 100%);
                 min-height: 32px;
                 padding: 4px 8px;
                 /* A colour, not --pmd-menu-border: that token is a
@@ -155,7 +157,7 @@ let nextId = 0;
                 background: rgba(0, 0, 0, 0.35);
                 color: inherit;
                 font: inherit;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
             .field[aria-invalid='true'] {
@@ -164,13 +166,13 @@ let nextId = 0;
             .value {
                 margin: 0;
                 color: var(--pmd-gold);
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(13px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
             .note,
             .error {
                 margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
             .error {
@@ -181,7 +183,7 @@ let nextId = 0;
                 color: #ff9b8f;
             }
             .lib-game-btn.small {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
             [aria-disabled='true'] {
@@ -189,7 +191,7 @@ let nextId = 0;
                 cursor: default;
             }
             .keys {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .sr-only {
                 position: absolute;

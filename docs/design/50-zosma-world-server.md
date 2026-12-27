@@ -1229,7 +1229,7 @@ sidebar still label a stranger by pseudonym alone.
     sender, about 3–4/s steady (the state heartbeat at 1/s, its own score
     update every 500 ms, hello answers), and a join costs about 10 at once
     (5 clock replies, the state, a row update).
-  - `cafe`: 2/s, burst 8 (doc 75). One bucket for every café op.
+  - `cafe`: 2/s, burst 6 (doc 75). One bucket for every café op.
     - The busiest sender is the kitchen's sim host, marking `cooking` and
       `served` for at most 12 orders over a four-minute service, beside a
       head chef's settings and crew calls. The burst covers a menu, a theme

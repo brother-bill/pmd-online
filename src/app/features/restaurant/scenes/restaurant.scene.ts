@@ -196,6 +196,7 @@ import {
     type ZosmaCafeDialogData,
 } from '../ui/dialog/zosma-cafe/zosma-cafe-dialog.component';
 import { cafeIsServing, cafeSignName } from '../lib/kitchen/zosma-cafe-view';
+import { zosmaThemeAwning, zosmaThemeCloth } from '../config/zosma-cafe.config';
 import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 
@@ -603,6 +604,8 @@ export class RestaurantScene extends DistrictScene {
     private zosmaSign?: Phaser.GameObjects.Text;
     /** What the sign line says now, so it is re-rastered only on a change. */
     private zosmaSignText = '';
+    /** The awning row the counter's board was drawn under (`CAFE_COSMETICS`). */
+    private zosmaAwning = '';
     private moveKeys?: {
         left: Phaser.Input.Keyboard.Key[];
         right: Phaser.Input.Keyboard.Key[];
@@ -774,7 +777,7 @@ export class RestaurantScene extends DistrictScene {
         void this.records
             .load()
             .then(record => {
-                if (this.scene.isActive() && cafeStyle(record).cloth.id !== this.drawnCloth) this.drawRoom();
+                if (this.scene.isActive() && this.roomCloth(record).id !== this.drawnCloth) this.drawRoom();
             })
             .catch(() => undefined);
         this.frameRoom();
@@ -874,6 +877,7 @@ export class RestaurantScene extends DistrictScene {
         return new CafeSongDirector({
             selfId: () => this.session.selfId,
             peersHere: () => this.cafePartyPeers(),
+            cafeHeadChef: () => this.zosmaKitchen.headChefPeer(),
             // A watcher's link has no state until its snapshot; the scene
             // holds a link only once it has one.
             kitchen: () => this.kitchen ?? null,
@@ -1079,8 +1083,7 @@ export class RestaurantScene extends DistrictScene {
                 .rectangle((w * px) / 2, (top + h * px) / 2, w * px * 4, (h * px - top) * 4, VOID_COLOUR)
                 .setDepth(INTERIOR_DEPTHS.floorSkin - 1),
         );
-        // The tablecloth is this player's own choice at Spinda's shop (§16.4).
-        const cloth = cafeStyle(this.records.record()).cloth;
+        const cloth = this.roomCloth();
         this.drawnCloth = cloth.id;
         const flat = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorSkin);
         const rules = this.add.graphics().setDepth(INTERIOR_DEPTHS.threshold);
@@ -1507,7 +1510,7 @@ export class RestaurantScene extends DistrictScene {
         this.dialogBusy = false;
         if (!this.scene.isActive()) return;
         // A tablecloth bought or worn at her board shows on the tables at once.
-        if (cafeStyle(this.records.record()).cloth.id !== this.drawnCloth) this.drawRoom();
+        if (this.roomCloth().id !== this.drawnCloth) this.drawRoom();
         if (choice === 'records') await this.openRecordsBoard();
     }
 
@@ -1567,6 +1570,16 @@ export class RestaurantScene extends DistrictScene {
     // ─── the Zosma café (doc 75 §6.2) ───
 
     /**
+     * The tablecloth on the room's tables: the Zosma café's theme while a
+     * head chef runs it (doc 75 §2.4.1), else this player's own choice at
+     * Spinda's shop (§16.4).
+     */
+    private roomCloth(record = this.records.record()): CafeCosmeticDef {
+        const cafe = this.zosmaCafe.cafe();
+        return (cafe?.chef ? zosmaThemeCloth(cafe.settings.theme) : undefined) ?? cafeStyle(record).cloth;
+    }
+
+    /**
      * The counter, everyone's walk-up into the Zosma café: the sign, the
      * hand-over, the head chef's panel, the order board
      * (`ZosmaCafeDialogComponent`). Cooking at all (Volunteer, Ask to cook)
@@ -1594,11 +1607,13 @@ export class RestaurantScene extends DistrictScene {
     /**
      * The counter on the floor while a café exists: a small menu board (from
      * primitives, until the café atlas draws one) at the counter's walk-up,
-     * and over it a readable line with the café's name and Open or Closed in
+     * under the theme's awning, and over it a readable line with the café's name and Open or Closed in
      * words. Gone with the café (leaving the world, the flag off, a relay
      * with no café) and during a service, when the room is the kitchen's.
      */
     private syncZosmaCounter(): void {
+        // The head chef's theme is on the tables for everyone in the room (§2.4.1).
+        if (this.roomCloth().id !== this.drawnCloth) this.drawRoom();
         const cafe = this.kitchen ? null : this.zosmaCafe.cafe();
         if (cafe === null) {
             this.zosmaBoard?.destroy();
@@ -1609,12 +1624,21 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         const at = this.layout.zosmaCounter;
+        const awning = zosmaThemeAwning(cafe.settings.theme);
+        if (this.zosmaBoard && this.zosmaAwning !== awning.id) {
+            this.zosmaBoard.destroy();
+            this.zosmaBoard = undefined;
+        }
         if (!this.zosmaBoard) {
+            this.zosmaAwning = awning.id;
             const g = this.add.graphics().setDepth(districtPropDepth(at.y + ROOM_CELL_PX / 2));
             g.fillStyle(0x5a3521, 1).fillRect(at.x - 6, at.y - 10, 12, 10);
             g.fillStyle(0x2f3b33, 1).fillRect(at.x - 5, at.y - 9, 10, 8);
             g.fillStyle(0xf2f2e8, 1).fillRect(at.x - 3, at.y - 7, 6, 1).fillRect(at.x - 3, at.y - 5, 4, 1).fillRect(at.x - 3, at.y - 3, 5, 1);
             g.fillStyle(0x5a3521, 1).fillRect(at.x - 5, at.y, 1, 6).fillRect(at.x + 4, at.y, 1, 6);
+            // The theme's awning over the board, in its two stripe colours.
+            for (let i = 0; i < 8; i++) g.fillStyle(awning.colours[i % 2], 1).fillRect(at.x - 8 + i * 2, at.y - 14, 2, 4);
+            g.fillStyle(0x5a3521, 1).fillRect(at.x - 8, at.y - 15, 16, 1);
             this.zosmaBoard = g;
         }
         const sign = cafeSignName(cafe);
@@ -1623,7 +1647,7 @@ export class RestaurantScene extends DistrictScene {
             name,
         });
         if (!this.zosmaSign) {
-            this.zosmaSign = makeWorldTextReadable(this.addDistrictText(at.x, at.y - 12, '', 6, { color: '#fff3d6', align: 'center' }))
+            this.zosmaSign = makeWorldTextReadable(this.addDistrictText(at.x, at.y - 16, '', 6, { color: '#fff3d6', align: 'center' }))
                 .setOrigin(0.5, 1)
                 .setDepth(districtPropDepth(at.y + ROOM_CELL_PX));
         }
@@ -1788,13 +1812,25 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         // Spinda's shift and the Weekly Shift are always a room of one, party or not.
-        const solo = options.tutorial === true || options.weekly !== undefined || soloSetup(setup, this.session.selfId);
+        const alone = options.tutorial === true || options.weekly !== undefined;
+        const solo = alone || (soloSetup(setup, this.session.selfId) && !this.cooksForZosma(setup));
         const kitchen = KitchenLink.start(this.kitchenSession, setup, solo);
         this.restartFrom = { setup, open: setup.resume !== undefined, mode: options };
         if (setup.resume) this.savedCheckpoint = setup.resume;
         else if (setup.run) this.savedCheckpoint = undefined;
         const serviceKey = options.weekly ? weeklyServiceKey(options.weekly.week) : kitchenRunId(setup.seed);
         await this.enterService(kitchen, serviceKey, options.tutorial === true, options.weekly);
+    }
+
+    /**
+     * This shift is the Zosma café's: dealt under its card, in the crew's
+     * room (doc 75 §3.6). It runs over that room even with one chef in it,
+     * because the visitors' orders only reach a party's kitchen
+     * (`ZosmaCafeKitchenService`), and a cook who joins mid-shift finds it
+     * there. A run is never the café's: it takes no guests (§3.5).
+     */
+    private cooksForZosma(setup: KitchenSetup): boolean {
+        return this.lobby.cafeCard() !== null && setup.run === undefined;
     }
 
     /**
@@ -2038,13 +2074,35 @@ export class RestaurantScene extends DistrictScene {
         this.followPhase(kitchen);
     }
 
+    /**
+     * The café's name on every surface while this shift runs: the run's sign,
+     * the host's (R18); in the Zosma crew's kitchen the name its head chef
+     * hung, for every cook. `null` is Spinda's own, `undefined` this save's.
+     */
+    private shiftSign(state: KitchenState): string | null | undefined {
+        if (state.run) return state.run.sign ?? null;
+        const cafe = this.zosmaKitchen.inCrewKitchen() ? this.zosmaCafe.cafe() : null;
+        if (cafe === null) return undefined;
+        const sign = cafeSignName(cafe);
+        return 'name' in sign ? sign.name : null;
+    }
+
+    /**
+     * The chef the bar tags "Head chef": the shift's host, or in the Zosma
+     * crew's kitchen whoever runs the café (-1 while they are not cooking).
+     */
+    private headChefIndex(kitchen: KitchenLink): number {
+        if (!this.zosmaKitchen.inCrewKitchen()) return kitchen.hostIndex;
+        const chef = this.zosmaKitchen.headChefPeer();
+        return kitchen.state.chefs.findIndex(seat => seat.peer === chef);
+    }
+
     /** Hand the HUD the state just applied — once per tick, never per frame. */
     private publishHud(kitchen: KitchenLink): void {
         const state = kitchen.state;
         if (state === this.publishedState) return;
         this.publishedState = state;
-        // The café's name on every surface is the run's sign — the host's (R18).
-        this.records.showRunSign(state.run ? (state.run.sign ?? null) : undefined);
+        this.records.showRunSign(this.shiftSign(state));
         const names: Record<string, string> = {};
         if (this.session.isActive()) {
             for (const peer of this.session.peers()) names[peer.peerId] = peer.name;
@@ -2055,13 +2113,13 @@ export class RestaurantScene extends DistrictScene {
             self: kitchen.self,
             tables: gridOf(state).tables,
             names,
-            host: kitchen.hostIndex,
+            host: this.headChefIndex(kitchen),
             tutorial: this.tutorialShift,
             watching: kitchen.watching ?? undefined,
             // The HUD's menu button is the solo pause's, as Esc and START are (§12).
-            pausable: kitchen.solo,
-            // The sync chip (doc 39 §2.12) is a party's: solo has nobody to be out of step with.
-            sync: kitchen.solo || !stats
+            pausable: kitchen.pausable,
+            // The sync chip (doc 39 §2.12) is a party's: a chef alone has nobody to be out of step with.
+            sync: kitchen.pausable || !stats
                 ? undefined
                 : { trouble: stats.syncTrouble, desyncs: stats.desyncs, rttMs: stats.rttMs },
         });
@@ -2143,7 +2201,9 @@ export class RestaurantScene extends DistrictScene {
         const tutorial = this.tutorialShift;
         const weekly = this.weeklyShift;
         // Read now: the link may be another service's by the time the day is settled.
-        const together = !tutorial && !weekly && this.kitchen?.solo === false;
+        // A head chef cooking the Zosma café alone is on the crew's room, with nobody in it.
+        const crewOfOne = state.run === undefined && state.chefs.length <= 1;
+        const together = !tutorial && !weekly && this.kitchen?.solo === false && !crewOfOne;
         const payout = await this.records.settle(
             state,
             tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
@@ -2367,7 +2427,7 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (!startPressed && !escPressed && !menuPressed) return;
-        if (!kitchen.solo || kitchen.ended || now - this.pauseClosedAt < 250) return;
+        if (!kitchen.pausable || kitchen.ended || now - this.pauseClosedAt < 250) return;
         void this.openPause(kitchen);
     }
 
@@ -2620,6 +2680,8 @@ export class RestaurantScene extends DistrictScene {
         kitchen.stop();
         this.lastKitchen = kitchen;
         this.kitchen = undefined;
+        // A one-day service's sign goes with it (the Zosma café's); a run's stays for its summary.
+        if (kitchen.state.run === undefined) this.records.showRunSign(undefined);
         this.deck.setEightDirections(false);
         this.hud.clear();
         this.planning.clear();
@@ -2914,7 +2976,7 @@ export class RestaurantScene extends DistrictScene {
                 if (result.reason === 'not-owned') return 'not-owned';
                 return 'failed';
             }
-            if (this.scene.isActive() && !this.inService && cafeStyle(this.records.record()).cloth.id !== this.drawnCloth) {
+            if (this.scene.isActive() && !this.inService && this.roomCloth().id !== this.drawnCloth) {
                 this.drawRoom();
             }
             return null;

@@ -29,6 +29,12 @@ export interface CafeSongDirectorDeps {
     readonly peersHere: () => readonly CafeSongPeer[];
     /** The service on screen (a watched one too), or null in the lobby. */
     readonly kitchen: () => CafeSongKitchen | null;
+    /**
+     * The Zosma café's head chef, by party peer id, in its crew's kitchen
+     * (`ZosmaCafeKitchenService.headChefPeer`): they pick the song there,
+     * whoever hosts the shift. `null` everywhere else.
+     */
+    readonly cafeHeadChef?: () => string | null;
     /** Say our pick in presence (`PeerPresence.cs`). */
     readonly publish: (pick: string) => void;
     readonly music: RadioMusic;
@@ -51,7 +57,7 @@ export interface CafeSongSnapshot {
  * holds the state between frames).
  *
  * - **Who picks**: the kitchen's host while a service runs, `lobbyHeadChef`
- *   otherwise.
+ *   otherwise. In the Zosma café's crew kitchen, the café's head chef.
  * - **What the room plays between services** (`lobbyTrack`): the head
  *   chef's pick, crossfaded in when it changes, and what the radio hands
  *   the room back to after a service. During a service the radio layer
@@ -75,6 +81,9 @@ export class CafeSongDirector {
     /** Who picks the song now. */
     headChef(): string {
         const kitchen = this.deps.kitchen();
+        // Never over a run's dial: its stop is a host input, and only the host has one.
+        const cafes = kitchen?.state.radio ? null : (this.deps.cafeHeadChef?.() ?? null);
+        if (cafes !== null) return cafes;
         if (kitchen && kitchen.hostId !== '') return kitchen.hostId;
         return lobbyHeadChef(this.deps.selfId(), this.deps.peersHere());
     }

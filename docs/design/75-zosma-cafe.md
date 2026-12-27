@@ -13,6 +13,11 @@ records the plan's recommendation, which is not a ruling. Read at pmd-online
 `da3523b6` and the superproject `b3a96d08` (pmd-world,
 `libs/pmd-shared/pmd-contracts`). Line numbers will drift._
 
+> **Status 2026-12-27: built, and on.** The owner turned the café on
+> (`BALANCE.worldCafe`) after two players had run it end to end on the
+> repository's own relay. §9 says what that found, what changed, and where
+> the build differs from the text below.
+
 Links: [doc 45](45-restaurant.md) (the shipped café and its sync, §3, §12–§16)
 · [doc 50](50-zosma-world-server.md) (Zosma, the relay, its allow-list; §6,
 §10.1 and §14 amended for this doc) · [doc 55](55-host-authoritative-combat.md)
@@ -914,12 +919,78 @@ This doc changed no code. The café it maps was built after it (read in
   `WorldTicketClaimsSchema` carries an optional `ca` and pmd-world reads
   `WORLD_CAFE_MIN_ACCOUNT_AGE_H`. The api-time mint was not readable in this
   worktree.
-- #4189 Owner question 1, payment (§2.6): pay on serve into a sink, plus a
-  capped crew wage, is the plan's recommendation, not a ruling.
-- none (proposed as a fleet ticket by job 10667) The café's one e2e journey
-  (§6.2) and its test hook (§6.1): `__pmdTestApi.cafeState()` behind
-  `environment.debugHooks`, and `zosma-party.spec.ts`'s two players, one
-  taking the café while the other orders and is served. Neither exists.
+- #4189 done: owner question 1, payment (§2.6). Pay on serve into a sink,
+  plus a capped crew wage. The owner turned the café on at these prices on
+  2026-12-27.
+- none (done 2026-12-27, §9) The café's one e2e journey (§6.2) and its test
+  hook (§6.1): `__pmdTestApi.cafeState()`, and `zosma-party.spec.ts`'s two
+  players, one taking the café and cooking while the other orders, is served
+  and pays.
+- none (a relay change, proposed 2026-12-27) The crew's room code in the
+  shape of a share code (§9.3): the relay mints 16 mixed characters where
+  §3.2 decided a party's six.
 - none (conditional on playtests, not approved) R2, a crew room beside the
   friend party instead of a crew party (§3.2), only if playtests show crews
   miss their parties.
+
+---
+
+## §9 Turned on (2026-12-27)
+
+`BALANCE.worldCafe` is on. Before that, two to four real clients ran the café
+on `apps/pmd-world` itself, started by `e2e/helpers/world-relay.ts`, never the
+fake socket. Pictures: [`docs/reference/zosma-cafe/`](../reference/zosma-cafe/index.md).
+
+### §9.1 What was played
+
+- Volunteer, the claim window, the draw, the offer, open, order, cook,
+  serve, pay, and leaving mid-shift. This is the committed journey in
+  `zosma-party.spec.ts`, which also asserts that the relay struck neither
+  player.
+- A full crew of four over real WebRTC, with five visitors ordering and a
+  fifth player asking to cook: the four clients never diverged.
+- The head chef's connection lost (grace, then the next in line), the café
+  closed with an order open, a visitor without 80 Poké, a player outside
+  Zosma, and the relay restarted under a player at the counter.
+- Mouse, keyboard, a controller's d-pad and A alone, and touch; a phone
+  upright and sideways, and the largest text size.
+- The previous release in the same room: it drops the café's frames, sends
+  none, and chats and walks as before.
+
+### §9.2 What it found, now fixed
+
+- **A chef alone cooked for nobody.** One chef's shift ran on the loopback,
+  and only a party's kitchen takes visitors' orders (§3.5), so the commonest
+  café never served a dish. Under the café's card a shift now runs over the
+  crew's room whoever is in it (`RestaurantScene.cooksForZosma`), and a chef
+  alone there can still pause and leave. *Solo* deals the café's card while
+  nobody else is in the room, and is not offered once somebody is.
+- **A table of three or more could split** when a lower peer id sat down
+  after the others: only the old host asked for the new host's table
+  (`TableSessionService.reelectHost`). This was every shared table's fault,
+  not the café's.
+- **Nobody was told on screen** what they had to act on or had paid for. The
+  visitor's dish is ready, what it came to once served, and an order the café
+  dropped are screen notices, as are the crew's new orders, the requests to
+  cook, and being taken on (`ZosmaCafePromptsService`).
+- **The counter ran off the screen**, its title and close button with it, at
+  1280×720 and below.
+- **The theme changed only words.** The head chef's tablecloths are on the
+  room's tables and the awning is over the counter's board (§2.4.1).
+- **Two people were called "Head chef".** In the crew's kitchen the bar and
+  the song list now mean whoever runs the café, not whoever hosts the shift,
+  and the bar shows the café's own name to every cook.
+- A head chef who lost their connection was named "…", and a visitor's open
+  order disappeared from the counter when the café closed.
+
+### §9.3 Where the build differs from §2–§3
+
+- The relay has no way back to `placed`: an order left `cooking` when a
+  service ends is seated again in the next one, and a `ready` one is the
+  crew's to mark served at the counter.
+- The head chef gives the café up by leaving the room. There is no button to
+  step down.
+- The crew's code is 16 mixed characters, not a share code. The crew's room
+  works, but a party invite sent from it is refused by whoever receives it
+  (`parsePartyInvite`) and reads as unanswered, and a reload does not rejoin
+  the room. It is the relay's to change (§8).

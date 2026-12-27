@@ -3510,7 +3510,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             ...(BALANCE.worldCafe
                 ? [{ title: 'Eating at Zosma’s café', paragraphs: [
-                    `In Zosma, one player runs Spinda’s Café and anyone may order. Every dish is ${BALANCE.cafeMeal.price} Poké.`,
+                    `In Zosma, one player runs Spinda’s Café and anyone may order at its counter. Every dish is ${BALANCE.cafeMeal.price} Poké, paid when it is served.`,
+                    `The counter is also where you volunteer to run the café, or ask its head chef for a place in the kitchen: a crew is up to ${BALANCE.restaurant.maxChefs}. Work Spinda’s first shift before either.`,
                     `A meal makes your Belly bigger on your next expedition, started within ${BALANCE.cafeMeal.validGameDays} game days, and gives a small boost for its first ${BALANCE.cafeMeal.floors} floors. You carry one meal at a time.`,
                     `Cooks earn ${BALANCE.cafeMeal.wage} Poké a dish served, up to ${BALANCE.cafeMeal.wageDailyCap} a game day.`,
                 ] }]

@@ -30,6 +30,13 @@ a one-line pointer and are otherwise as written._
 > §1–§18 as the design that was built, with the code as the authority where
 > they differ.
 
+> **Zosma's café is on (2026-12-27).** In Zosma, one player at a time runs
+> this café for everyone in the room: visitors order from the counter, and
+> their orders walk in as guests in the crew's one-day service, over the crew's
+> own P2P room. The design, what was tested and what differs is
+> [doc 75](75-zosma-cafe.md), §9 first. Runs, the Weekly Shift, Spinda's shift
+> and a party's own services are as they were, and take no visitors.
+
 _Status (2026-09-28): the owner's decisions D1–D5 have no recorded ruling in
 this doc. The build follows the recommendations for D1 (Spinda's Café —
 `keeper: 'Spinda'` in `shared/config/town/town-features.ts`) and D3 (the gate:

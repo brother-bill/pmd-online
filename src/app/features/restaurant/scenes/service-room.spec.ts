@@ -38,6 +38,7 @@ function makeScene(blueprintId: string) {
         kitchen: undefined,
         joiningRun: undefined,
         session: { selfId: 'me' },
+        lobby: { cafeCard: () => null },
         kitchenSession: {},
         debugTutorialSeconds: undefined,
         records: { load: async () => ({ tutorialDone: false }), record: () => ({ tutorialDone: false }) },
@@ -89,6 +90,25 @@ describe('RestaurantScene runs a service only in the room on screen', () => {
         await scene.startService({ seed: 1, blueprintId: 'terrace', menu: ['steak'], chefs: [{ peer: 'me', species: '0004' }] });
         expect(restarts).toEqual([]);
         expect(entered).toEqual(['service']);
+        vi.restoreAllMocks();
+    });
+
+    it("cooks the Zosma café over the crew's room with one chef too, or no visitor's order would reach the stove", async () => {
+        const start = vi.spyOn(KitchenLink, 'start').mockReturnValue({} as KitchenLink);
+        const alone = { seed: 1, blueprintId: 'terrace', menu: ['steak'], chefs: [{ peer: 'me', species: '0004' }] };
+        const soloOf = () => start.mock.lastCall![2];
+        const { scene } = makeScene('terrace');
+        await scene.startService(alone);
+        expect(soloOf()).toBe(true);
+
+        Object.assign(scene, { lobby: { cafeCard: () => ({ menu: ['steak'] }) } });
+        await scene.startService(alone);
+        expect(soloOf()).toBe(false);
+        // A run takes no guests, and Spinda's own shifts are always a room of one.
+        await scene.startService({ ...alone, run: { dishes: ['steak'] } });
+        expect(soloOf()).toBe(true);
+        await scene.startService(alone, { tutorial: true });
+        expect(soloOf()).toBe(true);
         vi.restoreAllMocks();
     });
 });

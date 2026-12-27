@@ -940,7 +940,8 @@ const TOOLS_ROW = 44;
             /* The party's link, under the score, out of the chefs' row. */
             .sync {
                 position: absolute;
-                left: calc(50% + 816px);
+                /* From the menu cup's right edge inward: its own words may be long, the screen's edge is near. */
+                right: calc(50% - 944px);
                 top: 176px;
                 margin: 0;
                 font-size: calc(14px * var(--ui-font-scale, 1));

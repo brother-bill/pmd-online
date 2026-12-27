@@ -182,13 +182,13 @@ export interface ChefPanelCrewEvent {
             }
             .heading {
                 margin: 8px 0 4px;
-                font-size: 0.8125rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.8125rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
             .sub {
                 margin: 8px 0 2px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
@@ -201,7 +201,7 @@ export interface ChefPanelCrewEvent {
             .state,
             .note {
                 margin: 0;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .list,
@@ -219,7 +219,7 @@ export interface ChefPanelCrewEvent {
                 gap: 6px;
                 min-height: 32px;
                 padding: 2px 8px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
                 cursor: pointer;
             }
@@ -232,7 +232,7 @@ export interface ChefPanelCrewEvent {
             }
             .look {
                 display: block;
-                font-size: 0.6875rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.6875rem);
                 line-height: 1.4;
                 opacity: 0.85;
             }
@@ -241,11 +241,11 @@ export interface ChefPanelCrewEvent {
                 align-items: center;
                 justify-content: space-between;
                 gap: 6px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .lib-game-btn.small {
-                font-size: 0.6875rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.6875rem);
                 padding: 6px 10px;
                 min-height: 32px;
             }

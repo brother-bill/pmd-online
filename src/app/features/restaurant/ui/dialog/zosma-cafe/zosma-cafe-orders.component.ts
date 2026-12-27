@@ -88,13 +88,13 @@ export interface CafeMarkEvent {
             }
             .heading {
                 margin: 8px 0 4px;
-                font-size: 0.8125rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.8125rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
             .empty {
                 margin: 0;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .orders {
@@ -111,7 +111,7 @@ export interface CafeMarkEvent {
                 align-items: center;
                 justify-content: space-between;
                 gap: 6px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .actions {
@@ -119,7 +119,7 @@ export interface CafeMarkEvent {
                 gap: 4px;
             }
             .lib-game-btn.small {
-                font-size: 0.6875rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.6875rem);
                 padding: 6px 10px;
                 min-height: 32px;
             }

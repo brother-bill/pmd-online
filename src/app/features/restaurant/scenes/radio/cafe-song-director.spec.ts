@@ -38,6 +38,8 @@ interface Room {
     /** Who is in the café, and what each one's presence says. */
     presence: Map<string, string>;
     kitchen: CafeSongKitchen | null;
+    /** The Zosma café's head chef, in its crew's kitchen. */
+    cafes?: string | null;
 }
 
 function client(room: Room, id: string, records: readonly string[] = []) {
@@ -48,6 +50,7 @@ function client(room: Room, id: string, records: readonly string[] = []) {
         peersHere: () =>
             [...room.presence.entries()].filter(([peer]) => peer !== id).map(([peerId, cs]) => ({ peerId, cs })),
         kitchen: () => room.kitchen,
+        cafeHeadChef: () => room.cafes ?? null,
         publish: pick => {
             if (room.presence.has(id)) room.presence.set(id, pick);
         },
@@ -262,5 +265,22 @@ describe('CafeSongDirector — during a run', () => {
         expect(a.director.choose({ kind: 'pick', track: SHELF[9] })).toBe(true);
         frames(a, b);
         expect(b.director.servicePick()).toBe(SHELF[9]);
+    });
+
+    it("in the Zosma crew's kitchen the café's head chef picks, whoever hosts, but never over a run's dial", () => {
+        const room: Room = { presence: new Map(), kitchen: null, cafes: 'b-runs-it' };
+        const a = client(room, 'a-lowest');
+        const b = client(room, 'b-runs-it');
+        frames(a, b);
+        expect([a.director.headChef(), b.director.headChef()]).toEqual(['b-runs-it', 'b-runs-it']);
+        expect(a.director.choose({ kind: 'pick', track: SHELF[1] })).toBe(false);
+        expect(b.director.choose({ kind: 'pick', track: SHELF[1] })).toBe(true);
+        frames(a, b);
+        expect(a.music.track).toBe(SHELF[1]);
+        const service = { ...runKitchen('a-lowest'), state: { phase: 'service' } as unknown as KitchenState };
+        room.kitchen = service;
+        expect(a.director.headChef()).toBe('b-runs-it');
+        room.kitchen = runKitchen('a-lowest');
+        expect(b.director.headChef()).toBe('a-lowest');
     });
 });

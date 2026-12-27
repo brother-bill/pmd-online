@@ -264,6 +264,11 @@ export class RestaurantSessionService {
         return sent;
     }
 
+    /** Nobody else is in the running service, whichever transport carries it (`KitchenSession.isSolo`). */
+    get roomOfOne(): boolean {
+        return this.session?.isSolo() ?? false;
+    }
+
     /** Solo pause (§12). A party cannot pause; this is a no-op there. */
     setPaused(paused: boolean): void {
         this.session?.setPaused(paused);

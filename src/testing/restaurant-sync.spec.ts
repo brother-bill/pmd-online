@@ -9,7 +9,7 @@ import { layoutOf } from '../app/features/restaurant/lib/kitchen/kitchen-layout'
 import { BALANCE } from '../app/shared/config/balance.config';
 import { getBlueprint } from '../app/features/restaurant/config/restaurant/blueprints';
 import { KitchenSession, nextRoster } from '../app/features/restaurant/services/restaurant-session';
-import { LoopbackKitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
+import { LoopbackKitchenTransport, type KitchenTransport } from '../app/features/restaurant/services/kitchen-transport';
 import type { KitchenMessage } from '../app/features/restaurant/services/kitchen-transport';
 import { KitchenAutopilot } from '../app/features/restaurant/lib/kitchen/kitchen-autopilot';
 import type { RandomChefTally } from './restaurant-sync.harness';
@@ -383,6 +383,35 @@ describe('restaurant sync — the run (§16.6)', () => {
         solo.setPaused(false);
         step(50);
         expect(solo.current()!.tick).toBe(5);
+    });
+
+    it('a pause a room of one started ends even after somebody joined, and a room of two cannot start one', () => {
+        let now = 0;
+        let hear: Parameters<KitchenTransport['onMessage']>[0] = () => undefined;
+        const chef = new KitchenSession({
+            transport: Object.assign<LoopbackKitchenTransport, Partial<KitchenTransport>>(new LoopbackKitchenTransport('me'), {
+                onMessage: (handler: typeof hear) => ((hear = handler), () => undefined),
+            }),
+            clock: () => now,
+            setup: { ...setup(30), chefs: [{ peer: 'me', species: '0025' }] },
+        });
+        chef.start();
+        const tickAfter = (ms: number) => {
+            now += ms;
+            chef.tick();
+            return chef.current()!.tick;
+        };
+        const running = tickAfter(50);
+        chef.setPaused(true);
+        expect(tickAfter(50)).toBe(running);
+        hear({ a: 'ckHello', p: { run: chef.run, s: 0 } }, 'cook');
+        expect(chef.isSolo()).toBe(false);
+        chef.setPaused(false);
+        tickAfter(50);
+        const resumed = tickAfter(50);
+        expect(resumed).toBeGreaterThan(running);
+        chef.setPaused(true);
+        expect(tickAfter(50)).toBeGreaterThan(resumed);
     });
 
     it('a walking chef\'s predicted spot (what a click walk steers by) gains a full step every tick, never held back by the draw\'s smoothing', () => {

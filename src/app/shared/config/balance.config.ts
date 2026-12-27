@@ -9206,16 +9206,18 @@ export const BALANCE = {
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
      * relay's `t: 'cafe'` frames (`WorldRoom.sendCafe`, `ZosmaCafeService`).
      *
-     * OFF until the relay that reads them is deployed: a relay older than the
-     * café strikes every café frame as malformed (20 strikes a minute is
-     * `bye{abuse}`), the same deploy order as `worldChatReport`. With it off
-     * nothing is sent, a café frame that arrives anyway is dropped, and there
-     * is no Zosma café; the party's own restaurant is untouched either way.
+     * On since 2026-12-27 (owner), once two players had run it on the relay's
+     * own code (doc 75 §9). It waited for the relay that reads these frames:
+     * one older than the café strikes each as malformed (20 strikes a minute
+     * is `bye{abuse}`), the same deploy order as `worldChatReport`. With it
+     * off nothing is sent, a café frame that arrives anyway is dropped, and
+     * there is no Zosma café; the party's own restaurant is untouched either
+     * way.
      * The heartbeat's pace is the contract's
      * `CAFE_TIMING_MS.activityMinInterval`, which the relay enforces, so it
      * has no number here.
      */
-    worldCafe: false as boolean,
+    worldCafe: true as boolean,
     /**
      * The Zosma café's kitchen (#4189, doc 75 §3.5): the crew's shift cooking
      * the relay's orders (`zosma-cafe-kitchen.ts`, `ZosmaCafeKitchenService`).

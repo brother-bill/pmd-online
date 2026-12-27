@@ -3,6 +3,8 @@ import { fakeCafeState } from '../../../../../testing/fake-world-socket';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     cafeCanCancel,
+    cafeCanceledOrder,
+    cafeCrewNews,
     cafeCanMarkOrder,
     cafeCanOrder,
     cafeCanRequestCrew,
@@ -51,6 +53,33 @@ describe('zosma-cafe (doc 75 §2)', () => {
         it('reads no offer outside the offering status, whatever a stale field says', () => {
             const cafe = fakeCafeState({ status: 'held', chef: { peer: 'chef', since: 1 }, offer: { peer: 'amy', until: 9 } });
             expect(cafeOfferUntil(cafe, 'amy')).toBeNull();
+        });
+    });
+
+    describe('news', () => {
+        it('tells the crew each new order, and nobody else', () => {
+            const before = held([order('o1', 'amy', 'cooking')]);
+            const after = held([order('o1', 'amy', 'ready'), order('o2', 'bea', 'placed')]);
+            const news = [{ kind: 'order', order: after.orders[1] }];
+            expect(cafeCrewNews(before, after, 'chef')).toEqual(news);
+            expect(cafeCrewNews(before, after, 'cook')).toEqual(news);
+            expect(cafeCrewNews(before, after, 'bea')).toEqual([]);
+            expect(cafeCrewNews(null, after, 'chef')).toEqual([]);
+        });
+
+        it('tells the head chef who newly asks to cook, and a visitor who was taken on', () => {
+            const before = { ...held(), requests: ['amy'] };
+            expect(cafeCrewNews(before, { ...held(), requests: ['amy', 'bea'] }, 'chef')).toEqual([{ kind: 'request', peer: 'bea' }]);
+            expect(cafeCrewNews(held(), { ...held(), crew: ['chef', 'cook', 'amy'] }, 'amy')).toEqual([{ kind: 'takenOn' }]);
+            expect(cafeCrewNews(held(), held(), 'cook')).toEqual([]);
+        });
+
+        it('an order of ours that is gone unserved was canceled; one served, or somebody else’s, was not', () => {
+            const mine = held([order('o1', 'amy', 'cooking'), order('o2', 'bea', 'placed')]);
+            expect(cafeCanceledOrder(mine, held([order('o2', 'bea', 'placed')]), 'amy')).toBe('o1');
+            expect(cafeCanceledOrder(mine, held([order('o1', 'amy', 'served')]), 'amy')).toBeNull();
+            expect(cafeCanceledOrder(held([order('o1', 'amy', 'served')]), held(), 'amy')).toBeNull();
+            expect(cafeCanceledOrder(mine, held([order('o1', 'amy', 'ready')]), 'bea')).toBe('o2');
         });
     });
 

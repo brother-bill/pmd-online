@@ -183,6 +183,18 @@ describe('ZosmaCafeKitchenService (doc 75 §3)', () => {
         expect(r.lobby.setCafeCard).toHaveBeenLastCalledWith(null, expect.any(Function));
     });
 
+    it("names the café's head chef by their party id in the crew's kitchen, and nobody outside it", async () => {
+        const r = rig();
+        expect(r.service.headChefPeer()).toBeNull();
+        await r.service.joinCrew();
+        expect(r.service.headChefPeer()).toBe('bea');
+        r.cafe.set({ ...CREW, chef: { peer: 'w-me', since: 2 } });
+        expect(r.service.headChefPeer()).toBe('me');
+        // Their link is not up yet, or they left the kitchen: nobody here is the head chef.
+        r.cafe.set({ ...CREW, chef: { peer: 'w-zed', since: 3 } });
+        expect(r.service.headChefPeer()).toBeNull();
+    });
+
     it("drives a party kitchen in the crew's room, and never a solo shift or one outside it", async () => {
         const r = rig();
         r.kitchen.active = true;

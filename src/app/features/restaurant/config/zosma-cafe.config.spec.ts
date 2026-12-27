@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { CAFE_DEFAULT_SETTINGS, CafeThemeIdSchema } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CAFE_COSMETICS } from './restaurant-quests.config';
-import { ZOSMA_CAFE_DEFAULT_THEME, ZOSMA_CAFE_THEMES, zosmaCafeTheme, zosmaThemePieces } from './zosma-cafe.config';
+import { ZOSMA_CAFE_DEFAULT_THEME, ZOSMA_CAFE_THEMES, zosmaCafeTheme, zosmaThemeAwning, zosmaThemeCloth, zosmaThemePieces } from './zosma-cafe.config';
 
 /**
  * The Zosma café's themes (doc 75 §2.4.1): each a real awning and cloth from
@@ -41,6 +41,9 @@ describe('ZOSMA_CAFE_THEMES (doc 75 §2.4.1)', () => {
         expect(zosmaCafeTheme('mint').id).toBe('mint');
         expect(zosmaCafeTheme('seaside').id).toBe(ZOSMA_CAFE_DEFAULT_THEME);
         expect(zosmaCafeTheme(undefined).id).toBe(ZOSMA_CAFE_DEFAULT_THEME);
+        // What the room draws from it: the counter's awning and the tables' cloth.
+        expect([zosmaThemeAwning('navy').id, zosmaThemeCloth('navy').id]).toEqual(['awning_navy', 'cloth_berry']);
+        expect([zosmaThemeAwning('seaside').id, zosmaThemeCloth(undefined).id]).toEqual(['awning_cream_red', 'cloth_none']);
     });
 
     it('names each theme in every language, short enough for the sign', () => {

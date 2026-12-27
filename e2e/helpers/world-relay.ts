@@ -52,6 +52,14 @@ export interface WorldRelay {
     readonly ticketSecret: string;
     /** A signed world ticket for one player, exactly as api-time would mint it. */
     mint(sub: string, alias: string): Promise<string>;
+    /**
+     * The strikes the relay has counted so far, by reason: its own `stats`
+     * line, summed. A client that sends a frame the relay cannot read, or
+     * more than its budget, shows here long before the twentieth in a minute
+     * ends it. Empty until the first line, one `statsEveryMs` after the
+     * start (`WorldRelayOptions`; the relay's own default is a minute).
+     */
+    strikes(): Record<string, number>;
     stop(): Promise<void>;
 }
 
@@ -66,6 +74,8 @@ export interface WorldRelayOptions {
      * and its one client share a world.
      */
     capacity?: number;
+    /** `WORLD_STATS_INTERVAL_MS`, how often the relay logs its counts: 1,000 or more, for a spec that reads `strikes()`. */
+    statsEveryMs?: number;
 }
 
 export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<WorldRelayStart> {
@@ -117,10 +127,12 @@ export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<
             // alone, and refused every socket of a run on `PMD_E2E_PORT`.
             WORLD_ALLOWED_ORIGINS: `http://localhost:${process.env['PMD_E2E_PORT'] || 4201}`,
             ...(options.capacity === undefined ? {} : { WORLD_CAPACITY: String(options.capacity) }),
+            ...(options.statsEveryMs === undefined ? {} : { WORLD_STATS_INTERVAL_MS: String(options.statsEveryMs) }),
         }),
         stdio: ['ignore', 'pipe', 'pipe'],
     });
     const port = await listeningPort(child);
+    const strikes = countStrikes(child);
     const mintScript = path.join(WORLD_DIR, 'scripts/mint-dev-ticket.mjs');
 
     return {
@@ -135,9 +147,29 @@ export async function startWorldRelay(options: WorldRelayOptions = {}): Promise<
                 );
                 return stdout.trim();
             },
+            strikes: () => ({ ...strikes }),
             stop: () => stopChild(child),
         },
     };
+}
+
+/** Sum each `strikes_<reason>` of the relay's `stats` lines from here on, into the record returned. Only reasons struck. */
+function countStrikes(child: ChildProcess): Record<string, number> {
+    const counts: Record<string, number> = {};
+    let rest = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+        const lines = (rest + chunk.toString()).split('\n');
+        rest = lines.pop() ?? '';
+        for (const line of lines) {
+            if (!line.includes('"stats"')) continue;
+            for (const [key, n] of Object.entries(JSON.parse(line) as Record<string, unknown>)) {
+                if (!key.startsWith('strikes_') || typeof n !== 'number' || n === 0) continue;
+                const reason = key.slice('strikes_'.length);
+                counts[reason] = (counts[reason] ?? 0) + n;
+            }
+        }
+    });
+    return counts;
 }
 
 /**

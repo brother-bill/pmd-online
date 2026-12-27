@@ -63,10 +63,7 @@ export class ZosmaCafeKitchenService {
 
     private readonly driver = new CafeKitchenDriver({
         cafe: () => (this.inCrewKitchen() ? this.cafeSvc.cafe() : null),
-        widOf: peer =>
-            peer === this.party.selfId
-                ? this.party.worldSelfId()
-                : this.party.peers().find(entry => entry.peerId === peer)?.wid || null,
+        widOf: peer => this.widOf(peer),
         present: peer => this.party.isPartyPeer(peer),
         speciesOf: worldPeer => this.party.worldPeerSpecies(worldPeer),
         mark: mark => this.cafeSvc.markOrder(mark.order, mark.st),
@@ -123,14 +120,29 @@ export class ZosmaCafeKitchenService {
         return this.move(code);
     }
 
+    /**
+     * The café's head chef as this party knows them (their PARTY peer id), or
+     * `null` outside the crew's kitchen and while they are not in its room.
+     * Who the kitchen bar tags and who picks the song: in the crew's kitchen
+     * "head chef" is whoever runs the café, not whoever hosts the shift.
+     */
+    headChefPeer(): string | null {
+        const chef = this.inCrewKitchen() ? this.cafeSvc.cafe()?.chef?.peer : undefined;
+        if (chef === undefined) return null;
+        if (chef === this.party.worldSelfId()) return this.party.selfId;
+        return this.party.peers().find(entry => entry.wid === chef)?.peerId ?? null;
+    }
+
     /** A party peer is on the café's crew: their presence `wid` (ours: our world id) is in `crew`. */
     private isCrewPeer(peer: string): boolean {
-        const crew = this.cafeSvc.cafe()?.crew ?? [];
-        const wid =
-            peer === this.party.selfId
-                ? this.party.worldSelfId()
-                : this.party.peers().find(entry => entry.peerId === peer)?.wid || null;
-        return wid !== null && crew.includes(wid);
+        const wid = this.widOf(peer);
+        return wid !== null && (this.cafeSvc.cafe()?.crew ?? []).includes(wid);
+    }
+
+    /** A party peer's world id: ours, or the one their presence says. */
+    private widOf(peer: string): string | null {
+        if (peer === this.party.selfId) return this.party.worldSelfId();
+        return this.party.peers().find(entry => entry.peerId === peer)?.wid || null;
     }
 
     private step(): void {

@@ -47,7 +47,7 @@ import { CAFE_ORDER_STATE_KEYS } from './zosma-cafe-orders.component';
  * became of it: eaten and paid, or not, and why.
  */
 /** What became of a served order's meal, said after "Your Steak was served." */
-const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
+export const CAFE_MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
     eaten: 'story.zosma.cafe.board.eaten',
     short: 'story.zosma.cafe.board.unpaid',
     failed: 'story.zosma.cafe.board.failed',
@@ -127,14 +127,14 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
             }
             .heading {
                 margin: 8px 0 4px;
-                font-size: 0.8125rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.8125rem);
                 line-height: 1.4;
                 color: var(--pmd-gold);
             }
             .note,
             .status {
                 margin: 4px 0;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
             }
             .menu {
@@ -151,7 +151,7 @@ const MEAL_OUTCOME_KEYS: Readonly<Record<CafeMealOutcome, string>> = {
                 gap: 6px;
                 min-height: 32px;
                 padding: 2px 8px;
-                font-size: 0.75rem;
+                font-size: max(var(--ui-text-floor, 0px), 0.75rem);
                 line-height: 1.5;
                 cursor: pointer;
             }
@@ -261,7 +261,7 @@ export class ZosmaCafeOrderBoardComponent {
     /** The line for what became of a served order's meal, when this client saw it served. */
     protected mealOutcomeKey(order: CafeOrder): string | null {
         const meal = this.lastMeal();
-        return meal?.order === order.id ? MEAL_OUTCOME_KEYS[meal.outcome] : null;
+        return meal?.order === order.id ? CAFE_MEAL_OUTCOME_KEYS[meal.outcome] : null;
     }
 
     protected stateName(order: CafeOrder): string {

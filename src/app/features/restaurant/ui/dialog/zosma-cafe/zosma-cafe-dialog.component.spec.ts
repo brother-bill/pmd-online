@@ -230,6 +230,12 @@ describe('ZosmaCafeDialogComponent', () => {
         const s = await setup({ ...BEAS, settings: { ...BEAS.settings, open: 0 } });
         expect(s.root.querySelector('app-zosma-cafe-order-board')).toBeNull();
         expect(s.root.textContent).toContain("The café isn't taking orders right now.");
+        expect(s.root.querySelector('app-zosma-cafe-order-board')).toBeNull();
+        // Our order from before it closed is still on the book: in view, and ours to cancel.
+        s.cafe.set({ ...BEAS, settings: { ...BEAS.settings, open: 0 }, orders: [{ id: 'o9', from: 'w-me', dish: 'steak', st: 'placed' }] });
+        s.detect();
+        s.button('Cancel the Steak')!.click();
+        expect(s.cafe.cancelOrder).toHaveBeenCalledWith('o9');
         s.cafe.set({ ...BEAS, status: 'grace' });
         s.detect();
         expect(s.root.querySelector('app-zosma-cafe-order-board')).toBeNull();
