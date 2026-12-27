@@ -2341,7 +2341,8 @@
                 "craft-story": "Craft it under {{station}}, once the story teaches you how",
                 "colosseum-medal": "Earn 40 Renown at Marowak's Colosseum",
                 "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum",
-                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt"
+                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt",
+                "dojo-prize": "Trade dojo tickets for it at the Marowak Dojo"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2432,7 +2433,8 @@
             },
             "arena-medal": "Arena Medal",
             "champion-laurel": "Champion's Laurel",
-            "trial-laurel": "Trial Laurel"
+            "trial-laurel": "Trial Laurel",
+            "dojo-headband": "Dojo Headband"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -5036,7 +5038,8 @@
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
-                "belts": "Belts & Prizes"
+                "belts": "Belts",
+                "prizes": "Prizes"
             },
             "lobby": {
                 "title": "Sparring Grounds",
@@ -5195,6 +5198,32 @@
                 "opens-nothing": "Opens nothing further. The wall ends here.",
                 "prizes": "First-clear prizes",
                 "prize": "{{item}} ×{{qty}}"
+            },
+            "prizes": {
+                "balance": "Dojo tickets: {{n}}",
+                "list": "Prizes",
+                "about": {
+                    "dojo-prize-headband": "Black cloth, with a white bone across the brow.",
+                    "dojo-prize-dummy": "A sparring partner for your home. It never bows back."
+                },
+                "price": "{{n}} tickets",
+                "owned": "Already yours",
+                "owned-action": "Owned",
+                "short": "{{n}} more needed",
+                "buy": "Trade",
+                "buy-a11y": "Trade {{n}} tickets for {{name}}",
+                "refused-short": "Not enough tickets: {{name}} needs {{n}} more.",
+                "refused-owned": "{{name}} is already yours. You can get each prize once.",
+                "refused-unknown": "{{name}} is not on the wall.",
+                "left": "Tickets left: {{n}}.",
+                "bought": "{{name}} is yours.",
+                "bought-bag": "{{name}} is in your bag. Place it from the home editor.",
+                "bought-storage": "{{name}} went to your storeroom. Place it from the home editor.",
+                "bought-wardrobe": "{{name}} is in your Wardrobe.",
+                "bought-home": "{{name}} is yours. It is waiting at home.",
+                "bought-owed": "{{name}} is yours, but your bag and storeroom are full. It will be offered again when you next return to town.",
+                "failed": "That did not work. Check your tickets and try again.",
+                "failed-paid": "{{name}} is paid for but has not arrived. Open this tab again to collect it."
             },
             "results": {
                 "title": "Bout results",
@@ -8717,7 +8746,7 @@
             },
             "marowak-bow": {
                 "1": "Come in, bow. Go out, bow. The middle is negotiable.",
-                "2": "They hand out tickets in the yard for winning. Here, the bow is the prize. Bow."
+                "2": "The yard has prizes, so now I have prizes. Fine. The bow is still the better one. Bow."
             },
             "whiscash-water": {
                 "1": "Ho ho. The water remembers more than I do, and it never says a word.",

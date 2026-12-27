@@ -1,6 +1,8 @@
 import { BALANCE } from '../../config/balance.config';
 import {
     canSpendDojoTickets,
+    claimDojoPrize,
+    dojoPrizesOwned,
     dojoRecordForDay,
     dojoTicketsFor,
     earnDojoTickets,
@@ -259,5 +261,29 @@ describe('the spar record (doc 25 §4.6)', () => {
     it('starts an old save\'s tally from 0 on its first game', () => {
         const { spar: _none, ...old } = emptyDojoRecord();
         expect(recordSparGame(old, 'loss').spar).toEqual({ wins: 0, losses: 1, draws: 0 });
+    });
+});
+
+describe('claiming a dojo prize (doc 25 §2.2)', () => {
+    const rich: PmdDojoRecord = { ...emptyDojoRecord(), tickets: 30, ticketDay: '2026-09-09', ticketsToday: 12 };
+
+    it('spends the balance, marks it owned, and leaves what was earned today alone', () => {
+        const paid = claimDojoPrize(rich, 'hat', 24);
+        expect(paid).toEqual({ ...rich, tickets: 6, prizes: ['hat'] });
+        expect(claimDojoPrize(paid!, 'mat', 6)).toEqual({ ...rich, tickets: 0, prizes: ['hat', 'mat'] });
+        expect(rich.prizes).toBeUndefined();
+    });
+
+    it('refuses one that is owned, and one the balance does not cover', () => {
+        expect(claimDojoPrize({ ...rich, prizes: ['hat'] }, 'hat', 1)).toBeNull();
+        expect(claimDojoPrize(rich, 'hat', 31)).toBeNull();
+        expect(claimDojoPrize(rich, 'hat', 30)?.tickets).toBe(0);
+    });
+
+    it('reads a missing or malformed list as empty', () => {
+        expect(dojoPrizesOwned(null)).toEqual([]);
+        expect(dojoPrizesOwned(emptyDojoRecord())).toEqual([]);
+        expect(dojoPrizesOwned({ ...rich, prizes: 'hat' } as unknown as PmdDojoRecord)).toEqual([]);
+        expect(dojoPrizesOwned({ ...rich, prizes: ['hat', 3] } as unknown as PmdDojoRecord)).toEqual(['hat']);
     });
 });

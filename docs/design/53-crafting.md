@@ -667,8 +667,9 @@ clutter this avoids.
 | Biome haul rare roll | §2.1. Drawn among **unknown** recipes tagged for the dungeon's tags. | cannot drop a known one. Nothing drops if none are left. |
 | Prize walls | a new `'recipe'` prize kind on the Play Yard wall (`YardPrizeKind` at `yard-prizes.ts:17`, sale list at `:125`) and the pond wall (`FishingPrizeKind` at `fishing.config.ts:244`). It carries a `recipeId`. | the wall shows it as owned once known, the same way furniture prizes read `prizesOwned` |
 
-The dojo has no prize wall yet (`dojo-tickets.ts:12`), and the casino has no
-prize exchange. Neither is a v1 source. The unlock ledger's `prizeSource` is
+The dojo's prize wall (since 2026-12-27, doc 25 §2.2) sells a hat and
+furniture and no recipe, and the casino has no prize exchange. Neither is a
+v1 source. The unlock ledger's `prizeSource` is
 **not** involved: it is a two-value enum for Pokémon recruits
 (`libs/pmd-shared/pmd-contracts/src/unlock-ledger.ts:144-158`).
 

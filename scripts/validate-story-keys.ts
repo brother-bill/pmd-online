@@ -405,7 +405,8 @@ const VARIANTS = [
         v => `story.dojo.belt.${v}`,
     ),
     ...['bare', 'pillars', 'hazard', 'tide', 'master'].map(v => `story.dojo.ruleset.${v}`),
-    ...['mazes', 'spar', 'belts'].map(v => `story.dojo.tab.${v}`),
+    ...['mazes', 'spar', 'belts', 'prizes'].map(v => `story.dojo.tab.${v}`),
+    ...['dojo-prize-headband', 'dojo-prize-dummy'].map(v => `story.dojo.prizes.about.${v}`),
     ...[
         'marowak-first',
         'bidoof-gang',

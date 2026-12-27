@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -23,8 +23,9 @@ import type { DojoSparTally, PmdDojoRecord } from '../../../../../shared/lib/rec
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { DojoPrizeWallComponent } from './dojo-prize-wall.component';
 
-type DojoTab = 'mazes' | 'spar' | 'belts';
+type DojoTab = 'mazes' | 'spar' | 'belts' | 'prizes';
 
 /** What the dialog closes with: which bout, and under which terms. */
 export interface DojoBoutChoice {
@@ -43,12 +44,13 @@ export type DojoChoice = DojoBoutChoice;
 /**
  * The Marowak Dojo (doc 19 §1, T5a).
  *
- * Three tabs: **Mazes** (the belt ladder of solo bouts against the town's
+ * Four tabs: **Mazes** (the belt ladder of solo bouts against the town's
  * cast), **Spar** (this save's spar record, wins, losses and draws, and the
  * one line that sends the player to where sparring starts: the Spar tab of
  * Play Together, the party dialog, which the town feature does not import),
- * and **Belts & Prizes** (the ladder as a page: what each belt opened and
- * what the next one costs).
+ * **Belts** (the ladder as a page: what each belt opened, and the
+ * first-clear prizes) and **Prizes** (what the tickets buy,
+ * `DojoPrizeWallComponent`).
  *
  * Closing with a `DojoBoutChoice` starts that bout on those terms; closing
  * with undefined walks away.
@@ -58,14 +60,15 @@ export type DojoChoice = DojoBoutChoice;
  * every row (a locked row must never be locked by colour alone), and the
  * ticket state announced in a live region.
  *
- * ## Only the ladder is a chooser (doc 29 §7a / §7b)
+ * ## Only the ladder and the prizes are choosers (doc 29 §7a / §7b)
  *
  * The Mazes tab is an `appPmdCursorList` — a bout row is three stated lines
  * and ONE button, so not a grid — windowed with `pageSize="auto"` under an
- * `app-pmd-cursor-rail`. Belts & Prizes is not a chooser at all: nothing on
- * those rows can be pressed, and a cursor on a row that selects nothing is
- * the thing §8 fences. So `[scroll]` is BOUND — `none` on the ladder, where
- * the list windows itself, and `body` on the reading tabs, where the frame
+ * `app-pmd-cursor-rail`, and so is the prize wall. Belts is not a chooser at
+ * all: nothing on those rows can be pressed, and a cursor on a row that
+ * selects nothing is the thing §8 fences (which is why the prizes a ticket
+ * buys have a tab of their own). So `[scroll]` is BOUND — `none` on the two
+ * lists, which window themselves, and `body` on the reading tabs, where the frame
  * scrolls as it always did. That is the same two-mode shape the dungeon
  * gate uses for its confirm panel and the register for its sub-panels.
  *
@@ -101,16 +104,20 @@ export type DojoChoice = DojoBoutChoice;
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
         LibInfoTipComponent,
+        DojoPrizeWallComponent,
     ],
     host: {
         '[class.short]': 'short()',
     },
     template: `
-        <!-- The ladder windows its rows and nothing scrolls; the reading
-             tabs are prose and the body owns them (doc 29 §7b). -->
+        <!-- The ladder and the prizes window their rows and nothing scrolls;
+             the reading tabs are prose and the body owns them (doc 29 §7b).
+             On a phone the prizes take what the title and the tabs leave, so
+             the balance, the result and the rows are one screen. -->
         <app-pmd-dialog-frame
             [label]="t('story.dojo.title')"
-            [scroll]="tab() === 'mazes' ? 'none' : 'body'">
+            [scroll]="windowed() ? 'none' : 'body'"
+            [fillBody]="tab() === 'prizes' ? 'rest' : 'screen'">
             <h2 class="title" pmdDialogHeader>{{ t('story.dojo.title') }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
@@ -123,7 +130,7 @@ export type DojoChoice = DojoBoutChoice;
 
             <div
                 class="tab-panel"
-                [class.ladder-tab]="tab() === 'mazes'"
+                [class.list-tab]="windowed()"
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
@@ -236,6 +243,8 @@ export type DojoChoice = DojoBoutChoice;
                 <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
                 }
                 <p class="lede">{{ t('story.dojo.spar.claimed') }}</p>
+                } @else if (tab() === 'prizes') {
+                <app-dojo-prize-wall [(record)]="record" />
                 } @else {
                 <p class="lede">{{ t('story.dojo.belts.lede') }}</p>
                 <ul class="rows">
@@ -311,6 +320,13 @@ export type DojoChoice = DojoBoutChoice;
                 flex-direction: column;
                 height: calc(300px * var(--ui-font-scale, 1));
                 max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            /* The prize wall's box, definite for the same reason: three rows
+               under the balance and the result. */
+            app-dojo-prize-wall {
+                height: calc(270px * var(--ui-font-scale, 1));
+                max-height: calc(58dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .lede {
@@ -448,12 +464,18 @@ export type DojoChoice = DojoBoutChoice;
                 height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            :host(.short) .tab-panel.ladder-tab {
+            :host(.short) .tab-panel.list-tab {
                 flex: 1 1 auto;
                 min-height: 0;
             }
 
-            :host(.short) .tab-panel.ladder-tab .pane {
+            :host(.short) app-dojo-prize-wall {
+                flex: 1 1 0;
+                height: auto;
+                max-height: none;
+            }
+
+            :host(.short) .tab-panel.list-tab .pane {
                 flex: 1 1 0;
                 height: auto;
                 max-height: none;
@@ -584,8 +606,10 @@ export class DojoDialogComponent {
     private readonly records = inject(TownRecordsService);
 
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<DojoTab>[] = (['mazes', 'spar', 'belts'] as const).map(key => ({ key, label: this.tabLabel(key) }));
+    protected readonly tabs: readonly PmdTab<DojoTab>[] = (['mazes', 'spar', 'belts', 'prizes'] as const).map(key => ({ key, label: this.tabLabel(key) }));
     protected readonly tab = signal<DojoTab>('mazes');
+    /** The tab windows a cursor list, so the frame's body does not scroll. */
+    protected readonly windowed = computed(() => this.tab() === 'mazes' || this.tab() === 'prizes');
     protected readonly bouts = DOJO_BOUTS;
     protected readonly belts = DOJO_BELTS;
     protected readonly boutsWithPrizes = DOJO_BOUTS.filter(bout => bout.firstClearItem);
