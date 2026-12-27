@@ -6,7 +6,7 @@ import { ROOM_PLOT, ROOM_PLOT_D, ROOM_PLOT_W, type PackRoomPart } from './pack-r
 import type { ArrangedPiece, FloorRect } from './pack-room-arrange';
 import { LISTED_AS, isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
 import { NATURE_FILE } from './pack-yard';
-import type { RoomFacts } from './pack-room-facts';
+import type { PieceFacts, RoomFacts } from './pack-room-facts';
 import type { YardPlot } from './pack-yard-plot';
 
 /** The pack is glazed a little, and the game's models are matte. */
@@ -93,7 +93,9 @@ export class PackPieces {
     private readonly materials = new Map<string, THREE.Material>();
     private layout: ReturnType<typeof packLayout>;
 
-    constructor(private loaded: readonly LoadedRoom[]) {
+    /** `known`: what was worked out of these rooms before their shapes were packed. */
+    constructor(private loaded: readonly LoadedRoom[], known: Iterable<RoomFacts> = []) {
+        for (const facts of known) this.addFacts(facts);
         this.layout = packLayout(loaded.map(({ part }) => part));
         const first: DecorPiece[] = [];
         this.rooms = loaded.map(({ part, root }) => {
@@ -162,7 +164,7 @@ export class PackPieces {
         const [node] = root.children;
         node.name = name;
         const from = this.library.get(file) ?? { file, floorY: facts.floorY, shell: [], sources: new Map<string, Source>() };
-        from.sources.set(name, { ...its, node, anchor: new THREE.Vector3(...its.anchor), size: new THREE.Vector3(...its.size) });
+        from.sources.set(name, sourceOf(node, its));
         this.library.set(file, from);
     }
 
@@ -338,6 +340,15 @@ export class PackPieces {
             flat.add(node);
         }
         flat.updateMatrixWorld(true);
+        const shell = nodes.filter(node => isShell(node.name));
+        const facts = this.facts.get(file);
+        if (facts) {
+            const kept = nodes.flatMap(node => {
+                const its = facts.pieces.get(node.name);
+                return its ? [[node.name, sourceOf(node, its)] as const] : [];
+            });
+            return { file, floorY: facts.floorY, shell, sources: new Map(kept) };
+        }
         const boxes = new Map(nodes.map(node => [node, new THREE.Box3().setFromObject(node, true)]));
         const floors: THREE.Mesh[] = [];
         for (const node of nodes) if (/(^|_)Floor(_?\d+)*$/.test(node.name)) node.traverse(object => (object as THREE.Mesh).isMesh && floors.push(object as THREE.Mesh));
@@ -346,7 +357,7 @@ export class PackPieces {
         for (const node of nodes) if (!isShell(node.name) && !boxes.get(node)!.isEmpty()) sources.set(node.name, readSource(node, boxes, floorY));
         const on = unringed([...sources].map(([name, source]) => ({ id: name, on: source.on })));
         for (const [name, source] of sources) if (source.on !== null && !on.get(name)) sources.set(name, { ...source, on: null });
-        return { file, floorY, shell: nodes.filter(node => isShell(node.name)), sources };
+        return { file, floorY, shell, sources };
     }
 
     /** The pack paints every room from the same few pictures: a second file uses the first one's. */
@@ -364,6 +375,10 @@ export class PackPieces {
             }
         });
     }
+}
+
+function sourceOf(node: THREE.Object3D, its: PieceFacts): Source {
+    return { ...its, node, anchor: new THREE.Vector3(...its.anchor), size: new THREE.Vector3(...its.size) };
 }
 
 /** How a piece is held up where the pack put it: by the floor, by what is under it, by what it is in, or by a wall. */

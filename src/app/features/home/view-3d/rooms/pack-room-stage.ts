@@ -48,6 +48,7 @@ import { RoomGuests } from './pack-room-guests';
 import { PieceInspect, overRoom } from './pack-room-inspect';
 import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
+import type { RoomFacts } from './pack-room-facts';
 import { NOT_MOVING, type MoveState, type YardBox, type YardPlot, type YardScenery } from './pack-yard-plot';
 import { BedMover } from './bed-mover';
 import { PACK_PIECE_URL } from './pack-yard';
@@ -460,9 +461,9 @@ class LivePackRoomStage implements PackRoomStage {
         if (this.set) this.editor.close();
         const pick = ++this.pick;
         const stale = (): boolean => this.disposed || pick !== this.pick;
-        const loaded: { part: PackRoomPart; root: THREE.Object3D }[] = [];
+        const loaded: { part: PackRoomPart; root: THREE.Object3D; facts?: RoomFacts }[] = [];
         const free = (): void => loaded.forEach(entry => freeTree(entry.root));
-        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : part.yard ? yardGround(part.yard) : await this.files.ofRoom(part.file) })));
+        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, ...(part.home ? { root: (await this.homeKit()).build(part.home) } : part.yard ? { root: yardGround(part.yard) } : await this.files.ofRoom(part.file)) })));
         if (stale()) {
             free();
             return { kind: 'stale' };
@@ -473,7 +474,7 @@ class LivePackRoomStage implements PackRoomStage {
             const { reason } = results[failed] as PromiseRejectedResult;
             return reason instanceof TypeError ? { kind: 'unreachable' } : { kind: 'failed', file: set.parts[failed].file };
         }
-        const pack = new PackPieces(loaded);
+        const pack = new PackPieces(loaded, loaded.flatMap(({ facts }) => facts ?? []));
         const kept = parseDecor(this.deps.kept.read(set.id));
         const [{ home, stock, keeper, placed, yard }] = set.parts;
         await this.files.know(pack, [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])]);

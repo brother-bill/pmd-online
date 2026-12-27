@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
 import { createGltfParser, type ModelParser } from '../../../../shared/lib/three/model-parser';
-import { PACK_ROOM_URL } from './pack-room';
 import { namesFor, type DecorPiece } from './pack-room-decor';
 import { readRoomFacts, type RoomFacts } from './pack-room-facts';
 import type { PackPieces } from './pack-room-pieces';
@@ -21,9 +20,12 @@ export class PackFiles {
 
     constructor(private readonly request: typeof fetch = (input, init) => globalThis.fetch(input, init)) {}
 
-    /** A whole room of the packs. */
-    ofRoom(file: number): Promise<THREE.Object3D> {
-        return this.load(`${PACK_ROOM_URL}Room_${file}.glb`);
+    /** A whole room as the pack arranged it, and its facts. */
+    async ofRoom(file: number): Promise<{ readonly root: THREE.Object3D; readonly facts: RoomFacts }> {
+        const [facts, { children: [room] }] = await Promise.all([this.factsOf(file), this.packed(`${PACK_PIECE_URL}${file}/room.glb`)]);
+        if (!room) throw new Error(`Room_${file}: nothing in it`);
+        room.removeFromParent();
+        return { root: room, facts };
     }
 
     /** Tell where some rooms' pieces stood. A room that does not answer is left out. */

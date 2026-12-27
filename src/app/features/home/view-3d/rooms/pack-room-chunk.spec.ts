@@ -38,7 +38,7 @@ describe('the furnished rooms chunk', () => {
     });
 
     it('reads the files from where the build says the packs are', () => {
-        const source = readFileSync(join(APP, 'features/home/view-3d/rooms/pack-room.ts'), 'utf-8');
-        expect(source).toContain("PACK_ROOM_URL = `${PACKS_URL}rooms/`");
+        const source = readFileSync(join(APP, 'features/home/view-3d/rooms/pack-yard.ts'), 'utf-8');
+        expect(source).toContain("PACK_PIECE_URL = `${PACKS_URL}pack/piece/`");
     });
 });

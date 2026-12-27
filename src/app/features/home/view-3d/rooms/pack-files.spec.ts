@@ -17,6 +17,12 @@ function triangle(name: string, { extras = {}, material = {}, scale = 1 }: { ext
     });
 }
 
+/** The same triangle some times over, under one node. */
+function roomOf(names: readonly string[]): string {
+    const one = JSON.parse(triangle('room'));
+    return JSON.stringify({ ...one, nodes: [{ name: 'room', children: names.map((_, i) => i + 1) }, ...names.map(name => ({ name, mesh: 0 }))] });
+}
+
 const FACTS = {
     floorY: 0.4, room: { minX: -2, maxX: 2, minZ: -4, maxZ: 4 },
     pieces: { R7_Sofa_1: { anchor: [5, 0.6, 0], size: [4, 2, 0], standoff: 0.5, faces: 90 }, R7_Lamp_1: { anchor: [0, 2, 0], size: [1, 1, 1], standoff: 0.1, mount: 'wall', on: 'R7_Sofa_1' }, R7_Book: { anchor: [0, 0, 0], size: [1, 1, 1] }, R7_Book_2: { anchor: [0, 0, 0], size: [1, 1, 1] } },
@@ -25,7 +31,7 @@ const FACTS = {
 function start() {
     const files: Record<string, string> = {
         '7.json': JSON.stringify(FACTS), '7/R7_Sofa_1.glb': triangle('R7_Sofa_1', { scale: 2, material: { extras: { paint: 'wood-1' } } }), '7/R7_Lamp_1.glb': triangle('R7_Lamp_1', { material: { extras: { paint: 'wood-1' } } }),
-        '7/R7_Book.glb': triangle('R7_Book'), '7/R7_Book_2.glb': triangle('R7_Book_2'),
+        '7/room.glb': roomOf(['R7_Sofa_1', 'R7_Lamp_1']), '7/R7_Book.glb': triangle('R7_Book'), '7/R7_Book_2.glb': triangle('R7_Book_2'),
         'paint/wood-1.glb': triangle('paint', { material: { pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1] } } }), 'nature/oak.glb': triangle('oak', { extras: { box: [-3, 0, -1, 1, 6, 3] } }),
     };
     const request = vi.fn(async (url: string) => {
@@ -77,6 +83,14 @@ describe('the packs’ files', () => {
         expect(pack.has(7, 'R7_Book_2')).toBe(false);
         await files.into(pack, [{ file: 7, name: 'R7_Book_2' }]);
         expect(pack.nameIn(7, 'R7_Book_2')).toBe('R7_Book_2');
+    });
+
+    it('bring a whole room with how its pieces stood, whatever its packed shapes say', async () => {
+        const { files, asked } = start();
+        const { root, facts } = await files.ofRoom(7);
+        expect(asked().sort()).toEqual(['7.json', '7/room.glb']);
+        const { first } = new PackPieces([{ part: { file: 7, col: 0, row: 0 }, root }], [facts]);
+        expect(first.map(({ name, y, on }) => [name, y, on])).toEqual([['R7_Sofa_1', 0.6, null], ['R7_Lamp_1', 2, '0.0/R7_Sofa_1']]);
     });
 
     it('let go of a piece that nothing needs, and keep the rest of its room', async () => {

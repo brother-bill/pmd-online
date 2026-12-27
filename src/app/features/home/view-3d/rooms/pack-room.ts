@@ -1,4 +1,3 @@
-import { PACKS_URL } from '../../../../shared/config/pack-assets';
 import { HOME_PLAN_START, homePart, type HomePlan, type HomeSide } from './home-plan';
 import type { DecorPiece } from './pack-room-decor';
 import type { SharedRoomStage } from './pack-room-together';
@@ -17,9 +16,6 @@ import { SQUARE_ROOMS } from './pack-room-squares';
  * no renderer (`pack-room-chunk.spec.ts`). The stage
  * (`pack-room-stage.ts`) is a dynamic import.
  */
-
-/** Where each `Room_<n>.glb` is. */
-export const PACK_ROOM_URL = `${PACKS_URL}rooms/`;
 
 /** Where the game opens without the browser asking about local network access. */
 export const PACK_ROOM_LOCAL_GAME = 'http://localhost:4201/?dev';
