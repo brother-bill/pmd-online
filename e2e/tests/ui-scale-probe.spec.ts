@@ -442,18 +442,27 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                     // whole panel.
                     const chat = box(
                         document.querySelector(
-                            'app-hud-dock .chat-panel.fills-band, app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
+                            'app-hud-dock .chat-panel.fills-band, app-hud-dock .chat-panel.over-bar.log-folded .compact-chat, app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
                         ),
                     );
                     if (!chat) return 'no chat button on the floor';
                     const missing = pieces.filter(sel => !box(document.querySelector(sel)));
                     if (missing.length > 0) return `HUD not laid out: ${missing.join(', ')}`;
+                    // The log's line stands in the empty part of the bar's own region,
+                    // beside the toolbar's buttons: there what is drawn counts, and
+                    // the press has to reach it.
+                    const line = document.querySelector('app-hud-dock .chat-panel.over-bar.log-folded .compact-chat');
+                    const boxes = '.hud-region.bar-slot, app-dungeon-hud-toolbar';
+                    if (line && !line.contains(document.elementFromPoint((chat.left + chat.right) / 2, (chat.top + chat.bottom) / 2))) {
+                        return 'something lies over the chat button';
+                    }
                     const hud = [
                         ...Array.from(document.querySelectorAll('app-dungeon-hud-overlay .hud-region')),
                         ...pieces.map(sel => document.querySelector(sel)!),
                         document.querySelector('app-dungeon-mission-tracker'),
                         document.querySelector('app-dungeon-hud-toolbar'),
-                    ];
+                        ...Array.from(document.querySelectorAll('app-dungeon-hud-overlay :is(.bottom-bar, [data-hud-tool])')),
+                    ].filter(el => !line || !el?.matches(boxes));
                     const over = (a: DOMRect, b: DOMRect) =>
                         // One CSS px of slack: boxes that only share an edge do not overlap.
                         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
@@ -783,17 +792,20 @@ test.describe('desktop, 2560x1440', () => {
         expect(distance(moved.rect!), 'the drag did not carry the chat toward the minimap').toBeLessThan(distance(docked.rect!) / 2);
 
         // The Resize grip by the keyboard: each arrow press is a whole
-        // committed resize. Left narrows it (always room above the minimum
-        // from the 30em panel), Up heightens it where the window lets it.
+        // committed resize. Right widens it (the floor's log starts as
+        // narrow as its footer allows, `.lean`), Up heightens it where the window lets it.
+        // First off the window's right edge, by the Move handle's own keys.
+        await page.getByRole('button', { name: 'Move the chat' }).focus();
+        for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
         const grip = page.getByRole('button', { name: 'Resize the chat' });
         await grip.focus();
-        await page.keyboard.press('Shift+ArrowLeft');
+        await page.keyboard.press('Shift+ArrowRight');
         await page.keyboard.press('Shift+ArrowUp');
         await expect
-            .poll(async () => (await readChatPlacement(page)).layout?.widthEm ?? Infinity, {
-                message: 'the Resize grip did not narrow the saved chat',
+            .poll(async () => (await readChatPlacement(page)).layout?.widthEm ?? 0, {
+                message: 'the Resize grip did not widen the saved chat',
             })
-            .toBeLessThan(moved.layout!.widthEm);
+            .toBeGreaterThan(moved.layout!.widthEm);
         const resized = await expectChatFloatingClear(page, 'resized by the keyboard', VIEWPORT);
         expect(resized.layout!.heightEm, 'Shift+Up shortened the chat').toBeGreaterThanOrEqual(moved.layout!.heightEm);
 

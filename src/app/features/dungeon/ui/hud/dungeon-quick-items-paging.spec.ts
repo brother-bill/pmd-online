@@ -145,7 +145,8 @@ describe('the quick strip: the slots first, then pages of the rest of the bag', 
         // No quick slot here: the bag's third stack is the first cell
         expect(view.host.querySelector('[data-quick-slot]')).toBeNull();
         expect(view.cell(1).getAttribute('data-bag-index')).toBe('2');
-        expect(view.cell(1).querySelector('.slot-no')).toBeNull();
+        // No page count: the numbers go on past the eight slots
+        expect(view.cell(1).querySelector('.slot-no')!.textContent).toBe('9');
         view.next().click();
         view.flush();
         expect(view.count()).toBe('3/3');
