@@ -5,7 +5,11 @@ import { SaveService } from './save.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { FakeCollection, fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { ITEM_REGISTRY, isEggItem } from '../../../shared/config/item-registry';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { isStackable } from '../../../shared/lib/items/item-stacking';
+import { storagePoolFor } from '../../../shared/lib/items/storage-pools';
+import { ItemGrantService } from '../grant/item-grant.service';
 import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 
@@ -18,7 +22,7 @@ import { rankForRp } from '../../../features/dungeon/lib/progression';
  * `qty + lockedQty` is the same after every step, which `totals` checks.
  */
 describe('storage limits in the save (doc 57)', () => {
-    /** Rank 1: Kangaskhan's limit, in stacks (48 since 2026-12-06). */
+    /** Rank 1: Kangaskhan's limit, in stacks. */
     const KANGASKHAN = rankForRp(0).storageCap;
     const HOME_BY_TIER = BALANCE.homeStorageStacksByTier;
     /** The materials shelf: one flat number of stacks (doc 57 §7). */
@@ -267,6 +271,90 @@ describe('storage limits in the save (doc 57)', () => {
 
             await save.normalizeStorageOverflow();
             expect(await save.getStorage()).toEqual(once);
+        });
+    });
+
+    describe('the first visit after the ladder went up (2026-12-27)', () => {
+        /** Kangaskhan's limits until that release, and since. */
+        const LADDER = [
+            [64, 200], [80, 250], [96, 300], [128, 350], [160, 400],
+            [192, 500], [224, 600], [256, 700], [288, 850], [320, 1000],
+        ] as const;
+        const HERS = Object.keys(ITEM_REGISTRY).filter(id => storagePoolFor(id) === 'kangaskhan' && !isEggItem(id));
+
+        /** One of every kind she takes, a stack where it stacks: more than any limit, old or new. */
+        const everything = () => HERS.map(itemId => ({ itemId, qty: isStackable(itemId) ? STACK : 1 }));
+
+        it.each(LADDER.map(([before, after], i) => [RANK_TIERS[i].name, before, after, RANK_TIERS[i].rpNeeded] as const))(
+            '%s: %i spaces become %i, the waiting items come in by themselves, and no copy is lost or doubled',
+            async (_rank, before, after, rankPoints) => {
+                const { save } = harness({ profile: [{ ...PROFILE, rankPoints }], storage: everything() });
+                const owned = await totals(save);
+                const caps = await save.getStorageCaps();
+                expect(caps.kangaskhan).toBe(after);
+
+                // The save as the last release left it: full, and the rest waiting.
+                const old = vi.spyOn(save, 'getStorageCaps').mockResolvedValue({ ...caps, kangaskhan: before });
+                await save.normalizeStorageOverflow();
+                const waiting = (await save.getStorageUsage()).kangaskhan;
+                expect(waiting.used).toBe(before);
+                expect(waiting.locked).toBeGreaterThan(after - before);
+                expect(await totals(save)).toEqual(owned);
+                old.mockRestore();
+
+                // The next visit: every new space is taken, and what still does not fit waits on.
+                await TestBed.inject(ItemGrantService).drain();
+                const visited = await save.getStorage();
+                const now = (await save.getStorageUsage()).kangaskhan;
+                expect(now.used).toBe(after);
+                expect(now.locked).toBeGreaterThan(0);
+                expect(now.locked).toBeLessThan(waiting.locked);
+                expect(await totals(save)).toEqual(owned);
+
+                await TestBed.inject(ItemGrantService).drain();
+                expect(await save.getStorage()).toEqual(visited);
+            },
+        );
+
+        it('lets everything in when it all fits, and a waiting copy can then be taken out as any other', async () => {
+            const some = HERS.filter(id => !isStackable(id)).slice(0, KANGASKHAN);
+            const { save } = harness({
+                storage: some.map((itemId, i) => (i < 64 ? { itemId, qty: 1 } : { itemId, qty: 0, lockedQty: 1 })),
+            });
+            const owned = await totals(save);
+            await TestBed.inject(ItemGrantService).drain();
+            expect((await save.getStorageUsage()).kangaskhan).toEqual({ used: KANGASKHAN, cap: KANGASKHAN, locked: 0 });
+            expect(await totals(save)).toEqual(owned);
+            expect(await save.withdrawFromStorage(some[KANGASKHAN - 1], 1)).toBe(true);
+        });
+
+        it('a row that cannot be written stays as it was, the others move, and the next visit finishes', async () => {
+            const some = HERS.filter(id => !isStackable(id)).slice(0, 20);
+            const { save, db } = harness({ storage: some.map(itemId => ({ itemId, qty: 0, lockedQty: 1 })) });
+            const owned = await totals(save);
+            const find = db.collections.pmdStorage.find.bind(db.collections.pmdStorage);
+            const broken = vi.spyOn(db.collections.pmdStorage, 'find').mockImplementation((...args: Parameters<typeof find>) => {
+                const query = find(...args);
+                return {
+                    ...query,
+                    exec: async () => {
+                        const docs = await query.exec();
+                        return docs.map((doc, i) => (i !== 7 ? doc : new Proxy(doc, {
+                            get: (target, key, receiver) => (key === 'incrementalPatch'
+                                ? () => Promise.reject(new Error('disk full'))
+                                : Reflect.get(target, key, receiver) as unknown),
+                        })));
+                    },
+                };
+            });
+            await expect(save.normalizeStorageOverflow()).rejects.toThrow('disk full');
+            broken.mockRestore();
+
+            expect(await totals(save)).toEqual(owned);
+            expect((await save.getStorageUsage()).kangaskhan).toMatchObject({ used: 19, locked: 1 });
+            await save.normalizeStorageOverflow();
+            expect(await totals(save)).toEqual(owned);
+            expect((await save.getStorageUsage()).kangaskhan).toMatchObject({ used: 20, locked: 0 });
         });
     });
 

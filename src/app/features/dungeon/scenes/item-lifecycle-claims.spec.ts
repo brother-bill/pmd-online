@@ -309,8 +309,8 @@ describe('rank caps and the storage limits', () => {
         expect(RANK_TIERS.map(tier => tier.bagSlots)).toEqual([28, 32, 36, 40, 42, 44, 46, 48, 52, 56]);
     });
 
-    it('doc 57 §2: Kangaskhan runs 64 spaces at Normal to 320 at Guildmaster, counted as the bag counts (2026-12-09)', () => {
-        expect(RANK_TIERS.map(tier => tier.storageCap)).toEqual([64, 80, 96, 128, 160, 192, 224, 256, 288, 320]);
+    it('doc 57 §2: Kangaskhan runs 200 spaces at Normal to 1,000 at Guildmaster, counted as the bag counts (2026-12-27)', () => {
+        expect(RANK_TIERS.map(tier => tier.storageCap)).toEqual([200, 250, 300, 350, 400, 500, 600, 700, 850, 1000]);
     });
 
     it('doc 57 §2: home storage is [500, 500, 1000, 2000, 2000] stacks, and no home reads the campsite', () => {

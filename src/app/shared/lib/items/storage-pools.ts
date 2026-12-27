@@ -210,11 +210,13 @@ export function storageRoomFor(
     caps: StorageCaps,
 ): number {
     const pool = storagePoolFor(itemId);
-    const used = poolUsage(rows, pool);
-    const cap = caps[pool];
+    return roomBeside(itemId, storedQtyByItem(rows).get(itemId) ?? 0, poolUsage(rows, pool), caps[pool]);
+}
+
+/** `storageRoomFor` from the counts: `stored` copies of the item, in a pool using `used` of `cap`. */
+function roomBeside(itemId: string, stored: number, used: number, cap: number): number {
     if (used > cap) return 0;
     const stackCap = stackCapFor(itemId);
-    const stored = storedQtyByItem(rows).get(itemId) ?? 0;
     const roomInPartial = stored % stackCap === 0 ? 0 : stackCap - (stored % stackCap);
     return roomInPartial + (cap - used) * stackCap;
 }
@@ -329,12 +331,19 @@ export function balanceStorage(
             row.qty -= demote;
             row.lockedQty += demote;
         }
+        // Counted once and kept up to date: a save can have a thousand rows
+        // waiting, and each would otherwise count all of storage again.
+        const stored = storedQtyByItem(mine);
+        let used = poolUsage(mine, pool);
         for (const row of mine) {
             if (row.lockedQty <= 0) continue;
-            const promote = Math.min(row.lockedQty, storageRoomFor(out, row.itemId, caps));
+            const before = stored.get(row.itemId) ?? 0;
+            const promote = Math.min(row.lockedQty, roomBeside(row.itemId, before, used, caps[pool]));
             if (promote <= 0) continue;
             row.qty += promote;
             row.lockedQty -= promote;
+            stored.set(row.itemId, before + promote);
+            used += storageCost(row.itemId, before + promote) - storageCost(row.itemId, before);
         }
     }
     return out;

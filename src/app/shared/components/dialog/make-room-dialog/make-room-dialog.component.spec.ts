@@ -10,7 +10,8 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { rankForRp } from '../../../../features/dungeon/lib/progression';
 import { BALANCE } from '../../../config/balance.config';
-import { ITEM_REGISTRY, describeItem } from '../../../config/item-registry';
+import { ITEM_REGISTRY, describeItem, isEggItem } from '../../../config/item-registry';
+import { storagePoolFor } from '../../../lib/items/storage-pools';
 import { enText } from '../../../../../testing/en-pack';
 import { switchablePack } from '../../../../../testing/switchable-pack';
 
@@ -33,7 +34,7 @@ const transStub = {
         ),
 };
 
-/** Rank 1: 16 bag stacks, 80 storage — both filled to the brim below. */
+/** Rank 1: its bag and its storage, both filled to the brim below. */
 const TIER1 = rankForRp(0);
 
 const ONE: MakeRoomData = {
@@ -145,7 +146,7 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             )!;
         for (const name of ['Oran Berry', 'Power Band']) {
             expect(row(name).querySelector('button')).toBeNull();
-            expect(row(name).querySelector('.kept')!.textContent).toBe('★ Favorite');
+            expect(row(name).querySelector('.kept')!.textContent).toContain('★ Favorite');
         }
         expect(row('Joy Ribbon').querySelector('button')).not.toBeNull();
         byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }))!.click();
@@ -277,6 +278,63 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         const body = fixture.nativeElement.querySelector('.body')!.textContent;
         expect(body).toContain(enText('story.grant.from.pickup'));
         expect(body).not.toContain(enText('story.grant.from.generic'));
+    });
+
+    describe('a storage of a thousand kinds (doc 57 §2)', () => {
+        const KINDS = Object.values(ITEM_REGISTRY)
+            .filter(def => !def.stackable && storagePoolFor(def.id) === 'kangaskhan' && !isEggItem(def.id))
+            .slice(0, 1000)
+            .map(def => ({ itemId: def.id, qty: 1 }));
+        const list = (fixture: { nativeElement: HTMLElement }) => {
+            const lists = fixture.nativeElement.querySelectorAll<HTMLElement>('ul.rows');
+            return lists[lists.length - 1];
+        };
+        const rows = (fixture: { nativeElement: HTMLElement }) => [...list(fixture).querySelectorAll<HTMLElement>('.row.inline')];
+        const names = (fixture: { nativeElement: HTMLElement }) => rows(fixture).map(row => row.querySelector('.name')!.textContent!.trim());
+        const nameOf = (index: number) => ITEM_REGISTRY[KINDS[index].itemId].name;
+        const nextPage = async (fixture: { nativeElement: HTMLElement; detectChanges(): void }) => {
+            fixture.nativeElement.querySelector<HTMLButtonElement>(`[aria-label="${enText('list_nav.next_page')}"]`)!.click();
+            await flush(fixture);
+        };
+
+        it('draws one page of it, and the pager reaches the rest', async () => {
+            const { fixture } = render(ONE, { storage: KINDS });
+            await flush(fixture);
+            expect(rows(fixture)).toHaveLength(BALANCE.makeRoomStorageRows);
+            expect(names(fixture)[0]).toBe(nameOf(0));
+            expect(rows(fixture)[0].getAttribute('aria-setsize')).toBe('1000');
+            await nextPage(fixture);
+            expect(names(fixture)[0]).toBe(nameOf(BALANCE.makeRoomStorageRows));
+            expect(rows(fixture)[0].getAttribute('aria-posinset')).toBe(String(BALANCE.makeRoomStorageRows + 1));
+        });
+
+        it('throws away a row of a later page, that one and no other', async () => {
+            const { fixture, collections } = render(ONE, { storage: KINDS });
+            await flush(fixture);
+            await nextPage(fixture);
+            const at = BALANCE.makeRoomStorageRows + 2;
+            rows(fixture)[2].querySelector('button')!.click();
+            await flush(fixture);
+            byText(fixture, enText('story.grant.confirmYes'))!.click();
+            await flush(fixture);
+            const left = new Set(collections.pmdStorage.rows.filter(row => Number(row['qty']) > 0).map(row => row['itemId']));
+            expect(left.size).toBe(KINDS.length - 1);
+            expect(left.has(KINDS[at].itemId)).toBe(false);
+            // Still on that page
+            expect(names(fixture)[0]).toBe(nameOf(BALANCE.makeRoomStorageRows));
+        });
+
+        it('has one tab stop, and the cursor stops on a starred row too, which says its name', async () => {
+            const { fixture } = render(ONE, { storage: KINDS, favorites: KINDS[0].itemId });
+            await flush(fixture);
+            const stops = [...list(fixture).querySelectorAll<HTMLElement>('[tabindex="0"]')];
+            expect(stops).toHaveLength(1);
+            expect(stops[0].textContent).toContain(nameOf(0));
+            stops[0].focus();
+            stops[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+            await flush(fixture);
+            expect(document.activeElement).toBe(rows(fixture)[1].querySelector('button'));
+        });
     });
 
     describe('the storage limits (doc 57)', () => {
