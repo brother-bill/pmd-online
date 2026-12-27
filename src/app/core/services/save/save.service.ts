@@ -48,7 +48,10 @@ import {
     decideDeedRepair,
     decideYardRepair,
     readDeedReceipt,
+    readWaresReceipt,
     readYardReceipt,
+    waresLanded,
+    type WaresPurchaseReceipt,
 } from '../../../shared/lib/save-repair/deed-recovery';
 import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-layout/placement';
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
@@ -206,6 +209,8 @@ import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettl
 import { parkedRunBlocksJob } from './parked-job';
 import { isSpentSosReceipt, sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
+import { saveMisfit } from './save-fit';
+import { AppUpdateService } from '../app-update/app-update.service';
 import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
@@ -480,6 +485,7 @@ export class SaveService {
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** Where a parked run the import could not write is noted (`writeCarriedRuns`). */
     private readonly logger = inject(LoggerService);
+    private readonly updates = inject(AppUpdateService);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -882,8 +888,8 @@ export class SaveService {
     }
 
     /**
-     * The repair itself, for a receipt of either kind (a house deed or a
-     * yard upgrade, #4606: one field holds one purchase). Callers must
+     * The repair itself, for a receipt of any kind (a house deed, a yard
+     * upgrade, #4606, or a room's furniture: one field holds one purchase). Callers must
      * already hold the home lock.
      */
     private async settleDeedPurchase(): Promise<'completed' | 'refunded' | null> {
@@ -897,6 +903,12 @@ export class SaveService {
             return (await this.closeYardPurchase(plot, repair.action === 'refund'))
                 ? repair.outcome
                 : null;
+        }
+        const waresReceipt = readWaresReceipt(stored);
+        if (waresReceipt) {
+            const landed = waresLanded((await this.readHome()).placed, waresReceipt.mark);
+            if (!(await this.closeWaresPurchase(waresReceipt.mark, !landed))) return null;
+            return landed ? 'completed' : 'refunded';
         }
         const receipt = readDeedReceipt(stored);
         if (!receipt) return null;
@@ -941,6 +953,14 @@ export class SaveService {
         }, refund);
     }
 
+    /** The same for furniture bought as a list, which is paid from what the player carries. */
+    private closeWaresPurchase(mark: string, refund: boolean): Promise<boolean> {
+        return this.closeReceipt(stored => {
+            const receipt = readWaresReceipt(stored);
+            return receipt?.mark === mark ? receipt : undefined;
+        }, refund, 'money');
+    }
+
     /**
      * Tear up the receipt `match` finds, crediting its price back when
      * `refund` is set, in ONE profile write. No match, no write.
@@ -948,6 +968,7 @@ export class SaveService {
     private closeReceipt(
         match: (stored: unknown) => { price: number } | undefined,
         refund: boolean,
+        purse: 'bankMoney' | 'money' = 'bankMoney',
     ): Promise<boolean> {
         return this.mutateProfile(current => {
             const receipt = match(current.deedPurchase);
@@ -956,7 +977,7 @@ export class SaveService {
             // never remove one. Both readers take it as "nothing in flight".
             return {
                 patch: {
-                    ...(refund ? { bankMoney: (current.bankMoney ?? 0) + receipt.price } : {}),
+                    ...(refund ? { [purse]: (current[purse] ?? 0) + receipt.price } : {}),
                     deedPurchase: {},
                 },
                 result: true,
@@ -1030,6 +1051,57 @@ export class SaveService {
             }
             return 'bought';
         });
+    }
+
+    /**
+     * A list of furniture for the packs' home, paid from what the player
+     * carries: all of it and the money, or neither.
+     *
+     * Two documents again, and `buyHomeDeed`'s answer: the debit and its
+     * receipt are one profile write, `take` then puts the furniture and
+     * `mark` in the home in a second, a home write that fails is refunded at
+     * once, and what a killed process leaves between the two is settled by
+     * `recoverDeedPurchase()` or by the next purchase, whichever comes first.
+     *
+     * `take` is handed the home as it is stored at that moment, under the
+     * home lock, and answers what to write; null refuses, and nothing is
+     * paid. It writes `mark` as `bought` in a record of `placed`
+     * (`waresLanded`). Null when the save was replaced meanwhile.
+     */
+    buyHomeWares(
+        price: number,
+        take: (home: PmdHome, mark: string) => Partial<Omit<PmdHome, 'id'>> | null,
+    ): Promise<'bought' | 'refused' | 'short' | null> {
+        if (!Number.isInteger(price) || price < 0) return Promise.resolve('refused');
+        const owner = this.captureReturnOwnership(() => true);
+        // The home lock first and the save's inside it, as `placeHomeItem` takes them: the other way round the two could wait on each other.
+        return this.queueHomeWrite(() => this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+            await this.settleDeedPurchase();
+            const mark = mintId();
+            const patch = take(await this.readHome(), mark);
+            if (!patch) return 'refused' as const;
+            const paid = await this.mutateProfile(current => {
+                if (!owned()) return { patch: {}, result: null };
+                if (current.money < price) return { patch: {}, result: false };
+                const receipt: WaresPurchaseReceipt = { kind: 'wares', mark, price, startedAt: new Date().toISOString() };
+                return { patch: { money: current.money - price, deedPurchase: { ...receipt } }, result: true };
+            });
+            if (paid === null) return null;
+            if (!paid) return 'short' as const;
+            try {
+                await this.writeHome(patch);
+            } catch (error) {
+                // The home says whether it landed all the same.
+                if ((await this.settleDeedPurchase()) === 'completed') return 'bought' as const;
+                throw error;
+            }
+            try {
+                await this.closeWaresPurchase(mark, false);
+            } catch {
+                // Left over a home that has the mark, it reads as `completed` next time.
+            }
+            return 'bought' as const;
+        }));
     }
 
     /**
@@ -3272,15 +3344,22 @@ export class SaveService {
             docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 })),
             caps,
         );
+        // Issued together, so the database writes them in a batch or two: the
+        // visit after a limit goes up can move hundreds of rows. Each write
+        // is one whole row, so one that fails or never lands leaves that row
+        // as it was. All are waited for before the save's lock is let go.
+        const writes: Promise<unknown>[] = [];
         for (const [i, doc] of docs.entries()) {
             const { qty, lockedQty } = balanced[i];
             if (qty <= 0 && lockedQty <= 0 && !Object.keys(doc.collapseReceipts ?? {}).length && !Object.keys(doc.tutorialSkipReceipts ?? {}).length) {
                 // Sweep fully-empty rows left behind by locked-side withdrawals
-                await doc.remove();
+                writes.push(doc.remove());
             } else if (qty !== doc.qty || lockedQty !== (doc.lockedQty ?? 0)) {
-                await doc.incrementalPatch({ qty, lockedQty });
+                writes.push(doc.incrementalPatch({ qty, lockedQty }));
             }
         }
+        const failed = (await Promise.allSettled(writes)).find(write => write.status === 'rejected');
+        if (failed) throw failed.reason;
     }
 
     /**
@@ -5272,7 +5351,9 @@ export class SaveService {
 
     /**
      * Replace the entire local save with a server snapshot. The blob was
-     * already validated against PmdSaveBlobSchema by the caller.
+     * already validated against PmdSaveBlobSchema by the caller. One this
+     * build's collections cannot hold rejects with `SaveMisfitError`, with
+     * nothing on the device changed.
      *
      * Resolves to what the import kept of the local save (`ImportBlobResult`):
      * how many known recipes the blob did not carry, and whether the local
@@ -5287,6 +5368,13 @@ export class SaveService {
         // import, with the save already gone (`withUniqueItemRows`).
         const { blob: unique, merged } = withUniqueItemRows(validated);
         if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        // And every document this build's collections would refuse: a newer
+        // build's save, met by a tab left open over the deploy (`save-fit.ts`).
+        const misfit = saveMisfit(unique);
+        if (misfit) {
+            if (misfit.newer) void this.updates.offerIfStale();
+            throw misfit;
+        }
         this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }

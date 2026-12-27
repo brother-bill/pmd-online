@@ -17,12 +17,16 @@ import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { QUICK_SLOTS_SETTING } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudAnnouncerService } from './hud-announcer.service';
+
+/** How many Oran Berries one bag slot holds. */
+const ORAN_STACK = bagLimitFor('oran_berry')!;
 
 /**
  * The bottom bar's doors into the ground menu (doc 69 §3 [I] [J], ticket
@@ -629,7 +633,7 @@ describe('the bag marks every item that is in a quick slot (owner playtest 2026-
         expect(thorn.querySelector('app-bag-row .marks .quick-mark')).not.toBeNull();
         expect(thorn.getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5, 99 a stack');
         expect(mark(oran)).toBeNull();
-        expect(oran.getAttribute('aria-label')).toBe('Oran Berry, 2, 20 a stack');
+        expect(oran.getAttribute('aria-label')).toBe(`Oran Berry, 2, ${ORAN_STACK} a stack`);
         expect(mark(pecha)).toBeNull();
         // Bag again closes it
         view.act(() => view.menu.openFromHud('items'));

@@ -21,10 +21,14 @@ import {
     storagePoolFor,
     type StoragePool,
 } from '../../../lib/items/storage-pools';
+import { BALANCE } from '../../../config/balance.config';
 import { describeItem } from '../../../config/item-registry';
 import { hasItemIcon } from '../../../lib/items/item-icon';
 import { itemNameText } from '../../../lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
+import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
+import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
@@ -149,6 +153,9 @@ const SOURCE_KEYS: Record<string, string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective,
         ItemIconComponent,
+        PmdCursorListDirective,
+        PmdCursorRailComponent,
+        PmdCursorRowDirective,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
@@ -249,9 +256,17 @@ const SOURCE_KEYS: Record<string, string> = {
                     </span>
                     }
                 </h3>
-                <ul class="rows">
-                    @for (row of storage(); track row.itemId) {
-                    <li class="row inline">
+                <!-- A page of rows at a time: storage can hold a thousand kinds,
+                     and drawing them all took the panel over 20 seconds. -->
+                <ul
+                    class="rows"
+                    [appPmdCursorList]="storage()"
+                    [pageSize]="storageRows"
+                    #storageList="appPmdCursorList"
+                    [ariaLabel]="t('story.storage.vault')">
+                    @for (slot of storageList.window(); track slot.item.itemId) {
+                    @let row = slot.item;
+                    <li class="row inline" [appPmdCursorRow]="slot" (focusin)="storageList.pointTo(slot.index)">
                         <span class="item-art" aria-hidden="true">
                             @if (hasIcon(row.itemId)) {
                             <app-item-icon [itemId]="row.itemId" (failed)="iconFailed(row.itemId)" />
@@ -260,24 +275,27 @@ const SOURCE_KEYS: Record<string, string> = {
                         <span class="name" appAutoScrollLine (mouseenter)="hovered.set(row.itemId)">{{ row.name }}</span>
                         <span class="detail">×{{ row.qty }}</span>
                         @if (isFavorite(row.itemId)) {
-                        <span class="kept"><span aria-hidden="true">★ </span>{{ t('story.register.menu.favorite') }}</span>
+                        <!-- Nothing to press, and still a stop: the cursor is on every row. -->
+                        <span class="kept" data-lib-cursor [attr.tabindex]="slot.active ? 0 : -1" (focus)="hovered.set(row.itemId)"><span class="sr-only">{{ row.name }}, </span><span aria-hidden="true">★ </span>{{ t('story.register.menu.favorite') }}</span>
                         } @else if (confirming() === 'vault:' + row.itemId) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action danger"
+                            [attr.tabindex]="slot.active ? 0 : -1"
                             [attr.aria-label]="
                                 t('story.grant.aria.confirmDiscard', { item: row.name, n: row.discardQty })
                             "
                             (click)="discardFromStorage(row)">
                             {{ t('story.grant.confirmYes') }}
                         </button>
-                        <button type="button" libGameBtn variant="secondary" class="action" (click)="confirming.set(null)">
+                        <button type="button" libGameBtn variant="secondary" class="action" [attr.tabindex]="slot.active ? 0 : -1" (click)="confirming.set(null)">
                             {{ t('story.grant.confirmNo') }}
                         </button>
                         } @else {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="action"
+                            [attr.tabindex]="slot.active ? 0 : -1"
                             [attr.aria-label]="
                                 t('story.grant.aria.throwAway', { item: row.name, n: row.discardQty })
                             "
@@ -292,6 +310,8 @@ const SOURCE_KEYS: Record<string, string> = {
                     <li class="row">{{ t('story.grant.emptyStorage') }}</li>
                     }
                 </ul>
+                <!-- Named: the frame stands it in the footer, away from its list. -->
+                <app-pmd-cursor-rail [list]="storageList" [hideSingle]="true" [label]="t('story.storage.vault')" />
             </div>
             </app-pmd-scroll-shell>
 
@@ -478,6 +498,7 @@ export class MakeRoomDialogComponent {
     private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly bagSlotsUsed = bagSlotsUsed;
+    protected readonly storageRows = BALANCE.makeRoomStorageRows;
     protected readonly space = signal<GrantSpace>({
         bag: [],
         bagCap: 0,

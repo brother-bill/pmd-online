@@ -309,11 +309,18 @@ function livesOnSecondary(speciesName: string, kind: SecondaryTerrainKind): bool
     return eligible;
 }
 
+/** A pool entry's share of the roulette: its `weight`, 1 without one. */
+const spawnWeight = (entry: PokemonConfig): number => Math.max(1, (entry as { weight?: number }).weight ?? 1);
+
 /** Weighted roulette when pool entries carry a `weight`; uniform otherwise. */
 function pickSpecies(pool: PokemonConfig[]): PokemonConfig | undefined {
     if (pool.length === 0) return undefined;
-    const weights = pool.map(p => Math.max(1, (p as { weight?: number }).weight ?? 1));
-    return pool[weightedIndex(weights)];
+    return pool[weightedIndex(pool.map(spawnWeight))];
+}
+
+/** The `count` entries `pickSpecies` is likeliest to draw, equal ones in pool order. Draws nothing. */
+export function likeliestSpawns(pool: readonly PokemonConfig[], count: number): readonly PokemonConfig[] {
+    return [...pool].sort((a, b) => spawnWeight(b) - spawnWeight(a)).slice(0, count);
 }
 
 /** The debug range with no spawn options: levels 2 to 6. */

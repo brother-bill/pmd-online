@@ -36,6 +36,7 @@ describe('LoopJoin', () => {
                 made.push(el);
                 return el;
             },
+            play: el => el.play(),
             mute: () => mutes,
             joined: next => joined.push(next),
             drop: el => dropped.push(el),

@@ -16,7 +16,8 @@ split crafting materials off home storage onto a shelf of their own, with
 one flat, high limit (owner: "it should have a cap, but a high cap"); the
 sections above it say where that changed them. **2026-12-06** (owner, dec7
 review): Kangaskhan counts the way the bag does, a stack of up to 99 as one
-space, and her rank ladder came down with the unit (§2)._
+space, and her rank ladder came down with the unit (§2). **2026-12-27**
+(owner): the ladder went up to 200 at Normal and 1,000 at Guildmaster (§2)._
 
 ---
 
@@ -57,7 +58,8 @@ in spaces counted as the bag counts slots:
 |---|---|---|---|---|---|---|---|---|---|---|
 | Bag slots, since doc 104 §4 | 28 | 32 | 36 | 40 | 42 | 44 | 46 | 48 | 52 | 56 |
 | Bag slots, before | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 | 56 |
-| Kangaskhan, since 2026-12-09 | 64 | 80 | 96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
+| Kangaskhan, since 2026-12-27 | 200 | 250 | 300 | 350 | 400 | 500 | 600 | 700 | 850 | 1,000 |
+| Kangaskhan, 2026-12-09 to 12-27 | 64 | 80 | 96 | 128 | 160 | 192 | 224 | 256 | 288 | 320 |
 | Kangaskhan, 2026-12-06 to 12-09 | 48 | 60 | 72 | 96 | 120 | 144 | 168 | 192 | 224 | 256 |
 | Kangaskhan, per copy, before | 80 | 96 | 128 | 192 | 256 | 320 | 384 | 448 | 512 | 999 |
 | Explorers of Sky, for comparison | 64 | 96 | 200 | 320 | 480 | 560 | 640 | 800 | 1,000 | 1,000 |
@@ -96,6 +98,43 @@ exactly and is already more generous for seeds, berries and other piles,
 and the top of the ladder stays below Explorers' 1,000 on purpose. Its
 1,000 copies were mostly piles that take one space here, and a hoarder of
 held items and TMs should still have to choose.
+
+**2026-12-27** (owner: "Kangaskhan's storage is too small"): 200 at Normal to
+1,000 at Guildmaster. The ladder above was sized when she took about 220
+kinds of item. She takes 1,383 now (909 exclusive items, 265 TMs, 96 held
+items and the rest; 82 of them stack), so 320 spaces held under a quarter of
+one of each. Normal now holds about seven Normal bags, and Guildmaster 1,000
+different items, still short of one of every kind. That is also the top of
+Explorers' own ladder, which the paragraph above had kept her below on
+purpose. How she counts, home storage, the materials shelf and the bag did
+not change.
+
+- **Items waiting over the limit** come in by themselves on the next visit
+  (§5). `storage-pools.save.spec.ts` takes a save with one pile of every kind
+  over each rank's old limit to its new one: every new space is filled, what
+  still does not fit waits on, and no copy is lost or doubled.
+- **Speed**, measured in headless Chromium with 1,000 different items in
+  1,000 spaces, at 1920x1080 and at 390x664 with the CPU slowed four times:
+
+  | | Before | After |
+  |---|---|---|
+  | Make-room panel opens, desktop | 22.7 s (6.1 s with 320 items) | 0.36 s |
+  | Make-room panel opens, phone | 100.8 s | 0.94 s |
+  | First visit, 680 waiting copies let in | 2.4 s | 0.29 s |
+  | Pit restock, every item's room after a pick | 434 ms | 26 ms |
+  | Storage screen: open, turn a page, filter, search | as fast as with 320 | unchanged |
+
+  The storage screen, the Pit restock and the trade shelf already drew one
+  page of tiles. The make-room panel drew every row: its storage is now a
+  shared cursor list of `BALANCE.makeRoomStorageRows` rows and a pager. The
+  balancer counts each limit once and writes its rows together. Trades list
+  the bag, never storage, and the run results read only the counts.
+- **The save.** Storage is one row per item id, waiting copies included, so
+  the ladder does not change how many rows a save can have. 1,000 different
+  items are 33,780 bytes of it (320 are 11,332). The largest honest save with
+  them is 1,846,827 bytes, 44% of `SAVE_LIMITS.maxBodyBytes` (4 MiB); the
+  contract's own worst case, 3,072 rows of `storageMax`'s 6,144, is 2,044,154.
+  No limit moved.
 
 Which items stack is said where the player looks: the storage dialog ends
 each pile's label and its detail pane on "Stacks up to 99" or "Does not
@@ -292,4 +331,4 @@ Pictures: `docs/design/previews/storage-favorites/`.
 
 - none (nothing left undone: #1580's rules, numbers, library, balancer and
   counters are built, and so are the materials shelf (§7) and the
-  2026-12-06 and 2026-12-09 Kangaskhan ladders (§2))
+  2026-12-06, 2026-12-09 and 2026-12-27 Kangaskhan ladders (§2))

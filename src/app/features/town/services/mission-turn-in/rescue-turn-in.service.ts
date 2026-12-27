@@ -7,10 +7,13 @@ import { ItemGrantService } from '../../../../core/services/grant/item-grant.ser
 import { PartyGoodsService } from '../../../../core/services/party-goods/party-goods.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
+import { rescueClaimLapsed } from '../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
 import { claimRewardScene } from '../../../dungeon/lib/missions/claim-reward-scene';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
+import { settleLapsedUnasked } from '../../../dungeon/services/rescue-reclaim';
 import {
+    RescueService,
     rescueCodeFrom,
     rescueJobIdFrom,
     rescueMissionAsPaid,
@@ -29,6 +32,20 @@ export interface RescueTurnedIn {
     byCode: boolean;
 }
 
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** A rescue this pass paid, for its scene. */
+interface PaidRescue {
+    doc: PmdMissionDoc;
+    mission: Mission;
+    bonusItem: string | null;
+    pointsOnly: boolean;
+    rewardLeft: boolean;
+    rpWithheld: boolean;
+    crossed: RankUp[];
+    after: string[];
+}
+
 /** A finished player rescue, board or code, waiting to be turned in. */
 export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): boolean {
     return doc.status === 'completed' && (rescueJobIdFrom(doc.id) !== null || rescueCodeFrom(doc.id) !== null);
@@ -43,10 +60,18 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  * A board rescue is paid once api-time has confirmed it
  * (`RescueConfirmService`). One still too new to confirm is left completed
  * while the confirmer keeps asking in the background, and the square calls
- * this again when `confirmed$` says it is through. A final refusal (a
- * withdrawn SOS, a lapsed claim) and an unreachable server are left for the
- * board's Turn in, which still works and says what happened in words. A
- * code rescue has no server to ask, and is paid at once.
+ * this again when `confirmed$` says it is through. A withdrawn SOS and an
+ * unreachable server are left for the board's Turn in, which still works and
+ * says what happened in words. A code rescue has no server to ask, and is
+ * paid at once.
+ *
+ * A lapsed claim is refused once: the confirmer writes it on the job
+ * (`rescueClaimLapsed`), and no later visit sends that completion again.
+ * What a visit does instead is look the job up (`settleLapsedUnasked`). One
+ * the server will not give again is let go, and a box says so first. One the
+ * board still lists stays finished: claiming it again is the rescuer's
+ * choice, which the board's Turn in asks and an arrival never does (doc 82
+ * §4). One that could not be looked up is looked up on the next visit.
  *
  * A shared SOS another rescuer reached first is confirmed with
  * `reward: 'points-only'`: it pays the rank points alone
@@ -68,6 +93,7 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
 export class RescueTurnInService {
     private readonly save = inject(SaveService);
     private readonly confirmer = inject(RescueConfirmService);
+    private readonly rescue = inject(RescueService);
     private readonly payout = inject(MissionPayoutService);
     private readonly grants = inject(ItemGrantService);
     private readonly goods = inject(PartyGoodsService);
@@ -92,11 +118,10 @@ export class RescueTurnInService {
     private async pass(alive: () => boolean): Promise<RescueTurnedIn[]> {
         if (!alive()) return [];
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
-        const paid: {
-            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rewardLeft: boolean; rpWithheld: boolean;
-            crossed: RankUp[]; after: string[];
-        }[] = [];
-        const text = (key: string, params?: Record<string, string | number>): string => String(this.trans.instant(key, params));
+        const paid: PaidRescue[] = [];
+        const text: Translate = (key, params) => String(this.trans.instant(key, params));
+        const lost: PmdMissionDoc[] = [];
+        let unreached = false;
         for (const doc of docs) {
             if (!alive()) break;
             let mission = doc.missionJson as unknown as Mission;
@@ -108,8 +133,15 @@ export class RescueTurnInService {
             let vaultPoke: number | undefined;
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
-                const result = await this.confirmer.confirm(jobId);
+                const result = rescueClaimLapsed(doc) ? null : await this.confirmer.confirm(jobId);
                 if (!alive()) break;
+                if (!result || (result.kind === 'refused' && result.code === 'claim-expired')) {
+                    const outcome = await this.settleLapsed(jobId, alive);
+                    if (outcome === 'gone') lost.push(doc);
+                    // Said on the visit that was refused, not on each one after it.
+                    if (outcome === 'unavailable' && result) unreached = true;
+                    continue;
+                }
                 if (result.kind !== 'success') continue;
                 // A shared SOS another rescuer reached first, or a rescuer
                 // past their own limit: this completion won the points alone.
@@ -139,7 +171,41 @@ export class RescueTurnInService {
                 });
             if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rewardLeft, rpWithheld, crossed: payment.crossed, after });
         }
-        if (paid.length === 0) return [];
+        const turnedIn = paid.length > 0 ? await this.showPaid(paid, text, alive) : [];
+        await this.showLapsed(lost, unreached, text, alive);
+        return turnedIn;
+    }
+
+    /** Look up a lapsed claim, and start confirming one the server gave again. */
+    private async settleLapsed(jobId: number, alive: () => boolean): Promise<Awaited<ReturnType<typeof settleLapsedUnasked>>> {
+        const outcome = await settleLapsedUnasked({ rescue: this.rescue, jobId, alive });
+        if (outcome === 'reclaimed') {
+            void this.confirmer.reclaimed(jobId).catch(this.crashReports.reportRejection('hub/rescue-reconfirm'));
+        }
+        return outcome;
+    }
+
+    /**
+     * Say what became of the lapsed claims, a line for each rescue lost, and
+     * only then let those go: one whose box was never shown is kept, for the
+     * next visit to say.
+     */
+    private async showLapsed(lost: PmdMissionDoc[], unreached: boolean, text: Translate, alive: () => boolean): Promise<void> {
+        const narration = lost.map(() => text('story.rescue.claim-taken'));
+        if (unreached) narration.push(text('story.rescue.reclaim-unavailable'));
+        if (narration.length === 0 || !alive()) return;
+        try {
+            await this.rewardScene.play({ thankers: [], narration, rewards: [] });
+            // A visit that ended under the box may not have shown it.
+            if (!alive()) return;
+            for (const doc of lost) await this.save.abandonMission(doc.id);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/rescue-lapsed')(error);
+        }
+    }
+
+    /** The paid rescues' scenes, back to back, then the rank-ups. */
+    private async showPaid(paid: PaidRescue[], text: Translate, alive: () => boolean): Promise<RescueTurnedIn[]> {
         // Make room BEFORE the scenes, as the board does: a reward handed
         // over inside a scene the player cannot skip must not find the bag full.
         if (alive()) await this.grants.drain({ interactive: true });

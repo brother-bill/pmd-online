@@ -20,6 +20,13 @@ export interface HeldBackAlly {
     entry?: PmdRosterEntry;
     /** What it left the last floor with; absent when it never stood on one this run. */
     carry?: PartyCarry;
+    /**
+     * It is walking in now: this floor is still loading its sprite. The team
+     * walks in one at a time, and a floor torn down meanwhile is read off its
+     * board, so whoever was still loading was gone from the run without a
+     * word (player report 2026-12-26). Never said to have fallen behind.
+     */
+    arriving?: true;
 }
 
 /**

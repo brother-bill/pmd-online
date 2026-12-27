@@ -517,6 +517,10 @@ export class PreloaderScene extends Scene {
             return;
         }
 
+        // Loaded in a background tab: the film and the title song wait for the
+        // player, or the gate's limit would run out on a page nobody sees.
+        await this.audioGraph.released();
+
         if (this.video.isReady()) {
             const state = await this.playOrAsk(() => this.video.play());
             if (state === 'playing') return this.enter(true);

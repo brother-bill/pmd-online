@@ -227,6 +227,7 @@ import type { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite
 import type { PokemonConfig } from '../../../../shared/config/pokemon.config';
 import type { KeeperKind } from '../../config/secret-bazaar.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { isPhoneDevice } from '../../../../shared/lib/rendering/district-texture-budget';
 import { treasureBoxLeftBy } from '../../../../shared/lib/items/treasure-box';
 import {
     felledByRegularOnly,
@@ -282,7 +283,7 @@ import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
 import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
-import { EnemySpawner, spawnArtDeadline } from './enemy-spawner';
+import { EnemySpawner, likeliestSpawns, spawnArtDeadline } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { moveRankPpBonus, moveRankPpBonuses } from './body-move-ranks';
@@ -481,6 +482,7 @@ export type AnimationAwaitLabel =
     | 'entity-attack'
     | 'movement-batch'
     | 'speed-movement-batch'
+    | 'ally-second-choice'
     | 'enemy-attack'
     | 'trap-walk'
     | 'trap-spring'
@@ -2079,6 +2081,8 @@ export class TurnEngine implements TurnEngineContext {
      * warmed here plus whatever its moves name, and Phaser's loader skips
      * every file it already holds. The hitch this exists to prevent stays
      * prevented.
+     *
+     * A phone warms only the likeliest few (`likeliestSpawns`).
      */
     /**
      * The floor's spawn table as the scene handed it over
@@ -2100,7 +2104,8 @@ export class TurnEngine implements TurnEngineContext {
         void loader
             .loadPokemon(scene, DecoyEntity.SPRITE_ID, DecoyEntity.SPECIES, { animations: DECOY_ANIMATIONS })
             .catch(() => undefined);
-        for (const species of pool) {
+        const ahead = isPhoneDevice() ? likeliestSpawns(pool, BALANCE.phoneSpawnPrewarm) : pool;
+        for (const species of ahead) {
             void loader
                 .loadPokemon(scene, species.id, species.name, {
                     animations: DUNGEON_ACTOR_ANIMATIONS,
@@ -6726,27 +6731,105 @@ export class TurnEngine implements TurnEngineContext {
             this.store.syncEntities(this.snapshotEntities());
             return;
         }
+        const action = await this.decideEntityAction(entity);
+        if (!action) return;
+
+        if (action.type === 'attack' && opts?.deferAttack) {
+            const aimed = this.aimedAtFoe(entity, action);
+            const leaderWalked = this.leaderWalkedSinceAllies;
+            // Alive-check at RUN time: an enemy strike may fell the attacker
+            // between its decision and the queued execution
+            opts.deferAttack(async () => {
+                if (entity.stats.hp <= 0) return;
+                if (aimed && !this.aimedAtFoe(entity, action)) {
+                    await this.chooseAgain(entity, leaderWalked);
+                    return;
+                }
+                await this.performLinkedEntityAttack(entity, action);
+            }, abilityActsLast(entity, action.moveName));
+            this.store.syncEntities(this.snapshotEntities());
+            return;
+        }
+        await this.carryOutEntityAction(entity, action, deferMoveAnim);
+    }
+
+    /** What an AI body does this turn, its locks and its confusion applied. Null when its AI threw. */
+    private async decideEntityAction(entity: DungeonEntity): Promise<EntityAction | null> {
         let decided: EntityAction;
         try {
             decided = await entity.waitForAction(this);
         } catch (error) {
             console.error(`[TurnEngine] ${entity.speciesName} AI failed`, error);
-            return;
+            return null;
         }
-        const action = this.applyEncore(
+        return this.applyEncore(
             entity,
             this.chargedRelease(entity) ?? this.redirectIfConfused(entity, decided),
         );
-        const oldPos = { ...entity.position };
+    }
 
-        if (action.type === 'attack' && opts?.deferAttack) {
-            // Alive-check at RUN time: an enemy strike may fell the attacker
-            // between its decision and the queued execution
-            opts.deferAttack(async () => {
-                if (entity.stats.hp <= 0) return;
-                await this.performLinkedEntityAttack(entity, action);
-            }, abilityActsLast(entity, action.moveName));
-        } else if (action.type === 'attack') {
+    /**
+     * Would this partner's attack, as decided, land on a foe right now? Asked
+     * when it is decided and again when its swing comes, which is after every
+     * partner ahead of it has struck: a yes that became a no is a target that
+     * is gone. So a move that never needed a foe (a heal, a Swords Dance) is
+     * never taken back, and a line whose first foe fell still flies at the
+     * next one behind it. Reads the board only and draws nothing.
+     *
+     * Never for a two-turn release, whose charge is already paid, nor for a
+     * confused swing, whose aim was not the partner's own.
+     */
+    private aimedAtFoe(entity: DungeonEntity, action: EntityAction): boolean {
+        if (!entity.isAlly || action.chargedRelease || action.confused) return false;
+        const facing = entity.direction;
+        entity.direction = action.direction ?? facing;
+        try {
+            return RangeResolver.findTargetsInRange(entity, action.moveName ?? REGULAR_ATTACK_MOVE, this).some(
+                body => body.stats.hp > 0 && areHostile(entity, body),
+            );
+        } finally {
+            entity.direction = facing;
+        }
+    }
+
+    /**
+     * The foe a partner chose its attack for went down, or was moved out of
+     * reach, before its swing (player report 2026-12-26: it used the move
+     * anyway and wasted the PP). Its turn is still its own, so it chooses once
+     * more on the board as it stands, before any PP is paid: another foe, a
+     * step, or a wait. What already happened this turn (`canAct`, its held
+     * item) is not asked again.
+     *
+     * The team's walk is over by now, so a step plays on its own and its trap
+     * springs straight after. `leaderWalked` is what the partner was told of
+     * the leader when it first chose: the round has cleared it since, and a
+     * leader who walked must not read as one standing his ground.
+     */
+    private async chooseAgain(entity: DungeonEntity, leaderWalked: boolean): Promise<void> {
+        const cleared = this.leaderWalkedSinceAllies;
+        this.leaderWalkedSinceAllies = leaderWalked;
+        let action: EntityAction | null;
+        try {
+            action = await this.decideEntityAction(entity);
+        } finally {
+            this.leaderWalkedSinceAllies = cleared;
+        }
+        if (!action) return;
+        const walks: Promise<void>[] = [];
+        await this.carryOutEntityAction(entity, action, walk => walks.push(walk));
+        if (walks.length === 0) return;
+        await this.awaitAnimation(Promise.all(walks), 'ally-second-choice');
+        await this.drainTrapSteps();
+    }
+
+    /** Do what an AI body decided, now. A step's walk goes to `deferMoveAnim` when the caller waits for it itself. */
+    private async carryOutEntityAction(
+        entity: DungeonEntity,
+        action: EntityAction,
+        deferMoveAnim?: (anim: Promise<void>) => void,
+    ): Promise<void> {
+        const oldPos = { ...entity.position };
+        if (action.type === 'attack') {
             await this.performLinkedEntityAttack(entity, action);
         } else if (action.type === 'breakWall' && action.targetPosition) {
             // An ally opening the wall a foe stands in, so its next swing

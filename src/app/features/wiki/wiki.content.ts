@@ -1270,7 +1270,7 @@ export const RANK_TABLE: WikiTable = {
             tier.name,
             commas(tier.rpNeeded),
             String(tier.bagSlots),
-            String(tier.storageCap),
+            commas(tier.storageCap),
             tier.recruitBonus > 0 ? `+${percent(tier.recruitBonus)}` : 'None',
             String(stallSlotsForTier(tier.tier)),
             rewards.length > 0 ? rewards.join(', ') : 'The badge',
@@ -3116,7 +3116,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                `Kangaskhan keeps ${commas(RANK_TIERS[0].storageCap)} to ${commas(RANK_TIERS[RANK_TIERS.length - 1].storageCap)} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',

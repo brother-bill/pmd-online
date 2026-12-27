@@ -249,14 +249,21 @@ export function texturesOnScreen(scenes: readonly SceneLike[]): Set<string> {
     return keys;
 }
 
+/** A phone, by its user agent or its screen: the device whose browser ends a tab over its memory. */
+export function isPhoneDevice(
+    nav: GraphicsNavigator | undefined = typeof navigator === 'undefined' ? undefined : navigator as GraphicsNavigator,
+    phoneScreen: boolean = matchesPhoneScreen(),
+): boolean {
+    return detectGraphicsDevice('', nav, phoneScreen).mobile;
+}
+
 /** The budget for this device: a phone (UA or a phone-sized screen) gets the lower one. */
 export function districtTextureBudgetBytes(
     nav: GraphicsNavigator | undefined = typeof navigator === 'undefined' ? undefined : navigator as GraphicsNavigator,
     phoneScreen: boolean = matchesPhoneScreen(),
 ): number {
-    const mobile = detectGraphicsDevice('', nav, phoneScreen).mobile;
     const budget = BALANCE.districtTextureBudget;
-    return (mobile ? budget.phoneMb : budget.desktopMb) * MIB;
+    return (isPhoneDevice(nav, phoneScreen) ? budget.phoneMb : budget.desktopMb) * MIB;
 }
 
 function matchesPhoneScreen(): boolean {
@@ -334,6 +341,24 @@ export function textureBudgetReport(textures: Phaser.Textures.TextureManager): T
         evictions: [...ledger.evictions()],
         largest: [...rows].sort((a, b) => b.bytes - a.bytes).slice(0, 10).map(row => ({ key: row.key, mb: mb(row.bytes) })),
     };
+}
+
+/** A Pokémon sheet's key: `<Animation>_<Anim|Shadow|Offsets>_<dex>_<coat>` (`PokemonSpriteManager`). */
+const POKEMON_SHEET = /_(?:Anim|Shadow|Offsets)_(\d{4})_/;
+
+/** The Pokémon sheets the registry holds: how many species, how many sheets, how big (a run's own growth, PMD-ONLINE-HA). */
+export function pokemonSheetsHeld(textures: Phaser.Textures.TextureManager): { species: number; sheets: number; mb: number } {
+    const species = new Set<string>();
+    let sheets = 0;
+    let bytes = 0;
+    for (const row of textureRows(textures)) {
+        const dex = POKEMON_SHEET.exec(row.key)?.[1];
+        if (!dex) continue;
+        species.add(dex);
+        sheets++;
+        bytes += row.bytes;
+    }
+    return { species: species.size, sheets, mb: Math.round((bytes / MIB) * 100) / 100 };
 }
 
 /** One line for the console after a sweep, like the `[Sprites]` line. */

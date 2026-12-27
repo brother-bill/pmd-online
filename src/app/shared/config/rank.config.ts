@@ -63,14 +63,12 @@ export interface RankTier {
     /**
      * Kangaskhan's limit, in SPACES counted as the bag counts slots: a stack
      * of up to 99 is one, each copy of an item that does not stack is one
-     * (doc 57 §1, owner 2026-12-06). It was counted per copy until then
-     * (80 at Normal, #2307; 999 at Guildmaster), and the ladder came down
-     * with the unit so that storage is still a choice (48 to 256). On
-     * 2026-12-09 the owner raised every tier by about a third (doc 57 §2):
-     * four Normal bags of the time (16 slots) at Normal, the same 64 that
-     * Explorers of Sky starts Kangaskhan at, and at Guildmaster about one and
-     * a half piles of every item kind she takes (~220), still short of the
-     * thousand that would never fill.
+     * (doc 57 §1, owner 2026-12-06). The ladder came down with that unit, to
+     * 48 at Normal and 256 at Guildmaster, and went to 64 and 320 on
+     * 2026-12-09, when she took about 220 kinds of item. She takes 1,382 now,
+     * most of them exclusive items that do not stack, so on 2026-12-27 the
+     * owner raised it to 200 and 1,000 (doc 57 §2): about seven Normal bags
+     * at Normal, and still short of one of every kind at Guildmaster.
      */
     storageCap: number;
     /** rankRecruitBonus from doc 03 (fractional, e.g. 0.02 = +2%). */
@@ -97,16 +95,16 @@ export interface RankTier {
 
 /** The ladder as authored: every column but the server's `rpNeeded`. */
 const RANK_TIER_ROWS: readonly Omit<RankTier, 'rpNeeded'>[] = [
-    { tier: 1, name: 'Normal', bagSlots: 28, storageCap: 64, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: artBadge('⚪', 'Rank_Badge_Normal.None') },
-    { tier: 2, name: 'Bronze', bagSlots: 32, storageCap: 80, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: artBadge('🥉', 'Rank_Badge_Bronze.None'), unlocksPhrases: ['social.cheer', 'combat.nice-hit'] },
-    { tier: 3, name: 'Silver', bagSlots: 36, storageCap: 96, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: artBadge('🥈', 'Rank_Badge_Silver.None'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
-    { tier: 4, name: 'Gold', bagSlots: 40, storageCap: 128, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [], opensQuest: 'skitty-first-day', badge: artBadge('🥇', 'Rank_Badge_Gold.None'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },
-    { tier: 5, name: 'Diamond', bagSlots: 42, storageCap: 160, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: artBadge('💎', 'Rank_Badge_Diamond.None'), unlocksPhrases: ['social.haha'] },
-    { tier: 6, name: 'Super', bagSlots: 44, storageCap: 192, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: artBadge('🌟', 'Rank_Badge_Super.None') },
-    { tier: 7, name: 'Ultra', bagSlots: 46, storageCap: 224, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: artBadge('⚡', 'Rank_Badge_Ultra.None') },
-    { tier: 8, name: 'Hyper', bagSlots: 48, storageCap: 256, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: artBadge('🔥', 'Rank_Badge_Hyper.None') },
-    { tier: 9, name: 'Master', bagSlots: 52, storageCap: 288, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: artBadge('👑', 'Rank_Badge_Master.None') },
-    { tier: 10, name: 'Guildmaster', bagSlots: 56, storageCap: 320, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: artBadge('🏆', 'Rank_Badge_Guildmaster.None') },
+    { tier: 1, name: 'Normal', bagSlots: 28, storageCap: 200, recruitBonus: 0, rewardMoney: 0, rewardItems: [], badge: artBadge('⚪', 'Rank_Badge_Normal.None') },
+    { tier: 2, name: 'Bronze', bagSlots: 32, storageCap: 250, recruitBonus: 0.005, rewardMoney: 500, rewardItems: [{ itemId: 'reviver_seed', qty: 2 }], badge: artBadge('🥉', 'Rank_Badge_Bronze.None'), unlocksPhrases: ['social.cheer', 'combat.nice-hit'] },
+    { tier: 3, name: 'Silver', bagSlots: 36, storageCap: 300, recruitBonus: 0.01, rewardMoney: 1000, rewardItems: [{ itemId: 'power_band', qty: 1 }], badge: artBadge('🥈', 'Rank_Badge_Silver.None'), unlocksPhrases: ['combat.got-it', 'navigation.lets-split-up'] },
+    { tier: 4, name: 'Gold', bagSlots: 40, storageCap: 350, recruitBonus: 0.015, rewardMoney: 2000, rewardItems: [], opensQuest: 'skitty-first-day', badge: artBadge('🥇', 'Rank_Badge_Gold.None'), unlocksPhrases: ['items.sharing-loot', 'social.lets-play-again'] },
+    { tier: 5, name: 'Diamond', bagSlots: 42, storageCap: 400, recruitBonus: 0.02, rewardMoney: 4000, rewardItems: [{ itemId: 'wonder_orb', qty: 1 }, { itemId: 'luminous_orb', qty: 1 }, { itemId: 'all_mach_orb', qty: 1 }], badge: artBadge('💎', 'Rank_Badge_Diamond.None'), unlocksPhrases: ['social.haha'] },
+    { tier: 6, name: 'Super', bagSlots: 44, storageCap: 500, recruitBonus: 0.025, rewardMoney: 6000, rewardItems: [], badge: artBadge('🌟', 'Rank_Badge_Super.None') },
+    { tier: 7, name: 'Ultra', bagSlots: 46, storageCap: 600, recruitBonus: 0.03, rewardMoney: 10000, rewardItems: [{ itemId: 'joy_ribbon', qty: 1 }], badge: artBadge('⚡', 'Rank_Badge_Ultra.None') },
+    { tier: 8, name: 'Hyper', bagSlots: 48, storageCap: 700, recruitBonus: 0.04, rewardMoney: 15000, rewardItems: [], badge: artBadge('🔥', 'Rank_Badge_Hyper.None') },
+    { tier: 9, name: 'Master', bagSlots: 52, storageCap: 850, recruitBonus: 0.05, rewardMoney: 25000, rewardItems: [], badge: artBadge('👑', 'Rank_Badge_Master.None') },
+    { tier: 10, name: 'Guildmaster', bagSlots: 56, storageCap: 1000, recruitBonus: 0.05, rewardMoney: 0, rewardItems: [], badge: artBadge('🏆', 'Rank_Badge_Guildmaster.None') },
 ];
 
 /**

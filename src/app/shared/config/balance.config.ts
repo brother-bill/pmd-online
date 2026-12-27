@@ -6212,6 +6212,19 @@ export const BALANCE = {
     spawnSpriteTries: 3,
     spawnSpriteRetryMs: 250,
 
+    /** How often a page on screen notes that it is still alive, ms (`TabCrashMarkerService`, the `ran` and `away` tags). */
+    tabCrashBeatMs: 10_000,
+
+    /**
+     * How many species of a floor's spawn pool a PHONE loads ahead of any
+     * reinforcement (`TurnEngine.prewarmSpawnPool`), the likeliest first. A
+     * desktop loads them all. A pool is up to 28 species at about 11 MiB of
+     * sheets each, and as much again in decoded images, and Safari ends a tab
+     * that holds too much (Sentry PMD-ONLINE-HA, 2026-12-27). One that was not
+     * loaded ahead is fetched as it arrives, within `spawnSpriteHoldMs`.
+     */
+    phoneSpawnPrewarm: 6,
+
     /**
      * Longest Mega Evolving waits for the Mega's sprite, ms. It is awaited
      * inside the round, so past this the body transforms in the art it has
@@ -6653,9 +6666,10 @@ export const BALANCE = {
      * (Protect and Soundproof still hold), with no accuracy roll on top, so
      * this number is the whole rarity. Bosses and decoys never sing.
      * 1% until 2026-12-24, when players said it only drained resources and
-     * the owner made it rarer ("Make it .25%").
+     * the owner made it rarer; 0.25% until 2026-12-27, when more players
+     * complained and the owner set it to 0.1%.
      */
-    pitFaintPerishSongChance: 0.0025,
+    pitFaintPerishSongChance: 0.001,
     /**
      * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
      * member a copy at exactly this level, with that level's learnset
@@ -7748,6 +7762,12 @@ export const BALANCE = {
      * that number.
      */
     cursorListWindow: 6,
+    /**
+     * Storage rows the make-room panel draws at once (doc 57 §2, 2026-12-27).
+     * A page of a column that scrolls, so it need not fit the screen: about a
+     * phone's height of rows, and three of a 1080p desktop's.
+     */
+    makeRoomStorageRows: 12,
     /**
      * Left-stick deflection that counts as one step in the dungeon ground
      * menu (the d-pad's twin there — up/down walk, left/right page the bag).

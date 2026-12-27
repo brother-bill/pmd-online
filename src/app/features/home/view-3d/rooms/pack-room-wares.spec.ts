@@ -3,9 +3,10 @@ import { WARE_ROOM_TABLE } from '@singularity/pmd-contracts/ware-rooms';
 import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { STAND_IN_LOOK } from './home-looks';
 import type { CatalogPiece } from './pack-room-decor';
 import { PACK_ROOM_EXTRAS } from './pack-room-extras';
-import { ROLLED_ROOMS, WARES_ROOMS, alike, sameRoom, warePrice, waresRoom } from './pack-room-wares';
+import { ROLLED_ROOMS, WARES_ROOMS, alike, roomKinds, sameRoom, warePrice, waresRoom } from './pack-room-wares';
 
 const piece = (name: string, file: number, size: readonly [number, number, number]): CatalogPiece => ({ name, file, label: name, kind: name, size, picture: name, repeat: false });
 const SOFA = piece('R1_Sofa_1', 1, [2.6, 0.9, 0.9]);
@@ -26,11 +27,14 @@ describe('the pack as wares', () => {
         expect(byFile(ROLLED_ROOMS)).toEqual(byFile(WARE_ROOM_TABLE.rooms).map(({ file, kind }) => ({ file, kind })));
         const { decor, small, medium, large } = BALANCE.furniturePriceBand;
         expect(WARE_PRICES).toEqual({ decor: decor.buy, small: small.buy, medium: medium.buy, large: large.buy, look: BALANCE.wallpaperPrice });
+        // What stands in for a room's own wall and floor is sold with the room.
+        expect([WARE_ROOM_TABLE.walls.includes(STAND_IN_LOOK.Wall), WARE_ROOM_TABLE.floors.includes(STAND_IN_LOOK.Floor)]).toEqual([true, true]);
     });
 
     it('lists a piece that stands in its room several times once', () => {
         const again = { ...CUP, name: 'R1_Cup_2', picture: CUP.name, repeat: true };
         expect(sameRoom([...ALL, again], 1)).toEqual([SOFA, CUP]);
+        expect(roomKinds([...ALL, again], 1)).toEqual([{ piece: SOFA, stands: 1 }, { piece: CUP, stands: 2 }]);
         expect(alike([SOFA, { ...COUCH, repeat: true }], SOFA)).toEqual([]);
     });
 

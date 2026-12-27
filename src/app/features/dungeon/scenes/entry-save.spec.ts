@@ -479,7 +479,7 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
 
 describe('resuming with something in the town bag, bag limits on (doc 104 §6)', () => {
     useBagLimits(true);
-    /** Parked before the limits: 120 Oran Berries, 6 stacks of 20 now. */
+    /** Parked before the limits: 120 Oran Berries, far more than one stack now. */
     const parked = [{ itemKey: 'oran_berry', count: 99 }, { itemKey: 'oran_berry', count: 21 }, { itemKey: 'heal_seed', count: 1 }];
     const resume = (): RunResume => ({ floor: 107, belly: 60, inventory: parked });
     const counts = (rows: { itemKey: string; count: number }[]) =>

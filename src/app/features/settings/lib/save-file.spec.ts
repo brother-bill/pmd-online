@@ -146,6 +146,14 @@ describe('save file', () => {
         }))).toEqual(newer);
     });
 
+    it('refuses a save with a field these collections do not know as newer, and one they would refuse as broken', () => {
+        const town = { id: 'main', updatedAt: STAMP };
+        const read = (townRecords: unknown) => parseSaveFile(serializeSaveFile(blob('Team Ember', { townRecords }), new Date(STAMP)));
+        expect(read([town]).ok).toBe(true);
+        expect(read([{ ...town, fromTheNextBuild: 1 }])).toEqual({ ok: false, reason: 'newer' });
+        expect(read([{ ...town, updatedAt: 4 }])).toEqual({ ok: false, reason: 'invalid' });
+    });
+
     it('refuses a broken save file', () => {
         const invalid = { ok: false, reason: 'invalid' };
         expect(parseSaveFile(edited(file => delete file['formatVersion']))).toEqual(invalid);

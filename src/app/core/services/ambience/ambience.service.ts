@@ -121,7 +121,7 @@ export class AmbienceService implements OnDestroy {
         this.releaseVisitHook?.();
         this.releaseGestureRetry?.();
         for (const bed of this.beds.values()) {
-            if (bed.playing) bed.el.pause();
+            if (bed.playing) this.graph.pause(bed.el);
             bed.el.src = '';
             this.graph.release(bed.el);
         }
@@ -282,24 +282,27 @@ export class AmbienceService implements OnDestroy {
         const bed = this.beds.get(id);
         if (!bed?.playing) return;
         const generation = ++bed.generation;
-        void bed.level.fadeTo(0, BALANCE.ambience.fadeOutMs).then(() => {
+        // In the background it is already silent, and must not sound again for the rest of a fade.
+        void bed.level.fadeTo(0, this.graph.held() ? 0 : BALANCE.ambience.fadeOutMs).then(() => {
             // A swell since then owns the bed; leave it playing. A bed let go
             // at teardown (whose release cancels the fade) is not ours either.
             if (bed.generation !== generation || this.beds.get(id) !== bed) return;
             bed.playing = false;
-            bed.el.pause();
+            this.graph.pause(bed.el);
         });
     }
 
     private startElement(bed: Bed): void {
-        bed.el.play().catch((error: unknown) => {
+        const refused = (error: unknown) => {
             // A loop's file that fails (offline, a decode error) is silence,
             // never a crash, and is marked stopped so its next swell tries
             // again. A refusal before the first gesture is retried on the
             // next one, if the loop is still wanted then.
             if (isAutoplayBlocked(error)) this.retryOnGesture();
             else bed.playing = false;
-        });
+        };
+        // The same answer when it is refused on the way back from the background.
+        this.graph.play(bed.el, { refused }).catch(refused);
     }
 
     private retryOnGesture(): void {

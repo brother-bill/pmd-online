@@ -260,6 +260,23 @@ describe('RhythmService: the shared run', () => {
         expect(d.earnMoney).toHaveBeenCalledTimes(1);
     });
 
+    it('music the page paused in the background comes back at the shared position, on the same machine', async () => {
+        const d = dancer('peer-a');
+        await press(d);
+        await advance(CFG.countInMs + 10_000);
+        const machine = d.seams.machine;
+        const seeks = d.music.seeks.length;
+
+        d.music.pausedByPage();
+        await advance(200);
+
+        expect(d.music.syncedHealth()).toBe('playing');
+        expect(d.music.seeks.length).toBe(seeks + 1);
+        expect(Math.abs(d.music.audioMs() - d.session.songPositionMs()!)).toBeLessThan(40);
+        expect(d.rhythm.syncStatus().kind).toBe('synced');
+        expect(d.seams.machine).toBe(machine);
+    });
+
     it('a prolonged stall settles once, locally, and leaves the run', async () => {
         const a = dancer('peer-a');
         const b = dancer('peer-b');

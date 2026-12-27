@@ -123,6 +123,17 @@ const SCROLLING_CHOOSER = new Set<string>([
 ]);
 
 /**
+ * One column that scrolls, with a long list in it that pages (doc 57 §2,
+ * 2026-12-27): the make-room panel's arrivals, bag and storage, where storage
+ * can be a thousand rows. The list declares its count, since a list in a
+ * column has no box of its own to measure, and a row past the fold is one
+ * scroll away. Named rather than inferred, as above.
+ */
+const PAGED_LIST_IN_COLUMN = new Set<string>([
+    'make-room-dialog/make-room-dialog.component.ts',
+]);
+
+/**
  * The sources of the components a dialog imports from its own folder, or a
  * folder under it, that window rows themselves: an embedded windowed list is
  * the dialog's windowed list, and its host has to tell the frame so all the
@@ -273,6 +284,17 @@ describe('dialog scroll ownership', () => {
                     }
                     // A shell inside the panel never takes the bleed the frame hands down for its own edge.
                     expect(source).toMatch(/\.tab-panel \{[^}]*--pmd-scroll-shell-bleed: 0px;/);
+                });
+                continue;
+            }
+            if (PAGED_LIST_IN_COLUMN.has(name)) {
+                it(`${name}: one marked column scrolls, and the one list in it pages by a declared count, with a rail`, () => {
+                    expect(source.match(new RegExp(VERTICAL_SCROLLER.source, 'g'))).toHaveLength(1);
+                    expect(STATIC_CHILD_SCROLL.test(source)).toBe(true);
+                    expect(source.match(MARKED_REGION_TAG)).toHaveLength(1);
+                    expect(source.match(/\[appPmdCursorList\]=/g)).toHaveLength(1);
+                    expect(source).toMatch(/\[pageSize\]="storageRows"/);
+                    expect(source).toContain('<app-pmd-cursor-rail');
                 });
                 continue;
             }

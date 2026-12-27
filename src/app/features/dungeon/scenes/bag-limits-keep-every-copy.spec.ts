@@ -27,6 +27,7 @@ import { carryBagIntoRun, restoredRunBag, stockDojoBag, type ParkedBagRow } from
  */
 const SEED = 'reviver_seed';
 const LIMIT = bagLimitFor(SEED)!;
+const BERRIES = bagLimitFor('oran_berry')!;
 
 /** A bag parked before the limits: far over them, split 99 to a slot, some of it stuck. */
 const HOARD: readonly ParkedBagRow[] = [
@@ -204,6 +205,21 @@ describe('bag limits on: the run bag', () => {
         expect(store.addToInventory('power_band', 1)).toBe(true);
     });
 
+    it('a run parked when a stack was smaller comes back as it was, and its stacks fill to the size of today', () => {
+        const old = BERRIES - 10;
+        store.setBagCap(3);
+        resume(store, [{ itemKey: 'oran_berry', count: old }, { itemKey: 'oran_berry', count: old }, { itemKey: 'oran_berry', count: 5 }]);
+        expect(store.inventory().map(stack => stack.count)).toEqual([old, old, 5]);
+        // Every slot is taken, and the old stacks still have room
+        expect(store.addToInventory('oran_berry', 12)).toBe(true);
+        expect(store.inventory().map(stack => stack.count)).toEqual([BERRIES, old + 2, 5]);
+        // A use pours them together, which frees the slots the smaller stacks cost
+        store.removeFromInventory('oran_berry', 1);
+        expect(held(store, 'oran_berry')).toBe(2 * old + 16);
+        expect(store.inventorySlots()).toBe(Math.ceil((2 * old + 16) / BERRIES));
+        expect(store.addToInventory('power_band', 1)).toBe(true);
+    });
+
     it('an item that left a bag over its slots goes back in it', () => {
         resume(store, [{ itemKey: SEED, count: 99 }, { itemKey: SEED, count: 99 }, { itemKey: 'power_band', count: 1 }]);
         store.removeFromInventory('power_band', 1);
@@ -236,14 +252,14 @@ describe('bag limits on: the run bag', () => {
     });
 
     it('a Cleanse Orb frees stuck stacks into stacks of the limit', () => {
-        store.addToInventory('oran_berry', 15);
+        store.addToInventory('oran_berry', BERRIES - 5);
         store.makeInventorySlotSticky(0);
-        store.addToInventory('oran_berry', 15);
+        store.addToInventory('oran_berry', BERRIES - 5);
         store.makeInventorySlotSticky(1);
         store.addToInventory('oran_berry', 2);
         expect(store.inventorySlots()).toBe(3);
         expect(store.cleanseStickyItems()).toBe(2);
-        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 20 }, { itemKey: 'oran_berry', count: 12 }]);
+        expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: BERRIES }, { itemKey: 'oran_berry', count: BERRIES - 8 }]);
     });
 
     it('tops the run up to one stack from home, and the rest never leaves home', async () => {
