@@ -877,6 +877,7 @@ export class RestaurantScene extends DistrictScene {
         return new CafeSongDirector({
             selfId: () => this.session.selfId,
             peersHere: () => this.cafePartyPeers(),
+            cafeHeadChef: () => this.zosmaKitchen.headChefPeer(),
             // A watcher's link has no state until its snapshot; the scene
             // holds a link only once it has one.
             kitchen: () => this.kitchen ?? null,
@@ -2073,6 +2074,16 @@ export class RestaurantScene extends DistrictScene {
         this.followPhase(kitchen);
     }
 
+    /**
+     * The chef the bar tags "Head chef": the shift's host, or in the Zosma
+     * crew's kitchen whoever runs the café (-1 while they are not cooking).
+     */
+    private headChefIndex(kitchen: KitchenLink): number {
+        if (!this.zosmaKitchen.inCrewKitchen()) return kitchen.hostIndex;
+        const chef = this.zosmaKitchen.headChefPeer();
+        return kitchen.state.chefs.findIndex(seat => seat.peer === chef);
+    }
+
     /** Hand the HUD the state just applied — once per tick, never per frame. */
     private publishHud(kitchen: KitchenLink): void {
         const state = kitchen.state;
@@ -2090,7 +2101,7 @@ export class RestaurantScene extends DistrictScene {
             self: kitchen.self,
             tables: gridOf(state).tables,
             names,
-            host: kitchen.hostIndex,
+            host: this.headChefIndex(kitchen),
             tutorial: this.tutorialShift,
             watching: kitchen.watching ?? undefined,
             // The HUD's menu button is the solo pause's, as Esc and START are (§12).
