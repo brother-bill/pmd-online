@@ -11,8 +11,10 @@ import {
     dailyStatus,
     finishDaily,
     giveBackDaily,
+    markDailySent,
     playDaily,
     readDailyRecord,
+    unsentDaily,
     writeDailyRecord,
     type DailyAttempt,
     type DailyOutcome,
@@ -138,5 +140,43 @@ describe('the day\'s record', () => {
         }
         // A best day is a finished one.
         expect(read(JSON.stringify({ day: null, best: attempt('W') }))).toEqual(EMPTY_DAILY_RECORD);
+    });
+});
+
+describe('what the friends ranking answered (doc 64 §16.7.7)', () => {
+    const done = result('WWL', 250);
+    const record = finishDaily(EMPTY_DAILY_RECORD, done);
+
+    it('is owed for a finished day, and no more once an answer is kept', () => {
+        expect(unsentDaily(EMPTY_DAILY_RECORD)).toBeNull();
+        expect(unsentDaily(playDaily(EMPTY_DAILY_RECORD, attempt('WW')))).toBeNull();
+        expect(unsentDaily(record)).toEqual(done);
+        for (const sent of ['counted', 'other', 'late'] as const) {
+            const kept = markDailySent(record, done, sent)!;
+            expect(kept).toEqual({ day: { ...done, sent }, best: done });
+            expect(unsentDaily(kept)).toBeNull();
+            expect(read(writeDailyRecord(kept))).toEqual(kept);
+        }
+    });
+
+    it('is kept only on the result it is about', () => {
+        const next = playDaily(record, attempt('', '2026-12-23'));
+        expect(markDailySent(next, done, 'counted')).toBeNull();
+        expect(markDailySent(EMPTY_DAILY_RECORD, done, 'counted')).toBeNull();
+        for (const other of [result('WLW', 250), result('WWL', 200), result('WWL', 250, '2026-12-21'), { ...done, code: 'C662' }, { ...done, end: 'hearts' as const }]) {
+            expect(markDailySent(record, other, 'counted'), JSON.stringify(other)).toBeNull();
+        }
+    });
+
+    it('leaves with the next card', () => {
+        const kept = markDailySent(record, done, 'counted')!;
+        expect(playDaily(kept, attempt('', '2026-12-23')).day).not.toHaveProperty('sent');
+    });
+
+    it('is left out when it cannot be read, or stands on a day in play: the row itself is kept', () => {
+        for (const sent of ['yes', 1, null, {}]) {
+            expect(read(JSON.stringify({ day: { ...done, sent }, best: null })).day, String(sent)).toEqual(done);
+        }
+        expect(read(JSON.stringify({ day: { ...attempt('W'), sent: 'counted' }, best: null })).day).toEqual(attempt('W'));
     });
 });

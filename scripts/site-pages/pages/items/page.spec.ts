@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
@@ -16,7 +17,8 @@ import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
-import { pages as movePages } from '../moves/page.ts';
+import { pages as ownMovePages } from '../move/page.ts';
+import { movePath, pages as movePages } from '../moves/page.ts';
 import { pages as sectionPages, sectionPath } from '../wiki-sections/page.ts';
 import {
     ASSET_BASE,
@@ -33,7 +35,7 @@ import {
 } from './page.ts';
 
 const spa = await spaLinkTargets();
-const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...pages()];
+const all = [...aboutPages(), ...contentsPages(), ...sectionPages(), ...movePages(), ...(await ownMovePages()), ...pages()];
 const site = createSiteContext(all, spa);
 const docs = new Map(pages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -122,11 +124,10 @@ test('each row is anchored by the item id and shows its name and describeItem, w
     }
 });
 
-test('each TM links its move, once, to the row of that move on its type’s page; no other item has a move link', () => {
-    const typeDocs = new Map(movePages().map(page => [page.path, parseHtml(renderPage(page, site, { stylesheet: '/s.css' }))]));
+test('each TM links its move, once, to that move’s own page; no other item has a move link', () => {
     let tms = 0;
     for (const item of nonFurniture) {
-        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/moves/"]')];
+        const links = [...rowOf(item.id).querySelectorAll('a[href^="/wiki/move"]')];
         if (item.effect.kind !== 'teach-move') {
             assert.equal(links.length, 0, item.id);
             continue;
@@ -134,8 +135,9 @@ test('each TM links its move, once, to the row of that move on its type’s page
         tms++;
         assert.equal(links.length, 1, item.id);
         assert.equal(text(links[0]), item.effect.move);
-        const [path, id] = links[0].getAttribute('href')!.split('#');
-        assert.equal(text(typeDocs.get(path)?.getElementById(id)?.querySelector('th')), item.effect.move, item.id);
+        const href = links[0].getAttribute('href')!;
+        assert.equal(href, movePath({ name: item.effect.move }), item.id);
+        assert.equal(site.page(href)?.h1, item.effect.move, item.id);
     }
     assert.equal(tms, items.filter(item => item.category === 'tm').length);
     assert.ok(tms > 100, `${tms} TMs`);
@@ -246,5 +248,24 @@ test('the build writes every category page, lists each in sitemap.xml, and its c
     const contents = parseHtml(readFileSync(join(outDir, 'wiki/contents/index.html'), 'utf8'));
     for (const category of PAGE_CATEGORIES) {
         assert.ok(contents.querySelector(`main a[href="${categoryPath(category)}"]`), `contents lists ${category}`);
+    }
+});
+
+test('once bag limits are on, a page with an item that stacks says how many one bag slot holds, and no page does before (doc 104 §8)', () => {
+    const headings = (doc: Document) => [...doc.querySelectorAll('main thead th')].map(text);
+    for (const [path, doc] of docs) assert.ok(!headings(doc).includes('Per bag slot'), path);
+    const config = BALANCE.bagLimits as { enabled: boolean };
+    config.enabled = true;
+    try {
+        const draw = (category: PageCategory) =>
+            parseHtml(renderPage(pages().find(page => page.path === categoryPath(category))!, site, { stylesheet: '/s.css' }));
+        const seeds = draw('seed');
+        assert.equal(headings(seeds).at(-1), 'Per bag slot');
+        const last = (id: string) => text([...seeds.querySelectorAll('main tbody tr')].find(row => row.id === id)?.lastElementChild);
+        assert.equal(last('reviver_seed'), '10');
+        assert.equal(last('quick_seed'), '5');
+        assert.ok(!headings(draw('held')).includes('Per bag slot'), 'nothing held stacks');
+    } finally {
+        config.enabled = false;
     }
 });

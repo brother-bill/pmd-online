@@ -4,9 +4,9 @@
  * page with `?q=` (`core/layout.ts`, drawn only while this module emits the
  * page).
  *
- * Without a script the page lists every page of the site, grouped the way
- * `/wiki/contents/` groups its hubs (each page under its nearest hub, then
- * the pages under no hub), so it still reads whole. With its script
+ * Without a script the page lists every page of the site in the groups of
+ * `/wiki/contents/` (each page under its nearest hub, then the pages under
+ * no hub), so it still reads whole. With its script
  * (`search.ts`) it reads `?q=`, fetches the search index the build wrote from
  * every other page (`core/search-index.ts`; its path comes through
  * `SiteContext.searchIndex` as `data-index`), and shows the ranked results
@@ -21,19 +21,25 @@
 import { fileURLToPath, URL } from 'node:url';
 
 import { html, type Html } from '../../core/html.ts';
-import { crumbName } from '../../core/layout.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { SEARCH_PATH } from '../../core/site.ts';
-import { CONTENTS_PATH, hubTree, type HubNode } from '../contents/page.ts';
+import { CONTENTS_PATH, startGroups, type StartEntry } from '../contents/page.ts';
 
 /** The page's module script. */
 export const SEARCH_SCRIPT = fileURLToPath(new URL('./search.ts', import.meta.url));
 
-/** A hub's group in the full list: the hub, the hubs grouped under it, and the other pages under it. */
-export interface PageGroup {
+/** A hub in the full list: its name there, the hubs listed under it, and the other pages under it. */
+export interface HubPages {
     hub: SitePage;
-    groups: PageGroup[];
+    label: string;
+    hubs: HubPages[];
     pages: SitePage[];
+}
+
+/** One of the start page's groups in the full list. */
+export interface PageGroup {
+    title: string;
+    hubs: HubPages[];
 }
 
 /** Every page but this one, once each, in module order. */
@@ -42,27 +48,27 @@ function listedPages(site: SiteContext): SitePage[] {
 }
 
 /**
- * Every page but this one, as the contents page's hub tree with each other
- * page under its nearest hub ancestor, and the pages under no hub after.
+ * Every page but this one: the start page's groups, with each other page
+ * under its nearest listed hub, and the pages under none after.
  */
 export function pageGroups(site: SiteContext): { groups: PageGroup[]; ungrouped: SitePage[] } {
-    const byHub = new Map<string, PageGroup>();
-    const toGroup = (node: HubNode): PageGroup => {
-        const group: PageGroup = { hub: node.page, groups: node.children.map(toGroup), pages: [] };
-        byHub.set(node.page.path, group);
-        return group;
+    const byHub = new Map<string, HubPages>();
+    const toHub = (entry: StartEntry): HubPages => {
+        const hub: HubPages = { hub: entry.page, label: entry.label, hubs: entry.under.map(toHub), pages: [] };
+        byHub.set(entry.page.path, hub);
+        return hub;
     };
-    const groups = hubTree(site).map(toGroup);
+    const groups = startGroups(site).map(group => ({ title: group.title, hubs: group.entries.map(toHub) }));
     const ungrouped: SitePage[] = [];
     for (const page of listedPages(site)) {
         if (byHub.has(page.path)) continue;
-        let group: PageGroup | undefined;
+        let hub: HubPages | undefined;
         const seen = new Set([page.path]);
-        for (let up = page.parent; up && !seen.has(up) && !group; up = site.page(up)?.parent) {
+        for (let up = page.parent; up && !seen.has(up) && !hub; up = site.page(up)?.parent) {
             seen.add(up);
-            group = byHub.get(up);
+            hub = byHub.get(up);
         }
-        (group ? group.pages : ungrouped).push(page);
+        (hub ? hub.pages : ungrouped).push(page);
     }
     return { groups, ungrouped };
 }
@@ -72,17 +78,15 @@ function pageItem(page: SitePage): Html {
 `;
 }
 
-function groupItems(group: PageGroup): Html {
-    return html`${group.groups.map(
-        child => html`<li><a href="${child.hub.path}">${crumbName(child.hub)}</a>${
-            child.groups.length + child.pages.length > 0 &&
-            html`
+function hubItem({ hub, label, hubs, pages }: HubPages): Html {
+    return html`<li><a href="${hub.path}">${label}</a>${
+        hubs.length + pages.length > 0 &&
+        html`
 <ul>
-${groupItems(child)}</ul>
+${hubs.map(hubItem)}${pages.map(pageItem)}</ul>
 `
-        }</li>
-`,
-    )}${group.pages.map(pageItem)}`;
+    }</li>
+`;
 }
 
 function body(site: SiteContext): Html {
@@ -96,11 +100,10 @@ function body(site: SiteContext): Html {
 <div data-search-all>
 ${groups.map(
     (group, i) => html`<section aria-labelledby="all-${i + 1}">
-<h2 id="all-${i + 1}"><a href="${group.hub.path}">${crumbName(group.hub)}</a></h2>
-${group.groups.length + group.pages.length > 0 &&
-        html`<ul>
-${groupItems(group)}</ul>
-`}</section>
+<h2 id="all-${i + 1}">${group.title}</h2>
+<ul>
+${group.hubs.map(hubItem)}</ul>
+</section>
 `,
 )}${ungrouped.length > 0 &&
     html`<section aria-labelledby="all-more">

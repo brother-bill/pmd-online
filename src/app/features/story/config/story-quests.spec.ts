@@ -139,6 +139,36 @@ describe('story quests (doc 05 §3)', () => {
         expect(offered.some(quest => quest.id === 'poochyena-outlaw')).toBe(outlaw);
     });
 
+    // Owner 2026-12-23: Bronze opens these two doors ahead of the story, so
+    // each job waits for the dungeon before it.
+    it.each([
+        { cleared: ['tiny-woods'], torchic: false, growlithe: false },
+        { cleared: ['tiny-woods', 'frosty-forest'], torchic: false, growlithe: false },
+        { cleared: ['tiny-woods', 'frosty-forest', 'mt-thunder'], torchic: true, growlithe: false },
+        { cleared: ['tiny-woods', 'frosty-forest', 'mt-thunder', 'mt-blaze'], torchic: true, growlithe: true },
+    ])("at Bronze, holds back Torchic's walk and Growlithe's relic until the story is there ($cleared)", ({ cleared, torchic, growlithe }) => {
+        const { dungeons } = evaluateUnlocks({
+            ...emptyGateSnapshot(),
+            rankTier: 2,
+            clearedCounts: Object.fromEntries(cleared.map(id => [id, 1])),
+        });
+        expect(dungeons.has('mt-blaze') && dungeons.has('lightning-field')).toBe(true);
+        const offered = (rankTier: number) => availableStoryQuests({
+            tutorialSettled: true,
+            clearedIds: cleared,
+            unlockedIds: [...dungeons],
+            rankTier,
+            storyFlags: {},
+            beats: new Set(['act1.tutorial']),
+            claimedQuestIds: [],
+            acceptedQuestIds: [],
+        }).map(quest => quest.id);
+        expect(offered(2).includes('torchic-blaze-walk')).toBe(torchic);
+        expect(offered(2).includes('beasts-thunder-relic')).toBe(growlithe);
+        // The clear is asked for on top of the rank, not instead of it.
+        expect(offered(1)).not.toContain('torchic-blaze-walk');
+    });
+
     it('offers nothing until the tutorial rescue is finished or skipped', () => {
         const input = {
             clearedIds: ['tiny-woods', 'mt-blaze'],
@@ -170,7 +200,7 @@ describe('story quests (doc 05 §3)', () => {
     it('hides accepted and claimed quests, enforces rank tiers', () => {
         const input = {
             tutorialSettled: true,
-            clearedIds: ['mt-blaze'],
+            clearedIds: ['mt-thunder', 'mt-blaze'],
             rankTier: 1,
             storyFlags: {},
             beats: new Set<string>(),

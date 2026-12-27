@@ -51,8 +51,37 @@ describe('RestaurantTitleComponent', () => {
     it('shows on the Continue row the Poké that run has paid so far (§16.4)', () => {
         const { host } = render({ continueDay: 4, continueLayoutKey: 'story.restaurant.blueprint.diner', firstVisit: false, continuePaid: 340 });
         const lead = host.querySelector<HTMLButtonElement>('.menu button')!;
-        const lines = [...lead.querySelectorAll(':scope > span')].map(span => span.textContent?.trim());
+        const lines = [...lead.querySelectorAll('.lines > span')].map(span => span.textContent?.trim());
         expect(lines).toEqual(['story.restaurant.title.continue', 'story.restaurant.blueprint.diner', '💰story.restaurant.title.paidSoFar']);
+    });
+
+    it('one filled button leads, and every other choice is a tile, in the order the d-pad walks', () => {
+        const { host } = render({ continueDay: 4, continueLayoutKey: null, firstVisit: false });
+        const buttons = [...host.querySelectorAll<HTMLButtonElement>('.menu button')];
+        expect(buttons.map(button => button.dataset['choice'])).toEqual([
+            'continue', 'new', 'together', 'weekly', 'recipes', 'juiceBar', 'records', 'settings',
+        ]);
+        expect(buttons.filter(button => button.dataset['variant'] === 'primary').map(button => button.dataset['choice'])).toEqual(['continue']);
+        expect(host.querySelectorAll('.tiles button')).toHaveLength(6);
+    });
+
+    it('leads with New run when there is nothing to continue', () => {
+        const { host } = render();
+        const lead = host.querySelector<HTMLButtonElement>('.menu button[data-variant="primary"]')!;
+        expect(lead.dataset['choice']).toBe('new');
+        expect(host.querySelectorAll('.cook button')).toHaveLength(1);
+    });
+
+    it('every choice has a picture, hidden from a screen reader, and a failed one leaves no broken image', () => {
+        const { host } = render({ continueDay: 4, continueLayoutKey: null, firstVisit: false });
+        for (const button of host.querySelectorAll<HTMLButtonElement>('.menu button')) {
+            const art = button.querySelector('.art');
+            expect(art?.getAttribute('aria-hidden'), button.dataset['choice']).toBe('true');
+            expect(art!.childElementCount > 0 || !!art!.textContent?.trim(), button.dataset['choice']).toBe(true);
+        }
+        const image = host.querySelector<HTMLImageElement>('.plate img')!;
+        image.dispatchEvent(new Event('error'));
+        expect(image.hidden).toBe(true);
     });
 
     it('shows the emblem image from the café’s CDN folder', () => {

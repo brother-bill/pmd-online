@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 
 /**
- * Whiscash Pond's lake (doc 44, F3D-7) — the ONE browser test the lake has.
+ * Whiscash Pond's lake (doc 44, F3D-7), the chat over it (owner
+ * 2026-12-26) in the second test, and the shared pier (doc 108) in the third.
  *
  * Everything the lake decides is a unit spec already: the reel machine, the
  * camera across the three input worlds, the clock, the capability gate, the
@@ -34,6 +36,8 @@ import { test, expect } from '../helpers/fixtures';
  * that never drew is one too.
  */
 const MIN_DISTINCT_COLOURS = 64;
+
+test.describe.configure({ mode: 'serial' });
 
 test('the pond opens the lake in full view, at rest, and a Cast is announced', async ({ game }) => {
     await game.skipWithoutAssets();
@@ -98,4 +102,165 @@ test('the pond opens the lake in full view, at rest, and a Cast is announced', a
     await pond.getByRole('button', { name: 'Log', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Log' })).toBeVisible();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.fishingState().active)).toBe(true);
+});
+
+const phase = (page: Page) => page.evaluate(() => (window as any).__pmdTestApi.fishingState().phase as string);
+
+/** What the open composer covers of the pond's own controls: nothing, at any size. */
+const covered = (page: Page) =>
+    page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(`app-pond-overlay ${selector}`)?.getBoundingClientRect();
+        const panel = box('.chat-panel:not(.resting)');
+        if (!panel) return ['no composer in the pond'];
+        const inside = panel.left >= 0 && panel.top >= 0 && panel.right <= innerWidth && panel.bottom <= innerHeight;
+        const under = ['.bar', '.stage-corner', '.lake-action', '.reel', '.log-line'].filter(selector => {
+            const control = box(selector);
+            return control && control.left < panel.right && control.right > panel.left && control.top < panel.bottom && control.bottom > panel.top;
+        });
+        return inside ? under : [...under, 'off the screen'];
+    });
+
+/**
+ * The chat while fishing: what only a browser can say. The keys go through
+ * the page's real listeners (the lake hears its strike on the window's
+ * capture phase), focus is the browser's, and the composer's place is real
+ * layout. Which state draws which form is the unit specs'
+ * (`chat-widget.component.spec.ts`, "over a full view").
+ */
+test('the chat works over the lake: typing never casts or reels, and a bite waits for it', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('pond'));
+    const pond = page.getByRole('dialog', { name: 'Whiscash Pond' });
+    const action = pond.locator('.lake-action');
+    await expect(action).toBeFocused({ timeout: 30_000 });
+    const field = pond.locator('.chat-panel:not(.resting) .talk-input');
+
+    // Every strike key is in the line, and none of them casts.
+    await page.keyboard.press('t');
+    await expect(field).toBeFocused();
+    await page.keyboard.type('see me here');
+    expect(await phase(page)).toBe('idle');
+    await page.keyboard.press('Enter');
+    await expect(pond.locator('.chat-log')).toContainText('see me here');
+    await page.keyboard.press('Escape');
+    await expect(action).toBeFocused();
+    await expect(pond).toBeVisible();
+
+    // The line goes out, and the bite comes and stays under what is typed.
+    await page.keyboard.press('e');
+    await page.keyboard.press('t');
+    await expect(field).toBeFocused();
+    await expect.poll(() => phase(page), { timeout: 30_000 }).toBe('bite');
+    await page.keyboard.type('e e');
+    expect(await phase(page)).toBe('bite');
+    await expect(action).toHaveText(/catch it/i);
+
+    // A phone's window either way up: the composer stands beside the lake.
+    for (const size of [{ width: 1280, height: 720 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await expect(field, `${size.width}x${size.height}`).toHaveValue('e e');
+        await expect.poll(() => covered(page), `${size.width}x${size.height}`).toEqual([]);
+    }
+
+    // A press on the lake's button strikes with the composer still up, and
+    // the reel has its own room; the composer goes when the press is over.
+    await action.hover();
+    await page.mouse.down();
+    await expect(pond.locator('.reel')).toBeVisible();
+    expect(await covered(page)).toEqual([]);
+    await page.mouse.up();
+    await expect(field).toHaveCount(0);
+    await expect(action).toBeFocused();
+    // Put away on a phone, it is one icon, with the draft kept for the next line.
+    await expect(pond.locator('.chat-icon')).toBeVisible();
+    await pond.locator('.chat-icon').click();
+    await expect(field).toHaveValue('e e');
+});
+
+const ANGLER = 'Brave Charizard #4821';
+/** Rare in the pond's own pools, so it is worth a line and a cheer. */
+const RARE_CATCH = 'Slowbro';
+
+/** A stranger in the world who stands at the Landing, as the relay would hand them over (`fl`, `fc` and `fcs`: doc 108 §5). */
+const stageAngler = (page: Page, name: string, species: string, fl: number) =>
+    page.evaluate(
+        peer => (window as any).__pmdTestApi.stageWorldPeer({ ...peer, x: 900, y: 700, location: 'south', fc: '', fcs: 0 }),
+        { name, species, fl },
+    );
+
+/**
+ * The shared pier, from the count to Mute & hide. The rules (who counts, the
+ * places, how long a catch or an offer stays) are unit specs in
+ * `features/fishing/`. What needs a browser is the whole path from a peer's
+ * record to what is on the lake: a label hung over a body three.js drew, the
+ * buttons under a real pointer, and one mute reaching all of it at once. The
+ * strangers are staged, so there is no relay here (`zosma-party` has one).
+ */
+test('the shared pier counts and names the others, and a rare catch, a cheer and a mute all show', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('pond'));
+    const pond = page.getByRole('dialog', { name: 'Whiscash Pond' });
+    await expect(pond.locator('.lake-action')).toBeFocused({ timeout: 30_000 });
+    const lake = pond.getByRole('img', { name: /wooden jetty/i });
+    const count = pond.getByRole('button', { name: /^Fishing now: / });
+    await expect(count).toHaveText('Fishing now: 0');
+
+    await stageAngler(page, ANGLER, 'Charizard', 2);
+    await stageAngler(page, 'Calm Oddish #0007', 'Oddish', 1);
+    await stageAngler(page, 'Quiet Eevee #0310', 'Eevee', 4);
+    await expect(count).toHaveText('Fishing now: 3');
+    await expect(lake).toHaveAccessibleName(/3 others are fishing here\./);
+    // Hidden until its angler is drawn, so a name in sight is one over a body.
+    const label = pond.locator('app-lakeside-labels .name').filter({ hasText: ANGLER });
+    await expect(label).toBeVisible();
+
+    // The panel names them, with what each is doing.
+    await count.click();
+    const panel = page.getByRole('dialog', { name: 'Fishing now' });
+    const rows = panel.getByRole('list', { name: 'Fishing now' }).getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.filter({ hasText: ANGLER })).toContainText('Waiting for a bite');
+    await expect(rows.filter({ hasText: 'Calm Oddish #0007' })).toContainText('Ready to cast');
+    await expect(rows.filter({ hasText: 'Quiet Eevee #0310' })).toContainText('Reeling one in');
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toBeHidden();
+
+    // They land a rare one, hold it up, and cast again. All in the page: the
+    // catch comes down by itself in the end, so what is read is that it is
+    // gone two frames after the cast, not a round trip or two later.
+    const held = await page.evaluate(
+        async ({ name, species }) => {
+            const stage = (fl: number, fc: string) =>
+                (window as any).__pmdTestApi.stageWorldPeer({ name, species: 'Charizard', x: 900, y: 700, location: 'south', fl, fc, fcs: 0 });
+            const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+            const shown = () => [...document.querySelectorAll('app-lakeside-labels .held')].map(line => line.textContent?.trim());
+            stage(5, species);
+            while (!shown().length) await frame();
+            const up = shown();
+            stage(2, '');
+            await frame();
+            await frame();
+            return { up, after: shown() };
+        },
+        { name: ANGLER, species: RARE_CATCH },
+    );
+    expect(held).toEqual({ up: [RARE_CATCH], after: [] });
+
+    // The line outlives the catch, and a cheer answers it.
+    const news = pond.locator('[data-said="news"]');
+    await expect(news).toHaveText(`${ANGLER} landed a ${RARE_CATCH}!`);
+    const cheer = pond.locator('button.cheer');
+    await cheer.click();
+    await expect(news).toHaveText(`You cheer for ${ANGLER}!`);
+    await expect(cheer).toHaveCount(0);
+
+    // Mute & hide takes them off the list, the count and the lake.
+    await count.click();
+    await panel.getByRole('button', { name: `Mute and hide ${ANGLER}` }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.filter({ hasText: ANGLER })).toHaveCount(0);
+    await expect(count).toHaveText('Fishing now: 2');
+    await expect(label).toHaveCount(0);
 });

@@ -57,6 +57,24 @@ describe('RestaurantSummaryComponent pay lines', () => {
     });
 });
 
+/** On a phone the frame pins the header child that holds the title, and only that one. */
+describe('RestaurantSummaryComponent header', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('keeps the café’s name in the title’s own header child', () => {
+        const host = render(
+            {
+                status: 'lost', remix: false, days: [], survived: 3, takings: 900, bestCombo: null,
+                pay: { total: 900, earned: 900, newBestRun: false }, quests: [], milestones: [],
+            },
+            key => key,
+        );
+        const header = [...host.querySelector('.frame-head')!.children].filter(child => child.querySelector('h2') || child.matches('h2, .cafe-name'));
+        expect(header).toHaveLength(1);
+        expect([...header[0].children].map(child => child.className)).toEqual(['cafe-name', 'title']);
+    });
+});
+
 /** The run summary's milestone rewards: named in the player's language, each piece with its picture. */
 describe('RestaurantSummaryComponent milestone rewards', () => {
     afterEach(() => TestBed.resetTestingModule());

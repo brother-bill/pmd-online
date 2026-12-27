@@ -1,14 +1,18 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+    DAILY_POOLS_FROM_DAY,
     DEFAULT_BOARD_DUNGEONS,
     MIN_ESCORT_FLOOR,
     PmdSaveBlobSchema,
     SAVE_SCHEMA_VERSION,
+    dungeonDailyJobs,
     generateDailyBoard,
 } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
 // reach process via globalThis — a bare `process` fails the bundle step.
@@ -69,6 +73,19 @@ describe('@singularity/pmd-contracts (shared with api-time)', () => {
         DUNGEON_REGISTRY.forEach((d, i) => {
             expect(DEFAULT_BOARD_DUNGEONS[i]).toEqual({ id: d.id, index: d.index, floors: d.floors });
         });
+    });
+
+    it("the dungeons' pools name only Pokémon with a sprite and items the game has", () => {
+        const start = Date.parse(DAILY_POOLS_FROM_DAY);
+        const jobs = Array.from({ length: 60 }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10))
+            .flatMap(day => DUNGEON_REGISTRY.flatMap(({ id }) => dungeonDailyJobs(day, id)));
+        const wantsItem = (m: Mission) => m.type === 'find-item' || m.type === 'deliver-item';
+        const people = new Set(jobs.flatMap(m => (m.target && !wantsItem(m) ? [m.client, m.target] : [m.client])));
+        const items = new Set(jobs.filter(wantsItem).map(m => m.target!));
+        expect(people.size).toBeGreaterThan(100);
+        expect([...people].filter(species => !getPMDSpriteInfo(species).hasSprite)).toEqual([]);
+        expect(items.size).toBeGreaterThan(20);
+        expect([...items].filter(item => !(item in ITEM_REGISTRY))).toEqual([]);
     });
 
     it('validates a well-formed save blob and rejects a bad one', () => {

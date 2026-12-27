@@ -1,4 +1,4 @@
-import type { SaveSlotId } from '@singularity/pmd-contracts';
+import { PmdRosterEntrySchema, hashString, type SaveSlotId } from '@singularity/pmd-contracts';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { activeSaveSlot, slotScopedKey } from '../../save-slots/save-slot-pointer';
 
@@ -14,6 +14,14 @@ import { activeSaveSlot, slotScopedKey } from '../../save-slots/save-slot-pointe
  */
 export const ROSTER_ROWS_KEY = 'pmd.sync.rosterRows';
 
+/**
+ * The fields a roster entry has on the wire, as this build's contract names
+ * them. A build whose contract carries one more has it on the device and not
+ * in the rows, and no Pokémon changed to say so: the push has to start over,
+ * from a whole PUT or by weighing every Pokémon.
+ */
+export const ROSTER_WIRE = hashString(Object.keys(PmdRosterEntrySchema.shape).sort().join());
+
 export interface RosterRowsRecord {
     readonly account: number;
     /** The slot's generation on the server (`SaveRosterRows.generation`). */
@@ -23,6 +31,8 @@ export interface RosterRowsRecord {
      * push compares by, so its bases are not the server's any more.
      */
     readonly schema: number;
+    /** `ROSTER_WIRE` of the build that started the push. A record from before it was kept reads as none. */
+    readonly wire: number;
     /** Names one start of the push. A restore, an import or a whole PUT starts another. */
     readonly epoch: string;
     /** Every Pokémon was weighed against the server once: the checkpoint may be resumed. */
@@ -39,13 +49,14 @@ export function readRosterRows(): RosterRowsRecord | null {
     try {
         const parsed: unknown = JSON.parse(localStorage.getItem(rosterRowsKey()) ?? 'null');
         if (!isRecord(parsed)) return null;
-        const { account, generation, schema, epoch, started, unbacked } = parsed;
+        const { account, generation, schema, wire, epoch, started, unbacked } = parsed;
         if (typeof account !== 'number' || typeof generation !== 'number' || typeof schema !== 'number') return null;
-        if (typeof epoch !== 'string') return null;
+        if (typeof wire !== 'number' || typeof epoch !== 'string') return null;
         return {
             account,
             generation,
             schema,
+            wire,
             epoch,
             started: started === true,
             unbacked: Array.isArray(unbacked) ? unbacked.filter((id): id is string => typeof id === 'string') : [],

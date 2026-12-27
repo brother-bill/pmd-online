@@ -42,17 +42,31 @@ export function cornerGuildmates(ask: CornerAsk): CornerGuildmate[] {
     const day = parseDayKey(ask.day);
     if (!day) return [];
     const turn = Math.round(day.getTime() / 86_400_000);
-    const order = ask.guild.members
-        .map(member => member.player)
-        .filter(hasLead)
-        .filter(player => player.userId !== ask.selfId && !ask.hidden(player))
-        .map(player => ({ player, rank: hashString(`${ask.guild.id}|${player.userId}`) }))
-        .sort((a, b) => a.rank - b.rank || a.player.userId - b.player.userId);
+    const order = inGuildOrder(
+        ask.guild.id,
+        ask.guild.members
+            .map(member => member.player)
+            .filter(hasLead)
+            .filter(player => player.userId !== ask.selfId && !ask.hidden(player)),
+        player => player.userId,
+    );
     const count = Math.min(GUILD_CORNER_SIZE, order.length);
     return Array.from({ length: count }, (_, i) => ({
         spot: (turn + i) % GUILD_CORNER_SIZE,
-        player: order[(turn * GUILD_CORNER_SIZE + i) % order.length].player,
+        player: order[(turn * GUILD_CORNER_SIZE + i) % order.length],
     }));
+}
+
+/**
+ * A Guild's one fixed order, for whatever takes turns in it: the same on every
+ * member's screen, and saying nothing about anybody (not rank, not when they
+ * joined or played). `idOf` is an item's account id.
+ */
+export function inGuildOrder<T>(guildId: number, items: readonly T[], idOf: (item: T) => number): T[] {
+    return items
+        .map(item => ({ item, id: idOf(item), rank: hashString(`${guildId}|${idOf(item)}`) }))
+        .sort((a, b) => a.rank - b.rank || a.id - b.id)
+        .map(row => row.item);
 }
 
 function hasLead(player: PlayerCard): player is PlayerCard & { leaderSpecies: string } {

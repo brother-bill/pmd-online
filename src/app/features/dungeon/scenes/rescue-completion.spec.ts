@@ -9,6 +9,10 @@ import { RescueService } from '../services/rescue.service';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { rescueJobToMission } from '../services/rescue.service';
 import type { RescueCompletionResult } from '../services/rescue.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 const job = { id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 1, seed: '123',
     teamName: 'Fallen', leaderSpecies: 'Pikachu', status: 'rescued' as const, createdAt: '2026-10-14' };
@@ -118,7 +122,7 @@ describe('real rescue marker acknowledgment boundary', () => {
 
     it.each([
         ['declines', 'claimable', false, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-expired'],
-        ['finds the job taken', 'gone', true, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-taken'],
+        ['finds the job taken', 'gone', true, { kind: 'gone' }, 'dungeon.log.rescue.claim-taken'],
         ['loses the claim race', 'claimable', true, { kind: 'gone' }, 'dungeon.log.rescue.claim-taken'],
     ] as const)('abandons a lapsed claim when the rescuer %s', async (_case, state, agree, claim, line) => {
         const h = setup();
@@ -138,7 +142,7 @@ describe('real rescue marker acknowledgment boundary', () => {
     it.each([
         ['the board cannot be read', 'unreachable', { kind: 'gone' }],
         ['the claim cannot be sent', 'claimable', { kind: 'unavailable' }],
-    ] as const)('keeps a lapsed claim accepted when %s', async (_case, state, claim) => {
+    ] as const)('records the reached team, for the board to claim again, when %s', async (_case, state, claim) => {
         const h = setup();
         h.lapsedClaimState.mockResolvedValue(state);
         h.claimOutcome.mockResolvedValue(claim);
@@ -147,9 +151,11 @@ describe('real rescue marker acknowledgment boundary', () => {
         h.resolve({ kind: 'refused', code: 'claim-expired' });
         await h.pending();
         expect(h.abandonMission).not.toHaveBeenCalled();
-        expect(h.completeMission).not.toHaveBeenCalled();
-        expect(h.entry.doc.status).toBe('accepted');
-        expect(log.mock.calls.map(([key]) => key)).toEqual(['dungeon.log.rescue.reclaim-unavailable']);
+        expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
+        expect(h.entry.doc.status).toBe('completed');
+        expect(log.mock.calls.map(([key]) => key)).toEqual([
+            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.reclaim-unavailable',
+        ]);
     });
 
     it('never asks about a withdrawn SOS', async () => {
@@ -230,7 +236,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const open = vi.fn(() => ({ closed: of(undefined) }));
         Object.assign(h.scene, {
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
@@ -267,7 +273,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             rescue: TestBed.inject(RescueService),
             rescueConfirm: TestBed.inject(RescueConfirmService),
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null,
-                dungeon: () => null, isPit: () => false, isRaid: () => false, endRun: vi.fn() },
+                dungeon: () => null, isPit: () => false, isRaid: () => false, floorsSkipped: () => 0, endRun: vi.fn() },
             persistLeader: async () => {}, collectPartySummary: () => [],
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn(), unstickAll: async () => 0 },

@@ -65,7 +65,7 @@ describe('tutorial config', () => {
                 .toBe(true);
             expect(enemy.level).toBe(BALANCE.starterLevel);
             expect(getPMDSpecies(enemy.species)).not.toBeNull();
-            xp += xpYield(enemy.species, BALANCE.tutorialExperienceLevel, xp);
+            xp += xpYield(enemy.species, BALANCE.tutorialExperienceLevel, xp, BALANCE.eosExpLadderScale);
         }
         expect(levelForXp(xp)).toBeGreaterThanOrEqual(BALANCE.starterLevel + 1);
     });

@@ -11,8 +11,8 @@ import {
     clearMoney,
     initialExpeditionResults,
     missionCredits,
-    shopTheftRpPenalty,
 } from './expedition-settlement';
+import { shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 
 /**
  * The arithmetic of the run-end settlement, without the scene. The writes

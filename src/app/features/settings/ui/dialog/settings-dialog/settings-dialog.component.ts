@@ -27,6 +27,7 @@ import { FullscreenService } from '../../../../../core/services/fullscreen/fulls
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
+import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/auth-contract';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -551,6 +552,22 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ chatLayoutResetAnnounced() && uiSettings.chatLayout() === undefined ? t('story.chat.layoutReset.done') : '' }}</p>
                         }
 
+                        <!-- The café's order slips, moved and sized the same way
+                             (owner 2026-12-25), so their way back is beside the chat's. -->
+                        <div class="scale-actions chat-layout-actions">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary"
+                                class="cafe-slips-reset"
+                                aria-describedby="cafe-slips-reset-hint"
+                                [disabled]="!uiSettings.panelsChosen()"
+                                (click)="onResetCafeSlips()">
+                                {{ t('story.restaurant.hud.slips.reset.label') }}
+                            </button>
+                        </div>
+                        <p id="cafe-slips-reset-hint" class="chat-hint">{{ t('story.restaurant.hud.slips.reset.hint') }}</p>
+                        <p class="cafe-slips-reset-status" role="status" aria-live="polite">{{ cafeSlipsResetAnnounced() && !uiSettings.panelsChosen() ? t('story.restaurant.hud.slips.reset.done') : '' }}</p>
+
                         <!-- Team Talk only while there is a chat to talk in: unlocked,
                              and shown. -->
                         @if (chat.chatEnabled() && uiSettings.chatUi() === 'show') {
@@ -567,6 +584,9 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </span>
                             </label>
                             <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                            <!-- What is kept of it, and what a tap on a line does: it was
+                                 in the chat's own help until that went (doc 23 §4). -->
+                            <p class="chat-hint chat-session-notice">{{ t('story.chat.sessionNotice') }}</p>
                         }
 
                         <!-- Friends chat (doc 84 §4.2, §4.4): the opt-in, off by default,
@@ -600,6 +620,24 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </button>
                             </div>
                             <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ friendMessagesCleared() ? t('story.chat.friends.cleared') : '' }}</p>
+
+                            <!-- The Guild channel (doc 102 §4, idea 3): off by default, on the
+                                 same terms, since it also decides which guildmates see them
+                                 around. Nothing said in it is kept, so there is nothing to clear. -->
+                            <label libGameChoice class="toggle-row">
+                                <input
+                                    id="guild-chat-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    aria-describedby="guild-chat-hint"
+                                    [checked]="guildMessages.enabled()"
+                                    (change)="onGuildChatToggle($event)" />
+                                <span class="toggle-label">{{ t('story.chat.guild.label') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{ guildMessages.enabled() ? t('story.chat.on') : t('story.chat.off') }}
+                                </span>
+                            </label>
+                            <p id="guild-chat-hint" class="chat-hint">{{ t('story.chat.guild.hint') }}</p>
                         }
                         }
                         @case ('controls') {
@@ -1106,14 +1144,16 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
             /* Styled like a hint but its own class: .chat-hint with a status
                role already names the account section's notice line. */
             .language-pending,
-            .chat-layout-reset-status {
+            .chat-layout-reset-status,
+            .cafe-slips-reset-status {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
             .language-pending:empty,
-            .chat-layout-reset-status:empty {
+            .chat-layout-reset-status:empty,
+            .cafe-slips-reset-status:empty {
                 margin: 0;
             }
 
@@ -1226,6 +1266,8 @@ export class SettingsDialogComponent {
     protected readonly fullScreenRefused = signal(false);
     /** Set by Reset chat position and size; the status line says the chat is back in its corner. */
     protected readonly chatLayoutResetAnnounced = signal(false);
+    /** The café's order slips were put back in this dialog (the status line above). */
+    protected readonly cafeSlipsResetAnnounced = signal(false);
     /** Both screen rows are for touch screens: the deck, and full screen (a desktop has F11). */
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
@@ -1242,6 +1284,7 @@ export class SettingsDialogComponent {
     });
     protected readonly chat = inject(ChatService);
     protected readonly friendMessages = inject(FriendMessagesService);
+    protected readonly guildMessages = inject(GuildMessagesService);
     /** Set by Clear message history; the status line under it says so. */
     protected readonly friendMessagesCleared = signal(false);
     protected readonly buildVersion = inject(BuildVersionService);
@@ -1613,6 +1656,11 @@ export class SettingsDialogComponent {
         this.blip();
     }
 
+    protected onGuildChatToggle(event: Event): void {
+        void this.guildMessages.setEnabled((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
     protected async onClearFriendMessages(): Promise<void> {
         this.friendMessagesCleared.set(false);
         const accountVersion = this.auth.accountVersion;
@@ -1675,6 +1723,16 @@ export class SettingsDialogComponent {
     protected onResetChatLayout(): void {
         this.uiSettings.resetChatLayout();
         this.chatLayoutResetAnnounced.set(true);
+        this.afterPanelReset();
+    }
+
+    protected onResetCafeSlips(): void {
+        this.uiSettings.resetPanels();
+        this.cafeSlipsResetAnnounced.set(true);
+        this.afterPanelReset();
+    }
+
+    private afterPanelReset(): void {
         this.blip();
         // The press disables the button, and a disabled button drops focus to
         // the page: keep the keyboard or pad cursor in the Chat section, on

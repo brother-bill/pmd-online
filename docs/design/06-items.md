@@ -72,7 +72,9 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    through `throwViaHost` / `resolveHostThrow`, `item-use-handler.ts:661`/`:700`,
    doc 55 ticket 8): arc items
    (Gravelerock, seeds) fly to first entity within 10 tiles; piercing thorns
-   travel the line. Thrown seeds apply their *eat* effect to the target
+   travel the line. A lobbed rock (`throwable.arc`: Geo Pebble, Gravelerock,
+   Gone Pebble) goes over walls and teammates with no Gap Prober, which is
+   for straight throws (2026-12-24). Thrown seeds apply their *eat* effect to the target
    (Sleep Seed → sleeps the enemy) — this is the PMD-critical interaction
    and already half-exists for Sleep Seed.
    **Catching (owner, 2026-09-25).** An item a throw does nothing with — no
@@ -91,6 +93,13 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    Ammunition and on-hit berries/seeds keep their hit semantics: rocks
    bounce off teammates, supportive berries go off on them via
    `itemHitPeer`, and enemies never catch.
+   **Inside a wall (2026-12-26).** Whatever a body standing in the rock lets
+   go of (it faints, throws, is hit by Knock Off, or places it) comes down on
+   the nearest free floor tile the leader can walk to, never in the wall, where
+   only a Ghost could take it (`turn-system/wall-drop.ts`,
+   `TurnEngine.wallDropTile`). With no free tile on the whole floor it stays on
+   the nearest tile that has room, the wall included. No draw, and one client
+   picks the tile: the ordered drop carries it to the party.
 3. **Orb effects** — room/floor scope resolution reusing `range-resolver.ts`
    `room`/`floor` ranges.
 4. **Reviver Seed** — intercept in the faint path before defeat handling
@@ -1363,7 +1372,8 @@ upload (`PENDING_UPLOAD`); until then a throw stays silent.
 - none (owner's call, 2026-12-19): foes using what they hold (eating a
   healing item when hurt, throwing a held throwable) and IQ skills for wild
   Pokémon were left out of option 1.
-- none (accepted limit, shared with an ally's Pickup and the Pokémon trap):
+- none (accepted limit, shared with the Pokémon trap; an ally's Pickup names
+  its holder on the claim since 2026-12-25, so a refusal empties that hand):
   in a party the floor host claims a wild's tile through the ordinary
   claim. If the ledger refuses it (a teammate's claim on the same tile still
   in flight, which needs that teammate to have stood there and left within

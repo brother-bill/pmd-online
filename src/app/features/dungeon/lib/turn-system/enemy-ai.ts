@@ -6,7 +6,10 @@ import {
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
+    fewestHitCount,
+    getMoveMechanics,
     getPMDMove,
+    leavesOneHp,
     moveDamageRule,
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
@@ -69,6 +72,7 @@ import {
 import {
     drawsAttacks,
     countsAsAsleep,
+    sleepsUntilRoused,
     hasAfflictingStatus,
     hasStatus,
     isBlinded,
@@ -100,7 +104,8 @@ import {
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 import { heldBonuses } from './held-item-gate';
-import { hasLiveType, lacksTypeCost, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
+import { castFails, chargingStages, conditionContext, targetSparedBy, wastedOn } from './move-conditions';
+import { hasLiveType, liveTypes, retypedContext, typeStateChangesNothing, typesUnder } from './live-types';
 
 /**
  * PMD-faithful enemy AI.
@@ -282,6 +287,13 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // next to it can spring it, by any physical move or the regular
         // attack, which every foe has (doc 83 §3.15).
         shellTrap: s => (s.nearest <= 1 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
+        // Vital Throw answers what Counter answers. Rage pays on any hurt, so
+        // it wants only a foe to be hurt by.
+        vitalThrow: s =>
+            hasMoveOfCategory(s.targets, 'Physical')
+                ? BALANCE.aiReactiveScoreMatched
+                : BALANCE.aiReactiveScoreUnmatched,
+        enraged: s => (s.targets.length > 0 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -985,10 +997,11 @@ function isDexHeal(moveName: string): boolean {
 }
 
 /**
- * The lowest of the sixteen damage rolls `moveName` would deal `foe`, from
- * the inputs the resolver's damage calc reads off the two bodies (no crit,
- * no variable-power context). 0 when the calc cannot answer, so a move it
- * cannot price is never counted as a knockout.
+ * The least one use of `moveName` would deal `foe` with every strike landing:
+ * the lowest of a strike's sixteen damage rolls, times the fewest strikes the
+ * move makes, from the inputs the resolver's damage calc reads off the two
+ * bodies (no crit, no variable-power context). 0 when the calc cannot answer,
+ * so a move it cannot price is never counted as a knockout.
  */
 function sureDamage(
     attacker: DungeonEntity,
@@ -996,14 +1009,17 @@ function sureDamage(
     moveName: string,
     context: TurnEngineContext,
 ): number {
+    const { hits } = getMoveMechanics(moveName);
     try {
         const result = calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(foe), moveName, {
+            hitsOverride: hits ? 1 : undefined,
             attackerHp: attacker.stats.hp,
             defenderHp: foe.stats.hp,
             attackerLevel: attacker.stats.level,
             defenderLevel: foe.stats.level,
             attackerStatStages: attacker.stats.statStages,
-            defenderStatStages: foe.stats.statStages,
+            defenderStatStages: chargingStages(foe),
+            ...conditionContext(moveDamageRule(getPMDMove(moveName).id), attacker, foe),
             attackerAbility: activeAbility(attacker),
             defenderAbility: activeAbility(foe),
             attackerAbilities: activeAbilities(attacker),
@@ -1027,7 +1043,7 @@ function sureDamage(
             attackerIq: attacker.stats.iq ?? 0,
             attackerHoldsItem: !!attacker.heldItem,
         });
-        return Math.min(...result.damageRolls, result.damage[0]);
+        return Math.min(...result.damageRolls, result.damage[0]) * fewestHitCount(hits);
     } catch {
         return 0;
     }
@@ -1267,11 +1283,18 @@ export class EnemyAI {
 
             // "Let's go together": a foe outside the engagement set is seen
             // (memory above) and left alone. The ally walks with the leader
-            // instead — no chase, no Dedicated Traveler gap-closing, no
-            // setup-state turn and no shot at range against it (owner report
-            // 2026-12-04: the partner left a retreating leader to fight a foe
-            // a tile or two off).
+            // instead — no chase, no Dedicated Traveler gap-closing and no
+            // setup-state turn against it (owner report 2026-12-04: the
+            // partner left a retreating leader to fight a foe a tile or two
+            // off), and no shot at range but the one below.
             if (orders && engages && !engages(player)) {
+                // While the leader stands, a move that reaches a foe from
+                // here is used (owner 2026-12-24: partners stood and were
+                // sniped from afar).
+                if (!movementOnly) {
+                    const shot = this.standingShot(entity, leader, context);
+                    if (shot) return shot;
+                }
                 // The one turn it may spend on that foe without leaving the
                 // leader: a self stat boost, cast standing beside a leader
                 // who did not step away this round (#5608). Casting moves
@@ -2633,6 +2656,41 @@ export class EnemyAI {
     }
 
     /**
+     * "Let's go together" with nothing to fight beside the ally or the
+     * leader (owner 2026-12-24, docs/audit/partner-physical-special.md
+     * §5.2): on a round the leader did not step, the shot at range its
+     * scorer likes best from the tile it stands on, or null when nothing
+     * reaches. It never takes a step for one, and a leader on the move is
+     * followed, never shot behind. Null as well for an escort following a
+     * teammate, whose steps nobody reports here (`isRouteLeader`).
+     *
+     * Weighed against the status moves that reach, as any shot at range is
+     * (`pickPartnerMove`). A foe asleep since the floor began is left to
+     * sleep: the team may walk past it, and a shot would wake it.
+     */
+    private static standingShot(
+        entity: DungeonEntity,
+        leader: DungeonEntity | undefined,
+        context: TurnEngineContext,
+    ): EntityAction | null {
+        if (!isScoredPartner(entity, context) || !leader || leader.stats.hp <= 0) return null;
+        if (!this.isRouteLeader(leader, context) || context.leaderWalked?.() !== false) return null;
+        const shot = bestAllyDamageOption(
+            entity,
+            context,
+            (moveName, dir) => this.wouldHitOwnSide(entity, moveName, dir, context),
+            foe => !sleepsUntilRoused(foe) && entity.spares?.has(foe.id) !== true,
+        );
+        if (!shot) return null;
+        const choice = this.pickPartnerMove(entity, shot.targets, context, shot.direction, shot, true);
+        return {
+            type: 'attack',
+            direction: choice.direction,
+            moveName: this.allyMoveChoice(entity, choice.moveName, context),
+        };
+    }
+
+    /**
      * The category of the damaging move `pickBestMove` would score highest
      * against `foe` (base power by type effectiveness, the baseline
      * weighting), or null with no damaging move to cast. Reads moves the
@@ -2708,9 +2766,11 @@ export class EnemyAI {
             // No friendly fire from the AI: a room-wide move that would also
             // wash over its own side is simply not an option this turn.
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
-            // Nor is an explosion that Damp or rain would stop, nor a Double
-            // Shock with no Electric left to spend.
-            if (explosionFizzles(entity, moveName, context) || lacksTypeCost(entity, moveName)) continue;
+            // Nor is an explosion that Damp or rain would stop, nor a move
+            // whose own condition is not met (`castFails`), nor one that
+            // would do nothing to this foe.
+            if (explosionFizzles(entity, moveName, context) || castFails(entity, moveName, context)) continue;
+            if (wastedOn(moveName, player)) continue;
 
             const origDir = entity.direction;
             entity.direction = faceDir;
@@ -2970,8 +3030,10 @@ export class EnemyAI {
         // that reaches nobody is never cast: `eosReaches` asks the blast's
         // own square (doc 83 §3.16).
         if (explosionFizzles(entity, moveName, context)) return null;
-        // So is a Double Shock with no Electric left to spend (doc 98).
-        if (lacksTypeCost(entity, moveName)) return null;
+        // So is a move whose own condition is not met (`castFails`: Double
+        // Shock, Last Resort, Snore), and one that would do nothing to this
+        // target (a Dream Eater on one that is awake, as EoS's AI asks).
+        if (castFails(entity, moveName, context) || wastedOn(moveName, target)) return null;
         if (!selfCast && !this.eosReaches(entity, moveName, move, target, direction, context, isWalkable)) return null;
         return { type: 'attack', direction, moveName };
     }
@@ -3071,8 +3133,10 @@ export class EnemyAI {
             }
             // An explosion that Damp or rain would stop does nothing at all.
             if (context && explosionFizzles(entity, moveName, context)) continue;
-            // Nor does a Double Shock with no Electric left to spend (doc 98).
-            if (lacksTypeCost(entity, moveName)) continue;
+            // Nor does a move whose own condition is not met (`castFails`), or
+            // one wasted on every target (`wastedOn`).
+            if (castFails(entity, moveName, context)) continue;
+            if (targets.length > 0 && targets.every(target => wastedOn(moveName, target))) continue;
             if (this.sortNonDamage(entity, moveName, move, statusMoves, supportMoves, context)) continue;
             if (
                 !entity.isAlly &&
@@ -3629,6 +3693,8 @@ export class EnemyAI {
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.
             if (isSelfKoMove(moveName)) continue;
+            // Nor one that fails, or that cannot knock this foe out.
+            if (castFails(entity, moveName, context) || targetSparedBy(moveName, foe) || leavesOneHp(moveName)) continue;
             if (cornerBlocked && !passesWallCorner(move, 'ai')) continue;
             if (this.wouldHitOwnSide(entity, moveName, faceDir, context)) continue;
             if (!this.reachFacing(entity, moveName, faceDir, context).some(t => t.id === foe.id)) continue;

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
 
 /**
@@ -79,15 +80,6 @@ function closedPrompt(page: Page) {
     return page.getByRole('alertdialog', { name: 'Your save was closed' });
 }
 
-/** Every console line's arguments, as values, so a tags object can be read. */
-function consoleArgs(page: Page): unknown[][] {
-    const lines: unknown[][] = [];
-    page.on('console', message => {
-        void Promise.all(message.args().map(arg => arg.jsonValue().catch(() => null))).then(args => lines.push(args));
-    });
-    return lines;
-}
-
 /** Start a write that the page keeps (`window.__pendingWrite`), and say whether it settled yet. */
 function startWrite(page: Page, amount: number): Promise<void> {
     return page.evaluate(value => {
@@ -105,6 +97,8 @@ function pendingWrite(page: Page): Promise<string | null> {
 }
 
 test.describe('the save the browser closed under the tab', () => {
+    test.afterEach(stopConsoleArgs);
+
     test.afterEach(async ({ game }) => {
         await setHidden(game.page, false).catch(() => undefined);
     });

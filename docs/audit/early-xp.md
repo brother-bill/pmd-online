@@ -288,3 +288,7 @@ three under the next recommended level to three over the next boss. Measuring
 against the boss alone failed at dungeon 15, in the main quest's own pace,
 which this change does not touch. Doc 01 ("The opening's pace and walls")
 has what shipped and the opening sim's before/after.
+
+Since 2026-12-26 the full pace runs through dungeon 7, and the main games'
+formula takes over at dungeon 8 in place of the slide (doc 01, "One formula
+from the main games").

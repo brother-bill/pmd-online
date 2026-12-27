@@ -140,6 +140,7 @@ function harness(opts: {
         store,
         leader,
         partner,
+        pp: internals.ppTracker,
         attack: (action: EntityAction) => internals.performLinkedEntityAttack(partner as never, action),
         slotsOf: (id: string) => internals.snapshotEntities().find(entity => entity.id === id)!.moveSlots!,
     };
@@ -252,6 +253,70 @@ describe('a partner fires its linked chain as one action', () => {
         h.engine.setMoveLinks(h.partner.id, [true, true]);
         await h.attack({ type: 'attack', moveName: 'Vine Whip' });
         expect(h.partner.cast).toEqual(['Vine Whip', 'Growl']);
+    });
+
+    /** Run one attack with the resolver stubbed out: the move and scale of each strike. */
+    async function strikesOf(h: ReturnType<typeof harness>, action: EntityAction, onStrike?: () => void) {
+        const seen: [string | undefined, number | undefined][] = [];
+        const spy = vi.spyOn(CombatResolver, 'strikes').mockImplementation(function* (_attacker, strike) {
+            seen.push([strike.moveName, strike.accuracyScale]);
+            onStrike?.();
+            yield () => [];
+        });
+        await h.attack(action);
+        spy.mockRestore();
+        return seen;
+    }
+
+    it('leaves out a later link with no PP: no swing, no regular attack in its place', async () => {
+        const h = harness();
+        h.engine.setMoveLinks(h.partner.id, [true, true]);
+        h.pp.drainPP(h.partner.id, 'Tackle');
+        const scale = BALANCE.linkedMoveAccuracyScale;
+        expect(await strikesOf(h, { type: 'attack', moveName: 'Vine Whip' })).toEqual([
+            ['Vine Whip', scale],
+            ['Growl', scale],
+        ]);
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1])).join(' ');
+        expect(said).toContain('Vine Whip → Growl');
+        expect(h.engine.getMoveLinks(h.partner.id)).toEqual([true, true]);
+    });
+
+    it('takes no tax and says no chain when its only link has no PP', async () => {
+        const h = harness({ partner: ['Vine Whip', 'Tackle'] });
+        h.engine.setMoveLinks(h.partner.id, [true]);
+        h.pp.drainPP(h.partner.id, 'Tackle');
+        expect(await strikesOf(h, { type: 'attack', moveName: 'Vine Whip' })).toEqual([['Vine Whip', undefined]]);
+        expect(h.store.addMessage).not.toHaveBeenCalled();
+    });
+
+    it('skips a link emptied after the chain began, rather than swing a free regular attack', async () => {
+        const h = harness();
+        h.engine.setMoveLinks(h.partner.id, [true, true]);
+        const strikes = await strikesOf(h, { type: 'attack', moveName: 'Vine Whip' }, () =>
+            h.pp.drainPP(h.partner.id, 'Tackle'),
+        );
+        expect(strikes.map(([move]) => move)).toEqual(['Vine Whip', 'Growl']);
+    });
+
+    it('a first move that ran dry is one regular attack, and none of its links fire', async () => {
+        const h = harness();
+        h.engine.setMoveLinks(h.partner.id, [true, true]);
+        h.pp.drainPP(h.partner.id, 'Vine Whip');
+        expect(await strikesOf(h, { type: 'attack', moveName: 'Vine Whip' })).toEqual([[undefined, undefined]]);
+        expect(h.partner.cast).toEqual([]);
+        expect(h.store.addMessage).not.toHaveBeenCalled();
+    });
+
+    it('casts every link whose last point this cast spends, an Encored first move included', async () => {
+        const h = harness({
+            extra: { statuses: [{ type: 'encore', turnsLeft: 3, data: { moveName: 'Vine Whip' } }] as never },
+        });
+        h.engine.setMoveLinks(h.partner.id, [true, true]);
+        h.pp.applyPpSnapshot(h.partner.id, [1, 1, 1]);
+        const strikes = await strikesOf(h, { type: 'attack', moveName: 'Vine Whip' });
+        expect(strikes.map(([move]) => move)).toEqual(['Vine Whip', 'Tackle', 'Growl']);
+        expect(h.pp.snapshotPp(h.partner.id)).toEqual([0, 0, 0]);
     });
 
     it('a Hail in the chain sets the weather once, when it is cast (#6988)', async () => {

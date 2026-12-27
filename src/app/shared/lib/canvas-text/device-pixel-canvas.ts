@@ -138,6 +138,8 @@ interface WebGLRendererLike {
     onResize: (...args: unknown[]) => unknown;
     /** One scene camera's pass: `CameraManager.render` calls it per visible camera. */
     render(scene: unknown, children: unknown, camera: CameraLike): void;
+    on(event: string, fn: () => void): unknown;
+    off(event: string, fn: () => void): unknown;
 }
 
 /** A 2D affine matrix as Phaser stores it: `[a, b, c, d, e, f]`. */
@@ -173,6 +175,9 @@ function scaleRows(m: Float32Array | number[], sx: number, sy: number): void {
     m[3] *= sy;
     m[5] *= sy;
 }
+
+/** `Phaser.Renderer.Events.RESTORE_WEBGL`: Phaser has rebuilt everything after a lost context. */
+const RESTORE_WEBGL = 'restorewebgl';
 
 /** Phaser.WEBGL — not imported, so this file stays loadable in a spec. */
 const WEBGL = 2;
@@ -240,6 +245,10 @@ function attach(game: Phaser.Game): () => void {
     const phaserOnResize = renderer.onResize;
     game.scale.off('resize', phaserOnResize, renderer);
     game.scale.on('resize', apply);
+    // So does its restore after a lost context, on the way out: the game came
+    // back drawn 1920×1080 into the device box, cropped to a corner for the
+    // rest of the session (2026-12-25).
+    renderer.on(RESTORE_WEBGL, apply);
 
     let observer: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -322,6 +331,7 @@ function attach(game: Phaser.Game): () => void {
     return () => {
         observer?.disconnect();
         game.scale.off('resize', apply);
+        renderer.off(RESTORE_WEBGL, apply);
         game.scale.on('resize', phaserOnResize, renderer);
         renderer.render = baseRender;
         scales.delete(game);

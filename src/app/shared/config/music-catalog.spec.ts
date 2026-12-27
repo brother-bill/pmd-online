@@ -18,6 +18,7 @@ import {
 } from './music-catalog';
 import type { MusicUse } from './music-catalog';
 import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
+import { MUSIC_LOOP_ROWS, MUSIC_SEAM_ROWS } from './music-loops.generated';
 import { catalogRows } from './music-catalog-rows';
 import * as REGISTRY from './music-registry';
 import { BOSS_OUTRO_BGM, DUNGEON_BGM, DUNGEON_SECTION_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
@@ -327,6 +328,7 @@ describe('enforced variety (owner 2026-11-28)', () => {
         const allowed = new Set([
             'src/app/shared/config/music-registry.ts',
             'src/app/shared/config/music-catalog.generated.ts',
+            'src/app/shared/config/music-loops.generated.ts',
             'src/app/features/restaurant/scenes/radio/radio-track.ts',
         ]);
         // A quoted string, not a doc comment's backticked example.
@@ -405,7 +407,7 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
         expect(musicTrackPath('original/sacred-shrine')).toBe('sound/original/sacred-shrine.mp3');
         expect(REGISTRY.loopSeam('original/night-town')).toEqual(BALANCE.musicLoop.nightTown);
         expect(REGISTRY.loopSeam('original/sacred-shrine')).toEqual(BALANCE.musicLoop.sacredShrine);
-        // A library track loops natively, as it always has.
+        // A library track loops inside its file instead (`loopPoint`).
         expect(REGISTRY.loopSeam(REGISTRY.HUB_BGM)).toBeNull();
         for (const id of Object.keys(ORIGINALS)) {
             const seam = REGISTRY.loopSeam(id)!;
@@ -416,8 +418,64 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
         }
     });
 
-    it('are on the café radio\'s shelf', () => {
-        for (const id of Object.keys(ORIGINALS)) expect(REGISTRY.RESTAURANT_RADIO_TRACKS, id).toContain(id);
+    it('are on the café radio: Sacred Shrine on the shelf, Night Town in runs saved before 2026-12-26', () => {
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).toContain('original/sacred-shrine');
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).not.toContain('original/night-town');
+        expect(REGISTRY.RESTAURANT_RETIRED_RADIO_TRACKS).toContain('original/night-town');
+    });
+});
+
+describe('the night\'s song (owner 2026-12-26)', () => {
+    it('streams from its own key, is on the radio\'s shelf, and credits kamikazeC300', () => {
+        expect(REGISTRY.NIGHT_BGM).toBe('custom/realm-of-sovereign-grimoire');
+        expect(musicTrackPath(REGISTRY.NIGHT_BGM)).toBe('sound/custom/realm-of-sovereign-grimoire.mp3');
+        expect(REGISTRY.RESTAURANT_RADIO_TRACKS).toContain(REGISTRY.NIGHT_BGM);
+        const credit = AUDIO.assets.find(asset => asset.path === musicTrackPath(REGISTRY.NIGHT_BGM));
+        expect(credit?.contributors).toEqual([{ role: 'composer', credit: 'kamikazeC300' }]);
+    });
+
+    it('loops inside its file, one 157.503 s loop apart, within the 192.05 s it holds', () => {
+        const { startS, endS } = REGISTRY.loopPoint(REGISTRY.NIGHT_BGM)!;
+        expect(endS - startS).toBeCloseTo(157.503, 3);
+        // The copy of the opening runs from 187 s to the fade at 190.5 s.
+        expect(endS).toBeGreaterThan(187.1);
+        expect(endS + BALANCE.musicLoop.points.crossfadeMs / 1000).toBeLessThan(190.5);
+    });
+});
+
+/**
+ * Where a track loops (Discord feedback 2026-12-24). A new or replaced track
+ * with neither a point nor a seam falls back to looping its whole file, which
+ * is the gap players reported: `pnpm run measure:music-loops`.
+ */
+describe('music loop points', () => {
+    /** Looped whole on purpose: the title film is cut to its length. */
+    const WHOLE = ['rescue_team_dx/1-2-title-screen'];
+
+    it('every library track has one way round, and only one', () => {
+        for (const { id } of MUSIC_CATALOG) {
+            const ways = [REGISTRY.loopPoint(id), REGISTRY.loopSeam(id)].filter(way => way !== null);
+            expect(ways, id).toHaveLength(WHOLE.includes(id) ? 0 : 1);
+        }
+    });
+
+    it('names only tracks the game has', () => {
+        for (const id of [...Object.keys(MUSIC_LOOP_ROWS), ...Object.keys(MUSIC_SEAM_ROWS)]) {
+            expect(catalogTrack(id) !== undefined || id === REGISTRY.QUIZ_BGM, id).toBe(true);
+        }
+    });
+
+    it('joins after the file starts, and no loop is a stray repeated phrase', () => {
+        for (const [id, [startS, endS]] of Object.entries(MUSIC_LOOP_ROWS)) {
+            expect(startS, id).toBeGreaterThan(0);
+            // The shortest is Team Charm's unused intro, 6.96 s.
+            expect(endS - startS, id).toBeGreaterThan(5);
+        }
+        for (const [id, [leadMs, fadeInMs]] of Object.entries(MUSIC_SEAM_ROWS)) {
+            expect(leadMs, id).toBeGreaterThan(0);
+            expect(leadMs, id).toBeLessThan(10_000);
+            expect(fadeInMs, id).toBeLessThanOrEqual(leadMs);
+        }
     });
 });
 
@@ -454,12 +512,12 @@ describe('pickTrack', () => {
         expect(festival.length).toBe(3);
         const heard = new Set(SEEDS.map(seed => pickTrack('festival', { avoid: festival, seed })));
         expect([...heard].sort()).toEqual(festival.slice(0, 2).sort());
-        // Four night tracks since the owner's Night Town (2026-11-29): the window
-        // skips the last three heard, so the one heard before them is next.
+        // Five night tracks since the night's song (2026-12-26): the window skips
+        // the last three heard, so it is one of the two heard before them.
         const night = tracksFor('night').map(track => track.id);
-        expect(night).toHaveLength(4);
-        expect(night).toContain(REGISTRY.NIGHT_TOWN_BGM);
-        for (const seed of SEEDS.slice(0, 40)) expect(pickTrack('night', { avoid: night, seed })).toBe(night[0]);
+        expect(night).toHaveLength(5);
+        expect(night).toContain(REGISTRY.NIGHT_BGM);
+        for (const seed of SEEDS.slice(0, 40)) expect(night.slice(0, 2)).toContain(pickTrack('night', { avoid: night, seed }));
     });
 
     it('the same seed gives the same track, so a party hears one song', () => {

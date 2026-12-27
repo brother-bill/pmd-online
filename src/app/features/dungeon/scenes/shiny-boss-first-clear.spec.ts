@@ -18,6 +18,10 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import { parkedRunResume } from '../services/parked-resume';
 import type { BossFloor } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A shiny boss also asks to join on the player's first clear of its dungeon
@@ -98,11 +102,12 @@ function device(cleared: readonly string[] = []) {
         const log: string[] = [];
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             trans: { instant: (key: string) => key },
+            registerList: { askLine: () => undefined },
             run, db, auth: { accountVersion: 0 },
             session: { selfId: 'us', isActive: () => options.party === true, peers: () => (options.party ? [ENTRANT] : []) },
             crashReports: { reportRejection: () => () => undefined },
             progress: { isCleared: (id: string) => clearedIds.has(id) },
-            progression: { recordClear: (d: DungeonDef) => { clearedIds.add(d.id); steps.push('clear'); } },
+            progression: { recordClear: async (d: DungeonDef) => { clearedIds.add(d.id); steps.push('clear'); } },
             townRecords: { recordFoodRestock: async () => undefined },
             storyDirector: { recordFullClear: async () => undefined },
             grants: { grant: async (g: { source: string }) => void steps.push(`grant:${g.source}`) },
@@ -120,10 +125,9 @@ function device(cleared: readonly string[] = []) {
                     bossesTaken = withBossTaken(bossesTaken, boss, taken);
                 },
                 wasBossTaken: async (boss: BossMet) => bossWasTaken(bossesTaken, boss),
-                earnMoney: () => undefined,
-                awardRp: () => void steps.push('rp'),
+                claimStoryReward: async () => { steps.push('rp'); return { claimed: true, crossed: [] }; },
                 getMissions: async () => [],
-                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 }),
                 unstickAll: async () => 0,
             },
             dialogService: {

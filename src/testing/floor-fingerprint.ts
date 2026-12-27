@@ -166,6 +166,7 @@ export function fingerprintFloor(
         // A registry run's floor profile id is its dungeon's id
         // (`DungeonRunService.floorProfileId`), as a rescuer's is.
         floorProfileId: def.id,
+        floorNumber: floor,
         dungeon: def,
         trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
     });

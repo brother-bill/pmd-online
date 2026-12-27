@@ -314,6 +314,26 @@ describe('floor item sprites follow the floor state', () => {
         expect(minimapItems()).toEqual(['2,1']);
     });
 
+    it.each(['pickup', 'unseen-pickup', 'reinforcement', 'blast'] as const)(
+        'an item the leader did not take (%s) clears the sprite and the minimap',
+        cause => {
+            const { call, emit, state, itemManager, sprites, step, minimapItems } = floorScene();
+            call('setupEventHandlers');
+            state.setItemAt(3, 1, 'oran_berry');
+            state.setItemAt(5, 1, 'pecha_berry');
+            itemManager.renderItems(state.getItemLocations());
+            step();
+
+            // An ally's Pickup or a wild, a wild out of sight, a Pokémon
+            // trap, an explosion: the state first, then the event.
+            state.pickUpItem(3, 1);
+            emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: [{ x: 3, y: 1, itemKey: 'oran_berry', count: 1 }], cause });
+
+            expect(drawnTiles(sprites)).toEqual(['5,1']);
+            expect(minimapItems()).toEqual(['5,1']);
+        },
+    );
+
     it('a full-bag swap leaves one sprite on the tile, the dropped item\'s', () => {
         const { call, emit, state, itemManager, sprites } = floorScene();
         call('setupEventHandlers');

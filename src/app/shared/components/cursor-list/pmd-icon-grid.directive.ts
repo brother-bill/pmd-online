@@ -537,9 +537,14 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         let moved = false;
 
         const avail = host.clientWidth;
-        const minWidth = cell ? Number.parseFloat(view?.getComputedStyle(cell).minWidth ?? '') || 0 : 0;
+        // A box with no width has no columns to count, so its cell's style is
+        // never asked for: in jsdom, where no box has one, that read is every
+        // rule of every stylesheet matched against the cell, and it was half
+        // the time of a dialog spec that draws a grid (2026-12-25).
+        const measurable = row && cell && avail > 0;
+        const minWidth = measurable ? Number.parseFloat(view?.getComputedStyle(cell).minWidth ?? '') || 0 : 0;
         const cellWidth = minWidth > 0 ? minWidth : (cell?.offsetWidth ?? 0);
-        if (row && avail > 0 && cellWidth > 0) {
+        if (measurable && cellWidth > 0) {
             const gap = Number.parseFloat(view?.getComputedStyle(row).columnGap ?? '') || 0;
             // The tallest a square cell may grow and still leave the box
             // BALANCE.iconGridMinRows rows (the row gap is the column gap's

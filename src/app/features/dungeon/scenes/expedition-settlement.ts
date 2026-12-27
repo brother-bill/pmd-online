@@ -27,6 +27,13 @@ export interface ReturnedItemRow {
     stickyQty: number;
 }
 
+/** The rows with one more copy of each of `items`: a row an item, as the results dialog tracks them. */
+export function withItems(rows: readonly ReturnedItemRow[], items: readonly string[]): ReturnedItemRow[] {
+    return items.reduce<ReturnedItemRow[]>((all, itemId) => (all.some(row => row.itemId === itemId)
+        ? all.map(row => (row.itemId === itemId ? { ...row, qty: row.qty + 1 } : row))
+        : [...all, { itemId, qty: 1, stickyQty: 0 }]), [...rows]);
+}
+
 /**
  * The credits before any branch fills them in: an uneventful clear. The
  * pit is named by its own title; a def-less run falls back to prose.
@@ -120,17 +127,6 @@ export function applyCollapseItemLoss(
         lostQty: carriedQty - kept.reduce((sum, e) => sum + e.qty, 0),
         eggLost: eggQty(kept) < eggQty(inventory),
     };
-}
-
-/**
- * Rank points docked for walking off with a Kecleon's wares (doc 30 §1.3):
- * per 100 Poké stolen, rounded up, capped.
- */
-export function shopTheftRpPenalty(stolenValue: number): number {
-    return Math.min(
-        BALANCE.kecleonTheftRpPenaltyCap,
-        Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
-    );
 }
 
 /**

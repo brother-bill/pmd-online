@@ -14,6 +14,10 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { BossFloorHost } from './boss-floor';
 import { DungeonScene } from './dungeon.scene';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The treasure hunt job (#7152): a find-item whose target is the client's
@@ -99,6 +103,8 @@ describe('the treasure hunt job', () => {
         const card = { up: false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             run, saveService: save, dungeonTurnStore: store,
+            // Read as the run's jobs load, for its shortcuts (doc 105)
+            storyDirector: { floorBeatsAt: async () => [] },
             trans: { instant: (key: string) => key },
             nameText: (key: string) => key,
             input: {},
@@ -119,7 +125,7 @@ describe('the treasure hunt job', () => {
             maybePostRescue: vi.fn(async () => opts.frozen === true),
             session: { isActive: () => party, selfId: SELF, peers: () => [] },
             floorSync: { reportMissionCompleted, adoptMissionItem, claimItem, hostCarryEscorts: vi.fn(), takeUnsentItems: () => [] },
-            dungeonState: { setItemAt, getLootedTiles: () => [], getTrapUses: () => ({}) },
+            dungeonState: { setItemAt, markRequestItem: vi.fn(), getLootedTiles: () => [], getTrapUses: () => ({}) },
             snapshotPartyVitals: () => [],
             spawnEscortClients: async () => undefined, spawnStoryGuest: async () => undefined,
             redrawFloorItems: vi.fn(), findFreeMissionTile,

@@ -183,22 +183,52 @@ the same grant instead of disclosing a second attempt.
 
 | Key | Minted | Persisted by the client in | Meaning, uniqueness |
 |---|---|---|---|
-| `runKey` (uuid) | at the run grant | the live `DungeonRunService` and `PmdRunState` (so a parked expedition resumes with it) | one run of one account. Unique per user. Party members never share one |
+| `numberKey` (uuid) | with the run's number, before its first floor | the live `DungeonRunService`, and `PmdRunState` beside `coatSalt` (so a parked run resumes with both) | one run number. A party's members all name the one their starter was given, and so does every resume of the run |
+| `runKey` (uuid) | at the run grant | nothing: the live `DungeonScene` holds it until the visit ends | one run of one account. Unique per user. Party members never share one |
 | `slotKey` (uuid) | at the slot grant | the redemption queue entry | one authorized recruit offer. Becomes the register row's `originKey`, so `(user, 'recruit', slotKey)` admits exactly one row |
 | `acquisitionKey` (uuid) | at the slot grant | the roster entry's `id` and the queue entry | the id the register row WILL have. The roster entry is created under it, so redemption adopts the seal in place (`adoptRegisteredId` with equal ids, `save.service.ts:1022`) and no id is ever rewritten |
+
+**A parked run does not keep its `runKey`** (corrected 2026-12-25; this
+table said it did, and no build ever stored it). A resume opens a run of its
+own, as a reload and a party join do. Rest and leave names the `runKey` it had in the
+save's `suspendedRun`, and no resume reads it back. What a parked run
+keeps is its number.
+
+**The run's number** (2026-12-25). A fresh dungeon run or Pit run of a
+signed-in player asks for one from the square, once it has its floors' seed:
+`POST /pmd/registry/acquisition/numbers`
+`{ protocolVersion, dungeonId, layoutSeed }` → `{ numberKey, dungeonId,
+coatNumber, issuedAt }` (`RegistryService.requestRunNumber`). The
+`coatNumber` becomes the run's coat salt (`DungeonRunService.setCoatSalt`,
+`floor-contents.ts`), so the floors' shiny coats and a story boss's are
+rolled from it, by the formulas pmd-contracts shares (`coat-roll.ts`, held
+to the game by `coat-roll-vectors.spec.ts`).
+
+- The square waits at most `BALANCE.runNumberWaitMs`. With no answer by
+  then, or signed out, the run sets out on a coat salt of its own and has no
+  number to its end.
+- In a party the starter asks, before the run start goes out, and the run
+  start carries both (`RunStartPayload.coatSalt`, `numberKey`); a member's
+  answer to a rejoiner does too. A build from before the field rolls the
+  same coats and names no number.
+- A parked run keeps both (`PmdRunState` v25), on this device, in the cloud
+  save and in the server's record of a Rest and leave. A run parked without
+  a number is not given one later.
+- Every run grant of the run, a member's and a resume's included, names it
+  (`numberKey`).
 
 #### 3.1.5 The three calls
 
 Every request carries `protocolVersion` (`ACQUISITION_PROTOCOL_VERSION`,
-`1`). Run and slot requests also carry `catalogVersion`. No request carries
-a timestamp, a seed or a coat, and the server would not read one.
+`1`). Run and slot requests also carry `catalogVersion`. None of the three
+carries a timestamp, a seed or a coat, and the server would not read one.
 
 **1. Run grant** — `POST /pmd/registry/acquisition/runs`
-`{ protocolVersion, catalogVersion, dungeonId, partyRunId? }` →
-`{ runKey, dungeonId, floors, grantedAt, slotsUntil }`.
+`{ protocolVersion, catalogVersion, dungeonId, partyRunId?, numberKey? }` →
+`{ runKey, dungeonId, floors, grantedAt, slotsUntil, numberKey? }`.
 Asked once per run instance, in the background, when a signed-in player's
 run in a supported dungeon begins: on floor 1, on joining a party run that
-is already under way, or on resuming a parked run that has no `runKey`.
+is already under way, or on resuming a parked run.
 Refused when the protocol version is not the server's or the catalog
 version is neither the server's nor the one before it (#7062), the
 dungeon is not in the catalog, or the account has spent its run grants for
@@ -403,8 +433,8 @@ refusal, end to end"). That fails closed. Two cases remain where it does:
 
 1. **Run start.** Signed in, a supported dungeon, not a raid, Pit, dojo or
    tutorial run: ask for the run grant in the background, and keep `runKey`
-   on the run and in `PmdRunState`. No answer, no `runKey`: every recruit of
-   this run is local, exactly as today.
+   for this visit (a resume asks for its own, §3.1.4). No answer, no
+   `runKey`: every recruit of this run is local, exactly as today.
 2. **KO and roll.** Unchanged, on the killer's own `gameplayRng`. Nothing in
    the protocol draws from that stream, so solo seeded runs and
    `combat-replay.golden.spec.ts` are untouched.
@@ -471,14 +501,15 @@ the body that just fainted. A per-floor species list shared by the party
 would need a server in the party loop, and there is none.
 
 - **Per account, always.** Each member asks for their own run grant, holds
-  their own `runKey`, and spends their own caps. No grant, key or identity
-  ever crosses the P2P wire, so no channel, message or `parse*` validator
-  changes. Teammates learn of a seal the way they do today: presence `vf`.
+  their own `runKey`, and spends their own caps. No grant, `runKey` or
+  identity ever crosses the P2P wire. The run's `numberKey` does, in the run
+  start (§3.1.4), and `parseRunStart` reads it. Teammates learn of a seal the way they do today: presence `vf`.
 - **Private RNG.** The recruit roll stays on the killer's private
   post-generation stream. The coat and gender come from the server's
   CSPRNG, never from `gameplayRng`, the run seed or `Math.random`, so a
   grant can neither desync the party nor be predicted from the seed.
-- **The shared seed is not evidence.** It is not sent. The server cannot
+- **The shared seed is not evidence.** Neither a run nor a slot request
+  sends it (the number's request does, §3.1.4). The server cannot
   regenerate a floor, and a seed in a request would look like proof it is
   not. `partyRunId` links members' runs in the audit and does nothing else.
 - **Host and members behave the same.** The floor host grants nothing,
@@ -589,11 +620,11 @@ recommends that no pond implementation ticket be filed.
 - automatic sanctions. Refusals are logged with their code; nothing freezes
   an account or a register, and the old `impossibleReports` threshold is
   dropped;
-- boss revisit recruits and Pit trial prizes, which stay unsealed. The
-  weekly raid stays the one boss rule (§3).
+- boss revisit recruits and Pit trial prizes, which this protocol leaves
+  unsealed.
   (Owner, 2026-12-24: bosses can be registered, and in the Pit the prize on
-  every 100th floor. [Doc 103](103-pit-mini-bosses.md) is the Pit's design,
-  not built.)
+  every 100th floor. They are filed by receipt, §3.1.16.
+  [Doc 103](103-pit-mini-bosses.md) is the Pit's design.)
 
 #### 3.1.15 Versioning
 
@@ -614,6 +645,126 @@ end"). The limits of that window, a site ahead of api-time and a tab two
 catalogs behind, are in §3.1.8.
 
 ---
+
+#### 3.1.16 A yes is kept, and gets its receipt
+
+Built 2026-12-25 behind `BALANCE.recruitReceipts`, switched on with the list
+and the desk of §3.1.17. It takes the place of the slot (§3.1.9 steps 5 to 7) for a wild
+Pokémon, and of the bare mark for a boss that joins and a Pit trial's prize.
+
+**The yes is stored first.** `KeptRecruitsStore.keep` writes everything the
+Pokémon is made of (its roster id, species, level, moves, gender and coat) to
+`pmdTownRecords.pendingReceipts` (schema v12, `waiting-receipts.ts`). The mark
+that this shiny or this boss was taken (`bossesTaken`) goes down in the same
+write. `join` then writes the Pokémon and takes that half off the row. The
+next town visit or dungeon entry writes one an earlier page did not get to
+(`RegistryService.settleReplacedRecruits`), online or not, once. One that
+joined and was set free stays gone.
+
+| The game closes… | On the next start |
+|---|---|
+| while a beaten shiny is asking | the resume asks again ([doc 03](03-bosses-and-recruitment.md) §3) |
+| right after the yes | the Pokémon is written, under the same id |
+| in the instant after a yes to a boss, or as a trial pays | the same; a prize with no room on the roster is held at the register |
+| with no connection | the Pokémon is there; its receipt waits in the save |
+
+**Then its receipt.** `RecruitReceiptsService` asks
+`POST /pmd/registry/acquisition/receipts` for each wild Pokémon that joined on
+an expedition, naming it as it joined, so one that has evolved since is still
+the same Pokémon. It is asked for in the background: after each yes, at each
+new floor and town visit, when the browser is back online, and when an account
+signs in. A waiting receipt names the account that said yes, and no other
+account asks for it. With no account there is none, also not after signing in.
+
+**A boss and a Pit prize have one too** (`bossReceiptAsk`), asked for the same
+way:
+
+- the boss of the dungeon, on an expedition, in the coat it was fought in and
+  on the floor it was fought on;
+- the shiny of a Pit trial whose floor divides by 100 (`isPitReceiptFloor`),
+  however deep. The one on any other trial floor has none, and the log says so
+  and names the next floor whose shiny has.
+- A prize with no room on the roster is held at the register under the id and
+  with the gender its receipt names, and joins as that Pokémon once it is
+  claimed (`RegistryService.claimPrize`).
+- The boss of a story descent has one too. It stands on the descent's last
+  floor (`STORY_DESCENTS.floors`, which counts the boss's own), higher up than
+  the dungeon's own boss. The catalog lists those floors (`storyDescents`), and
+  the receipt is asked for with the `floor` of the fight, which a waiting one
+  keeps in the save. `acquisitionBossOnFloorIn` is the one lookup, here and on
+  the server. A descent fought against a crew has none: none of a crew joins.
+- A server from before `floor` ignores it and refuses such a shiny for good, so
+  a build that sends it ships after the server that reads it.
+
+- A run the register has not opened yet waits in the same list and is opened
+  under the key it was first asked with, however long that takes.
+- `issued`, `acquisition.not-eligible` and `acquisition.run-unknown` settle a
+  receipt. Any other answer keeps it for `BALANCE.receiptRetryMs`, and no
+  answer keeps it for the next try.
+- The list is one of its own because a tab on an older build retires what it
+  cannot read from `pendingAcquisitions`.
+- Waiting receipts are not in the Register page's count. The desk says how
+  many have not arrived yet.
+- `recruit-yes-reload.spec.ts` closes the page at each row of the table.
+
+#### 3.1.17 The list and the desk
+
+Built 2026-12-25. The player picks who to register, from the receipts that
+are still open (`GET /pmd/registry/acquisition/receipts`). One list,
+`RecruitRegisterPaneComponent` over `OpenReceiptsService`, in two places:
+
+- **After a run**, in a window of its own once the results are closed
+  (`RegisterListService`). The results' button says it is next. It holds
+  everything still open, from any run.
+- **At Chansey's desk**, on the Team Register's "To register" tab, whose number
+  is how many this save can register now. Her walk-up prompt says the number
+  too, and so does the card of each such Pokémon, with its last day.
+
+**The window opens once per Pokémon.** Closing it, by whatever way, is an
+answer: the newest receipt it showed goes into the profile's settings
+(`registerListAnswered`). Until then the next town visit opens it, after
+everything else that visit has to show, which covers a page that closed on
+it, a run left by Rest and leave or given up from the board, and a register
+that did not answer in `BALANCE.registerListWaitMs`. On a day with no place
+left it stays closed.
+
+**A pick is stored before it is sent**, as a `pick` row beside the receipts
+(`waiting-receipts.ts`), and is sent again by the same passes until the
+register answers for it (`POST /pmd/registry/acquisition/register`). Sent
+twice it is registered once. `registered` gives the Pokémon the register's id
+and the seal (`RegistryService.sealRegistered`), also when it has evolved
+since it joined. A refusal that says no ends the pick and the receipt stays
+on the list, or leaves it when it is final. Any other answer keeps the pick.
+
+**The question to join says it first.** Under it stands one line
+(`RegisterListService.askLine`, `story.register.ask.*`): can this Pokémon be
+registered after the run, and how many places are left today.
+
+- The yes or no is the rule its receipt is asked under: `receiptWanted` for a
+  wild one, `bossReceiptAsk` for a boss. A rescued Pokémon that asks in town
+  and a wild shiny or a mini boss of the Pit get no receipt, so the line says
+  no and leaves the number out.
+- A boss that is not shiny is told the boss places left (`placesFor`).
+- The number is the one the open list came with (`OpenReceiptsService.placesToday`),
+  read in town or as the run opens. The question never waits for it: one
+  from another game day, or never heard, is left out, and asked for behind
+  the question. With no place left the line says "from tomorrow".
+- With no account, or in a build with no server, there is no line.
+
+- A receipt whose Pokémon is not in this save is on the desk's list and says
+  so. The window after a run leaves it out. So with a prize that is still held
+  at the register: its row says to claim it first.
+- Places are the register's word (`RegistrationPlaces`): the list ticks no more
+  than there are, and says so. A boss that is not shiny has places of its own
+  among them.
+- When the register asks for the save first (`acquisition.save-first`), the
+  game sends it and then the pick again, except inside a run, whose end sends
+  the save.
+- With no account, the first Pokémon that joins says once per save what that
+  means (`registerNoAccountSaid`).
+- A signed-in player's expedition or Pit run that starts without a number says
+  so in the log. A run start whose starter has no account carries `noAccount`, so a
+  member's game can name the reason.
 
 ## §4 The server model
 
@@ -1002,3 +1153,4 @@ Acceptance for both follows the house format (lint, both api-time tsconfigs + un
 - none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
 - none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
 - none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).
+- #7976 done: a receipt for the shiny boss of a story descent (§3.1.16). The shared catalog lists the descents' floors, and the receipt names the floor of the fight.

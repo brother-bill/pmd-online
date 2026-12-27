@@ -9,6 +9,10 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A leader switch keeps everyone where they stood and as they were (player

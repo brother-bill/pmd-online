@@ -89,8 +89,9 @@ export function seededRunOfAttempt(mode: SeededRunMode, attempt: SeededAttempt):
  * minus a refusal):
  *
  * - **Recorded**: the ticket's day or week (the server's own, which can be a
- *   minute off this device's at the rollover), its seed and generator, and
- *   the `attemptKey` the reports name.
+ *   minute off this device's at the rollover), its seed and generator, the
+ *   `attemptKey` the reports name, and the ticket's own `rewarded` mark (doc
+ *   87 §10.3), never what was asked for.
  * - **Released** (a guest online): the day's released seed, unrecorded.
  * - **Public** (no answer): `clientKey`'s phase 1 run.
  *
@@ -102,10 +103,10 @@ export function seededStartOf(
     mode: SeededRunMode,
     clientKey: string,
     source:
-        | { readonly kind: 'recorded'; readonly ticket: { readonly attemptKey: string; readonly key: string; readonly seed: number; readonly generatorVersion: number } }
+        | { readonly kind: 'recorded'; readonly ticket: { readonly attemptKey: string; readonly key: string; readonly seed: number; readonly generatorVersion: number; readonly rewarded?: boolean } }
         | { readonly kind: 'released'; readonly release: { readonly key: string; readonly seed: number; readonly generatorVersion: number } }
         | { readonly kind: 'public' },
-): { run: SeededRun; attempt: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion' | 'recording'> } | null {
+): { run: SeededRun; attempt: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion' | 'recording' | 'rewarded'> } | null {
     if (source.kind === 'public') {
         const run = seededRunForKey(mode, clientKey);
         return run ? { run, attempt: { key: clientKey } } : null;
@@ -119,7 +120,9 @@ export function seededStartOf(
             key: served.key,
             seed: served.seed,
             generatorVersion: served.generatorVersion,
-            ...(source.kind === 'recorded' ? { recording: { attemptKey: source.ticket.attemptKey } } : {}),
+            ...(source.kind === 'recorded'
+                ? { recording: { attemptKey: source.ticket.attemptKey }, ...(source.ticket.rewarded === true ? { rewarded: true as const } : {}) }
+                : {}),
         },
     };
 }
@@ -226,14 +229,20 @@ export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result:
 /**
  * The result screen's line on where the attempt stands with the server
  * (SR-5): recorded with its server time, still to be sent,
- * refused, or never recorded (offline or a guest).
+ * refused, or never recorded (offline or a guest). A recorded practice
+ * weekly says it is on no board: the week's boards rank the rewarded
+ * attempts only (doc 87 §10.5).
  */
-export function seededRecordingLine(t: SeededTranslate, result: SeededResult): string {
+export function seededRecordingLine(t: SeededTranslate, mode: SeededRunMode, result: SeededResult): string {
     const recording = result.recording;
     if (!recording) return t('dungeon.seeded.record.unrecorded');
     if (recording.state === 'pending') return t('dungeon.seeded.record.pending');
     if (recording.state === 'refused') return t('dungeon.seeded.record.refused');
-    return t('dungeon.seeded.record.recorded', { floor: result.floor, time: formatSeededTime(recording.timeMs) });
+    const practice = mode === 'weekly' && !result.rewarded;
+    return t(practice ? 'dungeon.seeded.record.recorded_practice' : 'dungeon.seeded.record.recorded', {
+        floor: result.floor,
+        time: formatSeededTime(recording.timeMs),
+    });
 }
 
 /**

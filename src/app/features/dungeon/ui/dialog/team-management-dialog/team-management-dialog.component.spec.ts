@@ -9,6 +9,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { DialogPageInputService } from '../../../../../core/services/input/dialog-page-input.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { TOWN_LOOK_SETTING } from '../../../../../core/services/save/town-look';
@@ -559,6 +560,7 @@ describe('team & guild register — the party as the first cells of one box of i
             'Registered',
             'Unregistered',
             'Favorites',
+            'To register',
             'Traveling Pokémon',
         ]);
         tabs()[0].focus();
@@ -1173,6 +1175,9 @@ describe('team & guild register — the party as the first cells of one box of i
     /** The "i" beside the row: its bubble opens on focus, hover or a tap. */
     const moveInfo = (move: string) => moveRow(move).querySelector<HTMLButtonElement>('.lib-info-tip__trigger')!;
 
+    /** The button after it: the wiki, open on this move. */
+    const moveWiki = (move: string) => moveRow(move).querySelector<HTMLButtonElement>('app-wiki-move-button button')!;
+
     /** The open bubble's text by field, or null while none is open. */
     function openTip(): Record<string, string> | null {
         const panel = document.querySelector('.lib-info-tip-overlay .lib-info-tip__panel');
@@ -1193,8 +1198,8 @@ describe('team & guild register — the party as the first cells of one box of i
             const drawn = row.querySelector('app-move-row')!;
             expect(drawn.getAttribute('data-move'), name).toBe(name);
             expect(drawn.getAttribute('aria-hidden'), name).toBe('true');
-            // One control a row, named for its move.
-            expect(row.querySelectorAll('button'), name).toHaveLength(1);
+            // Two controls a row, each named for its move: the "i" and the wiki.
+            expect(row.querySelectorAll('button'), name).toHaveLength(2);
             expect(tabbables(), name).toContain(moveInfo(name));
             expect(moveInfo(name).getAttribute('aria-label'), name).toBe(`About: ${name}`);
         }
@@ -1206,6 +1211,19 @@ describe('team & guild register — the party as the first cells of one box of i
             new RegExp(`^Tackle, Normal, Physical, power \\d+, 3 of ${getPMDMove('Tackle').maxPp} PP, Rank 2 of 5, 32 of 50 points$`),
         );
         expect(moveWords('Sand Attack')).toBe(`Sand Attack, Ground, Status, 15 of ${getPMDMove('Sand Attack').maxPp} PP`);
+    });
+
+    // Doc 101 §8, ticket 13.
+    it('opens the wiki on a move from its row, and stays on the Info panel', async () => {
+        const openMove = vi.spyOn(TestBed.inject(HANDBOOK), 'openMove');
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const button = moveWiki('Quick Attack');
+        expect(button.textContent!.trim()).toBe('Wiki');
+        // The name opens with the word drawn on it (WCAG 2.5.3).
+        expect(button.getAttribute('aria-label')).toBe('Wiki: read more about Quick Attack');
+        button.click();
+        expect(openMove).toHaveBeenCalledExactlyOnceWith('Quick Attack');
+        expect(dialog.panel()).toBe('details');
     });
 
     it('says No PP on a move with none left, in words and in the row', async () => {
@@ -1231,8 +1249,10 @@ describe('team & guild register — the party as the first cells of one box of i
             const tip = row.querySelector('.lib-info-tip__panel')!.textContent!;
             expect(tip, move).not.toMatch(/\bPP\b/);
             expect(tip, move).not.toMatch(/\bRank \d|\bR\d\b/);
-            // Nothing drawn under or beside the row but the "i".
-            expect([...row.children].map(el => el.tagName), move).toEqual(['SPAN', 'APP-MOVE-ROW', 'APP-MOVE-INFO-TIP']);
+            // Nothing drawn under or beside the row but the "i" and the wiki's button.
+            expect([...row.children].map(el => el.tagName), move).toEqual([
+                'SPAN', 'APP-MOVE-ROW', 'APP-MOVE-INFO-TIP', 'APP-WIKI-MOVE-BUTTON',
+            ]);
         }
         expect(moveRow('Tackle').querySelector('app-move-rank-meter .chip')!.textContent!.trim()).toBe('R2');
         expect(moveRow('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
@@ -1241,7 +1261,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(moveRow('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
     });
 
-    it('opens a move\'s "i" on focus, a pad step moves it to the next move, and Escape or B closes only the bubble', async () => {
+    it('opens a move\'s "i" on focus, pad steps move it to the next move, and Escape or B closes only the bubble', async () => {
         // jsdom lays nothing out, and the dialog's walk skips what has no offsetParent.
         onTestFinished(makeElementsVisible());
         await chooseFromMenu(cell('mon-0004'), 'Info');
@@ -1258,6 +1278,10 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(openTip()).toMatchObject({ type: 'Normal', category: 'Physical', power: '41 (+1)', 'next-rank': '32 / 50' });
         expect(openTip()!['description']).toBeTruthy();
 
+        // The row's wiki button, then the next row's "i".
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(moveWiki('Tackle'));
+        expect(openTip()).toBeNull();
         await pressPad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(moveInfo('Quick Attack'));
         // Rank 1 adds nothing, so the power is the row's alone.
@@ -1269,6 +1293,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(dialog.panel()).toBe('details');
         expect(document.activeElement).toBe(moveInfo('Quick Attack'));
 
+        await pressPad(LibGamepadButton.DPAD_DOWN);
         await pressPad(LibGamepadButton.DPAD_DOWN);
         expect(openTip()).toMatchObject({ category: 'Status', 'no-rank': "Doesn't rank" });
         press(document.activeElement!, 'Escape');
@@ -1654,7 +1679,7 @@ describe('team & guild register — the party as the first cells of one box of i
         const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         // Opening the register asks nothing about Minecraft.
         expect(minecraftList).not.toHaveBeenCalled();
-        tabs()[4].click();
+        tabs()[5].click();
         await settle();
         const panel = pane().querySelector('[role="tabpanel"]')!;
         expect(panel.querySelector('app-travelling-pokemon-pane')).not.toBeNull();
@@ -1662,7 +1687,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // The box's controls are about the box.
         expect(pane().querySelector('.filter-toggle')).toBeNull();
         expect(pane().querySelector('.select-toggle')).toBeNull();
-        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
+        expect(tabs()[5].getAttribute('aria-selected')).toBe('true');
         expect(minecraftList).toHaveBeenCalledTimes(1);
 
         tabs()[0].click();
@@ -1670,7 +1695,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('app-travelling-pokemon-pane')).toBeNull();
         expect(pane().querySelector('.box-grid')).not.toBeNull();
         // Back again: the first answer stands.
-        tabs()[4].click();
+        tabs()[5].click();
         await settle();
         expect(minecraftList).toHaveBeenCalledTimes(1);
     });
@@ -2129,9 +2154,29 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(menuItem('Usual colors')).toBeDefined();
     });
 
+    it('puts who can be registered on a tab of its own, in place of the box, and says who it needs', async () => {
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs()[4].click();
+        await settle();
+        const list = pane().querySelector('[role="tabpanel"] app-recruit-register-pane')!;
+        // Signed out here: the desk says what an account is for.
+        expect(list.textContent).toContain(enText('story.register.guest'));
+        expect(pane().querySelector('.box-grid')).toBeNull();
+        expect(pane().querySelector('.select-toggle')).toBeNull();
+        expect(tabs()[4].getAttribute('aria-selected')).toBe('true');
+        // Straight across to the other page, and back to the box.
+        tabs()[5].click();
+        await settle();
+        expect(pane().querySelector('app-recruit-register-pane')).toBeNull();
+        expect(pane().querySelector('app-travelling-pokemon-pane')).not.toBeNull();
+        tabs()[0].click();
+        await settle();
+        expect(pane().querySelector('.box-grid')).not.toBeNull();
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
-        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();
+        pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[5].click();
         await settle();
         const travel = pane().querySelector('app-travelling-pokemon-pane')!;
         expect(travel.textContent).toContain(enText('minecraftTravel.pane.unlinked'));

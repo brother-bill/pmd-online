@@ -50,12 +50,12 @@ export function chatBubbleLifetimeMs(text: string): number {
 }
 
 export class ChatBubbleManager {
-    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack }>();
+    private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack; offset?: () => { x: number; y: number } }>();
 
     constructor(
         private readonly scene: BubbleTimerScene,
         /** `iconKey` draws a loaded texture instead of the text (doc 23 §11). */
-        private readonly createBubble: (text: string, iconKey?: string) => BubbleLike,
+        private readonly createBubble: (text: string, iconKey?: string, maxWidthPx?: number) => BubbleLike,
         private readonly stackFor?: (key: string) => OverheadStack | null,
     ) {}
 
@@ -70,14 +70,23 @@ export class ChatBubbleManager {
      * `lifetimeMs` overrides the per-character reading time, because an
      * emote is not read — it is seen. A glyph would otherwise get the
      * shortest possible bubble on a formula meant for sentences.
+     *
+     * `offset` moves the bubble off its anchor, asked every frame in world px
+     * (a shouted line's shake), and `maxWidthPx` is a wrap width of its own.
      */
-    show(key: string, text: string, options?: { iconKey?: string; lifetimeMs?: number }): void {
+    show(
+        key: string,
+        text: string,
+        options?: { iconKey?: string; lifetimeMs?: number; offset?: () => { x: number; y: number }; maxWidthPx?: number },
+    ): void {
         this.destroyOne(key);
-        const bubble = this.createBubble(text, options?.iconKey);
+        const bubble = options?.maxWidthPx === undefined
+            ? this.createBubble(text, options?.iconKey)
+            : this.createBubble(text, options.iconKey, options.maxWidthPx);
         const token = {};
         const stack = this.stackFor?.(key) ?? undefined;
         stack?.show(token, bubble.extent?.().height ?? 0);
-        this.bubbles.set(key, { bubble, text, token, stack });
+        this.bubbles.set(key, { bubble, text, token, stack, offset: options?.offset });
         const lifetime =
             options?.lifetimeMs ??
             chatBubbleLifetimeMs(text);
@@ -105,8 +114,9 @@ export class ChatBubbleManager {
                 stack?.show(token, bubble.extent?.().height ?? 0);
                 return stack?.position(token) ?? anchor;
             });
-            if (at?.rotation) bubble.setPosition(at.x, at.y, at.rotation);
-            else if (at) bubble.setPosition(at.x, at.y);
+            const off = at && entry.offset?.();
+            if (at?.rotation) bubble.setPosition(at.x + (off?.x ?? 0), at.y + (off?.y ?? 0), at.rotation);
+            else if (at) bubble.setPosition(at.x + (off?.x ?? 0), at.y + (off?.y ?? 0));
             else this.destroyOne(key);
         }
     }

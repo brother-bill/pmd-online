@@ -22,7 +22,7 @@ import { RANK_TIERS } from './rank.config';
 import { RAID_DUNGEON_LEVEL, RAID_FLOORS, RAID_SCHEDULE, raidBossLevel, raidDungeonDef } from './raid-config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import { bossStoryRewardMoney } from '../../features/dungeon/lib/boss-story-reward';
-import { floorGenerationProfile } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
+import { floorGenerationProfile, monsterHouseChances } from '../../features/dungeon/lib/dungeon-generator/floor-generation-profile';
 import { moneyPileCenter } from '../../features/dungeon/lib/money-curve';
 import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
 import { iqXpMultiplier } from '../../features/dungeon/lib/turn-system/iq-skills';
@@ -32,7 +32,7 @@ import { buriedItemCount, floorItemCount, monsterHouseChance } from '../../featu
 import { cafeMealXpMultiplier } from '../lib/cafe-meal/cafe-meal';
 import { GenerationConstants } from '../lib/floor-generator/settings';
 import { DERIVED_BASE_EXP, EOS_BASE_EXP } from '../lib/xp-engine/eos-exp.generated';
-import { eosExpToGame, eosKillExp, xpForLevel } from '../lib/xp-engine/xp-engine';
+import { eosExpToGame, eosKillExp, levelForXp, mainSeriesExp, xpForLevel } from '../lib/xp-engine/xp-engine';
 import { MAX_LEVEL } from '../types/pokemon';
 
 /**
@@ -80,7 +80,7 @@ interface FloorPiles {
 /**
  * Poké piles one floor can be expected to hold, at the generator's MOST item
  * tiles: the ground's top count (`floorItemCount`) and a Monster House's
- * item tiles at the floor's house chance (at most
+ * item tiles at the floor's house chance, the dungeon's likeliest floor's (at most
  * `max_number_monster_house_item_spawns`, half of them items rather than
  * traps), each tile a pile at `moneyPileChance`; and the walls' top buried
  * count (`buriedItemCount`) at the buried table's Poké share. The pile
@@ -91,7 +91,8 @@ interface FloorPiles {
 function pilesPerFloor(dungeonLevelOrUndefined: number, profileId?: string, dungeon?: DungeonDef): FloorPiles {
     const props = floorGenerationProfile(dungeonLevelOrUndefined, profileId, dungeon).floor;
     // `monster_house_chance` is a percent (dungeon-mystery's `GenerateMonsterHouse`).
-    const houseItemTiles = (monsterHouseChance(props) / 100) * new GenerationConstants().max_number_monster_house_item_spawns * 0.5;
+    const houseChance = profileId === undefined && dungeon ? Math.max(monsterHouseChance(props), ...monsterHouseChances(dungeon)) : monsterHouseChance(props);
+    const houseItemTiles = (houseChance / 100) * new GenerationConstants().max_number_monster_house_item_spawns * 0.5;
     return {
         ground: (floorItemCount(props).max + houseItemTiles) * BALANCE.moneyPileChance,
         buried: buriedItemCount(props).max * buriedMoneyShare(),
@@ -230,20 +231,20 @@ const OUTLAW_LEVEL_BONUS = 3;
 
 interface KillRow {
     readonly what: string;
-    /** The run's share of EoS's award (`DungeonRunService.expLadderScale`). */
-    readonly scale: number;
+    /** The run's share of EoS's award, undefined for the formula (`DungeonRunService.expLadderScale`). */
+    readonly share: number | undefined;
     /** The highest level a foe on the run stands at. */
     readonly level: number;
 }
 
 /**
- * Every run that pays EXP, at its own ladder share and its highest foe:
- * a registry dungeon at `dungeonExpLadderScale` (its jobs and rescues too),
+ * Every run that pays EXP, by the award it pays and its highest foe:
+ * a registry dungeon by `dungeonExpLadderScale` (its jobs and rescues too),
  * its foes up to the top of its floor ramp plus an outlaw's bonus, or its
- * boss. The tutorial, a raid and a story descent pay the main quest's share
- * (`eosExpLadderScale`); the tutorial at its authored yield level, the raid
- * up to its boss, and a descent is taken at MAX_LEVEL. The Pit writes no
- * progression back (`persistLeader`), so it pays no EXP at all.
+ * boss. The tutorial pays its own share at its authored yield level; the
+ * raid, up to its boss, and a descent, taken at MAX_LEVEL, pay the main
+ * games' formula. The Pit and a seeded run write no progression back
+ * (`persistLeader`), so they pay no EXP at all.
  */
 function killRows(): KillRow[] {
     const rows: KillRow[] = DUNGEON_REGISTRY.map(def => {
@@ -251,27 +252,50 @@ function killRows(): KillRow[] {
         const floorTop = enemyLevelForFloor(dl, def.floors, def.floors) + OUTLAW_LEVEL_BONUS;
         return {
             what: def.id,
-            scale: dungeonExpLadderScale(def),
+            share: dungeonExpLadderScale(def),
             level: Math.min(MAX_LEVEL, Math.max(floorTop, dungeonBossLevel(def))),
         };
     });
-    rows.push({ what: 'tutorial', scale: BALANCE.eosExpLadderScale, level: BALANCE.tutorialExperienceLevel });
-    rows.push({ what: 'raid', scale: BALANCE.eosExpLadderScale, level: raidBossLevel() });
-    rows.push({ what: 'story descent', scale: BALANCE.eosExpLadderScale, level: MAX_LEVEL });
+    rows.push({ what: 'tutorial', share: BALANCE.eosExpLadderScale, level: BALANCE.tutorialExperienceLevel });
+    rows.push({ what: 'raid', share: undefined, level: raidBossLevel() });
+    rows.push({ what: 'story descent', share: undefined, level: MAX_LEVEL });
     return rows;
 }
 
+/** The best foe of each award: every award grows with the foe's level. */
+const KILL_ROWS: readonly KillRow[] = [
+    ...new Map([...killRows()].sort((a, b) => a.level - b.level).map(row => [row.share, row])).values(),
+];
+
 /**
- * The most game EXP one kill can pay one member: the best run's award for
- * the highest-base species at its highest level, times the largest
- * multiplier, converted (`eosExpToGame`) at whichever receiver level it is
- * worth the most raw EXP to.
+ * The most game EXP one kill can pay a member holding `xp`: the best run's
+ * award for the highest-base species at that run's highest level, times the
+ * largest multiplier.
  */
-function honestKillXp(): number {
-    const award = Math.max(...killRows().map(row => eosKillExp(MAX_BASE_EXP, row.level) * row.scale)) * maxXpMultiplier();
-    let most = 0;
-    for (let level = 1; level < MAX_LEVEL; level++) most = Math.max(most, eosExpToGame(xpForLevel(level), award));
-    return most;
+function honestKillXp(xp: number): number {
+    const awards = KILL_ROWS.map(({ level, share }) =>
+        share === undefined
+            ? mainSeriesExp(MAX_BASE_EXP, level, levelForXp(xp))
+            : eosExpToGame(xp, eosKillExp(MAX_BASE_EXP, level) * share));
+    return Math.max(...awards) * maxXpMultiplier();
+}
+
+/**
+ * What a member that starts at `level` has gained after each of an hour's
+ * knockouts, every one the best there is for the level it stands at by then.
+ * The main games' formula pays a low level the most, and a member that earns
+ * it is not at a low level for the next one, so an hour is walked and never
+ * priced at its first knockout.
+ */
+function honestHour(level: number): number[] {
+    const start = xpForLevel(level);
+    const gained: number[] = [];
+    let xp = start;
+    for (let kill = 0; kill < FLOORS_PER_HOUR * killsPerFloor(); kill++) {
+        xp += honestKillXp(xp);
+        gained.push(xp - start);
+    }
+    return gained;
 }
 
 /**
@@ -310,10 +334,13 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         expect(SAVE_PLAUSIBILITY_RATES.bank.burst).toBeGreaterThanOrEqual(fullBoard().money);
     });
 
-    it('allows at least the most EXP an hour of floors can pay the team', () => {
-        const honest = FLOORS_PER_HOUR * TEAM_SIZE * killsPerFloor() * honestKillXp();
-        expect(honest).toBeGreaterThan(0);
-        expect(SAVE_PLAUSIBILITY_RATES.xp.perHour).toBeGreaterThanOrEqual(honest);
+    it.each([1, 10, 25, 50, 75, 99])('allows at least the most EXP an hour of floors, or any part of one, can pay a team from Lv %i', level => {
+        const { perHour, burst } = SAVE_PLAUSIBILITY_RATES.xp;
+        const gained = honestHour(level);
+        expect(gained[0]).toBeGreaterThan(0);
+        expect(perHour).toBeGreaterThanOrEqual(TEAM_SIZE * gained[gained.length - 1]);
+        const over = gained.findIndex((sum, kill) => TEAM_SIZE * sum > burst + (perHour * (kill + 1)) / gained.length);
+        expect(over, 'the first knockout past the bound').toBe(-1);
     });
 
     it('allows a Golden Seed for every member at the top of the curve at once', () => {
@@ -328,7 +355,7 @@ describe('SAVE_PLAUSIBILITY_RATES against what balance.config pays', () => {
         for (const row of moneyRows()) {
             expect(Number.isFinite(row.perFloor + row.buriedPerFloor), row.what).toBe(true);
         }
-        for (const row of killRows()) expect(row.scale, row.what).toBeGreaterThan(0);
+        for (const row of killRows()) expect(row.level, row.what).toBeGreaterThan(0);
     });
 
     // Turning in a full board can cross a rank tier, and `awardRp` pays

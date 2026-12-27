@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { consoleArgs, stopConsoleArgs } from '../helpers/console-args';
 import { test, expect } from '../helpers/fixtures';
 import { HUB_ASSET, assetsReachable, openApp, playFromMenu } from '../helpers/boot';
 
@@ -42,15 +43,6 @@ function closedPrompt(page: Page) {
     return page.getByRole('alertdialog', { name: 'Your save was closed' });
 }
 
-/** Every console line's arguments, as values, so a tags object can be read. */
-function consoleArgs(page: Page): unknown[][] {
-    const lines: unknown[][] = [];
-    page.on('console', message => {
-        void Promise.all(message.args().map(arg => arg.jsonValue().catch(() => null))).then(args => lines.push(args));
-    });
-    return lines;
-}
-
 /** The profile's IndexedDB databases, by name, as the origin lists them. */
 function profileDatabases(page: Page): Promise<string[]> {
     return page.evaluate(async () =>
@@ -67,6 +59,8 @@ async function asNewerBuild(page: Page): Promise<void> {
         (window as any).__pmdTestSchemaBump = 'pmdProfile';
     });
 }
+
+test.afterEach(stopConsoleArgs);
 
 test('a newer build migrating the save tells the old tab at once, and its Reload keeps what was written', async ({ page: a }) => {
     await openApp(a);

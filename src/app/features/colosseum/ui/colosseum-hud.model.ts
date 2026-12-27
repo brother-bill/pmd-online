@@ -7,6 +7,10 @@ import type {
     KitPiece,
 } from '../lib/colosseum-types';
 import type { DailyAttempt, DailyResult } from '../lib/colosseum-daily';
+import type { DailyStanding } from '../lib/colosseum-daily-board';
+import type { RenownLook } from '../lib/colosseum-renown';
+import type { RenownGain } from '../services/colosseum-renown.service';
+import { wardrobeKey } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { kitTotals, type KitTotals } from '../lib/colosseum-kit';
 import { kitReinforcements } from '../lib/colosseum-kit-effects';
@@ -133,24 +137,47 @@ export function colosseumT(trans: { instant(key: string, params?: object): unkno
     };
 }
 
+/**
+ * What a side is called on every panel (doc 64 polish, finding 12): "Your
+ * army" and "Opponent" in a run's bout, and by its color, Red or Blue, in an
+ * exhibition, where neither side is the player's (`backed` is null). It is a
+ * label, not a word for the middle of a sentence: a sentence that names a
+ * side has its own key for each.
+ */
+export function sideName(t: ColosseumT, side: ColosseumSide, backed: ColosseumSide | null): string {
+    if (backed === null) return t(`story.colosseum.side.${side}`);
+    return t(side === backed ? 'story.colosseum.scout.army' : 'story.colosseum.scout.opponent');
+}
+
 // ─── The Daily Card's result (doc 64 §16.3) ────────────────────────────────
 
 /** A day's bouts as letters: "W W L W W W". */
-export function dailyLetters(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyLetters(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.letter.${o}`)).join(' ');
 }
 
 /** The same in words, for the panel and as the letters' accessible name: "won, won, lost". */
-export function dailyWords(t: ColosseumT, attempt: DailyAttempt): string {
+export function dailyWords(t: ColosseumT, attempt: Pick<DailyAttempt, 'outcomes'>): string {
     if (attempt.outcomes.length === 0) return t('story.colosseum.daily.noBouts');
     return attempt.outcomes.map(o => t(`story.colosseum.daily.outcome.${o}`)).join(', ');
 }
 
 /** How the day's run ended, in a word or two. A called-off card is never recorded, so it has none. */
-export function dailyEnd(t: ColosseumT, result: DailyResult): string {
+export function dailyEnd(t: ColosseumT, result: Pick<DailyResult, 'end'>): string {
     return t(`story.colosseum.daily.end.${result.end}`);
 }
+
+/** Where the day's result stands on the friends ranking, in words (§16.7.7). */
+export const DAILY_STANDING_KEYS: Readonly<Record<DailyStanding, string>> = {
+    counted: 'story.colosseum.daily.standing.counted',
+    other: 'story.colosseum.daily.standing.other',
+    late: 'story.colosseum.daily.standing.late',
+    waiting: 'story.colosseum.daily.standing.waiting',
+    guest: 'story.colosseum.daily.standing.guest',
+    banned: 'story.colosseum.daily.standing.banned',
+    frozen: 'story.colosseum.daily.standing.frozen',
+};
 
 /**
  * The line Copy result puts on the clipboard: `Daily Card 2026-12-22 · C661 ·
@@ -329,53 +356,6 @@ export interface SideStrength {
 }
 
 /**
- * One turn's snapshot of both sides, which the momentum reads. Kept per
- * turn by the scene, newest last.
- */
-export interface StrengthSample {
-    turn: number;
-    red: SideStrength;
-    blue: SideStrength;
-}
-
-export interface Momentum {
-    /** HP each side LOST over the window (0 when nothing landed). */
-    redLost: number;
-    blueLost: number;
-    /** Knock-outs each side TOOK over the window. */
-    redKos: number;
-    blueKos: number;
-    /** The side the window favours, or null when it is even. */
-    leader: ColosseumSide | null;
-    /** Turns the window spans. */
-    turns: number;
-}
-
-/**
- * Who is winning the last few turns: the side that lost the smaller share
- * of its own max HP. Shares, not raw HP, so a horde of 30 small bodies and
- * three giants compare fairly. Even within 1% of max HP is a draw.
- */
-export function momentum(samples: readonly StrengthSample[], window = 3): Momentum | null {
-    if (samples.length < 2) return null;
-    const last = samples[samples.length - 1]!;
-    const first = samples[Math.max(0, samples.length - 1 - window)]!;
-    const redLost = Math.max(0, first.red.hp - last.red.hp);
-    const blueLost = Math.max(0, first.blue.hp - last.blue.hp);
-    const redShare = redLost / Math.max(1, last.red.maxHp);
-    const blueShare = blueLost / Math.max(1, last.blue.maxHp);
-    const gap = redShare - blueShare;
-    return {
-        redLost,
-        blueLost,
-        redKos: Math.max(0, first.red.standing - last.red.standing),
-        blueKos: Math.max(0, first.blue.standing - last.blue.standing),
-        leader: Math.abs(gap) < 0.01 ? null : gap < 0 ? 'red' : 'blue',
-        turns: last.turn - first.turn,
-    };
-}
-
-/**
  * The tug-of-war: Red's share of the two sides' HP percentages, 0..1. Each
  * side's HP is taken as a share of its own max first, so the bar is even
  * at the bell whatever the head counts.
@@ -384,4 +364,29 @@ export function tugShare(red: SideStrength, blue: SideStrength): number {
     const r = red.maxHp > 0 ? red.hp / red.maxHp : 0;
     const b = blue.maxHp > 0 ? blue.hp / blue.maxHp : 0;
     return r + b > 0 ? r / (r + b) : 0.5;
+}
+
+// ─── Renown (doc 64 §17.4) ────────────────────────────────────────────────
+
+/** What each look is called. The two that are worn go by their wardrobe names. */
+export const RENOWN_LOOK_KEYS: Readonly<Record<RenownLook, string>> = {
+    flags: 'story.colosseum.renown.flags',
+    medal: wardrobeKey('arena-medal'),
+    fans: 'story.colosseum.renown.fans',
+    laurel: wardrobeKey('champion-laurel'),
+};
+
+/** What a won bout did for the player's Renown, in words. */
+export interface RenownGainWords {
+    /** "+3 Renown". */
+    gain: string;
+    /** "New: Arena Medal", when the win opened a look. */
+    opened: string | null;
+}
+
+export function renownGainWords(t: ColosseumT, { points, opened }: RenownGain): RenownGainWords {
+    return {
+        gain: t('story.colosseum.renown.gain', { points }),
+        opened: opened && t('story.colosseum.renown.opened', { look: t(RENOWN_LOOK_KEYS[opened]) }),
+    };
 }

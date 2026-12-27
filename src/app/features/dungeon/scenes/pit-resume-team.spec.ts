@@ -6,6 +6,8 @@ vi.mock('phaser', async () =>
 
 import { DungeonScene } from './dungeon.scene';
 import { EntityGrid } from '../lib/turn-system';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
+import { hasLiveHands } from '../../../core/services/save/parked-hands';
 import { PIT_ENTRY_LEVEL } from '../../../shared/config/pit-config';
 import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/database/database.service';
 
@@ -51,24 +53,28 @@ interface Live {
 }
 
 /** The Pit resumed from `pitParty` (null: a fresh run) while the town holds `roster`. */
-async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] | null) {
+async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] | null, rosterIdentity = new RosterIdentityService()) {
     const before = structuredClone(roster);
     const updateRosterEntry = vi.fn(async () => undefined);
     const setLeader = vi.fn(async () => undefined);
     const spawnAllyEntity = vi.fn(async (_entry: PmdRosterEntry) => true);
     const setRunLeader = vi.fn();
+    const settleParkedHands = vi.fn(async () => undefined);
     const rows = () => structuredClone(roster);
+    const getLeader = vi.fn(async () => rows().find(row => row.partySlot === 0));
     const target = Object.assign(Object.create(DungeonScene.prototype) as object, {
         sceneVisit: {},
+        rosterIdentity,
         run: {
             isPit: () => true, isSeeded: () => false, isDojo: () => false, dojoBout: () => null,
             isActive: () => true, isJoiningInProgress: () => false, partyRun: () => false,
-            peekPitParty: () => pitParty, peekResumeFloor: () => (pitParty ? 8 : undefined), floorTileset: () => 'TinyWoods',
+            resumesLiveHands: () => hasLiveHands({ pitParty: pitParty ?? undefined }), peekPitParty: () => pitParty, peekResumeFloor: () => (pitParty ? 8 : undefined), floorTileset: () => 'TinyWoods',
         },
         session: { isActive: () => false, peers: () => [], setRunLeader },
         saveService: {
             getRoster: async () => rows(),
-            getLeader: async () => rows().find(row => row.partySlot === 0),
+            getLeader,
+            settleParkedHands,
             getParty: async () => rows().filter(row => row.partySlot >= 0).sort((a, b) => a.partySlot - b.partySlot),
             updateRosterEntry,
             setLeader,
@@ -98,6 +104,8 @@ async function enterPit(roster: PmdRosterEntry[], pitParty: PmdPitPartyMember[] 
         sprite: live.currentPokemonId,
         partners: spawnAllyEntity.mock.calls.map(([entry]) => entry),
         setRunLeader,
+        settleParkedHands,
+        getLeader,
         /** Nothing about the town team was written or changed. */
         expectTownUntouched: () => {
             expect(updateRosterEntry).not.toHaveBeenCalled();
@@ -113,7 +121,7 @@ describe('a resumed Pit run plays its paused team', () => {
     it('the Frosmoth that led it leads it again, with a Bulbasaur leading in town', async () => {
         const h = await enterPit([
             member('bulbasaur', 'Bulbasaur', 1, 0),
-            member('frosmoth', 'Frosmoth', 873, -1, { shiny: true, nickname: 'Haven' }),
+            member('frosmoth', 'Frosmoth', 873, -1, { shiny: true, nickname: 'Haven', heldItem: 'oran_berry' }),
         ], [FROSMOTH]);
 
         expect(h.leader).toMatchObject({
@@ -138,6 +146,22 @@ describe('a resumed Pit run plays its paused team', () => {
         expect(h.leader.id).toBe('frosmoth');
         expect(h.partners).toHaveLength(1);
         expect(h.partners[0]).toMatchObject({ id: 'natu', species: 'Natu', level: 29, moves: ['Peck', 'Night Shade'] });
+        h.expectTownUntouched();
+    });
+
+    it('the register named two of them while the resume was armed: both still come, under their new ids', async () => {
+        const identity = new RosterIdentityService();
+        identity.publishRename({ from: 'frosmoth', to: 'server-1' });
+        identity.publishRename({ from: 'natu', to: 'server-2' });
+        const h = await enterPit([
+            member('bulbasaur', 'Bulbasaur', 1, 0),
+            member('server-1', 'Frosmoth', 873, -1, { heldItem: 'power_band' }),
+            member('server-2', 'Natu', 177, -1),
+        ], [FROSMOTH, NATU], identity);
+
+        // Its slot still speaks for the copy's hand: no copy without a member (`handOwn`)
+        expect(h.leader).toMatchObject({ id: 'server-1', species: 'Frosmoth', level: 31, heldItem: 'power_band' });
+        expect(h.partners.map(entry => [entry.id, entry.level])).toEqual([['server-2', 29]]);
         h.expectTownUntouched();
     });
 
@@ -170,10 +194,30 @@ describe('a resumed Pit run plays its paused team', () => {
         h.expectTownUntouched();
     });
 
+    it('it holds what town left it holding, not what the snapshot says', async () => {
+        const h = await enterPit([
+            member('frosmoth', 'Frosmoth', 873, 0),
+            member('natu', 'Natu', 177, 1, { heldItem: 'power_band' }),
+        ], [FROSMOTH, NATU]);
+
+        expect([h.leader, ...h.partners].map(entry => entry.heldItem)).toEqual([null, 'power_band']);
+        h.expectTownUntouched();
+    });
+
+    it('built again from its own row (Try again), the roster goes back to the row first', async () => {
+        const h = await enterPit([
+            member('frosmoth', 'Frosmoth', 873, 0, { heldItem: 'power_band' }),
+        ], [{ ...FROSMOTH, handLive: true }]);
+
+        expect(h.settleParkedHands).toHaveBeenCalledTimes(1);
+        expect(h.settleParkedHands.mock.invocationCallOrder[0]).toBeLessThan(h.getLeader.mock.invocationCallOrder[0]);
+        expect(h.leader.heldItem).toBe('oran_berry');
+    });
+
     it('the next quicksave writes the same team back, so a second resume holds too', async () => {
         const h = await enterPit([
             member('bulbasaur', 'Bulbasaur', 1, 0),
-            member('frosmoth', 'Frosmoth', 873, -1),
+            member('frosmoth', 'Frosmoth', 873, -1, { heldItem: 'oran_berry' }),
         ], [FROSMOTH]);
         Object.assign(h.scene, {
             playerAdapter: {

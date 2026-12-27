@@ -14,14 +14,16 @@ import { ItemGrantService } from '../grant/item-grant.service';
 import { SaveService } from './save.service';
 
 /**
- * Every delivery at an item's bag limit (doc 104 §7), counted copy by copy:
- * under, at and over the limit, with storage free, nearly full and full, and
- * stopped at every write it makes and asked for again.
+ * Every delivery to a bag with one slot left for the item (doc 104 §7), counted
+ * copy by copy: under a stack, at one and past it, with storage free, nearly
+ * full and full, and stopped at every write it makes and asked for again.
  */
 const SEED = 'reviver_seed';
 const LIMIT = bagLimitFor(SEED)!;
 const STACK = BALANCE.itemStackCap;
 const TIER1 = rankForRp(0);
+/** Every slot but one, so the Seeds have a single stack. */
+const OTHERS = TIER1.bagSlots - 1;
 
 interface Row { itemId: string; qty: number; stickyQty?: number; lockedQty?: number; tutorialSkipReceipts?: Record<string, boolean> }
 
@@ -30,9 +32,10 @@ const storageWithRoom = (room: number): Row[] =>
     room === Infinity ? [] : [{ itemId: 'tm_dig', qty: TIER1.storageCap - 1 }, { itemId: SEED, qty: STACK - room }];
 
 function setup(held: number, room = Infinity, extra: { bag?: Row[] } = {}) {
+    const others = extra.bag ?? [{ itemId: 'defense_scarf', qty: OTHERS }];
     const fake = fakeDatabaseService({
         profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
-        bag: [...(held > 0 ? [{ itemId: SEED, qty: held }] : []), ...(extra.bag ?? [])] as unknown as Record<string, unknown>[],
+        bag: [...(held > 0 ? [{ itemId: SEED, qty: held }] : []), ...others] as unknown as Record<string, unknown>[],
         storage: storageWithRoom(room) as unknown as Record<string, unknown>[],
     });
     const { pmdBag, pmdStorage, pmdProfile, pmdPendingGrants, pmdTownRecords } = fake.collections;
@@ -110,7 +113,7 @@ const PATHS: { name: string; locks?: boolean; send: (s: Save, qty: number) => Pr
     { name: 'a delivery with an id', locks: true, send: (s, qty) => s.save().deliverToBag(SEED, qty, 'trade:t:back:reviver_seed') },
 ];
 
-describe('a delivery at an item\'s bag limit', () => {
+describe('a delivery to a bag with one slot for it', () => {
     useBagLimits(true);
 
     const CASES = [
@@ -171,18 +174,17 @@ describe('a delivery at an item\'s bag limit', () => {
         ];
         const bring = (s: Save) => s.save().returnLootToBag(goods, 'tiny-woods:7');
         for (let write = 1; ; write++) {
-            const s = setup(0, 1);
+            // Four free slots: one for the stuck Seeds, two for the loose ones, one for Berries
+            const s = setup(0, 1, { bag: [{ itemId: 'defense_scarf', qty: TIER1.bagSlots - 4 }] });
             s.page.dieAt(write);
             await bring(s).catch(() => undefined);
             const stopped = s.page.died();
             s.reload();
             if (stopped) await bring(s);
-            // The two stuck seeds count toward the limit and stay in the bag
-            expect(s.count(), `write ${write}`).toEqual({ bag: LIMIT, storage: STACK, locked: 0, owed: 4 });
-            expect(s.total('oran_berry')).toBe(25);
-            expect(s.count('oran_berry').bag).toBe(bagLimitFor('oran_berry'));
-            expect(s.count('escape_orb').bag).toBe(3);
-            expect(s.count('power_band').bag).toBe(2);
+            expect(s.count(), `write ${write}`).toEqual({ bag: 15, storage: STACK - 1, locked: 0, owed: 0 });
+            expect(s.count('oran_berry')).toEqual({ bag: 20, storage: 0, locked: 0, owed: 5 });
+            expect(s.count('escape_orb')).toEqual({ bag: 0, storage: 0, locked: 0, owed: 3 });
+            expect(s.count('power_band')).toEqual({ bag: 0, storage: 0, locked: 0, owed: 2 });
             expect(s.receipts()).toEqual([]);
             if (!stopped) return;
         }
@@ -297,14 +299,16 @@ describe('a delivery at an item\'s bag limit', () => {
             expect(s.total()).toBe(0);
         });
 
-        it('with the cap, sends the copies past the limit to storage', async () => {
-            const s = setup(8);
+        it('with the cap, opens another stack while a slot is free, and refuses what does not fit whole', async () => {
+            const s = setup(8, Infinity, { bag: [{ itemId: 'defense_scarf', qty: OTHERS - 1 }] });
             expect(await s.save().addToBag(SEED, 5, { enforceCap: true })).toBe(true);
-            expect(s.count()).toEqual({ bag: LIMIT, storage: 3, locked: 0, owed: 0 });
+            expect(s.count()).toEqual({ bag: LIMIT + 3, storage: 0, locked: 0, owed: 0 });
+            expect(await s.save().addToBag(SEED, LIMIT, { enforceCap: true })).toBe(false);
+            expect(s.count()).toEqual({ bag: LIMIT + 3, storage: 0, locked: 0, owed: 0 });
         });
     });
 
-    it('a market parcel past the limit says how it was divided', async () => {
+    it('a market parcel the bag has no slot for all of says how it was divided', async () => {
         const s = setup(8);
         const parcel: Withdrawal = { ...WITHDRAWAL, payload: { kind: 'item', itemId: SEED, qty: 5 } };
         expect(await s.save().applyVaultWithdrawal(parcel)).toEqual({ applied: true, kind: 'item', itemId: SEED, toBag: 2, toStorage: 3 });

@@ -217,7 +217,7 @@ function square(
     id: string,
     requires: Gate,
     priority: number,
-    extra: Partial<Pick<StoryBeatDef, 'key' | 'personal' | 'required' | 'status' | 'clock' | 'nudgeKey' | 'dismissible'>> = {},
+    extra: Partial<Pick<StoryBeatDef, 'key' | 'personal' | 'required' | 'status' | 'clock' | 'nudgeKey' | 'heldNudgeKey' | 'dismissible'>> = {},
 ): StoryBeatDef {
     return { id, requires, home: { kind: 'hub' }, patience: 0, priority, ...extra };
 }
@@ -313,7 +313,8 @@ export const ACT4_CAMPAIGN = defineCampaign({
         // festival (§16.3). Not required, but it is the Chasm's door.
         square(B.walk, beat(B.festival), 94, {
             clock: ACT4_WALK_CLOCK,
-            nudgeKey: 'story.act4.nudge.walk',
+            heldNudgeKey: 'story.act4.nudge.walk',
+            nudgeKey: 'story.act4.nudge.walk-open',
             required: false,
             dismissible: false,
         }),

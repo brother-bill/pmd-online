@@ -1,5 +1,5 @@
 // The chat's HUD chrome in its own units: shared by the widget
-// (chat-widget.component.ts) and its help dialog (chat-help.component.ts),
+// (chat-widget.component.ts) and its channel menu (chat-channel-menu.component.ts),
 // which is its own component so that the widget's stylesheet stays under
 // the 12 kB anyComponentStyle budget (angular.json).
 

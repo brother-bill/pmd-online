@@ -604,6 +604,9 @@ export function applyCombatSheet(
     // a sheet without it is a body no hit has landed on.
     if (sheet.hitsTaken) stats.hitsTaken = sheet.hitsTaken;
     else if (stats.hitsTaken !== undefined) stats.hitsTaken = undefined;
+    // The moves it has cast on this floor, whole, the same way.
+    if (sheet.movesUsed) stats.movesUsed = [...sheet.movesUsed];
+    else if (stats.movesUsed !== undefined) stats.movesUsed = undefined;
     if (sheet.pp !== undefined) {
         mirror.movePp = {};
         sheet.pp.forEach((pp, slot) => {

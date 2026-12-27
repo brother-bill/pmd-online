@@ -16,9 +16,6 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-    createLibOverlay,
-    LibButtonToggleComponent,
-    LibButtonToggleGroupComponent,
     LibGameButtonDirective,
     LibGameCountComponent,
     LibGameDragHandleDirective,
@@ -28,7 +25,6 @@ import {
     type LibGameDragEnd,
     LibToolTipDirective,
 } from '@singularity/ngx-ui';
-import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { FocusKeyManager } from '@angular/cdk/a11y';
 import {
     LibGameMenuComponent,
@@ -40,7 +36,7 @@ import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
 import { ChatQuickLabelComponent } from './chat-quick-label.component';
-import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
+import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow } from './chat-channel-menu.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -57,7 +53,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../lib/chat/chat-transcript';
 import { translateLine } from '../../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { CHAT_CHANNEL_KEYS, CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
+import { CHAT_CHANNEL_KEYS, CHAT_CHANNEL_NAME_KEYS, CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatChannel, ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
 import { SCROLL_KEYS, scrollListBy } from '../../../../shared/lib/input/scroll-step';
@@ -85,7 +81,8 @@ import { PORTRAIT_FILL_SCENES } from '../../../../core/components/phaser-game/ga
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../shared/components/rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
-import type { HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { CHAT_SAID_ID, HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
@@ -96,17 +93,10 @@ import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fo
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
-import {
-    clampPanelRect,
-    collapsedDragRects,
-    movedRect,
-    rectToLayout,
-    resizedRect,
-    type ResizeInput,
-    solveFloatingRect,
-    type PanelFrame,
-} from './chat-panel-geometry';
-import { HUD_OBSTACLE_ATTR, readHudObstacles } from '../../../../shared/lib/hud-obstacle/hud-obstacle';
+import { ChatDeckCover } from './chat-deck-cover';
+import { clampPanelRect, rectToLayout, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
+import { PanelDrag, type PanelDragKind } from '../../../../shared/lib/floating-panel/panel-drag';
+import { FloatingPanelPlacement, type PlacedRect } from '../../../../shared/lib/floating-panel/panel-placement';
 import type { NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
@@ -116,55 +106,25 @@ const PAD_ACTIONS = {
     CLOSE: 'chatClose',
 } as const;
 
+/** Who hears a line said now: `ChatWidgetComponent.reach`. */
+export type ChatReach = 'solo' | 'world' | 'party' | 'worldParty';
+
 /**
- * Where the help dialog opens against its info button: above the footer,
- * its right edge on the button's (the button is the footer's last control),
- * and below it where there is no room above, which is a phone held sideways,
- * whose composer hangs from the top of the screen.
+ * What the field is `aria-describedby`: solo, the line saying a solo send is
+ * heard by nobody else, and while composing the key hint. Constants rather
+ * than generated ids because exactly one chat widget is mounted per document.
  */
-const HELP_POSITIONS: ConnectedPosition[] = [
-    { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -6 },
-    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 6 },
-];
+const CHAT_NO_PARTY_REASON_ID = 'pmd-chat-no-party-reason';
+const CHAT_KEY_HINT_ID = 'pmd-chat-key-hint';
 
-/** Which handle a drag came from (#6128): the Move handle or the Resize grip. */
-type LayoutDragKind = 'move' | 'resize';
-
-/** A drag in progress: where the panel stood, and where it would stand now. */
+/** A drag in progress (`PanelDrag`), and the panel it previews on. */
 interface LayoutDrag {
-    readonly kind: LayoutDragKind;
-    readonly start: NoticeRect;
-    readonly frame: PanelFrame;
+    readonly session: PanelDrag;
     /** It began on the docked panel, which is previewed in place (see `previewDocked`). */
     readonly docked: boolean;
     readonly panel: HTMLElement;
     /** The inline styles the docked preview writes, as they were before it. */
     readonly saved: Readonly<Record<'transform' | 'width' | 'height', string>>;
-    /**
-     * Set when it began on the collapsed panel (folded, or faded): the
-     * expanded panel's height, px, which is what a drop saves. The panel is
-     * drawn at its own height meanwhile (`collapsedDragRects`, #6941 bug 1).
-     */
-    readonly expandedHeight: number | null;
-    /** What a drop saves: the expanded box, for a collapsed panel too. */
-    rect: NoticeRect | null;
-    /**
-     * A resize of the collapsed panel that a drop now ends expanded, at
-     * `rect` (`collapsedDragRects`, owner 2026-12-17).
-     */
-    expands: boolean;
-    /**
-     * Steps (keys, the d-pad, the stick) only: how far up the drag stood
-     * after the step that first took it up, px, which was the expand
-     * (`ResizeInput`). Null until a step goes up.
-     */
-    firstUp: number | null;
-}
-
-/** A floating panel's box and the viewport height it was solved in (its foot is a `bottom`). */
-interface PlacedRect {
-    readonly rect: NoticeRect;
-    readonly viewportHeight: number;
 }
 
 /** The floating panel's drag preview: sized, or (collapsed) as tall as its content. */
@@ -172,11 +132,8 @@ interface LivePlacedRect extends PlacedRect {
     readonly sized: boolean;
 }
 
-/** Quick Chat menu payload: a group drill-down, a sendable phrase, or (a pad's way to it) a channel. */
-type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string } | { type: 'channel'; id: ChatChannel };
-
-/** The Quick Chat menu's channel page, beside the phrase groups' ids. */
-const QUICK_CHANNELS = 'channels';
+/** Quick Chat menu payload: a group drill-down, a sendable phrase, or (a pad's way to it) the channel menu. */
+type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string } | { type: 'channels' };
 
 /**
  * The one chat key, and the one label for it.
@@ -270,8 +227,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
  *   never fades (owner 2026-11-03).
  * - **composing** (`chat.panelOpen()`) — input focused, another player's
  *   row opens that line's actions menu, Quick Chat and the on-screen
- *   keyboard one press away, and an info button that opens the chat's help (the key hints, the session notice,
- *   Play Together) in a small dialog. The rows are still ONE tab stop, the
+ *   keyboard one press away. The rows are still ONE tab stop, the
  *   log: the arrows walk them from there (`onLogKeydown`, CDK's
  *   `FocusKeyManager`), so a long transcript is not fifty Tabs between the
  *   head and the field.
@@ -300,12 +256,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
-        ChatHelpComponent,
+        ChatChannelMenuComponent,
         ChatLineActionsComponent,
         ChatFriendPickerComponent,
         ChatQuickLabelComponent,
-        LibButtonToggleComponent,
-        LibButtonToggleGroupComponent,
         DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
@@ -351,7 +305,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 [rank]="rankBadge(entry)"
                 [decorative]="true" />
             }
-            <!-- The line's channel in words (doc 84): Team, Town or Friends.
+            <!-- The line's channel in words (doc 84): Team, Town, Friends or Guild.
                  Its colour repeats the word and carries nothing alone. -->
             @let channel = chat.channelOf(entry);
             @if (channel) {
@@ -366,6 +320,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         @if (entry.direct?.undelivered) {
         <!-- What the relay said, which is never why (doc 84 §4.2). -->
         <p class="notice undelivered">{{ t('story.chat.friends.unreachable', { name: entry.direct.name }) }}</p>
+        } @else if (entry.guild?.unheard) {
+        <p class="notice undelivered">{{ t('story.chat.guild.unheard') }}</p>
         }
         </ng-template>
 
@@ -397,6 +353,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.duo]="inDock && twoRows()"
             [class.deck-corners]="logPlacement() === 'left'"
             [class.dock-start]="inDock && cornerPanel()"
+            [class.over-view]="overView()"
             [class.dock-left]="inDock && (logPlacement() === 'left' || compactRest())"
             [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
@@ -432,28 +389,32 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             <div class="log-head">
                 <span class="log-title" data-wheel-avoid aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (chat.channelChoice() && !logOnly() && !compactRest()) {
-                <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
-                     there are, and only with two or more. A radio group:
-                     each option's word opens its name (2.5.3), which says
-                     who hears the next line. A press keeps focus where it
-                     was, as the fold arrow's does, so a half-typed line
-                     survives a switch. A tab stop at rest as well (owner
-                     2026-12-09: the whole HUD can be tabbed through). -->
-                <lib-button-toggle-group
-                    class="channel-group"
-                    data-wheel-avoid
-                    variant="game"
-                    [aria-label]="t('story.chat.channel.label')"
-                    [value]="chat.channel()"
+                <!-- The channel in use (doc 84 §3.1), only with two or more to
+                     pick from. It opens the menu of them, each with who
+                     hears it. A press moves no focus by itself, as the
+                     fold arrow's does not, so the menu can give focus back
+                     to a half-typed line. A tab stop at rest as well (owner
+                     2026-12-09: the whole HUD can be tabbed through). It is
+                     its name and no icon: a chevron here read as a second
+                     fold arrow. -->
+                <button
+                    #channelButton
+                    type="button"
+                    libGameBtn variant="secondary" class="channel-btn" data-wheel-avoid
+                    aria-haspopup="listbox"
+                    [attr.data-channel]="chat.channel()"
+                    [attr.aria-expanded]="channelMenuOpen()"
+                    [attr.aria-controls]="channelMenuId"
+                    [libTooltip]="channelSays(chat.channel())" libTooltipPosition="above" libTooltipPassEscape
                     (mousedown)="$event.preventDefault()"
-                    (valueChange)="pickChannel($event)">
-                    @for (channel of chat.channels(); track channel) {
-                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [libTooltip]="channelSays(channel)" libTooltipPosition="above" libTooltipPassEscape>
-                        <span aria-hidden="true">{{ t(channelKeys[channel]) }}</span>
-                        <span class="sr-only">{{ channelSays(channel) }}</span>
-                    </lib-button-toggle>
-                    }
-                </lib-button-toggle-group>
+                    (click)="toggleChannelMenu()">{{ t(channelNameKeys[chat.channel()]) }}</button>
+                <app-chat-channel-menu
+                    [covered]="covered()"
+                    [rows]="channelRows()"
+                    [channel]="chat.channel()"
+                    [below]="touch.isPortraitTouch()"
+                    (picked)="onChannelPicked($event)"
+                    (dismissed)="returnFromChannels()" />
                 }
                 @if (movable()) {
                 <!-- Move (#6128 item 1): beside the fold arrow. A drag moves
@@ -544,8 +505,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 [options]="quickOptions()"
                 [(activeIndex)]="quickIndex"
                 [ariaLabel]="t('story.chat.quickTitle')"
-                [keyboardEnabled]="!dialogService.hasOpenDialogs()"
-                [gamepadEnabled]="!dialogService.hasOpenDialogs()"
+                [keyboardEnabled]="!covered()"
+                [gamepadEnabled]="!covered()"
                 (selected)="onQuickSelected($event)"
                 (back)="onQuickBack()" />
             <button type="button" libGameBtn variant="secondary" (click)="closePanel()">
@@ -554,12 +515,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             } @else if (actionsFor(); as entry) {
             <app-chat-line-actions
                 [entry]="entry"
+                [covered]="covered()"
                 (back)="closeActions()"
                 (announce)="announcement.set($event)"
                 (handedOff)="onActionsHandedOff()" />
             } @else {
             @if (picking()) {
-            <app-chat-friend-picker (picked)="onFriendPicked($event)" (back)="onPickerBack()" />
+            <app-chat-friend-picker [covered]="covered()" [paused]="channelMenuOpen()" (picked)="onFriendPicked($event)" (back)="onPickerBack()" />
             } @else {
             <div
                 #logBox
@@ -569,6 +531,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 data-hud-entry
                 aria-live="off"
                 tabindex="0"
+                [attr.data-pmd-scroll-region]="overView() ? '' : null"
                 appPmdPager
                 (pmdPageTurn)="pageLog($event)"
                 (scroll)="onLogScroll($event)"
@@ -624,8 +587,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             @if (compactRest()) {
             <!-- No footer: every px of a phone on its side is the log's. -->
             } @else if (!logOnly()) {
-            @if (chat.friendsLost() && chat.panelOpen()) {
-            <p class="notice undelivered">{{ t('story.chat.friends.lost') }}</p>
+            @if (lostKey(); as lost) {
+            @if (chat.panelOpen()) {
+            <p class="notice undelivered">{{ t(lost) }}</p>
+            }
             }
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
@@ -635,7 +600,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <!-- Folds to the icon alone when the row is short, before
                          the field gives up any of its 120px (the label stays
                          the button's name; ChatQuickLabelComponent). -->
-                    <app-chat-quick-label class="quick-label" [class.resting]="!chat.panelOpen()">{{ t('story.chat.quick') }}</app-chat-quick-label>
+                    <app-chat-quick-label class="quick-label">{{ t('story.chat.quick') }}</app-chat-quick-label>
                 </button>
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
@@ -669,7 +634,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [libTooltip]="chat.panelOpen() ? '' : pillTitle()" libTooltipPosition="above" libTooltipPassEscape
                     [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
                     [attr.aria-label]="chat.panelOpen() ? talkPlaceholder() : pillLabel()"
-                    [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
+                    [attr.aria-describedby]="fieldDescribedBy()"
                     (keydown)="onInputKeydown($event)" />
                 <!-- Small icons (owner 2026-11-03): the words are their
                      accessible names and their tooltips. -->
@@ -701,23 +666,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @if (!chat.panelOpen() && chat.unread() > 0) {
                 <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
-                <!-- Where the close button was (owner playtest 2026-11-14):
-                     the chat's help, behind an info icon. The corner arrow
-                     is the way out now. -->
-                @if (chat.panelOpen()) {
-                <button
-                    #helpButton
-                    type="button"
-                    libGameBtn variant="secondary" class="help-btn icon-btn"
-                    aria-haspopup="dialog"
-                    [attr.aria-expanded]="helpOpen()"
-                    [attr.aria-controls]="helpId"
-                    [libTooltip]="t('story.chat.help')" libTooltipPosition="above" libTooltipPassEscape
-                    [attr.aria-label]="t('story.chat.help')"
-                    (click)="toggleHelp()">
-                    <app-hud-icon name="status" />
-                </button>
-                }
             </div>
             } @else if (soloLog()) {
             <!-- Where the chat's own button stands: a stray tap here used to
@@ -742,30 +690,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             @if (keyboardOpen() && canTalk() && chat.panelOpen() && !picking()) {
-            <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
+            <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked() || channelMenuOpen()"
                 (send)="sendTeamTalk(draft())" />
             }
             }
 
-            <!-- The help, a small non-modal dialog the info button opens
-                 (ChatHelpComponent). It stays in the DOM while shut
-                 ([hidden]), so the solo field's aria-describedby (its
-                 soloHint) always resolves; open, it is lifted into an
-                 overlay pane (createLibOverlay), which gives it Esc,
-                 click-away and focus return to the info button. Log-only
-                 has no info button, so no help either. -->
             @if (!logOnly()) {
-            <app-chat-help
-                #helpBox
-                [hidden]="!helpOpen()"
-                [hint]="hintText()"
-                [reach]="reach()"
-                [worldNoticeKey]="worldNoticeKey"
-                [canStartParty]="!store.dungeonActive()"
-                [canResetLayout]="movable() && uiSettings.chatLayout() !== undefined"
-                (startParty)="openPartyDialog()"
-                (resetLayout)="resetLayout()"
-                (dismiss)="closeHelp()" />
+            <!-- The field's descriptions (fieldDescribedBy). Drawn, they are
+                 the resting field's tooltip (pillTitle) and its prompt. -->
+            <p hidden [id]="noPartyReasonId">{{ t('story.chat.soloHint') }}</p>
+            <p hidden [id]="keyHintId">{{ hintText() }}</p>
             }
         </section>
         </ng-template>
@@ -816,14 +750,14 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         }
 
         <!-- Combat stays quiet. One latest peer line is announced politely. -->
-        <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+        <p class="sr-only" [id]="saidId" role="status" aria-live="polite">{{ announcement() }}</p>
         }
     `,
     styles: [
         `
             // The dungeon HUD's chrome: the panel family this log is drawn in.
             @use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
-            // design-em() and the panel's chrome, shared with the help dialog.
+            // design-em() and the panel's chrome, shared with the channel menu.
             @use './chat-chrome' as *;
 
             /*
@@ -884,7 +818,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                    keep its own box. 'normal' is what is not allowed here: it
                    re-rounds to whole device pixels at every used font size,
                    and this font size now varies with the setting.
-                   This is the CHROME's box (buttons, composer, help); the
+                   This is the CHROME's box (buttons, composer); the
                    transcript states a tighter one of its own on '.chat-log'
                    — see the note there. */
                 line-height: 1.25;
@@ -918,8 +852,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /*
              * The HUD panel's chrome (_chat-chrome.scss's panel-chrome): the
              * panel and the cafe's resting icon both wear it, and the
-             * placeholder emits it once for the two. The help dialog
-             * (chat-help.component.ts) includes the same mixin.
+             * placeholder emits it once for the two. The channel
+             * menu (chat-channel-menu.component.ts) includes the same mixin.
              */
             %hud-panel-chrome {
                 @include panel-chrome;
@@ -966,12 +900,12 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 box-sizing: border-box;
                 width: min(30em, calc(100dvw - 24px));
                 /* The floor that keeps the footer whole: Quick Chat folded to
-                   its icon, the field's 120px, three icons and the gaps (see
+                   its icon, the field's 120px, the icons beside it and the gaps (see
                    .talk-input). Off a floor a 390px window gave the docked
                    panel 40vw, 156px, and the field 20px of it. Never wider
                    than the screen. */
                 min-width: min(calc(140px + 10em), calc(100dvw - 24px));
-                /* Real viewport caps: help and controls remain reachable at
+                /* Real viewport caps: the controls remain reachable at
                    high magnification by scrolling the panel if necessary. */
                 max-width: calc(100dvw - 24px);
                 max-height: 48dvh;
@@ -1214,7 +1148,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 --hud-icon-size: 1em;
             }
 
-            /* The on-screen keyboard, send and help: small icon buttons
+            /* The on-screen keyboard and send: small icon buttons
                (owner 2026-11-03), named by aria-label and title. */
             .icon-btn {
                 display: inline-flex;
@@ -1229,8 +1163,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* The global .lib-game-btn is authored in real px (padding
                6px 16px) for a pane that magnifies it with 'zoom'. Nothing
                magnifies it here, so the widget's own buttons restate their
-               box in em. The help dialog's buttons (chat-help.component.ts)
-               take the same box. */
+               box in em. */
             .chat-panel .lib-game-btn {
                 padding: 0.3em 0.7em;
                 border-radius: 0.25em;
@@ -1272,9 +1205,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 overflow-y: auto;
             }
 
-            /* The help dialog and its look: ChatHelpComponent
-               (chat-help.component.ts). */
-
             /* The battle log's rows (.message) and their colours are
                DungeonLogLineComponent's (dungeon-log-line.component.ts). */
 
@@ -1302,19 +1232,21 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 text-transform: uppercase;
             }
 
-            /* Team / Town / Friends (doc 84): beside the fold arrow, each
-               option's hit area the 24 CSS px floor (2.5.8). */
-            .channel-group {
+            /* The channel in use (doc 84), beside the fold arrow: its name, on
+               one line. The hit area is the 24 CSS px floor
+               (2.5.8) at the least, 44 on a touch screen (below). */
+            .channel-btn {
+                display: inline-flex;
+                align-items: center;
                 margin-left: auto;
+                min-height: max(24px, 1.1em);
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                line-height: 1;
                 white-space: nowrap;
-                --lib-game-toggle-gap: 2px;
-                --lib-game-toggle-padding: 0 0.4em;
-                --lib-game-toggle-min-height: max(24px, 1.1em);
-                --lib-game-btn-font-size: 1em;
-                --lib-game-btn-line-height: 1;
-                --lib-game-btn-border-width: max(1px, 0.03em);
-                --lib-game-btn-radius: 0.25em;
+            }
+
+            .chat-panel .channel-btn.lib-game-btn {
+                padding: 0 0.5em;
             }
 
             /* Who a Friends line goes to. */
@@ -1329,7 +1261,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             /* A line's channel tag: the word, in the colour of its channel,
                the accents this log already draws text in (an ally's name, a
-               peer's, and the key hint's gold for Friends). */
+               peer's, and the key hint's gold for Friends), and the Guild's own. */
             .channel {
                 flex: none;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
@@ -1342,6 +1274,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             .channel[data-channel='friends'] {
                 color: var(--pmd-gold);
+            }
+
+            .channel[data-channel='guild'] {
+                color: var(--pmd-guild);
             }
 
             .undelivered {
@@ -1441,9 +1377,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 /*
                  * A finger's targets (hub audit 2026-11-06: on a phone Quick
                  * Chat was 71x22, the keyboard and send icons 24x24 and the
-                 * field 27px tall). Every control in the panel and its help
+                 * field 27px tall). Every control in the panel
                  * is at least 44 CSS px tall on a touch screen, and the
-                 * square icon buttons (keyboard, send, help, the corner
+                 * square icon buttons (keyboard, send, the corner
                  * arrow) 44 wide.
                  * A real box, not an invisible slop around a small one: the
                  * footer sets them a few px apart, so slop wide enough for
@@ -1462,12 +1398,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     min-width: 44px;
                 }
 
-                .channel-group {
-                    --lib-game-toggle-min-height: 44px;
-                }
-
                 /* The footer's floor in 44px targets: Quick Chat's icon, the
-                   field's 120px, three icons, the gaps and the panel's own
+                   field's 120px, the icons beside it, the gaps and the panel's own
                    padding (see .talk-input). */
                 .chat-panel {
                     min-width: min(340px, calc(100dvw - 24px));
@@ -1646,7 +1578,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* A phone's composer off a floor: the room its lane has, over L
                or beside it (hud-dock.component.ts, --lane-room). Two rows,
                not three, so the transcript gets the height: the lines, then
-               the footer with the corner arrow (and the channels) at its
+               the footer with the corner arrow (and the channel) at its
                end. The head comes first in the document and so in the Tab
                order; the dense flow puts it after the footer in its row.
                An open panel is .dock-left only on a touch screen on its side
@@ -1785,7 +1717,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * the thin game scrollbar); the log's name rides the top edge as
              * a gold tab and the fold arrow sits in the corner, so neither
              * costs a row. Composing may grow it (Quick Chat, the on-screen
-             * keyboard, the town's help); folded it is the newest two lines,
+             * keyboard); folded it is the newest two lines,
              * and folded and idle off a floor it is the footer only.
              *
              * Font: the transcript and the input row draw at 0.72em of the
@@ -1855,8 +1787,22 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 width: max(calc(100% - (#{design-em(16px)} - 12px)), min(24em, 40vw));
             }
 
+            /* Over a full view (app-hud-dock-lane): the view says how much
+               room there is, and the panel gives back what it lacks. */
+            .chat-panel.over-view {
+                flex: 0 1 auto;
+                min-height: 0;
+                max-height: 100%;
+            }
+
+            /* Only as tall as its lines there, so the first one stands
+               right under the name tab: room for the tab's lower half. */
+            .chat-panel.over-view.dock-start {
+                padding-top: design-em(20px);
+            }
+
             /* The HUD short of room (PhoneLayoutService.snug): the floor's
-               footer at its smallest, the field's 120px and the three icons,
+               footer at its smallest, the field's 120px and the icons beside it,
                which is what lets the bar stand beside the log. */
             .chat-panel.dock-start.snug {
                 min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
@@ -1916,13 +1862,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * arrow and the log's scrollbar were "overflowing ontop of each
              * other"). Up there it is out of the transcript's box entirely,
              * so the scrollbar keeps its whole track and the text its whole
-             * measure. The channel switch (doc 84) rides it too, just left of the
+             * measure. The channel button (doc 84) rides it too, just left of the
              * arrow, in the arrow's own type size so the two read as one
              * strip, and on a desktop so do the handles (below). The head
              * ignores the pointer; each control takes it back.
              */
             .chat-panel.tabbed .log-fold,
-            .chat-panel.tabbed .channel-group,
+            .chat-panel.tabbed .channel-btn,
             .chat-panel.tabbed .log-handle {
                 position: absolute;
                 /* Half its own height up (its min-height, above), by 'top'
@@ -1937,7 +1883,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 right: design-em(14px);
             }
 
-            .chat-panel.tabbed .channel-group {
+            .chat-panel.tabbed .channel-btn {
                 right: calc(#{design-em(14px)} + var(--chat-strip-btn) + #{design-em(6px)});
                 margin-left: 0;
             }
@@ -1971,7 +1917,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * the HUD dock for screen space: 'position: fixed' (the base
              * rule), its left edge, foot, width and resting height written
              * inline by the widget (floatStyle), which solves them against
-             * the marked HUD pieces (chat-panel-geometry.ts). It wears the
+             * the marked HUD pieces (floating-panel/panel-geometry.ts). It wears the
              * desktop dock's look: the name tab and the control strip ride
              * its top edge, the transcript and the footer at the HUD body's
              * 0.72em. The base caps are the dock's business, not a floating
@@ -2002,7 +1948,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /*
              * The strip with the handles: from the corner in, the Resize
              * grip, the fold arrow and Move, each one button wide, then the
-             * channel switch, a gap apart. Only where the panel may be moved, so only
+             * channel button, a gap apart. Only where the panel may be moved, so only
              * in the dock's bottom-left corner or floating (.tabbed).
              */
             .chat-panel .chat-move {
@@ -2022,7 +1968,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 right: calc(2 * var(--chat-strip-btn) + #{design-em(12px)});
             }
 
-            .chat-panel.with-handles .channel-group {
+            .chat-panel.with-handles .channel-btn {
                 right: calc(3 * var(--chat-strip-btn) + #{design-em(18px)});
             }
 
@@ -2092,13 +2038,32 @@ export class ChatWidgetComponent {
     protected readonly draft = signal('');
     protected readonly keyboardOpen = signal(false);
     protected readonly pickerBlocked = computed(() =>
-        this.dialogService.hasOpenDialogs() || this.store.groundMenuOpen() ||
+        this.covered() || this.store.groundMenuOpen() ||
         this.store.moveWheelOpen() || this.store.hudFocusActive() ||
         this.chat.emoteWheelOpen() || this.hubMenu.open(),
     );
     private toggleHeld = false;
+
+    // ─── over a full view (Whiscash Pond, owner 2026-12-26) ───
+
+    private readonly dock = inject(HudDockService);
+    /**
+     * The full view that has given the chat a place inside it, or null. The
+     * chat docks in its lanes (`dockSide`), rests and composes there, and
+     * hands focus back to it (`focusGame`).
+     */
+    protected readonly overView = computed(() => this.dock.view() !== null);
+    /**
+     * Something over the chat holds the keys and the pad: a dialog, or a full
+     * view, which counts as one. Over a view that has given the chat a place
+     * only a dialog pane does, since the view itself is under the chat.
+     */
+    protected readonly covered = computed(() =>
+        this.overView() ? this.dialogService.hasOpenPanes() : this.dialogService.hasOpenDialogs(),
+    );
     /** The desktop composer's height off the HUD (`chat-composer-height.ts`). */
     private readonly composerSizer = new ComposerHeightSizer(BALANCE.chatComposerObstacleGapPx);
+    private readonly deckCover = new ChatDeckCover(inject(TouchDeckYieldService));
 
     protected readonly maxChars = BALANCE.chatMaxChars;
     private readonly history = new ChatTranscript();
@@ -2109,41 +2074,32 @@ export class ChatWidgetComponent {
     });
 
     /**
-     * `aria-describedby` target for the solo state's field: the one line
-     * saying a solo send is heard by nobody else, which is the help's.
+     * The field's descriptions, kept in the DOM unseen: solo, the one line
+     * saying a send is heard by nobody else, and while composing the key hint
+     * (at rest the field's own tooltip and prompt say it).
      */
     protected readonly noPartyReasonId = CHAT_NO_PARTY_REASON_ID;
+    protected readonly keyHintId = CHAT_KEY_HINT_ID;
+    protected readonly fieldDescribedBy = computed(() => {
+        const ids = [
+            this.reach() === 'solo' ? CHAT_NO_PARTY_REASON_ID : '',
+            this.chat.panelOpen() ? CHAT_KEY_HINT_ID : '',
+        ];
+        return ids.filter(Boolean).join(' ') || null;
+    });
 
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
-    /** The help's host element: what the overlay lifts into its pane. */
-    private readonly helpBox = viewChild('helpBox', { read: ElementRef<HTMLElement> });
-    private readonly helpButton = viewChild<ElementRef<HTMLButtonElement>>('helpButton');
-
-    /**
-     * The chat's help, behind the footer's info button (owner playtest
-     * 2026-11-14: the always-on "Press T or Enter to chat" line "is not
-     * helpful and just wastes space"). The dialog is `ChatHelpComponent`;
-     * the widget opens and shuts it.
-     */
-    protected readonly helpId = CHAT_HELP_ID;
-    protected readonly helpOpen = signal(false);
-
-    /**
-     * ngx-ui's one floating-panel primitive: Escape closes it (and only it,
-     * the composer stays) with focus back on the info button; a pointer
-     * anywhere else closes it where the pointer went; Tab stays inside while
-     * it is open. It opens on the dialog itself, so a screen reader reads
-     * its name and the hints from the top.
-     */
-    private readonly helpOverlay = createLibOverlay({
-        panelClass: 'pmd-chat-help-pane',
-        closeOnOutsidePointer: 'pointerdown',
-        positions: HELP_POSITIONS,
-        initialFocus: () => this.helpBox()?.nativeElement,
-        onClosed: () => this.helpOpen.set(false),
-    });
+    private readonly channelButton = viewChild<ElementRef<HTMLButtonElement>>('channelButton');
+    private readonly channelMenu = viewChild(ChatChannelMenuComponent);
+    protected readonly channelMenuId = CHAT_CHANNEL_MENU_ID;
+    /** The channel menu is up: it has the keys and the pad, as Quick Chat's menu does. */
+    protected readonly channelMenuOpen = computed(() => this.channelMenu()?.isOpen() ?? false);
+    /** Focus back to where it was when the channel menu opened. */
+    private channelReturn: () => void = () => {};
+    /** The channel menu was opened from the Quick Chat menu, which is a pad's way to it. */
+    private channelsFromQuick = false;
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
     private readonly sceneKey = computed(() => this.scenes.currentScene()?.scene.key ?? null);
@@ -2267,6 +2223,7 @@ export class ChatWidgetComponent {
      * floor's top-left, whose lane is only as wide as the HUD leaves it.
      */
     protected readonly docked = computed(() => {
+        if (this.overView()) return true;
         if (this.floating()) return false;
         if (!this.chat.panelOpen() || this.logPlacement() === 'corner') return true;
         return this.logPlacement() === 'left' && !this.store.dungeonActive();
@@ -2285,9 +2242,11 @@ export class ChatWidgetComponent {
      * under its shoulder row. Lines still float over their speakers, and a
      * tap on the icon opens the log with the composer. On its side, off a
      * floor, every scene rests as the icon too (`shortRest`): the screen has
-     * no height for a resting log.
+     * no height for a resting log. Over a full view it is the view's to say.
      */
     protected readonly iconOnly = computed(() => {
+        const view = this.dock.view();
+        if (view) return view.compact() && !this.chat.panelOpen();
         if (!this.touch.isTouchDevice() || this.chat.panelOpen()) return false;
         if (this.shortRest()) return true;
         const scene = this.sceneKey() ?? '';
@@ -2331,17 +2290,19 @@ export class ChatWidgetComponent {
 
     /**
      * In the world with no party and world talk off: strangers hear Quick
-     * Chat and emotes only (doc 50 §10.4 A). A friend hears both.
+     * Chat and emotes only (doc 50 §10.4 A). A friend and the Guild hear both.
      */
     protected readonly quickOnly = computed(
-        () => this.reach() === 'world' && !this.worldTalk && !this.friendsChannel(),
+        () => this.reach() === 'world' && !this.worldTalk && !this.awayChannel(),
     );
 
     /** The empty log's line: what a first line would reach. */
     protected readonly emptyKey = computed(() =>
         this.logOnly()
             ? 'dungeon.hud.log.empty'
-            : {
+            : this.guildChannel()
+              ? 'story.chat.guild.empty'
+              : {
                   solo: 'story.chat.emptySolo',
                   world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
                   party: 'story.chat.empty',
@@ -2353,8 +2314,14 @@ export class ChatWidgetComponent {
               }[this.reach()],
     );
 
-    /** The channels' words (doc 84), keyed by channel. */
+    /** The channels' words on a line, and their names on the button (doc 84), keyed by channel. */
     protected readonly channelKeys = CHAT_CHANNEL_KEYS;
+    protected readonly channelNameKeys = CHAT_CHANNEL_NAME_KEYS;
+
+    /** The channel menu's rows: only the channels there are now. */
+    protected readonly channelRows = computed<ChatChannelRow[]>(() =>
+        this.chat.channels().map(id => ({ id, name: this.t(CHAT_CHANNEL_NAME_KEYS[id]), who: this.channelSays(id) })),
+    );
 
     /** Talking on the Team channel: two rooms held, the party picked. */
     protected readonly teamChannel = computed(
@@ -2363,6 +2330,19 @@ export class ChatWidgetComponent {
 
     /** Talking to one friend (doc 84 §4.3), or about to pick them. */
     protected readonly friendsChannel = computed(() => this.chat.channel() === 'friends');
+
+    /** Talking to the Guild (doc 102 §4, idea 3). */
+    protected readonly guildChannel = computed(() => this.chat.channel() === 'guild');
+
+    /** Friends or Guild: whoever stands here hears nothing of it. */
+    private readonly awayChannel = computed(() => this.friendsChannel() || this.guildChannel());
+
+    /** Why nothing is sent although a channel is picked: it is gone for now. */
+    protected readonly lostKey = computed(() => {
+        const lost = this.chat.lostChannel();
+        if (lost === null) return null;
+        return lost === 'guild' ? 'story.chat.guild.lost' : 'story.chat.friends.lost';
+    });
 
     private readonly friendPicker = viewChild(ChatFriendPickerComponent);
     /** The player asked for the picker with somebody already picked. */
@@ -2399,12 +2379,13 @@ export class ChatWidgetComponent {
             .reduce((sum, { userId }) => sum + (userId === picked ? 0 : (waiting.get(userId) ?? 0)), 0);
     });
 
-    /** Who hears a line said on `channel`: its word first (2.5.3), an option's name and what a switch says. */
+    /** Who hears a line said on `channel`: under its name in the menu, and what a switch says aloud. */
     protected channelSays(channel: ChatChannel): string {
         if (channel === 'team') return this.t('story.chat.channel.nowTeam');
         if (channel === 'town') {
             return this.t(this.session.isActive() ? 'story.chat.channel.nowTown' : 'story.chat.channel.nowTownAlone');
         }
+        if (channel === 'guild') return this.t('story.chat.channel.nowGuild');
         const friend = this.chat.friend();
         return friend
             ? this.t('story.chat.channel.nowFriends', { name: friend.name })
@@ -2464,6 +2445,8 @@ export class ChatWidgetComponent {
             this.visible() &&
             !this.logOnly() &&
             !this.pickerBlocked() &&
+            // Over the pond Enter is the focused Cast's, or the lake's own.
+            !this.overView() &&
             !(sceneClaimsEnter(this.sceneKey() ?? '') && this.enterClaim.held()),
     );
 
@@ -2480,8 +2463,8 @@ export class ChatWidgetComponent {
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
-        // On Friends nobody standing here hears it, whoever is around.
-        if (this.friendsChannel()) return this.t('story.chat.open');
+        // On Friends and Guild nobody standing here hears it, whoever is around.
+        if (this.awayChannel()) return this.t('story.chat.open');
         // Solo (and the world) carries the same one-liner the panel's
         // notice does, so "is there anyone to talk to?" is answerable
         // without opening anything.
@@ -2496,7 +2479,7 @@ export class ChatWidgetComponent {
      * clicked as well as after.
      */
     protected readonly pillTitle = computed(() => {
-        if (this.inParty() || this.friendsChannel()) return this.hintText();
+        if (this.inParty() || this.awayChannel()) return this.hintText();
         const reach = this.t(this.reach() === 'world' ? this.worldNoticeKey : 'story.chat.solo');
         return `${reach} ${this.hintText()}`;
     });
@@ -2513,6 +2496,7 @@ export class ChatWidgetComponent {
                 ? this.t('story.chat.friends.placeholder', { name: friend.name })
                 : this.t('story.chat.friends.pickFirst');
         }
+        if (this.guildChannel()) return this.t('story.chat.guild.placeholder');
         // On the Team channel (doc 84) only the party reads it.
         if (this.teamChannel()) return this.t('story.chat.teamtalk.placeholder');
         // In a world with world talk on, everyone standing here reads it.
@@ -2540,6 +2524,7 @@ export class ChatWidgetComponent {
     });
 
     /** Only the latest peer line is spoken, never the combat transcript. */
+    protected readonly saidId = CHAT_SAID_ID;
     protected readonly announcement = signal('');
     private followLatest = true;
     /** The log element last rendered, and where it was scrolled to. */
@@ -2566,7 +2551,7 @@ export class ChatWidgetComponent {
     protected readonly logIdle = signal(false);
     private idleTimer?: ReturnType<typeof setTimeout>;
     /** Focus is somewhere in the panel: the idle fade waits for it to leave. */
-    private focusWithin = false;
+    private readonly focusWithin = signal(false);
     /** The newest line id the fade timer has already been restarted for. */
     private latestLineId = -1;
 
@@ -2579,13 +2564,6 @@ export class ChatWidgetComponent {
     protected readonly quickOptions = computed<LibGameMenuOption<QuickPick>[]>(() => {
         const unlocked = this.chat.unlockedPhraseIds();
         const group = this.quickGroup();
-        if (group === QUICK_CHANNELS) {
-            return this.chat.channels().map(id => ({
-                label: this.t(CHAT_CHANNEL_KEYS[id]),
-                ariaLabel: this.channelSays(id),
-                value: { type: 'channel', id },
-            }));
-        }
         if (group) {
             const def = QUICK_CHAT_GROUPS.find(g => g.id === group);
             if (!def) return [];
@@ -2617,12 +2595,12 @@ export class ChatWidgetComponent {
                 value: { type: 'group', id: g.id },
             });
         }
-        // A pad's way to the channel switch: the composer's d-pad belongs to
+        // A pad's way to the channel menu: the composer's d-pad belongs to
         // this menu and the on-screen keyboard, never to the head.
         if (this.chat.channelChoice() && this.inputDevice.device() === 'gamepad') {
             options.push({
-                label: this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_KEYS[this.chat.channel()]) }),
-                value: { type: 'group', id: QUICK_CHANNELS },
+                label: this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_NAME_KEYS[this.chat.channel()]) }),
+                value: { type: 'channels' },
             });
         }
         return options;
@@ -2662,11 +2640,12 @@ export class ChatWidgetComponent {
                         this.openQuick();
                         break;
                     case PAD_ACTIONS.CLOSE:
+                        if (this.overView()) this.dialogService.ignoreHeldCancel();
                         // B inside the wheel is LibGameMenu's back — ours
-                        // only closes the plain log panel, and the help
-                        // before it, the way Escape does
-                        if (this.helpOpen()) this.closeHelp();
-                        else if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor() && !this.picking()) this.closePanel();
+                        // only closes the plain log panel. The channel
+                        // menu's B is its own too.
+                        if (this.channelMenuOpen()) break;
+                        if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor() && !this.picking()) this.closePanel();
                         break;
                 }
             });
@@ -2737,12 +2716,22 @@ export class ChatWidgetComponent {
         // ending and the scene changing; the sizer watches resizes itself.
         afterRenderEffect(() => {
             const panel = this.panelBox()?.nativeElement ?? null;
-            const corner = this.logPlacement() === 'corner';
+            const corner = this.logPlacement() === 'corner' && !this.overView();
             const state: ComposerState = !corner ? 'off' : this.chat.panelOpen() ? 'composing' : 'resting';
             this.keyboardOpen();
             this.store.dungeonActive();
             this.sceneKey();
             untracked(() => this.composerSizer.track(panel, state));
+        });
+
+        // A floor's composer on a touch screen on its side runs the width of
+        // the screen, under the floating deck: L and R stood on Quick Chat and
+        // the keyboard button. What it reaches steps aside until it closes.
+        // Off a floor it is the dock's, in a lane already clear of the deck.
+        afterRenderEffect(() => {
+            const panel = this.panelBox()?.nativeElement ?? null;
+            const over = this.chat.panelOpen() && this.logPlacement() === 'left' && !this.docked();
+            untracked(() => this.deckCover.track(over ? panel : null));
         });
 
         // The floating panel's box (#6128): solved again on a scene change, a
@@ -2760,7 +2749,7 @@ export class ChatWidgetComponent {
             this.uiSettings.scale();
             this.chat.panelOpen();
             this.logFolded();
-            untracked(() => this.solvePlacement());
+            untracked(() => this.placement.solve());
         });
 
         // The picker and the log changing places, a friend going offline
@@ -2774,20 +2763,20 @@ export class ChatWidgetComponent {
             untracked(() => {
                 const doc = this.host.ownerDocument;
                 if (!this.chat.panelOpen() || this.keyboardOpen() || this.quickOpen()) return;
-                if (this.dialogService.hasOpenDialogs() || doc.activeElement !== doc.body) return;
+                if (this.covered() || doc.activeElement !== doc.body) return;
                 (this.talkInput() ?? this.panelBox())?.nativeElement.focus();
             });
         });
 
         // Track arrivals only: opening history must not re-announce old lines.
-        // A direct message says itself below, wherever it sorts in the log.
+        // A direct message or a Guild line says itself below, wherever it sorts in the log.
         let announced: { entry: ChatEntry; line: string } | null = null;
         effect(() => {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
                 // A replayed earlier line is history the player walked into, not news.
-                if (!latest || latest.direct || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
+                if (!latest || latest.direct || latest.guild || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
                 const line = this.withChannel(latest, chatLineSpeech(latest));
                 // The log moves for other reasons too, and an old line must
                 // not talk over what was said since.
@@ -2815,8 +2804,12 @@ export class ChatWidgetComponent {
         this.chat.directFailed
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(({ name }) => this.say(this.t('story.chat.friends.unreachable', { name })));
+        this.chat.guildUnheard
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.say(this.t('story.chat.guild.unheard')));
         effect(() => {
-            if (this.chat.friendsLost()) untracked(() => this.say(this.t('story.chat.friends.lost')));
+            const lost = this.lostKey();
+            if (lost) untracked(() => this.say(this.t(lost)));
         });
 
         // Scene handoff (or the feature going away) mid-open: release the
@@ -2830,7 +2823,7 @@ export class ChatWidgetComponent {
         effect(() => {
             if (!this.visible() || this.chatLocked()) {
                 untracked(() => {
-                    this.closeHelp(false);
+                    this.channelMenu()?.close();
                     this.chat.panelOpen.set(false);
                     this.quickOpen.set(false);
                     this.actionsFor.set(null);
@@ -2845,9 +2838,33 @@ export class ChatWidgetComponent {
         // Both survive solo now — doc 23 §7 — so there is nothing to drop:
         // the panel renders the same controls either side of the transition.)
 
+        // Over a full view the dialog layer drives the pad and the arrow
+        // keys there (its walk, A and B). Composing, all of them are the
+        // chat's; at rest the walk goes on through the chat's controls, and B
+        // with focus on one goes back to the view rather than out of it.
+        effect(onCleanup => {
+            if (!this.overView() || !this.visible()) return;
+            const composing = this.chat.panelOpen();
+            if (!composing && !this.focusWithin()) return;
+            const panel = () => this.panelBox()?.nativeElement ?? this.host;
+            onCleanup(
+                this.dialogService.claimInput({
+                    get element() {
+                        return composing ? panel() : (panel().closest<HTMLElement>('[aria-modal="true"]') ?? panel());
+                    },
+                    cancel: () => {
+                        this.releaseRestingFocus();
+                        this.dialogService.ignoreHeldCancel();
+                    },
+                    selfDriven: composing,
+                }),
+            );
+        });
+
         // Wheel arrows navigate phrases — mirror into the movement gate so
-        // browsing the wheel never walks the player (doc 23 §4)
-        effect(() => this.chat.wheelOpen.set(this.quickOpen()));
+        // browsing the wheel never walks the player (doc 23 §4). The channel
+        // menu's too: its focus is in an overlay pane, outside the panel.
+        effect(() => this.chat.wheelOpen.set(this.quickOpen() || this.channelMenuOpen()));
 
         // One place owns the fade clock, so the pad toggle, the pointer, the
         // keyboard, the scene-handoff force-close and every way of folding
@@ -2891,15 +2908,20 @@ export class ChatWidgetComponent {
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
         // it doesn't unexpand back to the normal view"). Capture phase, so a
-        // canvas or a control that stops the event still counts.
-        document.addEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
+        // canvas or a control that stops the event still counts, and on
+        // window, not document: the touch deck's stick claims its press on
+        // window and stops it there, so a document listener never heard the
+        // player go back to walking, and a log left with focus held the
+        // walker still until some other button was pressed (in-game report
+        // 2026-12-25).
+        window.addEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
 
         this.destroyRef.onDestroy(() => {
             this.composerSizer.destroy();
-            this.unwatchPlacement();
-            if (this.placementFrame !== null) cancelAnimationFrame(this.placementFrame);
+            this.deckCover.track(null);
+            this.placement.destroy();
             clearTimeout(this.announceTimer);
-            document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
+            window.removeEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
             this.chat.menuOffered.set(false);
@@ -2926,7 +2948,7 @@ export class ChatWidgetComponent {
 
     onDocumentKeydown(event: KeyboardEvent): void {
         // Log-only: T and Enter are the game's, and no composer is ever open.
-        if (!this.visible() || this.logOnly() || this.dialogService.hasOpenDialogs()) return;
+        if (!this.visible() || this.logOnly() || this.covered()) return;
         if (
             event.defaultPrevented ||
             event.isComposing ||
@@ -2958,7 +2980,7 @@ export class ChatWidgetComponent {
             if (this.chat.panelOpen() || !this.enterOpensComposer() || domOwnsKey(event)) return;
             event.preventDefault();
             event.stopPropagation();
-            this.openPanel();
+            this.openPanelByKey();
             return;
         }
         if ((CHAT_TOGGLE_KEYS as readonly string[]).includes(event.key.toLowerCase())) {
@@ -2967,13 +2989,38 @@ export class ChatWidgetComponent {
             // A toggle, not an opener: the key that got you in gets you out.
             // `editable` bailed out above, so this never eats a typed letter.
             if (this.chat.panelOpen()) this.closePanel();
-            else this.openPanel();
+            else this.openPanelByKey();
         }
+    }
+
+    /**
+     * Opened by a key that types nothing itself, with a line right behind it:
+     * the field takes focus in this same task, or with the next render where
+     * it is not drawn yet. `focusTalkInput`'s timer alone comes after every
+     * key and frame already queued, which on a slow computer was over a
+     * second of typing: none of it was in the line, and over the pond every
+     * "e" in it was a strike (2026-12-26).
+     */
+    private openPanelByKey(): void {
+        this.openPanel();
+        const focus = (): boolean => {
+            const field = this.talkInput()?.nativeElement;
+            if (!field || !this.chat.panelOpen() || this.keyboardOpen() || this.quickOpen() || this.covered()) return false;
+            // Read-only at rest, until the next render says otherwise.
+            field.readOnly = false;
+            field.focus();
+            return true;
+        };
+        if (!focus()) afterNextRender(() => void focus(), { injector: this.injector });
     }
 
     protected openPanel(withKeyboard = false): void {
         if (this.pickerBlocked() || this.chatLocked()) return;
-        this.keyboardOpen.set(withKeyboard && this.canTalk());
+        this.channelMenu()?.close();
+        // Over a full view the d-pad walks to the chat, and only the
+        // on-screen keyboard can type what comes next.
+        const byPad = this.overView() && this.inputDevice.device() === 'gamepad';
+        this.keyboardOpen.set((withKeyboard || byPad) && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
         this.followLatest = true;
@@ -2987,7 +3034,7 @@ export class ChatWidgetComponent {
      * landed on another control leaves focus on that control.
      */
     protected closePanel(restoreFocus = true): void {
-        this.closeHelp(false);
+        this.channelMenu()?.close();
         this.keyboardOpen.set(false);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
@@ -3001,7 +3048,7 @@ export class ChatWidgetComponent {
                 if (
                     this.destroyRef.destroyed ||
                     this.chat.panelOpen() ||
-                    this.dialogService.hasOpenDialogs()
+                    this.covered()
                 )
                     return;
                 const active = document.activeElement;
@@ -3011,18 +3058,6 @@ export class ChatWidgetComponent {
                 }
                 this.focusGame(panel, true);
             });
-    }
-
-    /** Invite peers through the existing Play Together flow. */
-    protected openPartyDialog(): void {
-        // Don't hand focus back to the pill: the CDK dialog about to open
-        // traps focus, and the two would race for it.
-        this.closePanel(false);
-        // Lazy: PartyDialogComponent drags the spar lobby and the dojo
-        // session in, and this widget is mounted for the whole session.
-        void import('../dialog/party-dialog/party-dialog.component').then(m =>
-            this.dialogService.open(m.PartyDialogComponent),
-        );
     }
 
     protected openQuick(): void {
@@ -3041,13 +3076,8 @@ export class ChatWidgetComponent {
             this.quickIndex.set(0);
             return;
         }
-        if (pick.type === 'channel') {
-            this.quickOpen.set(false);
-            this.quickGroup.set(null);
-            this.pickChannel(pick.id);
-            // Friends asks who, every time: a pad has no other way to change it.
-            if (pick.id === 'friends') this.openFriendPicker();
-            else this.resumeTyping();
+        if (pick.type === 'channels') {
+            this.openChannelMenu(true);
             return;
         }
         if (!this.chat.sendQuickChat(pick.id)) this.sayRefused();
@@ -3091,7 +3121,7 @@ export class ChatWidgetComponent {
             // Focus in the panel is a player reading it: hold the fade off
             // until focus leaves (onPanelFocusOut arms it again). A drag
             // holds it off too: its drop arms it again.
-            if (this.focusWithin || this.drag) return;
+            if (this.focusWithin() || this.drag) return;
             this.logIdle.set(true);
             // Nothing visible is holding a read position any more, so the
             // next line the player is shown is the newest one.
@@ -3108,7 +3138,7 @@ export class ChatWidgetComponent {
      */
     protected onPanelFocusIn(): void {
         this.chat.setInputFocused(true);
-        this.focusWithin = true;
+        this.focusWithin.set(true);
         if (this.logIdle()) this.logIdle.set(false);
         clearTimeout(this.idleTimer);
         this.idleTimer = undefined;
@@ -3118,7 +3148,7 @@ export class ChatWidgetComponent {
      * Focus left the panel. Tab or Shift+Tab out of the composer is the
      * keyboard's click outside (owner 2026-12-09): the composer rests, the
      * draft kept, and focus stays where the key sent it. Focus going into
-     * the help's overlay pane, another overlay or a dialog is not leaving.
+     * an overlay (the channel menu's) or a dialog is not leaving.
      *
      * Focus going NOWHERE (no `relatedTarget`) is read once the dispatch is
      * over: Tab past the page's last control hands focus to the browser's
@@ -3132,8 +3162,10 @@ export class ChatWidgetComponent {
         const panel = event.currentTarget as HTMLElement;
         const to = event.relatedTarget;
         if (to instanceof Node && panel.contains(to)) return;
+        // The press that took it is still down (`closeAfterPress`).
+        const pressed = this.pressedAway;
         this.chat.setInputFocused(false);
-        this.focusWithin = false;
+        this.focusWithin.set(false);
         if (to === null) {
             setTimeout(() => {
                 if (this.destroyRef.destroyed || panel.contains(document.activeElement)) return;
@@ -3144,7 +3176,8 @@ export class ChatWidgetComponent {
                 // panel drawn in its place is the one `focusTalkInput` puts
                 // focus into.
                 if (!panel.isConnected) return;
-                if (this.chat.panelOpen() && !this.dialogService.hasOpenDialogs()) this.closePanel(false);
+                if (pressed) return;
+                if (this.chat.panelOpen() && !this.covered()) this.closePanel(false);
                 else this.armIdleFade();
             });
             return;
@@ -3152,8 +3185,8 @@ export class ChatWidgetComponent {
         if (
             to instanceof Element &&
             this.chat.panelOpen() &&
-            !this.dialogService.hasOpenDialogs() &&
-            !this.helpBox()?.nativeElement.contains(to) &&
+            !pressed &&
+            !this.covered() &&
             !to.closest('.cdk-overlay-container')
         ) {
             this.closePanel(false);
@@ -3216,7 +3249,7 @@ export class ChatWidgetComponent {
     }
 
     protected onPanelKeydown(event: KeyboardEvent): void {
-        if (this.dialogService.hasOpenDialogs()) return;
+        if (this.covered()) return;
         // Keep Tab native and stop scene/global menu hotkeys from the whole bar,
         // including a collapsed dungeon transcript being read with the keyboard.
         // Keyup still reaches Phaser so a key held before opening cannot stick.
@@ -3308,7 +3341,7 @@ export class ChatWidgetComponent {
      *
      * A REFUSED send (throttled, filtered, empty, Team Talk off) leaves the
      * composer open with the draft intact, so a player never loses a line
-     * without being told. On Friends it also says why (`sayRefused`).
+     * without being told. On Friends and Guild it also says why (`sayRefused`).
      */
     protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
         if (!this.chat.sendTeamTalk(text)) {
@@ -3387,12 +3420,52 @@ export class ChatWidgetComponent {
         return chatLineSpeech({ ...entry, name: this.t(key, { name: entry.direct.name }) });
     }
 
-    // ─── the channel switch and the friend picker (doc 84 §3, §4.3) ───
+    // ─── the channel menu and the friend picker (doc 84 §3, §4.3) ───
 
-    /** An option of the switch, said aloud: who hears the next line changes under focus. */
-    protected pickChannel(picked: unknown): void {
-        const channel = this.chat.channels().find(id => id === picked);
-        if (!channel) return;
+    protected toggleChannelMenu(): void {
+        if (this.channelMenuOpen()) this.channelMenu()?.toggle(this.channelButton()!.nativeElement);
+        else this.openChannelMenu();
+    }
+
+    /** Open the channel menu on its button, in place of whatever menu the panel holds. */
+    private openChannelMenu(fromQuick = false): void {
+        const trigger = this.channelButton()?.nativeElement;
+        const menu = this.channelMenu();
+        if (!trigger || !menu) return;
+        const from = document.activeElement;
+        this.channelsFromQuick = fromQuick;
+        this.channelReturn = () => {
+            if (fromQuick) this.resumeTyping();
+            // Focus was in a menu that this one took the place of.
+            else if (!from?.isConnected) this.focusTalkInput();
+            else if (from instanceof HTMLElement && from !== document.body) from.focus({ preventScroll: true });
+        };
+        this.quickOpen.set(false);
+        this.quickGroup.set(null);
+        this.actionsFor.set(null);
+        menu.toggle(trigger);
+    }
+
+    /** Out of the channel menu with nothing picked: focus goes back to where it was. */
+    protected returnFromChannels(): void {
+        // The same Escape or B must not reach the game as well.
+        this.chat.noteUiClose();
+        this.channelReturn();
+    }
+
+    protected onChannelPicked(channel: ChatChannel): void {
+        this.chat.noteUiClose();
+        // Friends asks who, every time, on a pad: it has no other way to
+        // change it. The picker takes focus there, not the field.
+        const asksWho = channel === 'friends' && this.channelsFromQuick;
+        if (!asksWho) this.channelReturn();
+        this.pickChannel(channel);
+        if (asksWho) this.openFriendPicker();
+    }
+
+    /** Pick a channel, said aloud: who hears the next line changes under focus. */
+    private pickChannel(channel: ChatChannel): void {
+        if (!this.chat.channels().includes(channel)) return;
         this.chat.setChannel(channel);
         this.pickerOpen.set(false);
         const nobodyPicked = channel === 'friends' && !this.chat.friend();
@@ -3463,12 +3536,12 @@ export class ChatWidgetComponent {
     }
 
     /**
-     * Why a line was not sent, where the reason is the Friends channel's.
-     * Friends gone, the next press sends to whoever is left to hear it, which
+     * Why a line was not sent, where the reason is the Friends or the Guild
+     * channel's. The channel gone, the next press sends to whoever is left to hear it, which
      * is what this says.
      */
     private sayRefused(): void {
-        if (this.chat.friendsLost()) {
+        if (this.chat.lostChannel()) {
             this.chat.setChannel('town');
             const hears = this.session.inWorld()
                 ? this.channelSays('town')
@@ -3476,6 +3549,8 @@ export class ChatWidgetComponent {
             this.say(`${this.t('story.chat.friends.notSent')} ${hears}`);
         } else if (this.friendsChannel()) {
             this.say(this.t(this.chat.friend() ? 'story.chat.friends.notSent' : 'story.chat.friends.pickFirst'));
+        } else if (this.guildChannel()) {
+            this.say(this.t('story.chat.friends.notSent'));
         }
     }
 
@@ -3517,7 +3592,7 @@ export class ChatWidgetComponent {
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
 
-    private readonly touch = inject(TouchDeviceService);
+    protected readonly touch = inject(TouchDeviceService);
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
     private readonly inputBindings = inject(InputBindingsService);
@@ -3531,15 +3606,21 @@ export class ChatWidgetComponent {
      * touch screen on its side (owner 2026-12-23), whose stick has the
      * bottom-left.
      */
-    protected readonly logPlacement = this.phoneLayout.chatLogPlacement;
+    protected readonly logPlacement = computed(() => {
+        const view = this.dock.view();
+        if (view) return view.compact() ? 'under-canvas' : 'corner';
+        return this.phoneLayout.chatLogPlacement();
+    });
 
     /**
      * The dock lane the log takes: the start lane for the desktop's corner
      * and the top-left on a touch screen on its side (the dock's stylesheet
      * places that lane up there while the touch buttons are up), the end row
-     * under an upright canvas.
+     * under an upright canvas. Over a full view, that view's lanes.
      */
     protected readonly dockSide = computed((): HudDockSide => {
+        const view = this.dock.view();
+        if (view) return view.compact() && this.chat.panelOpen() ? 'beside' : 'view';
         const placement = this.logPlacement();
         return placement === 'corner' || placement === 'left' ? 'start' : 'end';
     });
@@ -3575,8 +3656,9 @@ export class ChatWidgetComponent {
      * Everywhere else the placement is the layout's and the saved one waits:
      * it is stored as fractions and solved against the screen each time it
      * is drawn, so it comes back on screen whatever the screen is by then.
+     * Nor over a full view, whose own controls it would be dragged onto.
      */
-    protected readonly movable = this.phoneLayout.chatLogMovable;
+    protected readonly movable = computed(() => !this.overView() && this.phoneLayout.chatLogMovable());
 
     /** The saved layout while it applies, or null (the docked panel). */
     private readonly floatLayout = computed(() => (this.movable() ? (this.uiSettings.chatLayout() ?? null) : null));
@@ -3596,7 +3678,13 @@ export class ChatWidgetComponent {
     private readonly resizeHandle = viewChild<ElementRef<HTMLButtonElement>>('resizeHandle');
 
     /** Where the floating panel is drawn: `solveFloatingRect` over the saved layout. Never saved back. */
-    private readonly placed = signal<PlacedRect | null>(null);
+    private readonly placement = new FloatingPanelPlacement({
+        document: this.host.ownerDocument,
+        margin: BALANCE.chatFloat.marginPx,
+        panel: () => this.panelBox()?.nativeElement ?? null,
+        layout: () => this.floatLayout(),
+        frame: panel => this.panelFrame(panel),
+    });
     /** The floating panel's preview while a handle drags it. */
     private readonly livePlaced = signal<LivePlacedRect | null>(null);
     /** A resize is growing the collapsed panel: its fold is lifted for the preview (`collapsedDragRects`). */
@@ -3616,11 +3704,7 @@ export class ChatWidgetComponent {
     }
     private drag: LayoutDrag | null = null;
     protected readonly layoutDragging = signal(false);
-    private placementFrame: number | null = null;
-    private placementObserver: ResizeObserver | null = null;
-    private observedPieces: Element[] = [];
     private announceTimer: ReturnType<typeof setTimeout> | undefined;
-    private readonly onPlacementResize = () => this.schedulePlacement();
 
     /**
      * The floating panel's inline box: its left edge, its foot (a 'bottom',
@@ -3633,7 +3717,7 @@ export class ChatWidgetComponent {
     protected readonly floatStyle = computed((): Record<string, string> | null => {
         if (!this.floating()) return null;
         const live = this.livePlaced();
-        const at = live ?? this.placed();
+        const at = live ?? this.placement.placed();
         if (!at) return null;
         const { rect, viewportHeight } = at;
         const style: Record<string, string> = {
@@ -3679,70 +3763,6 @@ export class ChatWidgetComponent {
         };
     }
 
-    /** Solve the floating panel's box now, and watch what moves it while it floats. */
-    private solvePlacement(): void {
-        const layout = this.floatLayout();
-        if (!layout) {
-            this.unwatchPlacement();
-            if (this.placed()) this.placed.set(null);
-            return;
-        }
-        const panel = this.panelBox()?.nativeElement ?? null;
-        const frame = this.panelFrame(panel);
-        const doc = this.host.ownerDocument;
-        const rect = solveFloatingRect(layout, {
-            ...frame,
-            margin: BALANCE.chatFloat.marginPx,
-            obstacles: readHudObstacles(doc, panel),
-        });
-        const had = this.placed();
-        const viewportHeight = frame.viewport.height;
-        if (
-            !had ||
-            had.viewportHeight !== viewportHeight ||
-            had.rect.left !== rect.left ||
-            had.rect.top !== rect.top ||
-            had.rect.right !== rect.right ||
-            had.rect.bottom !== rect.bottom
-        ) {
-            this.placed.set({ rect, viewportHeight });
-        }
-        this.watchPlacement();
-    }
-
-    private schedulePlacement(): void {
-        if (this.placementFrame !== null || typeof requestAnimationFrame === 'undefined') return;
-        this.placementFrame = requestAnimationFrame(() => {
-            this.placementFrame = null;
-            if (!this.destroyRef.destroyed) this.solvePlacement();
-        });
-    }
-
-    /** The window's size and every marked HUD piece's box, while the panel floats. */
-    private watchPlacement(): void {
-        const view = this.host.ownerDocument.defaultView;
-        if (!this.placementObserver) {
-            view?.addEventListener('resize', this.onPlacementResize);
-            if (typeof ResizeObserver === 'undefined') return;
-            this.placementObserver = new ResizeObserver(() => this.schedulePlacement());
-        }
-        // A piece whose box is its children's (display: contents) reports
-        // nothing itself, so its children are observed beside it.
-        const marked = Array.from(this.host.ownerDocument.querySelectorAll(`[${HUD_OBSTACLE_ATTR}]`));
-        const pieces = marked.flatMap(element => [element, ...Array.from(element.children)]);
-        if (pieces.length === this.observedPieces.length && pieces.every((piece, i) => piece === this.observedPieces[i])) return;
-        for (const piece of this.observedPieces) this.placementObserver.unobserve(piece);
-        for (const piece of pieces) this.placementObserver.observe(piece);
-        this.observedPieces = pieces;
-    }
-
-    private unwatchPlacement(): void {
-        this.host.ownerDocument.defaultView?.removeEventListener('resize', this.onPlacementResize);
-        this.placementObserver?.disconnect();
-        this.placementObserver = null;
-        this.observedPieces = [];
-    }
-
     /**
      * A handle began a drag: remember where the panel stands. A collapsed
      * panel (#6941 bug 1) is dragged at its own height, and what it would
@@ -3758,7 +3778,7 @@ export class ChatWidgetComponent {
      * that focus would wake it mid-drag and change the box under the
      * preview. Woken, it holds still until the drop (`armIdleFade`).
      */
-    protected onLayoutDragStart(kind: LayoutDragKind): void {
+    protected onLayoutDragStart(kind: PanelDragKind): void {
         const panel = this.panelBox()?.nativeElement;
         if (!panel || this.drag) return;
         const collapsed = !this.cornerExpanded();
@@ -3767,16 +3787,15 @@ export class ChatWidgetComponent {
         const docked = !this.floating();
         const frame = this.panelFrame(panel);
         this.drag = {
-            kind,
-            start: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
-            frame,
+            session: new PanelDrag(
+                kind,
+                { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                frame,
+                collapsed ? this.expandedHeight(panel, frame) : null,
+            ),
             docked,
             panel,
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
-            expandedHeight: collapsed ? this.expandedHeight(panel, frame) : null,
-            rect: null,
-            expands: false,
-            firstUp: null,
         };
         this.layoutDragging.set(true);
     }
@@ -3815,30 +3834,20 @@ export class ChatWidgetComponent {
     protected onLayoutDragMove({ dx, dy }: LibGameDragDelta): void {
         const drag = this.drag;
         if (!drag) return;
-        let drawn: NoticeRect;
-        if (drag.expandedHeight === null) {
-            drawn = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
-            drag.rect = drawn;
-        } else {
-            // A pointer's growth follows the grip and expands only past the
-            // minimum; a key's or a pad's first step up expands it.
-            if (!this.handlePointer && drag.firstUp === null && dy < 0) drag.firstUp = -dy;
-            const input: ResizeInput = this.handlePointer ? { by: 'pointer' } : { by: 'step', firstUp: drag.firstUp ?? 0 };
-            const rects = collapsedDragRects(drag.kind, drag.start, drag.expandedHeight, dx, dy, drag.frame, input);
-            drawn = rects.drawn;
-            drag.rect = rects.expanded;
-            drag.expands = rects.expands;
+        const { session } = drag;
+        const { drawn, unfolded } = session.move(dx, dy, this.handlePointer);
+        if (session.expandedHeight !== null) {
             // Made taller, the fold is lifted for the preview: the whole log
             // in the grown box, its newest line at the foot. Its box grows
             // from the collapsed height, so lifting it moves nothing.
-            this.resizeUnfolded.set(rects.unfolded);
+            this.resizeUnfolded.set(unfolded);
             // The docked preview's height is written now, not at the next
             // render, so its fold goes with it (the class the render writes).
-            if (drag.docked) drag.panel.classList.toggle('log-folded', !rects.unfolded && this.logFolded());
+            if (drag.docked) drag.panel.classList.toggle('log-folded', !unfolded && this.logFolded());
         }
-        const sized = drag.expandedHeight === null || this.resizeUnfolded();
+        const sized = session.expandedHeight === null || unfolded;
         if (drag.docked) this.previewDocked(drag, drawn, sized);
-        else this.livePlaced.set({ rect: drawn, viewportHeight: drag.frame.viewport.height, sized });
+        else this.livePlaced.set({ rect: drawn, viewportHeight: session.frame.viewport.height, sized });
     }
 
     /**
@@ -3851,6 +3860,7 @@ export class ChatWidgetComponent {
         const drag = this.drag;
         if (!drag) return;
         this.drag = null;
+        const { kind, rect, frame, expands } = drag.session;
         if (drag.docked) {
             drag.panel.style.transform = drag.saved.transform;
             drag.panel.style.width = drag.saved.width;
@@ -3864,14 +3874,14 @@ export class ChatWidgetComponent {
         this.layoutDragging.set(false);
         // The fade held off for the drag; its clock starts again now.
         this.armIdleFade();
-        if (!committed || !drag.rect) {
+        if (!committed || !rect) {
             this.announceLayout('story.chat.layout.restored');
             return;
         }
-        const handle = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+        const handle = kind === 'move' ? this.moveHandle() : this.resizeHandle();
         const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
-        this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(drag.rect, drag.frame), drag.frame));
-        if (drag.expands && this.logFolded()) {
+        this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(rect, frame), frame));
+        if (expands && this.logFolded()) {
             // The collapsed panel grown by its grip ends expanded at the
             // size it was let go at (owner 2026-12-17), showing what the
             // preview showed: the newest line at the foot. A pointer let go
@@ -3880,11 +3890,11 @@ export class ChatWidgetComponent {
             this.followLatest = true;
             this.toggleLogFold();
         }
-        this.announceLayout(drag.kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
+        this.announceLayout(kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
         if (drag.docked && hadFocus) {
             setTimeout(() => {
                 if (this.destroyRef.destroyed) return;
-                const next = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
+                const next = kind === 'move' ? this.moveHandle() : this.resizeHandle();
                 next?.nativeElement.focus();
             });
         }
@@ -3906,15 +3916,6 @@ export class ChatWidgetComponent {
         panel.style.height = sized ? `${rect.bottom - rect.top}px` : drag.saved.height;
         const at = panel.getBoundingClientRect();
         panel.style.transform = `translate(${rect.left - at.left}px, ${rect.bottom - at.bottom}px)`;
-    }
-
-    /** Back to the docked panel, from the help (Settings → Chat has the same). */
-    protected resetLayout(): void {
-        // The help lives in the panel, which is drawn anew in the dock.
-        this.closeHelp(false);
-        this.uiSettings.resetChatLayout();
-        this.announceLayout('story.chat.layoutReset.done');
-        this.focusTalkInput();
     }
 
     /** A layout change, said politely. */
@@ -4007,31 +4008,16 @@ export class ChatWidgetComponent {
             : label;
     }
 
-    // ─── the help dialog and the click away ───
-
-    protected toggleHelp(): void {
-        if (this.helpOpen()) {
-            this.closeHelp();
-            return;
-        }
-        const element = this.helpBox()?.nativeElement;
-        const trigger = this.helpButton()?.nativeElement;
-        if (!element || !trigger || !this.chat.panelOpen()) return;
-        this.helpOpen.set(true);
-        this.helpOverlay.open({ trigger, element });
-    }
-
-    /** Shut the help; focus goes back to the info button unless told not to. */
-    protected closeHelp(restoreFocus = true): void {
-        if (this.helpOverlay.isOpen()) this.helpOverlay.close({ restoreFocus });
-        this.helpOpen.set(false);
-    }
+    // ─── the click away ───
 
     /**
-     * Outside = not in the panel, not in the help (an overlay pane of its
-     * own), and not in any other overlay: a dialog opened over the composer
-     * owns its own clicks, and `pickerBlocked` already stands chat down
-     * while one is up.
+     * Outside = not in the panel and not in an overlay: the channel menu's
+     * pane is the chat's, and a dialog opened over the composer owns its own
+     * clicks, and `pickerBlocked` already stands chat down while one is up.
+     *
+     * Any press outside the channel menu puts that away first. One in the
+     * panel gives focus back where it was before the menu, and then moves it
+     * on itself if it lands on something that takes it.
      *
      * Composing, a press outside puts the composer away. Resting, it hands
      * the keys back (owner 2026-12-06, a floor on local1: "clicking the chat
@@ -4042,17 +4028,54 @@ export class ChatWidgetComponent {
      * away: Phaser cancels the canvas's mousedown, so the browser moves focus
      * nowhere, and the gate stayed up until Escape.
      */
-    private readonly onDocumentPointerDown = (event: PointerEvent): void => {
-        if (this.dialogService.hasOpenDialogs()) return;
+    private readonly onAnyPointerDown = (event: PointerEvent): void => {
+        if (this.covered()) return;
         const target = event.composedPath()[0] ?? event.target;
         if (!(target instanceof Node)) return;
-        if (this.panelBox()?.nativeElement.contains(target)) return;
-        if (this.helpBox()?.nativeElement.contains(target)) return;
+        const inPanel = this.panelBox()?.nativeElement.contains(target) ?? false;
+        const menu = this.channelMenu();
+        // The button's own press closes it by itself (its click, below).
+        if (menu?.isOpen() && !menu.contains(target) && !this.channelButton()?.nativeElement.contains(target)) {
+            menu.close();
+            if (inPanel) this.returnFromChannels();
+        }
+        if (inPanel) return;
         const element = target instanceof Element ? target : target.parentElement;
         if (element?.closest('.cdk-overlay-container')) return;
-        if (this.chat.panelOpen()) this.closePanel();
-        else this.releaseRestingFocus();
+        if (!this.chat.panelOpen()) this.releaseRestingFocus();
+        else if (this.overView()) this.closeAfterPress();
+        else this.closePanel();
     };
+
+    /** A press outside the composer over a full view is down: it goes once that press is over. */
+    private pressedAway = false;
+
+    /**
+     * Over a full view the composer shares the room with the view's own
+     * controls (`HudDockView`), so putting it away moves them. Done on the
+     * press, that would take a button out from under the finger before its
+     * click; so it waits for the click, or, for a press that ends in none,
+     * as long as a tap may take to make one.
+     */
+    private closeAfterPress(): void {
+        if (this.pressedAway) return;
+        this.pressedAway = true;
+        const done = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const close = (afterMs: number) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                done.abort();
+                this.pressedAway = false;
+                if (!this.destroyRef.destroyed && this.chat.panelOpen()) this.closePanel();
+            }, afterMs);
+        };
+        const options = { capture: true, signal: done.signal };
+        window.addEventListener('click', () => close(0), options);
+        for (const type of ['pointerup', 'pointercancel']) {
+            window.addEventListener(type, () => close(BALANCE.touchDeckTapSettleMs), options);
+        }
+    }
 
     /**
      * Resting, focus has no business staying in the panel once the player
@@ -4079,11 +4102,14 @@ export class ChatWidgetComponent {
      * game. A 3D view hides that canvas, and a hidden element takes no
      * focus, so whatever in the panel still holds it lets go instead (the
      * composer would otherwise keep every key: Escape for a notice, the
-     * walk keys).
+     * walk keys). Over a full view the game is that view.
      */
     private focusGame(panel: HTMLElement | undefined, fallbackToPanel = false): void {
+        const view = this.dock.view();
         const canvas = this.scenes.getCurrentScene()?.game.canvas;
-        if (canvas) {
+        if (view) {
+            view.focusBack();
+        } else if (canvas) {
             canvas.tabIndex = -1;
             canvas.focus({ preventScroll: true });
         } else if (fallbackToPanel) {
@@ -4101,7 +4127,7 @@ export class ChatWidgetComponent {
                 !this.chat.panelOpen() ||
                 this.quickOpen() ||
                 (this.keyboardOpen() && this.canTalk()) ||
-                this.dialogService.hasOpenDialogs()
+                this.covered()
             )
                 return;
             const target = this.talkInput()?.nativeElement ?? this.panelBox()?.nativeElement;

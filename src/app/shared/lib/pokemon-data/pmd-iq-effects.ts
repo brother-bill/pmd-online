@@ -34,7 +34,7 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
         'When it leads, the Belly holds 10% more. Half the time it shrugs off what spoiled food would do to it.',
     'Coin Watcher': 'It picks up 20% more money.',
     Nonsleeper: 'Nothing can put it to sleep.',
-    'Gap Prober': 'Items it throws fly past teammates to reach the foe behind them.',
+    'Gap Prober': 'Items it throws and moves that hit in a line fly past teammates to reach the foe behind them.',
     'Wise Healer': 'Healing moves and HP-restoring items heal it 15% more.',
     'Wary Fighter': 'After it misses, it steps back one tile.',
     Concentrator: 'Its attacks land more often, but it is also easier to hit.',

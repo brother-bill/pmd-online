@@ -16,7 +16,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut' | 'seedRecord' | 'floorBoosts' | 'floorTakenOn' | 'miniBossDown' | 'setShortcutWord' | 'shortcutsTold'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -42,6 +42,19 @@ export interface PartyRunStartDeps {
      * Absent on a rescue, whose floors are the fallen team's: no boost.
      */
     settleFloorBoosts?: (offers: readonly FloorBoostOffer[]) => Promise<void>;
+    /**
+     * A fresh run's number being asked for (doc 28 §3.1.4), already bounded
+     * and never rejecting: awaited before the run start, so every member
+     * hears of it with the coats it stands for. Absent on a resume, which
+     * keeps the number it was parked with.
+     */
+    runNumber?: Promise<void>;
+    /**
+     * This player's rank tier, which decides the run's shortcuts for the whole
+     * party (doc 105 §7), or null while they are switched off. Absent (a
+     * spec): the run start says nothing of them.
+     */
+    shortcutRank?: () => Promise<number | null>;
 }
 
 /**
@@ -92,6 +105,7 @@ export async function startPartyRun(
     const firstClear = !membersCleared || !(await deps.answer.isCleared(dungeonId));
 
     await deps.settleFloorBoosts?.(floorOffers);
+    await deps.runNumber;
 
     deps.run.setMissionPlan(missionPlan);
     deps.run.setHostFirstClear(firstClear);
@@ -120,6 +134,12 @@ export async function startPartyRun(
         await deps.run.setPartyStory?.({ beat, starter: true, floors });
         extras.storyBeat = beat ?? '';
         extras.storyFloors = floors;
+    }
+    // A resume has its floors skipped from the parked row already (`setResume`)
+    const rankTier = (await deps.shortcutRank?.()) ?? null;
+    if (rankTier !== null) {
+        deps.run.setShortcutWord?.({ rankTier, storyBeats: extras.storyFloors ?? [] });
+        Object.assign(extras, deps.run.shortcutsTold?.());
     }
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
 }
@@ -165,18 +185,23 @@ async function startPartyStoryRun(
 
 /**
  * The run start's word on the starter's salts (`floor-contents.ts`): the
- * contents salt, and the coat salt when a resume kept one apart from it
- * (owner 2026-12-19), so every member rolls the starter's items and coats.
+ * contents salt, and the coat salt when it is another one (the run's number,
+ * or a resume's kept coats, owner 2026-12-19), so every member rolls the
+ * starter's items and coats. With it the number's key, when the run has one, or the
+ * word that its starter has no account to ask for one with.
  * Nothing when the run replays its contents.
  */
 export function saltExtras(
-    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt'>>,
-): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
+    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'starterSignedOut'>>,
+): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt' | 'numberKey' | 'noAccount'> {
     const contentsSalt = run.contentsSalt?.() ?? null;
     const coatSalt = run.coatSalt?.() ?? null;
+    const numberKey = run.numberKey?.() ?? null;
     return {
         ...(contentsSalt !== null ? { contentsSalt } : {}),
         ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
+        ...(numberKey !== null ? { numberKey } : {}),
+        ...(run.starterSignedOut?.() ? { noAccount: true as const } : {}),
     };
 }
 

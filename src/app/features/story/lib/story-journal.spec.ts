@@ -77,7 +77,10 @@ describe('Story page: what opens Act 3, and what Act 2 waits for', () => {
             source: 'server',
             playedOn: { [day3]: today },
         });
-        expect(rows(held).act2.next).toEqual({ key: 'story.square.log.story.next.festival-tomorrow' });
+        expect(rows(held).act2.next).toEqual({
+            key: 'story.square.log.story.next.festival-tomorrow',
+            opensAt: new Date('2026-12-07T07:00:00Z'),
+        });
 
         // The next game day it is due, at the Landing pond.
         const due = snapshot([...ACT2_TO_SKY_TOWER, ...WEEK(3)], EVERY_ACT2_DUNGEON, {
@@ -95,7 +98,11 @@ describe('Story page: what opens Act 3, and what Act 2 waits for', () => {
             source: 'local',
             playedOn: { [day4]: '2026-12-06' },
         });
-        expect(rows(snap).act2.next).toEqual({ key: 'story.square.log.story.next.jirachi-tomorrow', params: { day: 5 } });
+        expect(rows(snap).act2.next).toEqual({
+            key: 'story.square.log.story.next.jirachi-tomorrow',
+            params: { day: 5 },
+            opensAt: new Date('2026-12-07T07:00:00Z'),
+        });
     });
 
     it('out of order: Wish Cave cleared before Sky Tower, day 7 still waits on its deepest floor', () => {
@@ -170,7 +177,10 @@ describe('Story page: the real-time waits of Acts 3 and 4 say when the story pic
             source: 'server',
             playedOn: { [ACT3_BEATS.offer]: '2026-12-18' },
         });
-        expect(nextStep(ACT3_CAMPAIGN, held)).toEqual({ key: 'story.square.log.story.next.dusk' });
+        expect(nextStep(ACT3_CAMPAIGN, held)).toEqual({
+            key: 'story.square.log.story.next.dusk',
+            opensAt: new Date('2026-12-20T00:00:00Z'),
+        });
 
         const due = snapshot(before, [], {
             today: '2026-12-19',
@@ -189,7 +199,10 @@ describe('Story page: the real-time waits of Acts 3 and 4 say when the story pic
             source: 'server',
             playedOn: { [ACT4_BEATS.festival]: '2026-12-19' },
         });
-        expect(nextStep(ACT4_CAMPAIGN, held)).toEqual({ key: 'story.square.log.story.next.tomorrow' });
+        expect(nextStep(ACT4_CAMPAIGN, held)).toEqual({
+            key: 'story.square.log.story.next.tomorrow',
+            opensAt: new Date('2026-12-20T07:00:00Z'),
+        });
 
         const due = snapshot(before, [], {
             today: '2026-12-20',

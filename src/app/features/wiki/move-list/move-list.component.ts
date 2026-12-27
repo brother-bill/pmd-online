@@ -19,8 +19,13 @@ import {
     asksWhoLearns, filterMoves, isFiltered, LEARN_WAYS, learnsBy, NO_MOVE_FILTERS,
     type LearnWay, type MoveFilters, type MoveLearners,
 } from '../lib/move-filter';
+import {
+    asksTeam, canLearn, filterTeamMoves, MY_TEAM, teamMemberValue,
+    type TeamLearner, type TeamMember, type TeamMoves,
+} from '../lib/team-moves';
 import { MOVES_SECTION_ID, moveFragment } from './move-link';
 import { WikiMoveLearnersService } from './move-learners.service';
+import { WikiTeamMovesService } from './team-moves.service';
 
 /** Rows drawn at first; the topics below the list stay a short scroll away. */
 export const MOVE_LIST_FIRST = 25;
@@ -58,6 +63,15 @@ interface LearnerGroup {
     readonly lines: readonly { readonly label: string; readonly names: string }[];
 }
 
+/** How the player's team stands with a move: a line for each member that can learn it, and who knows it. */
+interface TeamGroup {
+    readonly can: readonly { readonly id: string; readonly name: string; readonly ways: string }[];
+    /** The names of the members that know it, or ''. */
+    readonly knows: string;
+    /** Somebody could learn it on Electivire's egg page, which the team's rank does not open yet. */
+    readonly eggLocked: boolean;
+}
+
 /** An option of a filter: what it filters by and what it says. */
 interface FilterOption {
     readonly value: string;
@@ -74,6 +88,11 @@ interface FilterOption {
  * The reader hands it in as `link`; the list then shows that move, opened,
  * and says so with `linkShown` for the reader to scroll to. Like the
  * calculator, the list never writes the address bar.
+ *
+ * "Learned by" also offers the player's team and each of its members when
+ * this device's save has one (`WikiTeamMovesService`): the moves a TM,
+ * Electivire or a level can still teach them, so none they know already. An
+ * open move then says who on the team can learn it and how.
  *
  * Which Pokémon there are is asked for as the list is drawn; who learns what
  * (`WikiMoveLearnersService`) only once a move is opened or a filter needs it.
@@ -106,6 +125,7 @@ export class WikiMoveListComponent {
 
     private readonly translation = inject(TranslationService);
     private readonly learnersService = inject(WikiMoveLearnersService);
+    private readonly teamService = inject(WikiTeamMovesService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly nameField = viewChild.required<ElementRef<HTMLInputElement>>('nameField');
@@ -127,8 +147,29 @@ export class WikiMoveListComponent {
     /** The latest load of who learns what; a spec awaits it. */
     learnersLoaded: Promise<void> = Promise.resolve();
 
+    /** The player's team; null with no save, nobody on it, or a save that cannot be read. */
+    private readonly team = signal<TeamMoves | null>(null);
+    /** The read of the team; a spec awaits it. */
+    readonly teamLoaded: Promise<void>;
+    protected readonly myTeam = MY_TEAM;
+    protected readonly teamOptions = computed<readonly FilterOption[]>(() => {
+        this.languageChange();
+        return (this.team()?.members ?? []).map(member => ({
+            value: teamMemberValue(member),
+            label: this.t('story.wiki.moveList.filter.team-member', { name: memberName(member), level: member.level }),
+        }));
+    });
+    /** Filtered by the team, which leaves out the moves it knows; the status line says so. */
+    private readonly byTeam = computed(() => asksTeam(this.filters().learnedBy));
+
     /** The moves that match, or null while the filters wait for who learns what. */
     private readonly matches = computed(() => {
+        const team = this.team();
+        if (team && this.byTeam()) {
+            const { learnedBy, how } = this.filters();
+            const others = filterMoves(this.moves, { ...this.filters(), learnedBy: '', how: '' }, new Map());
+            return filterTeamMoves(others, team, learnedBy, how);
+        }
         const learners = this.learners();
         if (!learners && asksWhoLearns(this.filters())) return null;
         return filterMoves(this.moves, this.filters(), learners ?? new Map());
@@ -148,7 +189,11 @@ export class WikiMoveListComponent {
         const count = this.filtered()
             ? this.t('story.wiki.moveList.status.some', { count: matches.length, total: this.moves.length })
             : this.t('story.wiki.moveList.status.all', { count: this.moves.length });
-        return this.hasMore() ? `${count} ${this.t('story.wiki.moveList.status.shown', { shown: this.limit() })}` : count;
+        return [
+            count,
+            this.byTeam() ? this.t('story.wiki.moveList.status.team') : '',
+            this.hasMore() ? this.t('story.wiki.moveList.status.shown', { shown: this.limit() }) : '',
+        ].filter(Boolean).join(' ');
     });
 
     protected readonly typeOptions = this.options(MOVE_TYPES, type => TYPE_LABEL_KEYS[type]);
@@ -163,12 +208,13 @@ export class WikiMoveListComponent {
 
     constructor() {
         this.loadSpecies();
+        this.teamLoaded = this.teamService.load().then(team => this.team.set(team), () => undefined);
         effect(() => {
             const link = this.link();
             if (link) untracked(() => this.openLinked(moveAnchor(link.move)));
         });
         effect(() => {
-            if (asksWhoLearns(this.filters()) || this.opened().size > 0) untracked(() => this.loadLearners());
+            if ((asksWhoLearns(this.filters()) && !this.byTeam()) || this.opened().size > 0) untracked(() => this.loadLearners());
         });
     }
 
@@ -277,6 +323,32 @@ export class WikiMoveListComponent {
         });
     }
 
+    /** How the team stands with the move; null with no team. */
+    protected teamOf(move: MoveFacts): TeamGroup | null {
+        const team = this.team();
+        if (!team) return null;
+        const learners = team.learners.get(move.id) ?? [];
+        const can = learners.filter(learner => canLearn(learner));
+        return {
+            can: can.map(learner => ({
+                id: learner.member.id, name: memberName(learner.member), ways: this.waysText(learner),
+            })),
+            knows: learners.filter(learner => learner.knows).map(learner => memberName(learner.member)).join(this.separator()),
+            eggLocked: team.eggPageLocked && can.some(learner => learner.egg),
+        };
+    }
+
+    private waysText({ levels, relearn, tm, egg }: TeamLearner): string {
+        return [
+            ...levels.map(level => this.t('story.wiki.moveList.learners.at-level', { level })),
+            relearn ? this.t('story.wiki.moveList.team.relearn') : '',
+            tm ? this.t(WAY_KEYS.tm) : '',
+            egg ? this.t('story.wiki.moveList.team.egg') : '',
+        ].filter(Boolean).join(this.separator());
+    }
+
+    private separator(): string { return this.t('story.shop.tm-learners.separator'); }
+
     private levelLines(learners: readonly MoveLearner[]): LearnerGroup['lines'] {
         const byLevel = new Map<number, MoveLearner[]>();
         for (const learner of learners) {
@@ -300,6 +372,11 @@ export class WikiMoveListComponent {
             return values.map(value => ({ value, label: this.t(key(value)) }));
         });
     }
+}
+
+/** A nickname does not say which Pokémon it is, so the species follows it. */
+function memberName({ name, species }: TeamMember): string {
+    return name === species ? species : `${name} (${species})`;
 }
 
 function namesOf(learners: readonly MoveLearner[]): string {

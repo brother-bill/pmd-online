@@ -4,7 +4,6 @@ import type { ArmyRecruitChoice, ArmySettled } from '../lib/colosseum-army-recei
 import type { HopReach } from '../lib/colosseum-hop-in';
 import type { Direction8 } from '../../../shared/types/grid';
 import type { ColosseumLogLine } from '../ui/colosseum-log.model';
-import type { StrengthSample } from '../ui/colosseum-hud.model';
 import type { TopDamage } from '../ui/colosseum-top-damage';
 import { FINAL_BOUT } from '../lib/colosseum-opponents';
 
@@ -42,6 +41,7 @@ export interface ColosseumWatch {
     title: string;
     turn: number;
     turnLimit: number;
+    /** The player's side, or null in an exhibition, where neither is. */
     backed: ColosseumSide | null;
     red: ColosseumSideSummary;
     blue: ColosseumSideSummary;
@@ -260,7 +260,7 @@ export class ColosseumHudStore {
     private readonly _topDamage = signal<TopDamage | null>(null);
     private readonly _busy = signal(false);
     private readonly _log = signal<readonly ColosseumLogLine[]>([]);
-    private readonly _samples = signal<readonly StrengthSample[]>([]);
+    private readonly _backed = signal<ColosseumSide | null>(null);
     private readonly _hop = signal<ColosseumHopPrompt | null>(null);
     private readonly _control = signal<ColosseumControl | null>(null);
     private readonly _panel = signal<ColosseumPanel | null>(null);
@@ -289,8 +289,12 @@ export class ColosseumHudStore {
     readonly busy = this._busy.asReadonly();
     /** The current (or last) bout's battle log, oldest first. */
     readonly log = this._log.asReadonly();
-    /** One strength snapshot per played turn, for the momentum readout. */
-    readonly samples = this._samples.asReadonly();
+    /**
+     * The player's side in the bout the log is of (null: an exhibition). It
+     * outlives the scoreboard, as the log does, so the log's lines keep
+     * their names once the bout is over.
+     */
+    readonly backed = this._backed.asReadonly();
     readonly hop = this._hop.asReadonly();
     /** Control during the bout (null outside one, or when it never opens). */
     readonly control = this._control.asReadonly();
@@ -332,7 +336,7 @@ export class ColosseumHudStore {
             this.setSettled(null);
             this._busy.set(false);
             this._log.set([]);
-            this._samples.set([]);
+            this._backed.set(null);
             this._hop.set(null);
             this._control.set(null);
             this._panel.set(null);
@@ -345,13 +349,12 @@ export class ColosseumHudStore {
     }
 
     /**
-     * A new bout: an empty log, no samples, and nothing of the last bout's
-     * scoreboard or control status. The scene publishes control again as the
+     * A new bout: an empty log, and nothing of the last bout's scoreboard
+     * or control status. The scene publishes control again as the
      * fighters walk in and the scoreboard once they stand on the sand.
      */
     startBout(): void {
         this._log.set([]);
-        this._samples.set([]);
         this._watch.set(null);
         this._control.set(null);
     }
@@ -360,10 +363,6 @@ export class ColosseumHudStore {
         if (lines.length === 0) return;
         const next = [...this._log(), ...lines];
         this._log.set(next.length > LOG_CAP ? next.slice(next.length - LOG_CAP) : next);
-    }
-
-    pushSample(sample: StrengthSample): void {
-        this._samples.set([...this._samples(), sample]);
     }
 
     setHop(prompt: ColosseumHopPrompt | null): void {
@@ -405,6 +404,7 @@ export class ColosseumHudStore {
 
     setWatch(watch: ColosseumWatch | null): void {
         this._watch.set(watch);
+        if (watch) this._backed.set(watch.backed);
     }
 
     setSettled(settled: ArmySettled | null, top: TopDamage | null = null): void {

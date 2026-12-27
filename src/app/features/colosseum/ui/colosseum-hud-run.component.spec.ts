@@ -658,7 +658,7 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(q(m.root, 'colosseum-bout')!.textContent).toBe(`Bout 1 of ${BALANCE.colosseum.bouts}`);
     });
 
-    it.each(['arrows', 'pad'] as const)('walks the start panel by the %s: the line, Copy result, the manual, Start, and back', async by => {
+    it.each(['arrows', 'pad'] as const)('walks the start panel by the %s: the line, Copy result, the friends ranking, Renown, the manual, Start, and back', async by => {
         onTestFinished(makeElementsVisible());
         const m = await mount();
         await m.run.startDaily();
@@ -672,19 +672,19 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
             return id();
         };
         expect(id()).toBe('colosseum-start');
-        const up = ['colosseum-marowak-how-to', 'colosseum-daily-copy', 'colosseum-daily-line'];
+        const up = ['colosseum-marowak-how-to', 'colosseum-renown-open', 'colosseum-daily-ranking', 'colosseum-daily-copy', 'colosseum-daily-line'];
         for (const stop of up) expect(await step(false)).toBe(stop);
         // The text box is not a trap: Up leaves it too.
         expect(await step(false)).not.toBe('colosseum-daily-line');
         expect(await step(true)).toBe('colosseum-daily-line');
-        for (const stop of ['colosseum-daily-copy', 'colosseum-marowak-how-to', 'colosseum-start']) expect(await step(true)).toBe(stop);
+        for (const stop of ['colosseum-daily-copy', 'colosseum-daily-ranking', 'colosseum-renown-open', 'colosseum-marowak-how-to', 'colosseum-start']) expect(await step(true)).toBe(stop);
     });
 
-    it('the pad\'s A takes the Daily Card, one stop up from the manual', async () => {
+    it('the pad\'s A takes the Daily Card, up past the manual, Renown and the friends ranking', async () => {
         onTestFinished(makeElementsVisible());
         const m = await mount();
         const onDaily = () => active()?.getAttribute('data-testid') === 'colosseum-daily-start';
-        expect(await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogUp' }), onDaily)).toBe(2);
+        expect(await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogUp' }), onDaily)).toBe(4);
         m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
         await m.settle();
         expect(m.run.receipt()!.daily).toBeDefined();

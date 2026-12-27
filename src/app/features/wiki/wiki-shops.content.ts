@@ -167,7 +167,7 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'move-tutor', who: 'Electivire, the move tutor', where: 'Guild Grounds',
-        what: `Teaches a forgotten move back, ${commas(BALANCE.relearnCost)} Poké, or an egg move, ${commas(BALANCE.eggMoveCost)} Poké.${TM_TUTOR_WORDS}`,
+        what: `Teaches a forgotten move back, ${commas(BALANCE.relearnCost)} Poké, or an egg move, ${commas(BALANCE.eggMoveCost)} Poké (${commas(BALANCE.eggMoveHatchedCost)} for a Pokémon you hatched from an Egg).${TM_TUTOR_WORDS}`,
         pays: 'carried',
     },
     {

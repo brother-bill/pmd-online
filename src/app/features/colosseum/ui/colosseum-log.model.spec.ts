@@ -100,11 +100,11 @@ describe('the battle log', () => {
             { k: 'turn', n: 1, hash: 0 },
         ]);
         expect(cued.slice(1).map(c => [c.line.kind, c.line.params, c.line.side, c.cue])).toEqual([
-            ['item', { side: 'red', item: 'blast_seed' }, 'red', 'start'],
+            ['item', { item: 'blast_seed' }, 'red', 'start'],
             ['itemHit', { who: 'Onix', dmg: 9 }, 'blue', 'start'],
-            ['item', { side: 'red', item: 'heal_seed' }, 'red', 'start'],
+            ['item', { item: 'heal_seed' }, 'red', 'start'],
             ['healed', { who: 'Machop #2', n: 5 }, 'red', 'start'],
-            ['item', { side: 'red', item: 'slumber_orb' }, 'red', 'start'],
+            ['item', { item: 'slumber_orb' }, 'red', 'start'],
         ]);
     });
 

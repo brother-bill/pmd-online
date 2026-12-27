@@ -65,6 +65,10 @@ export interface CombatResult {
      * before `statusApplied` lands.
      */
     cured?: string[];
+    /** The TARGET's stocks once this landed, when it stored one (Stockpile). */
+    stockpile?: number;
+    /** This gave the TARGET a Grudge for the floor (the move Grudge). */
+    grudge?: true;
     /**
      * This target's place in its strike's order, 0-based (doc 07 §3.5): an
      * area move resolves its targets one at a time, and playback staggers

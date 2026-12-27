@@ -1,4 +1,5 @@
 import { BALANCE } from './balance.config';
+import { MUSIC_LOOP_ROWS, MUSIC_SEAM_ROWS } from './music-loops.generated';
 import type { DungeonDef, ThemeTag } from './dungeon-registry';
 
 /**
@@ -42,12 +43,22 @@ export function musicTrackPath(track: string): string {
 const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
     'original/night-town': 'sound/original/night-town.mp3',
     'original/sacred-shrine': 'sound/original/sacred-shrine.mp3',
+    // Not one of the two originals: kamikazeC300's song (`NIGHT_BGM`). Here for the same reason, a key the manifest does not list.
+    'custom/realm-of-sovereign-grimoire': 'sound/custom/realm-of-sovereign-grimoire.mp3',
 };
 
 /**
- * Night Town (original): a calm music-box night theme. The town's night bed:
- * the square and the base camp play it in the lighting clock's `night` phase
- * (`DistrictDescriptor.nightBgm`, `placeTrackAt`) instead of their own track.
+ * "Realm of Sovereign Grimoire" by kamikazeC300, the night's music since
+ * 2026-12-26 (owner): the square, the base camp and Evensong play it in the
+ * lighting clock's `night` phase (`DistrictDescriptor.nightBgm`,
+ * `placeTrackAt`) instead of their own track. The file is cut to loop
+ * (`BALANCE.musicLoop.sovereignGrimoire`).
+ */
+export const NIGHT_BGM = 'custom/realm-of-sovereign-grimoire';
+
+/**
+ * Night Town (original): a calm music-box night theme. The night's music from
+ * 2026-11-29 to 2026-12-26 (`NIGHT_BGM` now); a saved café run may still play it.
  */
 export const NIGHT_TOWN_BGM = 'original/night-town';
 
@@ -63,8 +74,10 @@ export interface LoopSeam {
 }
 
 /**
- * The loop seam of a track that cannot loop on its own (`BALANCE.musicLoop`),
- * or null for one the element's native loop carries. Both originals need one,
+ * The loop seam of a track that starts over from its top but cannot do it on
+ * its own (`BALANCE.musicLoop`), or null for one that loops inside its file
+ * (`loopPoint`) or that the element's native loop carries. A piece with an
+ * ending starts over under its own quiet tail. Both originals need one,
  * measured on the uploaded files (2026-11-29): Night Town ends mid-note on a
  * hard step into its first sample, a click on a native loop; Sacred Shrine
  * fades out over its last four seconds and ends in 0.6 s of silence, a
@@ -73,7 +86,32 @@ export interface LoopSeam {
 export function loopSeam(track: string): LoopSeam | null {
     if (track === NIGHT_TOWN_BGM) return BALANCE.musicLoop.nightTown;
     if (track === SACRED_SHRINE_BGM) return BALANCE.musicLoop.sacredShrine;
-    return null;
+    const row = MUSIC_SEAM_ROWS[track];
+    return row ? { leadMs: row[0], fadeInMs: row[1] } : null;
+}
+
+/** Where a track loops inside its own file, in seconds from the file's start (`MusicService`). */
+export interface LoopPoint {
+    /** The next pass is joined here. */
+    readonly startS: number;
+    /** The playing pass is left here: the same music as at `startS`, one loop later. */
+    readonly endS: number;
+}
+
+/**
+ * Where a track loops, or null for one that has no loop inside its file.
+ *
+ * The library's files are soundtrack rips, never cut to loop: Blue Rescue
+ * Team's and Explorers of Sky's hold the loop twice and then fade out, and
+ * Rescue Team DX's hold it once and run a little into the next pass. Looped
+ * whole, the first kind dies away and starts over from its intro, and the
+ * second jumps back into its intro mid-phrase (player report, 2026-12-24).
+ * The points are measured from the files: `docs/audit/music-loops.md`.
+ */
+export function loopPoint(track: string): LoopPoint | null {
+    if (track === NIGHT_BGM) return BALANCE.musicLoop.sovereignGrimoire;
+    const row = MUSIC_LOOP_ROWS[track];
+    return row ? { startS: row[0], endS: row[1] } : null;
 }
 
 export const HUB_BGM = 'rescue_team_dx/1-13-pokemon-square';
@@ -231,13 +269,14 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
  * one (DX's Makuhita Dojo), which would give away a prize for free.
  *
  * In a café order: the calm towns and first dungeons, then the climbs, then
- * the big legendary and boss themes, the owner's two originals, and the
+ * the big legendary and boss themes, a quiet pair, and the
  * endings with the main theme to close the dial.
  *
  * The originals joined on 2026-11-29 (owner: "i liked night-A and sacred-B
- * if we wanted to keep those"). Night Town is the town's night bed as well;
+ * if we wanted to keep those"); Night Town gave its place to the new night
+ * song on 2026-12-26. That song is the town's night music as well;
  * the town-bed rule above is about the game rips' day themes, which the
- * player hears on every visit, while Night Town only plays after dark.
+ * player hears on every visit, while the night song only plays after dark.
  */
 export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     // Calm: a welcome, and the first dungeons.
@@ -271,9 +310,9 @@ export const RESTAURANT_RADIO_TRACKS: readonly string[] = [
     'explorers_of_sky/1-19-boss-battle',
     'blue_rescue_team/1-50-defy-the-legends-versus-legendary',
     'explorers_of_sky/1-68-dialga-s-fight-to-the-finish',
-    // The owner's originals (2026-11-29): a quiet pair after the big themes.
+    // A quiet pair after the big themes: the owner's original and the night's song.
     SACRED_SHRINE_BGM,
-    NIGHT_TOWN_BGM,
+    NIGHT_BGM,
     // The endings, and the main theme.
     'explorers_of_sky/1-70-don-t-ever-forget',
     'blue_rescue_team/1-54-time-of-reunion',
@@ -312,6 +351,8 @@ export const RESTAURANT_RETIRED_RADIO_TRACKS: readonly string[] = [
     'rescue_team_dx/1-74-friend-area-deep-sea-current',
     'rescue_team_dx/1-78-friend-area-stratos-lookout',
     'rescue_team_dx/1-79-friend-area-enclosed-island',
+    // Off the shelf on 2026-12-26, when the night's music changed.
+    NIGHT_TOWN_BGM,
 ];
 
 /**
@@ -346,9 +387,8 @@ export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
  * The quiz theme was an Ogg until 2026-12-02, which Safari on iOS before
  * 18.4 cannot decode, so the quiz played in silence on an iPhone
  * (PMD-ONLINE-11). It is now an MP3 like the library, encoded from that Ogg.
- * Its native loop is the file's own: a fade-out to silence and 1.18 s of
- * quiet across the seam (0.665 s at the tail, 0.515 s of exact zeros at the
- * head), the same in both encodings to the sample (`cdn-upload/README.md`).
+ * The file fades out into 1.18 s of quiet across its two ends (`cdn-upload/
+ * README.md`), so since 2026-12-24 it loops before the fade (`loopPoint`).
  */
 export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.mp3';
 

@@ -21,7 +21,7 @@ import { HUD_OBSTACLE_ATTR } from '../../../../shared/lib/hud-obstacle/hud-obsta
 import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { ChatWidgetComponent } from './chat-widget.component';
-import { layoutToRect, movedRect, resizedRect, type PanelFrame } from './chat-panel-geometry';
+import { layoutToRect, movedRect, resizedRect, type PanelFrame } from '../../../../shared/lib/floating-panel/panel-geometry';
 // Loaded while the file is collected, as chat-widget.component.spec does:
 // the widget imports this dialog lazily.
 import '../dialog/party-dialog/party-dialog.component';
@@ -490,29 +490,14 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         expect(ui.drawn().right).toBeCloseTo(1000, 1);
     });
 
-    it('goes back to the dock from the help\'s Reset position and size', async () => {
+    it('goes back to the dock when Settings → Chat resets it, with no reload', async () => {
         const ui = await setup({ layout: { x: 0.5, y: 0.5, widthEm: 30, heightEm: 15 } });
         ui.open();
         await ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
-        await ui.detect();
-        const reset = document.querySelector<HTMLButtonElement>('#pmd-chat-help .layout-reset');
-        expect(reset?.textContent?.trim()).toBe('story.chat.layout.reset');
-        reset!.click();
+        ui.settings.resetChatLayout();
         await ui.detect();
         expect(ui.settings.chatLayout()).toBeUndefined();
         expect(ui.docked()).not.toBeNull();
-        expect(ui.announced()).toBe('story.chat.layoutReset.done');
-    });
-
-    it('offers no reset in the help while nothing is saved', async () => {
-        const ui = await setup();
-        ui.open();
-        await ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
-        await ui.detect();
-        expect(document.querySelector('#pmd-chat-help')).not.toBeNull();
-        expect(document.querySelector('#pmd-chat-help .layout-reset')).toBeNull();
     });
 });
 

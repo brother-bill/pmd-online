@@ -75,7 +75,7 @@ function render(inBlast: number, answer: boolean) {
             } },
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: ask } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false, open: ask } },
             { provide: DungeonRunService, useValue: { isActive: () => false, runInstanceId: () => 'run-1' } },
             { provide: TranslationService, useValue: enTranslation() },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },

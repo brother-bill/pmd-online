@@ -439,6 +439,8 @@ describe('MinecraftTransferService', () => {
             expect(minecraftRefusalKey('holding')).toBe('minecraftTravel.refusal.holding');
             expect(minecraftRefusalKey('claimed')).toBe('minecraftTravel.refusal.claimed');
             expect(minecraftRefusalKey('daily-limit')).toBe('minecraftTravel.refusal.dailyLimit');
+            expect(minecraftRefusalFromBody({ code: MINECRAFT_TRAVEL_ERRORS.dailyLegendaryLimit })).toBe('daily-legendary-limit');
+            expect(minecraftRefusalKey('daily-legendary-limit')).toBe('minecraftTravel.refusal.dailyLegendaryLimit');
         });
 
         it('maps register origins onto the nearest roster origin', () => {

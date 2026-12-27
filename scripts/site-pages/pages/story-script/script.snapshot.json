@@ -3150,7 +3150,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.close.1"},
             {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
-        {"id": "act3-long-walk", "title": "The Long Walk", "where": "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.", "rows": [
+        {"id": "act3-long-walk", "title": "The Long Walk", "where": "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk, 7:00 PM New York time (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.", "rows": [
             {"kind":"direction","depth":0,"text":"A dusk grade on the Steps (night after 21:00). Chime stands beside Bronzong at the bell at the top."},
             {"kind":"direction","depth":0,"text":"The pair walk up the pilgrims' stair from its foot, the Partner a step ahead, the camera with them."},
             {"kind":"direction","depth":0,"text":"Halfway up, the evening bell rings and they stop. The Partner listens up the stair, not looking at the hero."},

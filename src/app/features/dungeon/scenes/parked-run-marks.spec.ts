@@ -138,4 +138,30 @@ describe.each(PARKS)('$name keeps what the run may not pay twice', ({ signedIn, 
         expect(back.bossTakenOn(floor)).toBe(false);
         expect(back.coatsTakenOn(floor)).toEqual([]);
     });
+
+    it('the floors its shortcuts skipped and the last landing come back, park after park (doc 105 §8)', async () => {
+        const run = newRun();
+        run.startRun(DEF, SEED);
+        // Shorter than a real one, to stay inside this dungeon
+        run.noteShortcut(2, 5);
+        const first = sceneOn(run, 5, signedIn);
+        await park(first.call);
+        const saved = await first.row();
+        expect(saved).toMatchObject({ floorNumber: 5, shortcuts: { skipped: 2, landing: 5 } });
+
+        const back = resumed(saved);
+        const second = sceneOn(back, 6, signedIn);
+        await park(second.call);
+        const again = resumed(await second.row());
+        expect([again.floorsSkipped(), again.shortcutLanding()]).toEqual([2, 5]);
+    });
+
+    it('a run that took no shortcut parks no field for it', async () => {
+        const { call, row } = onBossFloor();
+        await park(call);
+        const saved = await row();
+        expect(saved.shortcuts).toBeUndefined();
+        const back = resumed(saved);
+        expect([back.floorsSkipped(), back.shortcutLanding()]).toEqual([0, null]);
+    });
 });

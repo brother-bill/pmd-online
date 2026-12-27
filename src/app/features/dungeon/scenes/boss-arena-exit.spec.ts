@@ -9,6 +9,10 @@ import { BOSS_ARENAS } from '../../../shared/config/maps/boss-arenas.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 import { AppEvents } from '../../../shared/events';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A boss arena's painting stays up from the last hit until the scene leaves
@@ -61,12 +65,12 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
         bossBackdrop: h.backdrop,
         run: {
-            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, isActive: () => true,
+            dungeon: () => def, runSeed: () => 42, partyRun: () => false, dl: () => 5, floorsWalked: (floor: number) => floor, floorsSkipped: () => 0, isActive: () => true,
             sparring: () => false, dojoBout: () => null, isDojo: () => false,
             isRaid: () => false, isPit: () => false, endRun: vi.fn(),
         },
         progress: { isCleared: () => true },
-        progression: { recordClear: vi.fn() },
+        progression: { recordClear: vi.fn(async () => undefined) },
         townRecords: { recordFoodRestock: vi.fn(async () => undefined) },
         storyDirector: { recordFullClear: vi.fn(async () => undefined) }, auth: { accountVersion: 0 },
         persistLeader: vi.fn(async () => undefined),
@@ -84,9 +88,10 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
         activeMissions: [], foundMissionItems: new Set(), missionClientSprites: new Map(),
         saveService: {
-            earnMoney: vi.fn(), awardRp: vi.fn(), getMissions: vi.fn(async () => []),
-            settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [] })),
+            claimStoryReward: vi.fn(async () => ({ claimed: true, crossed: [] })), getMissions: vi.fn(async () => []),
+            settleRunBag: vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 })),
             bankToStorage: vi.fn(async () => undefined),
+            settleParkedHands: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },
         db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn(), pushSuspendedRun: vi.fn() },

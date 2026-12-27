@@ -20,17 +20,21 @@
  *   A `strip` icon (one row of square frames) is cropped to frame 0 with
  *   `object-fit` and `object-position` in a square box;
  * - its name and what it does, `describeItem` word for word. A TM's move, in
- *   those words, opens its row on its type's page (`moveHref`);
+ *   those words, opens the move's own page (`moveLink`);
  * - who can trade it: a party trade by `TRADE_CATEGORY_RULES` (through
  *   `isTradeable`, which also refuses Poké), and Pelipper's Trade Post by
  *   `isVaultEligible`, the Post's own rule. They are two different rules,
  *   and the wiki's "Trading & the Trade Post" section explains both;
  * - how it compares with Explorers of Sky, from the wiki's `EXPLORERS_SAME`
- *   and `EXPLORERS_DIFFERENT`, shown as they are.
+ *   and `EXPLORERS_DIFFERENT`, shown as they are;
+ * - once the bag's limits are on (`BALANCE.bagLimits`, doc 104 §8), how many
+ *   one bag slot holds, on a page with an item that stacks.
  */
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
-import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { bagLimitCell, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
+import { bagLimitFor } from '../../../../src/app/shared/config/bag-limits.config.ts';
+import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { describeItem, isLookalike, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
 import { moveByName } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { itemIconChain, type ItemIcon } from '../../../../src/app/shared/lib/items/item-icon.ts';
@@ -40,7 +44,7 @@ import { PENDING_UPLOAD } from '../../../assets/asset-refs.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
-import { moveHref } from '../moves/page.ts';
+import { moveLink } from '../moves/page.ts';
 
 /** The `items` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/items/';
@@ -214,25 +218,30 @@ export function explorersCell(itemId: string): Html {
     return html`${EXPLORERS_DIFFERENT[itemId] ?? NOT_COMPARED}`;
 }
 
-/** What an item does, `describeItem` word for word; a TM's move in it links to the move's row. */
+/** What an item does, `describeItem` word for word; a TM's move in it links to the move. */
 export function effectCell(item: ItemDef, site: SiteContext): Html {
     const words = describeItem(item.id);
     if (item.effect.kind !== 'teach-move') return html`${words}`;
     const { move } = item.effect;
     const facts = moveByName(move);
     const at = words.indexOf(move);
-    if (!facts || at < 0) throw new Error(`${item.id}: no row to link for the move "${move}"`);
-    return html`${words.slice(0, at)}${site.link(moveHref(facts), move)}${words.slice(at + move.length)}`;
+    if (!facts || at < 0) throw new Error(`${item.id}: no move to link called "${move}"`);
+    return html`${words.slice(0, at)}${moveLink(facts, site)}${words.slice(at + move.length)}`;
 }
 
-function row(item: ItemDef, site: SiteContext): Html {
+/** Whether a category's table has the "Per bag slot" column. */
+function showsBagLimits(items: readonly ItemDef[]): boolean {
+    return BALANCE.bagLimits.enabled && items.some(item => bagLimitFor(item.id) !== undefined);
+}
+
+function row(item: ItemDef, site: SiteContext, limits: boolean): Html {
     const icon = rowIcon(item.id);
     return html`<tr id="${item.id}">
 <td>${icon && renderIcon(icon, `${item.name} icon`)}</td>
 <th scope="row">${item.name}</th>
 <td>${effectCell(item, site)}</td>
 <td>${tradeText(item.id)}</td>
-<td>${explorersCell(item.id)}</td>
+<td>${explorersCell(item.id)}</td>${limits && html`<td>${bagLimitCell(item.id)}</td>`}
 </tr>
 `;
 }
@@ -252,14 +261,15 @@ ${PAGE_CATEGORIES.filter(category => category !== current).map(
 function body(category: PageCategory, site: SiteContext): Html {
     const copy = CATEGORY_PAGES[category];
     const items = categoryItems(category);
+    const limits = showsBagLimits(items);
     const count = items.length === 1 ? 'There is 1 item in this category.' : `There are ${items.length} items in this category.`;
     return html`<p class="site-lede">${copy.lede}</p>
 <p>${count} ${categoryTradeSentence(category)} The Trade Post deals only in the goods it holds for you, so it has a rule of its own. Every item and its effect is in ${site.link(PARENT_PATH, 'Items & effects')}.</p>
 <table>
 <caption>${copy.h1} in PMD Online</caption>
-<thead><tr><th scope="col">Icon</th><th scope="col">Item</th><th scope="col">What it does</th><th scope="col">Trade</th><th scope="col">Compared with Explorers of Sky</th></tr></thead>
+<thead><tr><th scope="col">Icon</th><th scope="col">Item</th><th scope="col">What it does</th><th scope="col">Trade</th><th scope="col">Compared with Explorers of Sky</th>${limits && html`<th scope="col">Per bag slot</th>`}</tr></thead>
 <tbody>
-${items.map(item => row(item, site))}</tbody>
+${items.map(item => row(item, site, limits))}</tbody>
 </table>
 ${categoryNav(category, site)}`;
 }

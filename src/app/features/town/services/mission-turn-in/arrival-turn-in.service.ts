@@ -47,6 +47,9 @@ export interface ArrivalTurnInHost {
  *    the client (`BoardRecruitOfferService`, owner 2026-12-21: "It should
  *    ask to join the team after the turn-in"), oldest job first.
  *
+ * Before any of it, a claimed quest whose story beat a closed tab lost gets
+ * it recorded (`StoryQuestService.recordMissedClaims`), with nothing shown.
+ *
  * The scenes are presentation: every job was paid in step 1, and nothing
  * here pays; step 5 adds a Pokémon only on the player's Yes. Items are
  * owed, never placed here: the drain that follows places them, with at most
@@ -66,6 +69,9 @@ export class ArrivalTurnInService {
 
     /** Turn in every finished job, and show what came of it. Resolves with each job's outcome. */
     async turnInFinished(host: ArrivalTurnInHost): Promise<BatchTurnIn[]> {
+        // Reported, never thrown: a repair that fails waits for the next
+        // entry and does not hold up the jobs finished now.
+        await this.storyQuests.recordMissedClaims(host.alive).catch(this.crashReports.reportRejection('hub/quest-beats'));
         const docs = await this.turnIns.finishedJobs();
         if (docs.length === 0 || !host.alive()) return [];
         host.holdWalker(true);

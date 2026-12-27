@@ -30,10 +30,11 @@ export type RenderFailureReason = 'no-webgl' | 'blocked';
 
 /**
  * Where it was found: the probe, `new Phaser.Game`, a texture upload once the
- * game existed, or a framebuffer Phaser could not build while it was still
- * booting (`webgl-framebuffer-guard.ts`).
+ * game existed, a framebuffer Phaser could not build while it was still
+ * booting (`webgl-framebuffer-guard.ts`), or a running game whose context was
+ * lost and did not come back (`webgl-context-watch.ts`).
  */
-export type RenderFailureStage = 'probe' | 'create' | 'texture' | 'framebuffer';
+export type RenderFailureStage = 'probe' | 'create' | 'texture' | 'framebuffer' | 'lost';
 
 export interface RenderFailure {
     readonly reason: RenderFailureReason;
@@ -306,7 +307,9 @@ export function renderFailureReport(
     const message =
         failure.reason === 'blocked'
             ? 'Game could not start: the browser blocked WebGL texture uploads'
-            : 'Game could not start: WebGL is unavailable';
+            : failure.stage === 'lost'
+              ? 'Game stopped drawing: its WebGL context was lost and did not come back'
+              : 'Game could not start: WebGL is unavailable';
     return { where: RENDER_FAILURE_WHERE, message, tags };
 }
 

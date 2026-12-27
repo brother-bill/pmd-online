@@ -12,14 +12,16 @@ import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
 import { allTms } from '../../../../src/app/shared/config/shops/tm-stall.config.ts';
 import { LIMITS, parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
+import { searchEntry } from '../../core/search-index.ts';
 import type { SitePage } from '../../core/page.ts';
-import { spaLinkTargets } from '../../core/site.ts';
+import { discussHref, spaLinkTargets } from '../../core/site.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { speciesPath, wikiData } from '../dungeons/wiki-data.ts';
 import { pages as itemPages } from '../items/page.ts';
 import { movePath, PARENT_PATH, pages as typePages, rangeLabel, typePath } from '../moves/page.ts';
 import { pages as pokemonPages } from '../pokemon/page.ts';
 import { pages as sectionPages } from '../wiki-sections/page.ts';
+import { mysteryDungeonText } from './mystery-dungeon.ts';
 import { learnedMovePages, levelRows, pages, SHOWN_LEARNERS, splitRows } from './page.ts';
 
 const list = await pages();
@@ -34,8 +36,8 @@ const docOfMove = (name: string) => docOf(site.page(movePath({ name }))!);
 const wayOf = (doc: Document, label: string) =>
     text([...doc.querySelectorAll('#how-to-get-it ~ ul > li')].find(item => text(item.querySelector('strong')) === label));
 
-test('757 moves have a page: every one some form learns here, and none that is withheld or lent', () => {
-    assert.equal(list.length, 757);
+test('758 moves have a page: every one some form learns here, and none that is withheld or lent', () => {
+    assert.equal(list.length, 758);
     assert.equal(new Set(list.map(page => page.path)).size, list.length, 'no two names share an address');
     for (const { move, learners } of facts) {
         assert.ok(move.implemented && !move.lentAs, move.name);
@@ -46,7 +48,7 @@ test('757 moves have a page: every one some form learns here, and none that is w
         assert.match(page.path, /^\/wiki\/move\/[a-z0-9]+(-[a-z0-9]+)*\/$/);
     }
     const without = moveFacts().filter(move => !site.page(movePath(move)));
-    assert.equal(without.length, 135);
+    assert.equal(without.length, 134);
     for (const name of ['Max Flare', 'Inferno Overdrive', 'Struggle', 'Hidden Power Bug']) {
         assert.ok(without.includes(moveByName(name)!), name);
     }
@@ -89,6 +91,13 @@ test('each page says what the move’s row says, with its range in words, and na
         const main = [...doc.querySelectorAll('main a')].map(a => a.getAttribute('href')!);
         assert.equal(main.includes(`/wiki#damage-calculator?m=${move.id}`), calculable.has(move.name), move.name);
         assert.ok(main.includes(typePath(move.type)) && main.includes(PARENT_PATH), move.name);
+        assert.equal(text(doc.querySelector('#mystery-dungeon + p')), mysteryDungeonText(move), move.name);
+        const discuss = [...doc.querySelectorAll('main a')].filter(a => text(a) === 'Discuss');
+        assert.deepEqual(
+            discuss.map(a => [a.getAttribute('href'), a.getAttribute('rel'), a.getAttribute('aria-label')]),
+            [[discussHref('move', move.id), 'nofollow', `Discuss ${move.name} on Discord`]],
+            'the same post as its row on the type page',
+        );
 
         // Folding hides nothing: every name is on the page, once in each list it belongs to.
         const named = [...doc.querySelectorAll('section td, section details > p')].flatMap(node => text(node).split(', '));
@@ -99,6 +108,11 @@ test('each page says what the move’s row says, with its range in words, and na
         for (const [name, href] of linked) assert.equal(href, speciesPath(name!), move.name);
         releaseHtml(doc);
     }
+});
+
+test('the Discuss link stays out of what the search keeps of a page', () => {
+    const found = list.filter(page => /\bDiscuss\b/.test(searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' })).text));
+    assert.deepEqual(found.map(page => page.path), []);
 });
 
 test('who learns a move is the game’s own answer for that Pokémon', async () => {
@@ -131,15 +145,15 @@ test('a move with no TM says none, and an egg move says what Electivire asks and
     const sold = new Set(allTms().flatMap(item => (item.effect.kind === 'teach-move' ? [item.effect.move] : [])));
     assert.equal(sold.has('Belly Drum'), false);
     assert.equal(wayOf(doc, 'TM:'), 'TM: none.');
-    assert.match(wayOf(doc, 'Egg move:'), /^Egg move: \d+ Pokémon\. Only the first Pokémon of a line can hatch knowing it\.$/);
-    assert.ok(wayOf(doc, 'Electivire').includes('teaches it as an egg move, for 2,000 Poké, once your team reaches Silver rank.'));
+    assert.match(wayOf(doc, 'Egg move:'), /^Egg move: \d+ Pokémon\. Only the first Pokémon of a line can hatch, and it does not hatch with every egg move on its list\.$/);
+    assert.ok(wayOf(doc, 'Electivire').includes('teaches it as an egg move, for 15,000 Poké (2,000 Poké for a Pokémon you hatched from an Egg), once your team reaches Silver rank.'));
 });
 
 test('a move only another form learns names that form and says so', () => {
     const only = facts.filter(page => page.formsOnly).map(page => page.move.name);
     assert.ok(only.includes('Freeze Shock') && only.length < 20, only.join(', '));
     const doc = docOfMove('Freeze Shock');
-    assert.ok(text(doc.querySelector('section')).includes('No Pokémon listed in Where Pokémon live learns this move. Only the forms named here do.'));
+    assert.ok(text(doc.querySelector('[aria-labelledby="how-to-get-it"]')).includes('No Pokémon listed in Where Pokémon live learns this move. Only the forms named here do.'));
     assert.equal(text(doc.querySelector('section td')), 'Kyurem-Black');
 });
 

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION, type PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from './sync.service';
@@ -51,6 +51,115 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
             partnerRosterId: 'bulbasaur-2',
         });
     }
+
+    describe('a Pit restock a closed tab left half done (doc 104 §6)', () => {
+        const REF = { runSeed: 7, floor: 107 };
+        const run = (restockFloor?: number) => ({
+            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 107, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
+            updatedAt: '2026-12-25T00:00:00.000Z', inventory: [restockFloor ? { itemKey: 'oran_berry', count: 6 } : { itemKey: 'reviver_seed', count: 4 }],
+            pitParty: [{ rosterId: 'a', species: 'Eevee', dexNo: 133, level: 60, xp: 1, moves: ['Tackle'], ...(restockFloor ? { restockFloor } : {}) }],
+        });
+
+        it.each([
+            ['the run was never saved with it: the cloud has everything where it was', undefined, { oran_berry: 6 }, { reviver_seed: 4 }],
+            ['the run was: the cloud has it done, both ways', REF.floor, { reviver_seed: 4 }, { oran_berry: 6 }],
+        ])('%s', async (_, restockFloor, inStorage, inRun) => {
+            await seedStoriedProfile();
+            await db.store['pmdStorage'].insert({ itemId: 'oran_berry', qty: 6 });
+            await db.store['pmdRunState'].insert(run());
+            expect(await save.openPitRestock(REF, { take: [{ itemId: 'oran_berry', qty: 6 }], store: [{ itemId: 'reviver_seed', qty: 4 }] })).toBe(true);
+            await db.store['pmdRunState'].upsert(run(restockFloor));
+
+            const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+            expect(JSON.stringify(wire)).not.toContain('pit.restock');
+            await save.importBlob(wire);
+
+            const stored = Object.fromEntries((await save.getStorage()).map(({ itemId, qty }) => [itemId, qty]));
+            const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())?.toJSON() as { inventory: { itemKey: string; count: number }[] };
+            expect([stored, Object.fromEntries(parked.inventory.map(({ itemKey, count }) => [itemKey, count]))]).toEqual([inStorage, inRun]);
+        });
+    });
+
+    /** Parked holding nothing, the band in the bag. */
+    const parkedEmptyHanded = (id: string, team: (hand: object) => object) => ({
+        id, dungeonId: id, runSeed: 7, floorNumber: 2, belly: 80, status: 'active', rescueJobId: null,
+        updatedAt: '2026-12-26T00:00:00.000Z', inventory: [{ itemKey: 'zinc_band', count: 1 }], ...team({ heldItem: null, handLive: true }),
+    });
+    const RUNS: readonly [string, string, (rosterId: string) => ReturnType<typeof parkedEmptyHanded>][] = [
+        ['a Pit run', 'the-pit', rosterId => parkedEmptyHanded('the-pit', hand => ({
+            mode: 'pit', pitParty: [{ rosterId, species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'], ...hand }],
+        }))],
+        ['an ordinary run', 'tiny-woods', rosterId => parkedEmptyHanded('tiny-woods', hand => ({
+            party: [{ rosterId, hp: 20, maxHp: 20, pp: [], ...hand }],
+        }))],
+    ];
+    describe.each(RUNS)('the hands of %s in a save (`parked-hands.ts`)', (_what, activity, parkedRun) => {
+        const heldBy = async (id: string) => (await save.getRoster()).find(entry => entry.id === id)?.heldItem ?? null;
+        const send = async () => PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+
+        it('sent up mid-floor, comes back with the roster that goes with the parked bag', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await db.store['pmdRunState'].insert(parkedRun(id));
+            // Given to hold since the park
+            await save.updateRosterEntry(id, { heldItem: 'zinc_band' });
+
+            const wire = await send();
+            // As it stands here: a server with roster rows has this one from the rows
+            expect(wire.roster.find(entry => entry.id === id)?.heldItem).toBe('zinc_band');
+            expect(await heldBy(id)).toBe('zinc_band');
+
+            await save.importBlob(wire);
+            expect(await heldBy(id)).toBeNull();
+            // The roster's word from here on
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+            await save.settleParkedHands();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+
+        it('a run kept over a restored roster does not write that roster\'s hands', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+            const wire = await send();
+            await db.store['pmdRunState'].insert(parkedRun(id));
+
+            await save.importBlob(wire, { keepSuspendedRuns: true });
+            await save.settleParkedHands();
+            expect(await db.store['pmdRunState'].findOne(activity).exec()).not.toBeNull();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+
+        it('nor does a cloud run written beside this device\'s roster', async () => {
+            await seedStoriedProfile();
+            const { id } = await save.addToRoster('Munchlax', 6, { origin: 'wild' });
+            await save.updateRosterEntry(id, { heldItem: 'power_band' });
+
+            await sync['adoptCloudRuns']([parkedRun(id)] as Parameters<SyncService['adoptCloudRuns']>[0], new Set());
+            await save.settleParkedHands();
+            expect(await db.store['pmdRunState'].findOne(activity).exec()).not.toBeNull();
+            expect(await heldBy(id)).toBe('power_band');
+        });
+    });
+
+    it('an item only a released member\'s Pit copy holds comes to another device with the run, and ends in its storage', async () => {
+        await seedStoriedProfile();
+        await db.store['pmdRunState'].insert({
+            id: 'the-pit', dungeonId: 'the-pit', runSeed: 7, floorNumber: 8, belly: 80, status: 'active', rescueJobId: null, mode: 'pit',
+            updatedAt: '2026-12-26T00:00:00.000Z', inventory: [],
+            pitParty: [{
+                rosterId: 'released', species: 'Munchlax', dexNo: 446, level: 9, xp: 1, moves: ['Tackle'],
+                heldItem: 'zinc_band', handLive: true, handOwn: true,
+            }],
+        });
+        await save.importBlob(PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob()))));
+        await save.settleParkedHands();
+        const parked = (await db.store['pmdRunState'].findOne('the-pit').exec())!.toJSON() as unknown as Parameters<SaveService['returnParkedItems']>[0];
+        const stored = async () => (await save.getStorage()).find(row => row.itemId === 'zinc_band')?.qty ?? 0;
+        const before = await stored();
+        await save.returnParkedItems(parked, 'storage');
+        expect(await stored()).toBe(before + 1);
+    });
 
     it('round-trips positive collapse credits and monetary flags while keeping zero recovery rows and skip receipts local', async () => {
         await seedStoriedProfile();
@@ -298,40 +407,73 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
     });
 
     /**
-     * The contract does not carry a roster entry's move links or its
-     * switched-off IQ skills, so a restore of the same account's own save
-     * unlinked the whole team (player report 2026-12-24).
+     * A roster entry's move links and its switched-off IQ skills. The
+     * contract did not carry them until 2026-12-24, and every restore
+     * unlinked the whole team (player report of that day).
      */
-    describe('what only this device knows of a Pokémon', () => {
+    describe('move links and switched-off IQ skills', () => {
         const linked = {
             id: 'axew', species: 'Axew', dexNo: 610, level: 20, xp: 0,
             moves: ['Scratch', 'Leer', 'Dragon Rage'], moveLinks: [true, false], iqSkillsOff: ['Item Catcher'],
             heldItem: null, partySlot: 0, isBossRecruit: false, recruitedAt: '2026-12-24T00:00:00.000Z',
         };
+        type Entry = PmdSaveBlob['roster'][number];
+        let push: ReturnType<typeof vi.spyOn>;
 
-        async function cloudCopy() {
+        /** The cloud's copy of this device's save, one level on, with `change` made to its Axew. */
+        async function cloudCopy(change: (entry: Entry) => Entry = entry => entry) {
             await seedStoriedProfile();
             await db.store['pmdRoster'].insert(linked);
-            vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
+            push = vi.spyOn(sync, 'markDirty').mockImplementation(() => undefined);
             const blob = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
-            return { ...blob, roster: blob.roster.map(entry => ({ ...entry, level: 21 })) };
+            return { ...blob, roster: blob.roster.map(entry => change({ ...entry, level: 21 })) };
         }
+        /** As a build from before the fields saved it. */
+        const older = ({ moveLinks: _links, iqSkillsOff: _off, ...entry }: Entry): Entry => entry;
 
-        it("is kept by a restore of the same account's save", async () => {
+        it('come back with a restore onto an empty device', async () => {
             const cloud = await cloudCopy();
-            writeSaveOwner(7);
+            await (await db.store['pmdRoster'].findOne('axew').exec())!.remove();
             await sync.restoreFromServer(cloud, 7);
-            expect(await save.getRoster()).toEqual([expect.objectContaining({ level: 21, moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] })]);
+            expect(await save.getRoster()).toEqual([{ ...linked, level: 21 }]);
+            expect(push).not.toHaveBeenCalled();
         });
 
-        it("is not carried into another account's save", async () => {
-            const cloud = await cloudCopy();
+        it("arrive over this device's own, all links off and every skill on included", async () => {
+            const cloud = await cloudCopy(entry => ({ ...entry, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] }));
+            writeSaveOwner(7);
+            await sync.restoreFromServer(cloud, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ level: 21, moveLinks: [false, true], iqSkillsOff: ['Gap Prober'] })]);
+
+            await sync.restoreFromServer({ ...cloud, roster: [{ ...cloud.roster[0], moveLinks: [false, false], iqSkillsOff: [] }] }, 7);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ moveLinks: [false, false], iqSkillsOff: [] })]);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it("stay as this device has them when the same account's save is from before them, and go up", async () => {
+            const cloud = await cloudCopy(older);
+            writeSaveOwner(7);
+            await sync.restoreFromServer(cloud, 7);
+            expect(await save.getRoster()).toEqual([{ ...linked, level: 21 }]);
+            expect(push).toHaveBeenCalledTimes(1);
+            expect((await sync.buildSaveBlob()).roster[0]).toMatchObject({ moveLinks: [true, false], iqSkillsOff: ['Item Catcher'] });
+        });
+
+        it("are not carried into another account's save from before them", async () => {
+            const cloud = await cloudCopy(older);
             writeSaveOwner(8);
             await sync.restoreFromServer(cloud, 7);
             const [entry] = await save.getRoster();
             expect(entry.level).toBe(21);
-            expect(entry.moveLinks).toBeUndefined();
-            expect(entry.iqSkillsOff).toBeUndefined();
+            expect('moveLinks' in entry).toBe(false);
+            expect('iqSkillsOff' in entry).toBe(false);
+            expect(push).not.toHaveBeenCalled();
+        });
+
+        it('never hold the save back: links past the moves are left out of it', async () => {
+            await cloudCopy();
+            await (await db.store['pmdRoster'].findOne('axew').exec())!.incrementalPatch({ moveLinks: [true, false, true, true] });
+            expect((await sync.buildSaveBlob()).roster[0].moveLinks).toEqual([true, false]);
         });
     });
 

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { DUNGEON_ASSETS, enterDungeon, waitForHub } from '../helpers/boot';
 import { takeTurn, waitForPointerReady } from '../helpers/dungeon-turn';
 import { nextFrame } from '../helpers/walk';
-import { openHubMenu } from '../helpers/hub-menu';
+import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import { installVirtualPad, pressPadButton, restoreVirtualPad } from '../helpers/kitchen-input';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
@@ -64,14 +64,16 @@ const STOP_NAMES: readonly (readonly [string, string])[] = [
     ['chat.move', '.chat-panel .chat-move'],
     ['chat.resize', '.chat-panel .chat-resize'],
     ['chat.fold', '.chat-panel .log-fold'],
-    ['chat.channel', '.chat-panel .channel-group button'],
+    ['chat.channel', '.chat-panel .channel-btn'],
     ['chat.log', '.chat-panel [role="log"]'],
     ['chat.quick', '.chat-panel .quick-btn'],
     ['chat.field', '.chat-panel .talk-input'],
     ['chat.open', '.chat-panel .talk-open'],
     ['chat.keyboard', '.chat-panel .keyboard-toggle'],
     ['chat.send', '.chat-panel .send-btn'],
-    ['chat.help', '.chat-panel .help-btn'],
+    // The fixture's save is past Lugia, so entering the square can teach that
+    // statue's recipe, and the notice's OK is a stop while it is up.
+    ['notice.ok', 'app-screen-notice .dismiss'],
     ['dock.unmute', '[data-testid="hud-dock-unmute"]'],
     ['dock.friends', '[data-testid="hub-dock-friends"]'],
     ['party.status', 'app-party-sidebar .status-btn'],
@@ -122,6 +124,10 @@ async function walk(page: Page, key: 'Tab' | 'Shift+Tab', limit = 40): Promise<S
     for (let i = 0; i < limit; i++) {
         await page.keyboard.press(key);
         const stop = await focused(page);
+        // Focus that left the page is read a task later (`onPanelFocusOut`), as
+        // no hand is quicker than: on a busy runner the next press was, and
+        // brought focus back into the chat before it had been seen to leave.
+        if (stop.name === 'body') await page.evaluate(() => new Promise<void>(resolve => setTimeout(resolve)));
         if (stops.length > 1 && stop.name === stops[0].name) return stops;
         stops.push(stop);
     }
@@ -229,8 +235,8 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         const forward = await walk(page, 'Tab');
         expectSeen(forward);
         // The panel's order: its head, the log (one stop), the footer. The
-        // field's focus opens the composer, whose buttons and help follow.
-        expectInOrder(forward, ['chat.move', 'chat.fold', 'chat.resize', 'chat.log', 'chat.quick', 'chat.field', 'chat.keyboard', 'chat.send', 'chat.help']);
+        // field's focus opens the composer, whose buttons follow.
+        expectInOrder(forward, ['chat.move', 'chat.fold', 'chat.resize', 'chat.log', 'chat.quick', 'chat.field', 'chat.keyboard', 'chat.send']);
         expect(count(forward, 'chat.log'), 'the transcript is one stop').toBe(1);
         // Tab out of the composer rested it, as a click outside does.
         await expect(page.locator('.chat-panel')).toHaveClass(/resting/);
@@ -238,13 +244,20 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
 
         const back = await walk(page, 'Shift+Tab');
         expectSeen(back);
-        // From the end the composer is resting, so there is no help button
-        // yet: the field opens it on the way past, behind the walk.
+        // From the end the composer is resting: the field opens it on the
+        // way past, behind the walk.
         expectInOrder(back, ['chat.send', 'chat.keyboard', 'chat.field', 'chat.quick', 'chat.log', 'chat.resize', 'chat.fold', 'chat.move']);
 
         // Escape on the log hands the game its keys back: chat rests,
         // nothing in the panel keeps focus, and the same press does not
         // also open the town menu.
+        // A notice on screen hears Escape first, wherever focus is, and the
+        // fixture's save can raise one here: it is closed before the press.
+        const notice = page.locator('app-screen-notice .dismiss');
+        await expect(async () => {
+            if (await notice.isVisible()) await notice.click({ timeout: 1000 });
+            await expect(notice).toHaveCount(0, { timeout: 500 });
+        }).toPass({ timeout: 15_000 });
         let guard = 0;
         while ((await focused(page)).name !== 'chat.log' && guard++ < 40) await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
@@ -466,9 +479,8 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
             await tapPad(page, PAD.B);
         } finally {
             await restoreVirtualPad(page).catch(() => undefined);
-            // The help's "Reset position and size" puts the panel back in
-            // the dock, and the arrow unfolds a folded log; then the stored
-            // settings go back exactly as they were.
+            // Settings → Chat's reset puts the panel back in the dock, and the
+            // arrow unfolds a folded log; then the stored settings go back exactly as they were.
             const restored = await putChatBack(page).then(() => true, () => false);
             await page.evaluate(raw => {
                 if (raw === null) localStorage.removeItem('pmd:ui-settings');
@@ -480,8 +492,8 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
 });
 
 /**
- * The chat docked and unfolded again, by its own controls: the help's reset,
- * then the arrow. From the square: a floor left in HUD focus mode (a test
+ * The chat docked and unfolded again, by the player's own ways: Settings →
+ * Chat's reset, then the arrow. From the square: a floor left in HUD focus mode (a test
  * that failed halfway) keeps the composer shut, so the floor is left first,
  * which the next test's reset would have done anyway. Every wait is bounded,
  * so a cleanup that cannot finish fails in seconds, not at the test's 90s.
@@ -494,12 +506,14 @@ async function putChatBack(page: Page): Promise<void> {
     }
     const panel = page.locator('section.chat-panel');
     if (await panel.evaluate(el => el.classList.contains('floating'), undefined, bounded)) {
-        await page.locator('.chat-panel .talk-input').click(bounded);
-        await page.locator('.chat-panel .help-btn').click(bounded);
-        await page.getByRole('button', { name: 'Reset position and size' }).click(bounded);
+        await openHubMenu(page);
+        await hubMenuRow(page, 'Settings').click(bounded);
+        const settings = page.getByRole('dialog', { name: 'Settings' });
+        await settings.getByRole('tab', { name: 'Interface', exact: true }).press('Enter', bounded);
+        await settings.getByRole('button', { name: 'Reset chat position and size' }).press('Enter', bounded);
+        await settings.getByRole('button', { name: 'Close', exact: true }).press('Enter', bounded);
+        await expect(settings).toHaveCount(0, bounded);
         await expect(panel).not.toHaveClass(/floating/, bounded);
-        await page.keyboard.press('Escape');
-        await expect(panel).toHaveClass(/resting/, bounded);
     }
     if (await panel.evaluate(el => el.classList.contains('log-folded'), undefined, bounded)) {
         await page.locator('.chat-panel .log-fold').click(bounded);

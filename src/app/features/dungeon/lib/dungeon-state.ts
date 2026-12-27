@@ -56,6 +56,12 @@ export interface TileState {
          * for it, so nobody's claim and no snapshot may take it away.
          */
         own?: true;
+        /**
+         * A find-item request's item laid without a `missionId`, as a solo
+         * run's is: any copy the leader picks up answers the request, but an
+         * ally's Pickup leaves this one for the leader.
+         */
+        request?: true;
     };
     /**
      * An item buried in this WALL tile, rolled from `BURIED_LOOT_TABLE` by
@@ -343,7 +349,7 @@ export class DungeonStateManager {
                 }
 
                 // Kecleon shop carpet (doc 30 §1.3). The generator has
-                // always marked the room (`kecleon_shop_chance: 20`,
+                // always marked the room (`kecleon_shop_chance`,
                 // dungeon.ts:2202) and the runtime read four flags and not
                 // this one: shops generated, and nothing on the floor knew.
                 if (tile.terrain_flags.f_in_kecleon_shop) {
@@ -697,6 +703,12 @@ export class DungeonStateManager {
         if (item && !item.pickedUp) item.own = true;
     }
 
+    /** What lies here is what a find-item request asks for (`TileState.hasItem.request`). */
+    markRequestItem(x: number, y: number): void {
+        const item = this.tileStates.get(`${x},${y}`)?.hasItem;
+        if (item && !item.pickedUp) item.request = true;
+    }
+
     /** Guarantee an item on a tile (doc 05 find-item, doc 06 §3.1 bag swap). */
     setItemAt(x: number, y: number, itemKey: string, count = 1, missionId?: string): void {
         const key = `${x},${y}`;
@@ -896,7 +908,7 @@ export class DungeonStateManager {
 
     /**
      * Mark a rectangle as shop carpet (`__pmdTestApi.forceKecleonShop`, doc
-     * 11): a probe needs a stall on floor 1 rather than 20% of floors. The
+     * 11): a probe needs a stall on floor 1 rather than 10% of floors. The
      * door ring is derived the same way the generator's own room is.
      */
     markShopRoom(tiles: { x: number; y: number }[], listTiles: Tile[][]): void {

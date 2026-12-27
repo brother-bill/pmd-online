@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
-    WorldPlayerCardResponseSchema,
     pmdHome,
     type PlayerCard,
     type PlayerProfileStats,
     type WorldPlayerRelation,
     type WorldPlayerWalker,
+    WorldPlayerCardResponseSchema,
+    type GuildMark,
 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
@@ -29,8 +30,8 @@ import { PartySessionService } from './party-session.service';
  * (`FriendsService.sendToWorldPeer`).
  */
 
-/** The card as api-time answers it, without `userId`. */
-export type WorldPeerCard = Omit<PlayerCard, 'userId'>;
+/** The card as api-time answers it, without `userId`; with their Guild when it says one. */
+export type WorldPeerCard = Omit<PlayerCard, 'userId'> & { guild?: GuildMark };
 
 /** A world peer's card, with what the card's actions need. */
 export interface WorldPeerProfile {

@@ -11,7 +11,7 @@ The picker's numbers and the variety limit are that job's choices._
 
 | File | What it is |
 |---|---|
-| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (300: the CDN's 298 game and Stadium tracks and the owner's two originals, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
+| `src/app/shared/config/music-vibes.data.json` | The source. One row per library track (301: the CDN's 298 game and Stadium tracks, the owner's two originals and the night's song, below): the owner's `tags` and `vibe` (**the owner's words: never rewrite them**), `favorite` (the 21 "nice song +1" tracks), `uses`, `usesNote` (why a hand change was made), `inGame`, `retired`. Specs and tools import it, and so does the Dev tools Music page, in its own lazy chunk (`music-page-chunk.spec.ts`). The game proper never does. |
 | `scripts/generate-music-catalog.ts` | Writes `music-catalog.generated.ts` from the JSON: id, uses, two flags and an ambience kind where there is one, per track, about 20 KB raw, instead of the whole pass. Run `pnpm run generate:music-catalog` after any edit to the JSON. `music-catalog.spec.ts` fails when the two drift. |
 | `src/app/shared/config/music-catalog.ts` | The API: `tracksFor(use)`, `pickTrack(use, { avoid, seed })`, `favoriteTracks()`, `ambienceTracks(kind?)`, `catalogTrack(id)`, `isRetiredTrack(id)`. |
 | `src/app/shared/config/music-registry.ts` | Today's FIXED choices: one constant or table slot per scene, and `DUNGEON_BGM`, every dungeon's regular-floor track with its reason. #5120 moves scenes onto the picker. |
@@ -41,7 +41,7 @@ The picker's numbers and the variety limit are that job's choices._
 
 A track may serve several uses. Every use has at least three tracks (the
 spec fails otherwise). The thinnest today is `festival`, with three;
-`night` has four since the owner's Night Town (2026-11-29).
+`night` has five since the night's song (2026-12-26).
 
 ## Ambience tracks
 
@@ -301,8 +301,19 @@ Music page files them under "Original" rather than a game.
 
 | Track | Id | Uses | Where it plays |
 |---|---|---|---|
-| Night Town ("calm music-box night theme") | `original/night-town` (`NIGHT_TOWN_BGM`) | night, town, rest | Pokémon Square and the base camp (every ground) in the lighting clock's `night` phase, in place of their own track; the café radio's shelf |
+| Night Town ("calm music-box night theme") | `original/night-town` (`NIGHT_TOWN_BGM`) | night, town, rest | Nowhere new since 2026-12-26 (it was the night's music, below); a café run saved before then |
 | Sacred Shrine ("slow reverent shrine theme") | `original/sacred-shrine` (`STORY_SCORE_BGM.sacredShrine`, `BOSS_CUTSCENE_BGM.pass`) | sacred, legendary | Three story points, below; the café radio's shelf |
+
+**The night's song** (owner, 2026-12-26). "Realm of Sovereign Grimoire" by
+kamikazeC300 (`custom/realm-of-sovereign-grimoire`, `NIGHT_BGM`, row 301) took
+Night Town's place: Pokémon Square, every base camp and Evensong after dark,
+and the café radio's shelf. The recording stops mid-phrase, but its opening
+theme comes back 157.503 s after it was first heard. The file is cut so that
+the return runs into the opening in the near-silence before a downbeat, so the
+intro plays once and the rest goes round (`BALANCE.musicLoop.sovereignGrimoire`,
+through `loopPoint`). Its artist is credited in `THIRD_PARTY_NOTICES.md` and
+`audio.json`. A new version of the file takes a new name, so no cache holds
+the old one.
 
 **Night.** A town map may name a `nightBgm` beside its `bgm`
 (`DistrictDescriptor`). `placeTrackAt` picks it while the lighting clock is
@@ -333,7 +344,7 @@ rule holds: the spec counts Sacred Shrine as two fixed scenes (a story-score
 row and the guardian table's `pass` slot, one encounter file) and Night
 Town as one, every one under three.
 
-**Loops.** Neither file loops cleanly on its own: Night Town plays to its
+**Loops.** Neither original loops cleanly on its own: Night Town plays to its
 last sample and steps straight to its first (a click), and Sacred Shrine
 fades out over its last four seconds into 0.6 s of silence. `loopSeam`
 names both, and `MusicService` warms a second element and starts it just
@@ -341,6 +352,28 @@ before the seam while the ending pass fades out (`BALANCE.musicLoop`:
 Night Town a 250 ms crossfade, Sacred Shrine a full-level start 2.5 s before
 the end, under a tail already at -38 dB). The element's native loop stays
 the fallback when a timer comes late. The files are not edited.
+
+The rest of the library has the same trouble for another reason (player
+report, 2026-12-24): its files are soundtrack rips. Blue Rescue Team's and
+Explorers of Sky's play the loop twice and then fade out, and Rescue Team
+DX's play it once and stop just into the next pass, so a whole-file loop died
+away and began again from the intro, or jumped back into it mid-phrase. Each
+file therefore holds the same music in two places, one loop apart.
+`loopPoint` names a pair of such places for every track that has one, and
+`LoopJoin` (`core/services/music/loop-join.ts`) goes round between them: a
+second element plays from the top of the file, muted, so that it reaches the
+earlier place just as the playing one reaches the later, and the two
+crossfade over 120 ms. It is never sought there, because these MP3s have no
+seek table. Pieces that end instead start over under their own quiet tail,
+through `loopSeam`. The title theme alone still loops whole: the title film
+is cut to its length.
+
+The places are measured, not picked by ear: `pnpm run measure:music-loops`
+finds them and writes `music-loops.generated.ts` and
+[the report](../audit/music-loops.md), and `-- --clips` cuts a before and an
+after clip of every seam. Run it after a track is added or its file is
+replaced; `music-catalog.spec.ts` fails a track with neither a point nor a
+seam.
 
 **Adding another.** Its row goes in the listening pass with
 `source: "original"`, its file in `ORIGINAL_TRACK_FILES`

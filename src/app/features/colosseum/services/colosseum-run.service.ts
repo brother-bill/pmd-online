@@ -5,6 +5,7 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import type { PmdProfile, PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { rosterPickerOrder } from '../../../shared/lib/team/roster-picker-order';
 import {
     bankFileName,
@@ -69,10 +70,12 @@ import {
 import {
     COLOSSEUM_DAILY_KEY,
     EMPTY_DAILY_RECORD,
+    dailyCardCode,
     dailyStatus,
     isDailyResult,
     readDailyRecord,
     writeDailyRecord,
+    type DailyDayResult,
     type DailyRecord,
     type DailyResult,
     type DailyStatus,
@@ -93,6 +96,7 @@ import type {
     ConsumableUse,
     KitPiece,
 } from '../lib/colosseum-types';
+import { ColosseumDailyBoardService } from './colosseum-daily-board.service';
 import { ColosseumRenownService, type RenownSettle } from './colosseum-renown.service';
 
 /**
@@ -242,6 +246,11 @@ export function openBout(
     };
 }
 
+/** Did this step end a run that was still open, won, lost or cashed out? One Marowak calls off was not played to an end. */
+function endsRun(before: ArmyReceipt | null, { run }: ArmyReceipt): boolean {
+    return before !== null && !before.run.over && run.over && run.endReason !== 'calledOff';
+}
+
 /** The army's side: Red, always west (doc 64 v2 §0). */
 const ARMY: ColosseumSide = 'red';
 
@@ -251,6 +260,7 @@ export class ColosseumRunService {
     private readonly sync = inject(SyncService);
     private readonly clock = inject(ServerClock);
     private readonly renown = inject(ColosseumRenownService);
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
 
     private readonly _receipt = signal<ArmyReceipt | null>(null);
     private readonly _money = signal(0);
@@ -291,10 +301,22 @@ export class ColosseumRunService {
      */
     readonly dailyStatus = computed<DailyStatus>(() => dailyStatus(this._daily(), this.clock.gameDay()));
 
-    /** Today's Daily Card once it is played, else null. */
-    readonly dailyToday = computed<DailyResult | null>(() => {
+    /** The latest Daily Card finished, whatever its day, until the next one is started; else null. */
+    readonly dailyLatest = computed<DailyDayResult | null>(() => {
         const { day } = this._daily();
-        return isDailyResult(day) && day.dayKey === this.clock.gameDay() ? day : null;
+        return isDailyResult(day) ? day : null;
+    });
+
+    /** Today's Daily Card once it is played, else null. */
+    readonly dailyToday = computed<DailyDayResult | null>(() => {
+        const latest = this.dailyLatest();
+        return latest?.dayKey === this.clock.gameDay() ? latest : null;
+    });
+
+    /** The card code the bank in hand deals the Daily Card under; empty with no bank. */
+    readonly dailyCode = computed(() => {
+        const bank = this._bank();
+        return bank ? dailyCardCode(bank.simVersion) : '';
     });
 
     /** The best Daily Card finished: more bouts won, then more Poké. */
@@ -368,6 +390,11 @@ export class ColosseumRunService {
         const r = this._receipt();
         return r && this.phase() === 'place' ? finalBetStake(r.run) : null;
     });
+
+    constructor() {
+        // The friends ranking answers on its own time (§16.7.7), and writes on the record this holds a copy of.
+        inject(ColosseumDailyBoardService).onRecord(record => this._daily.set(record));
+    }
 
     /** Load the bank (once) and read the receipt. Safe to call on every entry. */
     async enter(): Promise<void> {
@@ -807,6 +834,7 @@ export class ColosseumRunService {
     ): Promise<boolean> {
         const dayKey = this.clock.gameDay();
         let refusal: ArmyRefusal | 'corrupt' | null = null;
+        let finished = false;
         try {
             const result = await this.save.mutateProfile(profile => {
                 const day = readColosseumDay(profile.settings, dayKey);
@@ -824,11 +852,16 @@ export class ColosseumRunService {
                         },
                     };
                 }
+                // Against the save, not the signal: another tab may have ended this run already.
+                finished = endsRun(readArmyReceipt(profile.settings), outcome.step.receipt);
                 return this.commit(profile, outcome.step, extra?.(profile, outcome.step));
             });
+            // The friends ranking takes the result with the save (§16.7.7), so the save goes up soon.
+            const dailyEnded = isDailyResult(result.daily.day) && !isDailyResult(this._daily().day);
             this.publish(result);
             this._refusal.set(refusal);
-            if (result.wrote) this.sync.markDirty();
+            if (result.wrote) this.sync.markDirty(dailyEnded ? { soon: true } : {});
+            if (result.wrote && finished) this.guildNight.did('colosseum');
             return result.wrote;
         } catch {
             this._refusal.set('corrupt');

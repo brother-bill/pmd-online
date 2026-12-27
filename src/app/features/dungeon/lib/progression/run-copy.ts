@@ -124,7 +124,9 @@ export function pickedPitMoves(pick: readonly string[] | null, learnable: readon
  * member that evolved in town since is still what it was in the run (owner
  * 2026-12-22: "the paused team plays exactly as it was"). Never the
  * roster's links, which belong to a different moveset; a snapshot from
- * before links were parked resumes with none.
+ * before links were parked resumes with none. What it holds is the one thing
+ * town can change: the scene reads the roster's slots into the snapshot first
+ * (`handsAtResume`, `save/parked-hands.ts`).
  */
 export async function pitCopyOf(
     entry: PmdRosterEntry,

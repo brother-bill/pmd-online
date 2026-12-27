@@ -10,7 +10,7 @@ import { CombatResolver } from './combat-resolver';
 import { StatusEngine, hasStatus } from './status-engine';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { getMoveMechanics } from '../../../../shared/lib/pokemon-data/pmd-move-mechanics';
-import { moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { getPMDMove, moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
 import { explainPMDDamage } from '../../../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from './entity-stats-factory';
@@ -99,6 +99,28 @@ describe('multi-hit moves: Explorers of Sky counts and the hit cap', () => {
         const { damage, draws } = use('Hitmonlee', 'Double Kick');
         expect(damage).toHaveLength(2);
         expect(draws).toBe(2 * 3);
+    });
+
+    it('counts each of two strikes once: Gear Grind is two Metal Claws, both 50 power (2026-12-25)', () => {
+        // `@smogon/calc` ignores a one-strike request for a fixed count, so
+        // each of the two used to land the damage of both.
+        const [claw] = use('Klinklang', 'Metal Claw').damage;
+        expect(getPMDMove('Gear Grind').basePower).toBe(getPMDMove('Metal Claw').basePower);
+        const { damage, target } = use('Klinklang', 'Gear Grind');
+        expect(damage).toEqual([claw, claw]);
+        expect(target.stats.hp).toBe(10_000 - 2 * claw!);
+    });
+
+    it('counts each of three strikes once: Triple Dive\'s 30 power lands under one Aqua Jet (40)', () => {
+        // A Ditto shares no type with either Water move, so only the power
+        // differs: 30 a strike is under 40, and over half of it.
+        const [jet] = use('Ditto', 'Aqua Jet').damage;
+        const { damage, target } = use('Ditto', 'Triple Dive');
+        expect(damage).toHaveLength(3);
+        expect(new Set(damage).size).toBe(1);
+        expect(damage[0]).toBeLessThan(jet!);
+        expect(damage[0]).toBeGreaterThan(jet! / 2);
+        expect(target.stats.hp).toBe(10_000 - 3 * damage[0]!);
     });
 
     it('strikes Fury Cutter twice at 20 power a strike, the text it carries (Discord 2026-12-10)', () => {

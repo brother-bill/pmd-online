@@ -4,9 +4,11 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TownItemUseDialogComponent, type TownItemUseData } from './town-item-use-dialog.component';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { esInstant } from '../../../../../../testing/es-pack';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
 import { tmItemId } from '../../../../../shared/config/item-registry';
 import { enText } from '../../../../../../testing/en-pack';
@@ -286,6 +288,34 @@ describe('town item use dialog — a TM', () => {
         await ui.ready();
         await ui.component.useOn('partner');
         expect(ui.component.notice()).toBe('Bulbasaur forgot Growl and learned Energy Ball!');
+    });
+
+    // Doc 101 §8, ticket 13.
+    it('opens the wiki on the move the disc teaches; an item that teaches nothing has no such button', async () => {
+        const ui = open({ itemId: TM, source: 'bag' }, { roster, left: 1, learnable: { partner: true } });
+        await ui.ready();
+        const openMove = vi.spyOn(TestBed.inject(HANDBOOK), 'openMove');
+        const button = (ui.fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-wiki-move-button button')!;
+        expect(button.textContent!.trim()).toBe('Read more in the Wiki');
+        button.click();
+        expect(openMove).toHaveBeenCalledExactlyOnceWith('Energy Ball');
+        expect(ui.close).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+
+        const gummi = open({ itemId: 'grass_gummi', source: 'bag' }, { roster, left: 1 });
+        await gummi.ready();
+        expect((gummi.fixture.nativeElement as HTMLElement).querySelector('app-wiki-move-button')).toBeNull();
+    });
+
+    it('Up and Down are the list\'s; Left and Right leave it for the wiki button', async () => {
+        const ui = open({ itemId: TM, source: 'bag' }, { roster, left: 1, learnable: { partner: true } });
+        await ui.ready();
+        const walk = vi.spyOn(TestBed.inject(DialogService), 'walkFocus').mockReturnValue();
+        const row = (ui.fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-pmd-arrow-owner] .lib-game-menu-item')!;
+        for (const key of ['ArrowDown', 'ArrowRight', 'ArrowLeft']) {
+            row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        }
+        expect(walk.mock.calls).toEqual([[1], [-1]]);
     });
 
     it('keeping the moveset says the disc was not used', async () => {

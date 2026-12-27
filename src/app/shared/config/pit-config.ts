@@ -1,20 +1,22 @@
-import { PIT_BOSS_INTERVAL, mulberry32 } from '@singularity/pmd-contracts';
+import { PIT_BOSS_INTERVAL, PIT_ORDER_FIXED, mulberry32, pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
 import { mixSeed } from '../lib/util/rng';
 import { MAX_LEVEL } from '../types/pokemon';
 import { BALANCE } from './balance.config';
-import { DUNGEON_REGISTRY, dungeonName, rescaleFloorBand } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, dungeonName, getDungeonById, rescaleFloorBand } from './dungeon-registry';
 import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
 /**
  * The Pit of N Trials — endless mode (hub-selectable). Every
  * PIT_SEGMENT_FLOORS floors the pit cycles to the next registry dungeon
- * (tileset + spawn table + weather), in dex-boss order, wrapping forever.
+ * (tileset + spawn table + weather), wrapping forever: in dex-boss order, or
+ * in the order of the day the run began on (doc 106, `pitFloorDef`).
  * Every PIT_BOSS_INTERVAL floors is a boss arena holding the SHINY
  * legendary of the segment it lands in — the mode's prize.
  *
  * Everyone enters as a level-5 copy of their pokemon: in-run leveling
  * works normally but NOTHING about the party persists (see the pit gates
- * in dungeon.scene.ts — persistLeader/recruits/rescue are off).
+ * in dungeon.scene.ts — persistLeader/rescue are off, and so is wild
+ * recruiting but for a shiny, which goes to storage: `pitShinyJoinLevel`).
  * Items are real: the bag goes in and comes out like any other run.
  * The RUN does persist: every floor's quicksave keeps the copies as they
  * stand (`pitParty`) with the bag, so a reload mid-Pit resumes the same
@@ -50,10 +52,25 @@ export function pitName(translate: DungeonNameTranslate): string {
     return dungeonName(translate, { displayName: PIT_NAME, nameKey: PIT_NAME_KEY });
 }
 
-/** The registry dungeon skinning a given pit floor (1-based). */
+/**
+ * The registry dungeon a pit floor (1-based) wears in the main quest's order.
+ * A run's own floors are `pitFloorDef`'s; this is for what stays on the old
+ * order whatever the run's is, as a shiny's level does (`pitShinyJoinLevel`).
+ */
 export function pitSegmentDef(floor: number): DungeonDef {
     const segment = Math.floor((Math.max(1, floor) - 1) / PIT_SEGMENT_FLOORS);
     return DUNGEON_REGISTRY[segment % DUNGEON_REGISTRY.length];
+}
+
+/**
+ * The registry dungeon pit floor `floor` wears on a run of `order` (doc 106
+ * §5). An order this build cannot lay is refused before a run starts on it
+ * (`pitOrderKnown`), so the main quest's here is only a floor to stand on.
+ */
+export function pitFloorDef(floor: number, order: PitRunOrder): DungeonDef {
+    if ((order.pitRule ?? PIT_ORDER_FIXED) === PIT_ORDER_FIXED) return pitSegmentDef(floor);
+    const dungeonId = pitDungeonOn(order, Math.max(1, floor));
+    return (dungeonId === null ? undefined : getDungeonById(dungeonId)) ?? pitSegmentDef(floor);
 }
 
 /** Which of its segment's PIT_SEGMENT_FLOORS floors a pit floor is (1-based). */
@@ -111,6 +128,17 @@ export function pitDungeonLevel(floor: number): number {
     return Math.min(MAX_LEVEL, 3 + Math.floor(floor * 0.75));
 }
 
+/**
+ * The level a wild shiny met on `floor` joins at (owner, 2026-12-25; doc 03
+ * §3): that of the dungeon the floor wears in the main quest's order, on
+ * every run (doc 106 §6), and never over the level it was met at. The Pit's ramp climbs far faster than the dungeons it borrows (floor
+ * 98's wilds are level 80, in a dungeon of about level 21), so joining as met
+ * would make the Pit a shortcut to strong recruits.
+ */
+export function pitShinyJoinLevel(floor: number, metLevel: number): number {
+    return Math.min(metLevel, dungeonLevel(pitSegmentDef(floor).index));
+}
+
 /** Boss arenas land exactly on interval multiples (50, 100, …). */
 export function isPitBossFloor(floor: number): boolean {
     return floor > 0 && floor % PIT_BOSS_INTERVAL === 0;
@@ -123,8 +151,8 @@ export interface PitMiniBossRule {
 }
 
 /**
- * Whether a mini boss guards the stairs of Pit floor `floor` (doc 103 §2.1):
- * every multiple of `intervalFloors` that is not a trial, however deep.
+ * Whether Pit floor `floor` is a mini boss's arena (doc 103 §2.1): every
+ * multiple of `intervalFloors` that is not a trial, however deep.
  */
 export function isPitMiniBossFloor(floor: number, rule: PitMiniBossRule = BALANCE.pitMiniBoss): boolean {
     return rule.enabled && floor > 0 && floor % rule.intervalFloors === 0 && !isPitBossFloor(floor);
@@ -135,7 +163,7 @@ export function pitMiniBossLevel(floor: number): number {
     return Math.min(MAX_LEVEL, pitEnemyLevel(floor) + BALANCE.pitMiniBoss.levelBonus);
 }
 
-/** A floor with a boss of its own, a trial or a mini boss: never a rest floor, and never stocked twice over. */
+/** A floor with a boss of its own, a trial or a mini boss: never a rest floor, and no wild Pokémon on it. */
 function hasPitBoss(floor: number, mini: PitMiniBossRule): boolean {
     return isPitBossFloor(floor) || isPitMiniBossFloor(floor, mini);
 }
@@ -174,6 +202,34 @@ export function isPitRestFloor(
     return pitRestFloorsTo(runSeed, floor, rule, mini).at(-1) === floor;
 }
 
+/**
+ * Which stretch of `every` floors `floor` is in: 0 for 1 to 100, 1 for 101 to
+ * 200, without end. Each stretch but the first has one restock floor, so two
+ * floors of one stretch are one restock.
+ */
+export function pitRestockStretch(floor: number, every: number = BALANCE.pitRest.restockEveryFloors): number {
+    return Math.floor((floor - 1) / every);
+}
+
+/**
+ * Whether Pit floor `floor` is where a player refills from storage (doc 104
+ * §6): the first rest floor after every `every`th floor, however deep. With
+ * the shipped gaps that is 1 to 24 floors after the hundred. Pure in the seed
+ * and the floor, like `isPitRestFloor`, so everybody agrees with nothing sent.
+ */
+export function isPitRestockFloor(
+    runSeed: number,
+    floor: number,
+    every: number = BALANCE.pitRest.restockEveryFloors,
+    rule: PitRestRule = BALANCE.pitRest,
+    mini: PitMiniBossRule = BALANCE.pitMiniBoss,
+): boolean {
+    const stretch = pitRestockStretch(floor, every);
+    if (stretch < 1) return false;
+    const rests = pitRestFloorsTo(runSeed, floor, rule, mini);
+    return rests.at(-1) === floor && pitRestockStretch(rests.at(-2) ?? 0, every) < stretch;
+}
+
 /** Every rest floor of a run from the top down to `floor`, `floor` included. */
 function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule, mini: PitMiniBossRule): number[] {
     const rests: number[] = [];
@@ -203,9 +259,8 @@ function pitRestFloorsTo(runSeed: number, floor: number, rule: PitRestRule, mini
  * other. A rest floor is a floor of depth with no fight on it, so its foes
  * wait on the next one; without them the same teams got 3 to 5 floors deeper
  * (`pnpm sim:pit`, 2026-12-22), and the owner's rule is that rest floors must
- * not make the Pit easier. A trial between the two has only its boss, and a
- * mini boss's floor has it on top of its own foes, so the floor below takes
- * them.
+ * not make the Pit easier. A trial or a mini boss between the two has only
+ * its boss on it, so the floor below takes them.
  */
 export function pitFoeScale(
     runSeed: number,
@@ -226,10 +281,10 @@ export interface PitSegmentSlot {
 
 /**
  * The slot `pitFloorInBand` reads a Pit floor's spawn bands at. A segment with
- * no rest floor is its PIT_SEGMENT_FLOORS floors, as ever. One with a rest
- * floor lays its bands onto the floors that have wild Pokémon on them, so
- * every band still lands on one; a trial or rest floor itself reads the
- * nearest fighting floor above it.
+ * neither a rest floor nor a mini boss's is its PIT_SEGMENT_FLOORS floors, as
+ * ever. One with either lays its bands onto the floors that have wild Pokémon
+ * on them, so every band still lands on one; a floor without any reads the
+ * nearest fighting floor above it, which is where a mini boss comes from.
  */
 export function pitSegmentSlot(
     runSeed: number,
@@ -240,9 +295,9 @@ export function pitSegmentSlot(
     const at = pitSegmentFloor(floor);
     const start = Math.max(1, Math.floor(floor)) - at + 1;
     const floors = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i);
-    const resting = floors.filter(f => isPitRestFloor(runSeed, f, rule, mini));
-    if (resting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
-    const fighting = floors.filter(f => !resting.includes(f) && !isPitBossFloor(f));
+    const quiet = floors.filter(f => isPitRestFloor(runSeed, f, rule, mini) || isPitMiniBossFloor(f, mini));
+    if (quiet.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
+    const fighting = floors.filter(f => !quiet.includes(f) && !isPitBossFloor(f));
     if (fighting.length === 0) return { at, of: PIT_SEGMENT_FLOORS };
     return { at: Math.max(1, fighting.filter(f => f <= floor).length), of: fighting.length };
 }

@@ -1,13 +1,40 @@
-import type { CarriedEgg, EggWalk as CarriedEggWalk } from '../../../../core/services/town-ledger/carried-egg';
+import type { SeededRunMode } from '@singularity/pmd-contracts';
+import type { CarriedEgg, EggBag, EggWalk as CarriedEggWalk } from '../../../../core/services/town-ledger/carried-egg';
 
 /** What the walk needs from the run around it. */
 export interface EggWalkHost {
-    /** The run's bag holds an `egg` item right now: only then is a step the Egg's. */
-    carrying(): boolean;
+    /**
+     * The bag whose Egg a step counts for right now, or null when it counts
+     * for none (`eggWalkBag`).
+     */
+    carrying(): EggBag | null;
     /** The Egg reached its goal on this run (the "Your Egg moved!" line, doc 91 §9). */
     moved(): void;
     /** A write or a read that failed: reported, never thrown into the floor. */
     failed(error: unknown): void;
+}
+
+/** What decides whose Egg a run walks: `DungeonRunService`'s answers, and the run's bag. */
+export interface EggWalkRun {
+    /** The seeded run's mode, or null outside one. */
+    seeded: SeededRunMode | null;
+    /** The seeded run is the week's rewarded attempt. */
+    rewarded: boolean;
+    /** The run's bag holds an `egg` item. */
+    eggInRunBag: boolean;
+}
+
+/**
+ * Which bag's Egg a run walks (doc 91 §2.2, doc 87 §10.2 and §10.6).
+ *
+ * A run that took the town bag along walks the Egg in it. A seeded run
+ * leaves that bag in town, so the daily's one attempt (a guest's too) and
+ * the week's rewarded attempt walk the Egg waiting there, and a practice
+ * weekly walks none.
+ */
+export function eggWalkBag(run: EggWalkRun): EggBag | null {
+    if (run.seeded) return run.seeded === 'daily' || run.rewarded ? 'town' : null;
+    return run.eggInRunBag ? 'run' : null;
 }
 
 /**
@@ -15,14 +42,14 @@ export interface EggWalkHost {
  *
  * A step is the leader landing on the next tile by walking
  * (`DungeonPlayer.onStepCounted`, the same landing as `onStepLanded`), and it
- * counts only while the run's bag holds the Egg: a warp, a knockback, a
- * Teleport and a turn spent standing never reach `step`, and an Egg in the
- * Eggs tab never rides in the bag. The count is kept here, on this client,
+ * counts only while a bag the run answers for holds the Egg (`eggWalkBag`): a
+ * warp, a knockback, a Teleport and a turn spent standing never reach `step`,
+ * and an Egg in the Eggs tab is in neither bag. The count is kept here, on this client,
  * and written to the Egg's record by `flush`, which the scene calls when the
  * floor changes and when the run ends, like the run's other bag state.
  *
  * The Egg itself is asked for once, at the first step with it in the bag
- * (`CarriedEgg.walking`). Steps taken while that answer is on its way are
+ * (`CarriedEgg.walking`), which is also what looks in the town bag. Steps taken while that answer is on its way are
  * kept, and count once it lands. An Egg the record no longer has waiting in
  * the bag (`addSteps` answers null) ends the walk for the run.
  *
@@ -55,12 +82,13 @@ export class EggWalk {
 
     /** One step of the leader's own landed. */
     step(): void {
-        if (this.gone || !this.host.carrying()) return;
+        const bag = this.gone ? null : this.host.carrying();
+        if (!bag) return;
         // Walked enough: the count stops at its goal (`hatchSteps`), so a
         // step past it is nothing to write.
         if (this.egg && this.egg.steps + this.pending >= this.egg.goal) return;
         this.pending += 1;
-        if (!this.asking) this.asking = this.ask();
+        if (!this.asking) this.asking = this.ask(bag);
         this.checkMoved();
     }
 
@@ -74,9 +102,9 @@ export class EggWalk {
         return this.writes;
     }
 
-    private async ask(): Promise<void> {
+    private async ask(bag: EggBag): Promise<void> {
         try {
-            const egg = await this.carried.walking();
+            const egg = await this.carried.walking(bag);
             if (!egg) {
                 this.end();
                 return;

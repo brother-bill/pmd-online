@@ -7,11 +7,10 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { filterChatText } from '../../../shared/lib/chat-filter/chat-filter';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
-import { findQuickChatGroup } from '../config/quick-chat.config';
-import { parseChatPayload, type ChatPayload } from '../lib/chat/chat-protocol';
+import type { ChatPayload } from '../lib/chat/chat-protocol';
 import { DmHistory, type DmHistoryStorage, type DmLine } from '../lib/dm/dm-history';
+import { relayedAccountId, relayedLine } from '../lib/dm/relayed-line';
 import { FriendsService, type FriendsParting } from './friends.service';
 import { PartySessionService } from './party-session.service';
 
@@ -51,12 +50,6 @@ function storage(): DmHistoryStorage | null {
     }
 }
 
-function accountId(wire: string): number | null {
-    if (!/^[1-9]\d{0,15}$/.test(wire)) return null;
-    const id = Number(wire);
-    return Number.isSafeInteger(id) ? id : null;
-}
-
 /**
  * Friends chat's engine, with no UI (doc 84 §4, parent #7144): direct
  * messages between mutual friends through the Zosma relay, and their local
@@ -78,6 +71,10 @@ function accountId(wire: string): number | null {
  * - **Turning it off mid-session** sends `open: 0` once, with the token the
  *   relay holds, then nothing more: no fetch, no refresh, nothing sent or
  *   kept. Signing out does the same.
+ * - **The Guild channel's switch** (`guildSwitch`, `GuildMessagesService`'s to
+ *   set) rides the same frame, whose token also names the player's Guild
+ *   (doc 102 §4, idea 3). Either switch on is enough for a token, and the one
+ *   that is off is said as off.
  * - **Who is online** (`onlineFriendIds`): the relay's `friendsOnline`, by
  *   account id, and empty with the switch off.
  * - **Unreachable** (`unreachable`): one event per `dmRe`, the friend's id.
@@ -85,9 +82,8 @@ function accountId(wire: string): number | null {
  * - **Sending** (`send`): to a friend on the list, Quick Chat or free text.
  *   The throttle and the send filter are `ChatService`'s (block 8), before
  *   it calls this.
- * - **Receiving**: a `dm` is parsed as chat (`parseChatPayload`), held to
- *   `WORLD_DM_KINDS` and a phrase this build knows, its free text through
- *   the receive filter (`filterChatText`), and dropped unless the sender is
+ * - **Receiving**: a `dm` is parsed and held to `WORLD_DM_KINDS`, a phrase
+ *   this build knows and the receive filter (`relayedLine`), and dropped unless the sender is
  *   on the friends list (`FriendsService.friends()`). What is left is kept
  *   and announced on `received`.
  * - **History** (doc 84 §4.4, `DmHistory`): `conversation`,
@@ -120,6 +116,13 @@ export class FriendMessagesService {
     /** "Friends can message me" (profile.settings `friendMessages`), off by default. */
     readonly enabled = this._enabled.asReadonly();
 
+    /**
+     * The player's Guild channel switch, which goes to the relay in this
+     * service's `friends` frame. `GuildMessagesService` sets it (it is built
+     * on this service, not the other way round).
+     */
+    readonly guildSwitch = signal(false);
+
     /** The signed-in account, or null: a guest, or signed out. */
     private readonly userId = computed(() => (this.auth.isSignedIn() ? this.auth.user()?.id ?? null : null));
 
@@ -132,7 +135,7 @@ export class FriendMessagesService {
         if (this.userId() === null || !this._enabled()) return [];
         return this.session
             .worldFriendsOnline()
-            .map(accountId)
+            .map(relayedAccountId)
             .filter((id): id is number => id !== null);
     });
 
@@ -174,8 +177,8 @@ export class FriendMessagesService {
     private seenSetting: boolean | null = null;
     /** The token the relay was last handed (or is about to be), or null. */
     private token: HeldToken | null = null;
-    /** The current relay session holds a `friends` frame with `open: 1` from us. */
-    private openSent = false;
+    /** The switches in the `friends` frame the current relay session holds from us, or null for none. */
+    private sent: { readonly open: boolean; readonly guild: boolean } | null = null;
     /** Bumped by each ask for a token newer than any in flight, and by every stop. */
     private wanted = 0;
     private fetching = false;
@@ -204,11 +207,13 @@ export class FriendMessagesService {
             this.stop(false);
         });
 
-        // The switch, the account: on asks for a token if a world is held
-        // (otherwise the next `welcome` does), off closes once.
+        // The switches, the account: one on asks for a token if a world is
+        // held (otherwise the next `welcome` does), a change with a token in
+        // hand is said with that token, and both off closes once.
         effect(() => {
             const userId = this.userId();
-            const on = this._enabled() && userId !== null;
+            const open = this._enabled();
+            const guild = this.guildSwitch();
             untracked(() => {
                 if (userId !== this.lastUserId) {
                     // Another account's token is never sent for this one.
@@ -217,8 +222,10 @@ export class FriendMessagesService {
                     this.stop(false);
                     this._cleared.next('all');
                 }
-                if (!on) this.stop(true);
-                else if (!this.openSent) this.requestToken(false);
+                if (userId === null || !(open || guild)) this.stop(true);
+                else if (this.sent?.open !== open || this.sent.guild !== guild) {
+                    if (this.sent === null || !this.sendSwitches()) this.requestToken(false);
+                }
             });
         }, { injector: this.injector });
 
@@ -262,7 +269,7 @@ export class FriendMessagesService {
      */
     send(toUserId: number, payload: ChatPayload): boolean {
         const userId = this.userId();
-        if (userId === null || !this._enabled() || !this.openSent) return false;
+        if (userId === null || !this._enabled() || !this.sent?.open) return false;
         if (!this.isFriend(toUserId)) return false;
         if (payload.k !== 'q' && payload.k !== 't') return false;
         // A DM is one conversation: no channel marker rides it.
@@ -308,12 +315,12 @@ export class FriendMessagesService {
 
     /** A new relay session (`welcome`): it holds no `friends` frame, so a fresh token goes. */
     private welcomed(): void {
-        this.openSent = false;
+        this.sent = null;
         this.requestToken(false);
     }
 
     /**
-     * Fetch a token and send it, if one is wanted: signed in, the switch on,
+     * Fetch a token and send it, if one is wanted: signed in, a switch on,
      * a world held. `fresh`: one already in flight may predate what changed
      * (the friends list, a block), so another follows it.
      */
@@ -327,7 +334,7 @@ export class FriendMessagesService {
     }
 
     private wantsToken(): boolean {
-        return this.userId() !== null && this._enabled() && this.session.worldState().state === 'in';
+        return this.userId() !== null && (this._enabled() || this.guildSwitch()) && this.session.worldState().state === 'in';
     }
 
     private async fetchAndSend(): Promise<void> {
@@ -358,9 +365,9 @@ export class FriendMessagesService {
                 }
                 const lifeMs = answer.data.expiresIn * 1000;
                 this.token = { value: answer.data.token, userId, expiresAt: Date.now() + lifeMs };
-                this.sendOpen();
+                this.sendSwitches();
                 // Receiving and sending both check the list, so it has to be known.
-                if (this.friends.friendIds() === null) {
+                if (this._enabled() && this.friends.friendIds() === null) {
                     this.friends.refreshIfStale().catch(this.crashReports.reportRejection('FriendMessagesService.friends'));
                 }
                 const marginMs = BALANCE.friendMessages.tokenRefreshMarginS * 1000;
@@ -372,11 +379,14 @@ export class FriendMessagesService {
         }
     }
 
-    /** Hand the relay the held token with `open: 1`, if it is this account's and still live. */
-    private sendOpen(): void {
+    /** Hand the relay the held token with both switches as they stand, if it is this account's and still live. */
+    private sendSwitches(): boolean {
         const token = this.liveToken();
-        if (!token || !this.wantsToken()) return;
-        if (this.session.sendWorldFriends(token.value, true)) this.openSent = true;
+        if (!token || !this.wantsToken()) return false;
+        const sent = { open: this._enabled(), guild: this.guildSwitch() };
+        if (!this.session.sendWorldFriends(token.value, sent.open, sent.guild)) return false;
+        this.sent = sent;
+        return true;
     }
 
     private liveToken(): HeldToken | null {
@@ -387,20 +397,20 @@ export class FriendMessagesService {
 
     /**
      * Stop asking: no fetch lands, no timer fires. With `close`, a relay
-     * session holding our `open: 1` is told `open: 0`, once, with the token
+     * session holding a switch of ours is told both are off, once, with the token
      * it already holds (an expired one would be dropped, and an expired set
      * already reads as no friends there).
      */
     private stop(close: boolean): void {
         this.wanted++;
         this.clearTimer();
-        if (close && this.openSent) {
+        if (close && this.sent) {
             const token = this.token;
             if (token && token.expiresAt - Date.now() > TOKEN_SEND_SLACK_MS) {
-                this.session.sendWorldFriends(token.value, false);
+                this.session.sendWorldFriends(token.value, false, false);
             }
         }
-        this.openSent = false;
+        this.sent = null;
         this.token = null;
     }
 
@@ -430,7 +440,7 @@ export class FriendMessagesService {
             this._cleared.next(gone);
         }
         // The first list read says nothing new: the token was minted from it.
-        if (before !== null && this.openSent) this.requestToken(true);
+        if (before !== null && this.sent?.open) this.requestToken(true);
     }
 
     /**
@@ -451,29 +461,18 @@ export class FriendMessagesService {
     private receive(fromWire: string, payload: unknown): void {
         const userId = this.userId();
         if (userId === null || !this._enabled()) return;
-        const from = accountId(fromWire);
+        const from = relayedAccountId(fromWire);
         if (from === null || !this.isFriend(from)) return;
-        const parsed = parseChatPayload(payload);
-        if (!parsed) return;
-        let line: DmLine;
-        if (parsed.k === 'q') {
-            // An unknown phrase id is a modified client (as `ChatLog`).
-            if (!findQuickChatGroup(parsed.p)) return;
-            line = { at: Date.now(), dir: 'in', k: 'q', p: parsed.p, t: '', delivered: true };
-        } else if (parsed.k === 't') {
-            if (!this.acceptsFreeText()) return;
-            line = { at: Date.now(), dir: 'in', k: 't', p: '', t: filterChatText(parsed.t.trim()), delivered: true };
-        } else {
-            // An emote is performed on a body, and a DM has none (`WORLD_DM_KINDS`).
-            return;
-        }
+        const words = relayedLine(payload, this.acceptsFreeText);
+        if (!words) return;
+        const line: DmLine = { at: Date.now(), dir: 'in', ...words, delivered: true };
         this.keep(userId, from, line);
         this._received.next({ friend: from, line });
     }
 
     private dmUnreachable(toWire: string): void {
         const userId = this.userId();
-        const to = accountId(toWire);
+        const to = relayedAccountId(toWire);
         if (userId === null || to === null) return;
         if (this.history()?.markUndelivered(to)) this.bump();
         this._unreachable.next(to);

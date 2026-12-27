@@ -283,6 +283,17 @@ const MOBILE_USER_AGENT = /android|iphone|ipad|ipod|mobile/i;
 /** An iPhone's user agent, in any of its browsers. Not a bare "iPhone": an iPod's says "CPU iPhone OS" too. */
 const IPHONE_USER_AGENT = /\(iPhone;/;
 
+/** `navigator.deviceMemory` where the browser tells a usable one, GB. */
+function toldMemoryGb(nav: GraphicsNavigator | undefined): number | undefined {
+    const told = nav?.deviceMemory;
+    return typeof told === 'number' && Number.isFinite(told) && told > 0 ? told : undefined;
+}
+
+/** An iPhone whose browser hides its memory: the device Auto starts at Low (`GRAPHICS.auto.hiddenIphoneMemoryGb`). */
+export function isIphoneHidingMemory(nav: GraphicsNavigator | undefined): boolean {
+    return toldMemoryGb(nav) === undefined && IPHONE_USER_AGENT.test(nav?.userAgent ?? '');
+}
+
 /**
  * Auto's inputs: the GPU string the view's own context tells, the memory
  * and kind of device `navigator` tells, and whether the screen is
@@ -290,11 +301,8 @@ const IPHONE_USER_AGENT = /\(iPhone;/;
  * memory, so an iPhone is given a small one rather than the default.
  */
 export function detectGraphicsDevice(gpu: string, nav: GraphicsNavigator | undefined, phoneScreen: boolean): GraphicsDevice {
-    const told = nav?.deviceMemory;
-    const userAgent = nav?.userAgent ?? '';
-    const uaMobile = nav?.userAgentData?.mobile === true || MOBILE_USER_AGENT.test(userAgent);
-    const hidden = IPHONE_USER_AGENT.test(userAgent) ? GRAPHICS.auto.hiddenIphoneMemoryGb : undefined;
-    const memoryGb = typeof told === 'number' && Number.isFinite(told) && told > 0 ? told : hidden;
+    const uaMobile = nav?.userAgentData?.mobile === true || MOBILE_USER_AGENT.test(nav?.userAgent ?? '');
+    const memoryGb = isIphoneHidingMemory(nav) ? GRAPHICS.auto.hiddenIphoneMemoryGb : toldMemoryGb(nav);
     return {
         gpu,
         ...(memoryGb === undefined ? {} : { memoryGb }),

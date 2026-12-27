@@ -11,23 +11,31 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { rankForRp } from '../../../../../shared/lib/rank/rank-engine';
+import { enInstant } from '../../../../../../testing/en-pack';
 import { useBagLimits } from '../../../../../../testing/bag-limits-switch';
 import { AppraisalDialogComponent } from '../appraisal-dialog/appraisal-dialog.component';
 import { KecleonShopDialogComponent } from './kecleon-shop-dialog.component';
 
 /**
- * Paying for, or being handed, a copy past the item's bag limit in town (doc
- * 104 §7): it goes to storage, over the real save service.
+ * Paying for a copy past a full stack in town (doc 104 §7): it opens another
+ * stack while a slot is free, and with none it is a full bag's offer to make
+ * room, over the real save service.
  */
 const SEED = 'reviver_seed';
 const LIMIT = bagLimitFor(SEED)!;
 const BOX = 'deluxe_box';
 const TIER1 = rankForRp(0);
+/** Bands in every slot but `free`. */
+const bands = (free: number) => ({ itemId: 'power_band', qty: TIER1.bagSlots - free });
+const ROCK = 'gravelerock';
+const ROCKS = bagLimitFor(ROCK)!;
 
 interface Counter {
     buy(entry: { itemKey: string; buyPrice: number; qty: number; bundle?: number }): Promise<void>;
     buyBack(row: { itemId: string; price: number }): Promise<void>;
-    sentToStorage(): number;
+    notice(): string;
+    cellDetail(row: { key: string; price: number; qty: number; showQty: boolean; stickyQty: number }): string;
+    tab: { set(tab: string): void };
 }
 
 function setup(bag: { itemId: string; qty: number }[], storage: { itemId: string; qty: number }[] = []) {
@@ -36,7 +44,7 @@ function setup(bag: { itemId: string; qty: number }[], storage: { itemId: string
         bag,
         storage,
     });
-    const instant = (key: string) => key;
+    const instant = enInstant;
     const offerRoomFor = vi.fn(async () => false);
     TestBed.configureTestingModule({
         providers: [
@@ -52,64 +60,79 @@ function setup(bag: { itemId: string; qty: number }[], storage: { itemId: string
         ],
     });
     const save = TestBed.inject(SaveService);
+    const held = async (itemId: string) => {
+        const stored = (await save.getStorage()).find(row => row.itemId === itemId);
+        return {
+            bag: (await save.getBag()).find(row => row.itemId === itemId)?.qty ?? 0,
+            storage: stored?.qty ?? 0,
+            locked: stored?.lockedQty ?? 0,
+        };
+    };
     return {
+        held,
         offerRoomFor,
         shop: () => TestBed.createComponent(KecleonShopDialogComponent).componentInstance as unknown as Counter,
         appraisal: () => TestBed.createComponent(AppraisalDialogComponent).componentInstance,
         money: async () => (await save.getProfile()).money,
-        seeds: async () => {
-            const stored = (await save.getStorage()).find(row => row.itemId === SEED);
-            return {
-                bag: (await save.getBag()).find(row => row.itemId === SEED)?.qty ?? 0,
-                storage: stored?.qty ?? 0,
-                locked: stored?.lockedQty ?? 0,
-            };
-        },
+        seeds: () => held(SEED),
     };
 }
 const FULL_STORAGE = [{ itemId: 'tm_dig', qty: TIER1.storageCap }];
 
-describe('the Kecleon counter at an item\'s bag limit', () => {
+describe('the Kecleon counter and a full stack', () => {
     describe('limits on', () => {
         useBagLimits(true);
 
-        it.each([
-            { name: 'under it', held: 3, bundle: 2, seeds: { bag: 5, storage: 0, locked: 0 }, sent: 0 },
-            { name: 'crossing it', held: LIMIT - 1, bundle: 5, seeds: { bag: LIMIT, storage: 4, locked: 0 }, sent: 4 },
-            { name: 'at it', held: LIMIT, bundle: 5, seeds: { bag: LIMIT, storage: 5, locked: 0 }, sent: 5 },
-        ])('a purchase $name', async ({ held, bundle, seeds, sent }) => {
-            const s = setup([{ itemId: SEED, qty: held }]);
+        it('opens another stack while a slot is free', async () => {
+            const s = setup([{ itemId: SEED, qty: LIMIT }, bands(2)]);
             const shop = s.shop();
-            await shop.buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle });
-            expect(await s.seeds()).toEqual(seeds);
-            expect(shop.sentToStorage()).toBe(sent);
-            expect(await s.money()).toBe(900);
+            await shop.buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle: 5 });
+            expect(await s.seeds()).toEqual({ bag: LIMIT + 5, storage: 0, locked: 0 });
+            expect(shop.notice()).toBe('Bought Reviver Seed ×5!');
+            await shop.buyBack({ itemId: SEED, price: 50 });
+            expect(await s.seeds()).toEqual({ bag: LIMIT + 6, storage: 0, locked: 0 });
+            expect(await s.money()).toBe(850);
             expect(s.offerRoomFor).not.toHaveBeenCalled();
         });
 
-        it('a purchase and a buyback go to the locked bin when storage is full too', async () => {
-            const s = setup([{ itemId: SEED, qty: LIMIT }], FULL_STORAGE);
-            const shop = s.shop();
-            await shop.buy({ itemKey: SEED, buyPrice: 100, qty: 1 });
-            await shop.buyBack({ itemId: SEED, price: 50 });
-            expect(await s.seeds()).toEqual({ bag: LIMIT, storage: 0, locked: 2 });
-            expect(shop.sentToStorage()).toBe(1);
-            expect(await s.money()).toBe(850);
-        });
-
-        it('a bag with no slot for a new item still asks for room, and charges nothing', async () => {
-            const s = setup([{ itemId: 'power_band', qty: TIER1.bagSlots }]);
-            await s.shop().buy({ itemKey: SEED, buyPrice: 100, qty: 1 });
-            expect(s.offerRoomFor).toHaveBeenCalledOnce();
+        it('with no slot for all of it, asks for room and charges nothing', async () => {
+            const s = setup([{ itemId: SEED, qty: LIMIT - 1 }, bands(1)]);
+            await s.shop().buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle: 5 });
+            await s.shop().buyBack({ itemId: 'oran_berry', price: 50 });
+            expect(s.offerRoomFor).toHaveBeenCalledTimes(2);
+            expect(await s.seeds()).toEqual({ bag: LIMIT - 1, storage: 0, locked: 0 });
             expect(await s.money()).toBe(1_000);
         });
 
-        it('an appraised prize past the limit is stored, not refused', async () => {
+        it.each([{ storage: 'free', stored: [], locked: '' }, { storage: 'full', stored: FULL_STORAGE, locked: ' LOCKED' }])(
+            'a handful of rocks bigger than the last stack has room for: the rest goes to storage, $storage, and the counter says so',
+            async ({ stored, locked }) => {
+                const s = setup([{ itemId: ROCK, qty: ROCKS - 1 }, bands(1)], stored);
+                const shop = s.shop();
+                await shop.buy({ itemKey: ROCK, buyPrice: 100, qty: 1 });
+                const [, bought] = /×(\d+)!/.exec(shop.notice())!;
+                const sent = Number(bought) - 1;
+                expect(sent).toBeGreaterThan(0);
+                expect(shop.notice()).toBe(`Bought Gravelerock ×${bought}! Your bag is full, so ${sent} went to storage.${locked && ` ${sent} locked: storage is full.`}`);
+                expect(await s.held(ROCK)).toEqual({ bag: ROCKS, storage: locked ? 0 : sent, locked: locked ? sent : 0 });
+            },
+        );
+
+        it('the Sell tab says how many go to a stack, and the Buy tab, which counts the stock, does not', () => {
+            const shop = setup([]).shop();
+            const pile = (qty: number) => ({ key: SEED, price: 100, qty, showQty: true, stickyQty: 0 });
+            shop.tab.set('sell');
+            expect(shop.cellDetail(pile(3))).toContain('10 a stack');
+            shop.tab.set('buy');
+            expect(shop.cellDetail(pile(3))).not.toContain('a stack');
+        });
+
+        it('an appraised prize opens another stack', async () => {
             const s = setup([{ itemId: SEED, qty: LIMIT }, { itemId: BOX, qty: 1 }]);
             const xatu = s.appraisal() as unknown as { draw: () => Promise<string>; open(row: object): Promise<void> };
             xatu.draw = async () => SEED;
             await xatu.open({ itemId: BOX, qty: 1, foe: null });
-            expect(await s.seeds()).toEqual({ bag: LIMIT, storage: 1, locked: 0 });
+            expect(await s.seeds()).toEqual({ bag: LIMIT + 1, storage: 0, locked: 0 });
         });
     });
 
@@ -121,7 +144,7 @@ describe('the Kecleon counter at an item\'s bag limit', () => {
             const shop = s.shop();
             await shop.buy({ itemKey: SEED, buyPrice: 100, qty: 1, bundle: 5 });
             expect(await s.seeds()).toEqual({ bag: LIMIT + 5, storage: 0, locked: 0 });
-            expect(shop.sentToStorage()).toBe(0);
+            expect(shop.notice()).toBe('Bought Reviver Seed ×5!');
         });
     });
 });

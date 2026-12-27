@@ -1,11 +1,10 @@
 {
-  "checkedOn": "2026-12-24",
+  "checkedOn": "2026-12-26",
   "base": "https://assets.tahatime.com",
   "keys": [
     "feature/cafe/v2/cafe-art.json",
     "feature/cafe/v2/cafe-art.png",
     "feature/cafe/v2/facade.png",
-    "feature/cafe/v2/ui/emblem_32.png",
     "feature/cafe/v2/ui/hud_icon_coin.png",
     "feature/cafe/v2/ui/hud_icon_crate.png",
     "feature/cafe/v2/ui/hud_icon_flame.png",
@@ -833,6 +832,7 @@
     "sound/ambience/spacial-rift.mp3",
     "sound/ambience/summit-wind.mp3",
     "sound/ambience/well-voices.mp3",
+    "sound/custom/realm-of-sovereign-grimoire.mp3",
     "sound/fanfare/Item.mp3",
     "sound/fanfare/LevelUp.mp3",
     "sound/fanfare/NewArea.mp3",

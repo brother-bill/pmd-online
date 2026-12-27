@@ -546,9 +546,14 @@ describe('the EX-6c items in play (doc 88 §8 EX-6)', () => {
             expect(apple.log).toContain('Togepi caught the');
         });
 
-        it('a lobbed rock drops where the holder stands', async () => {
-            const { floor } = await throwAt('gravelerock', [teamLeader('Swampert', ['Speed Scarf'])]);
-            expect(floor).toEqual([{ x: 1, y: 1, itemKey: 'gravelerock' }]);
+        it('a lobbed rock goes over a teammate, so their Speed Scarf has nothing to send back', async () => {
+            const swampert = teamLeader('Swampert', ['Speed Scarf']);
+            const behind = foe();
+            const { floor, log } = await throwAt('gravelerock', [swampert, behind]);
+            expect(swampert.stats.hp).toBe(900);
+            expect(behind.stats.hp).toBeLessThan(900);
+            expect(log).not.toContain('Speed Scarf');
+            expect(floor).toEqual([]);
         });
     });
 

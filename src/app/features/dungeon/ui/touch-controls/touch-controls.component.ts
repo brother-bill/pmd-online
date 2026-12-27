@@ -12,6 +12,7 @@ import {
     setVirtualPadEnabled,
     setVirtualStick as setPadStick,
 } from '../../../../shared/lib/input/virtual-pad';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -19,10 +20,11 @@ import { StoryTapAdvanceService } from '../../../../core/services/dialog/story-t
 import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
-import type { DeckRect, TouchDeckControls } from './touch-deck-band';
+import type { CoveredControls, DeckRect, TouchDeckControls } from './touch-deck-band';
 import {
     START_ROOM_VAR,
     barBand,
+    coveredControls,
     dockRoom,
     endBand,
     publishBarBand,
@@ -46,8 +48,10 @@ import {
  *
  * On a dungeon floor the stick is NOTCHED (owner, dec7 review 2026-12-06):
  * its base shows the eight tile directions, and what gameplay reads snaps to
- * the nearest one (`snapStickToNotch`), the knob riding that notch. In town
- * it stays a plain analog stick.
+ * the nearest one (`snapStickToNotch`), the knob riding that notch. A café
+ * chef on a shift walks in the same eight, so it is notched there too
+ * (`TouchDeckService.eightDirections`, owner 2026-12-25). In town it stays a
+ * plain analog stick, because the walker does go any way it points.
  *
  * Settings, Controls can put a D-PAD in the stick's place (player request
  * #7600, `UiSettingsService.touchPad`): the same box, fixed, that a plain tap
@@ -118,6 +122,7 @@ import {
                 data-screen-notice-avoid
                 data-hud-obstacle
                 class="pill shoulder-l"
+                [class.covered]="covered().shoulders"
                 [attr.aria-label]="aria.l"
                 [class.pressed]="held().has(BTN.LT)"
                 [class.captioned]="wheelCaptions()"
@@ -143,6 +148,7 @@ import {
                 data-screen-notice-avoid
                 data-hud-obstacle
                 class="pill report"
+                [class.covered]="covered().foot"
                 [attr.aria-label]="reportLabel()"
                 [libTooltip]="reportLabel()" libTooltipPassEscape
                 (touchstart)="$event.stopPropagation()"
@@ -153,6 +159,7 @@ import {
                 data-screen-notice-avoid
                 data-hud-obstacle
                 class="pill start"
+                [class.covered]="covered().foot"
                 [attr.aria-label]="startLabel()"
                 [class.pressed]="held().has(BTN.START)"
                 (pointerdown)="press($event, BTN.START)"
@@ -171,6 +178,7 @@ import {
                 data-screen-notice-avoid
                 data-hud-obstacle
                 class="pill shoulder-r"
+                [class.covered]="covered().shoulders"
                 [attr.aria-label]="aria.r"
                 [class.pressed]="held().has(BTN.RT)"
                 [class.captioned]="wheelCaptions()"
@@ -204,6 +212,7 @@ import {
                     role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
+                    [class.covered]="covered().stick"
                     [class.dpad]="dpad()"
                     [style.left.px]="planted()?.left ?? null"
                     [style.top.px]="planted()?.top ?? null"
@@ -249,6 +258,7 @@ import {
             <div
                 #diamond
                 class="diamond"
+                [class.covered]="covered().faces"
                 [class.xbox]="xboxFaces()"
                 data-screen-notice-avoid
                 data-hud-obstacle
@@ -771,6 +781,12 @@ import {
                 .deck.stick-yielded :is(.shoulder-l, .stick-base) {
                     visibility: hidden;
                 }
+
+                /* Whatever the chat's open composer reaches on a floor: L
+                   and R stood on its bottom row (coveredControls). */
+                .covered {
+                    visibility: hidden;
+                }
             }
         `,
     ],
@@ -880,8 +896,8 @@ export class TouchControlsComponent {
         return this.trans.instant('touch_controls.y_hold_turn');
     }
 
-    /** On a dungeon floor the stick is notched to the eight tile directions. */
-    protected readonly notched = computed(() => this.dungeon.dungeonActive());
+    /** Where the player walks in eight directions, the stick is notched to them: a dungeon floor, a café shift. */
+    protected readonly notched = computed(() => this.dungeon.dungeonActive() || this.deckState.eightDirections());
     /** The notches, 0 = up, clockwise. */
     protected readonly notches = [0, 1, 2, 3, 4, 5, 6, 7] as const;
     /** The notch the stick sits on, or null at rest or in town. */
@@ -901,6 +917,7 @@ export class TouchControlsComponent {
 
     private readonly documentRef = inject(DOCUMENT);
     private readonly hudDock = inject(HudDockService);
+    private readonly deckState = inject(TouchDeckService);
     /** The controls as last measured; null before the first layout. */
     private readonly controls = signal<TouchDeckControls | null>(null);
     /**
@@ -911,6 +928,16 @@ export class TouchControlsComponent {
     protected readonly portraitDeck = computed(() => this.controls()?.orientation === 'portrait');
     /** The stick and L are hidden (`.stick-yielded`, landscape only): the stick claims no touch, and its band is free. */
     private readonly stickAside = computed(() => this.deckYield.stickYielded() && !this.portraitDeck());
+    /**
+     * What a surface drawn over the deck reaches. Hidden like a held part, but
+     * the bands stay as published: what covers it stands over the HUD too,
+     * which need not move about underneath.
+     */
+    protected readonly covered = computed(
+        (): CoveredControls => coveredControls(this.controls(), this.deckYield.covers()),
+        { equal: (a, b) => a.shoulders === b.shoulders && a.stick === b.stick && a.faces === b.faces && a.foot === b.foot },
+    );
+    private readonly stickHidden = computed(() => this.stickAside() || this.covered().stick);
 
     private stickPointer: number | null = null;
     /** The planted base's center and radius in client px, fixed for the drag. */
@@ -958,7 +985,7 @@ export class TouchControlsComponent {
         // aside under one: let go, so neither control leaves its direction held.
         effect(() => {
             this.dpad();
-            this.stickAside();
+            this.stickHidden();
             untracked(() => {
                 this.letGoDpad();
                 if (this.stickPointer !== null) this.letGoStick();
@@ -1187,11 +1214,11 @@ export class TouchControlsComponent {
      * The D-pad stays put, so it claims its own box and nothing else: the
      * rest of the zone is the game's to tap.
      *
-     * Held aside (`TouchDeckYieldService.holdStick`), either claims nothing:
+     * Held aside (`TouchDeckYieldService.holdStick`) or covered, either claims nothing:
      * a control nobody can see must not take the tap.
      */
     private claims(target: EventTarget | null, x: number, y: number): boolean {
-        if (this.stickAside()) return false;
+        if (this.stickHidden()) return false;
         const zone = this.stickZone().nativeElement;
         if (this.dpad()) {
             if (!(target instanceof HTMLCanvasElement) && !(target instanceof Node && zone.contains(target))) return false;

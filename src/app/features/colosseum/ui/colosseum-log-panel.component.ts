@@ -19,8 +19,9 @@ import { COLOSSEUM_CONSUMABLES, isConsumableId } from '../lib/colosseum-consumab
 import { LogAnnouncer, composeAnnouncement } from './colosseum-log-announcer';
 import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
-import { colosseumT } from './colosseum-hud.model';
+import { colosseumT, sideName } from './colosseum-hud.model';
 import type { ColosseumLogLine } from './colosseum-log.model';
+import type { ColosseumSide } from '../lib/colosseum-types';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -70,7 +71,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 <span class="turn">{{ text(line) }}</span>
                             } @else {
                                 @if (line.side) {
-                                    <span class="chip" [class]="'chip ' + line.side">{{ sideInitial(line.side) }}</span>
+                                    <span class="chip" [class]="'chip ' + line.side">{{ sideLabel(line.side) }}</span>
                                 }
                                 <span class="text">{{ text(line) }}</span>
                                 @for (tag of line.tags ?? []; track tag) {
@@ -330,15 +331,19 @@ export class ColosseumLogPanelComponent {
         return this.t(`story.colosseum.log.tag.${tag}`);
     }
 
-    protected sideInitial(side: 'red' | 'blue'): string {
-        return this.t(`story.colosseum.side.${side}`);
+    protected sideLabel(side: ColosseumSide): string {
+        return sideName(this.t, side, this.store.backed());
     }
 
     protected text(line: ColosseumLogLine): string {
         const params = { ...line.params };
-        if (typeof params['side'] === 'string') params['side'] = this.t(`story.colosseum.side.${params['side']}`);
         if (line.kind === 'kitEvent') return this.t(`story.colosseum.kitEvent.${String(params['effect'])}`, params);
         if (line.kind === 'item' && isConsumableId(params['item'])) params['item'] = this.t(COLOSSEUM_CONSUMABLES[params['item']].name);
+        if (line.kind === 'endWin' && line.side) {
+            const backed = this.store.backed();
+            if (backed) return this.t(line.side === backed ? 'story.colosseum.log.endWinArmy' : 'story.colosseum.log.endWinOpponent');
+            params['side'] = this.sideLabel(line.side);
+        }
         return this.t(`story.colosseum.log.${line.kind}`, params);
     }
 }

@@ -205,7 +205,10 @@ director moment, campaign beat or gate row reads a flag. Two quests also
 record a **beat** on claim (`setsBeat`, `StoryQuestService.recordClaim`,
 idempotent, after the payout's commit): `return-shell` records
 `act3.return-to-sender` and `kecleon-messages-back` records
-`quest.kecleon-messages`, and campaign gates wait on those. So:
+`quest.kecleon-messages`, and campaign gates wait on those. A tab closed
+between the status flip and the beat leaves the job claimed without it, so
+step 8 first records the beat of any claimed quest that is missing it
+(`StoryQuestService.recordMissedClaims`), silently and once. So:
 
 - **No beat is skipped or reordered by an earlier claim.** The keeper lines
   are written as "if the quest is home" (Reshiram's comment says so). A

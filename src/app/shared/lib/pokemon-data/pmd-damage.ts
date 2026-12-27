@@ -322,6 +322,12 @@ function computePMDDamage(
     const handPower = adapted.category !== 'Status'
         && (PMD_MOVE_OVERRIDES[adapted.id]?.pmdPower !== undefined || splitsRampagePower(adapted.id));
     const powerOnly = !rule && power !== undefined && (power !== resolved.power || handPower);
+    // The strikes asked for replace the dex's `multihit` in the overrides,
+    // never only the calc's `hits` option: the calc ignores that option for a
+    // move that always strikes the same number of times, and rolled all of
+    // Double Kick's strikes into the one the dungeon asked for (2026-12-25,
+    // doc 83 §3.1). `clone()` keeps the overrides too.
+    const strikes = context.hitsOverride !== undefined ? { multihit: context.hitsOverride } : {};
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
@@ -334,17 +340,18 @@ function computePMDDamage(
                 // Hidden Power / Natural Gift: this use's type, which every
                 // type-keyed step below (STAB, the PMD chart) then reads.
                 ...(resolved.type ? { type: resolved.type } : {}),
+                ...strikes,
             },
-        } : context.moveType || powerOnly ? {
+        } : context.moveType || powerOnly || context.hitsOverride !== undefined ? {
             // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
             // move, read by the same type-keyed steps.
             overrides: {
                 ...(context.moveType ? { type: context.moveType } : {}),
                 ...(powerOnly ? { basePower: power } : {}),
+                ...strikes,
             },
         } : {}),
         isCrit: context.isCritical ?? false,
-        ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
     });
     if (trace) traceWeights(trace, rule, attackerAbilities, defenderAbilities, attackerWeight, defenderWeight);
 

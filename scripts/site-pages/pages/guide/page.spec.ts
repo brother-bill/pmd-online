@@ -63,11 +63,10 @@ before(async () => {
     doc = parseHtml(renderPage(guide, site, { stylesheet: '/s.css' }));
 });
 
-test('the guide is /guide/, an article in the header nav and on the contents page', async () => {
+test('the guide is /guide/, an article on the wiki\'s start page', async () => {
     assert.equal((await pages()).length, 1);
     assert.equal(guide.path, GUIDE_PATH);
     assert.equal(guide.path, '/guide/');
-    assert.deepEqual(guide.nav, { label: 'How to play', order: 0 });
     assert.equal(guide.hub?.label, 'How to play');
     assert.equal(guide.ogType, 'article');
 });

@@ -59,7 +59,7 @@ async function render(opts: { onStairs?: boolean } = {}) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
@@ -121,7 +121,7 @@ describe('ground menu — the Stairs row (#5511 part 2)', () => {
 
         view.actions.setStairsHere(true);
         await view.settle();
-        expect(view.labels()).toEqual(['Moves', 'Items', 'Team', 'Options', 'Report a bug', 'Stairs']);
+        expect(view.labels()).toEqual(['Moves', 'Items', 'Team', 'Wiki', 'Options', 'Report a bug', 'Stairs']);
 
         view.actions.setStairsHere(false);
         await view.settle();
@@ -139,7 +139,7 @@ describe('ground menu — the Stairs row (#5511 part 2)', () => {
     it('by pad: Start, down to Stairs, Ⓐ — the menu closes first, and no turn action is sent', async () => {
         const view = await render();
         await view.open();
-        await view.press('dungeonGroundMenuDown', 5);
+        await view.press('dungeonGroundMenuDown', 6);
         expect(view.focused()?.textContent?.trim()).toBe('Stairs');
         await view.press('dungeonGroundMenuConfirm');
         expect(view.asked).toEqual([false]);
@@ -151,7 +151,7 @@ describe('ground menu — the Stairs row (#5511 part 2)', () => {
         it(`by keyboard: ${key === ' ' ? 'Space' : key} on the focused row presses it`, async () => {
             const view = await render();
             await view.open();
-            await view.press('dungeonGroundMenuDown', 5);
+            await view.press('dungeonGroundMenuDown', 6);
             const row = view.focused();
             expect(row).toBe(view.stairsRow());
             expect(pressActivationKey(row!, key)).toBe(true);

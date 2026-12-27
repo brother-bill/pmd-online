@@ -90,13 +90,15 @@ export class FootPager {
     private fits(rail: PmdDialogRail): boolean {
         if (!this.open() || !rail.shown()) return false;
         if (!Array.from(this.foot.children).some(child => child !== rail.element)) return false;
+        // A rail with no height has no room to ask for, so no style is read for it (jsdom has no layout).
+        const height = rail.element.offsetHeight;
+        if (height <= 0) return false;
         const home = this.homeBox(rail);
         if (!home || home.getClientRects().length === 0) return false;
-        const height = rail.element.offsetHeight;
         const limit = getComputedStyle(this.foot).maxHeight;
         const cap = limit === 'none' ? Infinity : parseFloat(limit);
         // Read off the content, so the answer is the same from both sides of the move.
-        return height > 0 && this.foot.scrollHeight + (this.moved ? 0 : height) <= cap;
+        return this.foot.scrollHeight + (this.moved ? 0 : height) <= cap;
     }
 
     private homeBox(rail: PmdDialogRail): Element | null {
@@ -134,11 +136,13 @@ export class FootPager {
 
     /** Again whenever the footer, the rail or the list's column changes size (a hidden column is size 0). */
     private watch(rail: PmdDialogRail | null): void {
+        // Nothing to watch with (jsdom): finding the list's column reads computed styles.
+        if (!this.observer) return;
         const home = rail && this.homeBox(rail);
         const next = rail ? [this.foot, rail.element, ...(home ? [home] : [])] : [];
         if (next.length === this.watched.length && next.every((element, index) => element === this.watched[index])) return;
         this.watched = next;
-        this.observer?.disconnect();
-        for (const element of next) this.observer?.observe(element);
+        this.observer.disconnect();
+        for (const element of next) this.observer.observe(element);
     }
 }

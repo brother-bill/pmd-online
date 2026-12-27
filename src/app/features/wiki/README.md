@@ -4,7 +4,10 @@
 shows the same page inside the game. The page renders typed plain content
 from `wiki.content.ts` (shapes in `wiki.models.ts`), with no Markdown parser
 and no trusted HTML. Add a `WikiSection` to `WIKI_SECTIONS` to get a section
-and a nav link. Keep section ids stable: `/wiki#id` links, the Journal and
+and a nav link, and give it a place in `wiki-groups.ts`, the table of groups
+(doc 101 §4). The list and the order of this page are drawn from it, and so
+are the public wiki's start page and header, so the order of `WIKI_SECTIONS`
+itself does not matter here. A section in no group fails `wiki-groups.spec.ts`. Keep section ids stable: `/wiki#id` links, the Journal and
 the Colosseum HUD open them.
 
 ## What the page says
@@ -14,8 +17,8 @@ controls (the game shows its own prompts), no per-dungeon or per-floor
 numbers in the text, and no notes about how a feature used to work. The
 places facts by dungeon live are the finder, the floor generation table
 below and the crafting page's recipe scrolls table, which read them from the
-game's own tables. The first section,
-`features`, lists everything the game offers, one linked line each. A topic
+game's own tables. The `features`
+section lists everything the game offers, one linked line each. A topic
 can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
 where it appears. The `gaps` section is the short list of what is missing.
@@ -168,14 +171,16 @@ generator's own draw, and `lib/floor-generation.spec.ts` builds sixty floors
 per band and holds every stated range to them, both ends reached. The same
 spec fails when the generator reads a field the profile lacks. A Monster
 House shows the chance a floor really gets (`monsterHouseChance`), not the
-setting alone: today every floor is built as a fixed floor, which never
-gets one, and the page says so.
+setting alone. A dungeon Explorers of Sky has too brings its own chance on
+each floor (`EOS_MONSTER_HOUSE_CHANCES`), which no level's profile shows, so a
+band adds a line with the range its dungeons' own chances cover.
 
 Unlike the rest of the page its words are keys, `story.wiki.floorGeneration.*`
 in all three packs, shown in the player's language on a `lang` of their
 own. The static section page and each static dungeon page
 (`scripts/site-pages`) draw the same rows in English; a dungeon's page shows
-its own band.
+its own band, and its own Monster House chances floor by floor
+(`dungeonFloorCell`).
 
 ## Loot on dungeon floors
 
@@ -187,7 +192,8 @@ then the treasure sub-pool, then a lookalike on a floor that has them, then
 the dungeon's theme × band pool (`floorLootPool`), plus what a wall holds
 (`BURIED_LOOT_TABLE`). Every chance is per floor item, a pile counted as one.
 The page has the rules, the theme and band tables, every dungeon's pool,
-signature items and lookalikes, one table per band with a column per theme,
+signature items (Explorers of Sky's or our own, `SIGNATURE_LOOT`) and
+lookalikes, one table per band with a column per theme,
 and the buried table. `wiki-floor-loot.content.spec.ts` holds every figure to
 `floorItemTileOdds` (`shared/lib/items/treasure-rates.ts`), the treasure
 page's reading of the same draw. Each static dungeon page (the site
@@ -310,12 +316,24 @@ does not read `tool`.
 A move's address is `/wiki#moves?move=flamethrower` (`move-list/move-link.ts`,
 which imports nothing). `scrollTo` lands on the section and hands the move to
 the list, which shows it opened; the Journal opens on one the same way
-(`openJournal('moves?move=flamethrower')`).
+(`openJournal('moves?move=flamethrower')`). A screen that names a move opens
+it with `HANDBOOK.openMove('Flamethrower')`, mostly through
+`app-wiki-move-button` ("Read more in the Wiki"): Electivire's counter, a TM
+in the bag and the Team box's Info panel. The wiki lies over that screen, and
+closing it leaves the screen as it was.
 
 Who learns each move is `moveLearners` over the finder's Pokémon, read in
 batches the first time a move is opened or a filter asks
 (`move-list/move-learners.service.ts`). The list's words are
 `story.wiki.moveList.*` and the move details panel's `story.moveDetails.*`.
+
+"Learned by" also offers the player's team and each member of it (ticket 12),
+when this device's save has a team. `lib/team-moves.ts` asks `speciesMoves`
+about each Pokémon and answers as a TM and Electivire's counter would: not a
+move it knows, his relearn page for a level it has passed, and his egg page
+for an egg move, marked while the team's rank keeps that page shut.
+`move-list/team-moves.service.ts` reads the save and never writes it, so a
+visitor to /wiki with no save sees the list without the team.
 
 ## Checks that keep it honest
 

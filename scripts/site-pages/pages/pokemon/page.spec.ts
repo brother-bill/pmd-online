@@ -9,7 +9,10 @@ import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
-import { pages as movePages } from '../moves/page.ts';
+import { pages as itemPages } from '../items/page.ts';
+import { pages as ownMovePages } from '../move/page.ts';
+import { movePath, pages as movePages } from '../moves/page.ts';
+import { MOVE_TYPES, moveByName, speciesMoves } from '../../../../src/app/features/wiki/lib/move-facts.ts';
 import { POKEMON_PATH, PORTRAIT_PX, percent, portraitRow, portraitUrl, wikiData } from '../dungeons/wiki-data.ts';
 import { evolutionLine, requirementText } from '../../../../src/app/features/wiki/lib/evolution-line.ts';
 import { EVOLUTION_PATH, pages, portraitAlt } from './page.ts';
@@ -21,13 +24,14 @@ import {
 } from '../../../../src/app/features/wiki/lib/friend-area-words.ts';
 
 const pokemon = await pages();
-const all = () => [...dungeonPages(), ...pokemon, ...movePages()];
+const ownMoves = await ownMovePages();
+const all = () => [...dungeonPages(), ...pokemon, ...movePages(), ...ownMoves, ...itemPages()];
 
 test('one page per shown species (spawn tables, bosses, partners), plus the hub', () => {
     const [hub, ...rest] = pokemon;
     assert.equal(hub.path, POKEMON_PATH);
     assert.equal(hub.parent, '/wiki/contents/');
-    assert.ok(hub.hub && hub.nav);
+    assert.ok(hub.hub);
     const shown = wikiData().species;
     assert.deepEqual(new Set(shown.map(s => s.name)), new Set(siteSpecies()));
     assert.deepEqual(rest.map(p => p.path), shown.map(s => s.path));
@@ -196,4 +200,41 @@ test('a species page names its Friend Area and price, linked to the Friend Areas
     const gabite = friendAreaHome('Gabite');
     assert.equal(wikiData().speciesByName.get('Gabite')!.partner, false);
     assert.deepEqual(cell('Gabite'), { text: `${gabite.name}, ${friendAreaPriceText(gabite)}.`, href: FRIEND_AREAS_PAGE_PATH, link: gabite.name });
+});
+
+test('a species page names every move a TM teaches it and every egg move, by type, each opening the move’s page', async () => {
+    const site = createSiteContext([...all(), ...sectionPages()], {});
+    const without = { tm: [] as string[], egg: 0 };
+    for (const species of wikiData().species) {
+        const doc = parseHtml(renderPage(site.page(species.path)!, site, { stylesheet: '/s.css' }));
+        const section = doc.querySelector('section[aria-labelledby="moves"]')!;
+        assert.equal(section.querySelector('details'), null, `${species.name}: nothing is folded`);
+        const learned = await speciesMoves(species.name);
+        const listed = (caption: string) => {
+            const table = [...section.querySelectorAll('table')].find(node => node.querySelector('caption')!.textContent === caption);
+            const rows = [...(table?.querySelectorAll('tbody tr') ?? [])];
+            const types = rows.map(row => row.querySelector('th[scope="row"]')!.textContent!);
+            assert.deepEqual(types, MOVE_TYPES.filter(type => types.includes(type)), `${species.name}: ${caption}`);
+            return rows.flatMap((row, i) => [...row.querySelectorAll('a')].map(link => {
+                const move = moveByName(link.textContent!)!;
+                assert.equal(move.type, types[i], `${species.name}: ${move.name}`);
+                assert.equal(link.getAttribute('href'), movePath(move), `${species.name}: ${move.name}`);
+                assert.equal(site.page(movePath(move))?.h1, move.name);
+                return move.name;
+            }));
+        };
+        const tm = learned.filter(entry => entry.tm).map(entry => entry.move.name);
+        const egg = learned.filter(entry => entry.egg).map(entry => entry.move.name);
+        assert.deepEqual(listed(`Moves a TM teaches ${species.name}, by type`).sort(), tm.sort(), species.name);
+        assert.deepEqual(listed(`Egg moves of ${species.name}, by type`).sort(), egg.sort(), species.name);
+        const text = section.textContent!.replace(/\s+/g, ' ');
+        const count = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
+        assert.ok(text.includes(tm.length > 0 ? `${species.name} can learn ${count(tm.length, 'move')} from a TM.` : `No TM works on ${species.name}.`), species.name);
+        assert.ok(text.includes(egg.length > 0 ? `${species.name} has ${count(egg.length, 'egg move')}.` : `${species.name} has no egg moves.`), species.name);
+        if (tm.length === 0) without.tm.push(species.name);
+        if (egg.length === 0) without.egg++;
+        releaseHtml(doc);
+    }
+    assert.deepEqual(without.tm.sort(), ['Cosmoem', 'Cosmog', 'Ditto']);
+    assert.ok(without.egg > 0 && without.egg < wikiData().species.length / 2, `${without.egg} with no egg moves`);
 });

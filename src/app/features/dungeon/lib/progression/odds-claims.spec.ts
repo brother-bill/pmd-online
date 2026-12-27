@@ -55,7 +55,7 @@ import { bossOfferOpen, bossRecruitChance, bossRecruitRoll, recruitBase, recruit
  *  - doc 03 §1–§5 (`docs/design/03-bosses-and-recruitment.md`);
  *  - the `recruitment.ts`, `xp-engine.ts`, `enemy-spawner.ts`,
  *    `wildlife-tiers.ts` and `boss-variant.ts` comments;
- *  - BALANCE docstrings (`shinySpawnChance`, `eosExpLadderScale`,
+ *  - BALANCE docstrings (`shinySpawnChance`, `expFormula`, `eosExpLadderScale`,
  *    `rosterStorageCap`, `rosterCap`, `multiplayerXpShare`);
  *  - the wiki sections recruitment, where-pokemon-live and shiny, its
  *    `RECRUIT_LEVEL_TABLE` and `SHINY_TABLE`, and the spawn finder's
@@ -306,7 +306,7 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
         expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )?origin: 'wild',/);
+        expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )*origin: 'wild',/);
     });
 
     it("the spawn finder's best rate is the engine's best build, rank and item read off the tables", () => {
@@ -387,10 +387,12 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(BALANCE.dungeonBossLevelOffset).toBe(5);
         expect(bossLevel(dungeonLevel(10))).toBe(dungeonLevel(10) + 5);
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'private async offerBoss('));
-        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, once: handOver => this.payBossOnce(handOver, member),');
-        expect(flat(source('features/dungeon/scenes/boss-recruit-offer.ts'))).toContain(
-            'boss.once(() => host.saveService.addToRoster(species, level, { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}), ...boss.joinsAs, origin: \'boss\', }));',
-        );
+        expect(recruit).toContain('level: this.host.run.bossLevel(), shiny, receipt: this.host.bossReceipt({ species: def.boss.species, shiny }, member), once: (handOver, recruit) => this.payBossOnce(handOver, recruit, member),');
+        const offer = flat(source('features/dungeon/scenes/boss-recruit-offer.ts'));
+        expect(offer).toContain('const joins = { moves, isBossRecruit: true, ...(shiny ? { shiny: true } : {}),');
+        // Written now or kept for the next start, it is the same Pokémon
+        expect(offer).toContain('() => host.saveService.addToRoster(species, level, { ...joins,');
+        expect(offer).toContain('{ species, level, ...joins },');
     });
 });
 
@@ -523,7 +525,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 1,024');
     });
 
-    it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
+    it('a beaten shiny boss always asks and joins shiny (wiki SHINY_TABLE, #5810), and in the Pit only a shiny wild does', () => {
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
         expect(flat(source('features/dungeon/scenes/boss-recruit-offer.ts'))).toContain('...(shiny ? { shiny: true } : {}),');
@@ -532,7 +534,9 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         expect(flat(source('features/dungeon/scenes/boss-floor.ts'))).toContain('if (!isSwarm && i === 0) this.shinySlots = bossShiny ? [0] : [];');
         expect(SHINY_TABLE.rows[1][2]).toContain('always asks to join');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toContain('this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.() ? undefined');
+        expect(scene).toContain('this.run.isDojo() || this.run.isTutorial?.() ? undefined');
+        expect(scene).toContain('this.turnEngine.onlyShiniesJoin = this.run.isPit();');
+        expect(SHINY_TABLE.rows[0][2]).toContain('In the Pit, only a shiny one asks');
     });
 });
 
@@ -632,11 +636,22 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         expect(baseExpOf('Fomantis')).toBe(DERIVED_BASE_EXP['Fomantis']);
     });
 
-    it('the award is scaled to the dungeon ladder, 0.4 (BALANCE.eosExpLadderScale), and nothing about the receiver but its total enters it', () => {
+    it("a kill pays the main games' formula, 0.13 × base × foe level / 7 with the level term to the power 2.5 (BALANCE.expFormula), and at least 1", () => {
+        expect(BALANCE.expFormula).toEqual({ scale: 0.13, levelExponent: 2.5 });
+        const base = baseExpOf('Charizard');
+        for (const [foe, own] of [[30, 30], [30, 60], [60, 30]] as const) {
+            const award = 0.13 * base * foe / 7 * ((2 * foe + 10) / (foe + own + 10)) ** 2.5;
+            expect(xpYield('Charizard', foe, xpForLevel(own)), `Lv ${foe} foe, Lv ${own} receiver`).toBe(Math.round(award));
+        }
+        expect(xpYield('Shaymin', 1, xpForLevel(MAX_LEVEL - 1))).toBe(1);
+        expect(xpYield('Corsola', 2, xpForLevel(MAX_LEVEL))).toBe(1);
+    });
+
+    it("a run with a share of its own pays that share of EoS's award, converted at the receiver's total (the tutorial's 0.4, BALANCE.eosExpLadderScale)", () => {
         expect(BALANCE.eosExpLadderScale).toBe(0.4);
         const xp = xpForLevel(30);
-        expect(xpYield('Charizard', 30, xp)).toBe(eosExpToGame(xp, eosKillExp(baseExpOf('Charizard'), 30) * 0.4));
-        expect(xpYield('Shaymin', 1, xpForLevel(MAX_LEVEL - 1))).toBe(1);
+        expect(xpYield('Charizard', 30, xp, BALANCE.eosExpLadderScale)).toBe(eosExpToGame(xp, eosKillExp(baseExpOf('Charizard'), 30) * 0.4));
+        expect(xpYield('Shaymin', 1, xpForLevel(MAX_LEVEL - 1), BALANCE.eosExpLadderScale)).toBe(1);
     });
 
     it("Tiny Woods B1F pays a Lv 5 starter 10–69 XP a kill, by species, partner included", () => {
@@ -644,7 +659,7 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         // Lv 1 since the EoS opening (BALANCE.openingFloorLevelEase, 2026-12-06): Beach Cave's
         const level = dungeonEnemyLevel(woods, 1);
         expect(level).toBe(1);
-        // EoS's full pace in the opening (BALANCE.openingExpPace, 2026-12-09); 4–28 at the main quest's 0.4.
+        // EoS's full pace in the opening (BALANCE.openingExpPace, 2026-12-09); 4–28 at 0.4, the share before.
         const scale = dungeonExpLadderScale(woods);
         expect(scale).toBe(1);
         const yields = DUNGEON_SPAWN_TABLES['tiny-woods'].map(e => xpYield(e.species, level, xpForLevel(5), scale));
@@ -652,7 +667,7 @@ describe('XP yield, sharing and the level curve (doc 03 §5, xp-engine.ts, level
         expect(Math.max(...yields)).toBe(69);
         // The owner's report (2026-11-03) was 2 XP of the 91; Wingull pays 49 now (19 at 0.4).
         expect(xpYield('Wingull', level, xpForLevel(5), scale)).toBe(49);
-        expect(xpYield('Wingull', level, xpForLevel(5))).toBe(19);
+        expect(xpYield('Wingull', level, xpForLevel(5), 0.4)).toBe(19);
     });
 
     it('every human in the fight is paid in full by default (BALANCE.multiplayerXpShare)', () => {

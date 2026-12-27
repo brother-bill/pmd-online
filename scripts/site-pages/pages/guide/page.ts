@@ -246,8 +246,7 @@ export async function pages(): Promise<SitePage[]> {
         description:
             'How to play PMD Online, the free Pokémon Mystery Dungeon fan game: starting out, controls, dungeons, saving, playing with friends and settings.',
         h1: 'How to play PMD Online',
-        nav: { label: 'How to play', order: 0 },
-        hub: { label: 'How to play', order: 0 },
+        hub: { label: 'How to play' },
         ogType: 'article',
         body: site => guideBody(site, data),
     };

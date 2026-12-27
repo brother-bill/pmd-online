@@ -91,6 +91,7 @@ function makeScene(
         session: { isActive: () => options.party ?? false, hasCompany: () => options.party ?? false },
         run: { isActive: () => false, startTutorialRun: vi.fn() },
         changeScene: vi.fn(async () => undefined),
+        bagExtras: { moveOnArrival: vi.fn(async () => undefined) },
         grants: { grant: vi.fn(async () => undefined), drain: vi.fn(async () => undefined) },
         progress: {
             whenLoaded: async () => undefined,

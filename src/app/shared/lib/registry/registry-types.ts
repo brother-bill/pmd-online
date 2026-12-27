@@ -176,6 +176,8 @@ export interface PendingPrize {
     prizeSource?: PrizeSource | null;
     /** The spots a shiny Spinda was seen with (doc 94 §7), from the day a wild one could be held. */
     spotSeed?: number;
+    /** The gender it was won with, null for a genderless species: its receipt says the same one (doc 28 §3.1.16). Absent, it is rolled as it joins. */
+    gender?: 'M' | 'F' | null;
     /**
      * The run it was won in — dungeon, floor and the party's shared run seed.
      * Carried through the hold so the unlock audit ledger's row still names

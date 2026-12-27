@@ -32,7 +32,7 @@ Between features the direction is `FEATURE_ORDER`
 (`pmd/feature-order`, eslint-rules/feature-order.mjs; specs are exempt): a
 feature imports the features listed before it. The order was read off the
 import counts, each pair placed so the smaller side is the back edge. The
-back edges that predate the rule (198 in 70 files at first, 49 in 26 now)
+back edges that predate the rule (198 in 70 files at first, 46 in 26 now)
 are counted in
 `eslint-suppressions.json`, which only shrinks: a new one fails lint and a
 removed one must be pruned (`pnpm exec eslint . --prune-suppressions`, with

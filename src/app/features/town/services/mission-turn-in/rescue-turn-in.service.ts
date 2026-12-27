@@ -129,7 +129,14 @@ export class RescueTurnInService {
                 ].filter(line => line !== '');
                 vaultPoke = result.job.postCredit?.paid;
             }
-            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival', vaultPoke });
+            // One rescue whose payout fails (reported) stays finished, and
+            // must not keep the others from being turned in.
+            const payment = await this.payout
+                .pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival', vaultPoke })
+                .catch((error: unknown) => {
+                    this.crashReports.reportRejection('hub/rescue-payout')(error);
+                    return null;
+                });
             if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rewardLeft, rpWithheld, crossed: payment.crossed, after });
         }
         if (paid.length === 0) return [];

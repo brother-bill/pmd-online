@@ -161,7 +161,7 @@ export function drawCords(art: PixelArt, from: readonly number[], top: number, n
 }
 
 /** The linen: the papers on the hall's two boards. */
-const LINEN: Ramp = { light: hexRgb('#f7e7c7'), base: hexRgb('#e7cfaf'), shade: hexRgb('#c7af87') };
+export const LINEN: Ramp = { light: hexRgb('#f7e7c7'), base: hexRgb('#e7cfaf'), shade: hexRgb('#c7af87') };
 const LINEN_LINE = hexRgb('#674727');
 
 /** The banner's box, and its rod's middle: what `GUILD_CORNER_BANNER` hangs by. */
@@ -198,8 +198,11 @@ export function paintGuildBanner(shapeCell: ArrayLike<number>, emblem: GuildEmbl
 /** The banner's picture, or null before the emblem's strips have loaded (or when a canvas cannot be read back). */
 export function guildBannerCanvas(sheet: Pick<GuildEmblemSheetService, 'cell'>, emblem: GuildEmblem): HTMLCanvasElement | null {
     const cell = sheet.cell('shapes', GUILD_EMBLEM_SHAPES.indexOf(emblem.shape), CELL_PX);
-    if (!cell) return null;
-    const art = paintGuildBanner(cell, emblem);
+    return cell && pixelArtCanvas(paintGuildBanner(cell, emblem));
+}
+
+/** `art` as a canvas of its own size; null where there is no 2D canvas. */
+export function pixelArtCanvas(art: PixelArt): HTMLCanvasElement | null {
     const canvas = document.createElement('canvas');
     canvas.width = art.width;
     canvas.height = art.height;

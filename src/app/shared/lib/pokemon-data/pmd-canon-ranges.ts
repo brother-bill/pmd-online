@@ -156,21 +156,16 @@ const FLOOR_ALL = [
 const FRONT_NO_CORNERS = ['Snore', 'Rock Smash', 'Me First'];
 
 /**
- * The Explorers moves whose EoS range is NOT the default "enemy in front, no
- * corners" and that no group above names. Every other EoS move the groups
- * leave out gets the default (`EOS_FRONT_DEFAULT` in `buildCanon`).
+ * Every EoS move the groups leave out gets the default, "enemy in front, no
+ * corners" (`EOS_FRONT_DEFAULT` in `buildCanon`).
  *
  * Checked move by move on 2026-12-05: each of the 179 EoS moves (a
  * `PMD_MOVE_DATA` row) with no row above, read off its Bulbapedia page's
  * "Pokémon Mystery Dungeon series" table, Explorers row. 177 are Front,
  * Enemy, no corners. Dream Eater cuts corners and is in
- * `FRONT_CUTS_CORNERS` now. The one left is Vital Throw, whose Explorers
- * range is the user: a stance that
- * throws whoever strikes it, which this engine does not model, so the
- * classifier keeps it a strike in front rather than a row that names a
- * reach it does not have.
+ * `FRONT_CUTS_CORNERS` now. Vital Throw, whose Explorers range is the user,
+ * is in `SELF` since its state is played (2026-12-25, doc 83 §3.15).
  */
-const EOS_NOT_FRONT: ReadonlySet<string> = new Set(['vitalthrow']);
 
 /**
  * Charge moves — canonically "User" range with a release hit in front. The
@@ -199,7 +194,7 @@ const SELF = [
     'Ingrain', 'Iron Defense', 'Magic Coat', 'Slack Off', 'Snatch', 'Stockpile',
     'Swallow', 'Tail Glow', 'Wish', 'Aqua Ring', 'Defend Order', 'Heal Order',
     'Magnet Rise', 'Metal Burst', 'Nasty Plot', 'Payback', 'Power Trick',
-    'Rock Polish', 'Roost', 'Splash', 'Curse',
+    'Rock Polish', 'Roost', 'Splash', 'Curse', 'Vital Throw',
     // Move-callers / inventory (perform other moves; self until modeled)
     'Assist', 'Sleep Talk', 'Metronome', 'Nature Power', 'Recycle',
 ];
@@ -218,8 +213,12 @@ const GTI_FRONT_ANY_NO_CORNERS = [
     'Guard Split', 'Power Split',
 ];
 
-/** Fan / 5×5 area in front. */
-const GTI_FRONT_AREA = ['Fling', 'Fusion Bolt', 'Fusion Flare', 'Dragon Ascent'];
+/**
+ * Fan / 5×5 area in front. Not Fling: Gates to Infinity made it a fan, but
+ * the move played here is Explorers of Sky's, which throws the foe in front,
+ * so it takes the Explorers default (`EOS_FRONT_DEFAULT`).
+ */
+const GTI_FRONT_AREA = ['Fusion Bolt', 'Fusion Flare', 'Dragon Ascent'];
 
 const GTI_FRONT_2 = ['Feint', 'Drill Run'];
 const GTI_FRONT_2_CORNERS = ['Water Shuriken', 'Vine Whip'];
@@ -323,9 +322,9 @@ function buildCanon(): Record<string, CanonMoveRange> {
     group(GTI_SELF, 'self', 'self', false, canon);
 
     // EOS_FRONT_DEFAULT: an Explorers move no group names is the enemy in
-    // front, no corners (see `EOS_NOT_FRONT` for how that was checked).
+    // front, no corners (the note above `CHARGE_FRONT` says how that was checked).
     for (const id of Object.keys(PMD_MOVE_DATA)) {
-        if (!(id in canon) && !EOS_NOT_FRONT.has(id)) canon[id] = { range: 'front-1', target: 'enemy', cutsCorners: false };
+        if (!(id in canon)) canon[id] = { range: 'front-1', target: 'enemy', cutsCorners: false };
     }
     return canon;
 }

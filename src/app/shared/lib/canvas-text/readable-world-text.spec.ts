@@ -117,6 +117,8 @@ function fakeGame(screen: Screen) {
             renderer.height = h;
         },
         onResize: vi.fn(),
+        on: vi.fn(),
+        off: vi.fn(),
         render: vi.fn(),
     };
     const scale = {

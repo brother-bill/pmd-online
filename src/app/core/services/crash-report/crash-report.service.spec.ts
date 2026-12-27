@@ -683,6 +683,24 @@ describe('CrashReportService (pmd-online)', () => {
         expect(exception).toHaveBeenCalledOnce();
     });
 
+    it('a request aborted on purpose is not a fault when it reaches the window: nothing sent, a console note (PMD-ONLINE-X)', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        const reports = withLoader(deferredLoader().load);
+        const exception = vi.spyOn(reports, 'captureException');
+        const aborted = () => new DOMException('signal is aborted without reason', 'AbortError');
+
+        reports.captureUnhandled(aborted());
+        expect(exception).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledOnce();
+        expect(reports.recentErrors()).toEqual([]);
+
+        // A call site that reports its own rejection wanted that answer.
+        reports.reportRejection('home/sync')(aborted());
+        expect(exception).toHaveBeenCalledOnce();
+    });
+
     it('a lazy chunk that failed to load is still sent, and asks whether this tab is an old build (PMD-ONLINE-7)', () => {
         const reports = withLoader(deferredLoader().load);
         const exception = vi.spyOn(reports, 'captureException');

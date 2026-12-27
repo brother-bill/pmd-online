@@ -16,7 +16,16 @@
  * off, for the player a relearner has the most to offer.
  *
  * With `miniBoss` it answers the same question for the mini bosses (doc 103):
- * the same run, with and without one guarding the stairs of every tenth floor.
+ * the same run, with and without one on every tenth floor. In its arena (the
+ * shipped floor) nothing else is met and nothing lies on the ground, and the
+ * team rests before the stairs, as long as the floor's clock lets it: the most
+ * an arena gives. `floor: 'ordinary'` is the floor it was first designed on.
+ *
+ * With `bagLimits` and `restockEvery` it answers it for the bag limits and the
+ * restock (doc 104): a bag slot holds each item's limit, a find opens another
+ * slot while one of the last rank's is free, and on a restock floor the bag is
+ * filled back up to what the team set out with, from a storage that never runs
+ * out. The sim's bag holds only what its fights use, so its slots hardly fill.
  *
  * A Max Elixir in the bag is drunk on arrival by whoever has under a fifth of
  * their PP, which the opening sim's short dungeons never needed.
@@ -26,35 +35,42 @@
  * rest-floor rows are the most those floors can give.
  */
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { BALANCE, getEnemyBpCap } from '../../app/shared/config/balance.config';
-import { bossAttackKit, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
+import { bagLimitFor } from '../../app/shared/config/bag-limits.config';
+import { BALANCE, getEnemyBpCap, getMonsterHouseChance } from '../../app/shared/config/balance.config';
+import { bossAttackKit, weatherPoolFor, type SpawnEntry } from '../../app/shared/config/dungeon-registry';
 import {
     PIT_ENTRY_LEVEL,
+    PIT_SEGMENT_FLOORS,
     isPitBossFloor,
     isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitBossLevel,
     pitDungeonLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitFoeScale,
     pitMiniBossLevel,
-    pitSegmentDef,
+    pitSegmentFloor,
     pitSegmentSlot,
     type PitMiniBossRule,
     type PitRestRule,
+    type PitSegmentSlot,
 } from '../../app/shared/config/pit-config';
+import { RANK_TIERS } from '../../app/shared/config/rank.config';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { relearnableMoves } from '../../app/features/dungeon/lib/progression/move-learn';
 import { tutorMovePower } from '../../app/features/dungeon/lib/progression/pit-tutor';
-import { pitMiniBossItem, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
-import { getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
-import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
+import { pitMiniBossItems, pitMiniBossSpecies } from '../../app/features/dungeon/lib/pit-mini-boss';
+import { applyFoeStrength, getBossMoveset, getDefaultMoveset } from '../../app/features/dungeon/lib/turn-system/entity-stats-factory';
+import type { DungeonEntity, FoeStrength } from '../../app/features/dungeon/lib/turn-system/entity-types';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { getPMDMove } from '../../app/shared/lib/pokemon-data';
-import { floorSeedFrom } from '../../app/shared/lib/util/rng';
+import { floorSeedFrom, mixSeed } from '../../app/shared/lib/util/rng';
 import { experienceCatchUp } from '../../app/shared/lib/xp-engine/xp-engine';
-import { makeBody, OpeningRunSim, type SimPlayer } from '../opening-sim/opening-run-sim';
+import { isDamagingWeather, weatherChipImmune } from '../../app/features/dungeon/lib/turn-system/weather-rules';
+import { makeBody, OpeningRunSim, type SimPlayer, type Team } from '../opening-sim/opening-run-sim';
+import { TODAY, bossFit, wildFit, type PitOrder, type PitOrderOptions } from './pit-order';
 
 /** What a team does on a rest floor. */
 export type RestFloorUse =
@@ -84,8 +100,10 @@ export interface PitSimMiniBoss {
     rule: PitMiniBossRule;
     hpMultiplier: number;
     hpPerExtraMember: number;
-    /** Each one beaten gives its item (`pitMiniBossItem`). */
-    item: boolean;
+    /** Draws from its item pool for each one beaten (`pitMiniBossItems`). */
+    items: number;
+    /** `arena`: a floor of its own, where the team rests after the fight; `arena-crossed`: it does not; `ordinary`: a floor like any other, with it by the stairs. */
+    floor: 'arena' | 'arena-crossed' | 'ordinary';
 }
 
 export interface PitSimOptions {
@@ -95,10 +113,24 @@ export interface PitSimOptions {
     rest: { rule: PitRestRule; use: RestFloorUse; sales?: PitSimSales } | null;
     /** Null or absent: the Pit without mini bosses. */
     miniBoss?: PitSimMiniBoss | null;
+    /** A bag slot holds `bagLimitFor` copies, whatever `BALANCE.bagLimits.enabled` says. Absent: the bag takes every find. */
+    bagLimits?: boolean;
+    /** A restock on the first rest floor after every this many floors (`isPitRestockFloor`). Absent: none. */
+    restockEvery?: number;
+    /** What a restock fills each item up to, in place of what the team set out with. */
+    restockTo?: Readonly<Record<string, number>>;
     /** Never picks a move: enters with the default kit and turns down every move past the fourth. */
     careless?: boolean;
     /** The run stops, unbeaten, past this floor. */
     lastFloor: number;
+    /** Another order of the dungeons, and how its foes are brought to the floor (doc 106). Absent: today's Pit. */
+    order?: PitOrderOptions;
+    /**
+     * What a dungeon brings besides its Pokémon: its weather (rolled as the
+     * scene rolls it, its chip while the team walks, its part in every strike)
+     * and the floor's Monster House, always walked into, once. Absent: neither.
+     */
+    surroundings?: boolean;
     /** As `SimOptions.sleepPercent`: a what-if for the sleeping wild Pokémon. */
     sleepPercent?: (dungeonLevel: number) => number;
 }
@@ -111,11 +143,15 @@ export interface PitSimRun {
     turnsRested: number;
     /** Moves bought on rest floors. */
     bought: number;
+    restocks: number;
     /** The leader's level when the run ended. */
     level: number;
     /** Mini bosses met, and whether the run ended on one. */
     miniBosses: number;
     fellToMiniBoss: boolean;
+    /** Monster Houses walked into (`surroundings`), and whether the run ended in one. */
+    houses: number;
+    fellToHouse: boolean;
     /** Leader faints, wild Pokémon met and how many of them were asleep (`SimRun`). */
     faints: number;
     met: number;
@@ -126,19 +162,36 @@ export interface PitSimRun {
 const DRINK_AT = 0.2;
 /** No mini bosses at all, whatever `BALANCE.pitMiniBoss.enabled` says. */
 const NO_MINI_BOSSES: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: false };
+/** The slots of the biggest bag, which the strong teams have. */
+const BAG_SLOTS = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
 /** Steps from a rest floor's entrance to its stairs. */
 const CROSSING = BALANCE.pitRest.roomWidth - 3;
+/** Turns a team can wait in an arena before the wind: the Pit's clock, less a fight and the walk to the stairs. */
+const ARENA_REST = BALANCE.pitFloorTurnLimit - 50;
+/** Streams of their own for what `surroundings` adds. */
+const WEATHER_SALT = 0x5c1e5;
+const HOUSE_SALT = 0x40a5e;
+/** Turns the team walks on after a Monster House. */
+const WALK_AFTER_HOUSE = 30;
 
 export class PitRunSim extends OpeningRunSim {
     private restFloors = 0;
     private turnsRested = 0;
     private bought = 0;
+    private restocks = 0;
     private miniBosses = 0;
     private fellToMiniBoss = false;
+    private houses = 0;
+    private fellToHouse = false;
+    private sky: string | null = null;
+    /** Turns the floor's damaging weather still has. */
+    private skyTurns = 0;
+    private measuring = false;
+    private readonly expFit = new WeakMap<DungeonEntity, number>();
 
     constructor(private readonly pit: PitSimOptions) {
         super({
-            dungeonId: pitSegmentDef(1).id,
+            dungeonId: (pit.order?.order ?? TODAY)(1).id,
             seed: pit.seed,
             players: pit.players.map(player => ({ ...player, level: PIT_ENTRY_LEVEL })),
             sleepPercent: pit.sleepPercent,
@@ -155,12 +208,16 @@ export class PitRunSim extends OpeningRunSim {
             this.drinkElixirs();
             if (this.pit.rest && isPitRestFloor(this.pit.seed, floor, this.pit.rest.rule, this.mini)) {
                 await this.restFloor(this.pit.rest.use);
+                const every = this.pit.restockEvery;
+                if (every && isPitRestockFloor(this.pit.seed, floor, every, this.pit.rest.rule, this.mini)) this.restock();
                 continue;
             }
-            this.rollLoot();
+            const arena = this.inArena(floor);
+            // Nothing lies in the arena
+            if (!arena) this.rollLoot();
             const survived = isPitBossFloor(floor)
                 ? this.encounter(await this.bossGroup())
-                : (await this.fightFloor(floor)) && (await this.pastMiniBoss(floor));
+                : (arena || (await this.fightFloor(floor))) && (await this.pastMiniBoss(floor));
             if (!survived) {
                 reached = floor;
                 break;
@@ -168,26 +225,111 @@ export class PitRunSim extends OpeningRunSim {
         }
         const { endLevels, leaderFaints, met, metAsleep } = this.finish();
         return {
-            reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought,
-            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, faints: leaderFaints, met, metAsleep,
+            reached, restFloors: this.restFloors, turnsRested: this.turnsRested, bought: this.bought, restocks: this.restocks,
+            level: endLevels[0] ?? 0, miniBosses: this.miniBosses, fellToMiniBoss: this.fellToMiniBoss, houses: this.houses, fellToHouse: this.fellToHouse, faints: leaderFaints, met, metAsleep,
         };
+    }
+
+    private get order(): PitOrder {
+        return this.pit.order?.order ?? TODAY;
     }
 
     private enter(floor: number): void {
         this.floor = floor;
-        this.def = pitSegmentDef(floor);
+        this.def = this.order(floor);
         this.dl = pitDungeonLevel(floor);
         this.stream = mulberry32(floorSeedFrom(this.pit.seed, floor));
+        this.sky = null;
+        if (!this.pit.surroundings || isPitBossFloor(floor)) return;
+        // A stream of its own, so the floor's foes are the same with and without
+        const draw = mulberry32(mixSeed(floorSeedFrom(this.pit.seed, floor), WEATHER_SALT));
+        const pool = weatherPoolFor(this.def);
+        if (pool.length > 0 && draw() < BALANCE.floorWeatherChance) this.sky = pool[Math.floor(draw() * pool.length)]!;
+        this.skyTurns = isDamagingWeather(this.sky) ? BALANCE.damagingWeatherTurns : 0;
+    }
+
+    protected override weather(): string | null {
+        return this.sky;
+    }
+
+    protected override walk(turns: number): void {
+        super.walk(turns);
+        const under = Math.min(turns, this.skyTurns);
+        this.skyTurns -= under;
+        if (isDamagingWeather(this.sky)) {
+            const chip = Math.floor(under / BALANCE.damagingWeatherTickEvery) * BALANCE.damagingWeatherDamage;
+            for (const e of this.teamBodies()) if (!weatherChipImmune(e.stats.types, this.sky)) e.stats.hp = Math.max(1, e.stats.hp - chip);
+            if (this.skyTurns <= 0) this.sky = null;
+        }
+    }
+
+    /** The floor, and its Monster House when it has one. */
+    protected override async fightFloor(floor: number): Promise<boolean> {
+        if (!(await super.fightFloor(floor))) return false;
+        if (!this.pit.surroundings) return true;
+        const draw = mulberry32(mixSeed(floorSeedFrom(this.pit.seed, floor), HOUSE_SALT));
+        if (draw() * 100 >= getMonsterHouseChance(this.dl)) return true;
+        this.houses++;
+        const wave = (await this.floorGroups(floor, BALANCE.monsterHouseWaveSize)).flat();
+        this.fellToHouse = !this.encounter(wave);
+        this.walk(WALK_AFTER_HOUSE);
+        return !this.fellToHouse;
+    }
+
+    /** How a floor's wild Pokémon are brought to the floor's strength. */
+    private fitOn(floor: number): FoeStrength {
+        const { order } = this.pit;
+        return order ? wildFit(order, floor, this.poolOn(floor)) : { stats: 1, exp: 1 };
+    }
+
+    protected override fitWild(enemy: DungeonEntity, floor: number): void {
+        const fit = this.fitOn(floor);
+        applyFoeStrength(enemy.stats, fit);
+        this.expFit.set(enemy, fit.exp);
+    }
+
+    /**
+     * How hard one fight of `floor` is on this team at `level`: the share of
+     * its HP the team loses in it from full, over `fights` of them, and 1 more
+     * for each Reviver Seed it uses; and how often the leader falls for good. The fight is with one wild Pokémon, a
+     * Monster House of them or the guardian.
+     */
+    async toll(floor: number, level: number, fights: number, on: 'wild' | 'house' | 'boss' = 'wild'): Promise<{ lost: number; fell: number }> {
+        let lost = 0;
+        let fell = 0;
+        // No level-up in a measured fight: it would read as HP won back
+        this.measuring = true;
+        for (let i = 0; i < fights; i++) {
+            this.teams.length = 0;
+            for (const player of this.options.players) (player as { level: number }).level = level;
+            await this.buildTeams();
+            this.enter(floor);
+            this.stream = mulberry32(mixSeed(floorSeedFrom(this.pit.seed, floor), i));
+            const bodies = this.teamBodies();
+            const full = bodies.reduce((sum, e) => sum + e.stats.maxHp, 0);
+            const wild = on === 'boss' ? await this.bossGroup() : (await this.floorGroups(floor, on === 'house' ? BALANCE.monsterHouseWaveSize : 1)).flat();
+            if (!this.encounter(wild)) fell++;
+            lost += 1 - bodies.reduce((sum, e) => sum + Math.max(0, e.stats.hp), 0) / full + this.result.seedsUsed;
+            this.result.seedsUsed = 0;
+        }
+        this.measuring = false;
+        return { lost: lost / fights, fell: fell / fights };
     }
 
     private get mini(): PitMiniBossRule {
         return this.pit.miniBoss?.rule ?? NO_MINI_BOSSES;
     }
 
+    private inArena(floor: number): boolean {
+        const what = this.pit.miniBoss;
+        return !!what && what.floor !== 'ordinary' && isPitMiniBossFloor(floor, what.rule);
+    }
+
     /**
-     * The mini boss by the stairs, after the floor's own foes and the walk and
-     * rest `fightFloor` ends on: nobody leaves without beating it. Its item
-     * goes in the bag, where the ones the sim uses (berries, elixirs) are used.
+     * The mini boss, on its own floor or by the stairs of an ordinary one after
+     * its foes and the walk and rest `fightFloor` ends on: nobody leaves
+     * without beating it. Its items go in the bag, where the ones the sim uses
+     * (berries, elixirs) are used.
      */
     private async pastMiniBoss(floor: number): Promise<boolean> {
         const what = this.pit.miniBoss;
@@ -198,6 +340,8 @@ export class PitRunSim extends OpeningRunSim {
         const boss = await makeBody(`boss-pit-mini-${floor}`, species, level, 'wild', false);
         boss.moves = await getDefaultMoveset(species, level);
         boss.isBoss = true;
+        // It is one of the floor's wild Pokémon, so it is brought to the floor as they are
+        this.fitWild(boss, floor);
         const extraMembers = this.teamBodies().length - 1;
         boss.stats.maxHp = Math.round(boss.stats.maxHp * (what.hpMultiplier + what.hpPerExtraMember * extraMembers));
         boss.stats.hp = boss.stats.maxHp;
@@ -206,12 +350,27 @@ export class PitRunSim extends OpeningRunSim {
             this.fellToMiniBoss = true;
             return false;
         }
-        if (what.item) {
-            const { itemId, qty } = pitMiniBossItem({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl);
-            const bag = this.teams[0]!.bag;
-            bag[itemId] = (bag[itemId] ?? 0) + qty;
+        for (const { itemId, qty } of pitMiniBossItems({ runSeed: this.pit.seed, coatSalt: 0 }, floor, this.dl, what.items)) {
+            this.pickUp(this.teams[0]!, itemId, qty);
         }
+        if (what.floor === 'arena') this.walk(Math.min(ARENA_REST, this.missingHp() * BALANCE.naturalRegenEveryTurns));
         return true;
+    }
+
+    protected override pickUp(team: Team, item: string, qty: number): void {
+        const depth = (id: string) => bagLimitFor(id) ?? 1;
+        const slots = Object.entries(team.bag).reduce((sum, [id, count]) => sum + Math.ceil(count / depth(id)), 0);
+        const held = team.bag[item] ?? 0;
+        const room = Math.max(0, BAG_SLOTS - slots) * depth(item) + Math.ceil(held / depth(item)) * depth(item) - held;
+        super.pickUp(team, item, this.pit.bagLimits ? Math.min(qty, room) : qty);
+    }
+
+    /** Every item the team set out with, back up to as many as it set out with, or to `restockTo`. */
+    private restock(): void {
+        this.restocks++;
+        for (const [i, { bag }] of this.teams.entries()) {
+            for (const [item, packed] of Object.entries({ ...this.pit.players[i]!.bag, ...this.pit.restockTo })) bag[item] = Math.max(bag[item] ?? 0, packed);
+        }
     }
 
     private drinkElixirs(): void {
@@ -226,12 +385,15 @@ export class PitRunSim extends OpeningRunSim {
         }
     }
 
+    private missingHp(): number {
+        return Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
+    }
+
     private async restFloor(use: RestFloorUse): Promise<void> {
         this.restFloors++;
         this.walk(CROSSING);
         if (use === 'cross') return;
-        const missing = () => Math.max(0, ...this.teamBodies().map(e => e.stats.maxHp - e.stats.hp));
-        const turns = missing() * BALANCE.naturalRegenEveryTurns;
+        const turns = this.missingHp() * BALANCE.naturalRegenEveryTurns;
         this.walk(turns);
         this.turnsRested += turns;
         if (use === 'heal') return;
@@ -293,8 +455,17 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     protected override poolOn(floor: number): SpawnEntry[] {
-        const slot = this.pit.rest ? pitSegmentSlot(this.pit.seed, floor, this.pit.rest.rule, this.mini) : undefined;
+        const slot = this.pit.rest ? this.slotOn(floor, this.pit.rest.rule) : undefined;
         return (DUNGEON_SPAWN_TABLES[this.def.id] ?? []).filter(e => pitFloorInBand(floor, e.floors, this.def.floors, slot));
+    }
+
+    private slotOn(floor: number, rest: PitRestRule): PitSegmentSlot {
+        if (this.pit.miniBoss?.floor !== 'ordinary') return pitSegmentSlot(this.pit.seed, floor, rest, this.mini);
+        // On an ordinary floor a mini boss's has its own share of the bands
+        const at = pitSegmentFloor(floor);
+        const floors = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => floor - at + 1 + i);
+        const fighting = floors.filter(f => !isPitRestFloor(this.pit.seed, f, rest, this.mini) && !isPitBossFloor(f));
+        return { at: Math.max(1, fighting.filter(f => f <= floor).length), of: fighting.length };
     }
 
     protected override entryLevel(_entry: SpawnEntry, _floor: number, floorLevel: number): number {
@@ -302,8 +473,9 @@ export class PitRunSim extends OpeningRunSim {
     }
 
     protected override expShare(defeated: DungeonEntity, member: DungeonEntity): number {
+        if (this.measuring) return 0;
         const { scale, catchUp } = BALANCE.pitExp;
-        return scale * experienceCatchUp(defeated.stats.level, member.stats.level, catchUp);
+        return scale * (this.expFit.get(defeated) ?? 1) * experienceCatchUp(defeated.stats.level, member.stats.level, catchUp);
     }
 
     /** A trial's bosses, as `boss-floor.ts` builds them in the Pit. */
@@ -320,6 +492,7 @@ export class PitRunSim extends OpeningRunSim {
             const boss = await makeBody(`boss-${this.floor}-${i}`, species, level, 'wild', false);
             boss.moves = [...moves];
             boss.isBoss = true;
+            if (this.pit.order) applyFoeStrength(boss.stats, bossFit(this.pit.order, this.def, this.floor));
             boss.stats.maxHp = Math.round(boss.stats.maxHp * scale);
             boss.stats.hp = boss.stats.maxHp;
             out.push(boss);

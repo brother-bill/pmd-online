@@ -457,8 +457,8 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     max-width: none;
                 }
 
-                /* Team / Town / Friends share the footer's row there. */
-                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-group) {
+                /* The channel button shares the footer's row there. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.resting, .in-dungeon) .channel-btn) {
                     width: 68vw;
                 }
 
@@ -478,7 +478,7 @@ export class HudDockComponent {
     /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
     protected readonly corners = inject(TouchDeckService).corners;
     private readonly trans = inject(TranslationService);
-    protected readonly hasItems = computed(() => this.dock.items().length > 0);
+    protected readonly hasItems = computed(() => this.dock.items().some(item => item.side() !== 'view' && item.side() !== 'beside'));
 
     constructor() {
         const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -95,11 +95,12 @@ const CHOOSER_BESIDE_PROSE = new Set<string>([
 ]);
 
 /**
- * A dialog whose frame body scrolls a LIST OF CARDS, one text of which may
- * itself be long: that text scrolls inside its card, so the card's buttons
+ * A dialog whose frame body scrolls a LIST OF CARDS, whose texts may
+ * themselves be long: each scrolls inside its card, so the card's buttons
  * stay on screen (owner, 2026-12-21: a gift's message runs to 1,000
- * characters). The body keeps the frame's ownership; the text is the one
- * other scroller, capped by a `max-height` in `dvh`, marked
+ * characters; a reply to a report also quotes the report). The body keeps
+ * the frame's ownership; those two texts are the only other scrollers, each
+ * capped by a `max-height` in `dvh`, marked
  * `appPmdDialogScroll` in an `app-pmd-scroll-shell` so the keyboard and pad
  * reach it. Named rather than inferred, so a dialog that nests a scroller by
  * accident still fails.
@@ -297,15 +298,19 @@ describe('dialog scroll ownership', () => {
             }
 
             if (SCROLLING_CARD_TEXT.has(name)) {
-                it(`${name}: the body scrolls the cards, and one capped, marked text scrolls inside its card`, () => {
+                it(`${name}: the body scrolls the cards, and a card's two texts, the quoted report and the message, each scroll capped and marked`, () => {
                     expect(declaresChild).toBe(false);
                     const rules = source.match(/\{[^{}]*overflow-y:\s*auto[^{}]*\}/g) ?? [];
-                    expect(rules).toHaveLength(1);
-                    expect(rules[0]).toMatch(/max-height:\s*calc\(\d+dvh \* var\(--ui-dialog-zoom-inv/);
+                    expect(rules).toHaveLength(2);
+                    for (const rule of rules) expect(rule).toMatch(/max-height:\s*calc\(\d+dvh \* var\(--ui-dialog-zoom-inv/);
                     const marked = source.match(MARKED_REGION_TAG) ?? [];
-                    expect(marked).toHaveLength(1);
-                    const before = source.slice(0, source.indexOf(marked[0] ?? ''));
-                    expect(before.lastIndexOf('<app-pmd-scroll-shell')).toBeGreaterThan(before.lastIndexOf('</app-pmd-scroll-shell>'));
+                    expect(marked).toHaveLength(2);
+                    expect(marked[0]).toContain('class="quote"');
+                    expect(marked[1]).toContain("'letter-body' : 'message'");
+                    for (const tag of marked) {
+                        const before = source.slice(0, source.indexOf(tag));
+                        expect(before.slice(before.lastIndexOf('<app-pmd-scroll-shell')), tag).toMatch(/^<app-pmd-scroll-shell[^>]*>\s*$/);
+                    }
                 });
                 continue;
             }

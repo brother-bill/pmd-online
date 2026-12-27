@@ -55,7 +55,10 @@ describe('Settings → Account section over the cookie session', () => {
     beforeAll(() => {
         if (!hadScrollIntoView) Element.prototype.scrollIntoView = () => undefined;
     });
-    afterAll(() => {
+    afterAll(async () => {
+        // The menu scrolls a frame after it focuses: a busy machine runs that frame after the last test.
+        await nextFrame();
+        await nextFrame();
         if (!hadScrollIntoView) delete (Element.prototype as Partial<Element>).scrollIntoView;
     });
 

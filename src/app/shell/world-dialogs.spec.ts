@@ -22,6 +22,8 @@ const OPENERS: Readonly<Record<string, readonly string[]>> = {
         'features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts',
         'features/town/scenes/region/region.scene.ts',
     ],
+    // A town map opens the card (`PlayerCardService`), and it is up only on one.
+    GUILD_ROLL_DIALOG: ['features/town/ui/player-card/player-card.component.ts'],
     CREDITS_ROLL_DIALOG: ['features/dungeon/scenes/boss-floor.ts', 'shell/test-api/test-api.service.ts'],
 };
 
@@ -39,7 +41,7 @@ describe('the dialogs opened by key', () => {
 
     it('finds them (the audit is not scanning a stub)', () => {
         expect(keyed.length).toBeGreaterThanOrEqual(15);
-        expect(world.length).toBe(7);
+        expect(world.length).toBe(8);
     });
 
     it('each is registered once: provided at start-up, or with the world', () => {

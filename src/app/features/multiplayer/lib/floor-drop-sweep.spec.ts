@@ -145,6 +145,14 @@ describe('dropItem trust (doc 19 §1 MP-1)', () => {
         ).toEqual(['itemDropped']);
     });
 
+    it('takes the host\'s own drop anywhere on the floor', () => {
+        // What a foe far from the host let go of: the host's simulation laid it.
+        const host = new FloorHost(2);
+        const state = seedState();
+        const events = host.validate(state, state.hostId, { kind: 'dropItem', at: { x: 40, y: 20 }, itemKey: 'oran_berry', spawned: true });
+        expect(events.map(e => e.body.kind)).toEqual(['itemDropped']);
+    });
+
     it('takes a Long Toss\'s drop as far as the party can throw it now, and no farther', () => {
         // Doc 88 §8 EX-6f: asked as each drop arrives, since a bag changes mid-floor.
         let reach: number = BALANCE.throwRange;

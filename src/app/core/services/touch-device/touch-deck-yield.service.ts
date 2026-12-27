@@ -1,5 +1,15 @@
 import { Injectable, computed, signal, type WritableSignal } from '@angular/core';
 
+/** A box drawn over the deck, in client px. */
+export interface DeckCover {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+const EDGES = ['left', 'top', 'right', 'bottom'] as const satisfies readonly (keyof DeckCover)[];
+
 /**
  * Who is holding parts of the landscape deck out of the way, by name.
  *
@@ -21,9 +31,15 @@ import { Injectable, computed, signal, type WritableSignal } from '@angular/core
  *   and prompts run under both. While it is held the stick takes no touch on
  *   the bare canvas either, so the game under it gets the tap.
  *
+ * A surface whose size changes while it is up says where it is instead
+ * (`cover`), and the deck works out which of its controls that box reaches
+ * (`coveredControls`, touch-deck-band.ts). The chat's composer on a floor does:
+ * L and R stood on its bottom row, and the on-screen keyboard makes it tall
+ * enough to reach the rest.
+ *
  * A seam in `core/`, so a feature (home, colosseum) can ask without
  * importing the deck's feature (dungeon); the deck reads `endYielded`,
- * `startYielded` and `stickYielded`.
+ * `startYielded`, `stickYielded` and `covers`.
  */
 @Injectable({ providedIn: 'root' })
 export class TouchDeckYieldService {
@@ -53,6 +69,23 @@ export class TouchDeckYieldService {
     /** Hold the stick and L aside as `holder` (true) or let go (false). Idempotent per holder. */
     holdStick(holder: string, held: boolean): void {
         this.hold(this.stickHolders, holder, held);
+    }
+
+    private readonly coverBoxes = signal<ReadonlyMap<string, DeckCover>>(new Map());
+
+    /** The boxes drawn over the deck: a control one of them reaches steps aside. */
+    readonly covers = computed((): readonly DeckCover[] => [...this.coverBoxes().values()]);
+
+    /** `holder` is drawn over `box`, or (null) no longer over anything. */
+    cover(holder: string, box: DeckCover | null): void {
+        const now = this.coverBoxes();
+        const was = now.get(holder);
+        if (!box && !was) return;
+        if (box && was && EDGES.every(edge => box[edge] === was[edge])) return;
+        const next = new Map(now);
+        if (box) next.set(holder, box);
+        else next.delete(holder);
+        this.coverBoxes.set(next);
     }
 
     private hold(holders: WritableSignal<ReadonlySet<string>>, holder: string, held: boolean): void {

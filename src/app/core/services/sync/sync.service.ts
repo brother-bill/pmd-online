@@ -22,6 +22,7 @@ import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService, type PmdProfile, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
+import { rosterEntryForWire } from '../save/roster-entry-doc';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
@@ -69,7 +70,7 @@ import {
 } from './save-owner';
 import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
-import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
+import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash, withRosterOf } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { ReconcileLease } from './reconcile-lease';
@@ -108,6 +109,8 @@ import {
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
+import { withSettledHands } from '../save/parked-hands';
+import { storageWithRestocksBack } from '../save/pit-restock';
 import { sosWalletAway, sosWalletHeldFlag, sosWalletIsAway } from '../save/sos-wallet';
 import { RunStateEvents } from '../database/run-state-events';
 import {
@@ -994,8 +997,8 @@ export class SyncService {
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
-                this.save.getBag(),
-                this.save.getStorage(),
+                this.save.getBag({ moving: true }),
+                this.save.getStorage({ restocks: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
@@ -1020,9 +1023,9 @@ export class SyncService {
         // (`townRecordsForSave`, doc 93 §3.1).
         return {
             profile,
-            roster,
+            roster: roster.map(rosterEntryForWire),
             bag,
-            storage,
+            storage: storageWithRestocksBack(storage, parked ?? []),
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
@@ -2148,7 +2151,9 @@ export class SyncService {
         if (!serverRuns || serverRuns.length === 0) return;
         try {
             const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted);
-            if ((await this.db.adoptRunStates(adopt)) > 0) this.markDirty();
+            if (adopt.length === 0) return;
+            // This device's roster was never in those runs: what its Pokémon hold stays (`parked-hands.ts`)
+            if ((await this.db.adoptRunStates(adopt.map(withSettledHands))) > 0) this.markDirty();
         } catch (error) {
             this.crashReports.reportRejection('sync/adopt-cloud-runs')(error);
         }
@@ -3064,9 +3069,12 @@ export class SyncService {
                 return { action: 'in-sync', done: true };
             }
             // Apart only in play time, which is merged and never chosen
-            // between (#5150): there is nothing to ask either.
-            if (sameSaveIgnoringPlaytime(local, serverBlob)) {
-                return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
+            // between (#5150): there is nothing to ask either. Nor when the
+            // cloud copy only leaves out move links and IQ switches this
+            // device has (`withRosterOf`), and those go up.
+            const unsent = !sameSaveIgnoringPlaytime(local, serverBlob);
+            if (!unsent || sameSaveIgnoringPlaytime(local, withRosterOf(serverBlob, local))) {
+                return this.mergePlaytimeDuringResolve(serverBlob, userId, session, unsent);
             }
             const suspendedRuns = await this.suspendedRunNotes(serverBlob);
             if (session !== this.session) return null;
@@ -3112,17 +3120,20 @@ export class SyncService {
      * (`mergePlaytime`) and the result is handled as the in-sync branch
      * handles a save played since: nothing to send when the local record now
      * holds no more than the server's, a push of the union otherwise.
+     * `unsent`: the local save also has what the server's leaves out
+     * (`withRosterOf`), so it is pushed either way.
      */
     private async mergePlaytimeDuringResolve(
         server: PmdSaveBlob,
         userId: number | null,
         session: number,
+        unsent: boolean,
     ): Promise<SyncOutcome | null> {
         const serverPlaytime = blobPlaytime(server);
         await this.save.mergeTownPlaytime(serverPlaytime);
         if (session !== this.session) return null;
         const merged = await this.localSave();
-        if (samePlaytime(blobPlaytime(merged), serverPlaytime)) {
+        if (!unsent && samePlaytime(blobPlaytime(merged), serverPlaytime)) {
             this.rememberSynced(server.savedAt, merged, userId);
             this.rosterRowsAgreed(userId, server, merged);
             return { action: 'in-sync', done: true };
@@ -3749,7 +3760,8 @@ export class SyncService {
      * Play time (#5150) is merged under the same condition (`mergePlaytime`,
      * per device the larger count), so an older snapshot never lowers what
      * this device counted; a merge that raised the restored record queues a
-     * push the same way.
+     * push the same way. So do move links and switched-off IQ skills the
+     * snapshot left out and this device had (`withRosterLocal`).
      *
      * `inRows` is the roster the server holds, when that is not `blob`'s own
      * (`adoptAdjusted`); null when it is not known, and the next PUT then
@@ -3773,7 +3785,8 @@ export class SyncService {
             // report 2026-12-09). Any other restore brings the cloud copy's.
             keepSuspendedRuns: sameAccount,
             acceptedRuns: sameAccount ? acceptedRunKeys(stampForUser(readLastSynced(), userId)) : new Set(),
-            // The cloud copy never held the team's move links or IQ switches.
+            // What the cloud copy leaves out of the roster: the quiz nature, and
+            // the move links and IQ switches of an entry saved without them.
             ...(sameAccount ? { rosterLocal: 'device' as const } : {}),
         });
         // The server's stamp, which `withAnswerStamp` put in the blob.
@@ -3791,7 +3804,7 @@ export class SyncService {
         this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId, blob);
         // The stamp just written describes the merged save, so nothing else
         // would see it differs from the cloud's until the next change.
-        if (kept.recipesKept > 0 || kept.playtimeRaised || kept.runsKept > 0) this.markDirty();
+        if (kept.recipesKept > 0 || kept.playtimeRaised || kept.runsKept > 0 || kept.rosterFilled) this.markDirty();
         // The account's suspended run comes with its save (#6247), when this
         // device has none of its own of that activity.
         await this.adoptServerRun(userId);

@@ -354,6 +354,14 @@ describe("the attacker's own strike on a host-combat floor (doc 55 §4.4)", () =
         expect(seen.labels).toEqual([]);
     });
 
+    it('sends the moves a linked chain paid for', () => {
+        const { floorSync, send } = screen();
+        send({ paidMoves: ['Tackle', 'Growl'] });
+        expect(floorSync.submitStrike).toHaveBeenCalledWith(
+            expect.objectContaining({ moveName: 'Tackle', paidMoves: ['Tackle', 'Growl'] }),
+        );
+    });
+
     it('a strike that could not be sent has no ticket', () => {
         const { floorSync, send } = screen();
         floorSync.submitStrike.mockReturnValue(null as never);

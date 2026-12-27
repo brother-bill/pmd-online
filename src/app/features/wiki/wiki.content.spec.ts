@@ -1,16 +1,18 @@
+import { useBagLimits } from '../../../testing/bag-limits-switch';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible,
+    REGISTRATION_CONFIG, BOARD_DEEP_FLOORS_FROM_DAY, BOARD_REWARD_TUNING, MIN_BOARD_TARGET_FLOOR, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, boardDifficultyFor, generateDailyBoard, isVaultEligible, rescueShortcutMaxSkipped,
     stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
-    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES,
+    BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_OWN_SIZES, COLOSSEUM_RENOWN_TABLE,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
+    bagSlotSentence, itemTable, lookalikeTable, setOutStackBullets, storageStackSentence,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_TYPE_LINKS, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
@@ -25,7 +27,8 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitOrderBullets, pitShinyLevelWords,
+    rescueShortcutBullets, rescueShortcutSources,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
@@ -71,7 +74,14 @@ import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
-import { PIT_ENTRY_LEVEL, PIT_NAME } from '../../shared/config/pit-config';
+import {
+    PIT_BOSS_INTERVAL,
+    PIT_ENTRY_LEVEL,
+    PIT_NAME,
+    isPitMiniBossFloor,
+    pitEnemyLevel,
+    pitMiniBossLevel,
+} from '../../shared/config/pit-config';
 import { MAX_MOVES } from '../../shared/types/pokemon';
 import type { PmdRosterEntry } from '../../core/services/database/database.service';
 import { hasPitMoveChoice } from '../dungeon/ui/dialog/pit-moves-dialog/pit-move-sheet';
@@ -97,6 +107,8 @@ import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
 import { ownSizeLimit } from '../colosseum/lib/colosseum-own';
+import { RENOWN_LOOKS, renownGain, renownStep } from '../colosseum/lib/colosseum-renown';
+import { RENOWN_LOOK_KEYS } from '../colosseum/ui/colosseum-hud.model';
 import { colosseumTurnLimit } from '../colosseum/lib/colosseum-sim';
 import { EVENTS_WIKI_SECTION } from '../dungeon/ui/dialog/set-out-dialog/detail/event-panel';
 import { PLANTING_GUIDE_WIKI_SECTION } from '../home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
@@ -513,8 +525,8 @@ describe('player wiki derived tables', () => {
         expect(sentence).toContain(String(ABILITY_COUNTS.declined));
     });
 
-    it('says Static, Poison Point and Flame Body answer a physical hit only (owner 2026-12-21, #7240)', () => {
-        for (const name of ['Static', 'Poison Point', 'Flame Body']) {
+    it('says Static, Poison Point, Flame Body, Rough Skin and Iron Barbs answer a physical hit only (owner 2026-12-21, #7240)', () => {
+        for (const name of ['Static', 'Poison Point', 'Flame Body', 'Rough Skin', 'Iron Barbs']) {
             const row = ABILITY_TABLE.rows.find(r => r[0] === name);
             expect(row, name).toBeDefined();
             expect(row![2], name).toMatch(/\bphysical hit\b/);
@@ -788,6 +800,62 @@ describe('player wiki derived tables', () => {
         expect(lineOf('Apple')).not.toContain('Does not stack.');
     });
 
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+
+        it('the item tables show how many one slot holds, 1 for what does not stack', () => {
+            const table = itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb');
+            expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
+            const limits = new Map(table.rows.map(row => [row[0], row[2]]));
+            expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
+            // Rows and columns of the table before stay where they were
+            expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
+            expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
+        });
+
+        it("a lookalike's limit is its original's", () => {
+            const { headings, rows } = lookalikeTable();
+            const limit = headings.indexOf('Per bag slot');
+            expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
+            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
+            expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
+        });
+
+        it("says how often the Pit restocks, never which floor, and that a resumed run leaves the town bag (doc 104 §6)", () => {
+            const [restock, resume] = pitRestockBullets();
+            const every = String(BALANCE.pitRest.restockEveryFloors);
+            expect(restock).toContain(`one restock in every ${every} floors`);
+            expect(restock.match(/\d+/g)).toEqual([every, every]);
+            expect(restock).toContain('fill each item back up to one stack from their own storage');
+            expect(resume).toContain('does not bring in what is in your town bag');
+        });
+
+        it('says a slot fills to the item\'s own limit, and no longer to 99', () => {
+            expect(bagSlotSentence()).toBe('A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.');
+        });
+
+        it('says one stack of each item goes in, and that all of it stays in the bag coming home', () => {
+            expect(setOutStackBullets()).toEqual([
+                'Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.',
+            ]);
+        });
+
+        it('no longer says storage counts the way the bag does', () => {
+            expect(storageStackSentence()).toBe('In storage a stack of up to 99 takes one space');
+        });
+    });
+
+    it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
+        expect(BALANCE.bagLimits.enabled).toBe(false);
+        expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
+        expect(prose('items')).toContain(bagSlotSentence());
+        expect(setOutStackBullets()).toEqual([]);
+        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
+        expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
+        expect(pitRestockBullets()).toEqual([]);
+    });
+
     it('finds the Specs by the flags the engine gates on, not by id', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
@@ -989,8 +1057,8 @@ const CHECKED_AGAINST_EXPLORERS: Readonly<Record<string, string>> = {
     all_mach_orb: `Gives the whole team double travel speed for ${BALANCE.travelSpeedBoostTurns} turns.`,
     cleanse_orb: 'Frees every sticky item in the bag and on the team.',
     invisify_orb: 'Hides the whole team — enemies stop picking you out to chase.',
-    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls (range 5).',
-    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls (range 5).',
+    gravelerock: 'Deals 10 damage. Thrown: deals 10 damage; lobbed in an arc over walls and teammates (range 5).',
+    geo_pebble: 'Deals 6 damage. Thrown: deals 6 damage; lobbed in an arc over walls and teammates (range 5).',
 };
 
 describe('items compared with Explorers of Sky', () => {
@@ -1460,6 +1528,33 @@ describe('Marowak’s Colosseum manual', () => {
         expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily.ts');
     });
 
+    it('says who sees the friends ranking, which result counts, and that rank pays nothing (doc 64 §16.7)', () => {
+        const text = section('colosseum').topics.find(t => t.title === 'The Daily Card')?.paragraphs?.join(' ') ?? '';
+        expect(text).toContain(`Open it with ${enText('story.colosseum.daily.board.title')}`);
+        expect(text).toContain('Only your friends see your result');
+        expect(text).toContain('The first result of the day counts');
+        expect(text).toContain('Your place in the ranking pays nothing');
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-daily-board.ts');
+    });
+
+    it('says what earns Renown, that it is kept, and what it opens, as the rules have it (doc 64 §17)', () => {
+        expect(C.renownOpen).toBe(true);
+        const topic = section('colosseum').topics.find(t => t.title === enText('story.colosseum.renown.title'));
+        const text = topic?.paragraphs?.join(' ') ?? '';
+        for (let bout = 0; bout < FINAL_BOUT; bout++) {
+            expect(text).toContain(`${renownGain({ bout, outcome: 'win' })} for bout ${bout + 1}`);
+        }
+        expect(text).toContain(`${renownGain({ bout: FINAL_BOUT, outcome: 'win' })} for the Final`);
+        expect(text).toContain('You never spend it, and losing a bout or cashing out takes none away');
+        expect(text).toContain('never makes your army stronger and never pays Poké');
+        expect(topic?.table).toBe(COLOSSEUM_RENOWN_TABLE);
+        // Each look at its step, by the name the game gives it.
+        expect(COLOSSEUM_RENOWN_TABLE.rows.map(row => row.slice(0, 2))).toEqual(
+            RENOWN_LOOKS.map(look => [String(renownStep(look)), enText(RENOWN_LOOK_KEYS[look]).replace("'", '’')]),
+        );
+        expect(section('colosseum').sources).toContain('src/app/features/colosseum/lib/colosseum-renown.ts');
+    });
+
     it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {
         expect(COLOSSEUM_RUN_CEILING).toBe(runCeiling());
         expect(COLOSSEUM_TURN_LIMIT).toBe(colosseumTurnLimit(C.teamCap * 2));
@@ -1876,6 +1971,24 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(applyCollapseItemLoss([{ itemId: 'oran_berry', qty: 3, stickyQty: 0 }]).inventory[0].qty).toBe(1);
     });
 
+    it('says who finds a shortcut, where and how far, only while they are on (doc 105 §10)', () => {
+        expect(rescueShortcutBullets(false)).toEqual([]);
+        expect(rescueShortcutSources(false)).toEqual([]);
+        const [line, ...more] = rescueShortcutBullets(true);
+        expect(more).toEqual([]);
+        expect(line).toBe('On a rescue deeper than B20F, in a dungeon you have cleared, a team of Diamond rank or higher sometimes finds a shortcut at the stairs. It skips 10 to 20 floors. You always walk at least half of the way.');
+        // The words the table's numbers stand for, held to the rule itself.
+        expect([20, 21].map(rescueShortcutMaxSkipped)).toEqual([0, 10]);
+        for (let floor = 1; floor <= 99; floor++) expect(rescueShortcutMaxSkipped(floor), `B${floor}F`).toBeLessThan(floor / 2);
+        const [source] = rescueShortcutSources(true);
+        expect(existsSync(join(cwd(), source)), source).toBe(true);
+
+        const { enabled } = BALANCE.rescueShortcuts;
+        expect(rescues().bullets?.includes(line)).toBe(enabled);
+        expect(section('rank').sources.includes(source)).toBe(enabled);
+        expect(JSON.stringify(WIKI_SECTIONS).includes('finds a shortcut')).toBe(enabled);
+    });
+
     it("gives the Pit's rest floors their range and the relearner there his limits, while they are on (doc 97)", () => {
         const { minGapFloors, maxGapFloors, foesAfterRest, relearnCost, movesPerRun, maxMovePower, enabled } = BALANCE.pitRest;
         expect(PIT_REST_BULLETS).toHaveLength(enabled ? 1 : 0);
@@ -1906,6 +2019,42 @@ describe('rescues spelled out (#6139 audit)', () => {
         // Which moves he sells is said once, with the other relearning.
         expect((pitTopic().links ?? []).map(l => l.href)).toContain('/wiki#party');
         expect(section('party').topics.flatMap(t => t.paragraphs ?? [])).toContain(PIT_TUTOR_PARAGRAPHS[0]);
+    });
+
+    it('tells who guards the stairs every ten floors of the Pit, only while they are switched on (doc 103 §2)', () => {
+        const rule = BALANCE.pitMiniBoss;
+        expect(pitMiniBossBullets({ ...rule, enabled: false })).toEqual([]);
+        const lines = pitMiniBossBullets({ ...rule, enabled: true });
+        const [where, who, shut, joins, rest] = lines;
+        // The panel's first sentence, word for word, then the trials it leaves out.
+        const [panel, pays] = enText('dungeon_select.info.pit_rule.mini_boss')
+            .replace('{{interval}}', String(rule.intervalFloors)).replace('{{poke}}', String(rule.poke)).split('. ');
+        expect(where.startsWith(`${panel}, except on every 50th floor`)).toBe(true);
+        expect(isPitMiniBossFloor(PIT_BOSS_INTERVAL, { ...rule, enabled: true })).toBe(false);
+        expect(who).toContain(`up to ${pitMiniBossLevel(10) - pitEnemyLevel(10)} levels over what the depth gives`);
+        expect(shut).toContain('shut until the mini boss is beaten');
+        // Both name what one pays: "an item" is one draw (`BALANCE.pitMiniBoss.items`)
+        expect(rule.items).toBe(1);
+        for (const text of [pays, shut]) expect(text).toContain(`${rule.poke} Poké and an item`);
+        expect(joins).toContain('asks to join');
+        expect(rest).toContain('skip a mini boss’s floor');
+        const inTopic = (pitTopic().bullets ?? []).filter(line => lines.includes(line));
+        expect(inTopic).toEqual(rule.enabled ? lines : []);
+    });
+
+    it('tells of the order of the day and a shiny’s level in it only while it is switched on (doc 106 §7)', () => {
+        const { enabled } = BALANCE.pitOrder;
+        expect(pitOrderBullets(false)).toEqual([]);
+        const [order, ...more] = pitOrderBullets(true);
+        expect(more).toEqual([]);
+        expect(order).toMatch(/^Every day the Pit has a new order of dungeons, the same for everybody\. .* keeps the order of the day it began on\./);
+        expect(pitTopic().bullets?.includes(order)).toBe(enabled);
+
+        expect(pitShinyLevelWords(false)).toBe('at the level of the dungeon that floor copies');
+        expect(pitShinyLevelWords(true)).toBe('at a low level that goes up as you go deeper');
+        const wiki = JSON.stringify(WIKI_SECTIONS);
+        expect(wiki.split(pitShinyLevelWords(enabled))).toHaveLength(3);
+        expect(wiki).not.toContain(pitShinyLevelWords(!enabled));
     });
 
     it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
@@ -1953,16 +2102,16 @@ describe('rescues spelled out (#6139 audit)', () => {
 describe('the Guild Register, step by step (#6139 audit)', () => {
     const register = (): WikiSection => section(REGISTER_SECTION_ID);
 
-    it('adds the steps as a diagram after the five ways in', () => {
+    it('adds the steps as a diagram after the seven ways in', () => {
         const titles = register().topics.map(t => t.title);
         expect(titles.indexOf('How to register, step by step')).toBe(titles.indexOf('How a Pokémon gets registered') + 1);
         const steps = register().topics.find(t => t.title === 'How to register, step by step')!;
         expect(steps.diagram).toBe(REGISTER_STEPS);
         expect(REGISTER_STEPS.steps[0].label).toBe('Sign in');
-        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('Say yes to a recruit');
+        expect(REGISTER_STEPS.steps.map(step => step.label)).toContain('You choose the ones that join you');
         const ways = register().topics.find(t => t.title === 'How a Pokémon gets registered')!;
-        expect(ways.paragraphs![0]).toMatch(/^Five kinds/);
-        expect(ways.bullets).toHaveLength(5);
+        expect(ways.paragraphs![0]).toMatch(/^Seven kinds/);
+        expect(ways.bullets).toHaveLength(7);
     });
 
     it('never says the seal sells a Pokémon at the Post, and names the Minecraft rules', () => {
@@ -1976,9 +2125,11 @@ describe('the Guild Register, step by step (#6139 audit)', () => {
         expect(minecraftSendBlock({ ...base, heldItem: 'oran_berry' }, anchors)).toBe('holding');
     });
 
-    it('keeps the recruit filing window from the acquisition config', () => {
-        expect(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000).toBe(48);
-        expect(prose(REGISTER_SECTION_ID)).toContain('waits up to 48 hours for its filing');
+    it('keeps a day\'s places and the last day to register from the registration config', () => {
+        expect(prose(REGISTER_SECTION_ID)).toContain(`you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit`);
+        expect(prose(REGISTER_SECTION_ID)).toContain(`can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days`);
         expect(prose(REGISTER_SECTION_ID)).toContain('a recruit that joined a guest stays unregistered');
     });
 });

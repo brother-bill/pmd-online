@@ -76,6 +76,8 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
             }
             @if (flag()) {
             <span class="flag" aria-hidden="true">{{ flag() }}</span>
+            } @else if (favorite()) {
+            <span class="flag favorite" aria-hidden="true">★</span>
             }
         </span>
         <span class="text" aria-hidden="true">
@@ -207,6 +209,12 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 line-height: 1.1;
             }
 
+            /* A starred item (storage): the gold star a favorite Pokémon and
+               a favorite dungeon wear, in the flag's corner. */
+            .flag.favorite {
+                color: var(--pmd-gold-bright);
+            }
+
             .text {
                 display: flex;
                 flex-direction: column;
@@ -273,6 +281,8 @@ export class PmdItemTileComponent {
      * Pokémon can learn this TM); empty shows none. The words are the label's.
      */
     readonly flag = input('');
+    /** A starred item: ★ in the flag's corner, unless a flag is there. The word is the label's. */
+    readonly favorite = input(false);
     readonly tone = input<ItemTileTone>('plain');
     /** The grid's cursor is on this tile. */
     readonly active = input(false);

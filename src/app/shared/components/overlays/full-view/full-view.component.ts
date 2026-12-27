@@ -61,6 +61,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
             data-lib-focus-target
             [attr.aria-labelledby]="labelledBy()"
             [attr.aria-describedby]="describedBy()"
+            [attr.aria-owns]="owns()"
             tabindex="-1"
             cdkTrapFocus>
             <ng-content />
@@ -116,6 +117,8 @@ export class FullViewComponent {
     readonly labelledBy = input.required<string>();
     /** Id of what describes it, read as the surface opens (may be `hidden`). */
     readonly describedBy = input<string | null>(null);
+    /** Id of a live region outside the surface that must still be heard while it is up, as CDK's announcer is by its dialogs. */
+    readonly owns = input<string | null>(null);
     /**
      * The content reads its own keys and pad (`DialogInputClaim.selfDriven`):
      * the dialog bridges' focus walk, A click and B cancel stand down. The
@@ -145,8 +148,9 @@ export class FullViewComponent {
             });
             // The surface first, so a reader hears its name; the content
             // moves focus on (the lake's Cast, the home's room) once its
-            // chunk has arrived.
-            root.focus();
+            // chunk has arrived. On a later visit the chunk is already here
+            // and the content's hook has run first: its focus stays.
+            if (!root.contains(doc.activeElement)) root.focus();
         });
 
         inject(DestroyRef).onDestroy(() => {

@@ -4,10 +4,12 @@ import {
     formatAccessoryFitTokens,
     parseAccessoryFitTokens,
     type AccessoryFit,
+    type PlayerBadge,
 } from '@singularity/pmd-contracts';
 import { DEFAULT_SLOT_SEATS } from '../lib/sprites/accessory-pose';
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/sprites/accessory-pose';
 import type { Direction8 } from '../types/grid';
+import { BALANCE } from './balance.config';
 import { craftedAccessoryEarnedBy } from './craft-recipes.config';
 
 /** Original, code-authored pixel art. '.' is transparent; no CDN deployment needed. */
@@ -868,6 +870,77 @@ const CRAFTED_ACCESSORIES: readonly AccessoryDefinition[] = [
     ], { earnedBy: craftedAccessoryEarnedBy('bloom_crown') }),
 ];
 
+// ── The Weekly Trial (doc 87 §10.2) ──
+/** What earns the Trial Laurel: clearing all 99 floors in a week's rewarded Weekly Trial attempt. */
+export const WEEKLY_TRIAL_CLEAR = 'weekly-trial-clear';
+
+/**
+ * The milestones the SERVER keeps, and the player-card badge that says each
+ * was reached. A piece one of them earns is owned while the account's card
+ * carries the badge (`WardrobeOwnershipService`), so it is never granted into
+ * the save, and a save that lists it is not believed (`wardrobe-records.ts`).
+ */
+const CARD_MILESTONES: Readonly<Partial<Record<string, PlayerBadge>>> = { [WEEKLY_TRIAL_CLEAR]: 'trial-master' };
+
+const TRIAL_ACCESSORIES: readonly AccessoryDefinition[] = [
+    // A low wreath of gold leaves, open at the top, a blue stone at the brow.
+    // Gold, so it is told from the Champion's Laurel, whose leaves are green.
+    waresHat('trial-laurel', [
+        '.0.......0.',
+        '0B00...00B0',
+        '02CB000BC20',
+        '0B2C272C2B0',
+        '.022C6C220.',
+        '..0000000..',
+    ], { earnedBy: WEEKLY_TRIAL_CLEAR }),
+];
+
+// ── Colosseum Renown (doc 64 §17) ──
+/**
+ * The two worn looks Renown opens, drawn in code like the café's: the medal
+ * hangs like the bow tie, the laurel sits like the top hat. Each `earnedBy` is
+ * the milestone `RENOWN_MILESTONES` names. They are in `ACCESSORIES` only while
+ * `BALANCE.colosseum.renownOpen` is on: the wardrobe lists every piece there,
+ * and with it off nobody could earn these.
+ */
+export const RENOWN_ACCESSORIES: readonly AccessoryDefinition[] = [
+    {
+        // A gold medal on a violet ribbon. Never red or blue, which say whose
+        // side is whose in the pit.
+        id: 'arena-medal', slot: 'neck', anchor: 'body', pivot: { x: 3.5, y: 1 },
+        unlock: 'earned', earnedBy: 'colosseum-medal',
+        placement: { offset: { x: 0, y: 0 }, rotation: 0, layer: 'front', hidden: false },
+        directions: NECK_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '0E...E0',
+            '.0E.E0.',
+            '..0E0..',
+            '.02B20.',
+            '.0B3B0.',
+            '.02B20.',
+            '..000..',
+        ],
+    },
+    {
+        // A low wreath of upright leaves with gold berries, tallest at the
+        // temples. Its pivot is a row above its foot, so it sits on the brow.
+        id: 'champion-laurel', slot: 'hat', anchor: 'head', pivot: { x: 5.5, y: 4 },
+        unlock: 'earned', earnedBy: 'colosseum-laurel',
+        placement: { offset: { x: 0, y: CAFE_HAT_Y }, rotation: 0, layer: 'front', hidden: false },
+        directions: CAFE_HAT_DIRECTIONS,
+        frameRules: HIDE_PRONE,
+        pixels: [
+            '.0.......0.',
+            '0D0.0.0.0D0',
+            '0DD0D0D0DD0',
+            '0CD2DCD2DC0',
+            '.0DCD2DCD0.',
+            '..0000000..',
+        ],
+    },
+];
+
 /** Art geometry belongs to each definition; renderer/depth tuning lives in BALANCE. */
 export const ACCESSORIES: readonly AccessoryDefinition[] = [
     {
@@ -1062,6 +1135,8 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     },
     ...WARES_ACCESSORIES,
     ...CRAFTED_ACCESSORIES,
+    ...TRIAL_ACCESSORIES,
+    ...(BALANCE.colosseum.renownOpen ? RENOWN_ACCESSORIES : []),
 ];
 
 /** Earned (or bought) pieces are worn only once owned (doc 45 §16.7); everything else is in every wardrobe. */
@@ -1072,6 +1147,16 @@ export function isEarnedAccessory(def: AccessoryDefinition): boolean {
 /** May the LOCAL player equip it? Never asked of a peer's piece — peers are drawn as sent. */
 export function canWearAccessory(def: AccessoryDefinition, owned: ReadonlySet<string>): boolean {
     return !isEarnedAccessory(def) || owned.has(def.id);
+}
+
+/** The player-card badge that owns `def`, or undefined for a piece the save's owned set (or everybody) owns. */
+export function cardBadgeFor(def: AccessoryDefinition): PlayerBadge | undefined {
+    return isEarnedAccessory(def) && def.earnedBy ? CARD_MILESTONES[def.earnedBy] : undefined;
+}
+
+/** The pieces a card carrying `badges` owns. */
+export function accessoriesOwnedByCard(badges: readonly string[]): string[] {
+    return ACCESSORIES.filter(def => badges.includes(cardBadgeFor(def) ?? '')).map(def => def.id);
 }
 
 /** Every earned piece a milestone grants — one call per milestone, whoever reached it. Never `WARDROBE_WARES`: those are bought one at a time. */

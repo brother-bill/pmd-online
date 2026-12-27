@@ -28,10 +28,15 @@ export interface SitePage {
     h1: string;
     /** The page above this one in the breadcrumbs (a generated page's path). None: directly under PMD Online. */
     parent?: SitePath;
-    /** Listed on the wiki contents page (`/wiki/contents/`), by `order` then `label`. */
-    hub?: { label: string; order: number };
-    /** Linked from the header of every page, by `order` then `label`. */
-    nav?: { label: string; order: number };
+    /**
+     * Listed on the wiki's start page (`/wiki/contents/`) under this name:
+     * where the table of groups puts it (`features/wiki/wiki-groups.ts`), or
+     * below the nearest hub above it, by `order` then `label`. A hub that is
+     * in neither fails `pages/contents/page.spec.ts`.
+     */
+    hub?: { label: string; order?: number };
+    /** The page has a search form of its own in its body, so its header has none. */
+    ownSearch?: true;
     /** `og:type`; `website` when absent. */
     ogType?: 'website' | 'article';
     /** The share image (absolute https). The site's default when absent. */

@@ -8,6 +8,7 @@ import {
     cappedHitCount,
     dexHitCount,
     expectedHitCount,
+    fewestHitCount,
     multiHitRule,
     resolveConfusesUser,
     resolveHits,
@@ -156,6 +157,15 @@ describe('move rules: multi-hit', () => {
         expect(expectedHitCount({ min: 2, max: 5 })).toBeCloseTo(3.1);
         // A rising use is worth 1 + 2 + 3 strikes of its first.
         expect(expectedHitCount({ min: 3, max: 3, rising: true })).toBe(6);
+    });
+
+    it('counts the fewest strikes a use makes', () => {
+        expect(fewestHitCount(null)).toBe(1);
+        expect(fewestHitCount({ min: 2, max: 2 })).toBe(2);
+        expect(fewestHitCount({ min: 2, max: 5 })).toBe(2);
+        expect(fewestHitCount({ min: 3, max: 3, rising: true })).toBe(6);
+        // Rollout's five, ×1 to ×1.4.
+        expect(fewestHitCount(resolveHits(moveRuleInput('Rollout')).value)).toBeCloseTo(5.99, 1);
     });
 
     it('holds a move with more than one strike', () => {

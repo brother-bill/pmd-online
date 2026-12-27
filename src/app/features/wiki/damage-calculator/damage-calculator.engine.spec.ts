@@ -203,6 +203,14 @@ const CASES: readonly [string, CalcInputs][] = [
         c.attacker = { species: 'Spearow', level: 7, ability: 'Keen Eye', item: '', stage: -3 };
         c.move = 'Fury Attack';
     })],
+    ['one strike of a move that always strikes twice', matchup(c => {
+        c.attacker = { species: 'Klinklang', level: 20, ability: 'Plus', item: '', stage: 0 };
+        c.move = 'Gear Grind';
+    })],
+    ['one strike of a move that always strikes three times', matchup(c => {
+        c.attacker = { species: 'Wugtrio', level: 20, ability: 'Gooey', item: '', stage: 0 };
+        c.move = 'Triple Dive';
+    })],
 ];
 
 describe('the damage calculator agrees with the combat resolver', () => {

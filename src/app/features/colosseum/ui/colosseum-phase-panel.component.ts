@@ -14,10 +14,12 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { ColosseumRenownService } from '../services/colosseum-renown.service';
 import { ColosseumRunService } from '../services/colosseum-run.service';
 import { ColosseumHudStore } from '../services/colosseum-hud.store';
 import { prizeFor, stallPrice } from '../lib/colosseum-army-run';
 import { FINAL_BOUT } from '../lib/colosseum-opponents';
+import { renownStep } from '../lib/colosseum-renown';
 import { COLOSSEUM_CONSUMABLES, pouchNeedsSwap, stackPrice, type ConsumableStack } from '../lib/colosseum-consumables';
 import type { ConsumableId, KitPiece } from '../lib/colosseum-types';
 import { ItemIconComponent } from '../../../shared/components/item-icon/item-icon.component';
@@ -27,13 +29,14 @@ import { ColosseumDailyCardComponent } from './colosseum-daily-card.component';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { ColosseumScoutComponent } from './colosseum-scout.component';
 import { MovePreviewComponent } from '../../../shared/components/move-details/move-preview.component';
-import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote } from './colosseum-hud.model';
+import { RENOWN_LOOK_KEYS, affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
- * 64 v2 §1): the start (the entry fee, the Daily Card, §16, and Marowak's
- * How does this work? into the manual, §10.6), the next bout (both teams side
+ * 64 v2 §1): the start (the entry fee, the Daily Card, §16, the player's
+ * Renown, §17.4, once it is switched on, and Marowak's How does this work?
+ * into the manual, §10.6), the next bout (both teams side
  * by side, `ColosseumScoutComponent`, the prize, what the kit adds, To the sand, or Cash out once the purse
  * holds something, which asks first), the Spoils and
  * Kecleon's stall. The recruit after each bout is the army picker's
@@ -98,6 +101,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         }
                         <!-- The day's shared run (doc 64 §16), beside the normal start. -->
                         <app-colosseum-daily-card />
+                        @if (rules.renownOpen) {
+                            <!-- What the arena's wins add up to (doc 64 §17.4). -->
+                            <div class="host-line" data-testid="colosseum-renown">
+                                <p class="lede" data-testid="colosseum-renown-line">{{ renownLine() }}</p>
+                                <button type="button"
+                                    #renownButton
+                                    libGameBtn variant="secondary"
+                                    data-testid="colosseum-renown-open"
+                                    aria-haspopup="dialog"
+                                    (click)="renownAsked.emit(renownButton)">
+                                    {{ t('story.colosseum.renown.title') }}
+                                </button>
+                            </div>
+                        }
                         <!-- Marowak offers the manual (doc 64 §10.6): the same
                              Journal section as the top bar's How to play. -->
                         <div class="host-line" data-testid="colosseum-marowak-line">
@@ -466,9 +483,12 @@ export class ColosseumPhasePanelComponent {
     readonly sheet = input(false);
     /** Marowak's How does this work?, with the button focus returns to when the manual closes. */
     readonly howTo = output<HTMLElement>();
+    /** Renown, with the button focus returns to when its dialog closes. */
+    readonly renownAsked = output<HTMLElement>();
 
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
+    private readonly renown = inject(ColosseumRenownService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     protected readonly t = colosseumT(this.trans);
@@ -556,6 +576,16 @@ export class ColosseumPhasePanelComponent {
         const r = this.receipt();
         if (!r?.paid || !r.run.endReason) return null;
         return this.t(`story.colosseum.end.${r.run.endReason}`, { amount: this.fmt(r.run.payout ?? 0) });
+    });
+
+    /** "Renown 37. Arena Medal at 40.", or only the number once every look is open. */
+    protected readonly renownLine = computed(() => {
+        if (this.renown.unreadable()) return this.t('story.colosseum.renown.lineUnreadable');
+        const points = this.renown.points();
+        const next = this.renown.nextLook();
+        return next
+            ? this.t('story.colosseum.renown.line', { points, look: this.t(RENOWN_LOOK_KEYS[next]), at: renownStep(next) })
+            : this.t('story.colosseum.renown.lineAll', { points });
     });
 
     protected readonly refusalText = computed(() => {

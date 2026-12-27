@@ -20,9 +20,7 @@ import { GAME_LANGUAGE_NAMES, GAME_LANGUAGES, type GameLanguage } from '../../..
 import { faqPageNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { JsonLdNode, SiteContext, SitePage } from '../../core/page.ts';
-import { FOOTER_NOTICE, SITE_NAME, SITE_ORIGIN } from '../../core/site.ts';
-
-export const ABOUT_PATH = '/about/';
+import { ABOUT_PATH, FOOTER_NOTICE, SITE_NAME, SITE_ORIGIN } from '../../core/site.ts';
 
 /** The in-game wiki section the feature list is read from. */
 export const FEATURES_SECTION_ID = 'features';
@@ -232,8 +230,7 @@ export function pages(): SitePage[] {
             title: 'About PMD Online: a free Pokémon Mystery Dungeon fan game',
             description: aboutDescription(),
             h1: 'About PMD Online',
-            nav: { label: 'About', order: -1 },
-            hub: { label: 'About PMD Online', order: 0 },
+            hub: { label: 'About PMD Online' },
             body,
             jsonLd: () => [videoGameNode(), faqPageNode(faqEntries())],
         },

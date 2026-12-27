@@ -198,6 +198,9 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             out.push(STATUS_WORDS[mechanic.status] ?? `<no word for ${mechanic.status}>`);
             if (mechanic.physicalOnly) out.push(/\bphysical hit\b/);
             break;
+        case 'contactRecoil':
+            out.push(/\bphysical hit\b/, /A special move never sets it off/);
+            break;
         case 'contactStatusAny':
             out.push(`${pct(mechanic.chance)} chance`, /\bphysical hit\b/);
             for (const status of mechanic.statuses) {

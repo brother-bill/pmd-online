@@ -65,6 +65,17 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
         expect(created[1].bubble.destroy).toHaveBeenCalledTimes(1);
     });
 
+    it('moves a bubble off its anchor by its own offset, asked every frame', () => {
+        const { manager, created } = makeManager();
+        let x = 2;
+        manager.show('boss', 'loud', { offset: () => ({ x, y: 1 }) });
+        manager.updatePositions(() => ({ x: 10, y: 20 }));
+        expect(created[0].bubble.setPosition).toHaveBeenLastCalledWith(12, 21);
+        x = -2;
+        manager.updatePositions(() => ({ x: 10, y: 20 }));
+        expect(created[0].bubble.setPosition).toHaveBeenLastCalledWith(8, 21);
+    });
+
     it('drops a destroyed sprite through the hub/dungeon/district visibility guard', () => {
         const { manager, created } = makeManager();
         const sprite: BubbleAnchorSprite & { visible: boolean } = {

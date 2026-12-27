@@ -34,15 +34,28 @@
 // story browser's banner went behind a `@defer`: about 500 KB off.
 //
 // What is left of the large inputs, for the next cut: Phaser (1.4 MB, the
-// title screen IS Phaser), the pmd-contracts catalogs (0.9 MB, held by the
-// library itself: `http/pmd.ts` walks `import * as pmd from '../core'`, so
-// any import of the package root keeps every export of core), zod's locales
+// title screen IS Phaser), the pmd-contracts catalogs (below), zod's locales
 // (~250 KB: the `z` namespace is materialized, so `z.locales` keeps every
 // language), the zone registry (224 KB, read by the loading titles and the
 // home grounds), the EoS exclusive items (181 KB, through the item registry,
 // which builds an item from every row) and the dialogs `app.config.ts` still
 // registers by key, each of which imports its component (Settings is the
 // large one, and the main menu opens it).
+//
+// The pmd-contracts catalogs were 1 MB on 2026-12-25, two fifths of it tables
+// nothing in the game reads. The package listed its modules as having side
+// effects, so any import of its root kept every table built by a call
+// (`Object.freeze([...])`). It says `"sideEffects": false` from the library
+// change of 2026-12-25 on, and a table no code here uses is dropped: at the
+// library's main of that day, 10,039 KB became 9,631 KB. Four large ones
+// stay, because a start-up service reads each: the acquisition catalog
+// (`registry.service.ts`), the species catalog (`roster-dex-no.ts`), the
+// market items (through the library's market, board and wares modules) and
+// the gift catalog (`gift.service.ts`). An `import()` does not move one
+// while the package root exports it: esbuild places a module by the files
+// that import it, the root re-exports the table, and the root is on the boot
+// path. A subpath import has the same limit. So a table leaves only when no
+// code here uses it, or when the root stops exporting it.
 //
 // This script runs after the production `ng build` (package.json's `build`,
 // which the deploy runs; angular.json's production configuration writes

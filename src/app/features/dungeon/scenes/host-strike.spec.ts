@@ -289,3 +289,54 @@ describe('resolveHostedStrike: a teammate’s Pay Day KO', () => {
         throw new Error('no knockout in 40 seqs');
     });
 });
+
+/**
+ * The items wild Pokémon hold, under a teammate's strike (#7910): what it
+ * took and what it felled ride the strike's `drops`, so the party gets each
+ * item once, behind the strike.
+ */
+describe('resolveHostedStrike: what a teammate takes and lets fall', () => {
+    it('carries what the strike moved, then what each foe it felled was holding, with its line', () => {
+        for (let seq = 1; seq <= 40; seq++) {
+            const world = partyStrikeWorld(SHEET);
+            world.enemies[0].stats.hp = 1;
+            const asked: string[] = [];
+            const stolen = { at: { x: 1, y: 1 }, itemKey: 'oran_berry', count: 1, catcher: PEER_ID };
+            const outcome = resolveHostedStrike(
+                hosted(world, {
+                    heldItems: {
+                        moved: () => ({ drops: [stolen], fed: ['pecha_berry'] }),
+                        fallen: enemyId => {
+                            asked.push(enemyId);
+                            return { at: { x: 2, y: 2 }, itemKey: 'apple_red', count: 1, line: { key: 'dungeon.log.item.dropped-carried' } };
+                        },
+                    },
+                }).host,
+                PEER_ID,
+                seq,
+                strike({ moveName: 'Quick Attack' }),
+            );
+            if (typeof outcome === 'string') throw new Error(outcome);
+            if (!outcome.defeats.includes('enemy-0')) continue;
+            expect(asked).toEqual(['enemy-0']);
+            expect(outcome.drops).toEqual([stolen, { at: { x: 2, y: 2 }, itemKey: 'apple_red', count: 1 }]);
+            expect(outcome.fed).toEqual(['pecha_berry']);
+            expect(outcome.log.at(-1)?.key).toBe('dungeon.log.item.dropped-carried');
+            return;
+        }
+        throw new Error('no knockout in 40 seqs');
+    });
+
+    it('carries neither where nothing moved', () => {
+        const world = partyStrikeWorld(SHEET);
+        const outcome = resolveHostedStrike(
+            hosted(world, { heldItems: { moved: () => ({ drops: [], fed: [] }), fallen: () => null } }).host,
+            PEER_ID,
+            1,
+            strike({ moveName: 'Quick Attack' }),
+        );
+        if (typeof outcome === 'string') throw new Error(outcome);
+        expect(outcome.drops).toBeUndefined();
+        expect(outcome.fed).toBeUndefined();
+    });
+});

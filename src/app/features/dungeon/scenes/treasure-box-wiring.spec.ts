@@ -13,6 +13,10 @@ import { TurnEngine } from '../lib/turn-system/turn-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * Which runs let a foe leave a Treasure Box (doc 88 §5, EX-4b): an
@@ -54,6 +58,7 @@ async function chancesSet({ kind = 'expedition', active = true }: { kind?: CapRu
             floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
+            foeStrengthOn: () => undefined,
             restedBellyBonus: () => 0,
             expLadderScale: () => 1,
             expCatchUp: () => undefined,

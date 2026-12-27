@@ -4,8 +4,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
  * The words on the chat's Quick Chat button, which fold away when the row is
  * short and leave its icon. Its own component so that the widget's stylesheet
  * stays under the 12 kB anyComponentStyle budget (angular.json), as
- * `ChatHelpComponent` is. The widget sets `resting` on it while its panel is
- * shut.
+ * `ChatChannelMenuComponent` is.
  */
 @Component({
     selector: 'app-chat-quick-label',
@@ -19,13 +18,13 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
              * (chat-row, the widget's .input-row), and each width below is
              * what the row needs to show the label: 120px of field, the
              * label (6.5em in English and Spanish, 9em in Japanese, measured
-             * at the row's own em), the keyboard and send icons, and the
-             * help icon while composing, with the gaps between. Under it the
+             * at the row's own em) and the keyboard and send icons,
+             * with the gaps between. Under it the
              * words leave the screen and stay the button's name (and its
              * tooltip). On a 1920 desktop the row is twice what it needs, so
              * nothing folds.
              *
-             * Emitted eight times (four queries here, four for touch), so it
+             * Emitted four times (two queries here, two for touch), so it
              * holds only what does work: 'white-space: nowrap' is inherited
              * from the widget's .quick-btn, and an absolutely positioned
              * label is no longer a flex item, so the button's gap has
@@ -39,22 +38,12 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
                 clip: rect(0, 0, 0, 0);
             }
             @container chat-row (width < calc(120px + 12em)) {
-                :host(.resting) {
-                    @include folded;
-                }
-            }
-            @container chat-row (width < calc(120px + 15em)) {
-                :host(:not(.resting)) {
+                :host {
                     @include folded;
                 }
             }
             @container chat-row (width < calc(120px + 14.5em)) {
-                :host(.resting:lang(ja)) {
-                    @include folded;
-                }
-            }
-            @container chat-row (width < calc(120px + 17.5em)) {
-                :host(:not(.resting):lang(ja)) {
+                :host(:lang(ja)) {
                     @include folded;
                 }
             }
@@ -63,22 +52,12 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
                the icons in real px. */
             @media (hover: none) and (pointer: coarse) {
                 @container chat-row (width < calc(208px + 8em)) {
-                    :host(.resting) {
-                        @include folded;
-                    }
-                }
-                @container chat-row (width < calc(252px + 8.5em)) {
-                    :host(:not(.resting)) {
+                    :host {
                         @include folded;
                     }
                 }
                 @container chat-row (width < calc(208px + 10.5em)) {
-                    :host(.resting:lang(ja)) {
-                        @include folded;
-                    }
-                }
-                @container chat-row (width < calc(252px + 11em)) {
-                    :host(:not(.resting):lang(ja)) {
+                    :host(:lang(ja)) {
                         @include folded;
                     }
                 }

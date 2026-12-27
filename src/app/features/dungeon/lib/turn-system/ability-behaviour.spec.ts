@@ -626,17 +626,22 @@ describe('ability behaviour: the coverage audit’s first pass', () => {
         expect(hitWith('Lick').damage).toBeGreaterThan(0);
     });
 
-    it('Iron Barbs hurts whoever hits it, as Rough Skin does', () => {
-        const recoil = (ability: string) => {
+    it('Iron Barbs and Rough Skin hurt a physical attacker, contact or ranged, and never a special one', () => {
+        const recoil = (ability: string, moveName = 'Tackle') => {
             const attacker = hero('Rattata');
             const target = foe('Ferroseed', ability);
             const ctx = makeContext([attacker, target]);
             const before = attacker.stats.hp;
-            strike(attacker, target, 'Tackle', ctx);
+            const [result] = strike(attacker, target, moveName, ctx);
+            expect(result.damage, moveName).toBeGreaterThan(0);
             return before - attacker.stats.hp;
         };
         expect(recoil('Sturdy')).toBe(0);
-        expect(recoil('Iron Barbs')).toBeGreaterThan(0);
+        for (const ability of ['Iron Barbs', 'Rough Skin']) {
+            expect(recoil(ability), ability).toBeGreaterThan(0);
+            expect(recoil(ability, 'Rock Throw'), ability).toBeGreaterThan(0);
+            expect(recoil(ability, 'Ember'), ability).toBe(0);
+        }
     });
 
     it('Big Pecks keeps its Defense, and only its Defense', () => {

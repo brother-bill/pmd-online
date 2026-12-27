@@ -1,15 +1,16 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { WIKI_START } from '../../../src/app/features/wiki/wiki-groups.ts';
 import { parseHtml } from './check.ts';
 import { html } from './html.ts';
 import { pageHash } from './lastmod.ts';
-import { breadcrumbTrail, createSiteContext, MAIN_ID, navPages, renderPage } from './layout.ts';
-import { FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
+import { breadcrumbTrail, createSiteContext, headerLinks, MAIN_ID, renderPage } from './layout.ts';
+import { ABOUT_PATH, FOOTER_NOTICE, SEARCH_PATH, SITE_NAME, SITE_ORIGIN } from './site.ts';
 import { FIXTURE_SPA, fixturePage } from './spec-fixtures.ts';
 
-const top = fixturePage({ path: '/wiki/top/', h1: 'Top page', hub: { label: 'Top', order: 1 }, nav: { label: 'Top nav', order: 2 } });
+const top = fixturePage({ path: '/wiki/top/', h1: 'Top page', hub: { label: 'Top', order: 1 } });
 const mid = fixturePage({ path: '/wiki/top/mid/', parent: '/wiki/top/', h1: 'Mid page' });
-const leaf = fixturePage({ path: '/wiki/top/mid/leaf/', parent: '/wiki/top/mid/', h1: 'Leaf page', nav: { label: 'Leaf nav', order: 1 } });
+const leaf = fixturePage({ path: '/wiki/top/mid/leaf/', parent: '/wiki/top/mid/', h1: 'Leaf page' });
 const orphan = fixturePage({ path: '/wiki/orphan/', parent: '/wiki/not-landed/', h1: 'Orphan' });
 const site = createSiteContext([top, mid, leaf, orphan], FIXTURE_SPA);
 
@@ -20,7 +21,7 @@ test('the trail runs from PMD Online down the parent chain to the page', () => {
         { name: SITE_NAME, url: `${SITE_ORIGIN}/` },
         { name: 'Top', url: `${SITE_ORIGIN}/wiki/top/` },
         { name: 'Mid page', url: `${SITE_ORIGIN}/wiki/top/mid/` },
-        { name: 'Leaf nav', url: `${SITE_ORIGIN}/wiki/top/mid/leaf/` },
+        { name: 'Leaf page', url: `${SITE_ORIGIN}/wiki/top/mid/leaf/` },
     ]);
 });
 
@@ -40,15 +41,29 @@ test('the visible breadcrumbs match the trail, the page marked current', () => {
     assert.equal(crumbs.at(-1)?.getAttribute('aria-current'), 'page');
 });
 
-test('the header nav lists the pages that declare nav, by order', () => {
-    assert.deepEqual(navPages(site).map(p => p.nav!.label), ['Leaf nav', 'Top nav']);
-    const links = [...render().querySelectorAll('nav[aria-label="Site"] a')];
-    assert.deepEqual(links.map(a => a.textContent), ['Leaf nav', 'Top nav']);
-    assert.equal(links[0].getAttribute('aria-current'), 'page');
-    assert.equal(links[1].getAttribute('aria-current'), null);
+test('the header links the pages the table of groups marks, in its order, under its names, once they exist', () => {
+    const start = fixturePage({ path: WIKI_START.page, h1: 'The start page' });
+    const dungeons = fixturePage({ path: '/wiki/dungeons/', hub: { label: 'Dungeons' } });
+    const moves = fixturePage({ path: '/wiki/moves/', hub: { label: 'Moves, and a longer name' } });
+    const guide = fixturePage({ path: '/guide/', hub: { label: 'How to play' } });
+    const some = createSiteContext([guide, dungeons, moves, start, top], FIXTURE_SPA);
+    assert.deepEqual(headerLinks(some).map(link => link.label), ['Wiki', 'Moves', 'Dungeons', 'How to play']);
+    const doc = parseHtml(renderPage(moves, some, { stylesheet: '/s.css' }));
+    const links = [...doc.querySelectorAll('nav[aria-label="Site"] a')];
+    assert.deepEqual(links.map(a => a.getAttribute('href')), [WIKI_START.page, '/wiki/moves/', '/wiki/dungeons/', '/guide/']);
+    assert.deepEqual(links.filter(a => a.hasAttribute('aria-current')).map(a => a.textContent), ['Moves']);
+    const under = fixturePage({ parent: WIKI_START.page });
+    assert.equal(breadcrumbTrail(under, createSiteContext([start, under], FIXTURE_SPA))[1].name, 'Wiki', "the trail has the header's name for the start page");
 });
 
-test('a site with no nav pages has no empty nav', () => {
+test('the footer links About once it exists', () => {
+    const about = fixturePage({ path: ABOUT_PATH, hub: { label: 'About the game' } });
+    const doc = parseHtml(renderPage(top, createSiteContext([top, about], FIXTURE_SPA), { stylesheet: '/s.css' }));
+    assert.equal(doc.querySelector(`footer a[href="${ABOUT_PATH}"]`)?.textContent, 'About the game');
+    assert.equal(render().querySelector(`footer a[href="${ABOUT_PATH}"]`), null);
+});
+
+test('a site with none of the header pages has no empty nav', () => {
     const lone = fixturePage();
     const doc = parseHtml(renderPage(lone, createSiteContext([lone], FIXTURE_SPA), { stylesheet: '/s.css' }));
     assert.equal(doc.querySelector('nav[aria-label="Site"]'), null);
@@ -112,6 +127,9 @@ test('the header has a search form only while the search page exists: a GET to i
     assert.equal(submit.textContent, 'Search');
     assert.equal(form.querySelector('[id]'), null, 'no id a page could repeat');
     assert.equal(form.querySelectorAll('[for]').length, 0);
+
+    const own = fixturePage({ ownSearch: true });
+    assert.equal(parseHtml(renderPage(own, createSiteContext([own, searchPage], FIXTURE_SPA), { stylesheet: '/s.css' })).querySelector('header form'), null, 'a page with a form of its own has no second one');
 });
 
 test("the search form leaves every page's lastmod hash as it was", () => {

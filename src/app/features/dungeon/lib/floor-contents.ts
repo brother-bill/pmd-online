@@ -46,9 +46,10 @@
  * visit for its COATS (owner 2026-12-19, epic #85, reversing 2026-12-06 for
  * coats only): a reroll on every resume was the farm, a park and a resume
  * until a shiny showed. So the shiny rolls go on a COAT salt
- * (`DungeonRunService.coatSalt`), which is the contents salt until a resume,
- * and which the park records (`PmdRunState.coatSalt`) and the resume puts
- * back, with the draws whose shiny was already knocked out on the parked
+ * (`DungeonRunService.coatSalt`): the server's number for the run when it
+ * has one (doc 28 §3.1.4), the contents salt otherwise. The park records it
+ * (`PmdRunState.coatSalt`, and the number's `numberKey`) and the resume puts
+ * it back, with the draws whose shiny was already knocked out on the parked
  * floor (`coatsTaken`), which come back plain. Items still roll again on a
  * resume (`floor-gains.ts` is built on that).
  *
@@ -57,8 +58,8 @@
  * contents seed IS its floor seed and none of the rerolls run, so those
  * floors and the combat goldens are unchanged. In a party the run's starter
  * picks the salt and the run start carries it
- * (`RunStartPayload.contentsSalt`, and `describeForParty` for a rejoiner),
- * so every member rolls the same items and coats.
+ * (`RunStartPayload.contentsSalt` and `coatSalt`, and `describeForParty` for
+ * a rejoiner), so every member rolls the same items and coats.
  *
  * Free of Phaser and of Angular.
  */
@@ -122,6 +123,9 @@ export interface ContentsShinyRollOptions {
  * which a parked run keeps (owner 2026-12-19, epic #85): a resume puts the
  * same shinies back on the floor, never fresh ones, and one already knocked
  * out stays gone (`taken`).
+ *
+ * The formula is pmd-contracts' `wildCoatRoll` too, and changes only with it
+ * (`coat-roll-vectors.spec.ts`).
  */
 export function contentsShinyRoll(contentsSeed: number, options: ContentsShinyRollOptions = {}): ShinyRoll {
     const odds = options.odds ?? BALANCE.shinySpawnChance;

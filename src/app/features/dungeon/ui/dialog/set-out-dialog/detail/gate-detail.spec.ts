@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../../shared/config/dungeon-registry';
-import { buildsMonsterHouses, floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
+import { buildsMonsterHouses, monsterHouseChances } from '../../../../lib/dungeon-generator/floor-generation-profile';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
@@ -89,8 +89,10 @@ describe('gateDetail', () => {
         expect(dungeonLevel(firstWithHouses.index)).toBeGreaterThan(BALANCE.floorHazardsByDL[0].maxDL);
         expect(flagsOf(firstWithHouses).map(flag => flag.key)).toEqual(['monster-house']);
         expect(flagsOf(firstWithHouses)[0].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+        // Foggy Forest has none in Explorers of Sky, so none here and no chip.
+        expect(flagsOf(DUNGEON_REGISTRY.find(def => def.id === 'foggy-forest')!)).toEqual([]);
         for (const def of DUNGEON_REGISTRY) {
-            const chance = floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance;
+            const chance = Math.max(...monsterHouseChances(def));
             expect(flagsOf(def).some(flag => flag.key === 'monster-house'), def.id).toBe(chance > 0);
         }
     });
@@ -264,7 +266,7 @@ describe('gateDetail', () => {
             }),
         );
         // A mini boss every ten floors is told only once they are switched on (doc 103 §7).
-        const miniBoss = 'Every 10 floors a mini boss guards the stairs.';
+        const miniBoss = 'Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it.';
         expect(pitDetail.rules.includes(miniBoss)).toBe(BALANCE.pitMiniBoss.enabled);
         const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
         const shippedMini = miniSwitch.enabled;
@@ -273,6 +275,22 @@ describe('gateDetail', () => {
             expect(entryInfo(infoContext(), { kind: 'pit' }).rules.includes(miniBoss)).toBe(!shippedMini);
         } finally {
             miniSwitch.enabled = shippedMini;
+        }
+        // Which of the trials' shinies can be registered (doc 103 §7)
+        expect(pitDetail.rules).toContain("The shiny legendary on every 100th floor can be registered with the Guild. The others can't.");
+        // The restock and the town bag's rule wait for the bag limits (doc 104 §6): how often, never which floor.
+        const restock = `one restock in every ${BALANCE.pitRest.restockEveryFloors} floors`;
+        const resume = enInstant('dungeon_select.info.pit_rule.resume');
+        const bagLimits: { enabled: boolean } = BALANCE.bagLimits;
+        const shippedLimits = bagLimits.enabled;
+        try {
+            for (const on of [false, true]) {
+                bagLimits.enabled = on;
+                const { rules } = entryInfo(infoContext(), { kind: 'pit' });
+                expect([rules.some(rule => rule.includes(restock)), rules.includes(resume)]).toEqual([on, on]);
+            }
+        } finally {
+            bagLimits.enabled = shippedLimits;
         }
         // Off, the gate promises no rest floor.
         const pitRest: { enabled: boolean } = BALANCE.pitRest;

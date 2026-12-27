@@ -5,6 +5,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import type { ComponentType } from '@angular/cdk/overlay';
 import type { BasePortalOutlet } from '@angular/cdk/portal';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import type { LibGamepadButtonEvent } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import {
     ConfirmDialogComponent,
@@ -257,8 +258,8 @@ export class DialogService {
     private readonly openCount = signal(0);
     /** When the last dialog closed — back-to-back opens are continuations. */
     private lastClosedAt = 0;
-    /** The last pad press the dialog layer acted on (see `handledPadPress`). */
-    private lastHandledPadEvent: object | null = null;
+    /** The pad press the dialog layer is acting on, until its dispatch ends (see `handledPadPress`). */
+    private handledPress: LibGamepadButtonEvent | null = null;
     /** The yes/no prompts' answer gates (`confirm()`), by the ref they guard. */
     private readonly confirmGraces = new WeakMap<DialogRef<unknown>, ConfirmGrace>();
     /** The same gates for the claims that asked for one (`guardConfirm`). */
@@ -292,6 +293,14 @@ export class DialogService {
      * stands over a full view, never over a pane.
      */
     readonly hasOpenPanes = computed(() => this.openCount() > 0);
+
+    /**
+     * True while anything stands over the one full view that is up: a CDK
+     * pane, or a second surface holding the modal flag (the Dev tools hub).
+     * For what may open over that view, and only over it: the emote wheel at
+     * the pond.
+     */
+    readonly fullViewCovered = computed(() => this.openCount() > 0 || this.modalHolds() > 1);
 
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
@@ -344,7 +353,7 @@ export class DialogService {
             const confirmAnswers =
                 event.action === PAD_ACTIONS.CONFIRM ? this.trackPadConfirm(event.type) : true;
             if (event.type !== 'down' || !this.driving() || this.selfDriven()) return;
-            this.lastHandledPadEvent = event;
+            this.markPressHandled(event);
             switch (event.action) {
                 case PAD_ACTIONS.UP:
                     if (!this.forwardToArrowOwner('ArrowUp')) this.stepVertical(-1);
@@ -745,9 +754,22 @@ export class DialogService {
      * overlay under it receives the SAME event with no dialog open any
      * more. Without this check one B closed the Controls dialog and then
      * the home editor under it.
+     *
+     * One press is one event for EACH action its button is registered to
+     * (the dialog's Cancel, then the editor's Back), so it is told by its
+     * button, or its stick direction, never by the event object.
      */
-    handledPadPress(event: object): boolean {
-        return event === this.lastHandledPadEvent;
+    handledPadPress(event: Pick<LibGamepadButtonEvent, 'button' | 'device' | 'stick'>): boolean {
+        const press = this.handledPress;
+        return !!press && press.button === event.button && press.device === event.device && press.stick === event.stick;
+    }
+
+    /** All of a press's events go out in one synchronous run, so the mark is gone before the next press. */
+    private markPressHandled(event: LibGamepadButtonEvent): void {
+        this.handledPress = event;
+        queueMicrotask(() => {
+            if (this.handledPress === event) this.handledPress = null;
+        });
     }
 
     drivesInput(element: Element | null): boolean {
@@ -844,7 +866,11 @@ export class DialogService {
         const items = this.focusables();
         if (items.length === 0) return null;
         const active = this.documentRef.activeElement as HTMLElement | null;
-        const index = active ? items.indexOf(active) : -1;
+        let index = active ? items.indexOf(active) : -1;
+        // On a row outside the Tab order, the walk is at the stop that holds
+        // it: a list whose rows are all refused is one stop itself, and the
+        // press would otherwise only move focus from the row to its list.
+        for (let at = active?.parentElement; index < 0 && at; at = at.parentElement) index = items.indexOf(at);
         if (index < 0) return items[direction === 1 ? 0 : items.length - 1];
         if (!byRow) return items[(index + direction + items.length) % items.length];
         const n = items.length;
@@ -1174,6 +1200,16 @@ export class DialogService {
         });
     }
 
+    /**
+     * A B already held closes nothing more until it is let go: the pad
+     * repeats a held button, so the B that put the chat away over the pond
+     * would leave the pond on its next repeat. Armed once the press's own
+     * dispatch is over, since its repeat is only scheduled then.
+     */
+    ignoreHeldCancel(): void {
+        queueMicrotask(() => this.gamepad.armConfirmGrace([PAD_ACTIONS.CANCEL], { graceMs: 0 }));
+    }
+
     /** True for a repeat of a direction key held from before; any fresh key ends the hold. */
     private isHeldDirection(event: KeyboardEvent): boolean {
         if (!this.ignoresHeldKey) return false;
@@ -1184,7 +1220,22 @@ export class DialogService {
         return this.navKeyFor(event, event.target as HTMLElement | null) !== null;
     }
 
+    /** The dialog on top as the latest Escape went down, before anything answered it. */
+    private escapeTop: DialogRef<unknown> | undefined;
+
+    /**
+     * Was the latest Escape pressed over ANOTHER dialog than `ref`? For a
+     * dialog whose `lib-game-menu` answers Escape (`(back)`): the menu hears
+     * the key on the document, after CDK has closed whatever stood over the
+     * dialog, so one Escape out of the wiki also closed the dialog it was
+     * opened from. The keyboard's half of `handledPadPress`.
+     */
+    escapeWasForAnother(ref: object): boolean {
+        return this.escapeTop !== undefined && this.escapeTop !== ref;
+    }
+
     private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape') this.escapeTop = this.openRefs.at(-1);
         if (this.isHeldDirection(event)) {
             event.preventDefault();
             event.stopPropagation();

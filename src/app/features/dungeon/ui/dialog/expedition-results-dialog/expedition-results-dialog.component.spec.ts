@@ -229,6 +229,18 @@ describe('ExpeditionResultsDialogComponent — a carried Egg on a collapse (doc 
     });
 });
 
+describe('ExpeditionResultsDialogComponent: the floors a run skipped by shortcut (doc 105)', () => {
+    it.each(['clear', 'collapse', 'sos'] as const)('names them on a run that ended in a %s', outcome => {
+        const { host } = render({ outcome, floorsSkipped: 11 });
+        expect(host.querySelector('ul.lines')?.textContent).toContain('Floors skipped by shortcut: 11');
+    });
+
+    it.each([0, undefined])('says nothing with %s skipped', floorsSkipped => {
+        const { host } = render({ floorsSkipped });
+        expect(host.textContent).not.toMatch(/shortcut|floors-skipped/i);
+    });
+});
+
 describe('ExpeditionResultsDialogComponent — mission credits', () => {
     const mission = (over: Partial<Mission>): Mission => ({
         id: 'daily-1',

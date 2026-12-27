@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { MediaMatcher } from '@angular/cdk/layout';
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, LibToolTipDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
+import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
+import { COMPACT_BAR } from '../../scenes/room/cafe-camera';
 import { PATIENCE_SIGNALS } from '../../scenes/fx/fx-cues';
 import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
 import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
@@ -9,9 +13,18 @@ import { HUD_STAGE_ICONS, hudChefs, hudClock, hudRun, hudScore, hudTickets } fro
 import { resolveIngredientParams } from '../../lib/kitchen/ingredient-text';
 import type { HudText, HudTicket } from './restaurant-hud.model';
 import { RestaurantHudStore } from './restaurant-hud.store';
+import { cafeSlipPlace, OrdersPanel } from './orders-panel';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { OrdersPanelHandlesComponent } from './orders-panel-handles.component';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import type { FloatingPanelId } from '../../../../core/services/ui-settings/panel-prefs';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
-/** The bar's height in CSS px — `COMPACT_BAR_CSS_PX` in `cafe-camera.ts` keeps the chef under it. */
-export const COMPACT_HUD_BAR_PX = 56;
+/** The slip's paper edge, top and bottom, px. */
+const SLIP_FRAME = 22;
+/** A notice of one line and its hint with the gaps around it, px; and how far it stands above START on a phone on its side. */
+const NOTICE = 58;
+const NOTICE_FOOT = 56;
 
 /**
  * The café's HUD on a phone (the owner, 2026-11-06: "will probably be hard
@@ -20,16 +33,19 @@ export const COMPACT_HUD_BAR_PX = 56;
  * design-space HUD steps aside for it.
  *
  * ONE bar over the top of the canvas, either way up — never in the deck's
- * corners, where the stick and the face buttons are:
+ * corners, where the stick and the face buttons are. Held upright the orders
+ * take a row of their own under the rest (`COMPACT_BAR`): beside it there was
+ * room for one of them (2026-12-25).
  *
  * - the clock and the day;
  * - the orders as a strip of chips (`lib-game-scroll-strip`, a swipe or its
  *   arrows when they overflow): each the dish's picture, a doneness badge
  *   whose shape tells the band, and a patience ring with a face once the
- *   customer is impatient. A tap opens that order's whole ticket under the
- *   bar — the dish and doneness in words, the ingredients ticked, the
+ *   customer is impatient. A tap opens that order's whole ticket — the dish and doneness in words, the ingredients ticked, the
  *   stations with the next boxed and named, the seconds left — and a second
- *   tap (or Escape) closes it. Each chip's accessible name says it all;
+ *   tap (or Escape) closes it. The ticket is a panel of the player's own
+ *   (`OrdersPanel`, owner 2026-12-25): it opens low, over the floor, a tap on
+ *   its head folds it to one line, and it is moved and sized like the chat. Each chip's accessible name says it all;
  * - the takings;
  * - **Glance**: the close camera shows the whole room while it is pressed in;
  * - the coffee-cup menu, the solo pause's (§12).
@@ -44,10 +60,13 @@ export const COMPACT_HUD_BAR_PX = 56;
 @Component({
     selector: 'app-restaurant-compact-hud',
     standalone: true,
-    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, RestaurantTutorialCoachComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, HudIconComponent, OrdersPanelHandlesComponent, RestaurantTutorialCoachComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.up]': 'shown()',
+        '[class.two-rows]': 'twoRows()',
+        '[class.deck-corners]': 'deck.corners()',
+        '[style.--cafe-bar-h.px]': 'barPx()',
         '[style.--cafe-chip]': 'frameUrl("hud_chip_frame")',
         '[style.--cafe-ticket]': 'frameUrl("hud_ticket_frame")',
     },
@@ -68,7 +87,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                     @if (run(); as r) {
                         <p class="day" [class.danger]="r.danger">
                             {{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}
-                            <span class="lost">{{ r.lost }}/{{ r.limit }}</span>
+                            <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
                         </p>
                     }
                     <lib-game-scroll-strip
@@ -162,58 +181,86 @@ export const COMPACT_HUD_BAR_PX = 56;
                 <!-- The station the chef faces, and what a press does there: on a
                      phone the bar says it, rather than a label over the art
                      (#1341's review: "Plate rack" over "Plates", "Juice press"
-                     over the chef). Stands aside while a ticket is open. -->
+                     over the chef). An open slip keeps below this line. -->
                 @if (facing(); as name) {
-                    @if (!openTicket()) {
-                        <p class="facing" [class.beside-avatars]="others().length > 0">
-                            <span class="facing-name">{{ name }}</span>
-                            @if (facingPrompt(); as prompt) {
-                                <span class="facing-prompt">{{ prompt }}</span>
-                            }
-                        </p>
-                    }
+                    <p class="facing" [class.beside-avatars]="others().length > 0">
+                        <span class="facing-name">{{ name }}</span>
+                        @if (facingPrompt(); as prompt) {
+                            <span class="facing-prompt">{{ prompt }}</span>
+                        }
+                    </p>
                 }
 
+                <!-- The open order's slip, a panel of the player's own (owner
+                     2026-12-25): it opens over the floor, clear of the crates and
+                     the stoves, and is moved, sized and folded like the chat. -->
                 @if (openTicket(); as ticket) {
-                    <div id="cafe-compact-ticket" class="ticket" role="region" [attr.aria-label]="ticketLabel(ticket)">
-                        <p class="ticket-dish">
-                            <span class="ticket-table">{{ t({ key: 'story.restaurant.hud.tableShort', params: { table: ticket.table } }) }}</span>
-                            {{ t(ticket.dish) }}
-                            @if (ticket.done; as done) {
-                                <span class="word">· {{ t(done.word) }}</span>
-                            }
-                        </p>
-                        <ul class="steps">
-                            @for (step of ticket.steps; track $index) {
-                                <li [class.done]="step.done">
-                                    @if (step.icon; as icon) {
-                                        <img [src]="asset(icon)" [class.chopped]="step.chopped" alt="" />
+                    <div
+                        #slip
+                        id="cafe-compact-ticket"
+                        class="ticket"
+                        [class.folded]="slips.folded()"
+                        [style]="slips.style()"
+                        role="region"
+                        [attr.aria-label]="ticketLabel(ticket)"
+                    >
+                        <div #slipContent class="ticket-in">
+                            <div class="ticket-head">
+                                <button
+                                    type="button"
+                                    libGameBtn
+                                    variant="ghost"
+                                    class="ticket-fold"
+                                    [attr.aria-expanded]="!slips.folded()"
+                                    [libTooltip]="t({ key: slips.folded() ? 'story.restaurant.hud.slips.unfold' : 'story.restaurant.hud.slips.fold' })" libTooltipPassEscape
+                                    (click)="slips.toggleFold()"
+                                >
+                                    <app-hud-icon class="chevron" [name]="slips.folded() ? 'chevron-up' : 'chevron-down'" />
+                                    <span class="ticket-dish">
+                                        <span class="ticket-table">{{ t({ key: 'story.restaurant.hud.tableShort', params: { table: ticket.table } }) }}</span>
+                                        <span>{{ t(ticket.dish) }}</span>
+                                        @if (ticket.done; as done) {
+                                            <span class="word">· {{ t(done.word) }}</span>
+                                        }
+                                    </span>
+                                    <span class="patience">
+                                        <span class="track"><span class="fill" [class.impatient]="ticket.stage === 1" [class.cross]="ticket.stage === 2" [style.width.%]="ticket.patience"></span></span>
+                                        <span>{{ ticket.seconds }}s<span [class.sr-only]="slips.folded()"> · {{ t({ key: patience[ticket.stage].word }) }}</span></span>
+                                    </span>
+                                </button>
+                                <app-orders-panel-handles variant="ghost" [panel]="slips" [resizable]="!slips.folded()" />
+                            </div>
+                            @if (!slips.folded()) {
+                                <ul class="steps">
+                                    @for (step of ticket.steps; track $index) {
+                                        <li [class.done]="step.done">
+                                            @if (step.icon; as icon) {
+                                                <img [src]="asset(icon)" [class.chopped]="step.chopped" alt="" />
+                                            }
+                                            <span>{{ t(step.label) }}</span>
+                                            @if (step.done) {
+                                                <img class="tick" [src]="ui('hud_icon_tick')" alt="" />
+                                            }
+                                        </li>
                                     }
-                                    <span>{{ t(step.label) }}</span>
-                                    @if (step.done) {
-                                        <img class="tick" [src]="ui('hud_icon_tick')" alt="" />
+                                </ul>
+                                <ol class="chain">
+                                    @for (step of ticket.chain; track step.stage) {
+                                        <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
+                                            <img [src]="asset(stageIcons[step.stage])" alt="" />
+                                            @if (step.state === 'next') {
+                                                <span>{{ t(step.label) }}</span>
+                                            }
+                                        </li>
                                     }
-                                </li>
+                                </ol>
                             }
-                        </ul>
-                        <ol class="chain">
-                            @for (step of ticket.chain; track step.stage) {
-                                <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
-                                    <img [src]="asset(stageIcons[step.stage])" alt="" />
-                                    @if (step.state === 'next') {
-                                        <span>{{ t(step.label) }}</span>
-                                    }
-                                </li>
-                            }
-                        </ol>
-                        <p class="patience">
-                            <span class="track"><span class="fill" [style.width.%]="ticket.patience"></span></span>
-                            {{ ticket.seconds }}s · {{ t({ key: patience[ticket.stage].word }) }}
-                        </p>
+                        </div>
                     </div>
                 }
+                <p class="sr-only" role="status" aria-live="polite">{{ said() }}</p>
 
-                <div class="notices">
+                <div class="notices" data-hud-obstacle>
                     @if (clock().phase === 'lastOrders') {
                         <p class="banner">{{ t({ key: 'story.restaurant.hud.lastOrders' }) }}</p>
                     }
@@ -262,7 +309,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                 display: flex;
                 align-items: center;
                 gap: 0.35em;
-                height: 56px;
+                height: var(--cafe-bar-h);
                 padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
                 border-bottom: 8px solid #583818;
                 border-image: var(--cafe-chip) 4 fill / 8px / 0 stretch;
@@ -282,6 +329,8 @@ export const COMPACT_HUD_BAR_PX = 56;
             }
             .day {
                 flex: none;
+                display: grid;
+                justify-items: center;
                 padding: 0.1em 0.45em;
                 background: #a83830;
                 color: #f8f0c8;
@@ -289,7 +338,12 @@ export const COMPACT_HUD_BAR_PX = 56;
                 white-space: nowrap;
             }
             .day .lost {
-                font-size: 0.8em;
+                font-size: max(12px, 0.8em);
+            }
+            /* Two lines in a bar 56px tall, whatever the text size. */
+            .day {
+                padding-block: 0;
+                line-height: 1;
             }
             .day.danger .lost {
                 text-decoration: underline;
@@ -300,6 +354,22 @@ export const COMPACT_HUD_BAR_PX = 56;
                 height: 48px;
                 --lib-game-scroll-strip-gap: 4px;
                 --lib-game-scroll-strip-arrow-width: 28px;
+            }
+            /* The strip's arrows are a ghost button's white, 1.1:1 on the bar's cream. */
+            .orders ::ng-deep .lib-game-scroll-strip__arrow {
+                color: #282018;
+            }
+            :host(.two-rows) .bar {
+                flex-wrap: wrap;
+                align-content: center;
+                row-gap: 0;
+            }
+            :host(.two-rows) .orders {
+                order: 1;
+                flex: 1 0 100%;
+            }
+            :host(.two-rows) .coins {
+                margin-inline-start: auto;
             }
             .order {
                 position: relative;
@@ -346,8 +416,9 @@ export const COMPACT_HUD_BAR_PX = 56;
                 position: absolute;
                 left: 0;
                 top: 0;
-                font-size: 0.75em;
-                padding: 0 2px;
+                font-size: max(14px, 0.95em);
+                line-height: 1;
+                padding: 1px 3px;
                 background: #282018;
                 color: #f8f0c8;
             }
@@ -371,7 +442,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                 height: 18px;
             }
             .none {
-                font-size: 0.8em;
+                font-size: max(12px, 0.8em);
                 align-self: center;
             }
             .coins {
@@ -399,7 +470,7 @@ export const COMPACT_HUD_BAR_PX = 56;
             }
             .avatars {
                 position: absolute;
-                top: 60px;
+                top: calc(var(--cafe-bar-h) + 4px);
                 right: calc(6px + env(safe-area-inset-right));
                 display: flex;
                 gap: 4px;
@@ -424,7 +495,7 @@ export const COMPACT_HUD_BAR_PX = 56;
             }
             .facing {
                 position: absolute;
-                top: 60px;
+                top: calc(var(--cafe-bar-h) + 4px);
                 /* Beside the chat's icon where that has this corner (HUD_DOCK_TOP_START_VAR). */
                 left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
                 box-sizing: border-box;
@@ -445,14 +516,8 @@ export const COMPACT_HUD_BAR_PX = 56;
             }
             .ticket {
                 position: absolute;
-                top: 60px;
-                left: calc(6px + max(env(safe-area-inset-left), var(--hud-dock-top-start, 0px)));
+                /* OrdersPanel writes its box inline (cafeSlipPlace until the player moves it). */
                 box-sizing: border-box;
-                width: min(22em, calc(100% - 12px - var(--hud-dock-top-start, 0px)));
-                max-height: calc(100% - 64px);
-                overflow-y: auto;
-                display: grid;
-                gap: 0.3em;
                 padding: 0 0.3em;
                 border-style: solid;
                 border-color: #d85848 #282018 #282018;
@@ -461,7 +526,64 @@ export const COMPACT_HUD_BAR_PX = 56;
                 background: #f8f0c8;
                 background-clip: padding-box;
                 pointer-events: auto;
-                font-size: 0.85em;
+            }
+            .ticket-in {
+                display: grid;
+                gap: 0.3em;
+            }
+            .ticket-head {
+                --slip-tool-w: 44px;
+                --slip-tool-h: 44px;
+                --slip-tool-icon: 20px;
+                display: flex;
+                align-items: center;
+                gap: 2px;
+            }
+            /* The slip's one line, and the press that folds it to that. */
+            .ticket-fold {
+                flex: 1 1 0;
+                min-width: 0;
+                min-height: 44px;
+                display: grid;
+                grid-template-columns: auto 1fr;
+                align-content: center;
+                align-items: center;
+                justify-items: stretch;
+                gap: 0.2em 0.4em;
+                /* Clear of the focus ring, which is drawn inside its edge. */
+                padding: 0 6px;
+                --hud-icon-size: 1em;
+                --lib-game-btn-bg-hover: #f0d898;
+                --lib-game-btn-bg-active: #f0d898;
+                color: #282018;
+                font-size: inherit;
+                line-height: 1.1;
+                text-align: left;
+                text-shadow: none;
+            }
+            .chevron {
+                grid-row: 1 / 3;
+            }
+            /* Folded: whose it is, what it is and how long there is, on one line. */
+            .folded .ticket-fold {
+                grid-template-columns: auto minmax(0, 1fr) auto;
+            }
+            .folded .chevron {
+                grid-row: 1;
+            }
+            .folded .track {
+                flex: none;
+                width: 2.2em;
+            }
+            .folded .word {
+                display: none;
+            }
+            .ticket-dish {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0 0.35em;
+                overflow-wrap: anywhere;
             }
             .ticket-table {
                 padding: 0 0.3em;
@@ -523,6 +645,16 @@ export const COMPACT_HUD_BAR_PX = 56;
                 height: 100%;
                 background: #58b858;
             }
+            .fill.impatient {
+                background: #e8b030;
+            }
+            .fill.cross {
+                background: #d85848;
+            }
+            /* On its side, START and "!" stand at the foot of the screen: the notice keeps above them. */
+            :host(.deck-corners) .notices {
+                bottom: calc(62px + env(safe-area-inset-bottom));
+            }
             .notices {
                 position: absolute;
                 left: 50%;
@@ -571,6 +703,47 @@ export class RestaurantCompactHudComponent {
     /** The ticket open under the bar, by order id. */
     protected readonly open = signal<number | null>(null);
 
+    /** A narrow screen: the orders under the rest of the bar. The camera asks its canvas the same (`compactBarCssPx`). */
+    protected readonly twoRows = trackMediaQuery(
+        inject(MediaMatcher),
+        inject(DestroyRef),
+        `(max-width: ${COMPACT_BAR.twoRowsUpTo}px)`,
+    );
+    protected readonly barPx = computed(() => (this.twoRows() ? COMPACT_BAR.twoRows : COMPACT_BAR.oneRow));
+
+    /** Which way up: the slip keeps a place for each. */
+    private readonly upright = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), '(orientation: portrait)');
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly slip = viewChild<ElementRef<HTMLElement>>('slip');
+    private readonly slipContent = viewChild<ElementRef<HTMLElement>>('slipContent');
+    private readonly settings = inject(UiSettingsService);
+    protected readonly deck = inject(TouchDeckService);
+    protected readonly said = signal('');
+    private readonly slipId = computed(() => (this.upright() ? 'cafe-upright' : 'cafe-sideways') as FloatingPanelId);
+    /** The open order's slip as a panel the player can move, size and fold. */
+    protected readonly slips = new OrdersPanel({
+        settings: this.settings,
+        document: inject(DOCUMENT),
+        id: () => this.slipId(),
+        panel: () => this.slip()?.nativeElement ?? null,
+        content: () => this.slipContent()?.nativeElement ?? null,
+        room: () => this.host.nativeElement,
+        // The bar, and the line under it that says what a press does.
+        clearTop: () => this.barPx() + this.facingLine(),
+        min: { widthEm: 16, heightEm: 2 },
+        margin: 4,
+        place: (bounds, height, emPx) => cafeSlipPlace(bounds, height, emPx, this.upright()),
+        say: key => this.said.set(this.t({ key })),
+    });
+
+    /** Room kept under the bar for the line that says what a press does, unless the slip needs it: the largest text on a phone on its side. */
+    private facingLine(): number {
+        const line = 2 * (Number.parseFloat(getComputedStyle(this.host.nativeElement).fontSize) || 12) + 8;
+        const slip = (this.slipContent()?.nativeElement.offsetHeight ?? 0) + SLIP_FRAME;
+        const foot = this.deck.corners() ? NOTICE_FOOT + NOTICE : NOTICE;
+        return this.host.nativeElement.clientHeight - this.barPx() - line - foot >= slip ? line : 4;
+    }
+
     protected readonly shown = computed(() => this.store.compact() && this.store.feed() !== null);
     protected readonly pausable = computed(() => this.store.feed()?.pausable === true);
     protected readonly clock = computed(() => {
@@ -599,9 +772,19 @@ export class RestaurantCompactHudComponent {
         // The deck's HUD dock sits under the bar while it is up (hud-dock reads the reserve on a phone on its side).
         effect(() => {
             const root = document.documentElement.style;
-            if (this.shown()) root.setProperty('--pmd-hud-top-reserve', `${COMPACT_HUD_BAR_PX}px`);
+            if (this.shown()) root.setProperty('--pmd-hud-top-reserve', `${this.barPx()}px`);
             else root.removeProperty('--pmd-hud-top-reserve');
         });
+        // Opened, folded, turned, the touch buttons up or the player's choice changed: find its place.
+        afterRenderEffect(() => {
+            this.slip();
+            this.slips.folded();
+            this.barPx();
+            this.deck.shown();
+            this.settings.panel(this.slipId());
+            untracked(() => this.slips.solve());
+        });
+        inject(DestroyRef).onDestroy(() => this.slips.destroy());
         inject(DestroyRef).onDestroy(() => document.documentElement.style.removeProperty('--pmd-hud-top-reserve'));
     }
 

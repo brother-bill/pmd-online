@@ -1,5 +1,5 @@
-import type { SecondaryEffect } from '@pkmn/data';
-import { getPMDMove } from './pmd-move-adapter';
+import type { Move, SecondaryEffect } from '@pkmn/data';
+import { dexMoveAccuracy, getPMDMove } from './pmd-move-adapter';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { pmdGenerations } from './pmd-generations';
@@ -23,7 +23,8 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveConfusesUser, resolveHits } from './move-rules/multi-hit';
-import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
+import { resolveHeldItemEffect } from './move-rules/held-item';
+import { protectionRule, resolveBreaksGuard, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, resolveTypeCost, selfKoRule } from './move-rules/self-ko';
@@ -49,7 +50,7 @@ import {
     statusEffectChance,
     statsRoseStatus,
 } from './move-rules/status-chance';
-import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
+import { resolveFreesUser, resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
 /**
  * One move's mechanics as the dungeon plays them (doc 83 §2): the record
@@ -131,7 +132,7 @@ export function moveIgnoresAbilities(moveIdOrName: string): boolean {
  * rule, which `assertMovePower` refuses) leaves combat on its own fallbacks:
  * the dex's accuracy and a melee range.
  */
-function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefined): {
+function adapterFields(moveIdOrName: string, dex: Move | undefined): {
     accuracy: number;
     range: PMDMoveRange;
 } {
@@ -139,7 +140,7 @@ function adapterFields(moveIdOrName: string, dexAccuracy: number | true | undefi
         const move = getPMDMove(moveIdOrName);
         return { accuracy: move.accuracy, range: move.range };
     } catch {
-        return { accuracy: dexAccuracy === true || dexAccuracy === undefined ? 100 : dexAccuracy, range: 'front-1' };
+        return { accuracy: dex ? dexMoveAccuracy(dex) : 100, range: 'front-1' };
     }
 }
 
@@ -206,7 +207,7 @@ export function moveRuleInput(moveIdOrName: string): MoveRuleInput {
     const dex = pmdGenerations.get(9).moves.get(moveIdOrName);
     const id = dex?.id ?? toMoveId(moveIdOrName);
     const override = byId(PMD_MOVE_OVERRIDES, id);
-    const adapter = adapterFields(moveIdOrName, dex?.accuracy);
+    const adapter = adapterFields(moveIdOrName, dex);
     return {
         id,
         dex,
@@ -248,6 +249,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolveTrap(input),
         guard: resolveGuard(input),
         breaksScreens: resolveBreaksScreens(input),
+        breaksGuard: resolveBreaksGuard(input),
+        freesUser: resolveFreesUser(input),
+        heldItem: resolveHeldItemEffect(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
         movedTargetStatus: resolveMovedTargetStatus(input),
@@ -279,6 +283,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolved.trap.value,
         guard: resolved.guard.value,
         breaksScreens: resolved.breaksScreens.value,
+        breaksGuard: resolved.breaksGuard.value,
+        freesUser: resolved.freesUser.value,
+        heldItem: resolved.heldItem.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
         movedTargetStatus: resolved.movedTargetStatus.value,
@@ -309,6 +316,9 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         trap: resolved.trap.source,
         guard: resolved.guard.source,
         breaksScreens: resolved.breaksScreens.source,
+        breaksGuard: resolved.breaksGuard.source,
+        freesUser: resolved.freesUser.source,
+        heldItem: resolved.heldItem.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
         movedTargetStatus: resolved.movedTargetStatus.source,

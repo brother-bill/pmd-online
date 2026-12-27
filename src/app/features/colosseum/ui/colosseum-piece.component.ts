@@ -92,7 +92,7 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
 })
 export class ColosseumPieceComponent {
     readonly piece = input.required<KitPiece>();
-    /** The bout it would fight in, and the side, for the "reaches" line. */
+    /** The bout it would fight in, and the army's side in it, for the "reaches" line. */
     readonly matchup = input<ColosseumMatchup | null>(null);
     readonly side = input<ColosseumSide | null>(null);
 
@@ -132,12 +132,11 @@ export class ColosseumPieceComponent {
                     row.applies = reach.applies;
                     row.reach = reach.applies
                         ? this.t('story.colosseum.kit.applies', {
-                              side: this.t(`story.colosseum.side.${side}`),
                               n: reach.count,
                               total: matchup[side].length,
                               groups: reach.groups.map(g => (g.count > 1 ? `${g.species} ×${g.count}` : g.species)).join(', '),
                           })
-                        : this.t('story.colosseum.kit.noEffect', { side: this.t(`story.colosseum.side.${side}`) });
+                        : this.t('story.colosseum.kit.noEffect');
                 }
                 return row;
         });

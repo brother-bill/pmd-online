@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -113,6 +114,21 @@ describe('TouchControlsComponent floating stick', () => {
         expect(base.style.left).toBe('70px');
         expect(base.style.top).toBe('70px');
         expect(axes()).toEqual({ x: 0, y: 0 });
+    });
+
+    it('keeps its press from the page, but not from a window listener: how the chat hears the player go back to walking', () => {
+        const onDocument = vi.fn();
+        const onWindow = vi.fn();
+        document.addEventListener('pointerdown', onDocument, { capture: true });
+        window.addEventListener('pointerdown', onWindow, { capture: true });
+        try {
+            pointer('pointerdown', zone, 120, 420);
+        } finally {
+            document.removeEventListener('pointerdown', onDocument, { capture: true });
+            window.removeEventListener('pointerdown', onWindow, { capture: true });
+        }
+        expect(onDocument).not.toHaveBeenCalled();
+        expect(onWindow).toHaveBeenCalledOnce();
     });
 
     it('steers by the swipe from where the finger landed, not by where it is on the zone', () => {
@@ -270,6 +286,33 @@ describe('TouchControlsComponent floating stick', () => {
             expect(base.classList.contains('planted')).toBe(false);
         });
 
+        it('hides what a box drawn over the deck reaches, and only that, until it goes', () => {
+            const at: Record<string, [number, number, number, number]> = {
+                '.shoulder-l': [43, 174, 72, 44], '.shoulder-r': [710, 174, 72, 44], '.stick-base': [24, 268, 110, 110],
+                '.diamond': [672, 230, 148, 148], '.report': [328, 338, 44, 44], '.start': [380, 338, 84, 44],
+            };
+            for (const [selector, box] of Object.entries(at)) {
+                vi.spyOn(root.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(...box));
+            }
+            screen(844, 390);
+            const cover = (bottom: number | null) => {
+                TestBed.inject(TouchDeckYieldService).cover('test', bottom === null ? null : { left: 12, top: 12, right: 832, bottom });
+                fixture.detectChanges();
+                return Object.keys(at).filter(selector => root.querySelector(selector)!.classList.contains('covered'));
+            };
+            const bar = () => document.documentElement.style.getPropertyValue('--pmd-touch-bar-left');
+            const band = bar();
+            expect(cover(194)).toEqual(['.shoulder-l', '.shoulder-r']);
+            // The stick is still there to walk away with.
+            expect(canvasHears().prevented).toBe(true);
+            expect(cover(378)).toEqual(Object.keys(at));
+            expect(canvasHears()).toEqual({ heard: ['pointerdown', 'touchstart'], prevented: false });
+            expect(bar(), 'the HUD under the box keeps its place').toBe(band);
+            expect(cover(null)).toEqual([]);
+            screen(390, 844);
+            expect(cover(378), 'upright, the deck has a band of its own').toEqual([]);
+        });
+
         it('changes nothing upright, where the stick is still drawn', () => {
             screen(390, 844);
             hold(true);
@@ -289,6 +332,16 @@ describe('TouchControlsComponent floating stick', () => {
             pointer('pointermove', zone, 120 + 40 * Math.cos(Math.PI / 6), 420 + 40 * Math.sin(Math.PI / 6));
             expect(axes().y).toBeGreaterThan(0);
             expect(axes().y).toBeLessThan(axes().x);
+        });
+
+        it('draws them for a scene that walks in eight directions off a floor (a café shift, owner 2026-12-25), and takes them away after', () => {
+            const deck = TestBed.inject(TouchDeckService);
+            deck.setEightDirections(true);
+            fixture.detectChanges();
+            expect(root.querySelectorAll('.notch')).toHaveLength(8);
+            deck.setEightDirections(false);
+            fixture.detectChanges();
+            expect(root.querySelectorAll('.notch')).toHaveLength(0);
         });
 
         it('draws the eight notches, decorative, and lights the one the stick sits on', () => {

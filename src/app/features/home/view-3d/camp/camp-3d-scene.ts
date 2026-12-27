@@ -501,9 +501,9 @@ export class Camp3dScene {
         this.facts = options.source.facts();
         this.yardSquare = campYardSquareOf(this.facts);
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
-        // A CPU canvas for the sheets' readback: a GPU one waits on the frames queued ahead of it.
-        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl, readPixels: readPixelsOnCpu });
         this.renderer = this.createRenderer(canvas);
+        // A CPU canvas for the sheets' readback: a GPU one waits on the frames queued ahead of it.
+        this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl, renderer: this.renderer, readPixels: readPixelsOnCpu });
         // The settings, once the context can say which GPU it runs on.
         const graphics = options.graphics;
         this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.renderer)) : graphics ?? graphicsPreset('high');

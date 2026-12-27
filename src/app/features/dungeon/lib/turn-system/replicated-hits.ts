@@ -71,6 +71,11 @@ export function replicatedHitsFromResults(
         if (result.warpedBy && target?.isRemotePeer) hit.warp = true;
         // A player's bag item changed its type (doc 88 §8 EX-6g): on every copy.
         if (result.typeShift && (target?.isRemotePeer || target?.isPlayer)) hit.typeShift = result.typeShift;
+        // What only a player's own game keeps (Lunar Veil's Stockpile, Grudge).
+        if (target?.isRemotePeer || target?.isPlayer) {
+            if (result.stockpile !== undefined) hit.stockpile = result.stockpile;
+            if (result.grudge) hit.grudge = true;
+        }
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {
@@ -94,6 +99,22 @@ export function replicatedHitsFromResults(
         if (hit.targetPeerId || hit.targetEnemyId || hit.targetEscortId) hits.push(hit);
     }
     return hits;
+}
+
+/** Does this hit change its target at all? A move with no effect on it is nothing to report. */
+export function hitDoesAnything(hit: ReplicatedHit): boolean {
+    return (
+        hit.damage > 0 ||
+        (hit.heal ?? 0) > 0 ||
+        (hit.status?.length ?? 0) > 0 ||
+        (hit.cured?.length ?? 0) > 0 ||
+        Object.keys(hit.boosts ?? {}).length > 0 ||
+        hit.formeAfter !== undefined ||
+        hit.typeShift !== undefined ||
+        hit.stockpile !== undefined ||
+        hit.grudge === true ||
+        hit.warp === true
+    );
 }
 
 /** A status that is done TO its holder; an unknown name is neither. */

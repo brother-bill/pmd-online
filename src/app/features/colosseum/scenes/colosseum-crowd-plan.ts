@@ -21,6 +21,8 @@ import { crowdSlots, type ArenaLayout, type Stand } from './colosseum-layout';
  * - **Guests, seeded per bout** (`crowdCast`): a few species wear their
  *   shiny coat here and there, and now and then a legendary or a mythical
  *   takes a front seat.
+ * - **The starter's fans** (doc 64 §17.3, a Renown look): a block of the
+ *   north stand's front seats wears one species, when the scene asks.
  */
 
 /** The common crowd: small and common, one Idle sheet each. */
@@ -59,6 +61,10 @@ const LEGEND_ROWS = 2;
 const LEGEND_SPACING_PX = 140;
 /** A legend is bigger than a Pikachu: the seats either side of it stay empty (world px). */
 const LEGEND_ELBOW_PX = 15;
+/** How many of the starter's fans sit together. */
+export const CROWD_FANS = 8;
+/** Two fans this far apart at most still sit side by side (world px): an aisle or a legend's place is wider. */
+const FAN_GAP_PX = 20;
 /** The share of the common crowd that plays its real Idle loop; the rest hold one frame. */
 export const CROWD_ANIMATED_SHARE = 0.14;
 
@@ -237,8 +243,15 @@ export const crowdSheetKey = (need: CrowdSheetNeed): string => `${need.species}$
  *   six of theirs;
  * - 0–2 legends (20% none, 50% one, 30% two; the Finale one more) in the
  *   north stand's front tiers, the seats at their elbows left empty.
+ *
+ * `fans` then dresses `CROWD_FANS` commons in one species (`fanSeats`). It
+ * draws nothing from `seed`, so everybody else is who they would have been.
  */
-export function crowdCast(seats: readonly CrowdSeat[], seed: number, opts: { finale?: boolean } = {}): CrowdPlan {
+export function crowdCast(
+    seats: readonly CrowdSeat[],
+    seed: number,
+    opts: { finale?: boolean; fans?: { species: string; shiny?: boolean } | null } = {},
+): CrowdPlan {
     const rnd = mulberry32(seed ^ 0x63726f77);
     const shinyFrom = new Set<string>();
     while (shinyFrom.size < Math.min(SHINY_SPECIES_PER_BOUT, CROWD_SPECIES.length)) {
@@ -276,10 +289,31 @@ export function crowdCast(seats: readonly CrowdSeat[], seed: number, opts: { fin
         const shiny = shinyFrom.has(species) && mulberry32(Math.imul(s.pick ^ seed, 0x85ebca6b))() < SHINY_CHANCE;
         bodies.push({ ...s, species, shiny, legend: false, traits: crowdTraits(s.pick) });
     }
+    const fans = opts.fans ? { species: opts.fans.species, shiny: !!opts.fans.shiny } : null;
+    if (fans) for (const b of fanSeats(bodies)) Object.assign(b, fans);
     const needs = new Map<string, CrowdSheetNeed>();
     for (const species of CROWD_SPECIES) needs.set(crowdSheetKey({ species, shiny: false }), { species, shiny: false });
     for (const b of bodies) needs.set(crowdSheetKey(b), { species: b.species, shiny: b.shiny });
-    return { key: `${seed}:${seats.length}:${bodies.length}`, bodies, sheets: [...needs.values()] };
+    const key = `${seed}:${seats.length}:${bodies.length}${fans ? `:${crowdSheetKey(fans)}` : ''}`;
+    return { key, bodies, sheets: [...needs.values()] };
+}
+
+/**
+ * The fans' seats: `CROWD_FANS` commons side by side in the north stand's
+ * front tier, as near its middle as they fit. Where an aisle or a legend
+ * breaks every row of that many, the tightest one.
+ */
+function fanSeats(bodies: readonly CrowdBody[]): CrowdBody[] {
+    const front = bodies.filter(b => b.stand === 'north' && b.row === 0).sort((a, b) => a.x - b.x);
+    const commons = front.filter(b => !b.legend);
+    if (commons.length <= CROWD_FANS) return commons;
+    const middle = (front[0]!.x + front.at(-1)!.x) / 2;
+    const blocks = Array.from({ length: commons.length - CROWD_FANS + 1 }, (_, i) => {
+        const block = commons.slice(i, i + CROWD_FANS);
+        const gap = Math.max(FAN_GAP_PX, ...block.slice(1).map((b, j) => b.x - block[j]!.x));
+        return { block, gap, off: Math.abs((block[0]!.x + block.at(-1)!.x) / 2 - middle) };
+    });
+    return blocks.reduce((best, b) => (b.gap < best.gap || (b.gap === best.gap && b.off < best.off) ? b : best)).block;
 }
 
 /** The seed a bout's crowd is cast from: its matchup's id, or the pit before one is staged. */

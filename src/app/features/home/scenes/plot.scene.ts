@@ -50,7 +50,7 @@ import { interactCells } from '../lib/home-interact';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
 import type { DistrictPromptTarget } from '../../town/scenes/district/district.scene';
-import type { GhostLabelView } from '../../town/scenes/district/town-peers';
+import type { GhostLabelView } from '../../multiplayer/lib/town-peers';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { belowTextureKey, districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';

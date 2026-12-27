@@ -1,6 +1,6 @@
 /**
  * The search page: without its script it lists every page of the real site,
- * grouped as the contents page groups its hubs; its script imports nothing,
+ * in the start page's groups; its script imports nothing,
  * and on the page as the build renders it (in a jsdom window, the index
  * stood in for) it reads `?q=`, ranks, links and counts.
  */
@@ -15,7 +15,7 @@ import type { SitePage } from '../../core/page.ts';
 import { searchEntry, writeSearchIndex } from '../../core/search-index.ts';
 import { PAGES_DIR, SEARCH_PATH, spaLinkTargets } from '../../core/site.ts';
 import { FIXTURE_SPA, fixturePage } from '../../core/spec-fixtures.ts';
-import { CONTENTS_PATH, hubTree } from '../contents/page.ts';
+import { CONTENTS_PATH, startGroups } from '../contents/page.ts';
 import { pageGroups, pages, SEARCH_SCRIPT } from './page.ts';
 import { installSearch, MAX_SHOWN, MESSAGES, queryTerms, search, statusLine, type SearchPage } from './search.ts';
 
@@ -38,7 +38,7 @@ test("the script imports nothing, and the build's copy is a module that runs not
     assert.equal(typeof module.search, 'function');
 });
 
-test('without the script the page lists every page of the real site once, grouped as the contents page groups its hubs', async () => {
+test('without the script the page lists every page of the real site once, in the start page\'s groups', async () => {
     const all = (await loadPages(PAGES_DIR)).map(entry => entry.page);
     const site = createSiteContext(all, await spaLinkTargets());
     const doc = parseHtml(renderPage(site.page(SEARCH_PATH)!, site, { stylesheet: '/s.css' }));
@@ -47,7 +47,7 @@ test('without the script the page lists every page of the real site once, groupe
     assert.ok(expected.length > 1000, `${expected.length} pages`);
     assert.deepEqual([...listed].sort(), [...expected].sort(), 'every page but this one, each once');
     const groups = [...doc.querySelectorAll('[data-search-all] h2')].map(h2 => h2.textContent);
-    assert.deepEqual(groups, [...hubTree(site).map(node => node.page.hub!.label), 'More pages']);
+    assert.deepEqual(groups, [...startGroups(site).map(group => group.title), 'More pages']);
     assert.ok(doc.querySelector('[data-search-off]'), 'the page says the search needs JavaScript');
 });
 
@@ -60,10 +60,11 @@ test('each page sits under its nearest hub, through pages that are not hubs; pag
     const lone = fixturePage({ path: '/wiki/lone/', h1: 'Lone page' });
     const site = createSiteContext([searchPage, dungeons, woods, floor, bosses, boss, lone], FIXTURE_SPA);
     const { groups, ungrouped } = pageGroups(site);
-    assert.equal(groups.length, 1);
-    assert.deepEqual(groups[0].pages.map(page => page.h1), ['Tiny Woods', 'Floor']);
-    assert.deepEqual(groups[0].groups.map(group => group.hub.path), ['/wiki/dungeons/bosses/']);
-    assert.deepEqual(groups[0].groups[0].pages.map(page => page.h1), ['Boss one']);
+    assert.deepEqual(groups.map(group => [group.title, group.hubs.map(hub => hub.label)]), [['Look it up', ['Dungeons']]]);
+    const [hub] = groups[0].hubs;
+    assert.deepEqual(hub.pages.map(page => page.h1), ['Tiny Woods', 'Floor']);
+    assert.deepEqual(hub.hubs.map(below => below.hub.path), ['/wiki/dungeons/bosses/']);
+    assert.deepEqual(hub.hubs[0].pages.map(page => page.h1), ['Boss one']);
     assert.deepEqual(ungrouped.map(page => page.h1), ['Lone page'], 'the search page does not list itself');
 });
 

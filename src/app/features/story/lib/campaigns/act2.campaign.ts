@@ -327,6 +327,7 @@ export const ACT2_CAMPAIGN = defineCampaign({
             home: { kind: 'district', id: Scenes.DistrictSouth },
             // Found at the Landing, never pushed: the square only nudges.
             pushAt: [],
+            heldNudgeKey: 'story.campaign.nudge.festival-wait',
             nudgeKey: 'story.campaign.nudge.festival',
         }),
         jirachiDay(5),

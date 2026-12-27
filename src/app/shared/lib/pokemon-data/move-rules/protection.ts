@@ -160,6 +160,26 @@ export function resolveBreaksScreens(input: MoveRuleInput): Resolved<boolean> {
     });
 }
 
+/**
+ * The moves that go straight through a guard and take it off (doc 83
+ * §3.14). Explorers of Sky's Feint and Shadow Force pass a Protect, and
+ * their handlers (`DoMoveFeint`, `DoMoveShadowForce`) call
+ * `EndProtectStatus` once the hit has dealt its damage. Here they pass
+ * every state that turns a move away (`GUARD_HOLDING_STATES`): the shields
+ * EoS never had lay the same Protect, and the team guards fall to them in
+ * the main series. Endure is no guard: it lets the hit land.
+ */
+const EOS_GUARD_BREAKERS: readonly string[] = ['feint', 'shadowforce'];
+
+/** The guard break: override, then EoS. The dex has no say. */
+export function resolveBreaksGuard(input: MoveRuleInput): Resolved<boolean> {
+    return resolveLayers({
+        override: input.mechanics?.breaksGuard,
+        eos: EOS_GUARD_BREAKERS.includes(input.id) ? true : undefined,
+        dex: false,
+    });
+}
+
 /** The states a screen breaker takes off its target, in the order it takes them. */
 export const SCREEN_STATES: readonly StatusType[] = ['reflect', 'lightScreen'];
 
@@ -252,5 +272,5 @@ export const GUARD_HOLDING_STATES: readonly StatusType[] = ['protect', 'wideGuar
 
 export const protectionRule: MoveCategoryRule = {
     category: 'protection',
-    matches: (input, fields) => fields.guard !== null || fields.breaksScreens || PROTECTION_MOVE_IDS.includes(input.id),
+    matches: (input, fields) => fields.guard !== null || fields.breaksScreens || fields.breaksGuard || PROTECTION_MOVE_IDS.includes(input.id),
 };

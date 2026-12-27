@@ -1,16 +1,26 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-    GuildCardSchema,
+    GUILD_ERROR_CODES,
+    GuildBookPageSchema,
+    GuildNightBoardSchema,
     GuildRollPageSchema,
     MyGuildResponseSchema,
     pmdGuilds,
     pmdHome,
     type FoundGuildRequest,
+    type GuildBookPage,
     type GuildCard,
+    type GuildNightBoard,
+    type GuildNightComingRequest,
     type GuildRollPage,
     type GuildSummary,
     type MyGuildResponse,
+    type SetGuildNightRequest,
+    type UpdateGuildSettingsRequest,
+    GuildHomesResponseSchema,
+    type GuildHomesResponse,
+    GuildCardSchema,
 } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -48,6 +58,14 @@ export type GuildRead<T> = { ok: true; data: T } | { ok: false; outcome: GuildOu
 /** Which account session `mine` belongs to. */
 interface Owner { version: number; userId: number | null; signedIn: boolean }
 
+/** The night routes' refusals that mean what was read of the guild is old. */
+const STALE_NIGHT: ReadonlySet<GuildOutcome> = new Set<GuildOutcome>([
+    GUILD_ERROR_CODES.nightChanged,
+    GUILD_ERROR_CODES.nightChangeWait,
+    GUILD_ERROR_CODES.notPermitted,
+    GUILD_ERROR_CODES.notInGuild,
+]);
+
 @Injectable({ providedIn: 'root' })
 export class GuildRollService {
     private readonly auth = inject(PmdAuthService);
@@ -64,6 +82,9 @@ export class GuildRollService {
         return this.current(state.owner) ? state.mine : null;
     });
 
+    /** How many times a night route has answered: an older `loadMine` must not undo one. */
+    private nightAnswers = 0;
+
     /** The caller's guild, for their own card's guild line; null when none (or not known). */
     readonly myGuild = computed<GuildSummary | null>(() => this.mine()?.membership?.guild ?? null);
 
@@ -72,11 +93,15 @@ export class GuildRollService {
         return this.auth.isSignedIn();
     }
 
-    /** `GET /pmd/guilds/mine`: the caller's guild, invites and applications. Kept for `mine`. */
+    /** `GET /pmd/guilds/mine`: the caller's guild (its lamps this week, its night, when each member was last online), invites and applications. Kept for `mine`. */
     async loadMine(): Promise<GuildRead<MyGuildResponse>> {
         const owner = this.syncOwner();
+        const answers = this.nightAnswers;
         const read = await this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetMyGuild, {}), MyGuildResponseSchema);
-        if (read.ok && this.current(owner)) this.state.set({ owner, mine: read.data });
+        if (read.ok && this.current(owner)) {
+            const night = answers === this.nightAnswers ? undefined : this.mine()?.membership?.night;
+            this.state.set({ owner, mine: night ? withNight(read.data, night) : read.data });
+        }
         return read;
     }
 
@@ -92,6 +117,16 @@ export class GuildRollService {
     /** `GET /pmd/guilds/{id}`: a guild's card. */
     loadGuild(id: number): Promise<GuildRead<GuildCard>> {
         return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuild, { params: { id: String(id) } }), GuildCardSchema);
+    }
+
+    /** `GET /pmd/guilds/mine/homes`: the homes in the caller's guild that are open to them. */
+    loadHomes(): Promise<GuildRead<GuildHomesResponse>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdListGuildHomes, {}), GuildHomesResponseSchema);
+    }
+
+    /** `GET /pmd/guilds/mine/book`: one week of the guild's book, this week's without `week`. */
+    loadBookPage(week?: string): Promise<GuildRead<GuildBookPage>> {
+        return this.read(pmdRouteSend(this.http, pmdGuilds.pmdGetGuildBook, { query: week === undefined ? {} : { week } }), GuildBookPageSchema);
     }
 
     /** `POST /pmd/guilds`: found a guild, the caller its leader. */
@@ -139,6 +174,36 @@ export class GuildRollService {
         return this.write(pmdRouteSend(this.http, pmdGuilds.pmdDemoteGuildMember, { params: { userId: String(userId) } }));
     }
 
+    /** `PUT /pmd/guilds/mine/name`: the leader, once a week. */
+    rename(name: string): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdRenameGuild, { body: { name } }));
+    }
+
+    /** `PATCH /pmd/guilds/mine/settings`: the leader; a setting left out stays as it is. */
+    updateSettings(change: UpdateGuildSettingsRequest): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdUpdateGuildSettings, { body: change }));
+    }
+
+    /** `PUT /pmd/guilds/mine/mark`: whether other players see the caller's guild on them. */
+    setMarkShown(shown: boolean): Promise<GuildOutcome> {
+        return this.write(pmdRouteSend(this.http, pmdGuilds.pmdSetGuildMark, { body: { shown } }));
+    }
+
+    /** `PUT /pmd/guilds/mine/night`: pick the guild's evening and what to do on it. */
+    setNight(request: SetGuildNightRequest): Promise<GuildOutcome> {
+        return this.writeNight(pmdRouteSend(this.http, pmdGuilds.pmdSetGuildNight, { body: request }));
+    }
+
+    /** `DELETE /pmd/guilds/mine/night`: no guild night until one is picked again. */
+    stopNight(): Promise<GuildOutcome> {
+        return this.writeNight(pmdRouteSend(this.http, pmdGuilds.pmdStopGuildNight, {}));
+    }
+
+    /** `PUT /pmd/guilds/mine/night/coming`: "I'll come" to the night that starts at `startsAt`, or not after all. */
+    answerNight(request: GuildNightComingRequest): Promise<GuildOutcome> {
+        return this.writeNight(pmdRouteSend(this.http, pmdGuilds.pmdAnswerGuildNight, { body: request }));
+    }
+
     /**
      * Report a guild's name, tag or emblem (`POST /pmd/players/report`, reason
      * `guild`): the report names the guild's leader, whom an admin's reset
@@ -178,6 +243,18 @@ export class GuildRollService {
         return 'ok';
     }
 
+    /** A night write, which answers the guild's night: `mine` has it when this resolves, or the guild read again when a refusal says it is old. */
+    private async writeNight(send: PmdCallSend): Promise<GuildOutcome> {
+        const answer = await this.read(send, GuildNightBoardSchema);
+        if (!answer.ok) {
+            if (STALE_NIGHT.has(answer.outcome)) await this.loadMine();
+            return answer.outcome;
+        }
+        this.nightAnswers++;
+        this.state.update(state => (state.mine ? { ...state, mine: withNight(state.mine, answer.data) } : state));
+        return 'ok';
+    }
+
     /** One `/pmd/guilds/*` route, with the cookie session. */
     private call<T>(send: PmdCallSend, schema?: PmdResponseSchema<T>): Promise<PmdRequestResult<T>> {
         return pmdCall(send, { schema, timeoutMs: BALANCE.guildRoll.requestTimeoutMs, session: this.auth });
@@ -205,4 +282,8 @@ export class GuildRollService {
         this.state.set({ owner, mine: null });
         return owner;
     }
+}
+
+function withNight(mine: MyGuildResponse, night: GuildNightBoard): MyGuildResponse {
+    return mine.membership ? { ...mine, membership: { ...mine.membership, night } } : mine;
 }

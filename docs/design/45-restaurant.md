@@ -1183,7 +1183,7 @@ other minigames: nothing here gates story or dungeon progression, every
 unlock is local and cosmetic-or-convenience (dishes, layouts, appliances),
 and doc 21 §6's offline rule is satisfied with no server question anywhere.
 The one server-shaped wish, a weekly leaderboard, was left out of v1
-(§1.5). §20 proposes it as the Weekly Shift and its friends board (#6476);
+(§1.5). §20 built it since, as the Weekly Shift and its friends board (#6476);
 it gates nothing either, so this section still holds.
 
 ---
@@ -1281,7 +1281,7 @@ Both behind `environment.debugHooks`, like every hook.
 - It does not implement doc 39 for the floor or the tables; it builds doc
   39's two pure modules for `ck*` and leaves the adoption to doc 39's own
   ticket (§3.4).
-- It does not add a server surface in v1. A leaderboard is §20's proposal
+- It does not add a server surface in v1. The leaderboard came later, as §20
   (the Weekly Shift and its friends board, #6476). Cross-device café sharing
   (visiting someone's café when they are offline) would be a later proposal.
 - It does not design dishes as bag items (§7.1) or the §2.7 mechanics beyond
@@ -2899,7 +2899,10 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 > **Update 2026-12-23: the shift is built in the game** (fleet job 11320, on
 > the owner's answer to #6476), with no server call: it works offline and for
 > guests. §20.9 says what was built and where it differs from the proposal
-> below. The friends board and its routes are not built.
+> below.
+
+> **Update 2026-12-24: the friends board is built in the game** (fleet job
+> 11642), on api-time's two routes. §20.10 says how.
 
 ### §20.1 What this adds over doc 87
 
@@ -3155,6 +3158,41 @@ differ from the recommendation.
 - **The start card** is `WeeklyShiftDialogComponent`, with the three assists.
   They are remembered on the device, never in the record.
 
+### §20.10 As built: sending the best, and the friends board
+
+The shapes and the two routes are `cafe-weekly.ts` and `pmdCafe` in
+pmd-contracts. `CafeWeeklyService` is the client side; its requests are a
+lazy chunk, `cafe-weekly-fetch.ts`.
+
+- **What the save remembers.** `PmdRestaurantRecord.weekly` gains two
+  optional fields: `account`, whose save the best was cooked on (absent for a
+  guest's), and `board`, which is `sent` once api-time has answered for the
+  best and `closed` once it has said `cafe.week-closed`. A best with no
+  `board` is still to be sent, so one kept before this shipped goes up too. A
+  new best clears it.
+- **When it is sent.** After the shift is settled, when the café's title card
+  opens, and when the board opens, while its week is the one being played.
+  The results never wait on it. Only `cafe.week-closed` drops a best: every
+  other failure, an api-time older than the route included, is no answer, and
+  the best goes again the next time.
+- **Whose best it is.** It is sent only by the account that owns the save on
+  the device, and never when another account set it. When a save is carried
+  over from one account to another, the new account's first try replaces the
+  old best, whatever it took; the week's paid mark stays. A guest's best goes
+  up under the account the guest's save moves into, and is that account's
+  from then on.
+- **The results** say where the best stands: on the board, not sent yet, kept
+  on this device until the player signs in, or too late for its week. They
+  stand under the pay, at the top of the redrawn results (§22.2).
+- **The board** is `WeeklyBoardDialogComponent`, opened from the shift's
+  results and from the records board. The start card has no button for it
+  (§20.3 proposed one). It shows this week, with last week's final board one
+  button away, in api-time's order and with its ranks. The player's own best
+  of this week is read off the save, so a guest sees it too. It goes when the
+  board's own row says the same.
+- **The takings ceiling** per row (§20.4) was not built. The server holds a
+  result to one bound for every row, `CAFE_WEEKLY_LIMITS`.
+
 ## §21 Berry juice at the Juice Bar (owner, 2026-12-23; built 2026-12-23)
 
 The Juice Bar (a row on the café's card, #6030 and #6337) blends Gummis,
@@ -3199,7 +3237,7 @@ a beginner they come close to a day's Gummis, but 30 berries are about ten
 beginner runs' worth. IQ 999 from berries alone takes 100 days and 3,000
 berries.
 
-## §22 A cleaner look for every café screen (owner, 2026-12-24; first stage built)
+## §22 A cleaner look for every café screen (owner, 2026-12-24; four screens built)
 
 The owner: "improve the UI in spinda's cafe as a whole." Every screen was
 photographed at 1920x1080, 844x390 and 390x844 with
@@ -3265,16 +3303,67 @@ Pictures, before beside after: `docs/design/previews/cafe-screens/`.
 Pay, timing and rules did not change, and no line a player reads was reworded.
 The owner approved the three on 2026-12-24 ("these all look good").
 
-### §22.3 Proposed next, in this order
+### §22.3 The title card (approved 2026-12-24, built)
 
-- **The title card**, next by the owner's word, drawn and waiting for them to
-  see it (`docs/design/previews/cafe-title/`): Continue filled and large, New
-  run beside it, then the other six as tiles with a picture each, three to a
-  row (two on an upright phone). All eight are in view with no scroll at
-  1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long café
-  name too. The pictures are the game's own. The code is commit `341162af3`
-  of #3535, taken out again by the commit after it.
-- **The service HUD and the phone's bar**: bigger table numbers and slips.
+Pictures: `docs/design/previews/cafe-title/`. Continue is filled and large
+with New run beside it, then the other six are tiles with a picture each,
+three to a row (two on an upright phone). All eight are in view with no
+scroll at 1920x1080, 844x390, 390x844 and 360x640, in Spanish and under a long
+café name too. The pictures are the game's own, and no line was reworded.
+
+### §22.4 The service screen and the phone's bar (waits for the owner)
+
+Pictures: `docs/design/previews/cafe-service/`, taken with
+`scripts/capture-cafe-screens.cjs --busy`. Built, and its merge waits for the
+owner's yes.
+
+A busy kitchen showed a worse fault than small text. On a computer the rail
+held two order slips and a third order could not be seen at all. On an
+upright phone the bar had room for one, and the arrows to the rest were white
+on cream.
+
+- **A computer**: every open order is on the rail. The oldest keep their
+  whole slip; past what fits, each later one is a line with its table, dish,
+  seconds and patience bar (`railPlan`, over the rail and slips as measured).
+  The critic's slip is whole first. Seven orders fit at the normal text size,
+  and a "+N" over the column counts any more. The table's number is cream on ink.
+- **A phone held upright**: the orders have a row of their own under the
+  clock, seven to a row, and the camera keeps the chef under both rows. The
+  bar is 104 px tall instead of 56.
+- **Both ways up**: table numbers are 14 px or more, the day's box says the
+  customers lost in words, and the arrows are ink.
+
+**The slips move, resize and fold** (owner, 2026-12-25: "can we make it so
+that the UI panel that blocks the HUD in the top left, can be
+movable/resizable like the chat log").
+
+- The column on a computer and the open slip on a phone are panels on the
+  chat's own geometry, placement and drag (`shared/lib/floating-panel/`,
+  which the chat uses too): two handles, each for a pointer, the arrow keys
+  and the pad. `OrdersPanel` is the café's side of it.
+- Place, size and fold are kept per device, and apart for a computer, a
+  phone upright and a phone on its side (`panel-prefs.ts`). Settings resets
+  them beside the chat's own reset. They stay in the room, below the bar and
+  clear of the touch buttons and the notices.
+- An open slip starts low, over the dining floor (`cafeSlipPlace`): upright
+  along the foot of the room, on its side between the stick and the chef. It
+  used to open over the crates and the stoves.
+- A tap on the slip's head folds it to one line: the table, the dish and the
+  seconds. The computer's column folds to a line an order.
+- At the largest text size a computer's top bar leaves out the café's name,
+  so the money, tips and combo stay on the screen.
+  On a phone on its side the open slip is then half the room's height, so it
+  can cover part of the counters until it is folded or moved.
+
+**The stick's notches** (owner, same day: "why doesnt the joypad have the
+notches in the UI? is that only for certain spots?"). They mean eight
+directions. A chef on a shift moves in eight, as a dungeon floor does, so the
+café's shift draws them too (`TouchDeckService.setEightDirections`). The
+square, the camps and the café between shifts walk freely, at any angle, and
+their stick stays plain.
+
+### §22.5 Proposed next, in this order
+
 - **The day card and the run summary**: the phone header and the pinned
   footer the results have.
 - **The juice bar**: on an upright phone, the pane right under the shelf.
@@ -3285,18 +3374,17 @@ The owner approved the three on 2026-12-24 ("these all look good").
 Checked against the code on 2026-12-12. The tickets are built (commit
 subjects run through R24, the status note), 2D only (§18), and OP's art is
 the café atlas (§19). These are what the doc proposed and the build did not
-take up: the weekly board (designed since, §20), an idea ticket, and two
+take up: the weekly board (built since, §20), an idea ticket, and two
 ideas dropped.
 
-- none (waits for the owner to see its pictures, §22.3) **The title card's
-  redraw**: drawn, not in the game.
+- none (waits for the owner to see its pictures, §22.4) **The service
+  screen's redraw**: built, its merge held for the owner.
 - none (the owner picks from §22's pictures before a ticket is filed) **The
-  café screens not redrawn yet** (§22.3): the service HUD and the phone's bar, the day card, the run summary, the juice bar and the
-  records board.
-- #6476 **A weekly café leaderboard.** Left out of v1 (§1.5, §9), unfrozen
-  by the owner on 2026-12-22 and designed in §20 as the Weekly Shift and its
-  friends board. The shift is built, with the player's own best on their save
-  (§20.9). The friends board, its table and its routes (§20.3, §20.4) are not.
+  café screens not redrawn yet** (§22.5): the day card, the run summary, the
+  juice bar and the records board.
+- #6476 done: **a weekly café leaderboard.** Left out of v1 (§1.5, §9),
+  unfrozen by the owner on 2026-12-22 and built as the Weekly Shift (§20.9)
+  and, in the game, its friends board (§20.10).
 - none (D4's option (c), never chosen: the build took (a), appliances per
   run with persistent cosmetics, §15.1) **A Poké-bought "franchise card"**
   that starts one appliance installed on day 1.

@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { allocate, createOutbox, dueAt } from '../lib/intent-outbox';
 import type { Outbox } from '../lib/intent-outbox';
-import { buildVoteResult, PartyVoteResolver, validateVoteSpec } from '../lib/party-vote';
+import { buildVoteResult, everybodyAgreed, PartyVoteResolver, validateVoteSpec } from '../lib/party-vote';
 import type { PartyVoteMessage, VoteResult, VoteSpec, VoteVerdictSource } from '../lib/party-vote';
 import { PartySessionService } from './party-session.service';
 
@@ -77,6 +77,12 @@ export class PartyVoteService {
         deadlineAt: null, voted: 0, expected: 0,
     });
     readonly progress = this._progress.asReadonly();
+    /**
+     * A peer has chosen in a vote this one has not opened. Every other vote is
+     * opened by a scene everybody plays; a question one player asks (doc 105
+     * §7) starts here. Told again with every resend until it is opened.
+     */
+    onQuestion?: (voteId: string, option: string, fromPeerId: string) => void;
 
     constructor() {
         this.session.onVoteMessage = (message, from) => this.receive(message, from);
@@ -250,6 +256,7 @@ export class PartyVoteService {
                 if (!previous) arrivals.push({ message, voter: from, now: Date.now() });
                 else if (previous.message.option === null) previous.message = message;
                 this.arrivals.set(id, arrivals);
+                if (message.option !== null) this.onQuestion?.(id, message.option, from);
             }
         }
     }
@@ -347,10 +354,14 @@ function resultMessage(verdict: Verdict): ResultMessage {
     return { kind: 'result', result: verdict.result, source: verdict.source };
 }
 
-/** A verdict over this vote's own options, no more ballots than a party holds. */
+/**
+ * A verdict over this vote's own options, no more ballots than a party holds,
+ * and no yes to an everybody-or-no question that its own count denies.
+ */
 function validVerdict(spec: VoteSpec, result: VoteResult): boolean {
     return spec.options.includes(result.option) &&
         Object.keys(result.tally).length === spec.options.length &&
         spec.options.every(option => Object.prototype.hasOwnProperty.call(result.tally, option)) &&
-        Object.values(result.tally).reduce((sum, count) => sum + count, 0) <= BALANCE.partyMaxPlayers;
+        Object.values(result.tally).reduce((sum, count) => sum + count, 0) <= BALANCE.partyMaxPlayers &&
+        (result.option !== spec.unanimous || everybodyAgreed(spec, result));
 }

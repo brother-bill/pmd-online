@@ -37,6 +37,7 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import { cutOffParts, overlapFaults, unreachableControls } from '../helpers/dialog-reach';
 import { keepTouchDeckUp } from '../helpers/touch-deck';
+import EN from '../../public/i18n/en.json';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -1397,6 +1398,49 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
     await expect(bar, `${where}: put away again`).toBeHidden();
 }
 
+/**
+ * The chat's composer on a floor of a phone on its side, opened as a player
+ * opens it there (START, Chat): every control in it takes a finger anywhere
+ * on it, at 44px or more. L and R stood on Quick Chat and the keyboard button,
+ * and on a screen short of height (844x300, Safari's tab bar) X did too. The
+ * corners are read, not only the middle, because L covered a third of Quick
+ * Chat and missed its center. Closed, the whole deck is back.
+ */
+async function expectComposerRowFree(page: Page, sizes: readonly { width: number; height: number }[]): Promise<void> {
+    const panel = page.locator('.chat-panel:not(.resting)');
+    const deck = page.locator('app-touch-controls :is(.shoulder-l, .shoulder-r, .stick-base, .diamond, .start, .report)');
+    // Lines enough to grow the panel to its cap: a short log stops above L.
+    for (const line of ['one', 'two', 'three', 'four']) {
+        await page.waitForFunction(() => (window as any).__pmdTestApi.chatReady());
+        await page.evaluate(text => (window as any).__pmdTestApi.sendChat(text), line);
+    }
+    await page.locator('app-touch-controls .start').tap();
+    await page.locator('app-dungeon-ground-menu .lib-game-menu-item', { hasText: EN.story.chat.pill }).tap();
+    await expect(panel.locator('.talk-input')).toBeVisible();
+    for (const size of sizes) {
+        await page.setViewportSize(size);
+        const at = `landscape phone writing, ${size.width}x${size.height}`;
+        await expect
+            .poll(() => panel.evaluate((el, floor) => {
+                const controls = [...el.querySelectorAll<HTMLElement>('.input-row :is(button, input), .log-head button')].filter(c => c.getClientRects().length > 0);
+                if (controls.length < 4) return [`only ${controls.length} controls`];
+                return controls.flatMap(control => {
+                    const r = control.getBoundingClientRect();
+                    const name = control.getAttribute('aria-label') ?? control.textContent?.trim() ?? control.className;
+                    const small = Math.min(r.width, r.height) < floor - 0.5 ? [`${name} is ${r.width}x${r.height}`] : [];
+                    const points = [0.1, 0.5, 0.9].flatMap(x => [0.1, 0.5, 0.9].map(y => [r.left + r.width * x, r.top + r.height * y] as const));
+                    const taken = points.map(([x, y]) => document.elementFromPoint(x, y)).filter(hit => !hit || !control.contains(hit));
+                    return [...small, ...taken.slice(0, 1).map(hit => `${name} is under ${hit?.className ?? 'nothing'}`)];
+                });
+            }, UI_TOUCH_TARGET_PX), { message: at })
+            .toEqual([]);
+    }
+    await page.setViewportSize(sizes[0]);
+    await panel.locator('.log-fold').tap();
+    await expect(panel).toHaveCount(0);
+    for (const control of await deck.all()) await expect(control, 'the deck is back').toBeVisible();
+}
+
 /** A phone on its side, then upright, as many turns as a player makes. */
 const LOG_ARROW_TURNS = [
     { width: 844, height: 390, sideways: true },
@@ -1922,6 +1966,8 @@ test.describe('portrait phone, 390x844', () => {
         // Put away, then asked for: one slim row between the deck's corners
         // (doc 69 §7); then the smallest phone on its side, 640x360.
         await expectSlimRow(page, 'landscape phone, 844x390');
+        // ─── writing there: the chat's row under the floating deck ───
+        await expectComposerRowFree(page, [{ width: 844, height: 390 }, { width: 844, height: 300 }]);
         await page.setViewportSize({ width: 640, height: 360 });
         await expectSlimRow(page, 'landscape phone, 640x360');
         await page.setViewportSize(VIEWPORT);

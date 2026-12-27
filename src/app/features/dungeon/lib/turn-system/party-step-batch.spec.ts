@@ -438,4 +438,56 @@ describe('TurnEngine: round mode carries the leader\'s step into the round it co
         // Carried no longer: a co-op floor's answer again.
         expect(fx.engine.leaderVacatedTile()).toBeNull();
     });
+
+    /**
+     * A partner shoots at a far foe only while the leader stands
+     * (`EnemyAI.standingShot`), and on a co-op floor `leaderVacatedTile`
+     * cannot tell it: null there is "a co-op floor" as well as "he stood".
+     */
+    describe('leaderWalked: did the leader step since the partners\' last turn?', () => {
+        const watched = (over: Partial<Parameters<typeof fixture>[0]>) => {
+            const fx = fixture({ rounds: 2, leader: [], partner: [], partnerAt: { x: 0, y: 1 }, ...over });
+            const heard: { walked: boolean | undefined; tile: GridPosition | null | undefined }[] = [];
+            const partner = fx.grid.getAllAllies()[0]!;
+            const decide = partner.waitForAction.bind(partner);
+            partner.waitForAction = (ctx, movementOnly) => {
+                heard.push({ walked: ctx.leaderWalked?.(), tile: ctx.leaderVacatedTile?.() });
+                return decide(ctx, movementOnly);
+            };
+            return { ...fx, heard };
+        };
+
+        it('on a solo floor: yes on the round he steps, no on the round he waits', async () => {
+            const fx = watched({ leader: [step(2, 1), { type: 'wait' }] });
+            const run = fx.engine.run();
+            await settle();
+            fx.leaderWalks[0]!.resolve();
+            await run;
+            expect(fx.heard.map(h => h.walked)).toEqual([true, false]);
+        });
+
+        it('on a co-op floor: yes on the shared round after he landed, though no tile is given, and no on the next', async () => {
+            const fx = watched({ coop: true, leader: [step(2, 1), { type: 'wait' }] });
+            const run = fx.engine.run();
+            await settle();
+            fx.leaderWalks[0]!.resolve();
+            await settle();
+            expect(fx.heard).toEqual([]);
+            void fx.advanceRound();
+            await settle();
+            expect(fx.heard).toEqual([{ walked: true, tile: null }]);
+            void fx.advanceRound();
+            await run;
+            expect(fx.heard.map(h => h.walked)).toEqual([true, false]);
+        });
+
+        it('on a co-op floor: yes in the round a carried step completed', async () => {
+            const fx = watched({ rounds: 1, coop: true, roundAtCommit: true, leader: [step(2, 1)] });
+            const run = fx.engine.run();
+            await settle();
+            expect(fx.heard).toEqual([{ walked: true, tile: { x: 1, y: 1 } }]);
+            fx.leaderWalks[0]!.resolve();
+            await run;
+        });
+    });
 });

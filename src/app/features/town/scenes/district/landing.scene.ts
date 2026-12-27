@@ -23,6 +23,7 @@ import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-p
 import { GraypatchWash } from '../../../story/lib/graypatch-wash';
 import { belowTextureKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import { ChatService } from '../../../multiplayer/services/chat.service';
+import { isLakeOpen } from '../../../fishing/lib/pier/pier-anglers';
 import { FishingService } from '../../../fishing/services/fishing.service';
 import { PondOverlayService } from '../../../fishing/services/pond-overlay.service';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
@@ -633,6 +634,28 @@ export class LandingScene extends DistrictScene {
      */
     protected override stationForgotten(station: DistrictStationDef): boolean {
         return station.key === 'pond' && !this.pondUnlocked;
+    }
+
+    /**
+     * The open pond says how many others are fishing there (doc 108 §3), as
+     * the café's sign says how many are inside. The prompt asks every frame,
+     * so the count follows them while the player stands here.
+     */
+    protected override stationPromptLabel(station: DistrictStationDef): string {
+        const fishing = station.key === 'pond' && this.pondUnlocked ? this.othersFishing() : 0;
+        if (fishing > 0) return this.storyText('story.district.south.pondFishing', { n: String(fishing) });
+        return super.stationPromptLabel(station);
+    }
+
+    /** Not `PierService`'s count: that one is empty until this player's own lake is open. */
+    private othersFishing(): number {
+        if (!BALANCE.sharedPier || !this.session.hasCompany()) return 0;
+        return this.visiblePeersIn('south').filter(isLakeOpen).length;
+    }
+
+    /** On the shared pier the lake shows and says them (`LakeSpeechService`), for as long as it has a scene to draw. */
+    protected override chatShownElsewhere(): boolean {
+        return BALANCE.sharedPier && this.fishing.lakeUp();
     }
 
     protected override async openStation(key: string): Promise<void> {

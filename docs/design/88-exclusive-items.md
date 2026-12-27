@@ -392,7 +392,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 ## §6 Bag impact
 
 - **Slots.** Each copy takes one bag slot (exclusive items do not stack in
-  EoS's bag either). Bags are 16 to 56 slots by rank (`rank.config.ts`), so
+  EoS's bag either). Bags are 28 to 56 slots by rank (`rank.config.ts`), so
   a full type family is 4 slots. A swap spends its inputs, so a Globe is 1
   slot where its three inputs were 3. That is EoS's trade, kept.
 - **Storage.** Kangaskhan, one space per copy (doc 57 §1). 910 kinds is four
@@ -1386,7 +1386,7 @@ them (`EXCLUSIVE_ITEM_EFFECT_DATA`, effects 73, 94, 95 and 97).
 | Kind | EoS | Where | Here |
 |---|---|---|---|
 | `regenScale` | 100 off a recovery interval of 200: twice as fast | `TickStatusAndHealthRegen` (`asm/overlay_29_02311088.s`), `ov10_022C4674` | the source row's `scalar` |
-| `kecleonShopUp` | The floor's chance × 0x133 / 0x100 (about 1.2), rounded down | `GetFinalKecleonShopSpawnChance`, `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER` | `kecleonShopChanceScale`: 20% is 23% |
+| `kecleonShopUp` | The floor's chance × 0x133 / 0x100 (about 1.2), rounded down | `GetFinalKecleonShopSpawnChance`, `KECLEON_SHOP_BOOST_CHANCE_MULTIPLIER` | `kecleonShopChanceScale`: 10% is 11% |
 | `hiddenStairsUp` | The same multiplier | `GetHiddenStairsType`, `HIDDEN_STAIRS_SPAWN_CHANCE_MULTIPLIER` | `hiddenStairsChanceScale`: 5% is 6% |
 | `pickupUp` | 25% a floor becomes 33% (× 0x159 / 0x100) | `InitTeamMember`, `ov10_022C4520`, `ov10_022C4858` | no chance here to raise: `pickupFullHandsChance`, below |
 

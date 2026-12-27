@@ -7,11 +7,13 @@ vi.mock('phaser', async () =>
 );
 
 import { signal } from '@angular/core';
+import type { PitRunOrder } from '@singularity/pmd-contracts';
 import { TestBed } from '@angular/core/testing';
 import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxdb';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import type { RunResume } from '../services/dungeon-run.service';
@@ -20,6 +22,7 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
+import { RosterIdentityService } from '../../../core/services/save/roster-identity.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
@@ -72,7 +75,7 @@ function standIn(own: Record<string, unknown>): DungeonScene {
 const method = (name: string) =>
     (DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>)[name];
 
-async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) {
+async function harness(opts: { pit?: boolean; pitOrder?: PitRunOrder; resume?: RunResume | null } = {}) {
     opened = await createRxDatabase({
         name: `entry_save_${randomToken(10)}`,
         storage: validatedSaveStorage(getRxStorageMemory()),
@@ -110,6 +113,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
     const run = {
         isActive: () => true,
         isPit: () => opts.pit === true,
+        pitOrder: () => opts.pitOrder ?? {},
         isDojo: () => false,
         isTutorial: () => false,
         isRaid: () => false,
@@ -141,6 +145,7 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
     let trapUses: Record<string, number> = {};
     const scene = standIn({
         db,
+        rosterIdentity: TestBed.inject(RosterIdentityService),
         saveService: save,
         dungeonTurnStore: store,
         crashReports,
@@ -415,6 +420,26 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         ]);
     });
 
+    it.each([
+        ['the order of the day', { pitDay: '2027-01-04', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: 1 }],
+        ['the main quest\'s', {}, { pitRule: 0 }],
+    ])('(d) a Pit run saved at entry says which order it set out in, before it has a team: %s', async (_name, pitOrder, says) => {
+        const h = await harness({ pit: true, pitOrder });
+        await h.save.addToBag('oran_berry', 1);
+        await h.enter();
+        const parked = await h.parked();
+        expect(parked?.pitParty).toBeUndefined();
+        expect(parked?.pitOrder).toEqual(says);
+        expect(h.reports).toEqual([]);
+    });
+
+    it('an ordinary run\'s entry save says nothing of the Pit\'s order', async () => {
+        const h = await harness();
+        await h.save.addToBag('oran_berry', 1);
+        await h.enter();
+        expect(await h.parked()).not.toHaveProperty('pitOrder');
+    });
+
     it('(d) a Pit floor\'s quicksave keeps the copies as they stand, levels earned in the run included', async () => {
         const h = await harness({ pit: true });
         await h.enter();
@@ -442,7 +467,88 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
                 xp: 2_900,
                 moves: ['quick-attack', 'force-palm'],
                 heldItem: null,
+                handLive: true,
             },
         ]);
     });
+});
+
+describe('resuming with something in the town bag, bag limits on (doc 104 §6)', () => {
+    useBagLimits(true);
+    /** Parked before the limits: 120 Oran Berries, 6 stacks of 20 now. */
+    const parked = [{ itemKey: 'oran_berry', count: 99 }, { itemKey: 'oran_berry', count: 21 }, { itemKey: 'heal_seed', count: 1 }];
+    const resume = (): RunResume => ({ floor: 107, belly: 60, inventory: parked });
+    const counts = (rows: { itemKey: string; count: number }[]) =>
+        rows.reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.itemKey]: (sum[row.itemKey] ?? 0) + row.count }), {});
+    const atHome = async (h: { homeBag: () => Promise<{ itemId: string; qty: number }[]> }) =>
+        counts((await h.homeBag()).map(({ itemId, qty }) => ({ itemKey: itemId, count: qty })));
+
+    it('the Pit leaves the town bag in town, and the parked bag comes back whole', async () => {
+        const h = await harness({ pit: true, resume: resume() });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.save.addToBag('oran_berry', 5);
+        const town = await h.homeBag();
+        await h.enter();
+        expect(await h.homeBag()).toEqual(town);
+        expect(counts(h.runBag())).toEqual({ oran_berry: 120, heal_seed: 1 });
+        h.shutDown();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(await h.homeBag()).toEqual(town);
+    });
+
+    it('every other dungeon brings one stack of each item in, what was parked counted, and keeps all of that', async () => {
+        const h = await harness({ resume: resume() });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.save.addToBag('oran_berry', 5);
+        await h.save.addToBag('heal_seed', 12);
+        await h.enter();
+        // 9 Heal Seeds fill the parked one's stack; the parked Berries are past a stack already
+        expect(counts(h.runBag())).toEqual({ oran_berry: 120, heal_seed: 10, reviver_seed: 3 });
+        expect(await atHome(h)).toEqual({ oran_berry: 5, heal_seed: 3 });
+    });
+
+    it('a parked bag that needs more slots than it has comes back whole, and the town bag stays home', async () => {
+        const hoard = Array.from({ length: 6 }, () => ({ itemKey: 'reviver_seed', count: 99 }));
+        const h = await harness({ resume: { floor: 7, belly: 60, inventory: hoard } });
+        await h.save.addToBag('oran_berry', 5);
+        const town = await h.homeBag();
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ reviver_seed: 594 });
+        expect(await h.homeBag()).toEqual(town);
+    });
+
+    it('30 Seeds in town: 10 go in with the held items, two found below open another stack, and all 12 come home', async () => {
+        const h = await harness();
+        await h.save.addToBag('reviver_seed', 30);
+        await h.save.addToBag('power_band', 2);
+        // The square's half, before the team leaves
+        expect(await h.save.moveSetOutExtrasToStorage()).toEqual([{ itemId: 'reviver_seed', qty: 20, locked: 0 }]);
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ reviver_seed: 10, power_band: 2 });
+        expect(await h.homeBag()).toEqual([]);
+
+        expect(h.store.addToInventory('reviver_seed', 2)).toBe(true);
+        expect(h.runBag().filter(stack => stack.itemKey === 'reviver_seed').map(stack => stack.count)).toEqual([10, 2]);
+        await h.save.returnLootToBag(h.runBag().map(({ itemKey, count }) => ({ itemId: itemKey, qty: count })), 'home');
+        expect(await h.save.moveBagExtrasToStorage()).toEqual([]);
+        expect(await atHome(h)).toEqual({ reviver_seed: 12, power_band: 2 });
+        expect(await h.save.getStorage()).toEqual([expect.objectContaining({ itemId: 'reviver_seed', qty: 20 })]);
+    });
+
+    it('a first entry to the Pit carries the town bag', async () => {
+        const h = await harness({ pit: true });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.enter();
+        expect(counts(h.runBag())).toEqual({ reviver_seed: 3 });
+        expect(await h.homeBag()).toEqual([]);
+        expect((await h.parked())?.inventory).toEqual([{ itemKey: 'reviver_seed', count: 3, sticky: false }]);
+    });
+});
+
+it('with bag limits off, a resumed Pit run brings the town bag in as it does today', async () => {
+    const h = await harness({ pit: true, resume: { floor: 3, belly: 60, inventory: [] } });
+    await h.save.addToBag('reviver_seed', 3);
+    await h.enter();
+    expect(h.runBag()).toEqual([{ itemKey: 'reviver_seed', count: 3 }]);
+    expect(await h.homeBag()).toEqual([]);
 });

@@ -172,8 +172,8 @@ describe('MoveBoxComponent (doc 85 §3)', () => {
         const source = readFileSync(join(APP_ROOT, 'src/app/shared/components/move-box/move-box.component.ts'), 'utf8');
         expect(source).not.toMatch(/:host\s*\{[^}]*\bheight:/);
         expect(source).toMatch(/:host\s*\{[^}]*overflow:\s*hidden/);
-        expect(source).toMatch(/\n\s*\.line\s*\{[^}]*white-space:\s*nowrap/);
-        expect(source).toMatch(/\.text\s*\{[^}]*-webkit-line-clamp:\s*var\(--move-box-text-lines, 1\)/);
+        expect(source).toMatch(/\n\s*\.line\s*\{[^}]*white-space:\s*var\(--move-box-white-space, nowrap\)/);
+        expect(source).toMatch(/\.text\s*\{[^}]*-webkit-line-clamp:\s*var\(--move-box-clamp, var\(--move-box-text-lines, 1\)\)/);
     });
 
     it('draws the full details panel in its taller slot when Q3 is answered "full"', () => {

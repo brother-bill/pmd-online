@@ -413,7 +413,7 @@ export async function pages(): Promise<SitePage[]> {
             "Every line of PMD Online's story in English, Spanish and Japanese, by act and scene, with each character's voice and the rules a line keeps.",
         h1: 'The story script',
         parent: PARENT_PATH,
-        hub: { label: 'The story script', order: 0 },
+        hub: { label: 'The story script' },
         ogType: 'article',
         body: () => indexBody(partEntries, notes),
         jsonLd: site => [articleNode(index, site.origin)],

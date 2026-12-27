@@ -359,10 +359,17 @@
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
                 "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
+                "segments_daily": "Every {{floors}} floors the pit takes on another dungeon's ground and Pokémon. The order changes every day.",
+                "strength": "Wild Pokémon are as strong as the floor, whichever dungeon they come from.",
+                "guardians": "Today's guardians: {{first}} on floor {{firstFloor}}, {{second}} on floor {{secondFloor}}.",
+                "parked_day": "Your run keeps the order of {{date}}.",
                 "items": "Items are real: your bag goes in and comes out like any other run.",
                 "picked": "If you chose Pit moves for a team member, its copy enters with those moves instead.",
                 "rest": "Every {{min}} to {{max}} floors there is a rest floor with no wild Pokémon, where Electivire teaches a move for {{cost}} Poké. Moves you can buy in one run: {{moves}}. The wild Pokémon it would have held wait on the next floor.",
-                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs."
+                "restock": "Past floor {{floors}} there is one restock in every {{floors}} floors: on one of the rest floors, Kangaskhan lets you fill each item back up to one stack from your storage and put items in, once.",
+                "resume": "If you save and leave, your Pit run keeps the bag it had. What is in your town bag stays in town when you resume.",
+                "mini_boss": "Every {{interval}} floors a mini boss guards the stairs, on a floor of its own. Each player gets {{poke}} Poké and an item for beating it.",
+                "registered": "The shiny legendary on every {{interval}}th floor can be registered with the Guild. The others can't."
             },
             "first_clear": {
                 "rule": "First clear: party capped to Lv {{level}}",
@@ -390,8 +397,9 @@
                 "preset": "Everyone plays this week's team, {{preset}}: {{team}}.",
                 "kit_preset": "Your bag stays in town. The team starts with the week's own bag.",
                 "pinned": "The floors, Pokémon and items are the same for everyone, every attempt.",
-                "unlimited": "Try as often as you like. Your best run of the week counts.",
+                "unlimited": "Practice as often as you like. Signed in, one attempt a week is rewarded, and you say which before it starts.",
                 "keeps_nothing": "Nothing comes home: no levels, recruits, money or items, and no rewards beyond your record.",
+                "keeps_nothing_weekly": "Nothing you find comes home: no levels, recruits, money or items. The rewarded attempt's seals are paid at the Trade Post instead.",
                 "solo": "Solo only: a party can talk about the seed, but nobody follows you in.",
                 "resume": "If the game closes, the attempt picks up on the floor you had reached. Resting gives the attempt up."
             }
@@ -705,6 +713,7 @@
             "band": "Seeded",
             "daily_blurb": "{{status}} · {{left}}",
             "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "weekly_blurb_reward": "{{reward}} · {{preset}} · {{status}} · {{left}}",
             "status": {
                 "open": "Today's attempt is open",
                 "in_progress": "Attempt in progress: B{{floor}}F",
@@ -727,9 +736,45 @@
                 "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
                 "what_daily": "{{floors}} floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
-                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run is kept.",
                 "share": "At the end, Copy result gives you a line to share.",
-                "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
+                "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded.",
+                "recorded_weekly": "Signed in and online, the server records your attempts. The friends board ranks each player's rewarded attempt of the week only: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
+            },
+            "reward": {
+                "status": {
+                    "unspent": "Rewarded attempt ready",
+                    "in_play": "Rewarded attempt in play",
+                    "spent": "Practice only: {{seal}}",
+                    "spent_open": "Practice only",
+                    "guest": "Sign in to earn this week's seals"
+                },
+                "panel": {
+                    "unspent": "This week's one rewarded attempt is still yours. Enter asks which this is: the rewarded attempt, or practice.",
+                    "in_play": "The attempt in play is this week's rewarded one. The seals it has banked are kept, however it ends.",
+                    "spent": "This week's rewarded attempt reached {{seal}} and paid {{poke}} Poké at the Trade Post. Every other attempt this week is practice.",
+                    "spent_none": "This week's rewarded attempt ended before its first seal. Every other attempt this week is practice.",
+                    "spent_open": "This week's rewarded attempt is already open, and is paid by the deepest floor the server recorded. Every other attempt this week is practice.",
+                    "guest": "Sign in to earn this week's seals. Until then every attempt is practice.",
+                    "asking": "Checking whether this week's rewarded attempt is still yours…",
+                    "unanswered": "The server didn't say whether this week's rewarded attempt is still yours. Enter offers to ask again.",
+                    "table": "The rewarded attempt's seals: I at B{{first}}F, II at B{{second}}F, III at B{{third}}F, IV at B{{fourth}}F, and V for taking the last floor's stairs. All five pay {{poke}} Poké and {{items}} Trial Chest items at the Trade Post, and badges for your player card."
+                },
+                "ask": {
+                    "title": "Rewarded attempt or practice?",
+                    "body": "You have one rewarded attempt a week, and it pays by the deepest floor it reaches. Practice is the same floors, as often as you like, and pays nothing.",
+                    "rewarded": "Rewarded attempt",
+                    "practice": "Practice",
+                    "retry": "Try again",
+                    "unreachable_title": "The server can't be reached",
+                    "unreachable_body": "So it can't say whether this week's rewarded attempt is still yours. Try again, or practice: practice pays nothing, and doesn't use the rewarded attempt up."
+                },
+                "confirm": {
+                    "title": "Start the rewarded attempt?",
+                    "body": "This is your one rewarded attempt this week. It counts however it ends.",
+                    "go": "Start it",
+                    "back": "Not yet"
+                }
             }
         },
         "pit_moves": {
@@ -1747,7 +1792,7 @@
             "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
             "wallet-back": "Your {{banked}} Poké from town is safe in the Persian Bank. The {{held}} Poké your team went down with is back in your purse.",
-            "unavailable": "The rescue could not be confirmed. Try again.",
+            "unavailable": "The guild couldn't confirm this rescue yet. It is kept, and the game keeps asking.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
             "claim-expired": "This rescue claim expired. No rescue reward is available.",
             "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be turned in for you as soon as it is, so there is nothing more to do.",
@@ -1858,7 +1903,10 @@
                 "close": "Close"
             },
             "rescuers-on-the-way-one": "1 rescuer on the way",
-            "rescuers-on-the-way-many": "{{count}} rescuers on the way"
+            "rescuers-on-the-way-many": "{{count}} rescuers on the way",
+            "reclaim-unavailable": "Your rescue claim ran out, and the guild couldn't be reached to claim it again. The rescue is kept for you. Try again later.",
+            "turn-in-signed-out": "Sign in to turn this rescue in. The guild confirms it for your account, and it is kept for you until then.",
+            "finished-waiting": "Finished, takes no job place"
         },
         "campaign": {
             "act1": {
@@ -1890,8 +1938,11 @@
                 "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
                 "post-intro": "There is mail for your team. It is up at the Pelipper Post Office on the Guild Grounds, where it is being sighed at.",
                 "festival": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet.",
+                "festival-wait": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet. The festival opens after {{time}} (your time).",
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
-                "long-walk": "{{partner}} wants to walk at sunset.",
+                "long-walk": "{{partner}} wants to walk at sunset. Come back to the square after {{time}} (your time).",
+                "long-walk-open": "{{partner}} wants to walk now. Go to the square.",
+                "square-reenter": "A story scene is ready in the square. Step out of the square and come back in to start it.",
                 "soul-dew": "The Soul Dew is still wrapped up in your bag. At the café, somebody has poured a second cup and is pretending not to wait.",
                 "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in.",
                 "mewtwo-epilogue": "Western Cave has been very quiet since the well. Mewtwo did say it wanted to hear who called you."
@@ -2209,7 +2260,10 @@
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
                 "craft": "Craft it under {{station}}, once a recipe scroll teaches you how",
-                "craft-story": "Craft it under {{station}}, once the story teaches you how"
+                "craft-story": "Craft it under {{station}}, once the story teaches you how",
+                "colosseum-medal": "Earn 40 Renown at Marowak's Colosseum",
+                "colosseum-laurel": "Earn 250 Renown at Marowak's Colosseum",
+                "weekly-trial-clear": "Clear all 99 floors in a rewarded Weekly Trial attempt"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",
@@ -2297,7 +2351,10 @@
                 "drag_touch": "Drag the picture to move it, or tap an arrow for one pixel.",
                 "drag_keys": "Drag the picture to move it, or press {{enter}} on it and use the arrow keys.",
                 "drag_pad": "Press {{confirm}} on the picture, then use the d-pad."
-            }
+            },
+            "arena-medal": "Arena Medal",
+            "champion-laurel": "Champion's Laurel",
+            "trial-laurel": "Trial Laurel"
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -2535,7 +2592,19 @@
             "seeded": {
                 "unavailable": "The seeded run can't start right now. Try again in a moment.",
                 "daily_spent_account": "Today's Daily Descent attempt is already spent on this account, maybe on another device. A new seed comes at 2 AM New York time.",
-                "server_generator": "This build plays a different version of today's run than the server does, so its floors would come out different. Reload for the update."
+                "server_generator": "This build plays a different version of today's run than the server does, so its floors would come out different. Reload for the update.",
+                "reward": {
+                    "spent_title": "Already used this week",
+                    "spent_body": "This week's rewarded attempt was already opened on this account, maybe on another device. You can still practice.",
+                    "no_answer_title": "The server didn't answer",
+                    "no_answer_body": "Your rewarded attempt hasn't started. If the server did open it, Try again brings that same attempt back. An offline practice isn't recorded and pays nothing.",
+                    "retry": "Try again",
+                    "practice": "Practice",
+                    "practice_offline": "Practice offline"
+                }
+            },
+            "pit": {
+                "newer": "This run was saved in a newer version of the game, and this one doesn't know its floors. Reload for the update. Your team and bag are safe."
             }
         },
         "act1": {
@@ -3934,10 +4003,10 @@
                         "grounds": "Next: a scene is waiting on the Guild Grounds.",
                         "town": "Next: a scene is waiting in town.",
                         "festival": "Next: the Lantern Festival. Head to the pond down at the Landing.",
-                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond on the next game day. A new day starts at 2:00 AM New York time.",
-                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
-                        "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
-                        "dusk": "Next: the story picks up at dusk.",
+                        "festival-tomorrow": "Next: the Lantern Festival, at the Landing pond after {{time}} (your time).",
+                        "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes after {{time}} (your time), or sooner once you clear a dungeon to the end.",
+                        "tomorrow": "Next: the story picks up after {{time}} (your time).",
+                        "dusk": "Next: the story picks up at dusk. Come back to Pokémon Square after {{time}} (your time).",
                         "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them.",
                         "post-office": "Next: a scene is waiting at the Pelipper Post Office, on the Guild Grounds."
                     },
@@ -4013,7 +4082,8 @@
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu",
                 "stairs": "The Lampkeepers' Guild",
-                "swapshop": "Swap Shop"
+                "swapshop": "Swap Shop",
+                "team_open": "{{label}} · {{count}} to register"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -5186,7 +5256,8 @@
                 "team": "The leader and up to {{count}} more Pokémon enter dungeons together.",
                 "register": "Registered Pokémon carry the guild seal. Only they can battle other players.",
                 "travel": "Pokémon from brobot or Minecraft check in and out here. One that arrives joins your box.",
-                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort."
+                "favorites": "Your starred Pokémon. Favorites come first in the box, whatever the sort.",
+                "to-register": "Pokémon that joined you and can still be registered. Registered ones carry the guild seal."
             },
             "guest": "Sign in to have the guild register your Pokémon. Everything else works exactly as it does now.",
             "empty": "No Pokémon match this page.",
@@ -5486,7 +5557,81 @@
                 "off": "Off",
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             },
-            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies."
+            "empty_duplicates": "No duplicates in storage. A shiny Pokémon and one in its usual colors do not count as copies.",
+            "no-account": {
+                "title": "Registering Pokémon",
+                "body": "This Pokémon is yours to keep and play with. Registering one with the Guild needs a free account. Pokémon that join before you sign in can't be registered later."
+            },
+            "run": {
+                "no-number": "No connection to the Guild. You can still register Pokémon from this run later, but not a shiny.",
+                "host-signed-out": "Your host is not signed in. You can still register Pokémon from this run later, but not a shiny.",
+                "pit-no-number": "No connection to the Guild. Shinies you win in the Pit on this run can't be registered.",
+                "pit-host-signed-out": "Your host is not signed in. Shinies you win in the Pit on this run can't be registered."
+            },
+            "list": {
+                "tab": "To register",
+                "title": "Register Pokémon",
+                "intro": "Choose who to register with the Guild. The others stay with you, and you can still register them later at Chansey's desk.",
+                "label": "Pokémon you can register",
+                "picked": "Register {{picked}} of {{open}}.",
+                "places": {
+                    "none": "No places left today. More open tomorrow.",
+                    "one": "1 place left today.",
+                    "other": "{{count}} places left today."
+                },
+                "column": {
+                    "pokemon": "Pokémon",
+                    "level": "Level",
+                    "joined": "Joined in",
+                    "until": "Register by"
+                },
+                "row": {
+                    "until": "Can be registered until {{date}}",
+                    "missing": "This Pokémon is not in this save.",
+                    "missing_short": "Not in this save",
+                    "picked": "Chosen. The Guild registers it as soon as it can.",
+                    "picked_short": "Chosen",
+                    "boss": "boss",
+                    "held": "Your roster had no room for this Pokémon. Set some Pokémon free and claim it, then you can register it.",
+                    "held_short": "To claim"
+                },
+                "action": {
+                    "register": "Register",
+                    "later": "Later",
+                    "done": "Done",
+                    "retry": "Try again"
+                },
+                "choose": "Choose a Pokémon first.",
+                "full": "You have chosen as many as you can register today.",
+                "sending": "Asking the Guild…",
+                "loading": "Opening the Guild Register…",
+                "unheard": "The Guild can't be reached right now. No Pokémon is lost: the list is here again when you are back online.",
+                "empty": "Nobody to register right now. Pokémon that join you on an expedition appear here, and so does the shiny from every 100th floor of the Pit.",
+                "unsent_one": "1 more Pokémon appears here once the Guild has heard of it.",
+                "unsent_other": "{{count}} more Pokémon appear here once the Guild has heard of them.",
+                "done_one": "{{name}} is registered.",
+                "done_other": "{{count}} Pokémon are registered.",
+                "outcome": {
+                    "waiting": "The Guild hasn't answered yet. Your choice is saved, and the Guild registers it as soon as it can.",
+                    "no-places": "No places left today. You can register the rest tomorrow.",
+                    "roster-full": "The Guild Register is full ({{cap}}). Set a registered Pokémon free, then try again.",
+                    "expired": "One of them can't be registered any more. It stays with you.",
+                    "account-banned": "This account is banned from online play, so it can't register Pokémon.",
+                    "account-frozen": "This account is under review, so it can't register Pokémon until that is settled.",
+                    "failed": "Something went wrong. Try again."
+                },
+                "no-boss-places": "No more bosses can be registered today, except shiny ones. More places open tomorrow."
+            },
+            "ask": {
+                "yes": "Can be registered after the run.",
+                "yes_one": "Can be registered after the run. 1 place left today.",
+                "yes_other": "Can be registered after the run. {{count}} places left today.",
+                "tomorrow": "Can be registered from tomorrow. No places left today.",
+                "no": "This Pokémon can't be registered.",
+                "boss_one": "Can be registered after the run. 1 boss place left today.",
+                "boss_other": "Can be registered after the run. {{count}} boss places left today.",
+                "boss_tomorrow": "Can be registered from tomorrow. No boss places left today."
+            }
         },
         "yard": {
             "dialog": {
@@ -7546,6 +7691,27 @@
                     "release": "Let it go",
                     "kept": "Kept. It rests in the team storage.",
                     "released": "Let go. It swam back into the pond."
+                },
+                "pier": {
+                    "button": "Fishing now: {{n}}",
+                    "title": "Fishing now",
+                    "empty": "Nobody else is fishing right now.",
+                    "more": "{{n}} more are fishing along the shore.",
+                    "moreOne": "1 more is fishing along the shore.",
+                    "rareCatch": "{{name}} landed a {{species}}!",
+                    "shinyCatch": "{{name}} landed a shiny {{species}}!",
+                    "cheer": "Cheer",
+                    "cheered": "You cheer for {{name}}!",
+                    "others": "{{n}} others are fishing here.",
+                    "othersOne": "One other is fishing here.",
+                    "doing": {
+                        "rest": "Ready to cast",
+                        "lineOut": "Waiting for a bite",
+                        "bite": "Something is biting!",
+                        "reeling": "Reeling one in",
+                        "landed": "Caught a {{species}}",
+                        "missed": "It got away"
+                    }
                 }
             }
         },
@@ -7634,8 +7800,7 @@
             },
             "open": "Open chat",
             "openUnread": "Open chat, {{unread}} unread",
-            "title": "Team Chat",
-            "help": "Chat help",
+            "title": "Chat",
             "dungeonTitle": "Dungeon log and chat",
             "close": "Close chat",
             "collapse": "Collapse the chat",
@@ -7684,21 +7849,25 @@
             "emptyWorldTalk": "No messages yet. Everyone standing here sees what you say.",
             "emptyWorldPartyTalk": "No messages yet. Everyone standing here and your party see what you say.",
             "openWorldTalk": "Open chat: everyone here can see what you say",
-            "startParty": "Play Together…",
             "channel": {
                 "team": "Team",
                 "town": "Town",
-                "nowTeam": "Team: only your party hears what you say.",
-                "nowTown": "Town: everyone standing here and your party hear what you say.",
+                "nowTeam": "Only your party hears what you say.",
+                "nowTown": "Everyone standing here and your party hear what you say.",
                 "speech": "{{channel}} chat, {{line}}",
                 "friends": "Friends",
                 "label": "Who hears what you say",
-                "pick": "Talk to: {{channel}}",
-                "nowTownAlone": "Town: everyone standing here hears what you say.",
-                "nowFriends": "Friends: only {{name}} hears what you say.",
-                "nowFriendsPick": "Friends: only the friend you pick hears what you say."
+                "pick": "Channel: {{channel}}",
+                "nowTownAlone": "Everyone standing here hears what you say.",
+                "nowFriends": "Only {{name}} hears what you say.",
+                "nowFriendsPick": "Only the friend you pick hears what you say.",
+                "guild": "Guild",
+                "nowGuild": "Guildmates in Zosma who have this channel on hear what you say.",
+                "nameTeam": "Team chat",
+                "nameTown": "Town chat",
+                "nameGuild": "Guild chat"
             },
-            "emptyTeamChannel": "No messages yet. On Team, only your party sees what you say.",
+            "emptyTeamChannel": "No messages yet. In Team chat, only your party sees what you say.",
             "ui": {
                 "label": "Chat and dungeon log",
                 "show": "Show",
@@ -7718,8 +7887,7 @@
                 "resizeHint": "Resize the chat: drag up or right to grow it, or press it, then use the arrow keys or the d-pad",
                 "moved": "Chat moved.",
                 "resized": "Chat resized.",
-                "restored": "The chat is back where it was.",
-                "reset": "Reset position and size"
+                "restored": "The chat is back where it was."
             },
             "actions": {
                 "title": "Actions for {{name}}",
@@ -7768,6 +7936,14 @@
                 "notSent": "That line was not sent. You can send it again.",
                 "toYou": "{{name}} to you",
                 "youTo": "You to {{name}}"
+            },
+            "guild": {
+                "label": "Guild channel",
+                "hint": "Talk with your Guild from anywhere in Zosma. While it is on, guildmates who have it on too see where you are, in words such as “In the square” or “Out exploring”, and nobody else does. Off, you send nothing, receive nothing and see nobody. Nothing you say here is saved.",
+                "placeholder": "Message your Guild…",
+                "empty": "No messages yet. In Guild chat, guildmates anywhere in Zosma see what you say.",
+                "unheard": "No guildmate was around to hear this.",
+                "lost": "The Guild channel is not available right now. Your line stays here and is not sent."
             }
         },
         "party": {
@@ -8812,6 +8988,12 @@
             "accepted": "{{name}} joined your team! It's waiting at Kangaskhan Storage.",
             "declined": "Declined for now. It will wait in the mailbox in the square, and you can accept it there any time.",
             "finalNote": "Accepting is final. A declined gift stays in the mailbox until you accept it.",
+            "answers": {
+                "ticket": "About your report #{{number}}",
+                "youWrote": "You wrote:",
+                "playerReport": "About the player report you sent on {{date}}",
+                "reasonStory": "A story they shared"
+            },
             "letter": {
                 "from": "A message from the developer",
                 "gotIt": "Got it",
@@ -8948,6 +9130,9 @@
                 "count": "Matches: {{count}}",
                 "done": "Done"
             },
+            "favorite": {
+                "full": "No room for more favorites. Take a star off another item first."
+            },
             "eggs": {
                 "tab": "Eggs",
                 "note": "Steps only count in your bag.",
@@ -9049,6 +9234,17 @@
                 "town": "Usable",
                 "town_aria": "usable in town",
                 "held_by": "Held by {{name}}"
+            },
+            "limit": {
+                "stack": "{{max}} a stack",
+                "locked": "{{count}} locked: storage is full.",
+                "moved": {
+                    "title": "Extra items moved to storage",
+                    "intro": "Your bag is out of slots. These are in storage now:",
+                    "set-out": "Only one stack of each item goes into a dungeon. These are in storage now:",
+                    "row": "{{item}} ×{{count}}",
+                    "continue": "Continue"
+                }
             }
         },
         "shop": {
@@ -9258,7 +9454,8 @@
                 "bought": "Bought {{item}}!",
                 "bought_bundle": "Bought {{item}} ×{{count}}!",
                 "sold": "Sold {{item}} for {{price}} Poké.",
-                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”"
+                "bought_back": "{{keeper}}: “Changed your mind? {{item}} is yours again, for {{price}} Poké.”",
+                "to_storage": "Your bag is full, so {{count}} went to storage."
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
@@ -9385,6 +9582,21 @@
                 "body": "A staircase that was not on any map leads somewhere else. Go down?",
                 "confirm": "Go down"
             },
+            "shortcut": {
+                "title": "A shortcut!",
+                "body": "A tunnel opens beside the stairs. It comes out on B{{floor}}F and skips {{count}} floors. You will miss everything on them.",
+                "target": "The team you are looking for is on B{{target}}F.",
+                "take": "Shortcut to B{{floor}}F",
+                "stairs": "Take the stairs",
+                "stay": "Stay here",
+                "party": {
+                    "title": "Take the shortcut?",
+                    "body": "{{name}} found a tunnel to B{{floor}}F. It skips {{count}} floors, and you will miss everything on them. You go only if everybody says yes.",
+                    "note": "{{seconds}} seconds to answer. No answer means no.",
+                    "yes": "Yes",
+                    "no": "No, take the stairs"
+                }
+            },
             "sealedStairs": {
                 "title": "A sealed staircase!",
                 "body": "A padlock the size of your head, and a {{item}} in your bag that fits it. Use the {{item}}?",
@@ -9412,7 +9624,8 @@
                     "title": "{{species}} wants to join your team!",
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
-                }
+                },
+                "pit-shout": "YOU SHALL NOT PASS!"
             },
             "request-leave": {
                 "title": "Leave the dungeon?",
@@ -9498,6 +9711,7 @@
                     "pond": "Whiscash Pond",
                     "courier": "Courier"
                 },
+                "pondFishing": "Whiscash Pond · {{n}} fishing",
                 "sign": {
                     "title": "↓ The Landing",
                     "body": "Fishing · Trade Post · Spring",
@@ -9827,6 +10041,7 @@
             },
             "wheel": {
                 "label": "Emote wheel",
+                "open": "Emotes",
                 "empty": "Empty slot {{n}}",
                 "hintKeys": "Arrows to choose · Enter to send · E to arrange · Esc to cancel",
                 "hintPad": "D-pad / stick to choose · Ⓐ to send · Ⓧ to arrange · Ⓑ to cancel",
@@ -10049,7 +10264,8 @@
                 "member": "Whose moves are we talking about?",
                 "page": "What can I do for {{name}}?",
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
-                "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
+                "egg": "{{base}}'s egg moves. They never come up on their own.",
+                "egg-hatched": "{{name}} hatched from an Egg, so each one costs {{cost}} Poké instead of {{full}}.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
                 "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
                 "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
@@ -10060,6 +10276,7 @@
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
+                "egg-row-hatched": "Egg move: {{cost}} Poké instead of {{full}} (hatched from an Egg)",
                 "egg-locked": "Egg moves: Silver rank teams only",
                 "tm-row": "TM moves: paid in crafted materials"
             },
@@ -10393,6 +10610,8 @@
                 "slip": "Walks on water. Lava and chasms stay closed.",
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
                 "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
+                "vitalThrow": "A foe next to it that hits it with a physical attack is thrown into another foe.",
+                "enraged": "Each time it takes damage, its Attack rises one stage.",
                 "throatChop": "Can't use sound-based moves.",
                 "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
                 "grounded": "Held on the ground: Ground-type moves hit it.",
@@ -10623,7 +10842,7 @@
             },
             "boardDepth": {
                 "reach": "A daily job can point at any floor of its dungeon from {{first}} down to the last one before the boss. About {{percent}}% of them point into the deeper half.",
-                "unlock": "Dungeons grow longer along the main quest, so the more of them you have opened, the deeper the jobs you can finish. The deepest go down to {{deepest}}. Your team rank does not change the board: every player sees the same jobs.",
+                "unlock": "Dungeons grow longer along the main quest, so the more of them your team has reached, the deeper the jobs on its board. The deepest go down to {{deepest}}.",
                 "pay": "Deeper jobs pay more: each floor below the first adds {{percent}}% of the job’s base pay, in Poké and in rank points. Before the random change, a {{stars}}-star job pays {{nearMoney}} Poké and {{nearRp}} points on {{near}}, and {{farMoney}} Poké and {{farRp}} points on {{far}}."
             },
             "floorGeneration": {
@@ -10635,6 +10854,7 @@
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
                     "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and a few traps of its own where its row says so, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
+                    "houseOwn": "Dungeons that are also in Explorers of Sky use that game's Monster House chance on each floor, so some never have one. Each dungeon's own page lists its floors.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -10648,6 +10868,7 @@
                 "creditsLink": "Credits and asset sources",
                 "dungeonHeading": "How its floors are generated",
                 "dungeonIntro": "{{name}} is dungeon level {{dl}}, so its floors use the settings for levels {{min}}–{{max}}.",
+                "dungeonHouses": "Its Monster House chances are its own, taken from Explorers of Sky.",
                 "dungeonCaption": "{{name}}: floor settings at dungeon level {{dl}} (every count is per floor)",
                 "pageLink": "How floors are generated at every dungeon level",
                 "row": {
@@ -10687,6 +10908,10 @@
                     "removed": "Removed",
                     "reinforcements": "One more every {{turns}} turns, up to {{max}} at once",
                     "chance": "{{percent}}% chance",
+                    "houseOwnExact": "Own chances ({{count}} of these dungeons): {{percent}}%",
+                    "houseOwnRange": "Own chances ({{count}} of these dungeons): {{min}}–{{max}}%",
+                    "houseOnFloor": "{{percent}}% on floor {{floor}}",
+                    "houseOnFloors": "{{percent}}% on floors {{min}}–{{max}}",
                     "never": "Never",
                     "none": "None",
                     "buried": "{{range}}, inside the walls",
@@ -10718,6 +10943,8 @@
                     "any-category": "Any category",
                     "learned-by": "Learned by",
                     "any-pokemon": "Any Pokémon",
+                    "my-team": "My team",
+                    "team-member": "My team: {{name}}, level {{level}}",
                     "how": "How it learns it",
                     "any-way": "Any way"
                 },
@@ -10730,6 +10957,7 @@
                     "all": "{{count}} moves.",
                     "some": "Moves that match: {{count}} of {{total}}.",
                     "shown": "Showing the first {{shown}}.",
+                    "team": "Moves already known are left out.",
                     "none": "No moves match."
                 },
                 "clear": "Clear the filters",
@@ -10751,7 +10979,16 @@
                     "at-level": "Level {{level}}",
                     "on-evolving": "On evolving"
                 },
+                "team": {
+                    "relearn": "Electivire gives it back",
+                    "egg": "Egg move, from Electivire",
+                    "none": "Nobody on your team can learn it."
+                },
                 "link": "Link to this move"
+            },
+            "readMore": {
+                "button": "Read more in the Wiki",
+                "about": "Wiki: read more about {{move}}"
             }
         },
         "restaurant": {
@@ -11104,6 +11341,7 @@
                     "explorationTeamTheme": "Pokémon Exploration Team Theme",
                     "sacredShrine": "Sacred Shrine",
                     "nightTown": "Night Town",
+                    "sovereignGrimoire": "Realm of Sovereign Grimoire",
                     "friendAreaSwampDx": "Friend Area: Swamp (Rescue Team DX)",
                     "dangerTrouble": "Danger! There's Trouble!",
                     "mtThunderDx": "Mt. Thunder (Rescue Team DX)",
@@ -11236,7 +11474,23 @@
                 "glance": "See the whole room",
                 "showOrder": "Table {{table}}'s order",
                 "ordersShort": "Orders",
-                "headChef": "Head chef"
+                "headChef": "Head chef",
+                "slips": {
+                    "move": "Move the order slips",
+                    "moveHint": "Move the order slips: drag this, or press it, then use the arrow keys or the d-pad",
+                    "resize": "Resize the order slips",
+                    "resizeHint": "Resize the order slips: drag up or right to grow them, or press it, then use the arrow keys or the d-pad",
+                    "fold": "Fold the order slips",
+                    "unfold": "Unfold the order slips",
+                    "moved": "Order slips moved.",
+                    "resized": "Order slips resized.",
+                    "restored": "The order slips are back where they were.",
+                    "reset": {
+                        "label": "Reset the café's order slips",
+                        "hint": "Puts the order slips in the café back in their usual place at their usual size, unfolded. Remembered on this device.",
+                        "done": "The order slips are back in their usual place."
+                    }
+                }
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -11867,7 +12121,34 @@
                 "special": "Special, pays extra",
                 "upgrades": "Upgrades on loan",
                 "start": "Start",
-                "back": "Back"
+                "back": "Back",
+                "board": {
+                    "title": "Friends board",
+                    "about": "You and your friends, highest takings first.",
+                    "weeks": "Which week",
+                    "thisWeek": "This week",
+                    "lastWeek": "Last week",
+                    "loading": "Loading the board…",
+                    "empty": "Nobody on your friends list has finished this week's shift yet.",
+                    "emptyLast": "Nobody on your friends list finished last week's shift.",
+                    "signedOut": "Sign in to put your best on the board and see your friends' results.",
+                    "unavailable": "The board can't be reached right now.",
+                    "retry": "Try again",
+                    "close": "Close",
+                    "you": "{{name}} (you)",
+                    "col": {
+                        "rank": "Rank",
+                        "player": "Player",
+                        "takings": "Takings",
+                        "served": "Served"
+                    },
+                    "standing": {
+                        "sent": "Your best is on the friends board.",
+                        "waiting": "Your best isn't on the friends board yet. It's sent when the server can be reached.",
+                        "guest": "Your best is kept on this device. Sign in to put it on the friends board.",
+                        "closed": "That week is over, so this best isn't sent to the friends board."
+                    }
+                }
             },
             "recipes": {
                 "title": "Recipes",
@@ -12092,6 +12373,7 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
+                "fishingCheer": "Cheer for a rare catch",
                 "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Try the 3D view again",
@@ -12749,6 +13031,7 @@
             "sos-waiting": "🆘 Your team awaits rescue. Items stay with them until then.",
             "mission-done": "📜 {{mission}}: reward handed over in town",
             "rescues": "💖 Rescued {{count}} fallen team(s)!",
+            "floors-skipped": "Floors skipped by shortcut: {{count}}",
             "team": "The team",
             "stat": {
                 "atk": "ATK",
@@ -12761,7 +13044,8 @@
             "boost-hint": "= boosted by items/vitamins",
             "return": "Return to town",
             "unknown-dungeon": "the dungeon",
-            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)"
+            "boss-reward": "💰 Boss reward: {{amount}} Poké (first clear)",
+            "register-next": "Choose who to register"
         },
         "reward": {
             "thanks": {
@@ -13339,11 +13623,10 @@
                 "empty": "No kit pieces yet. You win one after each bout you win (Spoils), and Kecleon's stall sells them.",
                 "lede": "Kit pieces add to your whole army, every bout of this run. Up to {{slots}} pieces.",
                 "piece": "Piece {{n}}",
-                "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
-                "noEffect": "On {{side}}: no effect this bout.",
-                "pickSide": "Pick a side to see which fighters each piece reaches.",
+                "applies": "On your army: {{n}} of {{total}} fighters ({{groups}}).",
+                "noEffect": "On your army: no effect this bout.",
                 "total": "Total",
-                "totalOn": "Total on {{side}}",
+                "totalOn": "Total on your army",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
                 "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
                 "onArmy": "Your kit on your army:",
@@ -13396,7 +13679,7 @@
                 "resumeButton": "Resume"
             },
             "standing": "{{n}}/{{total}} standing",
-            "hp": "{{side}} side at {{pct}}% HP",
+            "hp": "{{side}}: {{pct}}% HP",
             "turn": "Turn {{n}}/{{limit}}",
             "result": {
                 "label": "Bout result",
@@ -13460,10 +13743,12 @@
                 "regen": "{{who}} healed {{n}} HP from your kit.",
                 "faint": "{{who}} fainted.",
                 "ko": "{{who}} was knocked out by {{by}}.",
-                "kit": "Your kit is on {{side}}: {{n}} pieces.",
+                "kit": "Kit pieces on your army: {{n}}.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
                 "endWin": "{{side}} wins the bout.",
+                "endWinArmy": "Your army wins the bout.",
+                "endWinOpponent": "The opponent wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
                 "tag": {
@@ -13473,21 +13758,17 @@
                 },
                 "newLines": "{{n}} new below: jump to the newest",
                 "more": "Also {{n}} more in the log.",
-                "item": "{{side}} used the {{item}}.",
+                "item": "Your army used the {{item}}.",
                 "itemHit": "{{who}} took {{dmg}} damage."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
                 "hp": "{{pct}}% HP",
                 "kos": "KOs {{n}}",
-                "momentum": "Momentum",
-                "momentumSide": "{{side}} pressing",
-                "momentumEven": "Even",
-                "tug": "Red {{red}}% against Blue {{blue}}%",
-                "backed": "Your army"
+                "tug": "Share of the HP left: {{first}} {{firstPct}}%, {{second}} {{secondPct}}%"
             },
             "hop": {
-                "pickTitle": "Take control of a fighter on {{side}}.",
+                "pickTitle": "Take control of a fighter in your army.",
                 "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
@@ -13786,7 +14067,47 @@
                 "copy": "Copy result",
                 "copied": "Result copied.",
                 "copyFailed": "Couldn't copy. Select the line and copy it yourself.",
-                "bout": "Daily Card {{day}} · {{bout}}"
+                "bout": "Daily Card {{day}} · {{bout}}",
+                "standing": {
+                    "counted": "This result is on your friends' ranking.",
+                    "other": "Your first result today is the one your friends see.",
+                    "otherDay": "Your first result that day is the one your friends see.",
+                    "late": "This result was sent too late to count on your friends' ranking.",
+                    "lateDay": "Your Daily Card of {{day}} was sent too late to count on your friends' ranking.",
+                    "waiting": "This result is waiting to be sent to your friends' ranking.",
+                    "guest": "This result is not sent to a friends ranking, because you are not signed in.",
+                    "banned": "This account is banned from online play, so your results are not on your friends' ranking.",
+                    "frozen": "This account is under review, so your results are not on your friends' ranking until that is settled."
+                },
+                "board": {
+                    "title": "Friends ranking",
+                    "days": "Which day",
+                    "today": "Today",
+                    "yesterday": "Yesterday",
+                    "about": "You and your friends on the same card: most bouts won first, then most Poké. Rank pays nothing.",
+                    "loading": "Loading the ranking…",
+                    "guest": "The ranking needs an account. Your result stays in this save.",
+                    "unavailable": "The ranking cannot be read right now.",
+                    "retry": "Try again",
+                    "friends": "Friends",
+                    "noFriends": "Add friends to see how they did on the same card.",
+                    "nobodyToday": "Nobody has played today's card yet.",
+                    "nobodyYesterday": "Nobody has a result on yesterday's card.",
+                    "noFriendPlayed": "None of your friends has played this card yet.",
+                    "unfinished": "Finish today's card to see how they did.",
+                    "names": "Friends who have played:",
+                    "own": "Your result:",
+                    "you": "{{name}} (you)",
+                    "other": "Played a different card ({{code}})",
+                    "col": {
+                        "rank": "Rank",
+                        "player": "Player",
+                        "won": "Bouts won",
+                        "bouts": "Bouts",
+                        "paid": "Poké",
+                        "end": "How it ended"
+                    }
+                }
             },
             "end": {
                 "champion": "Champion! {{amount}} P paid out.",
@@ -13888,6 +14209,37 @@
                 "total": "Paid out",
                 "amount": "{{amount}} P",
                 "plus": "+{{amount}} P"
+            },
+            "renown": {
+                "title": "Renown",
+                "line": "Renown {{points}}. {{look}} at {{at}}.",
+                "lineAll": "Renown {{points}}.",
+                "lineUnreadable": "Your Renown can't be read.",
+                "gain": "+{{points}} Renown",
+                "opened": "New: {{look}}",
+                "said": "{{line}}.",
+                "about": "Every bout you win earns Renown: {{first}} for bout 1, rising to {{last}} for bout {{bout}}, and {{final}} for the Final. Nothing takes it away, and each look it opens is yours for good.",
+                "unreadable": "Your Renown can't be read, so nothing is added to it and no choice can be changed. Nothing was erased; ask for help if this keeps happening.",
+                "open": "Open",
+                "needs": "Opens at {{at}} Renown",
+                "flags": "Flag colors",
+                "flagsText": "Pick the color of the flags around your arena.",
+                "color": {
+                    "painted": "As painted",
+                    "gold": "Gold",
+                    "green": "Green",
+                    "violet": "Violet",
+                    "teal": "Teal"
+                },
+                "fans": "Your starter's fans",
+                "fansText": "A block of your starter's species fills the front seats of your arena.",
+                "fansOn": "Fans: on",
+                "fansOff": "Fans: off",
+                "medalText": "A necklace piece, worn wherever your Pokémon goes.",
+                "laurelText": "A hat, worn wherever your Pokémon goes.",
+                "wear": "Put it on in the Wardrobe.",
+                "later": "A change to your arena shows at your next bout or visit.",
+                "failed": "That choice couldn't be saved. Please try again."
             }
         },
         "loading": {
@@ -16839,7 +17191,8 @@
         "act4": {
             "nudge": {
                 "festival": "Paper lanterns are going up at the Landing again. Ogerpon has asked three times whether guests get one.",
-                "walk": "The Chasm, tomorrow."
+                "walk": "The Chasm, tomorrow. Come back to the square after {{time}} (your time).",
+                "walk-open": "Today, the Chasm. Go to the square: {{partner}} is ready to walk."
             },
             "road": {
                 "name": "The Map Road",
@@ -18482,7 +18835,8 @@
                 "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
-                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way",
+                "claim-rescue-guildmate": "Your guildmate. {{claim}}"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -18507,7 +18861,8 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "set-out-in-time": "Set out before the first rescue lands and you get the item too"
+                "set-out-in-time": "Set out before the first rescue lands and you get the item too",
+                "guildmate": "Your guildmate"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -18545,7 +18900,9 @@
                 "bag": "Bag expanded to {{slots}} slots.",
                 "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots.",
                 "recipe": "📜 New recipe: {{name}}",
-                "quest": "📌 New job on the bulletin board: {{title}}"
+                "quest": "📌 New job on the bulletin board: {{title}}",
+                "shortcuts": "You can now find shortcuts on rescues deeper than B{{floor}}F.",
+                "shortcuts-more": "You will find shortcuts on long rescues more often."
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",
@@ -18686,9 +19043,27 @@
                 "raid-veteran": {
                     "name": "Raid Veteran",
                     "about": "Cleared the weekly raid in ten different weeks."
+                },
+                "trial-explorer": {
+                    "name": "Trial Explorer",
+                    "about": "Reached B25F in a rewarded Weekly Trial attempt."
+                },
+                "trial-expert": {
+                    "name": "Trial Expert",
+                    "about": "Reached B50F in a rewarded Weekly Trial attempt."
+                },
+                "trial-master": {
+                    "name": "Trial Master",
+                    "about": "Cleared all 99 floors in a rewarded Weekly Trial attempt."
+                },
+                "trial-veteran": {
+                    "name": "Trial Veteran",
+                    "about": "Reached B25F in the rewarded Weekly Trial attempt in ten different weeks."
                 }
             },
             "guild": "Guild: {{guild}}",
+            "guildmate": "Guildmate",
+            "guild-mark": "Show my Guild to other players",
             "visit-home": {
                 "label": "Visit home",
                 "name": "Visit {{name}}'s home"
@@ -19229,7 +19604,46 @@
             }
         },
         "guild-corner": {
-            "stand-in": "{{player}}'s {{species}}"
+            "stand-in": "{{player}}'s {{species}}",
+            "week-home": "Home of the week: {{player}}",
+            "week-home-own": "Home of the week: yours"
+        },
+        "guild_book": {
+            "title": "The Guild's Book",
+            "this-week": "This week",
+            "week": "Week of {{date}}",
+            "founded": "{{names}} founded the Guild.",
+            "joined": {
+                "one": "{{names}} joined.",
+                "many": "{{names}} joined."
+            },
+            "rescues": {
+                "one": "{{names}} answered a call for help.",
+                "many": "{{names}} answered {{count}} calls for help."
+            },
+            "raid": {
+                "one": "{{names}} cleared the raid: {{boss}}.",
+                "many": "{{names}} cleared the raid: {{boss}}."
+            },
+            "lamps": {
+                "2": "Both lamps were lit.",
+                "3": "All three lamps were lit.",
+                "4": "All four lamps were lit.",
+                "5": "All five lamps were lit."
+            },
+            "number": {
+                "2": "two",
+                "3": "three",
+                "4": "four",
+                "5": "five",
+                "6": "six",
+                "7": "seven",
+                "8": "eight",
+                "9": "nine"
+            },
+            "blank": "This page is blank.",
+            "reading": "Turning the page…",
+            "unreadable": "This page can't be read right now."
         },
         "guild_roll": {
             "title": "Guild Roll",
@@ -19324,6 +19738,19 @@
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
+                "online-recently": "Online recently",
+                "last-online": "Last online {{when}}",
+                "last-online-over": "Last online over {{days}} days ago",
+                "actions": "Actions for {{player}}",
+                "last-online-while": "Last online a while ago",
+                "around": {
+                    "square": "In the square",
+                    "town": "In town",
+                    "out": "Out exploring",
+                    "around": "Around now"
+                },
+                "played-this-week": "Played this week",
+                "channel-off": "To see who is around and talk with your Guild, turn on the Guild channel in Settings ▸ Chat.",
                 "make-leader": "Make leader",
                 "make-officer": "Make officer",
                 "make-member": "Make member",
@@ -19332,7 +19759,9 @@
                 "apply": "Ask to join",
                 "applied": "You asked to join. The Guild's leader or an officer will answer.",
                 "applied-now": "You asked to join {{guild}}.",
-                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted."
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
+                "join-freely": "You can join without asking",
+                "join": "Join"
             },
             "applications": {
                 "heading": "Asking to join",
@@ -19446,6 +19875,12 @@
                 "declined-for-good": "They asked not to be asked again.",
                 "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
                 "rename-cooldown": "A Guild can be renamed once a week.",
+                "night-out-of-range": "Guild night can only be set for the next few days. Please pick another evening.",
+                "night-change-wait": "Guild night can change once a day.",
+                "night-changed": "Guild night has changed. Here is the new one.",
+                "reward-gone": "There is no reward from that night to collect.",
+                "night-not-on": "That guild night isn’t on right now.",
+                "joined-too-late": "You just joined, so your first reward can come on the next guild night.",
                 "leader-must-hand-over": "Make an officer the leader before you leave.",
                 "role-unchanged": "They already have that role.",
                 "rate-limited": "Too many requests at once. Please try again in a moment.",
@@ -19456,7 +19891,114 @@
                 "account-banned": "This account is banned from online play, so it can't make changes on the Guild Roll.",
                 "account-frozen": "This account is under review. It can't make changes on the Guild Roll until that is settled."
             },
-            "lampkeepers-emblem": "The Lampkeepers' Guild"
+            "lampkeepers-emblem": "The Lampkeepers' Guild",
+            "homes": {
+                "heading": "Home of the week",
+                "week": "{{player}}'s home",
+                "week-own": "This week it's your home!",
+                "week-none": "No home is open to everyone right now.",
+                "note": "Homes open to everyone take turns, one a week. The road sign by your home is where you open your door.",
+                "list": "Guildmates' open homes",
+                "changed": "Changed since your last visit"
+            },
+            "rename": {
+                "open": "Rename",
+                "heading": "Rename the Guild",
+                "intro": "A Guild can be renamed once a week.",
+                "done": "The Guild is called {{guild}} now.",
+                "wait": "You can rename the Guild again on {{date}}."
+            },
+            "edit": {
+                "open": "Edit",
+                "heading": "Edit the Guild",
+                "intro": "Change your Guild's tag, its emblem, and whether it is open to new players.",
+                "done": "Your changes are saved.",
+                "join-freely": "Anyone can join without asking",
+                "join-freely-hint": "Players join at once while there is room. Someone your Guild declined or removed still has to ask."
+            },
+            "save": "Save",
+            "saving": "Saving…",
+            "unchanged": "Nothing was changed.",
+            "news": {
+                "invite": "{{guild}} invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "invites": "{{count}} Guilds invited you to join. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "request": "{{player}} wants to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "requests": "{{count}} players want to join your Guild. Answer at the Guild Roll, in the hall of the Lampkeepers' Guild.",
+                "accepted": "{{guild}} said yes. You're a member now!",
+                "declined": "Your request to join {{guild}} wasn't accepted.",
+                "dismiss": "OK"
+            },
+            "lamps": {
+                "heading": "This week's lamps",
+                "count": "{{lit}} of {{size}} lit. A new row goes up on Monday.",
+                "unlit": "Not lit",
+                "you": "You",
+                "past-member": "A past member",
+                "deed": {
+                    "board": "a board job",
+                    "rescue": "a rescue",
+                    "raid": "the raid"
+                },
+                "full": "Every lamp is lit this week!",
+                "yours-lit": "Your lamp is lit. Thank you!",
+                "lit-elsewhere": "You already lit a lamp this week, in another Guild.",
+                "pennant-next": "When the last one is lit, {{boss}}'s pennant goes up under your banner, for good.",
+                "pennant-up": "{{boss}}'s pennant is up under your banner.",
+                "pennant-had": "{{boss}}'s pennant already hangs under your banner.",
+                "how": {
+                    "heading": "Light one yourself",
+                    "board": "Turn in one job from the daily board",
+                    "rescue": "Answer one SOS from the rescue board",
+                    "raid": "Clear this week's raid",
+                    "note": "Any one of these lights your lamp. Each member lights one a week."
+                },
+                "none-alone": "A row of lamps takes two or more. Invite a friend, and yours goes up on the next Monday.",
+                "none-yet": "Your Guild's lamps go up on Monday.",
+                "pennants": "Pennants"
+            },
+            "night": {
+                "heading": "Guild night",
+                "line": "Guild night: {{day}} at {{time}}",
+                "when": "{{day}} at {{time}}",
+                "activity": {
+                    "raid": "The raid",
+                    "cafe": "Spinda's Café",
+                    "fishing": "Fishing",
+                    "colosseum": "The Colosseum",
+                    "home-visit": "A home visit"
+                },
+                "come": "I'll come",
+                "not-come": "I can't come after all",
+                "coming": "Coming: {{names}}",
+                "today": "Tonight is guild night: {{activity}}, at {{time}}.",
+                "started": "Guild night has started in the square.",
+                "dismiss": "OK",
+                "pick": "Pick guild night",
+                "stop": "Stop guild night",
+                "wait": "Guild night can change once a day. You can change it again {{when}}.",
+                "wait-today": "today at {{time}}",
+                "wait-tomorrow": "tomorrow at {{time}}",
+                "stop-body": "Guild night can change once a day, so you can pick a new one tomorrow.",
+                "stopped": "Guild night has been stopped.",
+                "form": {
+                    "hint": "It comes round every week, and everyone sees it in their own local time. It can change once a day.",
+                    "day": "Day",
+                    "time": "Time",
+                    "activity": "What to do"
+                },
+                "reward": {
+                    "offer": "Do one of these with a guildmate on guild night, and you each get {{amount}} Poké. Once a week.",
+                    "raid": "The raid: reach the boss together, win or lose.",
+                    "cafe": "Spinda's Café: work a whole shift together.",
+                    "fishing": "Fishing: land {{count}} catches each.",
+                    "colosseum": "The Colosseum: finish a run each, win or lose.",
+                    "home-visit": "A home visit: spend {{count}} minutes in the same home.",
+                    "meet": "Meet up in Zosma first, so we know you came together.",
+                    "waiting": "You're done! You get your {{amount}} Poké once a guildmate you met tonight has done it too.",
+                    "earned": "You have this week's {{amount}} Poké.",
+                    "thanks": "Thanks for coming to guild night! You got {{amount}} Poké."
+                }
+            }
         },
         "playerStories": {
             "editor": {
@@ -20221,6 +20763,31 @@
                 "teach": "Teach it: {{cost}} Poké",
                 "other": "Choose another move"
             }
+        },
+        "pit-restock": {
+            "title": "Kangaskhan's Restock",
+            "lede": "Fill each item up to one stack, store what you like, then confirm once. Until then nothing moves, and closing this keeps the restock for later.",
+            "used": "You already restocked here. There is one restock in every {{floors}} floors.",
+            "continue": "Continue",
+            "stored": "{{count}} in storage",
+            "held": "{{count}} in your bag",
+            "taking": "Taking {{count}}",
+            "storing": "Storing {{count}}",
+            "fills": "Fills up to {{max}}",
+            "no-slot": "No free slot",
+            "full-stack": "You have a full stack",
+            "one-stack": "A restock fills an item up to one stack: {{max}}.",
+            "no-more": "That is all there is.",
+            "storage-full": "Storage is full",
+            "found-here": "Picked up on this floor, so it stays in your bag",
+            "fill": "Take as many as fit: {{count}}",
+            "none": "Take none",
+            "fill-store": "Store as many as fit: {{count}}",
+            "none-store": "Store none",
+            "slots": "Free bag slots: {{free}} of {{cap}}",
+            "bag-over": "Free slots your bag still needs: {{count}}. Store more or take less.",
+            "storage-over": "Storage has no room for all of this. Store less or take more.",
+            "confirm": "Confirm"
         }
     },
     "species": {
@@ -20642,6 +21209,9 @@
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
                 "flung": "{{name}} hurled {{target}} at {{other}}!",
+                "stole-item": "{{name}} took {{target}}'s {{item}}!",
+                "knocked-item": "{{name}}'s {{item}} was knocked to the ground!",
+                "ate-item": "{{name}} took {{target}}'s {{item}} and ate it!",
                 "hp-cost": "{{name}} paid {{amount}} HP!",
                 "healing-wish-cost": "{{name}} gave up its own strength for its team!",
                 "left-at-one-hp": "{{name}} was left with 1 HP!",
@@ -21051,6 +21621,15 @@
                     "expired": "{{name}}'s shell trap was never set off.",
                     "sprung": "{{name}}'s shell trap went off!"
                 },
+                "vitalThrow": {
+                    "applied": "{{name}} is ready to throw its attacker!",
+                    "expired": "{{name}}'s Vital Throw wore off.",
+                    "thrown": "{{source}} threw {{name}} clear!"
+                },
+                "enraged": {
+                    "applied": "{{name}} is seething with rage!",
+                    "expired": "{{name}}'s rage cooled off."
+                },
                 "throatChop": {
                     "applied": "{{name}} can't use sound-based moves!",
                     "expired": "{{name}}'s throat is free again."
@@ -21186,7 +21765,7 @@
                 "joined": "Joined the expedition on B{{floor}}F.",
                 "bazaar-lede": "Lamps, stalls, and five keepers who have been here a while…",
                 "quiet-room": "A quiet room, and nobody else in it…",
-                "shiny-nearby": "✨ Something on this floor is sparkling…",
+                "shiny-nearby": "You hear a shiny sparkle somewhere on this floor.",
                 "shiny-sighted": "✨ A shiny {{name}} appeared!",
                 "shop-here": "There is a Kecleon shop on this floor!",
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
@@ -21198,7 +21777,10 @@
                 "reinforcement-april-fools": "your taking too long",
                 "rest-floor": "A rest floor. No wild Pokémon come here, and no wind blows.",
                 "mini-boss": "{{name}} is guarding the stairs!",
-                "tutor-refused": "Electivire could not teach that move. Nothing was charged."
+                "tutor-refused": "Electivire could not teach that move. Nothing was charged.",
+                "restocked": "Items taken from your storage: {{count}}.",
+                "restock-stored": "Items put into your storage: {{count}}.",
+                "restock-failed": "The restock did not go through. Your storage and your bag are as they were. Talk to Kangaskhan to try again."
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -21210,7 +21792,8 @@
                 "sealed-somewhere": "A staircase on this floor is sealed shut…",
                 "mission-stayed": "You stayed on this floor to finish the job.",
                 "shut": "The stairs are shut until {{name}} is beaten.",
-                "stayed": "You stayed on this floor."
+                "stayed": "You stayed on this floor.",
+                "shortcut-landed": "You come out on B{{floor}}F. You skipped {{count}} floors."
             },
             "recruit": {
                 "offer": "Woah! {{name}} wants to join your team!",
@@ -21222,7 +21805,9 @@
                 "boss-declined": "{{name}} watched you go...",
                 "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!",
                 "raid-already-yours": "{{name}} bows to the team. You already have this week's.",
-                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't."
+                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't.",
+                "trial-registers": "You can register {{name}} with the Guild after this run.",
+                "trial-unregistered": "{{name}} can't be registered. The one on floor {{floor}} can."
             },
             "party": {
                 "leader-down": "You fainted! A teammate's Reviver Seed, or the team reaching the next floor, will bring you back.",
@@ -21244,6 +21829,8 @@
                 "stairs-vote": "A teammate found the stairs! Gather up! Leaving in {{seconds}}s.",
                 "stairs-vote-mission": "Your mission on this floor isn't done yet. Finish it before the party moves on!",
                 "waiting-at-stairs": "You wait on the stairs for your party, safe from harm. ({{seconds}}s)",
+                "shortcut-asked": "You asked your team about the shortcut. ({{seconds}}s)",
+                "shortcut-refused": "Not everybody wants the shortcut. Your team takes the stairs.",
                 "turn-timed-out": "{{name}} took too long. Their turn was skipped.",
                 "turn-timed-out-self": "You took too long. Your turn was skipped.",
                 "woke-on-new-floor": "You came to on the new floor. 1 HP, tread carefully!",
@@ -21271,7 +21858,13 @@
                 "move-wait-left": "Still waiting for {{name}} to choose a move. If they stay away, the choice closes in {{seconds}}s.",
                 "move-wait-left-self": "Your party is waiting for you to choose a move. With no input, the choice closes in {{seconds}}s. Press or tap anything to keep it open.",
                 "move-wait-closed": "{{name}} was away too long, so their choice closed by itself. Nothing was spent, and their moves stay the same.",
-                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same."
+                "move-wait-closed-self": "You were away too long, so your choice closed by itself. Nothing was spent, and your moves stay the same.",
+                "restock-wait": "Waiting for {{name}} to finish restocking.",
+                "restock-wait-self": "Your party is waiting for you to finish restocking.",
+                "restock-wait-left": "Still waiting for {{name}} to finish restocking. If they stay away, their restock closes in {{seconds}}s.",
+                "restock-wait-left-self": "Your party is waiting for you to finish restocking. With no input, the restock closes in {{seconds}}s. Press or tap anything to keep it open.",
+                "restock-wait-closed": "{{name}} was away too long, so their restock closed by itself. Nothing was moved.",
+                "restock-wait-closed-self": "You were away too long, so your restock closed by itself. Nothing was moved."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -21335,7 +21928,7 @@
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
                 "reclaimed": "Claimed again! The rescue will be confirmed and turned in for you.",
                 "claim-taken": "Your rescue claim ran out, and this SOS is no longer open. No rescue reward is available.",
-                "reclaim-unavailable": "Your rescue claim ran out, and the board could not be reached to claim it again. Reach the team on another run to try again.",
+                "reclaim-unavailable": "Your rescue claim ran out, and the guild could not be reached to claim it again. The rescue is kept: turn it in at the bulletin board.",
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
                 "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",
@@ -21360,7 +21953,8 @@
                         "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
                         "4": "{{name}}: Fair fights are for teams with nothing to steal!"
                     }
-                }
+                },
+                "shout": "{{name}}: {{line}}"
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",
@@ -21394,6 +21988,8 @@
             },
             "seeded": {
                 "reached-end": "The last floor's stairs lead out. The descent is done!",
+                "seal-banked": "Seal {{seal}} banked: {{poke}} Poké waiting at the Post.",
+                "seal-banked-chest": "Seal {{seal}} banked: {{poke}} Poké and a Trial Chest item waiting at the Post.",
                 "modifier": {
                     "trawl": "This week's omen is Trawl. As each floor begins, every item lying on it comes to the leader, who keeps only one.",
                     "hallucination": "This week's omen is Hallucination. Each floor's layout is revealed, but wild Pokémon look like others until a hit takes HP off them."
@@ -21879,6 +22475,8 @@
                 "slip": "Slip",
                 "charged": "Charged",
                 "shellTrap": "Shell Trap",
+                "vitalThrow": "Vital Throw",
+                "enraged": "Enraged",
                 "throatChop": "Throat Chop",
                 "wideOpen": "Wide Open",
                 "grounded": "Grounded",
@@ -21915,6 +22513,7 @@
             "give-up": {
                 "title": "Give up this attempt?",
                 "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
+                "body_rewarded": "A seeded run can't be saved for later. Leaving ends this week's rewarded attempt here. The seals it has banked are kept.",
                 "yes": "Give up",
                 "no": "Keep going"
             },
@@ -21925,6 +22524,23 @@
                 "cleared_heading": "The descent is done! Your team reached the last floor.",
                 "fainted_heading": "Your team fainted. The attempt ends here.",
                 "gave_up_heading": "You gave the attempt up. It ends here."
+            },
+            "seal": {
+                "name": "Seal {{seal}}",
+                "none": "No seal"
+            },
+            "reward": {
+                "heading_paid": "This week's rewarded attempt",
+                "heading_practice": "A rewarded attempt would have paid",
+                "no_seal": "No seal: the first one is at B{{floor}}F.",
+                "poke": "{{poke}} Poké, in your vault wallet at the Trade Post",
+                "withheld": "No Poké or items were credited to your vault.",
+                "item": "{{item}} ×{{count}} from the Trial Chest, in your vault",
+                "badge": "New badge: {{badge}}",
+                "would_poke": "{{poke}} Poké at the Trade Post",
+                "would_items": "Items from the Trial Chest: {{count}}",
+                "would_badge": "Badge, the first time: {{badge}}",
+                "waiting": "The server pays by the deepest floor it recorded. Open Set Out Exploring while you're online to see what this attempt earned."
             },
             "result": {
                 "share_label": "Result to share",
@@ -21966,7 +22582,8 @@
                 "unrecorded": "Not recorded: only an attempt a signed-in player starts online goes on the friends board.",
                 "pending": "Not recorded yet: the server didn't answer. The result is sent again the next time you open the gate or the friends board.",
                 "refused": "The server didn't record this attempt, so it is on no board.",
-                "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board."
+                "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board.",
+                "recorded_practice": "Recorded: B{{floor}}F in {{time}} by the server's clock. A practice attempt is on no board."
             },
             "team": {
                 "held": "Your team passed the server's check, so this result can go on the public board.",
@@ -21983,10 +22600,12 @@
                 "open": "Friends board",
                 "modes_label": "Which run",
                 "about": "You and your friends, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                "about_weekly": "Your and your friends' rewarded attempts this week, deepest floor first, then the fastest time to it by the server's clock. Practice isn't listed.",
                 "loading": "Loading the board…",
                 "signed_out": "Sign in to record your attempts and see your friends' results.",
                 "unavailable": "The board can't be reached right now.",
                 "empty": "Nobody on your friends list has finished this run yet.",
+                "empty_weekly": "Nobody on your friends list has finished this week's rewarded attempt yet.",
                 "retry": "Try again",
                 "you": "{{name}} (you)",
                 "run_daily": "Daily Descent, seed of {{key}}",
@@ -21997,6 +22616,7 @@
                     "floor": "Floor",
                     "time": "Time",
                     "end": "How it ended",
+                    "seal": "Seal",
                     "review": "Review",
                     "report": "Report"
                 },
@@ -22007,12 +22627,12 @@
                 },
                 "public": {
                     "title": "Public board",
-                    "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "about": "Everyone's rewarded attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
                     "about_daily": "Today's finished attempts by teams the server checked: deepest floor first, then the fastest server time.",
                     "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
-                    "empty": "Nobody has finished this week's trial yet.",
+                    "empty": "Nobody has finished this week's rewarded attempt yet.",
                     "empty_daily": "Nobody is on today's public board yet.",
-                    "own": "Your best this week",
+                    "own": "Your rewarded attempt this week",
                     "own_daily": "Your result today",
                     "review": {
                         "pending": "Pending review",
@@ -22538,7 +23158,8 @@
             "failed": "Something went wrong and nothing moved. Try again.",
             "accountBanned": "This account is banned from online play, so {{name}} can't be sent to Minecraft. Nothing moved.",
             "accountFrozen": "This account is under review, so {{name}} can't be sent to Minecraft until that is settled. Nothing moved.",
-            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow."
+            "dailyLimit": "{{count}} Pokémon a day is the most you can send to Minecraft. {{name}} stays with you, and you can send it tomorrow.",
+            "dailyLegendaryLimit": "No more legendary Pokémon can travel to Minecraft today. {{name}} stays with you, and you can send it tomorrow."
         }
     },
     "capacity": {

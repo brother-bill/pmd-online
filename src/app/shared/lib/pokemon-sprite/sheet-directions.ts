@@ -42,6 +42,12 @@ export function atlasFrameName(prefix: string, row: number, frame: number): stri
     return `${prefix}_${String(row).padStart(3, '0')}_${String(frame).padStart(3, '0')}.png`;
 }
 
+/** `atlasFrameName` read back, as `row_frame`: `Idle-Anim_002_004.png` → `2_4`; also the `-Shadow_` sheets. */
+export function atlasFrameCell(name: string): string | null {
+    const match = /_(\d{3})_(\d{3})\.png$/.exec(name);
+    return match ? `${Number(match[1])}_${Number(match[2])}` : null;
+}
+
 /** The part of Phaser's `TextureManager` {@link loadedAtlasFrames} asks. */
 interface AtlasTextures {
     exists(key: string): boolean;

@@ -1,9 +1,10 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    REGISTRATION_CONFIG, BOARD_REWARD_TUNING, DAILY_JOBS_MAX, MARKET_CONFIG, MIN_BOARD_TARGET_FLOOR, RAID_FLOORS, RAID_SCHEDULE, RESCUE_SHORTCUTS, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, boardMaxTargetFloor, isVaultEligible, parcelPokeFeeFor, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
+import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
@@ -45,6 +46,7 @@ import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
 import { MAX_LEVEL, MAX_MOVES } from '../../shared/types/pokemon';
+import { mainSeriesExp } from '../../shared/lib/xp-engine/xp-engine';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -836,8 +838,9 @@ const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id 
 
 /**
  * The first dungeon, in story order, whose floors can hold a Monster House
- * (`buildsMonsterHouses`: the floor profile's own chance), so the line below
- * says where they start from the same number the generator reads.
+ * (`buildsMonsterHouses`: the floor profiles' own chances), so the line below
+ * says where they start from the same numbers the generator reads. Not every
+ * later dungeon has them: some have none in Explorers of Sky, so none here.
  */
 const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
     .sort((a, b) => a.index - b.index)
@@ -845,7 +848,7 @@ const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
 
 /** What a Monster House is, where they start, and how to spot one (Discord 2026-12-11). */
 const MONSTER_HOUSE_LINE =
-    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
+    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, in many dungeons from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
     'one room strewn with items, the bait, with traps among them where the floor lays traps. ' +
     'Step in and its Pokémon drop in from above, and they are there before you act again. ' +
     'A floor with a Kecleon shop never has one.';
@@ -1026,18 +1029,57 @@ function itemLine(item: ItemDef): string {
     return parts.join(' ');
 }
 
-function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+/** How many of an item one bag slot holds, as a table cell: 1 for an item that does not stack. */
+export function bagLimitCell(itemId: string): string {
+    return String(bagLimitFor(itemId) ?? 1);
+}
+
+/**
+ * A table's last column, "Per bag slot" (doc 104 §8), once the limits are on and
+ * for a table with an item that stacks. Every reader finds the other columns
+ * where they always were.
+ */
+function withBagLimits(table: WikiTable, itemIds: readonly string[]): WikiTable {
+    if (!BALANCE.bagLimits.enabled || itemIds.every(id => bagLimitFor(id) === undefined)) return table;
     return {
+        ...table,
+        headings: [...table.headings, 'Per bag slot'],
+        rows: table.rows.map((row, i) => [...row, bagLimitCell(itemIds[i])]),
+    };
+}
+
+/** What one slot of the bag holds: the sentence the limits change (doc 104 §8). */
+export function bagSlotSentence(): string {
+    return BALANCE.bagLimits.enabled
+        ? 'A stackable item fills a slot up to its own limit, and the next copy opens a new slot. The item tables show each limit.'
+        : `A stackable item fills a slot up to ${BALANCE.itemStackCap}.`;
+}
+
+/** The bullet the limits add: what goes into a dungeon, and what comes home (doc 104 §7). */
+export function setOutStackBullets(): string[] {
+    return BALANCE.bagLimits.enabled
+        ? ['Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home.']
+        : [];
+}
+
+/** How Kangaskhan counts a stack. The bag's stacks are smaller once its limits are on, so only the opening changes. */
+export function storageStackSentence(): string {
+    const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
+    return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
+}
+
+export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
+    // A retired item is sold and found nowhere, so no page lists it.
+    // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
+    // its row would say what its disguise says.
+    const items = Object.values(ITEM_REGISTRY)
+        .filter(item => !item.retired && !isLookalike(item) && match(item))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
         caption,
         headings: ['Item', 'What it does'],
-        // A retired item is sold and found nowhere, so no page lists it.
-        // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
-        // its row would say what its disguise says.
-        rows: Object.values(ITEM_REGISTRY)
-            .filter(item => !item.retired && !isLookalike(item) && match(item))
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map(item => [item.name, itemLine(item)]),
-    };
+        rows: items.map(item => [item.name, itemLine(item)]),
+    }, items.map(item => item.id));
 }
 
 /**
@@ -1122,20 +1164,23 @@ export function lookalikeWhereFound(itemId: string): string {
  * text with "...?" after it, as in Explorers of Sky, which has no way to
  * identify one.
  */
-export const LOOKALIKE_TABLE: WikiTable = {
-    caption: 'Lookalike items',
-    headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
-    rows: Object.values(ITEM_REGISTRY)
+export function lookalikeTable(): WikiTable {
+    const items = Object.values(ITEM_REGISTRY)
         .filter(item => isLookalike(item) && !item.retired)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(item => [
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return withBagLimits({
+        caption: 'Lookalike items',
+        headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
+        rows: items.map(item => [
             item.name,
             lookalikeLooksLike(item) ?? '',
             item.lookalike!.truth,
             lookalikeWhereFound(item.id),
             `${commas(item.sellPrice)} Poké`,
         ]),
-};
+    }, items.map(item => item.id));
+}
+export const LOOKALIKE_TABLE: WikiTable = lookalikeTable();
 
 /** What the Specs paragraph says each reveal family shows. */
 const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
@@ -1361,6 +1406,24 @@ export const RESCUE_CODE_STEPS = {
     ],
 } as const;
 
+/**
+ * The shortcuts on long rescues (doc 105 §10), every number from the rule's
+ * own table. None while they are off.
+ */
+export function rescueShortcutBullets(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
+    if (!enabled) return [];
+    const { firstRankTier, floorsPerRoll, minSkip, maxSkip } = RESCUE_SHORTCUTS;
+    const rank = RANK_TIERS.find(({ tier }) => tier === firstRankTier)?.name;
+    return [
+        `On a rescue deeper than B${floorsPerRoll}F, in a dungeon you have cleared, a team of ${rank} rank or higher sometimes finds a shortcut at the stairs. It skips ${minSkip} to ${maxSkip} floors. You always walk at least half of the way.`,
+    ];
+}
+
+/** The file behind `rescueShortcutBullets`: the reader sees a section's sources, so it waits for the switch too. */
+export function rescueShortcutSources(enabled: boolean = BALANCE.rescueShortcuts.enabled): readonly string[] {
+    return enabled ? ['src/app/features/dungeon/lib/rescue-shortcut/rescue-shortcut.ts'] : [];
+}
+
 // ─── Town features ───
 
 /** Names for the story beats the town gates read; anything else stays vague. */
@@ -1533,6 +1596,52 @@ export const PIT_REST_BULLETS: readonly string[] = BALANCE.pitRest.enabled
 export const PIT_KEEPER_BULLETS: readonly string[] = BALANCE.pitRest.enabled
     ? [`Electivire waits on each rest floor. He teaches a Pokémon a level-up move it could already know at the level it has reached in there, for ${commas(BALANCE.pitRest.relearnCost)} Poké from what you carry. Each player can buy ${countOf(BALANCE.pitRest.movesPerRun, 'move')} a run, and it lasts for that run only.`]
     : [];
+
+/**
+ * The Pit's restock, and what a resumed run leaves in town (doc 104 §6): how
+ * often, never which floor. None while the bag limits are off.
+ */
+export function pitRestockBullets(): string[] {
+    if (!BALANCE.bagLimits.enabled) return [];
+    const every = BALANCE.pitRest.restockEveryFloors;
+    return [
+        ...(BALANCE.pitRest.enabled
+            ? [`Past floor ${every} there is one restock in every ${every} floors. On one of the rest floors there, Kangaskhan stands beside Electivire and lets each player fill each item back up to one stack from their own storage, the most a new run sets out with, and put in as much as storage holds. A bag that has found more than a stack keeps it all, and only gets no more. What you store frees bag slots for what you take. You pick everything first and confirm once.`]
+            : []),
+        'If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run does not bring in what is in your town bag.',
+    ];
+}
+
+/**
+ * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
+ * while they are off.
+ */
+export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pitMiniBoss): readonly string[] {
+    if (!mini.enabled) return [];
+    return [
+        `Every ${mini.intervalFloors} floors a mini boss guards the stairs, on a floor of its own, except on every ${PIT_BOSS_INTERVAL}th floor, where a trial’s shiny legendary waits. The floor is one arena with the look and the weather of the dungeon you have just come through, with no other wild Pokémon and nothing lying on it.`,
+        `The mini boss is one of the strongest wild Pokémon of the floors just above, never a legendary, up to ${mini.levelBonus} levels over what the depth gives and with more HP, and more again for each partner or teammate in the run.`,
+        `The stairs are shut until the mini boss is beaten. Then each player on the floor gets ${commas(mini.poke)} Poké and ${mini.items === 1 ? 'an item' : `${mini.items} items`}. The Poké goes with what you found in the run, and a collapse loses it the same way. An item with no room in the bag waits in town. Once beaten, the mini boss stays gone and pays nothing more, after a reload too.`,
+        'Sometimes a beaten mini boss asks to join you. If you say yes, it goes to storage.',
+        'A rest floor is never on a mini boss’s floor. The wild Pokémon that wait after a rest floor skip a mini boss’s floor and stand on the one below it.',
+    ];
+}
+
+/** The Pit's order of the day (doc 106 §7), or none while its dungeons come in the main quest's order. */
+export function pitOrderBullets(enabled: boolean = BALANCE.pitOrder.enabled): readonly string[] {
+    return enabled
+        ? ['Every day the Pit has a new order of dungeons, the same for everybody. A run keeps the order of the day it began on. The floor sets how strong the Pokémon are: a Dragonite near the top is a mild one, and a Magikarp far down is tougher than usual.']
+        : [];
+}
+
+/**
+ * The level a shiny of the Pit joins at (`pitShinyJoinLevel`), in words. It
+ * reads the main quest's order on every run, so in the order of the day it is
+ * no longer the level of the dungeon the player sees.
+ */
+export function pitShinyLevelWords(enabled: boolean = BALANCE.pitOrder.enabled): string {
+    return enabled ? 'at a low level that goes up as you go deeper' : 'at the level of the dungeon that floor copies';
+}
 
 /** The move picker on the Pit's panel (doc 97 §4). The rest floors' switch does not touch it. */
 export const PIT_PICKER_BULLETS: readonly string[] = [
@@ -1756,6 +1865,18 @@ export const COLOSSEUM_END_TABLE: WikiTable = {
     ],
 };
 
+/** The four looks Renown opens, in the order they open. */
+export const COLOSSEUM_RENOWN_TABLE: WikiTable = {
+    caption: 'What Renown opens. Each look is yours for good.',
+    headings: ['Renown', 'Look', 'What it is'],
+    rows: [
+        [String(COLOSSEUM.renownSteps.flags), 'Flag colors', 'Pick the color of the flags around your arena.'],
+        [String(COLOSSEUM.renownSteps.medal), 'Arena Medal', 'A necklace piece for your Pokémon. Put it on in the Wardrobe.'],
+        [String(COLOSSEUM.renownSteps.fans), 'Your starter’s fans', 'A block of your starter’s species in the front seats of your arena. Turn them on or off.'],
+        [String(COLOSSEUM.renownSteps.laurel), 'Champion’s Laurel', 'A hat for your Pokémon. Put it on in the Wardrobe.'],
+    ],
+};
+
 function kitRolls(rolls: Readonly<Partial<Record<KitRarity, readonly [number, number]>>>, sign = '+'): string {
     return (['common', 'uncommon', 'rare'] as const)
         .filter(rarity => rolls[rarity])
@@ -1960,12 +2081,15 @@ export const BOSS_TABLE: WikiTable = {
 
 // ─── Your team ───
 
+/** How many times a level 70 leader's experience a level 25 teammate gets for a level 70 foe, to a half (`BALANCE.expFormula`). */
+const LOW_LEVEL_SHARE = Math.round(2 * mainSeriesExp(1, 70, 25) / mainSeriesExp(1, 70, 70)) / 2;
+
 /** What one knockout gives (`xp-engine.ts`, `move-learn.ts`). */
 export const EXPERIENCE_STEPS = {
     caption: 'From a knockout to a new move',
     steps: [
-        { label: 'A knockout', detail: `The foe is worth its Explorers of Sky experience at its level, or ${percent(BALANCE.regularOnlyExpScale)} of it when only regular attacks ever hurt it.` },
-        { label: 'The whole team', detail: 'Every member gets all of it, the partner too.' },
+        { label: 'A knockout', detail: `The foe is worth more the stronger its species and the higher its level. It pays ${percent(BALANCE.regularOnlyExpScale)} of that when only regular attacks ever hurt it.` },
+        { label: 'The whole team', detail: 'Every member is paid in full, the partner too, each for its own level.' },
         { label: 'A level-up', detail: 'When the experience reaches the next level.' },
         { label: 'A new move?', detail: 'A level can teach one. With four known, you choose one to forget.' },
     ],
@@ -2358,7 +2482,7 @@ export const SHINY_TABLE: WikiTable = {
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
         ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
-            'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
+            `Yes. Knock it out with your leader and it always asks to join, and it stays shiny. In the Pit, only a shiny one asks: it goes to your storage, ${pitShinyLevelWords()}.`],
         ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes. A shiny boss you beat always asks to join, and it stays shiny, even if you already have that boss. In a party, a teammate who already has it is not asked. In a group boss, only the shiny ones ask.'],
         ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
@@ -2378,14 +2502,14 @@ export const SHINY_TABLE: WikiTable = {
 
 export const REGISTER_SECTION_ID = 'register';
 
-/** How a Pokémon comes to carry the seal (`RegistryService`, the recruit offer in `dungeon.scene.ts`, `pmd/registry`). */
+/** How a Pokémon comes to carry the seal (`RegistryService`, `RecruitRegisterPaneComponent`, `pmd/registry`). */
 export const REGISTER_STEPS = {
     caption: 'How a Pokémon comes to carry the guild seal',
     steps: [
         { label: 'Sign in', detail: 'Only a signed-in player’s Pokémon are filed.' },
         { label: 'A Pokémon joins you', detail: 'From the personality quiz, a raid win, an expedition, a staff gift, or a trip from brobot or Minecraft.' },
-        { label: 'Say yes to a recruit', detail: 'A wild Pokémon is filed only after you accept it. Turning one away asks the server nothing and uses up nothing.' },
-        { label: 'The server files it', detail: 'It writes the Pokémon into the Guild Register as it joins: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
+        { label: 'Most are filed as they join', detail: 'The server writes a starter, a partner, a raid prize, a gift or a traveler into the Guild Register by itself: species, coat and where it came from. Offline, a starter, partner or raid prize is filed when you are back.' },
+        { label: 'You choose the ones that join you', detail: 'After a run a list shows the wild Pokémon and bosses that joined you, and what you won on every 100th floor of the Pit. Tick the ones to register and press Register. Close it whenever you like: whoever you leave out waits at Chansey’s desk, on the To register tab.' },
         { label: 'The seal', detail: 'Its card and its row at Chansey’s desk say Registered from then on.' },
         { label: 'The register follows your save', detail: 'Each time your save reaches the server, its copy takes your Pokémon’s level, moves and held item, which is what a spar checks.' },
     ],
@@ -2536,12 +2660,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'The Pit, the raid and the board', bullets: [
                 'The Pit is an endless descent. Everyone enters at a fixed level and levels inside, but levels do not carry out. The bag does. The run is saved on every floor like any other, so a reload brings it back with your bag and the levels you reached in it.',
+                ...pitOrderBullets(),
                 ...PIT_PICKER_BULLETS,
                 ...PIT_REST_BULLETS,
                 ...PIT_KEEPER_BULLETS,
+                ...pitRestockBullets(),
+                ...pitMiniBossBullets(),
                 `In the Pit only, a wild Pokémon that faints has a ${percent(BALANCE.pitFaintPerishSongChance)} chance to sing Perish Song as it goes down. Your whole team on the floor hears it, with no miss chance, and faints after ${BALANCE.perishSongTurns} turns unless it leaves the floor. Protect and Soundproof still keep it out. Bosses never sing it.`,
+                `The shiny legendary on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit can be registered with the Guild, floor 100, 200, 300 and so on, with no last one. The ones on floor 50, 150 and so on can’t.`,
                 'The weekly raid ends in a shiny legendary. Everyone who cleared it may take one home, once per week each.',
-                'The bulletin board posts the same jobs for everybody each day. Player rescues go up when a team collapses.',
+                'The bulletin board has new jobs every day, in dungeons your team has reached. Player rescues go up when a team collapses.',
             ], links: [section('party', 'Your team: which moves Electivire sells in the Pit')] },
             { title: 'The town', bullets: [
                 'Pokémon Square has the shops, storage, the bank, the board and the story. Roads lead to the Guild Grounds, the Landing and your plot.',
@@ -2797,6 +2925,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
+                'A line used by a Pokémon with the Gap Prober IQ skill passes through its teammates and hits the foe behind them.',
                 `A move that reaches ${MOVE_RANGE_TILES['front-2']} tiles ahead and is aimed at a foe, such as Quick Attack, passes through the user’s teammates and hits the foe behind them. A confused user hits the first Pokémon in the way instead. Wild Pokémon follow the same rule.`,
                 `Pollen Puff stops at the first Pokémon in its line, friend or foe. A foe takes the hit; a teammate gets back ${percent(BALANCE.pollenPuffAllyHealShare)} of its max HP instead.`,
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
@@ -2926,14 +3055,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             links: [section('floors', 'Inside a floor: shops on dungeon floors')] },
             { title: 'The bag', bullets: [
                 `The bag holds ${RANK_TIERS[0].bagSlots} to ${RANK_TIERS[RANK_TIERS.length - 1].bagSlots} slots, by team rank. It never changes size during a run.`,
-                `A stackable item fills a slot up to ${BALANCE.itemStackCap}. Held items, TMs, tools and furniture never stack.`,
+                `${bagSlotSentence()} Held items, TMs, tools and furniture never stack.`,
+                ...setOutStackBullets(),
                 'An item that does not fit is not lost. Town offers it back once.',
             ], more: { bullets: [
                 'A Sticky Trap can glue a bag pile or a held item shut. A stuck item cannot be used, traded or removed until a Cleanse Orb frees it. Leaving the dungeon frees everything, whichever way you leave.',
                 'Items thrown at a teammate go into the bag, unless they have a thrown effect. Straight throws stop at walls; rocks fly over them.',
             ] } },
             { title: 'Storage limits', bullets: [
-                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. She counts the way the bag does: a stack of up to ${BALANCE.itemStackCap} takes one space, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                `Kangaskhan keeps ${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',
@@ -3008,13 +3138,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
+                `From dungeon ${BALANCE.openingExpPace.fullThroughIndex + 1} on, a knockout is worth more to a Pokémon below the foe’s level and less to one above it, as in the main games. A foe at level 70 pays a level 25 teammate about ${LOW_LEVEL_SHARE} times what it pays a level 70 leader, so a new recruit catches up quickly beside a strong team.`,
+                'A team that wins about three fights a floor reaches each dungeon close to its recommended level. If yours is below it, fighting more on each floor closes the gap.',
                 `A foe knocked out by regular attacks alone, yours or your partner's, pays ${percent(BALANCE.regularOnlyExpScale)} of its experience. Anything else that hurt it pays the whole award, even with a regular attack as the last blow: a move that landed (a status move too), Struggle, a thrown item, a trap or a status like poison.`,
             ], diagram: EXPERIENCE_STEPS,
-            difference: `Each foe is worth its Explorers of Sky experience, and a knockout moves a Pokémon as far through its level as there. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons pay that full pace, and it eases down to ${percent(BALANCE.eosExpLadderScale)} of it by dungeon ${BALANCE.openingExpPace.mainQuestFromIndex}, because the dungeons here climb about half as fast. Explorers of Sky gives each species a curve of its own. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
+            difference: `Explorers of Sky pays the same for a foe whatever level you are, and gives each species a level curve of its own. The first ${BALANCE.openingExpPace.fullThroughIndex} dungeons here pay as it does: a knockout moves a Pokémon as far through its level as there. After them the main games’ formula takes over, on Explorers of Sky’s base experience for each species. Explorers of Sky also halves the award for a foe no move hit; here the smaller share is only for a foe nothing but regular attacks ever hurt, so a thrown item or a trap keeps the whole award.`,
             figure: { kind: 'capture', media: 'dungeon-level-up',
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
-                `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
+                `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams. A Pokémon you hatched from an Egg pays ${commas(BALANCE.eggMoveHatchedCost)} Poké for each egg move.`,
+                'The egg moves he teaches are Explorers of Sky’s and the main series’ together, for the whole line: an Eevee and everything it evolves into can learn Double Kick.',
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
                 ...TM_TUTOR_PARAGRAPHS,
                 ...PIT_TUTOR_PARAGRAPHS,
@@ -3064,7 +3197,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
-                `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
+                `In the ${PIT_NAME}, only a shiny wild Pokémon asks to join. It goes to your storage, ${pitShinyLevelWords()}, or the level you met it at if that is lower.`,
+                `No Pokémon asks to join in the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
             ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
@@ -3105,9 +3239,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Eggs hatch in town, never in a dungeon. When yours is ready you get a notice back in town, and the Egg’s row at Kangaskhan Storage gets a Hatch button. With a full roster it waits until you make room.',
             ], difference: 'Explorers of Sky hatches an Egg at Chansey’s Day Care after six to nine days, counted by dungeons left. Here the day and the steps are the owner’s rule.' },
             { title: 'What hatches', paragraphs: [
-                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from its own list. A Pokémon that already knows four moves gets one egg move in its last slot.`,
+                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from the list its Egg can hatch with. A Pokémon that already knows four moves gets one egg move in its last slot.`,
                 'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
-            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
+            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move. Electivire also teaches main-series egg moves that no Egg hatches with.' },
             { title: 'Egg items', paragraphs: [
                 `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with, and works from the bag. ${EGG_ITEMS_IN_GAME}`,
             ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
@@ -3175,7 +3309,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code or rescue meet the same Pokémon on the same floors, but not the same shinies.',
                 'A run you rest and resume is still the same run, and keeps its shinies. The floor you come back to has the shinies it had when you left, and no new ones. A shiny you already knocked out on it does not come back.',
-                'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
+                'You will know one when you see it. As soon as a wild shiny is on your floor, from the start or later, a chime plays and the log says you hear one, but not who or where it is. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [
                 'Recruit a wild shiny: knock it out with your leader and it always asks to join. It stays shiny.',
@@ -3212,6 +3346,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
+            ...rescueShortcutSources(),
             'src/app/features/dungeon/lib/floor-contents.ts',
             'src/app/core/services/save/rescue-offer-escrow.service.ts',
         ],
@@ -3226,7 +3361,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
-                'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
+                `A new board comes every day at 2 AM US Eastern, online or not. It shows up to ${DAILY_JOBS_MAX} jobs, all in dungeons your team has reached.`,
+                'When you reach a new dungeon, its jobs are added the same day while the board has room. The jobs already on it stay.',
+                'A dungeon’s jobs are the same for every player that day, so you and a friend can take the same one.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
@@ -3236,7 +3373,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A thief runs from you while it sees you, and turns to fight when it is cornered. It never leaves its floor.',
                 'An outlaw with a gang waits in a room, and the gang drops in when you step inside, as in a Monster House. Only the outlaw has to fall. This can happen in any dungeon, even on a floor with a Kecleon shop.',
                 'An outlaw in disguise looks like one of the floor’s wild Pokémon until a hit hurts it.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most. A finished rescue still waiting for the guild to confirm it does not count toward either number.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
                 'A client’s treasure does not have to get out of the dungeon: that job is done once you leave the box’s floor with it. Go on to the next floor and you are asked there whether to leave.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
@@ -3252,6 +3389,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
                 'If the guild cannot be reached when a rescuer gets to your team, the rescue still counts. The rescuer’s run goes on as before, and the rescue is confirmed and turned in for them once the guild answers.',
                 'Every SOS from the board you are paid for counts on your Guild’s card, rescues from before you joined included, whether or not the team thanks you. A rescue code does not count. If you leave a Guild, your rescues go with you.',
+                ...rescueShortcutBullets(),
             ] },
             { title: 'Rescue codes', paragraphs: [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
@@ -3577,9 +3715,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: [
             'src/app/features/colosseum/lib/colosseum-army-run.ts',
             'src/app/features/colosseum/lib/colosseum-daily.ts',
+            'src/app/features/colosseum/lib/colosseum-daily-board.ts',
             'src/app/features/colosseum/lib/colosseum-kit.ts',
             'src/app/features/colosseum/lib/colosseum-opponents.ts',
             'src/app/features/colosseum/lib/colosseum-own.ts',
+            'src/app/features/colosseum/lib/colosseum-renown.ts',
         ],
         topics: [
             // What How to play opens on (doc 64, finding 11): at most 90 words, held by the spec.
@@ -3631,6 +3771,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P.`,
                 `You may win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of fees. Then the gate closes until the next day.`,
             ], table: COLOSSEUM_END_TABLE },
+            ...(COLOSSEUM.renownOpen ? [{ title: 'Renown', paragraphs: [
+                `Every bout you win earns Renown: ${COLOSSEUM.renownPerBout.slice(0, FINAL_BOUT).map((points, bout) => `${points} for bout ${bout + 1}`).join(', ')}, and ${COLOSSEUM.renownPerBout[FINAL_BOUT]} for the Final. The Daily Card earns it too.`,
+                'Renown only goes up. You never spend it, and losing a bout or cashing out takes none away.',
+                'It opens four looks, each by itself when you reach its number. They are only for show: Renown never makes your army stronger and never pays Poké.',
+                'The Renown button on the arena’s start panel shows what you have, and is where you choose your flags and your fans.',
+            ], table: COLOSSEUM_RENOWN_TABLE }] : []),
             { title: 'The Daily Card', paragraphs: [
                 'Marowak posts one Daily Card a game day, the same for every player. The opponents, the starters, the offers and the way each bout rolls are all shared, so the same choices give the same result.',
                 `You get one attempt a day. The rest is as in a normal run: ${commas(COLOSSEUM.entryFee)} Poké to enter, the same prizes, cash out and Final bet. What you win counts toward the same ${commas(COLOSSEUM.dailyNetWinCap)} Poké daily limit, and once you reach the limit the Daily Card is closed too.`,
@@ -3639,6 +3785,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The new card comes at 2:00 AM New York time. A Daily Card still open then can be finished, and counts for the day it started.',
                 'Your save keeps your latest Daily Card and your best one: how each bout went, how the run ended and the Poké it paid. The best is the one with the most bouts won, then the most Poké.',
                 'You can copy your result as one line to share. It includes a short card code. A game update during the day can change the card, so compare results only when the date and the code both match.',
+                'Signed in, you and your friends are ranked on the same card: the most bouts won first, then the most Poké. Open it with Friends ranking on the arena’s start panel. Only your friends see your result, and you see only theirs. It shows today and yesterday.',
+                'The game sends your result by itself. The first result of the day counts, whichever save slot or device it came from. It counts if it is sent before the next game day ends.',
+                'Your place in the ranking pays nothing. Until you finish today’s card you see which friends have played, but not how they did.',
                 'If an update changes the card during your run, Marowak calls it off. You get the purse, the fee and your attempt back, and can play the new card until the day turns.',
             ] },
         ],
@@ -3747,7 +3896,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: REGISTER_SECTION_ID, title: 'The Guild Register',
         summary: 'Chansey’s register of the Pokémon the server has seen join you. Registered ones carry the guild seal, and only they spar other players or travel to Minecraft.',
         inShort: [
-            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are some recruits, and Pokémon that travel here.',
+            'Signed in, your starter, your partner, a weekly raid prize and a gift from the game are registered. So are Pokémon that travel here, and the wild Pokémon, bosses and Pit prizes you choose after a run or at Chansey’s desk.',
             'A registered Pokémon plays like any other. The seal is for spars with other players and for Minecraft travel.',
         ],
         sources: [
@@ -3756,6 +3905,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/scenes/dungeon.scene.ts',
             'src/app/core/services/grant/gift.service.ts',
             'src/app/features/dungeon/ui/dialog/team-management-dialog/team-management-dialog.component.ts',
+            'src/app/features/dungeon/ui/dialog/recruit-register-dialog/recruit-register-pane.component.ts',
             'src/app/core/services/transfer/minecraft-transfer.service.ts',
             'src/app/features/multiplayer/services/dojo-session.service.ts',
         ],
@@ -3766,21 +3916,24 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In the dojo only your leader’s seal is checked. If your leader has leveled up, learned a move or evolved since your save last reached the server, Chansey asks to see it again: let your save sync, then spar.',
             ], table: SEAL_TABLE },
             { title: 'How a Pokémon gets registered', paragraphs: [
-                'Five kinds of Pokémon are registered. Everything else stays unregistered: a boss that joins on a later visit, a prize from a Pit trial, a catch at Whiscash Pond, and any recruit the server did not file.',
+                `Seven kinds of Pokémon are registered. Everything else stays unregistered: a Pokémon from any other floor of the Pit, a catch at Whiscash Pond, and any recruit you did not register in time. The wild Pokémon, bosses and Pit prizes you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day.`,
             ], bullets: [
                 'Your starter and your partner from the personality quiz.',
                 'A legendary you win in the weekly raid.',
-                'Some wild recruits on an expedition: the server files a recruit as it joins, a few each run and each day. A Pokémon you met as a shiny is never filed this way.',
+                'The wild recruits of your expeditions that you choose. A shiny one too, if the game reached the Guild when the run began. In a party, that is the host’s game.',
+                `The bosses that join you and that you choose, up to ${REGISTRATION_CONFIG.ordinaryBossesPerDay} a day. A shiny boss does not count toward those, and needs the Guild at the start of the run as any shiny does.`,
+                `The shiny you win on every ${REGISTRATION_CONFIG.pitFloorInterval}th floor of the Pit, if you choose it: floor 100, 200, 300 and so on, with no last one. The run needs the Guild at its start.`,
                 'A Pokémon the game’s staff gives you, once you accept it from the mailbox in the square.',
                 'A Pokémon that travels here from brobot, the Twitch bot, or from the Minecraft server.',
             ] },
             { title: 'How to register, step by step', paragraphs: [
-                'There is no form and no fee. A Pokémon is registered as it joins you, or it stays unregistered. These are the steps, and only the first and the third are yours.',
+                `There is no form and no fee. A Pokémon that joined you can be registered for ${REGISTRATION_CONFIG.receiptWindowMs / 86_400_000} days, on the list after a run or at Chansey’s desk. The list shows the last day of each.`,
             ], diagram: REGISTER_STEPS },
             { title: 'Accounts and being offline', paragraphs: [
                 'Only a signed-in player’s Pokémon are registered. A guest’s Pokémon play the same, unregistered. Sign in later and your starter and partner are filed then; a recruit that joined a guest stays unregistered.',
                 'Offline, your starter, your partner or a raid prize joins your team at once, and its registration waits until you are back.',
-                `A wild recruit is asked for as it joins, so one that joins while you are offline stays unregistered. One the server already said yes to waits up to ${Math.round(ACQUISITION_CONFIG.redeemWindowMs / 3_600_000)} hours for its filing. If that runs out, the Pokémon stays on your team without a seal.`,
+                'A wild recruit that joins while you are offline can be registered too: it is on the list once you are back online. A run that began without a connection says so, and a shiny from it cannot be registered.',
+                'The list shows the Pokémon of the save you are playing. One that joined on another device stays on Chansey’s list, and can be registered there once that save has it.',
             ] },
             { title: 'Evolving, setting free and the roster cap', bullets: [
                 'Leveling up and evolving keep the seal. Nothing ever has to be registered again.',

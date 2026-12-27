@@ -43,9 +43,9 @@ import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engi
  *   the cap. Until 2026-12-07 they waited for the move relearner in town,
  *   which charged for every move a multi-level jump had skipped (Discord
  *   pass dec7).
- * - The yield is converted at the REAL total it lands in (`xpYield`'s
- *   receiver XP), as the uncapped Pokémon would earn it: EoS's award has no
- *   receiver term (doc 01 "EXP"), and the XP is the real Pokémon's.
+ * - The yield is read at the REAL total it lands in (`xpYield`'s receiver
+ *   XP), as the uncapped Pokémon would earn it: the formula's own level
+ *   (doc 01 "EXP") is the real one, since the XP is the real Pokémon's.
  * - Persistence writes the real level back (`bankedLevel`), never the
  *   cap, so the save's level, stats and XP only ever move by what was earned.
  *

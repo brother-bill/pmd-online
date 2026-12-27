@@ -1,6 +1,7 @@
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { matchesStorageKind } from '../../../../../shared/lib/items/storage-pools';
 import { ApplicationRef } from '@angular/core';
+import { useBagLimits } from '../../../../../../testing/bag-limits-switch';
 import { TestBed } from '@angular/core/testing';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { By } from '@angular/platform-browser';
@@ -114,6 +115,8 @@ describe('StorageDialogComponent', () => {
                         }),
                         withdrawFromStorage: async () => true,
                         withdrawLockedFromStorage: async () => true,
+                        getFavoriteItems: async () => new Set<string>(),
+                        setFavoriteItem: async () => true,
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
@@ -230,6 +233,33 @@ describe('StorageDialogComponent', () => {
         // sighted play: the name, the facts and the description.
         expect(paneTitle(el)).toBe('oran-berry');
         expect(el.querySelector('.panel-sub')!.textContent).toContain('×12');
+    });
+
+    describe('with bag limits on (doc 104 §8)', () => {
+        useBagLimits(true);
+
+        it("a bag pile says how many go to a stack on the tile, in its label and in the pane; storage keeps its own 99", async () => {
+            const save = TestBed.inject(SaveService);
+            vi.spyOn(save, 'getBag').mockResolvedValue([
+                { itemId: 'apple_red', qty: 18, stickyQty: 0 },
+                { itemId: 'reviver_seed', qty: 11, stickyQty: 0 },
+                { itemId: 'iron', qty: 1, stickyQty: 0 },
+            ]);
+            vi.spyOn(save, 'getStorage').mockResolvedValue([{ itemId: 'apple_red', qty: 50, lockedQty: 0 }]);
+            const el = await render();
+            const tiles = () => cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+            expect(tiles().map(tile => tile.querySelector('.detail')?.textContent ?? null)).toEqual([
+                'story.bag.limit.stack', 'story.bag.limit.stack · story.storage.slots', null,
+            ]);
+            expect(tiles()[1].getAttribute('aria-label')).toMatch(/×11 · story\.storage\.slots · story\.bag\.limit\.stack$/);
+            expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.no-stack');
+            expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
+
+            [...el.querySelectorAll<HTMLElement>('[role="tab"]')][1].click();
+            await settle();
+            expect(tiles()[0].getAttribute('aria-label')).toMatch(/×50 · story\.storage\.stacks$/);
+            expect(tiles()[0].querySelector('.detail')).toBeNull();
+        });
     });
 
     /**
@@ -415,10 +445,10 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.sticky.marker');
         // …and no shortcut to name for a refused move.
         expect(el.querySelector('.panel-hint')).toBeNull();
-        // A disabled control cannot hold focus, so it stays on the cell, which
-        // the pane's facts explain (the Kecleon counter does the same).
+        // A disabled control cannot hold focus, so it goes to the one thing
+        // left to press: the favorite star.
         await settle();
-        expect(document.activeElement).toBe(cells(el)[1].querySelector('button'));
+        expect(document.activeElement).toBe(el.querySelector('.panel-actions .star'));
     });
 
     it('routes regular and locked withdrawals separately, one or all', async () => {
@@ -1340,6 +1370,89 @@ describe('StorageDialogComponent', () => {
      * an input claim. The matching itself is `storage-search.spec.ts`'s;
      * this is the dialog's half: the wiring, the words, focus and keys.
      */
+    describe('favorites', () => {
+        function star(el: HTMLElement): HTMLButtonElement {
+            return el.querySelector<HTMLButtonElement>('.panel-actions .star')!;
+        }
+
+        /** The open side's piles in reading order, by name. */
+        function names(el: HTMLElement): string[] {
+            return cells(el).map(c => c.querySelector('.name')!.textContent!.trim());
+        }
+
+        function starred(...ids: string[]): void {
+            vi.spyOn(TestBed.inject(SaveService), 'getFavoriteItems').mockResolvedValue(new Set(ids));
+        }
+
+        it('lists the starred items first on both sides, marked by a glyph and a word', async () => {
+            starred('reviver-seed', 'apple', 'an-item-from-a-newer-build');
+            const el = await render();
+            expect(names(el)).toEqual(['apple', 'oran-berry']);
+            const [apple, oran] = cells(el).map(c => c.querySelector('button')!);
+            expect(apple.querySelector('.flag.favorite')!.textContent).toBe('★');
+            expect(apple.getAttribute('aria-label')).toContain('story.register.cell.favorite');
+            expect(oran.querySelector('.flag')).toBeNull();
+            expect(oran.getAttribute('aria-label')).not.toContain('story.register.cell.favorite');
+
+            await openSide(el, 'vault');
+            // The locked copies are the same item, so they are starred too.
+            expect(names(el)).toEqual(['apple', 'reviver-seed', 'reviver-seed', 'oran-berry']);
+        });
+
+        it('stars the pile in the pane: written, moved to the top, the pane and focus still on it', async () => {
+            const save = vi.spyOn(TestBed.inject(SaveService), 'setFavoriteItem');
+            const el = await render();
+            await openSide(el, 'vault');
+            await openCell(el, 2);
+            expect(paneTitle(el)).toBe('reviver-seed');
+            expect(star(el).getAttribute('aria-pressed')).toBe('false');
+            expect(star(el).textContent!.trim()).toBe('☆');
+            expect(star(el).getAttribute('aria-label')).toBe('set_out.row.favorite');
+            star(el).focus();
+            star(el).click();
+            await settle();
+            expect(save).toHaveBeenCalledWith('reviver-seed', true);
+            expect(TestBed.inject(SyncService).markDirty).toHaveBeenCalledTimes(1);
+            expect(names(el)).toEqual(['reviver-seed', 'reviver-seed', 'oran-berry', 'apple']);
+            expect(paneTitle(el)).toBe('reviver-seed');
+            expect(star(el).getAttribute('aria-pressed')).toBe('true');
+            expect(star(el).textContent!.trim()).toBe('★');
+            expect(document.activeElement).toBe(star(el));
+
+            star(el).click();
+            await settle();
+            expect(save).toHaveBeenLastCalledWith('reviver-seed', false);
+            expect(names(el)).toEqual(['oran-berry', 'apple', 'reviver-seed', 'reviver-seed']);
+            expect(paneTitle(el)).toBe('reviver-seed');
+            expect(document.activeElement).toBe(star(el));
+        });
+
+        it('takes the star back and says so when there is no room for another', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'setFavoriteItem').mockResolvedValue(false);
+            const el = await render();
+            await openCell(el, 1);
+            star(el).click();
+            await settle();
+            expect(star(el).getAttribute('aria-pressed')).toBe('false');
+            expect(names(el)).toEqual(['oran-berry', 'apple']);
+            expect(paneTitle(el)).toBe('apple');
+            expect(el.querySelector('.notice')!.textContent).toContain('story.storage.favorite.full');
+            expect(TestBed.inject(SyncService).markDirty).not.toHaveBeenCalled();
+        });
+
+        it('still lists the items, with a star that does nothing, when the stars could not be read', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getFavoriteItems').mockRejectedValue(new Error('closed'));
+            const save = vi.spyOn(TestBed.inject(SaveService), 'setFavoriteItem');
+            const el = await render();
+            expect(names(el)).toEqual(['oran-berry', 'apple']);
+            await openCell(el, 0);
+            expect(star(el).getAttribute('aria-disabled')).toBe('true');
+            star(el).click();
+            await settle();
+            expect(save).not.toHaveBeenCalled();
+        });
+    });
+
     describe('the search', () => {
         const ROWS = [
             { itemId: 'oran_berry', qty: 4, stickyQty: 0 },

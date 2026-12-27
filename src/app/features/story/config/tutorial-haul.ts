@@ -7,7 +7,8 @@ import { TUTORIAL_FLOOR } from './tutorial.config';
  * The floor's three items, picked up and not yet used, and the experience
  * its two enemies pay at the authored yield level
  * (`BALANCE.tutorialExperienceLevel`, as `TurnEngine.setExperienceYieldLevel`
- * pays it): the leader and the partner each take the whole award of both
+ * pays it) and the tutorial's share of EoS's award
+ * (`BALANCE.eosExpLadderScale`): the leader and the partner each take the whole award of both
  * kills (EoS's share rule), converted at the total each holds when it lands,
  * as the engine's payout is.
  *
@@ -28,7 +29,7 @@ export interface TutorialHaul {
 export function tutorialExperience(level: number): number {
     let xp = xpForLevel(level);
     for (const enemy of TUTORIAL_FLOOR.enemies) {
-        xp += xpYield(enemy.species, BALANCE.tutorialExperienceLevel, xp);
+        xp += xpYield(enemy.species, BALANCE.tutorialExperienceLevel, xp, BALANCE.eosExpLadderScale);
     }
     return xp;
 }

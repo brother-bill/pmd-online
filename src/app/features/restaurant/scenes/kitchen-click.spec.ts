@@ -210,6 +210,81 @@ describe('KitchenClickControl', () => {
         expect(Math.floor(service.state.chefs[0].y / U)).toBe(2);
     });
 
+    it('waits for a prediction still ahead of a chef that stopped short, then walks the rest (a slow device, e2e 2026-12-24)', () => {
+        const { control, fire, service } = mount(kitchenAt(10, 3));
+        // `predictedOwnChef` replays the last few ticks' held direction, so for
+        // as long after a stop it can stand where the chef never got to.
+        let predicted: { x: number; y: number } | null = null;
+        const applied = () => ({ x: service.state.chefs[0].x, y: service.state.chefs[0].y });
+        (service.link as { ownChef: () => { x: number; y: number } }).ownChef = () => predicted ?? applied();
+        fire('pointerdown', px(1, 1));
+        let ms = 0;
+        for (let step = control.steer(service.link, false, ms); ; step = control.steer(service.link, false, (ms += 50))) {
+            if (step?.kind === 'walk') {
+                service.apply([{ kind: 'mv', d: step.dir, x: 0, y: 0 }]);
+                continue;
+            }
+            service.apply([{ kind: 'mv', d: 0, x: 0, y: 0 }]);
+            break;
+        }
+        predicted = applied();
+        service.state.chefs[0].y += U;
+        for (let frame = 0; frame < 6; frame++) {
+            control.steer(service.link, false, (ms += 50));
+            service.apply([]);
+        }
+        expect(control.trace.filter(line => line.startsWith('short at'))).toEqual([]);
+        predicted = null;
+        // One retry from where the machine has the chef, and it is used.
+        expect(control.steer(service.link, false, (ms += 50))).toBeNull();
+        expect(control.walking).toBe(true);
+        steerOut(control, service);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+    });
+
+    /** Two frames to a tick, and the prediction counts a step the moment a direction is held: only the last order before the tick lands. */
+    function steerSlowly(control: KitchenClickControl, service: ReturnType<typeof fakeLink>, press: () => void, done: () => boolean) {
+        const applied = () => ({ x: service.state.chefs[0].x, y: service.state.chefs[0].y });
+        let ahead = { x: 0, y: 0 };
+        (service.link as { ownChef: () => { x: number; y: number } }).ownChef = () => ({ x: applied().x + ahead.x, y: applied().y + ahead.y });
+        press();
+        for (let frame = 1; frame <= 80 && !done(); frame++) {
+            const step = control.steer(service.link, false, frame * 25);
+            const order: KitchenIntent = { kind: 'mv', d: step?.kind === 'walk' ? step.dir : 0, x: 0, y: 0 };
+            const next = stepKitchen(service.state, [{ c: 0, q: 10_000 + frame, i: order }]).chefs[0];
+            ahead = { x: next.x - applied().x, y: next.y - applied().y };
+            if (frame % 2 === 0) {
+                service.apply([order]);
+                ahead = { x: 0, y: 0 };
+            }
+        }
+    }
+
+    it.each([
+        ['straight up to it', 410, 1200],
+        ['on the diagonal', 872, 1136],
+    ])('a slow device does not lose the last step to a station: %s (e2e 2026-12-25)', (_name, x, y) => {
+        const start = kitchenAt(2, 3);
+        Object.assign(start.chefs[0], { x, y });
+        const { control, fire, service } = mount(start);
+        steerSlowly(control, service, () => fire('pointerdown', px(1, 1)), () => control.trace.some(line => line.startsWith('use station')));
+        expect(control.trace.filter(line => line.endsWith('given up'))).toEqual([]);
+        expect(control.pointer.take()).toMatchObject({ interact: true, aimAt: at(1, 1) });
+    });
+
+    it.each([
+        ['straight down to it', 424, 720],
+        ['straight across to it', 788, 1072],
+    ])('a slow device does not lose the last step to a floor cell either: %s (e2e 2026-12-25)', (_name, x, y) => {
+        const start = kitchenAt(2, 3);
+        Object.assign(start.chefs[0], { x, y });
+        const { control, fire, service } = mount(start);
+        const cell = () => at(Math.floor(service.state.chefs[0].x / U), Math.floor(service.state.chefs[0].y / U));
+        steerSlowly(control, service, () => fire('pointerdown', px(1, 4)), () => false);
+        expect(cell()).toBe(at(1, 4));
+        expect(control.walking).toBe(false);
+    });
+
     it("from where the e2e's pace samples left the chef (744, 948), facing left, a click on day 1's steak crate takes a steak", () => {
         // Day 1 of a Solo run in the Open Kitchen cooks steak alone, from one crate.
         const s = initKitchen({

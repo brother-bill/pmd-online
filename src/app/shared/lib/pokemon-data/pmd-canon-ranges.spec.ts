@@ -61,10 +61,10 @@ describe('canon PMD move ranges', () => {
 
     describe('every Explorers of Sky move plays its Explorers row (Bulbapedia, read 2026-12-05)', () => {
         it('has a canon row, so the classifier never answers for one', () => {
-            // Vital Throw's Explorers range is the user (a throwing stance
-            // the engine does not model): the one EoS move left to the classifier.
             const missing = Object.keys(PMD_MOVE_DATA).filter(id => !(id in CANON_MOVE_RANGES));
-            expect(missing).toEqual(['vitalthrow']);
+            expect(missing).toEqual([]);
+            // Vital Throw's is the user: a stance, not a strike (doc 83 §3.15).
+            expect(CANON_MOVE_RANGES['vitalthrow'].range).toBe('self');
         });
 
         it.each([
@@ -77,6 +77,8 @@ describe('canon PMD move ranges', () => {
             ['Solar Beam', 'front-1', true],
             ['Roar', 'front-1', false],
             ['Whirlwind', 'front-1', false],
+            // Throws the foe in front (`resolveFling`), not the later games' fan
+            ['Fling', 'front-1', false],
             // EoS moves the wiki's range list leaves out (its default row),
             // which the classifier used to send down a line or round the room
             ['Air Slash', 'front-1', false],

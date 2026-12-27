@@ -3,8 +3,8 @@ import type { MoveCategoryRule } from './move-rule';
 /**
  * Counters (doc 83 §3.15): the moves whose power is what happened to the
  * user or what it holds (Counter, Mirror Coat, Metal Burst, Bide,
- * Comeuppance, Shell Trap, Beat Up, Fling, Payback, Revenge, Avalanche,
- * Assurance) and
+ * Comeuppance, Shell Trap, Beat Up, Fling, Payback, Pursuit, Revenge,
+ * Avalanche, Assurance, Rage, Vital Throw) and
  * the callers (Metronome, Assist, Copycat, Mimic, Me First).
  *
  * This file is the table from move to effect, with each move's numbers
@@ -19,6 +19,7 @@ import type { MoveCategoryRule } from './move-rule';
  *    physical moves (including the regular A button attack) back to any
  *    adjacent opponents equal to the damage received … 7-12 turns".
  *  - Payback "gives the user the Counter status condition": the same move.
+ *    So does Pursuit: the ROM's `DoMoveCounter` is all three moves' handler.
  *  - Mirror Coat: the same for special moves, 7-12 turns.
  *  - Metal Burst: "8-11 turns, causing any adjacent attacks to be reflected
  *    back at adjacent enemies for half the damage".
@@ -28,6 +29,15 @@ import type { MoveCategoryRule } from './move-rule';
  *  - Assurance "deals double damage if the target's HP is at half or below":
  *    a damage rule (`'target-half-hp'`, `pmd-move-power.ts`), not an effect
  *    here.
+ *
+ * Read from the ROM (pret/pmd-sky, 2026-12-25):
+ *  - Rage (`DoMoveRage`) enrages its user for 4 to 9 turns, and any damage it
+ *    survives meanwhile raises its Attack one stage (`ApplyDamageAndEffects`):
+ *    a state, not an attack (`ENRAGED_RULE`).
+ *  - Vital Throw (`TryInflictVitalThrowStatus`) readies its user for 15 to 19
+ *    turns (`VITAL_THROW_TURN_RANGE`). An adjacent physical hit it survives is
+ *    answered by throwing the attacker (`TryHurl`, Fling's own throw), and the
+ *    state stays up.
  *
  * Comeuppance has no Mystery Dungeon row and keeps the main series' 1.5×
  * payback of the last hit taken (doc 83's rule for a move EoS never had).
@@ -48,7 +58,7 @@ import type { MoveCategoryRule } from './move-rule';
  */
 
 /** The reactive states a counter move puts on its user. */
-export type ReactiveState = 'counter' | 'mirrorCoat' | 'metalBurst' | 'shellTrap';
+export type ReactiveState = 'vitalThrow' | 'counter' | 'mirrorCoat' | 'metalBurst' | 'shellTrap';
 
 interface ReactiveStateBase {
     /** The move category it answers. The regular attack is physical. */
@@ -68,17 +78,20 @@ interface ReactiveStateBase {
  *    flat (floored, at least 1);
  *  - `strike`: the holder uses the move that laid the state at once, once,
  *    out of its own turn, as a strike through the damage calc (Shell Trap).
- *    The state is spent by the hit that springs it.
+ *    The state is spent by the hit that springs it;
+ *  - `throw`: the attacker is thrown, as Fling throws (Vital Throw). The
+ *    state stays up for the next one.
  */
 export type ReactiveStateRule =
     | (ReactiveStateBase & { readonly reply: 'reflect'; readonly reflectScalar: number })
-    | (ReactiveStateBase & { readonly reply: 'strike' });
+    | (ReactiveStateBase & { readonly reply: 'strike' | 'throw' });
 
 /**
  * The reactive states, in the order they answer: one state answers one hit.
  * Each answers only an attacker next to the holder (EoS: "adjacent").
  */
 export const REACTIVE_STATE_RULES: Readonly<Record<ReactiveState, ReactiveStateRule>> = {
+    vitalThrow: { reply: 'throw', answers: 'Physical', turns: [15, 19] },
     counter: { reply: 'reflect', answers: 'Physical', reflectScalar: 1, turns: [7, 12] },
     mirrorCoat: { reply: 'reflect', answers: 'Special', reflectScalar: 1, turns: [7, 12] },
     metalBurst: { reply: 'reflect', answers: 'any', reflectScalar: 0.5, turns: [8, 11] },
@@ -88,20 +101,28 @@ export const REACTIVE_STATE_RULES: Readonly<Record<ReactiveState, ReactiveStateR
     shellTrap: { reply: 'strike', answers: 'Physical', turns: [2, 2] },
 };
 
-/** The order the reactive states answer a hit in. */
-export const REACTIVE_STATES: readonly ReactiveState[] = ['counter', 'mirrorCoat', 'metalBurst', 'shellTrap'];
+/**
+ * The order the reactive states answer a hit in. Vital Throw is first, as in
+ * EoS: an attacker thrown out of reach is not countered as well.
+ */
+export const REACTIVE_STATES: readonly ReactiveState[] = ['vitalThrow', 'counter', 'mirrorCoat', 'metalBurst', 'shellTrap'];
+
+/** Rage's state (EoS): how long it lasts, `[min, max]`, and the Attack steps each hurt adds. */
+export const ENRAGED_RULE = { turns: [4, 9], attackSteps: 1 } as const;
 
 /**
  * What a counter move does when cast:
  *  - `reactive`: puts `state` on the user;
  *  - `store`: the Bide wait, then `releaseMultiplier` times what the user
  *    took meanwhile, at the foe in front;
- *  - `payback`: `scalar` times the last hit the user took, at the foe in front.
+ *  - `payback`: `scalar` times the last hit the user took, at the foe in front;
+ *  - `rage`: puts `enraged` on the user (`ENRAGED_RULE`).
  */
 export type CounterEffect =
     | { readonly kind: 'reactive'; readonly state: ReactiveState }
     | { readonly kind: 'store'; readonly releaseMultiplier: number }
-    | { readonly kind: 'payback'; readonly scalar: number };
+    | { readonly kind: 'payback'; readonly scalar: number }
+    | { readonly kind: 'rage'; readonly state: 'enraged' };
 
 /** The Bide status's release: twice what the user took while it waited (EoS). */
 export const BIDE_RELEASE_MULTIPLIER = 2;
@@ -112,6 +133,9 @@ const BIDE_STATUS: CounterEffect = { kind: 'store', releaseMultiplier: BIDE_RELE
 export const COUNTER_EFFECTS: Readonly<Record<string, CounterEffect>> = {
     counter: { kind: 'reactive', state: 'counter' },
     payback: { kind: 'reactive', state: 'counter' },
+    pursuit: { kind: 'reactive', state: 'counter' },
+    vitalthrow: { kind: 'reactive', state: 'vitalThrow' },
+    rage: { kind: 'rage', state: 'enraged' },
     mirrorcoat: { kind: 'reactive', state: 'mirrorCoat' },
     metalburst: { kind: 'reactive', state: 'metalBurst' },
     bide: BIDE_STATUS,
@@ -151,12 +175,13 @@ export function isStoringMove(moveIdOrName: string | undefined): boolean {
  * The most one use can send back, as a share of the HP the holder had: a
  * reflection is at most the hit it survived, Bide's release twice what it
  * survived over its wait, Comeuppance half again the last hit. Null for a
- * move with no such effect, and for Shell Trap, whose answer is a strike
- * through the damage calc rather than a share of the hit.
+ * move with no such effect, for Shell Trap, whose answer is a strike through
+ * the damage calc rather than a share of the hit, and for Vital Throw, whose
+ * throw is a small set number.
  */
 export function reflectedShare(moveIdOrName: string): number | null {
     const effect = counterEffect(moveIdOrName);
-    if (!effect) return null;
+    if (!effect || effect.kind === 'rage') return null;
     if (effect.kind === 'reactive') {
         const rule = REACTIVE_STATE_RULES[effect.state];
         return rule.reply === 'reflect' ? rule.reflectScalar : null;
@@ -176,6 +201,9 @@ export const COUNTER_MOVE_IDS: readonly string[] = [
     'beatup',
     'fling',
     'payback',
+    'pursuit',
+    'vitalthrow',
+    'rage',
     'revenge',
     'avalanche',
     'assurance',

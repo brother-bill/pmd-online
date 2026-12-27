@@ -218,14 +218,16 @@ EoS's team leaves Beach Cave at about Lv 7, as ours now leaves Tiny Woods.
   one shape scaled per species, cheaper than ours to Lv 8 and about 4.5×
   steeper from Lv 15. An award is converted onto our curve, the same share
   of a level for the same share (`eosExpToGame`).
-- **EXP is EoS's pace × 0.4** (`BALANCE.eosExpLadderScale`). EoS's story
-  dungeons climb about two levels each and ours 0.95 (`dungeonLevelSlope`).
-  At the full pace a first clear of every dungeon ran four to nine levels
-  over the next one's recommendation by dungeon 20, against doc 02 §3's
-  ±3. 0.4 is the largest share that holds it, and the opening keeps
-  roughly EoS's pace (6.5 kills a level against Beach Cave's 8). Since
-  2026-12-09 the first five dungeons pay EoS's full pace instead ("The
-  opening's pace and walls", below).
+- **EXP is the main games' formula past the opening** (owner 2026-12-26,
+  `BALANCE.expFormula`; "One formula from the main games", below). EoS pays
+  the same whatever the receiver's level, and its story dungeons climb about
+  two levels each where ours climb 0.95 (`dungeonLevelSlope`). At its full
+  pace a first clear of every dungeon ran four to nine levels over the next
+  one's recommendation by dungeon 20. The formula weighs the foe's level
+  against the receiver's instead, so a team settles near the ladder. EoS's
+  award stands in the opening (×1.0, "The opening's pace and walls",
+  below), the tutorial (×0.4) and the Pit (its own). From 2026-12-06 to
+  2026-12-26 it was paid everywhere, at a share by dungeon.
 - **Species EoS never had** (Tiny Woods' pool is mostly Gen 5 on) take a
   derived base EXP: the median of the 15 EoS species nearest in BST at the
   same evolution stage. EoS's own yields follow neither BST (r = 0.58) nor
@@ -307,9 +309,12 @@ chose its option D, both halves:
 
 - **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
   through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
-  (0.88, 0.76, 0.64, 0.52 between). Read through `dungeonExpLadderScale`,
+  (0.88, 0.76, 0.64, 0.52 between). Since 2026-12-26 it is ×1.0 through
+  dungeon 7, and the main games' formula takes over at dungeon 8 ("One
+  formula from the main games", below); dungeons 1-5, measured here, did not
+  change. Read through `dungeonExpLadderScale`,
   which the run hands the engine every floor. The tutorial, raids
-  and story descents keep ×0.4 (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
+  and story descents kept ×0.4 then (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
   (it was 4-28), three kills a level: its species carry derived base EXP
   about three times Beach Cave's, now unscaled.
 - **Moltres and Mewtwo eased as Articuno is**: two levels off (Lv 11 → 9,
@@ -382,9 +387,81 @@ and never more than eight below the foes from floor 30 down, so
 `BALANCE.pitExp` did not change.
 `pit-exp.spec.ts` holds the entrant within eight levels of the floor's foes
 from floor 30 down, never more than four above them, and a team that fights
-more never lower. Seeded runs (doc 87) climb the same ramp and still pay
-×0.4: their boards rank one day's runs against each other, so a change there
-is its own decision (#TBD).
+more never lower. Seeded runs (doc 87) climb the same ramp and pay the main
+games' formula since 2026-12-26 (below).
+
+### One formula from the main games (owner 2026-12-26)
+
+Past the opening a knockout pays each team member
+
+`max(1, round(0.13 * base * foe / 7 * ((2 * foe + 10) / (foe + own + 10)) ^ 2.5))`
+
+with `base` the species' base EXP (EoS's), `foe` the foe's level and `own`
+the level of the member paid (`mainSeriesExp`, `BALANCE.expFormula`). It is
+the main games' formula from generation 5 on. The 2.5 is theirs. The 0.13 is
+ours, fitted so that three wins a floor keep a team at the recommended level.
+It replaced a share of EoS's award that changed by dungeon (×0.8 in dungeons
+12 to 40, ×0.4 from 70 on), which no single number could keep on the ladder:
+the late dungeons are long, and a share that suited one act ran over or under
+the next.
+
+Who pays what:
+
+| run | award |
+|---|---|
+| dungeons 1-7, their jobs and rescues | EoS's, ×1.0 (unchanged) |
+| dungeons 8-104, their bosses, jobs and rescues | the formula |
+| Daily Descent, Weekly Trial | the formula (was EoS's ×0.4); nothing leaves the run |
+| weekly raid, Act 4's story descents | the formula (was EoS's ×0.4) |
+| the tutorial | EoS's ×0.4 at its authored level (unchanged) |
+| the Pit of 104 Trials | its own (unchanged, above) |
+| the Marowak Dojo, the Colosseum, sparring | no EXP |
+
+What did not change: every member is paid in full, half for a foe only
+regular attacks hurt (`BALANCE.regularOnlyExpScale`), Exp. Elite, the bright
+café meal and the exclusive items' share on top, at least 1, and the level
+cap. A member held at a first-clear cap is paid for its real level.
+
+A team's level on arrival, every dungeon before it cleared once (each kill
+the floor's spawn-table average, plus the bosses; `progression.spec.ts` pins
+the level after all 104 dungeons):
+
+| kills a floor | dungeon 10 | 14 | 20 | 27 | 40 | 60 | 80 | 104 |
+|---|---|---|---|---|---|---|---|---|
+| recommended level / boss | 12 / 17 | 15 / 20 | 21 / 26 | 28 / 33 | 40 / 45 | 59 / 64 | 78 / 83 | 100 / 100 |
+| 2, share by dungeon | 14 | 17 | 22 | 28 | 38 | 51 | 64 | 91 |
+| 2, the formula | 14 | 16 | 20 | 26 | 36 | 52 | 70 | 94 |
+| 3, share by dungeon | 15 | 19 | 25 | 32 | 43 | 59 | 78 | 100 |
+| 3, the formula | 14 | 17 | 22 | 29 | 40 | 58 | 77 | 100 |
+| 4, share by dungeon | 16 | 21 | 27 | 35 | 47 | 66 | 92 | 100 |
+| 4, the formula | 15 | 18 | 23 | 31 | 43 | 62 | 83 | 100 |
+| 6, the formula | 17 | 20 | 26 | 34 | 47 | 68 | 91 | 100 |
+
+At three kills a floor the team is never more than two levels under a
+dungeon's recommended level or five over it, from dungeon 2 to 104. At two it
+falls behind by nine at most, at six it runs ahead by fourteen at most.
+
+**A low-level teammate catches up.** A level-70 Machoke pays a level-70
+leader 55 EXP and a level-25 teammate 133.
+
+**Dungeons 8 and 9 pay the least.** EXP a floor kill at three kills a floor:
+
+| | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|
+| share by dungeon | 14.6 | 15.6 | 11.4 | 12.4 | 32.7 | 25.6 | 21.0 |
+| the formula | 14.6 | 15.6 | 6.4 | 7.9 | 23.4 | 16.3 | 12.4 |
+
+Their foes average a base EXP of about 35, against 50 in dungeons 6 and 7 and
+86 in dungeon 10, and the team arrives three or four levels over their
+recommended level, which the formula pays less for. A team at three kills a
+floor gains no level in either, and still leaves both two or three levels
+over the next dungeon's recommended one.
+
+In a party each game works out its own team's EXP from the foe's species and
+level, so a member on an older build is paid by the older rule for its own
+team and nothing between the two games disagrees.
+
+### What stays hard in the opening
 
 What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.
 Thunder 10% of the time and Mt. Blaze 19%. Zapdos is the least eased of the

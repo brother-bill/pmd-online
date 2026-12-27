@@ -9,8 +9,11 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { AppEvents } from '../../../shared/events';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 describe('shop state across save/resume', () => {
     let run: DungeonRunService;
@@ -70,16 +73,17 @@ describe('shop state across save/resume', () => {
         store.holdForPurchase({ itemKey: 'apple', count: 1, price: 180, from: { x: 1, y: 1 } });
         store.commitShopTheft();
         const state = await save(true);
-        const hub = {
+        const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
             run,
             session: { isActive: () => false },
+            packForRun: vi.fn(async () => undefined),
             settleFloorBoosts: vi.fn(async () => undefined),
             pitPartyReady: async () => true,
             // No story Keeper due here: the resume is not a story descent.
             storyDirector: { bossBeatAt: async () => null },
             signalCarriedRescues: vi.fn(),
             changeScene: vi.fn(),
-        } as unknown as HubWorldScene;
+        }) as unknown as HubWorldScene;
         if (mode === 'story') {
             await HubWorldScene.prototype['launchFrozenRun'].call(hub, dungeon, state);
         } else if (mode === 'pit') {
@@ -142,7 +146,8 @@ describe('shop state across save/resume', () => {
         store.resumeRunState(2, 80, [], 10, 0, false, 180);
         store.holdForPurchase({ itemKey: 'apple', count: 1, price: 120, from: { x: 2, y: 2 } });
         store.setEndReason(outcome);
-        const penalizeRp = vi.fn(async (penalty: number) => penalty);
+        // The rank points go with the run's own mark (`SaveService.payFinishedRun`)
+        const settleRunBag = vi.fn(async () => ({ toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 9 }));
         const maybePostRescue = vi.fn(async () => {
             expect(store.shopTheftValue()).toBe(300);
             expect(store.unpaidItems()).toEqual([]);
@@ -163,11 +168,9 @@ describe('shop state across save/resume', () => {
             activeMissions: [],
             missionClientSprites: new Map(),
             maybePostRescue,
-            applyCollapsePenalty: async () => 0,
             saveService: {
                 getMissions: async () => [],
-                penalizeRp,
-                settleRunBag: async () => ({ toBag: [], toStorage: [], owed: [] }),
+                settleRunBag,
                 unstickAll: async () => 0,
             },
             db: { clearRunState: vi.fn() },
@@ -179,15 +182,16 @@ describe('shop state across save/resume', () => {
         DungeonScene.prototype['setupEventHandlers'].call(scene);
         await handlers.get(AppEvents.RETURN_TO_HUB)!();
         if (outcome === 'escape') {
-            const penalty = Math.min(BALANCE.kecleonTheftRpPenaltyCap,
-                Math.ceil(3 * BALANCE.kecleonTheftRpPenaltyPer100));
-            expect(penalizeRp).toHaveBeenCalledExactlyOnceWith(penalty);
+            expect(settleRunBag).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(), [], expect.objectContaining({ pay: { money: 0, stolenValue: 300 } }));
             expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-                data: expect.objectContaining({ stolenValue: 300, rpLost: penalty }),
+                data: expect.objectContaining({ stolenValue: 300, rpLost: 9 }),
             }));
         } else {
             expect(maybePostRescue).toHaveBeenCalledOnce();
-            expect(penalizeRp).not.toHaveBeenCalled();
+            if (frozen) expect(settleRunBag).not.toHaveBeenCalled();
+            else expect(settleRunBag).toHaveBeenCalledExactlyOnceWith(
+                expect.anything(), [], expect.objectContaining({ pay: { money: 0, stolenValue: 0 } }));
         }
     });
 

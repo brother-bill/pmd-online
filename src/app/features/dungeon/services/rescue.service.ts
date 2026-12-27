@@ -112,7 +112,8 @@ export function rescueMissionAsPaid(mission: Mission, rpWithheld: boolean): Miss
 export type RescueCompletionResult =
     | { kind: 'success'; job: RescueJob; reward: RescueReward }
     | { kind: 'refused'; code: RescueCompletionRefusal }
-    | { kind: 'unavailable' };
+    /** No usable answer. `signedOut`: there is no session to ask with, so only a sign-in helps. */
+    | { kind: 'unavailable'; signedOut?: true };
 
 /**
  * Posting an SOS. `post-limit` is api-time's 409 `rescue-post-limit`: the
@@ -174,8 +175,8 @@ export type RescueReleaseResult =
 /**
  * After `claim-expired`: can the rescuer claim the job again?
  * `claimable` offers it (the claim itself is the final word), `gone` means
- * the board no longer has it open, `unreachable` that the board could not be
- * read.
+ * the board does not list it, which only a claim can settle
+ * (`offerRescueReclaim`), `unreachable` that the board could not be read.
  */
 export type LapsedClaimState = 'claimable' | 'gone' | 'unreachable';
 
@@ -482,7 +483,9 @@ export class RescueService {
             pmdRouteSend(this.http, pmdRescue.pmdCompleteRescue, { params: { id: String(jobId) } }),
             RescueJobSchema,
         );
-        if (!answer || this.auth.accountVersion !== account) return { kind: 'unavailable' };
+        if (!answer) return { kind: 'unavailable', signedOut: true };
+        if (this.auth.accountVersion !== account) return { kind: 'unavailable' };
+        if (!answer.ok && answer.refusal === 'signed-out') return { kind: 'unavailable', signedOut: true };
         if (answer.ok) {
             return answer.data.status === 'rescued'
                 ? { kind: 'success', job: answer.data, reward: rescueRewardWon(answer.data) }

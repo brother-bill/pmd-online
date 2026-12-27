@@ -68,13 +68,18 @@ void main() {
  * the deck's footprint (`uDeckRect`: min x, min z, max x, max z), easing to
  * nothing `uDeckShade.x` past its edge, at most `uDeckShade.y`. The water
  * and the land both call it, so the shade meets itself across the shore.
+ * `uArmsRect` is the shared pier's two arms, one rectangle across the
+ * jetty's end, or a place far off the lake while they are down; the nearer
+ * edge of the two counts, so the joint is not shaded twice.
  */
 export const DECK_SHADE_GLSL = /* glsl */ `
 uniform vec4 uDeckRect;
+uniform vec4 uArmsRect;
 uniform vec2 uDeckShade;
 float deckShade(vec2 xz) {
     vec2 outside = max(uDeckRect.xy - xz, xz - uDeckRect.zw);
-    float d = max(outside.x, outside.y);
+    vec2 arms = max(uArmsRect.xy - xz, xz - uArmsRect.zw);
+    float d = min(max(outside.x, outside.y), max(arms.x, arms.y));
     return (1.0 - smoothstep(0.0, uDeckShade.x, d)) * uDeckShade.y;
 }
 `;

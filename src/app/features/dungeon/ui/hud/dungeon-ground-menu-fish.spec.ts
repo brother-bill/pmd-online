@@ -55,7 +55,7 @@ async function render(here = true) {
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, handledPadPress: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
@@ -113,7 +113,7 @@ describe('ground menu: the Fish row (doc 27 §2.3)', () => {
 
         view.spot.setHere(true);
         await view.settle();
-        expect(view.labels()).toEqual(['Moves', 'Items', 'Team', 'Options', 'Report a bug', 'Fish']);
+        expect(view.labels()).toEqual(['Moves', 'Items', 'Team', 'Wiki', 'Options', 'Report a bug', 'Fish']);
 
         view.spot.setHere(false);
         await view.settle();
@@ -131,7 +131,7 @@ describe('ground menu: the Fish row (doc 27 §2.3)', () => {
     it('by pad: Start, down to Fish, Ⓐ', async () => {
         const view = await render();
         await view.open();
-        await view.press('dungeonGroundMenuDown', 5);
+        await view.press('dungeonGroundMenuDown', 6);
         expect(view.focused()).toBe(view.fishRow());
         await view.press('dungeonGroundMenuConfirm');
         expect(view.submitted).toHaveBeenCalledExactlyOnceWith({ type: 'fish' });
@@ -142,7 +142,7 @@ describe('ground menu: the Fish row (doc 27 §2.3)', () => {
         it(`by keyboard: ${key === ' ' ? 'Space' : key} on the focused row`, async () => {
             const view = await render();
             await view.open();
-            await view.press('dungeonGroundMenuDown', 5);
+            await view.press('dungeonGroundMenuDown', 6);
             expect(view.focused()).toBe(view.fishRow());
             expect(pressActivationKey(view.focused()!, key)).toBe(true);
             await view.settle();

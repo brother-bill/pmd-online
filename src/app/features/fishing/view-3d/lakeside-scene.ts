@@ -18,13 +18,23 @@ import {
     LAKE_FLYER_ANIMATIONS,
 } from '../../../shared/config/sprite-animation-sets';
 import type { LakePhase, TacklePose } from './lake-reel';
-import { aimBillboardRim, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
-import { PmdSpriteSheets, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
+import { aimBillboardRim, PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard, type BillboardView } from '../../../shared/lib/three/pmd-billboard';
+import { pmdRolePlaysOnce } from '../../../shared/lib/three/pmd-actor-billboards';
+import { PmdSpriteSheets, type PmdAnimationSheet, type PmdSpriteSheetsOptions } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { orbitPosition } from '../../../shared/lib/three/orbit-placement';
 import { ThreeStage } from '../../../shared/lib/three/three-stage';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../../shared/lib/three/pmd-model-library';
-import { lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight } from './lake-layout';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
+import type { EmoteDriverLike } from '../../multiplayer/lib/chat/emote-stage';
+import type { PierAngler } from '../lib/pier/pier-anglers';
+import { pierDrawnCount, type PierPlace } from '../lib/pier/pier-places';
+import { lakeArmPosts, lakeArmsLayout, lakeArmsRect, lakeGrass, lakeLayout, lakeProps, lakeSightLines, landHeight, standsBefore } from './lake-layout';
+import { pierFeet } from './lake-pier';
+import { headOf, LakesideAnglers, type LakesideAnglersCounts } from './lakeside-anglers';
+import { lakeBillboardLook } from './lakeside-billboard';
+import { lakeEmoteDriver, showLakeEmote, type LakeEmote } from './lakeside-emote';
 import { LakesideGrass } from './lakeside-grass';
 import { LakesideDressing, type LakeDressingCounts, type LakePlaceholders } from './lakeside-dressing';
 import { type LakeBench, summariseBench } from './lake-bench';
@@ -84,7 +94,9 @@ import {
  * fetched by this scene's own `PmdSpriteSheets` and freed with it. The
  * partner is not shown (doc 44 §1.2). The rod, line, bobber, fish and the
  * catch's leap are `LakesideTackle`'s (F3D-5), driven through `setReelPhase`
- * / `showCatch` by the view as the service publishes.
+ * / `showCatch` by the view as the service publishes. Everyone else on the
+ * shared pier, their lines and their catches are `LakesideAnglers`'
+ * (doc 108 §4), handed over by `setAnglers`.
  * The camera is placed from whatever pose the view's `StageSetCamera` hands
  * back each frame; this file only turns a pose into a lens.
  */
@@ -123,6 +135,8 @@ export interface LakesideSceneOptions {
      * a frame — so the view can hold Cast back until the tackle is stowed.
      */
     readonly onTacklePose?: (pose: TacklePose) => void;
+    /** Fired as each frame is drawn: what hangs over the canvas is placed by it (`eachHead`). */
+    readonly onDrawn?: () => void;
     /** `AssetService.getAssetUrl`: where the leader's sprite sheet comes from. */
     readonly resolveAssetUrl: (rel: string) => string;
     /**
@@ -159,6 +173,8 @@ export interface LakeGraphics {
     readonly sceneryShare: number;
     /** World units: the fog closes no further out than this. */
     readonly fogFarMax: number;
+    /** How many of the shared pier's places are drawn, nearest first (`FISHING_3D.pier.drawn`), their lines with them: at Low, the arms'. */
+    readonly pierDrawn: number;
 }
 
 export function lakeGraphics(settings: GraphicsSettings, preset: GraphicsPreset | null): LakeGraphics {
@@ -173,6 +189,7 @@ export function lakeGraphics(settings: GraphicsSettings, preset: GraphicsPreset 
         waterSegments: water === 'light' ? g.lightWaterSegments : F.water.segments,
         sceneryShare: share(settings.foliageDensity) * share(settings.coverShare),
         fogFarMax: settings.drawDistance * g.fogPerDrawDistance,
+        pierDrawn: pierDrawnCount(settings, preset),
     };
 }
 
@@ -213,18 +230,15 @@ const START_POSE: Readonly<OrbitPose> = {
     dist: F.camera.startDistance,
 };
 
-/** Who stands on the jetty: the party leader's sprite id and coat. */
-export interface LakesideLeader {
+/** Who stands on the jetty: the Town look's sprite id, in the coat, form and look the town draws it in. */
+export interface LakesideLeader extends Readonly<SpriteVariant> {
     readonly dexId: string;
-    readonly shiny?: boolean;
-    /** The SpriteCollab form it is drawn in (`SpriteVariant.form`): an Alolan Marowak's '0001'. */
-    readonly form?: string;
-    /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
-    readonly spots?: number;
 }
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
 const LEADER_FACING = { x: 0, z: -1 } as const;
+/** What your Pokémon does for a cheer: in every sprite. */
+const CHEER_ROLE = 'Hop';
 /** A catch on the jetty faces the shore — the camera's side — so it is seen front-on. */
 const CATCH_FACING = { x: 0, z: 1 } as const;
 /** Where the rod is held when the frame's `Offsets` mark no hand: beside the body. */
@@ -234,6 +248,15 @@ const HAND_FALLBACK = new THREE.Vector3(0.18, 0.5, 0);
 export type LakesideCatch =
     | { readonly kind: 'pokemon'; readonly dexId: string; readonly shiny?: boolean; readonly form?: string }
     | { readonly kind: 'item'; readonly url: string };
+
+/** Your Pokémon cheering for another angler. */
+interface LeaderCheer {
+    /** Where it turns, world XZ off its own feet; null to stay as it stands. */
+    readonly towards: { readonly x: number; readonly z: number } | null;
+    hop: LakeEmote | null;
+    /** When it faces the lake again; null until it has turned. */
+    untilMs: number | null;
+}
 
 interface LivePalette {
     zenith: THREE.Color;
@@ -299,28 +322,6 @@ export function lakeFoam(p: LakePalette): THREE.Color {
     const day = flatLight(F.palettes.day);
     const foam = F.water.foam;
     return new THREE.Color().setRGB(foam[0] * (here[0] / day[0]), foam[1] * (here[1] / day[1]), foam[2] * (here[2] / day[2]));
-}
-
-/** The billboard's unlit line as the shared shader writes it: decoded for a view whose output encodes sRGB. */
-export const LAKE_SPRITE_LINEAR_LINE = 'vec3 col = sRGBTransferEOTF(vec4(c.rgb * uTint + uRim * open, 1.0)).rgb;';
-/** …and the lake's: the sprite's display colours, written out as they are (the lake encodes nothing, doc 44 §5.3). */
-const LAKE_SPRITE_DISPLAY_LINE = 'vec3 col = c.rgb * uTint + uRim * open;';
-
-/**
- * A billboard in the lake's pipeline: pixels in, pixels out (doc 44 §5.3).
- * The shared billboard decodes an unlit sprite's colours to linear and lets
- * the output encode them back (#1534); the lake's output is linear with no
- * encode, so since 2026-11-18 every sprite here was drawn decoded, darker
- * and more saturated than its art, its tint taking effect to the power 2.2.
- * The lake's own billboards draw the line without the decode. Returns false
- * when the shader has no such line to replace (the spec fails on that).
- */
-export function lakeBillboardLook(mesh: THREE.Mesh): boolean {
-    const material = mesh.material as THREE.ShaderMaterial;
-    if (!material.fragmentShader?.includes(LAKE_SPRITE_LINEAR_LINE)) return false;
-    material.fragmentShader = material.fragmentShader.replace(LAKE_SPRITE_LINEAR_LINE, LAKE_SPRITE_DISPLAY_LINE);
-    material.needsUpdate = true;
-    return true;
 }
 
 function livePalette(p: LakePalette): LivePalette {
@@ -412,8 +413,8 @@ export class LakesideScene {
     /** The soft dark under every piece on the deck or the shore, and under the leader (`FISHING_3D.contact`). */
     private readonly contacts: LakesideContacts;
     /** The dressing's `version` and the leader the blobs were last laid for. */
-    private contactsLaid: { version: number; leader: number } | null = null;
-    /** The jetty's shade in the water's and the land's shaders: one pair of uniforms, shared. */
+    private contactsLaid: { version: number; leader: number; anglers: number } | null = null;
+    /** The jetty's and the pier's arms' shade in the water's and the land's shaders: one set of uniforms, shared. */
     private readonly deckShade = deckShadeUniforms();
 
     /** The four stops of the sky lerp (§7), by name. */
@@ -439,6 +440,12 @@ export class LakesideScene {
 
     private readonly sprites: PmdSpriteSheets;
     private leader: PmdBillboard | null = null;
+    /** Everyone else who is fishing (doc 108 §4). */
+    private readonly anglers: LakesideAnglers;
+    /** The distant birds' one load: part of the lake the others' pictures wait for. */
+    private readonly wildlife: Promise<void>;
+    private armsUp = false;
+    private readonly blocking = new THREE.Box3();
     /** Two distant instances share the one lazily loaded Wingull Hover atlas. */
     private readonly flyers: PmdBillboard[] = [];
     private readonly flyerAnchor = new THREE.Vector3();
@@ -447,10 +454,17 @@ export class LakesideScene {
     private readonly tackle: LakesideTackle;
     private reportedTacklePose: TacklePose;
     private readonly onTacklePose: ((pose: TacklePose) => void) | undefined;
+    private readonly onDrawn: (() => void) | undefined;
     private readonly hand = new THREE.Vector3();
     /** The leader's role right now, and when a one-shot (the throw) gives way to Idle. */
     private leaderRole = 'Idle';
     private leaderRoleUntilMs = Infinity;
+    /** The top of the leader's head over their feet, world units. */
+    private leaderHead = 0;
+    /** Loads one animation of the leader's, in their coat. */
+    private leaderSheets: (role: string) => Promise<PmdAnimationSheet | undefined> = () => Promise.resolve(undefined);
+    private leaderEmote: LakeEmote | null = null;
+    private cheer: LeaderCheer | null = null;
     private catchBillboard: PmdBillboard | null = null;
     private catchSprite: THREE.Sprite | null = null;
     /** A Lantern Festival's lanterns in the sky, while its afterglow lasts (`setSkyLanterns`). */
@@ -523,7 +537,7 @@ export class LakesideScene {
             });
             built.push(this.models);
 
-            this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl });
+            this.sprites = new PmdSpriteSheets({ ...options.spriteSheets, resolveUrl: options.resolveAssetUrl, renderer: this.stage.renderer });
             this.spriteView = {
                 camera: this.camera,
                 viewportPx: new THREE.Vector2(1, 1),
@@ -607,7 +621,7 @@ export class LakesideScene {
             this.scene.fog = new THREE.Fog(0xffffff, 60, 190);
             this.scene.add(this.buildLand());
             const layout = lakeLayout();
-            this.dressing = new LakesideDressing(layout, this.models, this.buildPlaceholders());
+            this.dressing = new LakesideDressing([...layout, ...lakeArmsLayout()], this.models, this.buildPlaceholders());
             built.unshift(this.dressing);
             this.scene.add(this.dressing.group);
             // Under the snow there is none to see.
@@ -622,13 +636,24 @@ export class LakesideScene {
             this.tackle = new LakesideTackle({ reducedMotion: this.reducedMotion });
             this.reportedTacklePose = this.tackle.pose;
             this.onTacklePose = options.onTacklePose;
+            this.onDrawn = options.onDrawn;
             this.scene.add(this.tackle.group);
+
+            this.anglers = new LakesideAnglers({
+                ...options.spriteSheets,
+                resolveUrl: options.resolveAssetUrl,
+                renderer: this.stage.renderer,
+                reducedMotion: this.reducedMotion,
+                drawn: this.detail.pierDrawn,
+            });
+            built.unshift(this.anglers);
+            this.scene.add(this.anglers.group);
 
             this.stage.setQuality(this.detail.water);
             this.applyScenery();
             this.applyPalette();
             this.placeCamera(START_POSE);
-            void this.loadWildlife();
+            this.wildlife = this.loadWildlife();
         } catch (error) {
             for (const part of built) part.dispose();
             this.stage.dispose();
@@ -656,11 +681,14 @@ export class LakesideScene {
      */
     async showLeader(leader: LakesideLeader): Promise<boolean> {
         if (this.disposed) return false;
+        const { dexId, ...coat } = leader;
         let billboard: PmdBillboard;
+        let head: number;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, form: leader.form, spots: leader.spots });
+            const sheet = await this.sprites.load(dexId, FISHING_ANIMATIONS, coat);
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
+            head = headOf(sheet);
             lakeBillboardLook(billboard.mesh);
         } catch (error) {
             if (!this.disposed) console.error('[Lakeside] leader sprite did not load', error);
@@ -668,6 +696,8 @@ export class LakesideScene {
         }
         this.leader?.dispose();
         this.leader = billboard;
+        this.leaderHead = head;
+        this.leaderSheets = role => this.sprites.load(dexId, [role], coat).then(sheet => sheet.animations.get(role), () => undefined);
         billboard.setAnchor(new THREE.Vector3(...F.leaderAnchor));
         billboard.play(this.leaderRole, this.clock());
         this.scene.add(billboard.mesh);
@@ -677,13 +707,25 @@ export class LakesideScene {
     /**
      * Fishing moved to `phase` (an edge). The tackle redraws for it, and the
      * leader throws on the cast and stands through the bite and result.
+     *
+     * Only `landed` keeps a catch on the jetty: every other phase takes the
+     * last one away and drops one still loading. Not `starting` alone: a cast
+     * from a result goes `landed` → `idle` → `starting` → `wait` with nothing
+     * drawn between, so the edge heard here can be `wait` (owner report
+     * 2026-12-26: the old catch stood by the leader until the next one).
      */
     setReelPhase(phase: LakePhase): void {
         if (this.disposed) return;
         const now = this.clock();
         this.tackle.setPhase(phase, now);
         this.reportTacklePose();
-        if (phase === 'starting' || phase === 'idle') this.clearCatch();
+        if (phase !== 'landed') {
+            this.catchToken++;
+            this.clearCatch();
+        }
+        this.setLeaderEmote(null);
+        // One still waiting for the throw to end goes on after it.
+        if (phase !== 'wait' || this.cheer?.untilMs != null) this.endCheer();
         if (phase === 'wait') this.playLeader('Throw', now, now + F.reel.castMs);
         else this.playLeader('Idle', now);
     }
@@ -692,8 +734,8 @@ export class LakesideScene {
      * Put what was caught in the air (doc 44 §2.5): a Pokémon leaps as its
      * own billboard playing `Hop`, an item as its icon; either lands on the
      * jetty beside the leader and stays there until the next cast. Resolves
-     * false when there is nothing to draw or the lake closed first — the
-     * splash has already happened either way.
+     * false when there is nothing to draw, or a cast or the lake closing came
+     * first — the splash has already happened either way.
      */
     async showCatch(caught: LakesideCatch): Promise<boolean> {
         if (this.disposed) return false;
@@ -766,6 +808,7 @@ export class LakesideScene {
         this.waterUniforms.uWaveAmp.value = on ? F.water.reducedMotionWaveAmp : F.water.waveAmp;
         this.waterUniforms.uRipple.value = on ? F.water.reducedMotionRippleStrength : F.water.rippleStrength;
         this.grass.setReducedMotion(on);
+        this.anglers.setReducedMotion(on);
     }
 
     /**
@@ -796,6 +839,7 @@ export class LakesideScene {
                 if (!this.disposed) this.models.releaseUnused(this.dressing.modelObjects());
             });
         }
+        this.anglers.setDrawn(detail.pierDrawn);
         if (detail.fogFarMax !== before.fogFarMax) this.applyPalette();
         this.stage.setQuality(detail.water);
         this.stage.refit();
@@ -820,6 +864,7 @@ export class LakesideScene {
         readonly fogFar: number;
         readonly renderScale: number;
         readonly limits: GraphicsLimits;
+        readonly anglers: LakesideAnglersCounts;
     } {
         const dressing = this.dressing.counts();
         return {
@@ -831,6 +876,7 @@ export class LakesideScene {
             fogFar: (this.scene.fog as THREE.Fog | null)?.far ?? 0,
             renderScale: this.settings.renderScale,
             limits: this.limits,
+            anglers: this.anglers.counts(),
         };
     }
 
@@ -886,6 +932,32 @@ export class LakesideScene {
         }
     }
 
+    /**
+     * The shared pier's two arms (doc 108 §3), up or down: their decks, their
+     * shade, and the pads and the mooring post moved clear of them. The
+     * camera is the view's and stays where it is.
+     */
+    setPierArms(up: boolean): void {
+        if (this.disposed) return;
+        this.armsUp = up;
+        this.dressing.setArms(up);
+        this.deckShade.uArmsRect.value.set(...(up ? lakeArmsRect() : NO_ARMS));
+    }
+
+    /** Who else is fishing (`PierService.anglers()`), as it stands now. */
+    setAnglers(anglers: readonly PierAngler[]): void {
+        if (!this.disposed) this.anglers.set(anglers, this.clock());
+    }
+
+    /**
+     * Your own Pokémon is on the jetty, or never will be: once the rest of
+     * the lake has answered too, the others' pictures may load.
+     */
+    async loadAnglers(): Promise<void> {
+        await Promise.all([this.wildlife, this.dressing.settled()]);
+        if (!this.disposed) this.anglers.open();
+    }
+
     /** Are the festival's sky lanterns up? (A probe's and a spec's read.) */
     skyLanternsShown(): boolean {
         return this.skyLanterns !== null;
@@ -901,6 +973,7 @@ export class LakesideScene {
         if (this.disposed) return;
         this.disposed = true;
         this.benchFrames = null;
+        this.cheer = null;
         this.leader?.dispose();
         this.leader = null;
         for (const flyer of this.flyers) flyer.dispose();
@@ -909,6 +982,7 @@ export class LakesideScene {
         this.skyLanterns?.dispose();
         this.skyLanterns = null;
         this.tackle.dispose();
+        this.anglers.dispose();
         this.sprites.dispose();
         // The dressing's instances and placeholders, then the models' files.
         this.dressing.dispose();
@@ -964,6 +1038,11 @@ export class LakesideScene {
             this.catchHopUntilMs = 0;
             this.catchBillboard.play('Idle', clock);
         }
+        this.stepCheer(clock);
+        if (this.leader && this.leaderEmote && this.leaderRole === 'Idle') {
+            const { leader, leaderEmote: { role } } = this;
+            showLakeEmote(this.leaderEmote, leader, clock, () => leader.play(role, clock, { once: pmdRolePlaysOnce(role) }));
+        }
         this.aimRim();
         this.leader?.update(clock, this.spriteView);
         for (let i = 0; i < this.flyers.length; i++) {
@@ -979,11 +1058,97 @@ export class LakesideScene {
             this.hand.set(...F.leaderAnchor).add(HAND_FALLBACK);
         this.tackle.update(clock, hand, this.waterUniforms.uWaveAmp.value);
         this.reportTacklePose();
+        this.anglers.update(clock, this.spriteView, this.waterUniforms.uWaveAmp.value);
         this.layContacts();
         this.catchBillboard?.update(clock, this.spriteView);
+        this.keepLeaderInSight();
         this.skyLanterns?.update(clock / 1000, this.night, this.reducedMotion, this.stage.viewport.y, this.camera.fov);
         this.skyUniforms.uTime.value = clock / 1000;
         this.grass.step(clock / 1000);
+        this.onDrawn?.();
+    }
+
+    /**
+     * Everybody in the picture, by who they are (`CHAT_SELF`, or an angler's
+     * arrival), with the top of their head as this frame draws it: shares of
+     * the canvas from its top left. One whose head is past a side edge is left
+     * out: a label there would hang over somebody else.
+     */
+    eachHead(visit: (id: string, x: number, y: number) => void): void {
+        const show = (id: string, top: THREE.Vector3): void => {
+            top.project(this.camera);
+            if (top.z < 1 && Math.abs(top.x) <= 1) visit(id, (top.x + 1) / 2, (1 - top.y) / 2);
+        };
+        if (this.leader) {
+            const up = this.look.setFromMatrixColumn(this.camera.matrixWorld, 1);
+            const top = this.hand.set(...F.leaderAnchor).addScaledVector(up, this.leaderHead);
+            // Your own "!" stays in sight under a bubble.
+            const mark = this.tackle.markTop;
+            if (mark !== null) top.y = Math.max(top.y, mark);
+            show(CHAT_SELF, top);
+        }
+        this.anglers.eachHead(this.camera, show);
+    }
+
+    /** The body an emote of `id`'s plays on (as `eachHead` names them), or null while they have none here. */
+    emoteDriver(id: string): EmoteDriverLike | null {
+        if (id !== CHAT_SELF) return this.anglers.emoteDriver(id);
+        const find = () => {
+            const billboard = this.leader;
+            return billboard && { billboard, load: this.leaderSheets, set: (emote: LakeEmote | null) => this.setLeaderEmote(emote) };
+        };
+        return find() && lakeEmoteDriver(find);
+    }
+
+    /**
+     * Your Pokémon cheers for the angler at `place` (doc 108 §4): it turns to
+     * them, hops once and faces the lake again; under reduced motion it only
+     * turns. It waits for a throw to end, and any other phase of your line
+     * ends it.
+     */
+    cheerFor(place: PierPlace | null): void {
+        if (this.disposed || !this.leader) return;
+        this.endCheer();
+        const feet = place && pierFeet(place);
+        const [x, , z] = F.leaderAnchor;
+        this.cheer = { towards: feet && { x: feet.x - x, z: feet.z - z }, hop: null, untilMs: null };
+    }
+
+    private stepCheer(nowMs: number): void {
+        const { cheer, leader } = this;
+        if (!cheer || !leader || this.leaderRole !== 'Idle') return;
+        if (cheer.untilMs === null) {
+            cheer.untilMs = nowMs + F.pier.cheerTurnMs;
+            if (cheer.towards) leader.facing = { ...cheer.towards };
+            if (!this.reducedMotion) void this.hopFor(cheer, leader);
+        } else if (nowMs >= cheer.untilMs) {
+            this.endCheer();
+        }
+    }
+
+    /** The first hop of a visit waits for its sheet; one that comes after the turn is over is not shown. */
+    private async hopFor(cheer: LeaderCheer, leader: PmdBillboard): Promise<void> {
+        const sheet = leader.hasRole(CHEER_ROLE) ? undefined : await this.leaderSheets(CHEER_ROLE);
+        if (this.cheer !== cheer) return;
+        if (sheet) leader.adopt(CHEER_ROLE, sheet);
+        if (!leader.hasRole(CHEER_ROLE)) return;
+        cheer.hop = { role: CHEER_ROLE, loop: false, on: null };
+        cheer.untilMs = this.clock() + F.pier.cheerTurnMs;
+        this.setLeaderEmote(cheer.hop);
+    }
+
+    private endCheer(): void {
+        const { cheer, leader } = this;
+        if (!cheer) return;
+        this.cheer = null;
+        if (leader) leader.facing = { ...LEADER_FACING };
+        // An emote of your own since then plays on.
+        if (cheer.hop && this.leaderEmote === cheer.hop) this.setLeaderEmote(null);
+    }
+
+    private setLeaderEmote(emote: LakeEmote | null): void {
+        if (this.leaderEmote && !emote) this.leader?.play(this.leaderRole, this.clock());
+        this.leaderEmote = emote;
     }
 
     /** Load one approved small atlas, then reuse it for two distant flybys. */
@@ -1006,20 +1171,56 @@ export class LakesideScene {
 
     /**
      * Lay the contact blobs again when what stands changed: a piece shown,
-     * hidden or swapped for its model (the dressing's `version`), or the
-     * leader arriving on the deck.
+     * hidden or swapped for its model (the dressing's `version`), the
+     * leader arriving on the deck, or another angler coming or going.
      */
     private layContacts(): void {
         const version = this.dressing.version;
         const leader = this.leader?.shadowWidth() ?? 0;
-        if (this.contactsLaid && this.contactsLaid.version === version && this.contactsLaid.leader === leader) return;
-        this.contactsLaid = { version, leader };
+        const anglers = this.anglers.version;
+        const laid = this.contactsLaid;
+        if (laid && laid.version === version && laid.leader === leader && laid.anglers === anglers) return;
+        this.contactsLaid = { version, leader, anglers };
         const footprints: LakeFootprint[] = this.dressing.footprints();
         if (leader) {
             const [x, y, z] = F.leaderAnchor;
             footprints.push({ x, y, z, w: leader, d: leader * F.contact.leader.depthShare, yaw: 0, onDeck: true, actor: true });
         }
+        footprints.push(...this.anglers.footprints());
         this.contacts.set(lakeContactBlobs(footprints));
+    }
+
+    /**
+     * Draw the leader, and the catch beside them, over whatever of the pier
+     * stands between them and the lens: at the far camera stop a post of the
+     * right arm crossed their feet, and a very large neighbor could stand in
+     * front of them. With nothing there, and always without the arms, both
+     * sort where they stand.
+     */
+    private keepLeaderInSight(): void {
+        const leader = this.leader;
+        if (!leader) return;
+        const [x, , z] = F.leaderAnchor;
+        const lens = this.camera.position;
+        const box = this.blocking.makeEmpty();
+        if (this.armsUp) {
+            const { left, right } = leader.drawnHalfWidths();
+            const half = Math.max(left, right);
+            for (const post of ARM_POSTS) {
+                if (!standsBefore(lens, { x, z }, half, post)) continue;
+                box.expandByPoint(this.look.set(post.x - post.r, post.y0, post.z - post.r));
+                box.expandByPoint(this.look.set(post.x + post.r, post.y1, post.z + post.r));
+            }
+            this.anglers.eachBody((feet, r) => {
+                if (!standsBefore(lens, { x, z }, half, { x: feet.x, z: feet.z, r })) return;
+                // Their card's one depth: their feet, nudged towards the lens.
+                const at = this.look.set(feet.x, feet.y, feet.z);
+                box.expandByPoint(at.lerp(lens, PMD_BILLBOARD_DEPTH_NUDGE / at.distanceTo(lens)));
+            });
+        }
+        leader.clearDepthOf(box.isEmpty() ? null : box, this.camera);
+        this.catchBillboard?.sortNearer(leader.depthNudge);
+        if (this.catchSprite) this.catchSprite.material.depthTest = box.isEmpty();
     }
 
     private reportTacklePose(): void {
@@ -1359,11 +1560,18 @@ export class LakesideScene {
     }
 }
 
-/** The jetty's shade's uniforms (`DECK_SHADE_GLSL`), from `FISHING_3D.contact.deckShade`. */
-function deckShadeUniforms(): { uDeckRect: { value: THREE.Vector4 }; uDeckShade: { value: THREE.Vector2 } } {
+/** The arms' posts, which stand over their decks. */
+const ARM_POSTS = lakeArmPosts();
+
+/** Where the arms' shade is while there are none: a point far off the lake, which shades nothing on it. */
+const NO_ARMS = [1e4, 1e4, 1e4, 1e4] as const;
+
+/** The decks' shade's uniforms (`DECK_SHADE_GLSL`), from `FISHING_3D.contact.deckShade`, the arms down. */
+function deckShadeUniforms(): { uDeckRect: { value: THREE.Vector4 }; uArmsRect: { value: THREE.Vector4 }; uDeckShade: { value: THREE.Vector2 } } {
     const { deck, margin, strength } = F.contact.deckShade;
     return {
         uDeckRect: { value: new THREE.Vector4(deck.x - deck.w / 2, deck.z - deck.d / 2, deck.x + deck.w / 2, deck.z + deck.d / 2) },
+        uArmsRect: { value: new THREE.Vector4(...NO_ARMS) },
         uDeckShade: { value: new THREE.Vector2(margin, strength) },
     };
 }

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BOARD } from '../../../shared/config/balance.config';
 import {
+    STORY_QUESTS,
     storyQuestToMission,
 } from '../config/story-quests';
 import type { StoryQuestDef, StoryQuestLineKey } from '../config/story-quests';
@@ -85,6 +86,29 @@ export class StoryQuestService {
         // through `markBeat`, so its flat mirror flag and its unlock-ledger
         // row come with it, and a gate's beat kind can wait on the claim.
         if (quest.setsBeat) await this.storyState.markBeat(quest.setsBeat);
+    }
+
+    /**
+     * Record the beat of every claimed quest that is missing it. The beat is
+     * written after the claim's status flip, so a tab closed between the two
+     * leaves a job no turn-in takes again and a beat its gates wait on
+     * forever. The square calls this on entry (`ArrivalTurnInService`), which
+     * also mends a save that lost its beat before this existed: a claimed
+     * story quest's doc is never pruned (`claimed-history.ts`). A beat
+     * already recorded is not written again. Once `alive` says the visit is
+     * over, nothing more is written.
+     */
+    async recordMissedClaims(alive: () => boolean): Promise<void> {
+        const missing: { missionId: string; beat: string }[] = [];
+        for (const quest of STORY_QUESTS) {
+            if (!quest.setsBeat || (await this.storyState.hasBeat(quest.setsBeat))) continue;
+            missing.push({ missionId: storyQuestToMission(quest).id, beat: quest.setsBeat });
+        }
+        if (missing.length === 0) return;
+        const claimed = new Set((await this.save.getMissions()).filter(doc => doc.status === 'claimed').map(doc => doc.id));
+        for (const { missionId, beat } of missing) {
+            if (claimed.has(missionId)) await this.storyState.markBeat(beat, alive);
+        }
     }
 
     /** The notice wording must stay identical on the board and at the gate. */

@@ -37,7 +37,7 @@ import { MOVE_TYPES, moveFacts, RANGE_MEANINGS, RULE_POWER, type MoveFacts } fro
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
 import { html, type Html } from '../../core/html.ts';
 import type { SiteContext } from '../../core/page.ts';
-import { moveHref, movePage, noPageText, rangeLabel } from './page.ts';
+import { moveLink, noPageText, rangeLabel } from './page.ts';
 
 /** The list's caption, which also names the box it scrolls in. */
 export const MOVE_LIST_CAPTION = 'Moves, by name';
@@ -115,7 +115,7 @@ ${selectField('How it learns it', 'how', 'Any way', HOW_OPTIONS)}</form>
 
 function row(move: MoveFacts, site: SiteContext): Html {
     const why = noPageText(move, site);
-    return html`<tr role="row"><th role="rowheader" scope="row">${site.link(movePage(move, site) ?? moveHref(move), move.name)}${
+    return html`<tr role="row"><th role="rowheader" scope="row">${moveLink(move, site)}${
         why && html` <small>${why}</small>`
     }</th><td role="cell" data-label="Type">${move.type}</td><td role="cell">${move.category}</td><td role="cell" data-label="Power">${
         move.power

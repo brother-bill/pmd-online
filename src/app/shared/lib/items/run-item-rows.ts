@@ -1,6 +1,6 @@
 import { RUN_LOADOUT_LIMITS, type RunItemRow, type RunLoadout } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { splitIntoStacks, type ItemStack } from './item-stacking';
+import { collapseStacks, splitIntoStacks, type ItemStack } from './item-stacking';
 
 /**
  * A run bag on the wire (#6247): the `{ itemId, qty }` rows pmd-contracts'
@@ -8,9 +8,10 @@ import { splitIntoStacks, type ItemStack } from './item-stacking';
  * run grant carries at entry and the bag and loot of a Rest and leave are
  * all this one shape.
  *
- * Read off the run store's stacks as they are. A pile deeper than 99 is one
- * slot in the bag (doc 103 §8) and several rows here, because the server
- * expects 99 to a row at most.
+ * Read off the run store's stacks as they are. A bag of more stacks than the
+ * contract has rows (a hoard parked before the bag limits, in stacks of 10)
+ * goes in rows of 99 instead, so no copy is left out of what a resume on
+ * another device reads.
  * A stack the wire cannot carry is left out rather than sent: one with no
  * item or no copies, or an id longer than the contract's bound. A bag longer
  * than the contract's row bound keeps its first rows. Both would otherwise
@@ -19,7 +20,9 @@ import { splitIntoStacks, type ItemStack } from './item-stacking';
  */
 export function runItemRows(stacks: readonly Pick<ItemStack, 'itemKey' | 'count'>[]): RunLoadout {
     const rows: RunItemRow[] = [];
-    for (const stack of stacks) {
+    const pooled = BALANCE.bagLimits.enabled && stacks.length > RUN_LOADOUT_LIMITS.rows;
+    const piles = pooled ? collapseStacks(stacks).map(({ itemId, qty }) => ({ itemKey: itemId, count: qty })) : stacks;
+    for (const stack of piles) {
         if (!wireItemId(stack.itemKey)) continue;
         let left = Math.min(Math.floor(stack.count), RUN_LOADOUT_LIMITS.rowQtyMax);
         for (; left >= 1 && rows.length < RUN_LOADOUT_LIMITS.rows; left -= BALANCE.itemStackCap) {

@@ -6,6 +6,7 @@ import {
     describeAtlasFaults,
     expectedFrameRect,
     expectedSheetSize,
+    overGpuLimit,
     type AtlasGridSpec,
     type SpriteAtlasJson,
 } from './atlas-geometry';
@@ -159,5 +160,17 @@ describe('atlas geometry', () => {
         const walk: AtlasGridSpec = { frame_width: 48, frame_height: 56, frame_count: 4, available_directions: EIGHT };
         expect(atlasGeometryFaults('Walk-Anim', walk, atlasFor('Walk-Anim', walk), { w: 192, h: 448 })).toEqual([]);
         expect(atlasGeometryFaults('Idle-Anim', IDLE, atlasFor('Idle-Anim', IDLE), { w: 288, h: 512 })).toEqual([]);
+    });
+
+    it('lists a sheet over a GPU\'s texture limit, by its picture\'s size, and says whether it folds', () => {
+        // Jirachi's cutscene Special2: 86 frames in one row.
+        const wide = atlasFor('Special2-Anim', { frame_width: 72, frame_height: 96, frame_count: 86 }, undefined, 1);
+        expect(overGpuLimit(wide, 4096)).toEqual({ size: { w: 6192, h: 96 }, folds: true });
+        expect(overGpuLimit(wide, 8192)).toBeNull();
+        expect(overGpuLimit(wide, 4096, { w: 4096, h: 4096 })).toBeNull();
+        // Mega Zygarde's SpAttack fits no 2048px square: 7 frames across, 24 rows of 184px.
+        const huge = atlasFor('SpAttack-Anim', { frame_width: 264, frame_height: 184, frame_count: 21 });
+        expect(overGpuLimit(huge, 4096)).toEqual({ size: { w: 5544, h: 1472 }, folds: true });
+        expect(overGpuLimit(huge, 2048)).toEqual({ size: { w: 5544, h: 1472 }, folds: false });
     });
 });

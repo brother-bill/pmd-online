@@ -21,6 +21,11 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { AppEvents } from '../../../shared/events';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+import { useRescueShortcuts } from '../../../../testing/rescue-shortcuts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * Walking out alive brings the bag home AS a bag (doc 06 / 2026-07-28).
@@ -157,6 +162,45 @@ describe('expedition loot comes home to the bag', () => {
         const later = await exitRun({ bossFloorController: { resultsHeading: null, storyRewardPaid: 0 } });
         expect(later.results.storyReward).toBeUndefined();
         expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(false);
+    });
+
+    describe('the floors the run skipped by shortcut (doc 105 §8)', () => {
+        /** The ways out that need no more than this scene; a full clear is `clear-run-ref.spec.ts`'s. */
+        const WAYS_OUT = [
+            { way: 'an escape', end: 'escape', frozen: false, outcome: 'clear' },
+            { way: 'a collapse', end: 'defeat', frozen: false, outcome: 'collapse' },
+            { way: 'an SOS', end: 'defeat', frozen: true, outcome: 'sos' },
+        ] as const;
+        const leave = async (end: 'escape' | 'defeat', frozen: boolean) => {
+            store.setEndReason(end);
+            return (await exitRun({
+                maybePostRescue: async () => frozen,
+                applyCollapsePenalty: DungeonScene.prototype['applyCollapsePenalty'],
+            })).results;
+        };
+
+        describe('switched on', () => {
+            useRescueShortcuts(true);
+
+            it.each(WAYS_OUT)('are on the results after $way', async ({ end, frozen, outcome }) => {
+                run.noteShortcut(14, 26);
+                run.noteShortcut(30, 41);
+                expect(await leave(end, frozen)).toMatchObject({ outcome, floorsSkipped: 21 });
+            });
+
+            it('are none on a run that took no shortcut', async () => {
+                expect((await leave('escape', false)).floorsSkipped).toBe(0);
+            });
+        });
+
+        describe('switched off', () => {
+            useRescueShortcuts(false);
+
+            it('are never named, whatever the run remembers', async () => {
+                run.noteShortcut(14, 26);
+                expect((await leave('escape', false)).floorsSkipped).toBeUndefined();
+            });
+        });
     });
 
     it("writes the Egg's steps before the bag goes home (doc 91 §2.2)", async () => {

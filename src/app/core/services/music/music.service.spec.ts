@@ -10,7 +10,7 @@ import {
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { NIGHT_TOWN_BGM, STORY_SCORE_BGM } from '../../../shared/config/music-registry';
+import { NIGHT_TOWN_BGM, STORY_SCORE_BGM, loopPoint } from '../../../shared/config/music-registry';
 import { MusicService } from './music.service';
 
 /**
@@ -384,7 +384,82 @@ describe('MusicService: loop seams', () => {
         expect(tapped()).toHaveLength(2);
     });
 
-    it('a library track loops natively, and a new track or a stop cancels a pending seam', async () => {
+    describe('a track that loops inside its file', () => {
+        const TRACK = 'rescue_team_dx/1-10-rescue-team-base';
+        const { startS, endS } = loopPoint(TRACK)!;
+
+        /** Play `TRACK` until its muted next pass is running, one lead-in before the seam. */
+        async function leadIn(): Promise<HTMLMediaElement[]> {
+            await music.play(TRACK);
+            const [first] = tapped();
+            playingAt(first, endS - startS - 0.5);
+            await vi.advanceTimersByTimeAsync(500);
+            const second = tapped()[1];
+            for (const [key, value] of Object.entries({ paused: false, readyState: 4 })) {
+                Object.defineProperty(second, key, { value, configurable: true });
+            }
+            return [first, second];
+        }
+
+        it('runs the next pass muted, then trades places with it on the same music', async () => {
+            const [first, second] = await leadIn();
+            const [outgoing, incoming] = audio.context().gains;
+            expect(incoming.gain.value).toBe(0);
+            expect(outgoing.gain.ramps()).toHaveLength(0);
+            expect(music.probe().gain).toBeCloseTo(volume(), 5);
+
+            // The muted pass keeps its silence when the player moves the slider.
+            TestBed.inject(AudioSettingsService).setMusic(0.1);
+            TestBed.tick();
+            expect(incoming.gain.value).toBe(0);
+
+            playingAt(second, startS - 0.2);
+            playingAt(first, endS - 0.2);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(outgoing.gain.ramps().at(-1)?.value).toBe(0);
+            expect(incoming.gain.ramps().at(-1)?.value).toBeCloseTo(volume(), 5);
+            expect((first as HTMLAudioElement).loop).toBe(false);
+            expect((second as HTMLAudioElement).loop).toBe(true);
+            expect(music.track()).toBe(TRACK);
+
+            const pause = vi.spyOn(first, 'pause');
+            await vi.advanceTimersByTimeAsync(BALANCE.musicLoop.points.crossfadeMs);
+            expect(pause).toHaveBeenCalled();
+            expect(incoming.gain.value).toBeCloseTo(volume(), 5);
+
+            // …and the pass that took over is watched for its own seam.
+            playingAt(second, endS - startS - 0.5);
+            await vi.advanceTimersByTimeAsync(500);
+            expect(tapped()).toHaveLength(3);
+        });
+
+        it('a new track, a stop or a synchronized start silences the muted pass', async () => {
+            for (const leave of [
+                () => music.play(NIGHT_TOWN_BGM),
+                () => music.stop(),
+                () => music.startSynced(TRACK, () => 0),
+            ]) {
+                await music.stop();
+                const known = tapped().length;
+                await music.play(TRACK);
+                playingAt(tapped()[known], endS - startS - 0.5);
+                await vi.advanceTimersByTimeAsync(500);
+                const muted = tapped()[known + 1];
+                const pause = vi.spyOn(muted, 'pause');
+                void leave();
+                expect(pause).toHaveBeenCalled();
+            }
+        });
+
+        it('a track played once is left to end', async () => {
+            await music.play(TRACK, { loop: false });
+            playingAt(tapped()[0], endS - startS - 0.5);
+            await vi.advanceTimersByTimeAsync(2_000);
+            expect(tapped()).toHaveLength(1);
+        });
+    });
+
+    it('a track nobody measured loops natively, and a new track or a stop cancels a pending seam', async () => {
         await music.play('explorers_of_sky/theme');
         playingAt(tapped()[0], 74.9);
         await vi.advanceTimersByTimeAsync(1_000);

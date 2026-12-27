@@ -4,8 +4,8 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../lib/kitchen/kitchen-machine';
 import { DONENESS_LOOKS } from '../../config/restaurant/doneness-look';
-import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, ticketChain } from './restaurant-hud.model';
-import type { RestaurantHudFeed } from './restaurant-hud.model';
+import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, railPlan, RAIL_GAP, RAIL_SIZES, ticketChain } from './restaurant-hud.model';
+import type { HudTicket, RestaurantHudFeed } from './restaurant-hud.model';
 
 /** The watching banner (doc 45 §3.6): who is only watching, and until when. */
 
@@ -171,5 +171,41 @@ describe('ticket chains', () => {
         expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.crateOf', params: { item: { ingredient: 'apple_red' } } });
         add(s, { kind: 'ing', itemId: 'apple_red', via: ['chop'] });
         expect(crate('oran_stew')).toEqual({ key: 'story.restaurant.station.tag.crate' });
+    });
+});
+
+describe('railPlan: every open order is on the rail', () => {
+    const orders = (n: number, critic?: number) =>
+        Array.from({ length: n }, (_, i) => ({ id: i + 1, critic: i + 1 === critic }) as HudTicket);
+    const whole = (n: number, critic?: number, folded = false) => [...railPlan(orders(n, critic), RAIL_SIZES, folded).whole];
+
+    it('all whole while they fit, then the oldest, with one line each for the rest', () => {
+        expect([0, 1, 2, 3, 4, 5, 6, 7].map(n => whole(n))).toEqual([[], [1], [1, 2], [1], [1], [1], [], []]);
+        for (let n = 0; n <= 7; n++) expect(railPlan(orders(n), RAIL_SIZES).shown, `${n} orders`).toBe(n);
+    });
+
+    it('what it draws fits the rail, at every size of rail and slip', () => {
+        for (const sizes of [RAIL_SIZES, { rail: 320, whole: 346, short: 102 }, { rail: 772, whole: 640, short: 190 }]) {
+            for (let n = 1; n <= 12; n++) {
+                const plan = railPlan(orders(n), sizes);
+                const lines = plan.shown - plan.whole.size;
+                expect(plan.whole.size * sizes.whole + lines * sizes.short - RAIL_GAP, `${n} orders on ${sizes.rail}`).toBeLessThanOrEqual(sizes.rail);
+            }
+        }
+    });
+
+    it('past the last line that fits, a count of the rest', () => {
+        expect(railPlan(orders(12), RAIL_SIZES)).toEqual({ whole: new Set(), shown: 7 });
+        expect(railPlan(orders(3), { rail: 90, whole: 346, short: 102 }).shown, 'never nothing').toBe(1);
+    });
+
+    it('the critic’s is whole before an older one', () => {
+        expect(whole(4, 3)).toEqual([3]);
+        expect(whole(2, 2)).toEqual([2, 1]);
+    });
+
+    it('folded, every order is one line', () => {
+        expect(whole(2, undefined, true)).toEqual([]);
+        expect(railPlan(orders(2), RAIL_SIZES, true).shown).toBe(2);
     });
 });

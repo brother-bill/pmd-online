@@ -12,6 +12,7 @@ import {
     WorldCafeClientFrameSchema,
     WorldDmClientFrameSchema,
     WorldFriendsClientFrameSchema,
+    WorldGuildClientFrameSchema,
     WorldPayloadSchema,
     WorldPeerIdSchema,
     WorldReportFrameSchema,
@@ -23,6 +24,7 @@ import {
     type WorldCafeServerFrame,
     type WorldCardServerFrame,
     type WorldClientFrame,
+    type WorldGuildMate,
     type WorldNoticeFrame,
     type WorldPayload,
     type WorldPhase,
@@ -72,13 +74,18 @@ import { TickClock } from './tick-clock';
  *    relay replays on entering a room, so a join or a reconnect picks the
  *    thread up (owner 2026-12-10). Our own lines are left out: the log
  *    already has them.
- *  - Friends chat (doc 84 §4): `sendFriends(token, open)` hands the relay
- *    api-time's friends token and the player's own switch, `sendDm(to, d)`
+ *  - Friends chat (doc 84 §4): `sendFriends(token, open, guild)` hands the relay
+ *    api-time's friends token and the player's two switches, `sendDm(to, d)`
  *    sends a direct message by account id, and `report` takes a `{ from }`
  *    for a line one arrived with. Coming back: `onDm`, `onDmUnreachable`
  *    (a `dmRe`), and `friendsOnline` (a signal) with `onFriendsOnline`,
  *    emptied whenever the socket drops, since the relay forgets a dropped
  *    session's `friends` frame and the next one is ours to send.
+ *  - The Guild channel (doc 102 §4, idea 3): `sendGuild(d)` sends a line to
+ *    the player's Guild, `onGuild` and `onGuildUnheard` (a `guildRe`) come
+ *    back, and `guildAround` (a signal) with `onGuildAround` is who is
+ *    around, `null` until this session's relay has said: a relay older than
+ *    the channel strikes a `guild` frame, so none leaves before then.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -273,6 +280,12 @@ export class WorldRoom implements Room {
     onDmUnreachable: ((to: string) => void) | null = null;
     /** Called after every change of `friendsOnline`, the drop to empty included. */
     onFriendsOnline: ((ids: readonly string[]) => void) | null = null;
+    /** A guildmate's line in the Guild channel (doc 102): their account id and the payload, still to be parsed as chat. */
+    onGuild: ((from: string, payload: WorldPayload) => void) | null = null;
+    /** The last `guild` line we sent reached nobody (the server's `guildRe`). */
+    onGuildUnheard: (() => void) | null = null;
+    /** Called after every change of `guildAround`, the drop to `null` included. */
+    onGuildAround: ((mates: readonly WorldGuildMate[] | null) => void) | null = null;
 
     private readonly _status = signal<WorldRoomStatus>({ state: 'connecting' });
     readonly status: Signal<WorldRoomStatus> = this._status.asReadonly();
@@ -297,6 +310,13 @@ export class WorldRoom implements Room {
      * frame for the session that sent it and no longer.
      */
     readonly friendsOnline: Signal<readonly string[]> = this._friendsOnline.asReadonly();
+    private readonly _guildAround = signal<readonly WorldGuildMate[] | null>(null);
+    /**
+     * The guildmates a `guild` line would reach right now and the word for
+     * where each is (the server's `guildAround`). `null` until the relay has
+     * sent one on this socket, which is also what says it has the channel.
+     */
+    readonly guildAround: Signal<readonly WorldGuildMate[] | null> = this._guildAround.asReadonly();
 
     private readonly kinds: ReadonlyMap<string, WorldActionSpec>;
     private readonly createSocket: (url: string) => WorldSocket;
@@ -449,19 +469,21 @@ export class WorldRoom implements Room {
     }
 
     /**
-     * Hand the relay the player's friends token and their own "Friends can
-     * message me" switch (doc 84 §4.1, the `friends` frame). Each one
-     * replaces the last; the relay answers with `friendsOnline`. True means
+     * Hand the relay the player's friends token and their own switches (doc
+     * 84 §4.1, the `friends` frame): `open` for "Friends can message me",
+     * `guild` for the Guild channel (doc 102). Each one replaces the last;
+     * the relay answers with `friendsOnline` and `guildAround`. True means
      * only that the frame left: welcomed, and the frame passed the contract
      * within `WORLD_FRIENDS_FRAME_MAX_BYTES`, the one client frame allowed
      * past `WORLD_MAX_FRAME_BYTES`. The token is opaque here.
      *
      * No flag: `FriendMessagesService` sends one only for a player who
-     * turned Friends chat on, which needs a relay that reads it.
+     * turned one of the two on, which needs a relay that reads it. A relay
+     * older than the Guild channel strips `guild`.
      */
-    sendFriends(token: string, open: boolean): boolean {
+    sendFriends(token: string, open: boolean, guild: boolean): boolean {
         if (this.closed || !this.welcomed) return false;
-        const parsed = WorldFriendsClientFrameSchema.safeParse({ t: 'friends', token, open: open ? 1 : 0 });
+        const parsed = WorldFriendsClientFrameSchema.safeParse({ t: 'friends', token, open: open ? 1 : 0, guild: guild ? 1 : 0 });
         return parsed.success && this.sendFrame(parsed.data, WORLD_FRIENDS_FRAME_MAX_BYTES);
     }
 
@@ -475,6 +497,19 @@ export class WorldRoom implements Room {
     sendDm(to: string, payload: DataPayload): boolean {
         if (this.closed || !this.welcomed) return false;
         const parsed = WorldDmClientFrameSchema.safeParse({ t: 'dm', to, d: payload });
+        return parsed.success && this.sendFrame(parsed.data);
+    }
+
+    /**
+     * A line to the player's Guild (doc 102 §4, idea 3, the `guild` frame),
+     * from any room, away, or no room, as `sendDm`. Quick Chat or free text
+     * only. Never before this socket's first `guildAround`: a relay older
+     * than the channel strikes the frame. True means only that it left; one
+     * that reached nobody comes back as `onGuildUnheard`.
+     */
+    sendGuild(payload: DataPayload): boolean {
+        if (this.closed || !this.welcomed || this._guildAround() === null) return false;
+        const parsed = WorldGuildClientFrameSchema.safeParse({ t: 'guild', d: payload });
         return parsed.success && this.sendFrame(parsed.data);
     }
 
@@ -749,6 +784,7 @@ export class WorldRoom implements Room {
         for (const { settle } of [...this.cardRequests.values()]) settle(null);
         // The relay forgets this session's `friends` frame with it.
         this.setFriendsOnline([]);
+        this.setGuildAround(null);
         if (!socket) return;
         socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
         if (socket.readyState === SOCKET_CONNECTING || socket.readyState === SOCKET_OPEN) {
@@ -817,6 +853,15 @@ export class WorldRoom implements Room {
             case 'friendsOnline':
                 this.setFriendsOnline(frame.ids);
                 return;
+            case 'guild':
+                this.onGuild?.(frame.from, frame.d);
+                return;
+            case 'guildRe':
+                this.onGuildUnheard?.();
+                return;
+            case 'guildAround':
+                this.setGuildAround(frame.mates);
+                return;
         }
     }
 
@@ -825,6 +870,12 @@ export class WorldRoom implements Room {
         if (ids.length === now.length && ids.every((id, i) => id === now[i])) return;
         this._friendsOnline.set(ids);
         this.onFriendsOnline?.(ids);
+    }
+
+    private setGuildAround(mates: readonly WorldGuildMate[] | null): void {
+        if (mates === null && this._guildAround() === null) return;
+        this._guildAround.set(mates);
+        this.onGuildAround?.(mates);
     }
 
     /**

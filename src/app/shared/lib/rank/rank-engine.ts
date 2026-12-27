@@ -53,6 +53,17 @@ export function firstClearRp(dungeonLevel: number): number {
 }
 
 /**
+ * Rank points docked for walking off with a Kecleon's wares (doc 30 §1.3):
+ * per 100 Poké stolen, rounded up, capped.
+ */
+export function shopTheftRpPenalty(stolenValue: number): number {
+    return Math.min(
+        BALANCE.kecleonTheftRpPenaltyCap,
+        Math.ceil((stolenValue / 100) * BALANCE.kecleonTheftRpPenaltyPer100),
+    );
+}
+
+/**
  * First-clear reward item (doc 03 §1 victory rewards): a Reviver Seed for
  * the first `BALANCE.firstClearReviverSeedDungeons` dungeons of the unlock
  * chain (owner 2026-11-04), then scaled by dungeon level. `dungeonIndex` is

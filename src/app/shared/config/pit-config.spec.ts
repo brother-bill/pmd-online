@@ -1,13 +1,18 @@
+import { PIT_ORDER_VECTORS } from '@singularity/pmd-contracts';
 import {
     isPitBossFloor,
     isPitMiniBossFloor,
     isPitRestFloor,
+    isPitRestockFloor,
     pitBossLevel,
     pitEnemyLevel,
+    pitFloorDef,
     pitFloorInBand,
     pitFoeScale,
+    pitRestockStretch,
     pitMiniBossLevel,
     pitSegmentSlot,
+    pitShinyJoinLevel,
     type PitMiniBossRule,
     type PitRestRule,
     pitSegmentFloor,
@@ -18,7 +23,7 @@ import {
     PIT_SEGMENT_FLOORS,
     pitName,
 } from './pit-config';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from './dungeon-registry';
 import { BALANCE } from './balance.config';
 import { MAX_LEVEL } from '../types/pokemon';
 import { enInstant } from '../../../testing/en-pack';
@@ -42,6 +47,24 @@ describe('pit config (endless mode)', () => {
         // A full lap of all trials wraps back to the first dungeon
         const lap = DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS;
         expect(pitSegmentDef(lap + 1)).toBe(DUNGEON_REGISTRY[0]);
+    });
+
+    it("wears the dungeons of the run's order, and without one the main quest's (doc 106 §5.2)", () => {
+        for (const { floor, dungeon, ...order } of PIT_ORDER_VECTORS.floors) {
+            if (dungeon !== null) expect(pitFloorDef(floor, order).id, `${JSON.stringify(order)} floor ${floor}`).toBe(dungeon);
+        }
+        for (let floor = 1; floor <= DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS + 10; floor++) expect(pitFloorDef(floor, {})).toBe(pitSegmentDef(floor));
+    });
+
+    it('a wild shiny joins at its dungeon\'s level, never over the level it was met at', () => {
+        for (let floor = 1; floor <= DUNGEON_REGISTRY.length * PIT_SEGMENT_FLOORS + 10; floor++) {
+            const met = pitEnemyLevel(floor);
+            expect(pitShinyJoinLevel(floor, met), `floor ${floor}`).toBe(Math.min(met, dungeonLevel(pitSegmentDef(floor).index)));
+        }
+        // Floor 1's wilds stand under Tiny Woods' own level.
+        expect(pitShinyJoinLevel(1, 2)).toBe(2);
+        expect(pitEnemyLevel(98)).toBe(80);
+        expect(pitShinyJoinLevel(98, 80)).toBe(dungeonLevel(20));
     });
 
     it('places boss arenas exactly on interval multiples', () => {
@@ -195,10 +218,11 @@ describe('the Pit\'s mini bosses (doc 103)', () => {
         for (const seed of SEEDS.slice(0, 12)) {
             for (let start = 1; start <= 125; start += PIT_SEGMENT_FLOORS) {
                 const fighting = Array.from({ length: PIT_SEGMENT_FLOORS }, (_, i) => start + i)
-                    .filter(floor => !isPitRestFloor(seed, floor, REST, ON) && !isPitBossFloor(floor));
+                    .filter(floor => !isPitRestFloor(seed, floor, REST, ON) && !isPitBossFloor(floor) && !isPitMiniBossFloor(floor, ON));
                 for (let at = 1; at <= 25; at++) {
                     const reached = fighting.filter(floor => pitFloorInBand(floor, [at, at], 25, pitSegmentSlot(seed, floor, REST, ON)));
-                    if (fighting.length < PIT_SEGMENT_FLOORS - 1 || fighting.at(-1) === start + PIT_SEGMENT_FLOORS - 1) {
+                    // A trial's segment keeps its five floors, unless one of them is a rest floor
+                    if (fighting.length < PIT_SEGMENT_FLOORS - 1 || !isPitBossFloor(start + PIT_SEGMENT_FLOORS - 1)) {
                         expect(reached.length, `seed ${seed}, segment ${start}, band ${at}/25`).toBeGreaterThan(0);
                     }
                 }
@@ -306,5 +330,54 @@ describe('the Pit\'s rest floors (doc 97 §1)', () => {
                 }
             }
         }
+    });
+});
+
+describe('the Pit\'s restock floors (doc 104 §6)', () => {
+    const REST: PitRestRule = { ...BALANCE.pitRest, enabled: true };
+    const MINI: PitMiniBossRule = { ...BALANCE.pitMiniBoss, enabled: true };
+    const SEEDS = Array.from({ length: 60 }, (_, i) => Math.imul(i + 1, 0x9e3779b1));
+    const LAST = 2500;
+    const restocks = (seed: number, last: number, mini: PitMiniBossRule, every = BALANCE.pitRest.restockEveryFloors) =>
+        Array.from({ length: last }, (_, i) => i + 1).filter(floor => isPitRestockFloor(seed, floor, every, REST, mini));
+
+    it('come every 100 floors', () => {
+        expect(BALANCE.pitRest.restockEveryFloors).toBe(100);
+        expect([1, 100, 101, 200, 201, 2401].map(floor => pitRestockStretch(floor))).toEqual([0, 0, 1, 1, 2, 24]);
+    });
+
+    it.each([['with', true], ['without', false]])('are the first rest floor after every hundred, one each, 1 to 24 floors after it, without end, %s mini bosses', (_, enabled) => {
+        const mini = { ...MINI, enabled };
+        // A long run costs its depth squared to list, so the many seeds are read shallower
+        for (const [i, seed] of SEEDS.entries()) {
+            const last = i < 6 ? LAST : 420;
+            const floors = restocks(seed, last, mini);
+            const hundreds = Array.from({ length: Math.floor(last / 100) }, (_, at) => (at + 1) * 100);
+            // The last hundred's own restock can be past where the list stops
+            expect(floors.map(floor => Math.floor(floor / 100) * 100), `seed ${seed}`)
+                .toEqual(last % 100 === 0 ? hundreds.slice(0, -1) : hundreds.slice(0, floors.length));
+            expect(floors.length).toBeGreaterThanOrEqual(hundreds.length - 1);
+            for (const floor of floors) {
+                expect(isPitRestFloor(seed, floor, REST, mini), `seed ${seed}, floor ${floor}`).toBe(true);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeGreaterThanOrEqual(1);
+                expect(floor % 100, `seed ${seed}, floor ${floor}`).toBeLessThanOrEqual(24);
+                const hundred = floor - (floor % 100);
+                for (let above = hundred + 1; above < floor; above++) expect(isPitRestFloor(seed, above, REST, mini)).toBe(false);
+            }
+        }
+    });
+
+    it('still come far past any floor a run has reached', () => {
+        for (const seed of SEEDS.slice(0, 4)) {
+            const after = Array.from({ length: 100 }, (_, i) => 9_001 + i).filter(floor => isPitRestockFloor(seed, floor, 100, REST, MINI));
+            expect(after, `seed ${seed}`).toHaveLength(1);
+            expect(after[0]).toBeLessThanOrEqual(9_024);
+        }
+    });
+
+    it('are none before the first hundred, and none while there are no rest floors', () => {
+        for (const seed of SEEDS) expect(restocks(seed, 100, MINI)).toEqual([]);
+        expect(Array.from({ length: 300 }, (_, i) => i + 1)
+            .filter(floor => isPitRestockFloor(SEEDS[0], floor, 100, { ...REST, enabled: false }, MINI))).toEqual([]);
     });
 });

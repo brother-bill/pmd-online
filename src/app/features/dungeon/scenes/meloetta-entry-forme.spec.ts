@@ -13,6 +13,10 @@ import type { PartyCarry } from '../lib/turn-system/leader-switch';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A Meloetta kept in Pirouette in town (the roster's `forme`, schema v14)

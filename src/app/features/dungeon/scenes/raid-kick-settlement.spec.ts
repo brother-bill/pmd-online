@@ -15,6 +15,10 @@ import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { AppEvents } from '../../../shared/events';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A kick out of a raid never pays the faint penalty (owner, dec7 2026-12-06).

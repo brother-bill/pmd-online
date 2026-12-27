@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PIT_SEGMENT_FLOORS, isPitBossFloor, pitDungeonLevel, pitFloorInBand, pitSegmentDef } from '../../../shared/config/pit-config';
+import { PIT_SEGMENT_FLOORS, isPitBossFloor, pitDungeonLevel, pitFloorInBand, pitSegmentDef, pitSegmentSlot } from '../../../shared/config/pit-config';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { isLegendarySpecies } from '../../../shared/lib/pokemon-data/legendary';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
@@ -12,7 +12,7 @@ import {
     pitMiniBossAsks,
     pitMiniBossHpScale,
     pitMiniBossId,
-    pitMiniBossItem,
+    pitMiniBossItems,
     pitMiniBossShiny,
     pitMiniBossSpecies,
 } from './pit-mini-boss';
@@ -22,8 +22,9 @@ import {
 /** The species of `floor`'s wild Pokémon, as `DungeonRunService.buildEnemyPool` names them with no rest floor near. */
 function poolOf(floor: number): string[] {
     const def = pitSegmentDef(floor);
+    const slot = pitSegmentSlot(1, floor, { ...BALANCE.pitRest, enabled: false }, { ...BALANCE.pitMiniBoss, enabled: true });
     return DUNGEON_SPAWN_TABLES[def.id]
-        .filter(entry => pitFloorInBand(floor, entry.floors, def.floors) && getPMDSpriteInfo(entry.species).spriteId !== '0000')
+        .filter(entry => pitFloorInBand(floor, entry.floors, def.floors, slot) && getPMDSpriteInfo(entry.species).spriteId !== '0000')
         .map(entry => entry.species);
 }
 
@@ -39,7 +40,7 @@ describe('who the mini boss is', () => {
         [40, ['Growlithe', 'Kabuto', 'Lileep']],
         [60, ['Drifloon', 'Larvesta', 'Porygon']],
         [120, ['Ninjask', 'Rhydon', 'Tyranitar']],
-        [130, ['Metagross', 'Porygon-Z', 'Salamence']],
+        [130, ['Crobat', 'Metagross', 'Salamence']],
     ])('floor %i: one of its three strongest, each of them on some run (doc 103 §2.2)', (floor, strongest) => {
         const met = new Set(SEEDS.map(seed => pitMiniBossSpecies(seed, floor, poolOf(floor))));
         expect([...met].sort()).toEqual(strongest);
@@ -86,18 +87,35 @@ it('is half as tough as a trial for a team of two, and grows with every partner 
 });
 
 describe('what it gives', () => {
-    it('is an item on every floor and every run, never a Reviver Seed', () => {
+    it('is something on every floor and every run, never a Reviver Seed', () => {
         for (const floor of WHOLE_CYCLE) {
             for (const seed of SEEDS.slice(0, 20)) {
-                const { itemId, qty } = pitMiniBossItem({ runSeed: seed, coatSalt: 7 }, floor, pitDungeonLevel(floor));
-                expect(qty).toBeGreaterThan(0);
-                expect(itemId).not.toBe('reviver_seed');
+                const items = pitMiniBossItems({ runSeed: seed, coatSalt: 7 }, floor, pitDungeonLevel(floor));
+                expect(items.length).toBeGreaterThan(0);
+                for (const { itemId, qty } of items) {
+                    expect(qty).toBeGreaterThan(0);
+                    expect(itemId).not.toBe('reviver_seed');
+                }
             }
         }
     });
 
+    it('adds a draw for each one more, and two of one item are one stack', () => {
+        let stacked = 0;
+        for (const seed of SEEDS) {
+            const drawn = (rolls: number) => pitMiniBossItems({ runSeed: seed, coatSalt: 7 }, 120, pitDungeonLevel(120), rolls);
+            const count = (rolls: number) => drawn(rolls).reduce((sum, { qty }) => sum + qty, 0);
+            expect(drawn(0)).toEqual([]);
+            expect(count(2)).toBeGreaterThan(count(1));
+            expect(drawn(2)[0].itemId).toBe(drawn(1)[0].itemId);
+            expect(new Set(drawn(4).map(({ itemId }) => itemId)).size).toBe(drawn(4).length);
+            if (drawn(2).length === 1) stacked++;
+        }
+        expect(stacked).toBeGreaterThan(0);
+    });
+
     it('is the same after a reload of the floor, and not always the same on another run of the seed', () => {
-        const item = (coatSalt: number) => pitMiniBossItem({ runSeed: 11, coatSalt }, 40, pitDungeonLevel(40)).itemId;
+        const item = (coatSalt: number) => JSON.stringify(pitMiniBossItems({ runSeed: 11, coatSalt }, 40, pitDungeonLevel(40)));
         expect(item(5)).toBe(item(5));
         expect(new Set(Array.from({ length: 30 }, (_, salt) => item(salt + 1))).size).toBeGreaterThan(1);
     });

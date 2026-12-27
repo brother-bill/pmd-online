@@ -158,6 +158,12 @@ export interface PMDDamageContext {
     attackerLastMoveFailed?: boolean;
     /** The hits the user has taken on this floor (`EntityStats.hitsTaken`): Rage Fist's rule. Absent is none. */
     attackerHitsTaken?: number;
+    /** The user has one of `FACADE_STATUSES` (burn, a poison, paralysis): Facade's rule. */
+    attackerFacadeStatus?: boolean;
+    /** The defender sleeps, by any of the three sleeps or Comatose: Wake-Up Slap's rule. */
+    defenderAsleep?: boolean;
+    /** The defender is paralyzed: Smelling Salts' rule. */
+    defenderParalyzed?: boolean;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */
@@ -275,9 +281,10 @@ export interface PMDDamageContext {
      */
     defenderPoisoned?: boolean;
     /**
-     * Force the smogon Move's hit count (multi-hit handling): the resolver
-     * passes 1 and applies per-strike rolls itself — otherwise the calc
-     * folds a fixed 3 strikes into one total and the 2-5 spread never runs.
+     * How many strikes the damage counts, in place of the dex's `multihit`.
+     * Every caller passes 1 and counts the strikes itself (the resolver rolls
+     * each one, the AI multiplies). Omitted, the calc folds the dex's own
+     * count into one total.
      */
     hitsOverride?: number;
     attackerItem?: string;

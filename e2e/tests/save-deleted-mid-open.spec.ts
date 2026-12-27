@@ -274,6 +274,11 @@ const SAVE_CLOSED = 'Your save was closed';
 async function expectClosedSave(page: Page, sent: () => string[]): Promise<string> {
     await expect.poll(sent).toEqual([expect.stringContaining('Save database closed under the tab')]);
     expect(sent()[0]).toContain('via: close');
+    // The prompt can be up before the test API is: the API is a lazy chunk
+    // `AppComponent` asks for at boot, nothing in the open or the prompt waits
+    // for it, and on a loaded runner it landed after both (nightly
+    // 51760903345, 2026-12-25). The slow test's timeout bounds the wait.
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 0 });
     const write = await page.evaluate(() =>
         (window as any).__pmdTestApi.earnMoney(1).then(
             () => 'written',

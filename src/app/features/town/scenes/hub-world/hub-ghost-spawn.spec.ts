@@ -25,6 +25,8 @@ interface SpawnDouble {
     spawnHubGhost(peer: PeerPresence): Promise<void>;
     debugGhosts(): { peerId: string; accessories: string[] }[];
     peerGhostAt(at: { x: number; y: number }): string | null;
+    /** The text a ghost's nameplate is written on. */
+    nameText: { destroy: ReturnType<typeof vi.fn> };
     hubGhosts: Map<string, { sprite: { destroy(): void; getBounds?(): unknown }; label: { destroy(): void } }>;
 }
 
@@ -53,6 +55,7 @@ async function square(wanted: PeerPresence) {
         setColor() { return this; }, destroy: vi.fn(),
     };
     const double = Object.assign(Object.create(HubWorldScene.prototype) as SpawnDouble, fake.scene, {
+        nameText: label,
         pokemonLoader: { loadPokemon: vi.fn(async () => manager) },
         hubGhosts: new Map(),
         hubGhostsLoading: new Map(),
@@ -112,7 +115,7 @@ describe('HubWorldScene: a teammate in the square', () => {
         ghost!.sprite.getBounds = () => { throw new TypeError('can\'t access property "sourceSize", this.data is null'); };
         ghost!.sprite.destroy();
         expect(double.hubGhosts.size).toBe(0);
-        expect(ghost!.label.destroy).toHaveBeenCalled();
+        expect(double.nameText.destroy).toHaveBeenCalled();
         expect(() => double.peerGhostAt({ x: 10, y: 10 })).not.toThrow();
         expect(double.peerGhostAt({ x: 10, y: 10 })).toBeNull();
     });

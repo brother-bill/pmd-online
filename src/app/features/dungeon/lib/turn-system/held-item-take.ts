@@ -1,4 +1,4 @@
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { getItemDef, type ItemCategoryId, type ItemDef } from '../../../../shared/config/item-registry';
 import { logLine, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { isEnemy } from './entity-queries';
 import type { DungeonEntity } from './entity-types';
@@ -88,13 +88,19 @@ export interface AbilityTheftRequest {
     loser: Pick<DungeonEntity, 'heldItem' | 'heldItemSticky' | 'isPlayer' | 'isAlly' | 'isRemotePeer' | 'isDecoy' | 'stats'>;
     /** True on a party floor's non-host game (`TurnEngine.isPuppet`). */
     puppet: boolean;
+    /**
+     * A move's theft, not an ability's: a teammate player's body may be the
+     * taker, because the floor host hands it the item as a caught drop
+     * (`HostStrikeDrop.catcher`), which reaches one bag exactly once.
+     */
+    peerTakes?: boolean;
     /** The loser's Sticky Hold (`abilityAnchorsItem`), read by the caller. */
     anchored: boolean;
 }
 
 export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefusal | null {
     const { taker, loser } = req;
-    if (req.puppet || taker.isRemotePeer || loser.isRemotePeer || taker.isDecoy || loser.isDecoy) return 'not-ours';
+    if (req.puppet || (taker.isRemotePeer && !req.peerTakes) || loser.isRemotePeer || taker.isDecoy || loser.isDecoy) return 'not-ours';
     if (isEnemy(taker) === isEnemy(loser)) return 'same-side';
     if (taker.stats.hp <= 0) return 'taker-down';
     if (taker.heldItem) return 'taker-holds';
@@ -102,4 +108,65 @@ export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefus
     if (loser.heldItemSticky) return 'stuck';
     if (req.anchored) return 'anchored';
     return null;
+}
+
+/**
+ * Why Knock Off cannot knock `holder`'s item to the floor, or null when it
+ * can (Explorers of Sky's `DoMoveKnockOff`: Sticky Hold keeps it). The hit
+ * has dealt its damage either way. A stuck item stays, as it does for every other way
+ * off a hand. `theirs`: the holder is a teammate player, whose own game
+ * lets the item go when the hit reaches it.
+ */
+export type KnockOffRefusal = 'theirs' | 'not-ours' | 'same-side' | 'nothing-held' | 'stuck' | 'anchored';
+
+export function knockOffRefusal(req: {
+    user: AbilityTheftRequest['taker'];
+    holder: AbilityTheftRequest['loser'];
+    puppet: boolean;
+    /** The holder is this game's own leader, whose item is ours to drop on any floor. */
+    ownLeader: boolean;
+    anchored: boolean;
+}): KnockOffRefusal | null {
+    const { user, holder } = req;
+    if (user.isDecoy || holder.isDecoy) return 'not-ours';
+    if (isEnemy(user) === isEnemy(holder)) return 'same-side';
+    if (holder.isRemotePeer) return 'theirs';
+    if (req.puppet && !req.ownLeader) return 'not-ours';
+    if (!holder.heldItem) return 'nothing-held';
+    if (holder.heldItemSticky) return 'stuck';
+    if (req.anchored) return 'anchored';
+    return null;
+}
+
+/** The item categories a mouth takes (the bag's own list, `EATEN_CATEGORIES`). */
+const FOOD_CATEGORIES: readonly ItemCategoryId[] = ['food', 'berry', 'seed', 'drink'];
+
+/**
+ * Is this a food Bug Bite and Pluck take and eat? Explorers of Sky's
+ * `ShouldTryEatItem`: the foods, berries, seeds and drinks that do their
+ * eater good, never one that hurts (its `EAT_ITEM_EFFECT_IGNORE_LIST`).
+ *
+ * Narrower than EoS in two places, so that nothing is taken for nothing: a
+ * Reviver Seed does nothing when eaten, and a Joy or a Golden Seed raises a
+ * level, which is a question for the player (its new moves) in the middle
+ * of a strike. Those stay where they are.
+ */
+export function isHelpfulFood(def: ItemDef | undefined): def is ItemDef {
+    if (!def || !FOOD_CATEGORIES.includes(def.category)) return false;
+    const { effect } = def;
+    switch (effect.kind) {
+        case 'heal-hp':
+        case 'cure-status':
+        case 'restore-pp':
+        case 'travel-speed':
+        case 'permanent-stat':
+        case 'iq-gain':
+            return true;
+        case 'heal-belly':
+            return !effect.grimyRisk;
+        case 'stat-stage':
+            return effect.delta > 0;
+        default:
+            return false;
+    }
 }

@@ -75,6 +75,14 @@ export interface RestaurantWeekly {
     served: number;
     /** This week's shift has paid. Kept here because `paidServices` forgets a key after 50 services. */
     paid: boolean;
+    /** The account whose save the best was cooked on; absent for a guest's, which becomes the next account's to send. */
+    account?: number;
+    /**
+     * Where the best stands with the friends board (§20.4): `sent` once
+     * api-time has answered for it, `closed` once it said the week is over.
+     * Absent while it is still to be sent. A new best starts over.
+     */
+    board?: 'sent' | 'closed';
 }
 
 /** What a run's settled days have earned, each paid in full as it closed. */

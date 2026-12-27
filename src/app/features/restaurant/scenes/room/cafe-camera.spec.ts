@@ -1,7 +1,7 @@
 import { gameWidthForBox, gameWidthForViewport, GAME_HEIGHT } from '../../../../core/components/phaser-game/game-aspect';
 import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { restaurantLayout } from '../restaurant-map';
-import { CLOSE_ART_CSS_PX, ROOM_MIN_ART_CSS_PX, cafeFrame, closeCentre } from './cafe-camera';
+import { CLOSE_ART_CSS_PX, COMPACT_BAR, ROOM_MIN_ART_CSS_PX, cafeFrame, closeCentre, compactBarCssPx } from './cafe-camera';
 
 /**
  * The café's camera on every screen the owner named (2026-11-06: phones at
@@ -97,6 +97,18 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the portrait
         // The layout's ×4 is for a 1920-wide game; an upright tablet's fill is ~1100 wide.
         const frame = cafeFrame({ cssW: 820, cssH: 790, gameW: gameWidthForBox(820, 790), gameH: GAME_HEIGHT, roomZoom: layout.zoom, cols: layout.w, rows: layout.h });
         expect(frame.mode === 'room' ? layout.w * 16 * frame.zoom : 0).toBeLessThanOrEqual(gameWidthForBox(820, 790));
+    });
+});
+
+describe('the compact bar the close camera keeps the chef under', () => {
+    it('has a row for the orders on every upright phone, and one row on its side', () => {
+        for (const screen of SCREENS) {
+            expect(compactBarCssPx(canvasOf(screen).cssW), screen.name).toBe(screen.h > screen.w ? COMPACT_BAR.twoRows : COMPACT_BAR.oneRow);
+        }
+    });
+
+    it('leaves more than half of the smallest upright canvas to the room', () => {
+        expect(COMPACT_BAR.twoRows).toBeLessThan(304 / 2);
     });
 });
 

@@ -474,6 +474,11 @@ infer a faint locally.
 field, filled from `engine.consumeLastAttackVfx()` on the attacker — the
 2026-07-19 parity fix, extended to the one event it missed.
 
+Since 2026-12-26 `attackHitPeer` and `peerAttackApplied` also carry what a
+status move does (`PeerHit`: stat stages, heals, cures and the rest of a
+`ReplicatedHit`'s effects), so a teammate's Life Dew and an opponent's Growl
+land on the body they are aimed at. An older client drops the fields.
+
 **(e) Turn order.** The round model is simultaneous: every seat spends its
 allowance in a round, the host orders intents as they arrive, and the world
 ticks on `roundAdvanced`. A duel could instead alternate initiative, but the

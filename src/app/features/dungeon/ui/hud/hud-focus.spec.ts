@@ -129,7 +129,7 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
     });
 
     it('reads who a Pit party waits for, unless reading is off (doc 97 §5.2)', () => {
-        for (const line of [partyNoteLine(0, 'Ana'), partyNoteLine(90, 'Ana'), partyNoteLine(-1, 'Ana'), ownNoteLine(30)]) {
+        for (const line of [partyNoteLine(0, 'Ana'), partyNoteLine(90, 'Ana'), partyNoteLine(-1, 'Ana'), ownNoteLine(30), partyNoteLine(0, 'Ana', true), ownNoteLine(-1, true)]) {
             expect(logLineSpoken(line, toneOf(line), 'important'), line.key).toBe(true);
             expect(logLineSpoken(line, toneOf(line), 'off'), line.key).toBe(false);
         }

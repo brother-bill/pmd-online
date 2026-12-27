@@ -67,6 +67,7 @@ export type MinecraftRefusal =
     | 'held-by-market'
     | 'register-closed'
     | 'daily-limit'
+    | 'daily-legendary-limit'
     | `account-${AccountHold}`
     | 'failed';
 
@@ -363,6 +364,8 @@ export function minecraftRefusalFromBody(body: unknown): MinecraftRefusal {
             return 'in-progress';
         case MINECRAFT_TRAVEL_ERRORS.dailySendLimit:
             return 'daily-limit';
+        case MINECRAFT_TRAVEL_ERRORS.dailyLegendaryLimit:
+            return 'daily-legendary-limit';
         case MINECRAFT_TRAVEL_ERRORS.refused:
             return refusal === 'unknown-species' ? 'unknown-species' : 'refused';
         case MINECRAFT_TRAVEL_ERRORS.blocked:
@@ -412,6 +415,8 @@ export function minecraftRefusalKey(reason: MinecraftRefusal): string {
             return 'minecraftTravel.refusal.registerClosed';
         case 'daily-limit':
             return 'minecraftTravel.refusal.dailyLimit';
+        case 'daily-legendary-limit':
+            return 'minecraftTravel.refusal.dailyLegendaryLimit';
         case 'account-banned':
             return 'minecraftTravel.refusal.accountBanned';
         case 'account-frozen':

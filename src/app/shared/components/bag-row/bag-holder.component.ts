@@ -20,7 +20,10 @@ export interface BagHolder {
  * Every length is in `em` of the row's own font. The face is taller than a
  * line of text and gives the difference back in its margins, so a held row
  * is the height of every other row, which the windowed list measures by. A
- * host whose rows are shorter than 1.5em sets `--bag-row-face`.
+ * host whose rows are shorter than 1.5em sets `--bag-row-face`. The words
+ * take the name's lines (`--bag-row-lines`), and with
+ * `--bag-row-holder-shrink` they wrap before the name does, down to their
+ * longest word.
  */
 @Component({
     selector: 'app-bag-holder',
@@ -42,9 +45,10 @@ export interface BagHolder {
                 display: inline-flex;
                 align-items: center;
                 gap: 0.35em;
-                flex: 0 0 auto;
+                flex: 0 var(--bag-row-holder-shrink, 0) auto;
                 max-width: 60%;
-                min-width: 0;
+                margin-left: auto;
+                min-width: min-content;
                 color: var(--pmd-info);
             }
 
@@ -69,11 +73,17 @@ export interface BagHolder {
                 image-rendering: pixelated;
             }
 
+            /* Never inside a word: Japanese breaks at its space too. */
             .words {
+                display: -webkit-box;
                 min-width: 0;
                 overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                overflow-wrap: break-word;
+                word-break: keep-all;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: var(--bag-row-lines, 1);
+                line-clamp: var(--bag-row-lines, 1);
+                line-height: var(--bag-row-line-height, inherit);
                 font-size: max(var(--bag-row-small-min, 0px), 0.8em);
             }
         `,

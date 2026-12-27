@@ -35,7 +35,7 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     // EoS's reactive states: each is cast on the user and answers the hits
     // it takes while it lasts (`CombatResolver.reflectDamage`). These rows
     // are the counter rule's (`COUNTER_EFFECTS` in `move-rules/counter.ts`,
-    // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
+    // where EoS's Payback and Pursuit lay Counter too); `move-rules-parity.spec.ts`
     // holds them equal. Spelled out rather than built from the dex, which is
     // not loaded yet when this module is. Their dex category stays
     // Physical/Special, but none of them deals damage itself. Shell Trap's
@@ -47,6 +47,10 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
     'Shell Trap': 'shellTrap',
+    Pursuit: 'counter',
+    'Vital Throw': 'vitalThrow',
+    // Not an answer to its attacker: whatever hurts the user raises its Attack.
+    Rage: 'enraged',
 };
 
 /**
@@ -216,6 +220,9 @@ export const UPROAR_MOVE = 'Uproar';
 export const BEAT_UP_MOVE = 'Beat Up';
 export const FLING_MOVE = 'Fling';
 
+/** Vital Throw, whose state throws by Fling's rule (`CombatResolver.hurlAttacker`): the name its two hits carry. */
+export const VITAL_THROW_MOVE = 'Vital Throw';
+
 /**
  * Dungeon moves 1/2: the self and team moves whose effect the dex keeps in
  * an `onHit`, a `condition` or a side condition we do not run. Like every
@@ -271,15 +278,6 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
 export const UNSHARED_SELF_MOVES: ReadonlySet<string> = new Set([
     CURSE_MOVE, 'Synthesis', 'Swallow', 'Charge', 'Belly Drum', DECOY_MOVE, 'Shed Tail',
 ]);
-
-/**
- * Whether a shared self move can land on `mate`. Grudge leaves a flag only
- * the body's owner keeps (`EntityStats.grudge`) and no hit carries it to
- * another player's game, so it reaches this game's own Pokémon only.
- */
-export function sharedMoveReaches(moveName: string, mate: { readonly isRemotePeer?: boolean }): boolean {
-    return moveName !== GRUDGE_MOVE || mate.isRemotePeer !== true;
-}
 
 /**
  * Whether Lunar Veil shares this move with the party on the floor: every

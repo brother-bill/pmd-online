@@ -229,6 +229,11 @@ describe('parse gate — floor intents', () => {
                 eff: 1.4,
                 speed: 80,
             },
+            // The whole hit, not its damage alone: a heal, a cure, a raise.
+            {
+                kind: 'attackHitPeer', targetPeerId: 'peer-b', damage: 0, moveName: 'Life Dew',
+                heal: 25, cured: ['poison'], boosts: { atk: 1 }, stockpile: 1, grudge: true, warp: true, typeShift: 'Fire',
+            },
             { kind: 'faint', by: 'peer-b' },
             { kind: 'forfeit' },
             { kind: 'stairsWait', waiting: true, floor: 2, transitionId: 3 },
@@ -538,6 +543,10 @@ describe('parse gate — floor events', () => {
                 status: ['burn'],
                 crit: false,
                 eff: 2,
+            },
+            {
+                kind: 'peerAttackApplied', targetPeerId: 'p', byPeerId: 'q', damage: 0, moveName: 'Life Dew',
+                heal: 25, cured: ['poison'], boosts: { atk: 1 }, stockpile: 1, grudge: true, warp: true, typeShift: 'Fire',
             },
             { kind: 'peerFainted', peerId: 'p', by: 'q' },
             { kind: 'peerForfeited', peerId: 'p', reason: 'disconnect' },
@@ -949,6 +958,19 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes the key of the run\'s number and refuses one that is no uuid (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        const parse = (key: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 9, numberKey: key });
+        expect(parse(numberKey)).toMatchObject({ coatSalt: 9, numberKey });
+        expect(parse(undefined)).not.toHaveProperty('numberKey');
+        // …or the word that there is none for want of an account
+        const said = (noAccount: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, noAccount });
+        expect(said(true)).toMatchObject({ noAccount: true });
+        expect(said(false)).not.toHaveProperty('noAccount');
+        expect(said('yes')).toBeNull();
+        for (const bad of ['', 'number-1', 7, {}, null]) expect(parse(bad)).toBeNull();
+    });
+
     it('passes the run\'s floor boosts, each a real true or absent (doc 88 §8, EX-6d)', () => {
         const parse = (floorBoosts: unknown) => parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, floorBoosts });
         expect(parse({ hiddenStairs: true, kecleonShop: true })?.floorBoosts).toEqual({ hiddenStairs: true, kecleonShop: true });
@@ -964,6 +986,42 @@ describe('parse gate — runStart', () => {
         expect(parse(true)?.miniBossDown).toBe(true);
         for (const silent of [undefined, false]) expect(parse(silent)).not.toHaveProperty('miniBossDown');
         for (const bad of ['yes', 1, null]) expect(parse(bad)).toBeNull();
+    });
+
+    it('passes what the party works its shortcuts out from, whole or not at all (doc 105 §7)', () => {
+        const start = { dungeonId: 'tiny-woods', runSeed: 1, floor: 30 };
+        const parse = (shortcuts: unknown) => parseRunStart({ ...start, shortcuts });
+        for (const good of [
+            { rankTier: 5, skipped: 0, landing: 0 }, { rankTier: 10, skipped: 11, landing: 26 }, { rankTier: 1, skipped: 10, landing: 12 },
+        ]) {
+            expect(parse({ ...good, extra: 1 })).toEqual({ ...start, shortcuts: good });
+            // A rejoiner is told in the whereabouts answer.
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, shortcuts: good } })?.run?.shortcuts).toEqual(good);
+        }
+        // An older build says nothing, and the run has none
+        expect(parseRunStart(start)).toEqual(start);
+        const good = { rankTier: 5, skipped: 11, landing: 26 };
+        for (const bad of [
+            null, 5, [], {}, { rankTier: 5 }, { ...good, rankTier: 0 }, { ...good, rankTier: 11 }, { ...good, rankTier: '5' },
+            { ...good, skipped: -1 }, { ...good, skipped: 1.5 }, { ...good, landing: null }, { ...good, landing: 1e9 },
+            // Skipped floors and a landing come together, below what was skipped
+            { ...good, skipped: 0 }, { ...good, landing: 0 }, { ...good, landing: 12 },
+        ]) expect(parse(bad), JSON.stringify(bad)).toBeNull();
+    });
+
+    it('passes the order the Pit\'s dungeons come in, and refuses one no run can have (doc 106 §5.3)', () => {
+        const start = { dungeonId: 'the-pit', runSeed: 1, floor: 12 };
+        const day = { pitDay: '2027-01-04', pitRule: 1 };
+        // A newer build's rule goes through: the follow says it cannot go
+        for (const order of [day, { ...day, pitRule: 2 }]) {
+            expect(parseRunStart({ ...start, ...order })).toEqual({ ...start, ...order });
+            expect(parseWhereabouts({ location: 'dungeon', run: { ...start, ...order } })?.run).toEqual({ ...start, ...order });
+        }
+        // The main quest's order reads as an older build's silence
+        for (const old of [{}, { pitRule: 0 }]) expect(parseRunStart({ ...start, ...old })).toEqual(start);
+        for (const bad of [{ pitRule: 1 }, { ...day, pitDay: '2027-02-29' }, { ...day, pitDay: 5 }, { ...day, pitRule: '1' }, { ...day, pitRule: null }, { ...day, pitRule: -1 }]) {
+            expect(parseRunStart({ ...start, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
     });
 
     it('passes what a resumed run took on its floor, whole or not at all (owner 2026-12-23)', () => {
@@ -1498,6 +1556,18 @@ describe('parse gate — presence', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 42 })?.partyVoteVersion).toBeUndefined();
     });
 
+    it('reads the advertised shortcuts, a later version included, and assumes none', () => {
+        for (const scv of [0, 1, 2]) expect(parsePresence({ ...minimal, scv })?.scv).toBe(scv);
+        expect(parsePresence(minimal)).not.toHaveProperty('scv');
+        for (const scv of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, scv }), String(scv)).toBeNull();
+    });
+
+    it('reads which Pit orders a peer lays, a later number included, and assumes none (doc 106 §5.3)', () => {
+        for (const pov of [0, 1, 2]) expect(parsePresence({ ...minimal, pov })?.pov).toBe(pov);
+        expect(parsePresence(minimal)).not.toHaveProperty('pov');
+        for (const pov of [-1, 256, 1.5, '1', null]) expect(parsePresence({ ...minimal, pov }), String(pov)).toBeNull();
+    });
+
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
     });
@@ -1636,6 +1706,25 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, il: 'join my discord' })?.il).toBe('');
         expect(parsePresence({ ...minimal, il: 7 })).toBeNull();
         expect(parsePresence(minimal)).not.toHaveProperty('il');
+    });
+
+    it('carries the lake: the phase fl, the held species fc and its coat fcs (doc 108 §5)', () => {
+        for (let fl = 0; fl <= 6; fl++) expect(parsePresence({ ...minimal, fl })?.fl, String(fl)).toBe(fl);
+        for (const fcs of [0, 1]) expect(parsePresence({ ...minimal, fcs })?.fcs, String(fcs)).toBe(fcs);
+        for (const fl of [-1, 7, 1.5, Number.NaN, '1', true, null]) expect(parsePresence({ ...minimal, fl }), String(fl)).toBeNull();
+        for (const fcs of [-1, 2, 0.5, '1', true, null]) expect(parsePresence({ ...minimal, fcs }), String(fcs)).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'magikarp' })?.fc).toBe('Magikarp');
+        expect(parsePresence({ ...minimal, fc: '' })?.fc).toBe('');
+        // Not a Pokémon: nothing held, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, fl: 5, fc: 'join my discord' })).toMatchObject({ fl: 5, fc: '' });
+        expect(parsePresence({ ...minimal, fc: 7 })).toBeNull();
+        expect(parsePresence({ ...minimal, fc: 'x'.repeat(65) })).toBeNull();
+    });
+
+    it('reads an older build\'s record, which has no lake keys, and adds none', () => {
+        const old = parsePresence(presence);
+        expect(old).toEqual(presence);
+        for (const key of ['fl', 'fc', 'fcs']) expect(old, key).not.toHaveProperty(key);
     });
 
     it('keeps hi, the held item, only as an id the item registry knows (doc 06 §3.12)', () => {

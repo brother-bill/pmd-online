@@ -9,6 +9,7 @@ import {
     parseLogLine,
     parseMissionPlanResponse,
 } from './parse';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { CombatSheet, FloorEventBody, FloorIntent, ReplicatedHit } from './protocol';
 
 /**
@@ -103,6 +104,13 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
             hitDelayMs: 300,
             animMs: 640,
         },
+        {
+            kind: 'strike',
+            moveName: 'Ember',
+            paidMoves: ['Ember', 'Growl'],
+            direction: 'down',
+            sheet: { moves: ['Ember', 'Tackle', 'Growl'], moveLinks: [true, true] },
+        },
         { kind: 'strike', direction: 'down', sheet: {} },
         { kind: 'strike', struggle: true, direction: 'down', sheet: {} },
         {
@@ -146,6 +154,10 @@ describe('host-authoritative combat: intents (doc 55 §4.2)', () => {
         ['an empty move name', { kind: 'strike', moveName: '', direction: 'down', sheet: {} }],
         ['Struggle beside a move name', { kind: 'strike', struggle: true, moveName: 'Ember', direction: 'down', sheet: {} }],
         ['a Struggle flag that is not true', { kind: 'strike', struggle: 1, direction: 'down', sheet: {} }],
+        ['a paid move that is not on the sheet', { kind: 'strike', moveName: 'Ember', paidMoves: ['Ember', 'Surf'], direction: 'down', sheet: { moves: ['Ember'] } }],
+        ['paid moves past the longest chain', { kind: 'strike', moveName: 'Ember', paidMoves: Array(BALANCE.maxLinkedMoves + 1).fill('Ember'), direction: 'down', sheet: { moves: ['Ember'] } }],
+        ['paid moves that are not a list', { kind: 'strike', moveName: 'Ember', paidMoves: 'Ember', direction: 'down', sheet: { moves: ['Ember'] } }],
+        ['paid moves beside the regular attack', { kind: 'strike', paidMoves: ['Ember'], direction: 'down', sheet: { moves: ['Ember'] } }],
         ['a forged swing length', { kind: 'strike', direction: 'down', sheet: {}, animMs: 600_000 }],
         ['a throw without a valid combat sheet', { kind: 'throwItem', direction: 'down', itemKey: 'gravelerock', sheet: { gender: 'X' } }],
         ['a throw with an invalid direction', { kind: 'throwItem', direction: 'north', itemKey: 'gravelerock', sheet: {} }],

@@ -3,6 +3,7 @@ import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { favoriteDungeonsOf, withFavoriteDungeon } from './favorite-dungeons';
+import { favoriteItemsOf, withFavoriteItem } from './favorite-items';
 import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { AcquisitionSlotGrant, ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
@@ -23,9 +24,22 @@ import type {
     RosterOrigin,
 } from '../database/database.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
-import { afterSplit, landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
-import { copiesReceived, hasReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import { landedAt, readGrantSpace, splitGrant, type GrantSpace, type GrantSplit } from '../grant/grant-space';
+import { copiesReceived, hasReceipt, leftBagMoves, leftBagReceipt, withCopiesReceived, withoutReceipt } from './delivery-receipts';
+import {
+    pitRestockHolds,
+    pitRestockIncoming,
+    pitRestockReceipt,
+    runHoldsRestock,
+    settleHolds,
+    storageOverfilled,
+    type PitRestockHold,
+    type PitRestockRef,
+    type RestockItem,
+    type RestockMoves,
+} from './pit-restock';
 import { giftMoneyFlag } from '../grant/gift-rules';
+import { guildNightRewardFlag } from '../grant/guild-night-rules';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import type { PrizeSource, UnlockRunRef } from '@singularity/pmd-contracts';
 import { FurnitureTransferJournal } from '../../../shared/lib/save-repair/furniture-transfer.journal';
@@ -90,7 +104,7 @@ import {
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
-import { bagTakesDelivery, rowsFit } from '../../../shared/lib/items/item-stacking';
+import { bagOverflow, rowsFit, setOutExtras, type ItemStack } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
     homeStorageCap,
@@ -105,7 +119,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { rankForRp, shopTheftRpPenalty } from '../../../shared/lib/rank/rank-engine';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import {
     OLD_GOLD_GIFT,
@@ -148,11 +162,12 @@ import {
     claimedHistoryOverflow,
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
-import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
+import { countActiveRescues, holdsJobPlace, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
-import { rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
+import { filledIn, rosterEntryDoc, withRosterLocal, type RosterLocalRow } from './roster-entry-doc';
+import { withRunMemberIds } from './member-ids';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -169,6 +184,7 @@ import {
     type ShinyMet,
 } from '../../../shared/lib/boss-taken/boss-taken';
 import type { ShinyCoat } from '../../../shared/lib/recruit-ask/recruit-ask';
+import { rowsToJoin, waitingRowsOf, withJoined } from '../../../shared/lib/registry/waiting-receipts';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { localRows } from '../database/local-rows';
 import type { PmdLocalKind } from '../database/database.schema';
@@ -185,6 +201,7 @@ import {
     withoutBagReturn,
     type BagWayHome,
 } from './suspended-runs';
+import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -198,6 +215,15 @@ export interface BagDelivery {
     /** Past what the bag takes: in storage, `locked` included. */
     toStorage: number;
     /** Of `toStorage`, the copies in the withdraw-only bin: storage was full. */
+    locked: number;
+}
+
+/** One item `moveBagExtrasToStorage` or `moveSetOutExtrasToStorage` took out of the bag. */
+export interface MovedExtra {
+    itemId: string;
+    /** Copies now in storage, `locked` included. */
+    qty: number;
+    /** Of `qty`, the copies in the withdraw-only bin: storage was full. */
     locked: number;
 }
 
@@ -244,10 +270,11 @@ export interface ImportBlobOptions {
      */
     readonly acceptedRuns?: ReadonlySet<string>;
     /**
-     * Give the restored roster what no blob carries (`RosterLocalRow`: move
-     * links, switched-off IQ skills): from the roster being replaced
-     * (`'device'`, only for the same account's snapshot), or from the rows
-     * kept beside a parked save.
+     * Give the restored roster what the blob does not say (`RosterLocalRow`:
+     * the quiz nature, and the move links and switched-off IQ skills of an
+     * entry saved without them): from the roster being replaced (`'device'`,
+     * only for the same account's snapshot), or from the rows kept beside a
+     * parked save.
      */
     readonly rosterLocal?: 'device' | readonly RosterLocalRow[];
 }
@@ -260,6 +287,8 @@ export interface ImportBlobResult {
     readonly playtimeRaised: boolean;
     /** Device runs the import kept that the blob did not carry (0 without `keepSuspendedRuns`). */
     readonly runsKept: number;
+    /** Present when `rosterLocal` gave a Pokémon move links or switched-off IQ skills the blob left out. */
+    readonly rosterFilled?: true;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -334,8 +363,16 @@ export interface ReturnedLoot {
     owed: { itemId: string; qty: number }[];
 }
 
+/** What a finished run took from the save (`SaveService.payFinishedRun`), for the results screen. */
+interface RunCost {
+    /** The purse's share a collapse takes. */
+    moneyLost: number;
+    /** The rank points a theft cost. */
+    rpLost: number;
+}
+
 /** The parked row a bag comes home from. The seed matters only to a played run's (`settleRunBag`). */
-type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed'>>;
+type ParkedBag = Pick<PmdRunState, 'dungeonId' | 'updatedAt' | 'inventory'> & Partial<Pick<PmdRunState, 'runSeed' | 'pitParty'>>;
 
 /**
  * One removal in a multi-item spend (`SaveService.spendItems`): `qty` copies
@@ -1321,9 +1358,11 @@ export class SaveService {
     // ─── roster ───
 
     async getRoster(): Promise<PmdRosterEntry[]> {
-        const collections = await this.db.collections();
-        const docs = await collections.pmdRoster.find().exec();
-        return docs.map(d => d.toJSON() as PmdRosterEntry);
+        return this.rosterIdentity.use(async () => {
+            const collections = await this.db.collections();
+            const docs = await collections.pmdRoster.find().exec();
+            return docs.map(d => d.toJSON() as PmdRosterEntry);
+        });
     }
 
     /**
@@ -1401,6 +1440,24 @@ export class SaveService {
         await this.mutateProfile(current => {
             const settings = withFavoriteDungeon(current, dungeonId, favorite);
             return { patch: settings ? { settings } : {}, result: null };
+        });
+    }
+
+    /** The items starred in storage (`./favorite-items.ts`). */
+    async getFavoriteItems(): Promise<ReadonlySet<string>> {
+        return favoriteItemsOf(await this.findProfile());
+    }
+
+    /**
+     * Star an item, or take its star off. False when the list has no room
+     * for another star; nothing is written then, nor when it already is as
+     * asked. The caller marks the save dirty for sync.
+     */
+    async setFavoriteItem(itemId: string, favorite: boolean): Promise<boolean> {
+        return this.mutateProfile(current => {
+            const settings = withFavoriteItem(current, itemId, favorite);
+            if (settings === 'full') return { patch: {}, result: false };
+            return { patch: settings ? { settings } : {}, result: true };
         });
     }
 
@@ -1621,6 +1678,7 @@ export class SaveService {
         const profile = await this.getProfile();
         const outcome: ReleaseOutcome = { freed: [], refused: [] };
         await this.settleAsksOf(ids);
+        await this.settleKeptOf(ids);
         for (const id of ids) {
             if (id === profile.heroRosterId) {
                 outcome.refused.push({ id, reason: 'hero' });
@@ -1664,6 +1722,20 @@ export class SaveService {
                 if (ids.includes(id) && (await this.rosterHolds(id))) await this.noteShinyTaken(met);
             }
         }
+    }
+
+    /**
+     * And one whose yes is still kept to be written (`KeptRecruitsStore`)
+     * joined, or it could not leave: it is written, so it never comes back.
+     */
+    private async settleKeptOf(ids: readonly string[]): Promise<void> {
+        if (!BALANCE.recruitReceipts) return;
+        const held = new Set((await this.getRoster()).map(entry => entry.id));
+        await this.mutateTownRecords(({ pendingReceipts }) => {
+            const rows = waitingRowsOf(pendingReceipts);
+            const joined = rowsToJoin(rows).map(row => row.id).filter(id => ids.includes(id) && held.has(id));
+            return { patch: joined.length > 0 ? { pendingReceipts: withJoined(rows, joined) } : {}, result: undefined };
+        });
     }
 
     /**
@@ -1889,8 +1961,46 @@ export class SaveService {
      * a false answer seals nothing (null again): a wild recruit's grant seals
      * only the Pokémon it was accepted as (doc 28 §3.1.9), and asking at the
      * read rather than before the call leaves no gap for it to change in.
+     *
+     * A run may be in play with this member in it, so the change is told
+     * (`RosterIdentityService.renames`), the saved runs are renamed with it,
+     * and a write still on its way under the old id finds the entry
+     * (`RosterIdentityService.currentId`, asked inside its `use`).
      */
     async adoptRegisteredId(
+        localId: string,
+        serverId: string,
+        registeredAt: string,
+        expect?: (current: PmdRosterEntry) => boolean,
+    ): Promise<PmdRosterEntry | null> {
+        const adopted = await this.rosterIdentity.rekey(() => this.rekeyToRegistered(localId, serverId, registeredAt, expect));
+        // After the re-key, never in it: the save queue may hold a roster write that waits for it.
+        if (adopted && serverId !== localId) await this.renameInSavedRuns(localId, serverId);
+        return adopted;
+    }
+
+    /**
+     * The saved runs name the member by its new id too, or a resume would look
+     * for the old one; so does a tutorial skip still to be settled, which the
+     * next page recovers with no memory of the rename.
+     */
+    private async renameInSavedRuns(from: string, to: string): Promise<void> {
+        const idOf = (id: string) => (id === from ? to : id);
+        try {
+            await this.storageMutation(async () => {
+                const { pmdRunState } = await this.db.collections();
+                for (const doc of await pmdRunState.find().exec()) {
+                    const row = doc.toJSON() as PmdRunState;
+                    if (withRunMemberIds(row, idOf) !== row) await doc.incrementalModify(current => withRunMemberIds(current, idOf));
+                }
+            });
+        } catch (error) {
+            // The entry has its register id, and the receipt is still to be settled for it.
+            this.logger.warn('save/rename-in-saved-runs', error);
+        }
+    }
+
+    private async rekeyToRegistered(
         localId: string,
         serverId: string,
         registeredAt: string,
@@ -1951,6 +2061,7 @@ export class SaveService {
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
                 return { patch, result: null };
             });
+            this.rosterIdentity.publishRename({ from: localId, to: serverId });
         } else {
             await doc.incrementalPatch({ registered: true, registeredAt });
         }
@@ -2185,6 +2296,7 @@ export class SaveService {
     async joinShiny(
         met: ShinyMet,
         recruit: { species: string; level: number; moves: string[]; spotSeed?: number },
+        toStorage = false,
     ): Promise<PmdRosterEntry | null> {
         const id = shinyRosterId(met, recruit.species);
         if (await this.wasShinyTaken(met)) return (await this.getRoster()).find(entry => entry.id === id) ?? null;
@@ -2193,6 +2305,7 @@ export class SaveService {
             moves: recruit.moves,
             shiny: true,
             ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
+            ...(toStorage ? { toStorage } : {}),
             origin: 'wild',
         });
     }
@@ -2285,20 +2398,72 @@ export class SaveService {
         if (isActive) {
             const owner = this.captureReturnOwnership(isActive);
             await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
-                const collections = await this.db.collections();
-                if (!owned()) return;
-                const doc = await collections.pmdRoster.findOne(id).exec();
-                if (!doc || !owned()) return;
-                // RxDB may queue this behind another row mutation. Check at
-                // execution too, not just when the document was looked up.
-                await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+                await this.rosterIdentity.use(async () => {
+                    const { pmdRoster } = await this.db.collections();
+                    if (!owned()) return;
+                    const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+                    if (!doc || !owned()) return;
+                    // RxDB may queue this behind another row mutation. Check at
+                    // execution too, not just when the document was looked up.
+                    await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+                });
             });
             return;
         }
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return;
-        await doc.incrementalPatch(patch);
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            await doc?.incrementalPatch(patch);
+        });
+    }
+
+    /**
+     * Put the held slots of a parked run's members back as the run was
+     * parked, once, and leave them to the roster from then on
+     * (`parked-hands.ts`). After a Save & leave they already are; after a
+     * reload they can be a give or a take ahead of the parked bag. Called on
+     * the way into town, before anything there reads or changes a held item,
+     * and before a run is built again from its own row. Never with that run
+     * in play. The slots go first and the row's mark after, so a page that
+     * dies in between does the same again.
+     */
+    async settleParkedHands(): Promise<void> {
+        await this.storageMutation(async () => {
+            const rows = (await this.db.listRunStates()).filter(hasLiveHands);
+            if (rows.length === 0) return;
+            const { storyFlags } = await this.getProfile();
+            const { pmdRoster, pmdRunState } = await this.db.collections();
+            for (const row of rows) {
+                const hands = liveHands(row, storyFlags);
+                if (hands.length === 0) continue;
+                for (const { rosterId, heldItem } of hands) {
+                    await this.rosterIdentity.use(async () => {
+                        // Gone from the roster, its slot went with it
+                        const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(rosterId)).exec();
+                        if (doc && (doc.heldItem ?? null) !== heldItem) {
+                            await doc.incrementalModify(entry => withHand(entry, heldItem));
+                        }
+                    });
+                }
+                const parked = await pmdRunState.findOne(row.id).exec();
+                // Not a new save of the run: its `updatedAt` names it (`suspendedRunKey`)
+                await parked?.incrementalModify(current => (current.updatedAt === row.updatedAt ? withSettledHands(current) : current));
+            }
+        });
+    }
+
+    /**
+     * Empty a roster member's held slot if it still holds `itemId`, and leave
+     * any other item where it is. Checked inside the write, so a give still
+     * on its way to the row is seen.
+     */
+    async emptyHeldSlot(id: string, itemId: string): Promise<void> {
+        await this.rosterIdentity.use(async () => {
+            const { pmdRoster } = await this.db.collections();
+            const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(id)).exec();
+            await doc?.incrementalModify(current =>
+                current.heldItem === itemId ? { ...current, heldItem: null, heldItemSticky: false } : current);
+        });
     }
 
     /**
@@ -2404,15 +2569,16 @@ export class SaveService {
 
     /**
      * Switch one of a Pokémon's IQ skills on or off (schema v15, owner
-     * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out, and
-     * the key is DELETED when nothing is left off, so a Pokémon with every
-     * skill on carries nothing, as one saved before v15 does. The list is
-     * kept through `normalizeIqSkillsOff`, so a name the IQ table does not
-     * have is never stored. Whether the skill is learned is not checked: a
-     * skill switched off stays off if the Pokémon loses and regains it.
-     * False when the member is not on the roster or the name is no IQ
-     * skill. The caller marks the save dirty for sync, as every roster
-     * write does.
+     * 2026-12-10). Off adds the name to `iqSkillsOff`; on takes it out. When
+     * the last one comes back on the EMPTY list stays, because another device
+     * has to be told: an entry with no list says nothing about its skills
+     * (`RosterLocalRow`), and the skill would stay off there. A Pokémon whose
+     * skills were never touched has no list. The list is kept through
+     * `normalizeIqSkillsOff`, so a name the IQ table does not have is never
+     * stored. Whether the skill is learned is not checked: a skill switched
+     * off stays off if the Pokémon loses and regains it. False when the
+     * member is not on the roster or the name is no IQ skill. The caller
+     * marks the save dirty for sync, as every roster write does.
      */
     async setIqSkillOn(id: string, skill: string, on: boolean): Promise<boolean> {
         if (normalizeIqSkillsOff([skill]).length === 0) return false;
@@ -2424,7 +2590,7 @@ export class SaveService {
             const { iqSkillsOff: former, ...rest } = current;
             const kept = normalizeIqSkillsOff(former).filter(name => name !== skill);
             const off = on ? kept : normalizeIqSkillsOff([...kept, skill]);
-            return off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
+            return former || off.length > 0 ? { ...rest, iqSkillsOff: off } : rest;
         });
         return true;
     }
@@ -2456,7 +2622,7 @@ export class SaveService {
      */
     async applyGummiIq(memberId: string, itemId: string): Promise<number> {
         const roster = await this.getRoster();
-        const member = roster.find(r => r.id === memberId);
+        const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member) return 0;
         const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
@@ -2474,7 +2640,7 @@ export class SaveService {
         amount: number,
     ): Promise<void> {
         const roster = await this.getRoster();
-        const member = roster.find(r => r.id === memberId);
+        const member = roster.find(r => r.id === this.rosterIdentity.currentId(memberId));
         if (!member || amount === 0) return;
         const boosts = { ...(member.statBoosts ?? {}) };
         boosts[stat] = (boosts[stat] ?? 0) + amount;
@@ -2597,13 +2763,13 @@ export class SaveService {
     /** Promote a roster member to leader; the old leader takes its slot. */
     async setLeader(id: string): Promise<void> {
         const roster = await this.getRoster();
-        const target = roster.find(r => r.id === id);
+        const target = roster.find(r => r.id === this.rosterIdentity.currentId(id));
         if (!target || target.partySlot === 0) return;
         // From storage it would join the party: it needs a home (doc 65).
         if (target.partySlot < 0 && !housingFor(target, await this.campHousing(roster)).housed) return;
         const oldLeader = roster.find(r => r.partySlot === 0);
         const vacated = target.partySlot;
-        await this.updateRosterEntry(id, { partySlot: 0 });
+        await this.updateRosterEntry(target.id, { partySlot: 0 });
         if (oldLeader) {
             await this.updateRosterEntry(oldLeader.id, { partySlot: vacated });
         }
@@ -2693,9 +2859,27 @@ export class SaveService {
 
     // ─── bag ───
 
-    async getBag(): Promise<BagRow[]> {
+    /**
+     * The bag's rows. `moving` is for the copy of the save that leaves this
+     * device: it counts the copies a move to storage has taken out of the bag
+     * and not yet put in storage (`moveBagExtrasToStorage`, stopped by a
+     * closed tab), which are otherwise in neither list.
+     */
+    async getBag(opts: { moving?: boolean } = {}): Promise<BagRow[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
+        if (opts.moving) {
+            const rows: BagRow[] = [];
+            for (const doc of docs) {
+                let qty = doc.qty;
+                for (const { receipt, copies } of leftBagMoves(doc.tutorialSkipReceipts)) {
+                    const stored = await collections.pmdStorage.findOne(doc.itemId).exec();
+                    if (!hasReceipt(stored?.tutorialSkipReceipts, receipt)) qty += copies;
+                }
+                if (qty > 0) rows.push({ itemId: doc.itemId, qty, stickyQty: doc.stickyQty ?? 0 });
+            }
+            return rows;
+        }
         return docs.filter(d => d.qty > 0).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
     }
 
@@ -2705,15 +2889,10 @@ export class SaveService {
         return rankForRp(profile.rankPoints).bagSlots;
     }
 
-    /**
-     * Whether the bag takes this delivery under the rank's slot cap. With bag
-     * limits on, an item at its limit is still taken: `addToBag` sends the
-     * copies past it to storage (`bagTakesDelivery`). `whole` asks whether
-     * every copy fits in the bag itself, limit included.
-     */
-    async canAddToBag(itemId: string, qty = 1, opts: { whole?: boolean } = {}): Promise<boolean> {
+    /** Whether every copy fits in the bag under the rank's slot cap. */
+    async canAddToBag(itemId: string, qty = 1): Promise<boolean> {
         const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
-        return (opts.whole ? rowsFit : bagTakesDelivery)(bag, itemId, qty, cap);
+        return rowsFit(bag, itemId, qty, cap);
     }
 
     /**
@@ -2724,9 +2903,9 @@ export class SaveService {
      * All-or-nothing: a partial add would leave the caller believing the
      * purchase failed while some of it landed.
      *
-     * With bag limits on (doc 104 §7) neither form puts an item over its
-     * limit: the copies past it go to storage, and true means every copy is in
-     * one of the two (`deliverToBag` says how many went where).
+     * With bag limits on (doc 104 §7) neither form fills more slots than the
+     * bag has: what does not fit goes to storage, and true means every copy is
+     * in one of the two (`deliverToBag` says how many went where).
      */
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
         return (await this.storageMutation(() => this.addToBagOwned(itemId, qty, opts))) ?? false;
@@ -2774,6 +2953,89 @@ export class SaveService {
         const split = await this.deliverGrantOwned(id, () => true, { to: 'bag', lockRest: true });
         if (!split) return { toBag: 0, toStorage: 0, locked: 0 };
         return { toBag: split.toBag, toStorage: qty - split.toBag, locked: split.locked };
+    }
+
+    /**
+     * The town bag when it needs more slots than it has (doc 104 §7), as one
+     * from before the bag limits can: as many stacks as fit stay
+     * (`bagOverflow`), and the rest moves to storage, or to its locked bin when
+     * storage is full. Run on every visit to town, because a device on a build
+     * from before the limits can sync such a bag again. Stuck copies stay, and
+     * so does the Egg. Answers what moved, for the square to say.
+     *
+     * Bag and storage are two writes, so both carry one receipt. The bag's
+     * says how many copies left it, in the write that takes them out, and
+     * stays until storage has them, so a tab that dies in between leaves a
+     * move the next visit finishes: no copy is lost, and none is added twice.
+     * With limits off nothing new starts, and a move left half way is still
+     * finished.
+     */
+    async moveBagExtrasToStorage(): Promise<MovedExtra[]> {
+        return (await this.storageMutation(() => this.moveBagExtrasOwned(
+            async () => bagOverflow(await this.getBag(), await this.getBagCap(), itemId => !isEggItem(itemId)),
+        ))) ?? [];
+    }
+
+    /**
+     * The town bag as a team sets out (doc 104 §7): at most one stack of each
+     * item goes into the dungeon, and the rest moves to storage, or to its
+     * locked bin when storage is full, the way `moveBagExtrasToStorage` moves
+     * it. `inRun` is what a run being resumed already holds, which counts
+     * toward its one stack. Answers what moved, for the square to say.
+     */
+    async moveSetOutExtrasToStorage(inRun: readonly ItemStack[] = []): Promise<MovedExtra[]> {
+        return (await this.storageMutation(() => this.moveBagExtrasOwned(
+            async () => setOutExtras(await this.getBag(), inRun),
+        ))) ?? [];
+    }
+
+    /** `extras`: what leaves the bag, read once an earlier visit's half-way move is finished. */
+    private async moveBagExtrasOwned(extras: () => Promise<{ itemId: string; qty: number }[]>): Promise<MovedExtra[]> {
+        const { pmdBag, pmdStorage } = await this.db.collections();
+        const moved = new Map<string, MovedExtra>();
+        const store = async (itemId: string, receipt: string, copies: number): Promise<void> => {
+            const locked = await this.storeExtra(itemId, receipt, copies);
+            const before = moved.get(itemId) ?? { itemId, qty: 0, locked: 0 };
+            moved.set(itemId, { itemId, qty: before.qty + copies, locked: before.locked + locked });
+        };
+        // What an earlier visit left half way
+        for (const doc of await pmdBag.find().exec()) {
+            for (const { receipt, copies } of leftBagMoves(doc.tutorialSkipReceipts)) await store(doc.itemId, receipt, copies);
+        }
+        // A receipt whose bag half is already gone speaks for nothing
+        for (const doc of await pmdStorage.find().exec()) {
+            for (const { receipt } of leftBagMoves(doc.tutorialSkipReceipts)) await this.dropItemReceipts([doc.itemId], receipt);
+        }
+        const receipt = leftBagReceipt(mintId());
+        for (const { itemId, qty } of await extras()) {
+            const doc = await pmdBag.findOne(itemId).exec();
+            await doc?.incrementalModify(current => ({
+                ...current,
+                qty: current.qty - qty,
+                tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, receipt, qty, Infinity),
+            }));
+            await store(itemId, receipt, qty);
+        }
+        return [...moved.values()];
+    }
+
+    /**
+     * The storage half of `moveBagExtrasOwned`, unless the visit that stopped
+     * got that far, then both receipts, the bag's first: while it is there the
+     * move is not over. Answers how many of the copies went to the locked bin.
+     * (`Infinity`: a receipt of this move always spells its count.)
+     */
+    private async storeExtra(itemId: string, receipt: string, copies: number): Promise<number> {
+        const { pmdStorage } = await this.db.collections();
+        const stored = await pmdStorage.findOne(itemId).exec();
+        let locked = Math.min(copies, stored?.lockedQty ?? 0);
+        if (!hasReceipt(stored?.tutorialSkipReceipts, receipt)) {
+            const fits = Math.min(copies, await this.storageRoom(itemId));
+            locked = copies - fits;
+            await this.creditPart('storage', itemId, fits, locked, receipt, Infinity, () => true);
+        }
+        await this.dropItemReceipts([itemId], receipt);
+        return locked;
     }
 
     /** Add copies to an item's bag row, creating it if absent. No cap or limit is read here. */
@@ -2909,15 +3171,18 @@ export class SaveService {
 
     // ─── Kangaskhan storage and home storage (doc 08 §4 / doc 09 §1 / doc 57) ───
 
-    async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
+    /** `restocks`: each row also names what a Pit restock has under way in it, for the cloud copy (`storageWithRestocksBack`). */
+    async getStorage(opts: { restocks?: boolean } = {}): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean>; restocks?: PitRestockHold[] }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
         // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
         // the Eggs tab, which is its record, and every door here sends it
         // there (`keepEggInStorage`). A row a door missed is listed nowhere
         // and counts against no limit.
-        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
-            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
+        const out = (d: { tutorialSkipReceipts?: Record<string, boolean> }) => (opts.restocks ? pitRestockHolds(d.tutorialSkipReceipts) : []);
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0 || out(d).length > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+            ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}),
+            ...(out(d).length > 0 ? { restocks: out(d) } : {}) }));
     }
 
     /**
@@ -2977,6 +3242,7 @@ export class SaveService {
     }
 
     private async normalizeStorageOverflowOwned(): Promise<void> {
+        await this.settlePitRestocksOwned();
         const collections = await this.db.collections();
         const [docs, caps] = await Promise.all([
             collections.pmdStorage.find().exec(),
@@ -3155,16 +3421,18 @@ export class SaveService {
         for (const member of settlement.members) {
             const applied = await passOver(`member:${member.id}`, () => step(async owned => {
                 if (await this.getStoryFlag(completed)) return owned();
-                const collections = await this.db.collections();
-                const doc = await collections.pmdRoster.findOne(member.id).exec();
                 // Never manufacture or replace a roster identity from the intent.
                 // A member no longer in the roster (released, sent away to
                 // another game) has nothing to bank XP into, and waiting for
                 // it to come back blocked Play for good: pass it over.
-                if (!doc) return owned();
-                if (!owned()) return false;
-                await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member });
-                return owned();
+                return this.rosterIdentity.use(async () => {
+                    const { pmdRoster } = await this.db.collections();
+                    const doc = await pmdRoster.findOne(this.rosterIdentity.currentId(member.id)).exec();
+                    if (!doc) return owned();
+                    if (!owned()) return false;
+                    await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member, id: current.id });
+                    return owned();
+                });
             }));
             if (!applied) return false;
         }
@@ -3186,7 +3454,7 @@ export class SaveService {
                 if (!row || !owned()) return false;
                 let destination = row.destination;
                 if (!destination) {
-                    destination = await this.canAddToBag(good.itemId, qty, { whole: true }) ? 'bag'
+                    destination = await this.canAddToBag(good.itemId, qty) ? 'bag'
                         : (await this.storageRoom(good.itemId)) >= qty ? 'storage' : 'owed';
                     if (!owned()) return false;
                     destination = await this.db.planTutorialSkipItem(settlement.id, good.itemId, destination, owned) ?? undefined;
@@ -3309,7 +3577,7 @@ export class SaveService {
     }
 
     /**
-     * Deliver one owed grant with bag limits on: the bag up to its limit, the
+     * Deliver one owed grant with bag limits on: what the bag has slots for, the
      * rest to storage, and what storage has no room for stays owed on the row
      * (`leaveOwed`) for the make-room panel. Answers where the row's copies
      * went, or null when there is nothing to deliver.
@@ -3350,7 +3618,7 @@ export class SaveService {
             if (!row || row.status === 'settled' || !owned()) return null;
             let destination = row.status === 'delivering' && (row.outcome === 'bag' || row.outcome === 'storage') ? row.outcome : null;
             if (!destination) {
-                destination = await this.canAddToBag(row.itemId, row.qty, { whole: true }) ? 'bag'
+                destination = await this.canAddToBag(row.itemId, row.qty) ? 'bag'
                     : (await this.storageRoom(row.itemId)) >= row.qty ? 'storage' : null;
                 if (!destination || !owned()) return null;
                 // Persist the chosen side before the atomic quantity+receipt.
@@ -3719,16 +3987,16 @@ export class SaveService {
     }
 
     /**
-     * `returnLootToBag` with bag limits on (doc 104 §7): each item fills the
-     * bag to its limit, the rest goes to storage, and what storage has no room
-     * for is owed. Bag first for every item, as with limits off.
+     * `returnLootToBag` with bag limits on (doc 104 §7): each item takes the
+     * slots the bag has free, the rest goes to storage, and what storage has no
+     * room for is owed. Bag first for every item, as with limits off.
      *
      * All of it lands under one receipt, so the same return asked for again
      * after it stopped at any write goes on from there. The receipt names the
      * goods as well as `runKey`, so a run resumed after its return stopped
      * is not refused what it picked up since.
      *
-     * Stuck copies stay in the bag over any limit, for the reason given there.
+     * Stuck copies stay in the bag whatever its slots, for the reason given there.
      */
     private async returnLootSplit(inventory: readonly BagRowInput[], runKey: string, isActive?: () => boolean) {
         const split = { toBag: [] as { itemId: string; qty: number }[],
@@ -3743,12 +4011,10 @@ export class SaveService {
         const receipt = `loot:${runKey}:${hashString(JSON.stringify([...goods])).toString(36)}`;
         const write = async (owned: () => boolean): Promise<typeof split> => {
             if (!(await this.returnIsClosed([...goods.keys()], receipt))) {
-                let space = await readGrantSpace(this);
                 for (const [itemId, { loose, stuck }] of goods) {
-                    if (stuck > 0) {
-                        if (!(await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, owned))) return split;
-                        space = await readGrantSpace(this);
-                    }
+                    if (stuck > 0 && !(await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, owned))) return split;
+                    // Read for each item: `landed` counts copies an earlier, stopped pass placed
+                    const space = await readGrantSpace(this);
                     const landed = loose > 0
                         ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: 'bag' }, `${receipt}:${itemId}`, owned)
                         : { toBag: 0, toStorage: 0, owed: 0 };
@@ -3756,7 +4022,6 @@ export class SaveService {
                     if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
                     if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
                     if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
-                    space = afterSplit(space, itemId, landed);
                 }
             }
             if (owned()) await this.closeReturn([...goods.keys()], receipt);
@@ -3809,7 +4074,7 @@ export class SaveService {
      * retry after the row's delete failed finds it and adds nothing.
      */
     async returnParkedItems(state: ParkedBag, to: 'bag' | 'storage'): Promise<void> {
-        if (!state.inventory.some(stack => stack.count > 0)) return;
+        if (!state.inventory.some(stack => stack.count > 0) && ownHandItems(state).length === 0) return;
         await this.storageMutation(() => this.bringBagHome(state, { to, round: null }));
     }
 
@@ -3824,23 +4089,29 @@ export class SaveService {
      * home; after, `finishBagReturns` brings home exactly what is missing.
      *
      * `round` names the run on its seed, for what has no room
-     * (`runLootRound`). Answers where every copy went.
+     * (`runLootRound`). `pay` is what the run earned: its Poké, and the value
+     * of what it stole, which costs rank points. It rides in the same row, so
+     * it is settled once too (`payFinishedRun`). `run.pitParty` is the Pit's
+     * team as it ended, for what its copies held of their own
+     * (`parked-hands.ts`). Answers where every copy went, and what the run
+     * cost.
      */
     async settleRunBag(
-        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly'>,
+        run: Pick<PmdRunState, 'dungeonId' | 'runSeed' | 'floorNumber' | 'belly' | 'pitParty'>,
         inventory: readonly BagRowInput[],
-        way: { to: 'bag' | 'storage'; round: number },
-    ): Promise<ReturnedLoot> {
+        way: { to: 'bag' | 'storage'; round: number; pay?: { money: number; stolenValue: number } },
+    ): Promise<ReturnedLoot & RunCost> {
         const split = await this.storageMutation(async () => {
             // An earlier run's return, still waiting under this id, is not written over
             for (const row of await this.homewardRuns(run.dungeonId)) await this.finishBagReturn(row);
             const parked = await this.db.getRunState(run.dungeonId);
-            const { dungeonId, runSeed, floorNumber, belly } = run;
+            const { dungeonId, runSeed, floorNumber, belly, pitParty } = run;
             const row: PmdRunState = {
                 ...(parked?.runSeed === runSeed ? parked : {}),
                 ...(parked?.walletAtCollapse
                     ? { walletAtCollapse: parked.walletAtCollapse, collapseSettlementId: parked.collapseSettlementId } : {}),
                 id: dungeonId, dungeonId, runSeed, floorNumber, belly,
+                ...(pitParty?.length ? { pitParty } : {}),
                 inventory: inventory.flatMap(({ itemId, qty, stickyQty }) => {
                     const stuck = Math.max(0, Math.min(stickyQty ?? 0, qty));
                     return [
@@ -3849,8 +4120,8 @@ export class SaveService {
                     ];
                 }),
                 status: 'active',
-                // The run's Poké is the caller's to credit
-                money: 0,
+                money: way.pay?.money ?? 0,
+                shopTheftValue: way.pay?.stolenValue ?? 0,
                 // Never the parked row's own stamp, which the mark would then speak for
                 updatedAt: new Date(Math.max(Date.now(), parked ? (Date.parse(parked.updatedAt) || 0) + 1 : 0)).toISOString(),
             };
@@ -3858,7 +4129,7 @@ export class SaveService {
             await this.db.writeSettlingRun(row);
             return this.finishBagReturn(row);
         });
-        return split ?? { toBag: [], toStorage: [], owed: [] };
+        return split ?? { toBag: [], toStorage: [], owed: [], moneyLost: 0, rpLost: 0 };
     }
 
     /**
@@ -3877,6 +4148,11 @@ export class SaveService {
         return true;
     }
 
+    /** The run parked under `dungeonId`, or null. */
+    async parkedRun(dungeonId: string): Promise<PmdRunState | null> {
+        return (await this.db.listRunStates()).find(row => row.dungeonId === dungeonId) ?? null;
+    }
+
     /** The parked rows whose bag is on its way home (`bagWayHome`). */
     private async homewardRuns(dungeonId?: string): Promise<PmdRunState[]> {
         const rows = (await this.db.listRunStates()).filter(row => dungeonId === undefined || row.dungeonId === dungeonId);
@@ -3886,18 +4162,51 @@ export class SaveService {
     }
 
     /** What is left of one row's return, then the row; the caller holds the save queue. */
-    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot> {
+    private async finishBagReturn(row: PmdRunState): Promise<ReturnedLoot & RunCost> {
         const way = bagWayHome((await this.getProfile()).storyFlags, row) ?? { to: 'bag', round: null };
+        const cost = way.round === null ? { moneyLost: 0, rpLost: 0 } : await this.payFinishedRun(row, way.to === 'storage');
         const split = await this.bringBagHome(row, way);
         await this.creditParkedRunMoney(row);
         await this.db.clearRunState(row.dungeonId);
         if (way.round !== null) {
             await this.mutateProfile(({ storyFlags }) => ({ patch: { storyFlags: withoutBagReturn(storyFlags, row) }, result: null }));
         }
-        return split;
+        return { ...split, ...cost };
     }
 
-    /** Every copy of a parked row's bag, each once; the caller holds the save queue. */
+    /**
+     * What a run played to its end pays and costs, from its settling row
+     * (`settleRunBag`): its Poké, the rank points of a theft, and on a
+     * collapse the purse's share (doc 03 §4). ONE profile commit holds all of
+     * it and the receipt (`parkedRunMoneyFlag`), which goes with the row's
+     * other marks. An SOS wallet still in the row is `creditParkedRunMoney`'s.
+     */
+    private payFinishedRun(row: PmdRunState, collapsed: boolean): Promise<RunCost> {
+        const receipt = parkedRunMoneyFlag(row);
+        const earned = Math.max(0, row.money ?? 0);
+        return this.mutateProfile(current => {
+            const moneyLost = collapsed ? Math.floor(current.money * BALANCE.collapseMoneyLossPct) : 0;
+            const { rpLost, patch } = rankPointsDocked(current, shopTheftRpPenalty(row.shopTheftValue ?? 0));
+            if (current.storyFlags[receipt] === true || (earned === 0 && moneyLost === 0 && rpLost === 0)) {
+                return { patch: {}, result: { moneyLost: 0, rpLost: 0 } };
+            }
+            return {
+                patch: {
+                    ...patch,
+                    money: current.money - moneyLost + earned,
+                    storyFlags: { ...current.storyFlags, ...patch.storyFlags, [receipt]: true },
+                },
+                result: { moneyLost, rpLost },
+            };
+        });
+    }
+
+    /**
+     * Every copy of a parked row's bag, each once; the caller holds the save
+     * queue. And what the Pit's copies held of their own (`ownHandItems`),
+     * which goes to storage whichever way the bag goes, as a released
+     * member's item does: past its limit it waits in the locked bin.
+     */
     private async bringBagHome(state: ParkedBag, asked: BagWayHome): Promise<ReturnedLoot> {
         const split: ReturnedLoot = { toBag: [], toStorage: [], owed: [] };
         const { storyFlags } = await this.getProfile();
@@ -3913,6 +4222,8 @@ export class SaveService {
             else sum.loose += count;
             goods.set(itemKey, sum);
         }
+        const held = new Map<string, number>();
+        for (const itemId of ownHandItems(state)) held.set(itemId, (held.get(itemId) ?? 0) + 1);
         const receipt = parkedRunItemsFlag(state);
         if (storyFlags[receipt] !== true) {
             if (!begun) {
@@ -3921,25 +4232,30 @@ export class SaveService {
                 }));
             }
             const owedAs = round === null ? suspendedRunKey(state) : runLootKey(state.dungeonId, state.runSeed ?? 0, round);
-            let space = await readGrantSpace(this);
             for (const [itemId, { loose, stuck }] of goods) {
-                if (stuck > 0) {
-                    await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
-                    space = await readGrantSpace(this);
-                }
+                if (stuck > 0) await this.creditItemOnce('bag', itemId, stuck, stuck, `${receipt}:stuck`, () => true);
+                // Read for each item: `landed` counts copies an earlier, stopped pass placed
+                const space = await readGrantSpace(this);
                 const landed = loose > 0
                     ? await this.returnItemOwned(space, { itemId, qty: loose, receipt, to: asked.to }, `loot:${owedAs}:${itemId}`, () => true)
                     : { toBag: 0, toStorage: 0, owed: 0 };
                 if (!landed) continue;
-                space = afterSplit(space, itemId, landed);
                 if (landed.toBag + stuck > 0) split.toBag.push({ itemId, qty: landed.toBag + stuck });
                 if (landed.toStorage > 0) split.toStorage.push({ itemId, qty: landed.toStorage });
                 if (landed.owed > 0) split.owed.push({ itemId, qty: landed.owed });
+            }
+            for (const [itemId, qty] of held) {
+                const landed = await this.returnItemOwned(
+                    await readGrantSpace(this), { itemId, qty, receipt: `${receipt}:held`, to: 'storage' }, `loot:${owedAs}:held:${itemId}`, () => true);
+                const stored = split.toStorage.find(row => row.itemId === itemId);
+                if (stored) stored.qty += landed?.toStorage ?? 0;
+                else if (landed) split.toStorage.push({ itemId, qty: landed.toStorage });
             }
             await this.mutateProfile(current => ({ patch: { storyFlags: withBagHome(current.storyFlags, state) }, result: null }));
         }
         await this.dropItemReceipts([...goods.keys()], receipt);
         await this.dropItemReceipts([...goods.keys()], `${receipt}:stuck`);
+        await this.dropItemReceipts([...held.keys()], `${receipt}:held`);
         return split;
     }
 
@@ -3978,6 +4294,95 @@ export class SaveService {
             return { patch: { storyFlags }, result: null };
         });
         return round;
+    }
+
+    /**
+     * The first half of a Pit restock (doc 104 §6): what it takes leaves the
+     * player's own storage, and what it brings is announced there, each item's
+     * receipt in the write that does it. The parked row decides both
+     * (`save/pit-restock.ts`); the caller writes that row next and then asks
+     * `settlePitRestock`, whatever happened.
+     *
+     * All of `moves` or none: false, with nothing written, when storage holds
+     * too little or has no room (town's rules: locked copies stay, the Egg is
+     * never an item here), when this restock is used or already under way, or
+     * when the save was replaced.
+     */
+    async openPitRestock(ref: PitRestockRef, moves: RestockMoves): Promise<boolean> {
+        const name = pitRestockReceipt(ref);
+        const opened = await this.storageMutation(async () => {
+            // What an earlier try left half done is settled first
+            await this.settlePitRestocksOwned();
+            const { pmdStorage, pmdRunState } = await this.db.collections();
+            if (this.liveRestocks.has(name)) return false;
+            if (runHoldsRestock(await pmdRunState.find().exec(), ref)) return false;
+            const [rows, caps] = await Promise.all([this.getStorage(), this.getStorageCaps()]);
+            const holds = ({ itemId, qty }: RestockItem) => (rows.find(row => row.itemId === itemId)?.qty ?? 0) >= qty;
+            if (!moves.take.every(holds) || [...moves.take, ...moves.store].some(({ itemId, qty }) => isEggItem(itemId) || qty < 1)) return false;
+            if (storageOverfilled(rows, caps, moves).length > 0) return false;
+            this.liveRestocks.add(name);
+            // No total on a receipt: a hold is always counted, never "all of it"
+            for (const { itemId, qty } of moves.take) {
+                await (await pmdStorage.findOne(itemId).exec())!.incrementalModify(current => ({
+                    ...current,
+                    qty: current.qty - qty,
+                    tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, name, qty, Infinity),
+                }));
+            }
+            const incoming = pitRestockIncoming(ref);
+            for (const { itemId, qty } of moves.store) {
+                const doc = await pmdStorage.findOne(itemId).exec();
+                if (!doc) {
+                    await pmdStorage.insert({ itemId, qty: 0, tutorialSkipReceipts: withCopiesReceived({}, incoming, qty, Infinity) });
+                    continue;
+                }
+                await doc.incrementalModify(current => ({
+                    ...current,
+                    tutorialSkipReceipts: withCopiesReceived(current.tutorialSkipReceipts, incoming, qty, Infinity),
+                }));
+            }
+            return true;
+        });
+        return opened ?? false;
+    }
+
+    /**
+     * End a restock `openPitRestock` began. `'joined'`: the parked run names it,
+     * so it happened, both ways. `'returned'`: it does not, and storage is as it
+     * was. Null when the save was replaced under it.
+     */
+    async settlePitRestock(ref: PitRestockRef): Promise<'joined' | 'returned' | null> {
+        this.liveRestocks.delete(pitRestockReceipt(ref));
+        return this.storageMutation(async () => {
+            const { pmdRunState } = await this.db.collections();
+            const joined = runHoldsRestock(await pmdRunState.find().exec(), ref);
+            await this.settlePitRestocksOwned();
+            return joined ? ('joined' as const) : ('returned' as const);
+        });
+    }
+
+    /** Restocks this page is in the middle of: a sweep must not settle them. */
+    private readonly liveRestocks = new Set<string>();
+
+    /**
+     * Settle every restock a closed tab left half done; the caller holds the
+     * save queue. Runs with the storage rebalance (so on the way into town)
+     * and before a new restock. The copies and their receipt go in one write,
+     * so a sweep that stops goes on from there.
+     */
+    private async settlePitRestocksOwned(): Promise<void> {
+        const { pmdStorage, pmdRunState } = await this.db.collections();
+        const ended = (book: Record<string, boolean> | undefined) =>
+            pitRestockHolds(book).filter(hold => !this.liveRestocks.has(pitRestockReceipt(hold)));
+        const docs = (await pmdStorage.find().exec()).filter(doc => ended(doc.tutorialSkipReceipts).length > 0);
+        if (docs.length === 0) return;
+        const runs = await pmdRunState.find().exec();
+        for (const doc of docs) {
+            await doc.incrementalModify(current => {
+                const holds = ended(current.tutorialSkipReceipts);
+                return settleHolds(current, holds, runs);
+            });
+        }
     }
 
     /** Take a settled receipt off the item rows that carry it; the caller holds the save queue. */
@@ -4358,7 +4763,8 @@ export class SaveService {
     /**
      * Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active
      * (doc 05 §1), and of those `BOARD.maxAcceptedRescues` player rescues
-     * (`rescues-full`, which only a player rescue can get).
+     * (`rescues-full`, which only a player rescue can get). A finished
+     * player rescue counts toward neither (`holdsJobPlace`).
      */
     async acceptMission(mission: Mission): Promise<MissionAcceptance> {
         // A parked expedition freezes the mission ledger (2026-07-15):
@@ -4371,7 +4777,7 @@ export class SaveService {
             const collections = await this.db.collections();
             const missions = await this.readMissions();
             if (missions.some(m => m.id === mission.id)) return 'duplicate';
-            const active = missions.filter(m => m.status !== 'claimed');
+            const active = missions.filter(holdsJobPlace);
             if (active.length >= BOARD.maxAcceptedMissions) return 'full';
             if (isPlayerRescueMissionId(mission.id) && countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
                 return 'rescues-full';
@@ -4773,16 +5179,8 @@ export class SaveService {
     async penalizeRp(amount: number): Promise<number> {
         if (amount <= 0) return 0;
         return this.mutateProfile(current => {
-            const lost = Math.min(current.rankPoints, Math.floor(amount));
-            if (lost <= 0) return { patch: {}, result: 0 };
-            const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
-            return {
-                patch: {
-                    rankPoints: current.rankPoints - lost,
-                    ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
-                },
-                result: lost,
-            };
+            const { rpLost, patch } = rankPointsDocked(current, amount);
+            return { patch, result: rpLost };
         });
     }
 
@@ -4842,6 +5240,7 @@ export class SaveService {
         // import, with the save already gone (`withUniqueItemRows`).
         const { blob: unique, merged } = withUniqueItemRows(validated);
         if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }
 
@@ -4875,19 +5274,22 @@ export class SaveService {
         // writes the blob's beside them (`mergeSuspendedRuns`). Any other
         // import replaces them with the blob's.
         const blobRuns = blobSuspendedRuns(blob);
+        // Sent up mid-floor, its roster can be a give or a take ahead of the bag its run is parked with
+        const settled = settledSave(blobRuns ?? [], blob.roster, blob.profile.storyFlags);
         let runsKept = 0;
         if (options.keepSuspendedRuns) {
-            runsKept = await this.mergeRunStates(collections, blobRuns, options.acceptedRuns ?? new Set());
+            runsKept = await this.mergeRunStates(
+                collections, blobRuns && settled.runs, options.acceptedRuns ?? new Set());
         } else {
             await this.db.clearRunState(undefined, true);
-            await this.writeCarriedRuns(collections, blobRuns ?? []);
+            await this.writeCarriedRuns(collections, settled.runs);
         }
         await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        await this.replaceRoster(collections.pmdRoster, blob.roster, options.rosterLocal ?? []);
+        const rosterFilled = await this.replaceRoster(collections.pmdRoster, settled.roster, options.rosterLocal ?? []);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
         await wipe(collections.pmdProgress);
@@ -4958,28 +5360,30 @@ export class SaveService {
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
-        return { recipesKept, playtimeRaised, runsKept };
+        return { recipesKept, playtimeRaised, runsKept, ...(rosterFilled ? { rosterFilled } : {}) };
     }
 
     /**
      * The import's roster: every Pokémon off, then the blob's in, one write
      * each. A thousand of them one by one was a thousand transactions, and as
-     * many places for a closed tab to stop between.
+     * many places for a closed tab to stop between. True when `rosterLocal`
+     * filled in what the blob left out (`filledIn`).
      */
     private async replaceRoster(
         collection: Awaited<ReturnType<DatabaseService['collections']>>['pmdRoster'],
         roster: PmdSaveBlob['roster'],
         rosterLocal: 'device' | readonly RosterLocalRow[],
-    ): Promise<void> {
+    ): Promise<boolean> {
         const replaced = await collection.find().exec();
         const local = new Map((rosterLocal === 'device' ? replaced.map(doc => doc.toJSON() as PmdRosterEntry) : rosterLocal).map(row => [row.id, row]));
         // One document an id: a second one would refuse the whole insert,
         // with the old roster already gone.
-        const incoming = [...new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))])).values()];
+        const incoming = new Map(roster.map(entry => [entry.id, withRosterLocal(rosterEntryDoc(entry), local.get(entry.id))]));
         const removed = await collection.bulkRemove(replaced);
-        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert(incoming);
+        const inserted = removed.error.length > 0 ? null : await collection.bulkInsert([...incoming.values()]);
         const [refused] = inserted?.error ?? removed.error;
         if (refused) throw new Error(`The save's roster was not replaced: ${refused.documentId} (${refused.status})`);
+        return roster.some(entry => filledIn(entry, incoming.get(entry.id)!));
     }
 
     /**
@@ -5001,8 +5405,10 @@ export class SaveService {
             // Every cloud save counts a wallet in a run as still in the purse
             // (`SyncService.buildSaveBlob`), and that purse is the one coming
             // in: a run kept beside it holds none, or it would pay it twice.
-            else if (doc.walletAtCollapse) {
-                await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => row);
+            // And the roster coming in was never in that run: what it holds
+            // stays (`parked-hands.ts`).
+            else if (doc.walletAtCollapse || hasLiveHands(doc)) {
+                await doc.incrementalModify(({ walletAtCollapse: _held, collapseSettlementId: _id, ...row }) => withSettledHands(row));
             }
         }
         await this.writeCarriedRuns(collections, adopt);
@@ -5146,6 +5552,7 @@ export class SaveService {
      * neither list until somebody decides, and a spec fails until then.
      */
     resetSave(): Promise<void> {
+        this.rosterIdentity.forgetRenames();
         return this.db.replaceSave(() => this.resetLocalSave());
     }
 
@@ -5264,9 +5671,18 @@ export class SaveService {
      * on an earlier pass; null means the save or account changed and nothing
      * was written, so the caller keeps its ledger entry for a later load.
      */
-    async creditGiftMoney(giftId: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+    creditGiftMoney(giftId: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+        return this.creditUnderReceipt(giftMoneyFlag(giftId), amount, isActive);
+    }
+
+    /** Credit a collected guild night reward (doc 107 §7), once per save: the rule and the answers of `creditGiftMoney`. */
+    creditGuildNightReward(rewardId: number, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
+        return this.creditUnderReceipt(guildNightRewardFlag(rewardId), amount, isActive);
+    }
+
+    /** Carried Poké and the story flag that says it was paid, in one profile commit. */
+    private async creditUnderReceipt(flag: string, amount: number, isActive: () => boolean): Promise<'credited' | 'already' | null> {
         const owner = this.captureReturnOwnership(isActive);
-        const flag = giftMoneyFlag(giftId);
         return this.db.withSaveMutation(owner.generation, owner.active, async owned =>
             this.mutateProfile(current => {
                 if (!owned()) return { patch: {}, result: null };
@@ -5430,7 +5846,7 @@ export class SaveService {
             case 'item': {
                 const { itemId, qty } = payload;
                 if (BALANCE.bagLimits.enabled) {
-                    // Up to the item's limit in the bag, the rest in storage (doc 104 §7)
+                    // What fits in the bag, the rest in storage (doc 104 §7)
                     const { toBag, toStorage } = await this.deliverToBag(itemId, qty, `vault-withdrawal:${id}`);
                     return { applied: true, kind: 'item', itemId, toBag, toStorage };
                 }
@@ -5560,6 +5976,23 @@ export class SaveService {
 /** The story flag an owed payment leaves in the profile while its ledger row still stands (`creditOwedPoke`). */
 export function owedPokeFlag(id: string): string {
     return `owed.poke.${id}`;
+}
+
+/** Rank points taken off a team, never below none, with every tier it held recorded as paid (`SaveService.penalizeRp`). */
+function rankPointsDocked(
+    current: PmdProfile,
+    amount: number,
+): { rpLost: number; patch: Partial<Pick<PmdProfile, 'rankPoints' | 'storyFlags'>> } {
+    const rpLost = Math.min(current.rankPoints, Math.floor(amount));
+    if (rpLost <= 0) return { rpLost: 0, patch: {} };
+    const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
+    return {
+        rpLost,
+        patch: {
+            rankPoints: current.rankPoints - rpLost,
+            ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
+        },
+    };
 }
 
 /** What a pay-once claim's profile commit hands `finishRankAward`. */

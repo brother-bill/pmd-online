@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { BagRow } from '../../../core/services/save/save.service';
 import { CarriedBag, type CarriedRow, carryCustodyFor, type EntryRunBag, type ParkedBagRow } from './carry-bag';
 
@@ -63,6 +65,30 @@ describe('carryCustodyFor', () => {
         expect(carryCustodyFor(run({ pit: true }))).toBe('save');
         expect(carryCustodyFor(run({ tutorial: true }))).toBe('untracked');
         expect(carryCustodyFor(run({ active: false }))).toBe('copy');
+    });
+});
+
+describe('a resumed Pit run with bag limits on (doc 104 §6)', () => {
+    useBagLimits(true);
+    const pit = { isActive: () => true, isPit: () => true };
+
+    it('is the one run that leaves the town bag in town', () => {
+        expect(carryCustodyFor(pit, true)).toBe('stays');
+        expect(carryCustodyFor(pit, false)).toBe('save');
+        expect(carryCustodyFor({ ...pit, isPit: () => false }, true)).toBe('save');
+        (BALANCE.bagLimits as { enabled: boolean }).enabled = false;
+        expect(carryCustodyFor(pit, true)).toBe('save');
+    });
+
+    it('reads no home bag, but still sets the rank\'s slots', async () => {
+        const f = fixture([ORAN]);
+        const getBag = vi.spyOn(f.save, 'getBag');
+        const setBagCap = vi.spyOn(f.runBag, 'setBagCap');
+        const saveRun = vi.fn(async () => true);
+        expect(await f.bag.carryIn(f.save, f.runBag, 'stays', saveRun)).toBe('nothing');
+        expect(setBagCap).toHaveBeenCalledExactlyOnceWith(16);
+        for (const untouched of [getBag, f.save.removeFromBag, saveRun]) expect(untouched).not.toHaveBeenCalled();
+        expect(f.stacks()).toEqual([]);
     });
 });
 

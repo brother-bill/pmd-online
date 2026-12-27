@@ -1,5 +1,6 @@
 import type { BagRow } from '../../../core/services/save/save.service';
-import { bagLimitRoom, gatherPiles, splitIntoStacks, type ItemStack } from '../../../shared/lib/items/item-stacking';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { setOutExtras, splitDeepPiles, splitIntoStacks } from '../../../shared/lib/items/item-stacking';
 import { mintId } from '../../../shared/lib/util/mint-id';
 
 /** The two save calls the carry makes — `SaveService` satisfies it. */
@@ -26,16 +27,6 @@ export interface CarriedRow {
 }
 
 /**
- * The stacks of a row that may go into the run bag: all of it, or with bag
- * limits on (doc 103) as much as the item's limit still admits beside what the
- * run bag holds. `addInventoryStack` takes a stack whole or not at all, so
- * without this a home pile over its limit would stay home to the last copy.
- */
-function stacksToCarry(runBag: CarryRunBag, itemId: string, qty: number, stickyQty: number): ItemStack[] {
-    return splitIntoStacks(itemId, Math.min(qty, bagLimitRoom(runBag.inventory(), itemId)), stickyQty);
-}
-
-/**
  * Carry the persisted bag into the run (doc 08 §3/§4). The items MOVE with
  * the team: with multiple parked runs, a home copy would duplicate on every
  * exit-merge — so what was carried leaves the home bag until the run ends.
@@ -44,6 +35,11 @@ function stacksToCarry(runBag: CarryRunBag, itemId: string, qty: number, stickyQ
  * bag may run out of room part-way through one — what LANDED is what leaves
  * the home bag, so nothing is duplicated or lost. `moveOut: false` (no live
  * run to hand it back) fills the run bag and leaves home untouched.
+ *
+ * With bag limits on, at most one stack of each item goes in, a resumed run's
+ * own copies counted (`setOutExtras`, doc 104 §7). The square has moved the
+ * rest to storage by now (`BagExtrasService.moveOnSetOut`); a copy it could
+ * not move stays in the home bag.
  *
  * Each row that did leave home is pushed onto `moved` the moment its removal
  * lands, so a caller still knows what left when a later removal throws
@@ -62,7 +58,8 @@ export async function carryBagIntoRun(
     for (const entry of await save.getBag()) {
         let taken = 0;
         let stuck = 0;
-        for (const stack of stacksToCarry(runBag, entry.itemId, entry.qty, entry.stickyQty)) {
+        const staying = setOutExtras([entry], runBag.inventory())[0]?.qty ?? 0;
+        for (const stack of splitIntoStacks(entry.itemId, entry.qty - staying, entry.stickyQty)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) break;
             taken += stack.count;
             if (stack.sticky) stuck += stack.count;
@@ -101,11 +98,12 @@ export interface ParkedBagRow {
  * rather than kept, because the flag is absent-or-true by contract and a
  * `false` would stop a clean stack merging with the next pickup.
  *
- * With bag limits on, a limited item's rows come back as one pile
- * (`gatherPiles`): every copy, over the limit or not (doc 103 §7).
+ * A bag parked before the bag limits comes back in stacks of them
+ * (`splitDeepPiles`): every copy, in more slots than the bag has if it must
+ * be (doc 104 §7).
  */
 export function restoredRunBag(rows: readonly ParkedBagRow[]): ParkedBagRow[] {
-    return gatherPiles(rows.map(row => ({
+    return splitDeepPiles(rows.map(row => ({
         itemKey: row.itemKey,
         count: row.count,
         ...(row.sticky ? { sticky: true as const } : {}),
@@ -118,9 +116,9 @@ export function restoredRunBag(rows: readonly ParkedBagRow[]): ParkedBagRow[] {
  * steps, in this order:
  *
  * 1. The rank's slot cap goes on the run bag BEFORE anything is carried. The
- *    run store is a root singleton whose cap defaults to Normal's 16, so the
- *    first run after a page load used to carry a higher rank's bag into 16
- *    slots and leave the rest at home.
+ *    run store is a root singleton whose cap defaults to Normal's, so the
+ *    first run after a page load used to carry a higher rank's bag into
+ *    Normal's slots and leave the rest at home.
  * 2. The home bag is carried in (`carryBagIntoRun`), on a resume too. What a
  *    player took out of storage while the run was parked is in the home bag,
  *    and a resume that skipped the carry left it there: the run came back
@@ -137,12 +135,17 @@ export async function stockRunBag(
     moveOut: boolean,
     moved: CarriedRow[] = [],
 ): Promise<CarriedRow[]> {
+    await setRankCap(save, runBag);
+    return carryBagIntoRun(save, runBag, moveOut, moved);
+}
+
+/** The rank's slot cap on the run bag; a profile that cannot be read leaves the cap as it is. */
+async function setRankCap(save: RunBagSave, runBag: RunBagStore): Promise<void> {
     try {
         runBag.setBagCap(await save.getBagCap());
     } catch {
         /* fresh profile: the store's cap stands */
     }
-    return carryBagIntoRun(save, runBag, moveOut, moved);
 }
 
 /**
@@ -158,20 +161,26 @@ export async function stockRunBag(
  *   record (`tutorialSkipSettlement`). The bag moves as it always has.
  * - `'copy'`: no live run to hand the bag back, so it is copied in and
  *   nothing leaves home (`carryBagIntoRun`'s `moveOut: false`).
+ * - `'stays'`: a RESUMED Pit run with bag limits on (doc 104 §6). The town bag
+ *   is not read: Save & leave, a full bag in town and Resume would be a free
+ *   restock on any floor. The Pit has no jobs, which is what a resume carries
+ *   the bag in for elsewhere. A first entry carries it as every run does.
  *
  * A dojo bout never carries (`stockDojoBag`), so it is not asked.
  */
-export type CarryCustody = 'save' | 'untracked' | 'copy';
+export type CarryCustody = 'save' | 'untracked' | 'copy' | 'stays';
 
 /** The run, as the custody rule reads it — `DungeonRunService` satisfies it. */
 export interface CarryRun {
     isActive(): boolean;
     isTutorial?(): boolean;
+    isPit?(): boolean;
 }
 
-export function carryCustodyFor(run: CarryRun): CarryCustody {
+export function carryCustodyFor(run: CarryRun, resumed = false): CarryCustody {
     if (!run.isActive()) return 'copy';
     if (run.isTutorial?.()) return 'untracked';
+    if (resumed && BALANCE.bagLimits.enabled && run.isPit?.()) return 'stays';
     return 'save';
 }
 
@@ -196,7 +205,7 @@ export interface CarriedBagHooks {
 /**
  * How a carry ended: `'saved'` (a saved run holds it), `'returned'` (the save
  * failed and the carry went home), `'held'` (a save that wrote nothing), `'untracked'` (custody `'untracked'`) or `'nothing'` (no
- * row left home, custody `'copy'` included).
+ * row left home, custody `'copy'` and `'stays'` included).
  */
 export type CarryOutcome = 'saved' | 'returned' | 'held' | 'untracked' | 'nothing';
 
@@ -247,6 +256,10 @@ export class CarriedBag {
         // A carry nobody settled (a fresh entry over a run that never did)
         // goes home first: the run bag it was in is about to be replaced.
         await this.returnUnsaved();
+        if (custody === 'stays') {
+            await setRankCap(save, runBag);
+            return 'nothing';
+        }
         const before = runBag.inventory().map(stack => ({ ...stack }));
         const moved: CarriedRow[] = [];
         try {
@@ -328,7 +341,7 @@ export class CarriedBag {
  */
 export function stockSeededKit(runBag: CarryRunBag, kit: readonly { itemId: string; qty: number }[]): void {
     for (const item of kit) {
-        for (const stack of stacksToCarry(runBag, item.itemId, item.qty, 0)) {
+        for (const stack of splitIntoStacks(item.itemId, item.qty, 0)) {
             if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) return;
         }
     }
@@ -368,7 +381,7 @@ export async function stockDojoBag(
     }
     try {
         for (const entry of await save.getBag()) {
-            for (const stack of stacksToCarry(runBag, entry.itemId, entry.qty, entry.stickyQty)) {
+            for (const stack of splitIntoStacks(entry.itemId, entry.qty, entry.stickyQty)) {
                 runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky);
             }
         }

@@ -11,8 +11,10 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { readBerryGuards } from '../../../shared/lib/berry-guards/berry-guards';
+import { pitOrderToPark, pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { recruitAsksOf } from '../../../shared/lib/recruit-ask/recruit-ask';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
@@ -103,8 +105,10 @@ export function parkedRunItemsFlag(row: Pick<PmdRunState, 'dungeonId' | 'updated
 /**
  * How a parked row's bag is coming home. `round` is set for a run that was
  * played to its end (`SaveService.settleRunBag`, `run-loot-round.ts`): its row
- * holds the bag exactly as it comes home, and what has no room is owed under
- * the run. Null for a parked run ended from town (`returnParkedItems`).
+ * holds the bag exactly as it comes home and what the run pays, and what has
+ * no room is owed under the run. A played run's `'storage'` is a collapse,
+ * which also costs the purse its share (`SaveService.payFinishedRun`). Null
+ * for a parked run ended from town (`returnParkedItems`).
  */
 export interface BagWayHome {
     readonly to: 'bag' | 'storage';
@@ -153,7 +157,7 @@ export function withBagHomeward(flags: Flags, row: Pick<PmdRunState, 'dungeonId'
         const key = /^parked\.home\.(?:bag|storage)\.(.+?)(#\d+)?$/.exec(flag);
         if (!key?.[1].startsWith(`${row.dungeonId}@`)) continue;
         stale.add(flag);
-        if (key[2]) stale.add(`parked.items.${key[1]}`);
+        if (key[2]) stale.add(`parked.items.${key[1]}`).add(`parked.money.${key[1]}`);
     }
     return { ...Object.fromEntries(Object.entries(flags).filter(([flag]) => !stale.has(flag))), [bagHomewardFlag(row, way)]: true };
 }
@@ -166,7 +170,7 @@ export function withBagHome(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | '
 
 /** The flags once a played run's row is deleted: every run ends, so nothing of its return may pile up. */
 export function withoutBagReturn(flags: Flags, row: Pick<PmdRunState, 'dungeonId' | 'updatedAt'>): Record<string, boolean> {
-    const mine = new Set([parkedRunItemsFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
+    const mine = new Set([parkedRunItemsFlag(row), parkedRunMoneyFlag(row), ...homewardFlags(flags, row).map(({ flag }) => flag)]);
     return Object.fromEntries(Object.entries(flags).filter(([flag]) => !mine.has(flag)));
 }
 
@@ -399,8 +403,11 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', runNumberKeyOf(value['numberKey'])),
         ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         ...optional('bossTakenFloor', wholeIn(value['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        ...optional('shortcuts', shortcutsOf(value['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(value['pitOrder'])),
         ...optional('recruitAsks', recruitAsksOf(value['recruitAsks'])),
         updatedAt,
     };
@@ -498,8 +505,11 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         storyDescentBeat: row.storyDescentBeat,
         storyGuest: row.storyGuest,
         coatSalt: row.coatSalt,
+        numberKey: row.numberKey,
         coatsTaken: row.coatsTaken,
         bossTakenFloor: row.bossTakenFloor,
+        shortcuts: row.shortcuts,
+        pitOrder: row.pitOrder,
         recruitAsks: row.recruitAsks,
     };
     // The shinies knocked out on the floor are the floor's, as its loot is.
@@ -534,8 +544,11 @@ type ParkedRunDetail = Partial<
         | 'storyDescentBeat'
         | 'storyGuest'
         | 'coatSalt'
+        | 'numberKey'
         | 'coatsTaken'
         | 'bossTakenFloor'
+        | 'shortcuts'
+        | 'pitOrder'
         | 'recruitAsks'
     >
 >;
@@ -590,8 +603,12 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('storyGuest', storyGuestOf(detail['storyGuest'])),
         // A record with no seed of its own rebuilds other floors: their coats are new too.
         ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
+        ...optional('numberKey', finite(detail['runSeed']) === undefined ? undefined : runNumberKeyOf(detail['numberKey'])),
         ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
         ...optional('bossTakenFloor', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['bossTakenFloor'], 1, PARKED_FLOOR_MAX)),
+        // Floors not walked stay not walked, also where a record with no seed rebuilds others
+        ...optional('shortcuts', shortcutsOf(detail['shortcuts'])),
+        ...optional('pitOrder', parkedPitOrderOf(detail['pitOrder'])),
         ...optional('recruitAsks', finite(detail['runSeed']) === undefined ? undefined : recruitAsksOf(detail['recruitAsks'])),
     };
 }
@@ -630,7 +647,13 @@ function partyOf(value: unknown): PmdRunPartyMember[] | undefined {
         const maxHp = finite(member['maxHp']);
         const pp = numbersOf(member['pp']);
         if (hp === undefined || maxHp === undefined || !pp) return undefined;
-        party.push({ rosterId: member['rosterId'], hp, maxHp, pp, ...optional('guards', readBerryGuards(member['guards'])) });
+        const held = member['heldItem'];
+        party.push({
+            rosterId: member['rosterId'], hp, maxHp, pp,
+            ...optional('guards', readBerryGuards(member['guards'])),
+            // The mark without its item would empty a hand that holds one
+            ...(member['handLive'] === true && (typeof held === 'string' || held === null) ? { heldItem: held, handLive: true } : {}),
+        });
     }
     return party;
 }
@@ -649,6 +672,9 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
         const moveLinks = Array.isArray(links) && links.every(link => typeof link === 'boolean') ? (links as boolean[]) : undefined;
         const held = copy['heldItem'];
         const tutorMoves = wholeIn(copy['tutorMoves'], 1, 999);
+        const fallen = stringsOf(copy['fallenHands'])?.filter(item => item.length > 0 && item.length <= RUN_LOADOUT_LIMITS.itemIdChars);
+        // Left out, a restored run would refill from storage a second time
+        const restockFloor = wholeIn(copy['restockFloor'], 1, PARKED_FLOOR_MAX);
         copies.push({
             rosterId: copy['rosterId'],
             species: copy['species'],
@@ -658,7 +684,14 @@ function pitPartyOf(value: unknown): PmdPitPartyMember[] | undefined {
             moves,
             ...(moveLinks ? { moveLinks } : {}),
             ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
+            ...(copy['handLive'] === true ? { handLive: true } : {}),
+            // Left out, what a copy with no roster member was given is lost
+            ...(copy['handOwn'] === true ? { handOwn: true } : {}),
+            ...(fallen?.length ? { fallenHands: fallen } : {}),
             ...(tutorMoves ? { tutorMoves } : {}),
+            ...(restockFloor ? { restockFloor } : {}),
+            // Left out, the rest of the run would be laid in the main quest's order
+            ...pitRunOrderOf(copy),
         });
     }
     return copies;
@@ -673,6 +706,22 @@ function trapUsesOf(value: unknown): Record<string, number> | undefined {
         uses[tile] = sprung;
     }
     return uses;
+}
+
+/** The first floor is always walked, so a landing lies at least two past what was skipped. */
+function shortcutsOf(value: unknown): PmdRunState['shortcuts'] | undefined {
+    if (!isRecord(value)) return undefined;
+    const skipped = wholeIn(value['skipped'], 1, PARKED_FLOOR_MAX);
+    if (skipped === undefined) return undefined;
+    const landing = wholeIn(value['landing'], skipped + 2, PARKED_FLOOR_MAX);
+    return landing === undefined ? undefined : { skipped, landing };
+}
+
+/** Left out, a run saved on its way in would take the order of the day it is resumed on. */
+function parkedPitOrderOf(value: unknown): PmdRunState['pitOrder'] | undefined {
+    if (!isRecord(value) || value['pitRule'] === undefined) return undefined;
+    const order = pitRunOrderOf(value);
+    return order ? pitOrderToPark(order) : undefined;
 }
 
 function cafeMealOf(value: unknown): PmdRunState['cafeMeal'] | undefined {
