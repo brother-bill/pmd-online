@@ -244,8 +244,8 @@ export class PmdModelLibrary {
     private async file(id: string, row: ModelRow, url: string, candidate: ModelFileCandidate): Promise<FileModel> {
         let body = await this.deps.prefetched?.take(url);
         if (!body) {
-            // A file the manifest lists is on the CDN: no HEAD before it.
-            if (candidate.bytes === null) {
+            // A file the manifest lists, or the row itself, is on the CDN: no HEAD before it.
+            if (candidate.bytes === null && !row.tiers) {
                 const head = await this.request(url, 'HEAD', BALANCE.modelHeadTimeoutMs);
                 if (head.outcome !== 'ok') return { outcome: head.outcome };
             }

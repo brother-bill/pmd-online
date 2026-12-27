@@ -1,4 +1,4 @@
-import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
+import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../shared/config/model-registry';
 import { PACKS_URL } from '../../../shared/config/pack-assets';
 import { DECOR_SIZE } from './camp-season-decor.config';
 import { PACK_HOUSES } from './pack-houses.config';
@@ -24,8 +24,11 @@ const CAMP = [
     ].map(kind => `scenery_${kind}`),
 ];
 
+/** What `tools/season-tiers.mjs` makes of each model. */
+const PACK_TIERS: readonly ModelTier[] = ['phone', 'desktop'];
+
 function seasonRow(folder: string, id: string, row: ModelRow | undefined): ModelRow {
-    return { ...(row ?? { scale: 1, yOffset: 0 }), path: `${PACKS_URL}nature/season/${folder}/${id}.glb`, status: 'shipped', tiered: true, frontYaw: 0 };
+    return { ...(row ?? { scale: 1, yOffset: 0 }), path: `${PACKS_URL}nature/season/${folder}/${id}.glb`, status: 'shipped', tiered: true, tiers: PACK_TIERS, frontYaw: 0 };
 }
 
 /** The scenes a season stands round a camp (`camp-season-decor.config.ts`): each file at its own size, its foot on the ground. */

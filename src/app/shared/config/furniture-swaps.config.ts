@@ -8,6 +8,9 @@
  * piece is one of these, is `furniture-old.config.ts`: a row added here is
  * added there.
  *
+ * Every tent becomes the one all players start in, whichever starter it was
+ * made for (owner 2026-12-26).
+ *
  * Not here: the flowers, which keep their ids, and the Crafting Table, which
  * crafting still needs in the home.
  */
@@ -221,25 +224,25 @@ export const FURNITURE_SWAPS: readonly (readonly [id: string, ware: string, wort
     ['tech_radio', '108/R108_Old_Radio_1', 260, 260],
     ['tech_speaker', '308/R308_Speaker_1', 260, 260],
     ['tech_tv', '17/R17_TV', 850, 850],
-    ['tent', 'nature/oga-tent', 2400, 2400],
-    ['tent_bulbasaur', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_camping', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_charmander', 'nature/oga-tent', 2400, 2400],
-    ['tent_chikorita', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_chimchar', 'nature/oga-tent', 2400, 2400],
-    ['tent_cyndaquil', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_mudkip', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_phanpy', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_pikachu', 'nature/oga-tent', 2400, 2400],
-    ['tent_piplup', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_plain', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_riolu', 'nature/oga-tent', 2400, 2400],
-    ['tent_shinx', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_squirtle', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_torchic', 'nature/oga-tent', 2400, 2400],
-    ['tent_totodile', 'nature/cozy-play-tent', 2400, 2400],
-    ['tent_treecko', '5/R5_Play_Tent_1', 2400, 850],
-    ['tent_turtwig', 'nature/oga-tent', 2400, 2400],
+    ['tent', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_bulbasaur', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_camping', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_charmander', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_chikorita', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_chimchar', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_cyndaquil', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_mudkip', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_phanpy', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_pikachu', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_piplup', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_plain', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_riolu', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_shinx', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_squirtle', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_torchic', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_totodile', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_treecko', 'nature/cozy-winter-tent', 2400, 2400],
+    ['tent_turtwig', 'nature/cozy-winter-tent', 2400, 2400],
     ['tool_rack', '1/R1_Pegboard_1', 260, 260],
     ['toys_blocks', '451/R451_Block_3', 260, 260],
     ['toys_plush', '206/R206_Toy_Cat_1', 260, 260],

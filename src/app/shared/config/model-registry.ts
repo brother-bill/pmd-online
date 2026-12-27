@@ -52,6 +52,12 @@ export interface ModelRow {
     /** One file per tier, `<id>.<tier>.glb`, beside `path`; absent, the one file at `path`. */
     readonly tiered?: boolean;
     /**
+     * The tiers there are, for a tiered row whose files the CDN's manifest
+     * does not speak for: they came in one upload with the art packs, so no
+     * other is asked for, and none is checked for before it is fetched.
+     */
+    readonly tiers?: readonly ModelTier[];
+    /**
      * The file carries no size of its own (`scale` 1, `yOffset` 0): every
      * view fits it to its piece's footprint and height (`home3dStandModel`),
      * the yard as the room does. Absent: the row's `scale` and `yOffset`

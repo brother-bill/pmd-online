@@ -32,6 +32,13 @@ describe('the old furniture, once it is converted', () => {
         expect(furniture.filter(id => old.isRefundedFurniture(id)).sort()).toEqual([...back].sort());
     });
 
+    it('makes one tent of them all, worth what each was: the one every player starts in', async () => {
+        const { swaps } = await load(true);
+        const tents = swaps.FURNITURE_SWAPS.filter(([id]) => id === 'tent' || id.startsWith('tent_'));
+        expect(tents).toHaveLength(19);
+        expect(new Set(tents.map(([, ware, worth, price]) => `${ware} ${worth} ${price}`))).toEqual(new Set(['nature/cozy-winter-tent 2400 2400']));
+    });
+
     it('pays a diary back at its full shop price, as nothing takes its place', async () => {
         const { items, swaps } = await load(false);
         for (const id of ['diary_green', 'diary_purple']) {
