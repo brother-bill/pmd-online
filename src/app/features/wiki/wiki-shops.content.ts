@@ -8,8 +8,8 @@
  * money, and what pays: `SaveService.spendMoney` and `buyCamp` take the Poké
  * you carry, `buyHomeDeed` and `buyYardPlot` take banked Poké, the Import
  * stall and the Trade Post move the Post wallet on the server
- * (`MARKET_CONFIG`), and the two prize walls spend their own tickets
- * (`yard-tickets.ts`, `fishing-records.ts`). `wiki-shops.content.spec.ts`
+ * (`MARKET_CONFIG`), and the three prize walls spend their own tickets
+ * (`yard-tickets.ts`, `fishing-records.ts`, `dojo-tickets.ts`). `wiki-shops.content.spec.ts`
  * holds each row to that code, and every price here is read from the table
  * the game charges from.
  */
@@ -23,6 +23,7 @@ import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.c
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { dailyShopStockSizes } from '../../shared/config/shops/shop.config';
 import { TM_TIERS, allTms, type TmTier } from '../../shared/config/shops/tm-stall.config';
+import { DOJO_PRIZES, type DojoPrize } from '../../shared/config/dojo/dojo.config';
 import { furnitureConverts } from '../../shared/config/pack-assets';
 import { fishingPrizesOffered } from '../../shared/config/fishing/fishing.config';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
@@ -44,7 +45,7 @@ export const GUIDE_SETTINGS_URL = 'https://pmd-online.com/guide/#settings';
  * What pays. Three purses of Poké, and tickets, which come in kinds that
  * are each spent where they are earned.
  */
-export type Purse = 'carried' | 'bank' | 'post' | 'yard-tickets' | 'pond-tickets';
+export type Purse = 'carried' | 'bank' | 'post' | 'yard-tickets' | 'pond-tickets' | 'dojo-tickets';
 
 export const PURSE_NAMES: Readonly<Record<Purse, string>> = {
     carried: 'Poké you carry',
@@ -52,6 +53,7 @@ export const PURSE_NAMES: Readonly<Record<Purse, string>> = {
     post: 'The Post wallet',
     'yard-tickets': 'Play Yard tickets',
     'pond-tickets': 'Pond tickets',
+    'dojo-tickets': 'Dojo tickets',
 };
 
 /** One place that sells or buys. `id` is for the spec, never shown. */
@@ -86,6 +88,10 @@ const YARD_PRIZE_WORDS: Readonly<Record<YardPrizeKind, string>> = {
     furniture: furnitureConverts() ? 'furniture' : 'home tables and furniture',
     ware: 'furniture',
     phrase: 'Quick Chat phrases',
+};
+const DOJO_PRIZE_WORDS: Readonly<Record<DojoPrize['kind'], string>> = {
+    accessory: 'Wardrobe pieces',
+    furniture: 'furniture',
 };
 const kindsOf = <K extends string>(rows: readonly { kind: K }[], words: Readonly<Record<K, string>>): string =>
     listAnd([...new Set(rows.map(row => words[row.kind]))]);
@@ -238,6 +244,11 @@ export const SHOP_ROWS: readonly ShopRow[] = [
         what: `Trades tickets for ${kindsOf(fishingPrizesOffered(), POND_PRIZE_WORDS)}.`,
         pays: 'pond-tickets',
     },
+    {
+        id: 'dojo-prizes', who: 'Marowak’s prize wall', where: 'The Marowak Dojo, Guild Grounds',
+        what: `Trades tickets for ${kindsOf(DOJO_PRIZES, DOJO_PRIZE_WORDS)}.`,
+        pays: 'dojo-tickets',
+    },
 ];
 
 export const SHOP_TABLE: WikiTable = {
@@ -276,7 +287,7 @@ export const SHOPS_SECTION: WikiSection = {
             'The Poké you carry fills from the Poké you find on floors, from jobs on the bulletin board, from selling to a shop, from café shifts, the Stadium and the Colosseum, and from what you take out of the bank.',
             'The bank fills only from what you deposit there, and from Poké you withdraw from the Post wallet, which can never go back.',
             'The Post wallet fills from what you sell at the Post and what the server pays you there. None of your own Poké can go into it.',
-            'Tickets are earned and spent in one place each: Play Yard tickets at the Play Yard (and from your garden’s first blooms), pond tickets at Whiscash Pond. Dojo tickets come from the dojo’s bouts and pay for spars.',
+            'Tickets are earned and spent in one place each: Play Yard tickets at the Play Yard (and from your garden’s first blooms), pond tickets at Whiscash Pond. Dojo tickets come from the dojo’s bouts and pay for spars and prizes.',
         ], links: [
             wikiSection('trading-rescues', 'Trading & the Trade Post: the Post wallet and Persian’s bank'),
             wikiSection('items', 'Items & effects: storage limits'),

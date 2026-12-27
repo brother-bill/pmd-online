@@ -3145,7 +3145,8 @@
             "tab": {
                 "mazes": "Laberintos",
                 "spar": "Amistosos",
-                "belts": "Cinturones y premios"
+                "belts": "Cinturones",
+                "prizes": "Premios"
             },
             "lobby": {
                 "title": "Zona de combates amistosos",
@@ -3304,6 +3305,32 @@
                 "opens-nothing": "No abre nada más. El muro termina aquí.",
                 "prizes": "Premios de primera victoria",
                 "prize": "{{item}} ×{{qty}}"
+            },
+            "prizes": {
+                "balance": "Tiques del dojo: {{n}}",
+                "list": "Premios",
+                "about": {
+                    "dojo-prize-headband": "Tela negra con un hueso blanco en la frente.",
+                    "dojo-prize-dummy": "Un compañero de combate para tu casa. Nunca devuelve la reverencia."
+                },
+                "price": "{{n}} tiques",
+                "owned": "Ya es tuyo",
+                "owned-action": "Tuyo",
+                "short": "faltan {{n}}",
+                "buy": "Canjear",
+                "buy-a11y": "Canjear {{n}} tiques por {{name}}",
+                "refused-short": "No te alcanzan los tiques: para {{name}} faltan {{n}}.",
+                "refused-owned": "Ya tienes este premio: {{name}}. Cada uno se consigue una sola vez.",
+                "refused-unknown": "Este premio no está en el muro: {{name}}.",
+                "left": "Tiques restantes: {{n}}.",
+                "bought": "Premio conseguido: {{name}}.",
+                "bought-bag": "{{name}} está en tu bolsa. Puedes colocarlo desde el editor de la casa.",
+                "bought-storage": "{{name}} está en tu almacén. Puedes colocarlo desde el editor de la casa.",
+                "bought-wardrobe": "{{name}} está en tu Vestuario.",
+                "bought-home": "Premio conseguido: {{name}}. Te espera en casa.",
+                "bought-owed": "Premio conseguido: {{name}}. Tu bolsa y tu almacén están llenos, así que te lo volverán a ofrecer la próxima vez que vuelvas al pueblo.",
+                "failed": "No ha funcionado. Mira tus tiques y vuelve a intentarlo.",
+                "failed-paid": "El premio está pagado, pero no ha llegado: {{name}}. Abre esta pestaña otra vez para recogerlo."
             },
             "results": {
                 "title": "Resultado del combate",
@@ -6825,7 +6852,7 @@
             },
             "marowak-bow": {
                 "1": "Al entrar, reverencia. Al salir, reverencia. Lo de en medio se puede negociar.",
-                "2": "En el patio reparten fichas por ganar. Aquí, el premio es la reverencia. Reverencia."
+                "2": "El patio da premios, así que ahora yo también. Qué remedio. El mejor sigue siendo la reverencia. Reverencia."
             },
             "whiscash-water": {
                 "1": "Jo, jo. El agua recuerda más que yo, y nunca dice ni una palabra.",

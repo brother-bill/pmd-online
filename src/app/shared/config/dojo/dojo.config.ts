@@ -58,7 +58,7 @@ export const DOJO_TRAP_POOL = ['Trip', 'Spin', 'Poison'] as const;
 /**
  * A dojo ruleset: what the arena is allowed to contain and how far the
  * entrants are levelled down. Shown to the player as text (the dialog's
- * Belts & Prizes tab and every maze row) — a ruleset the player cannot
+ * Belts tab and every maze row) — a ruleset the player cannot
  * read is a rule they will feel cheated by.
  */
 export interface DojoRuleset {

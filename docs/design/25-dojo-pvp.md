@@ -156,7 +156,7 @@ Everything a maze pays goes through one function so the cap is one number:
 | Dojo tickets | any win; a loss or draw pays less (§5.3) | `dojoTicketsPerWin: 3` (first clear ×2) — shipped as 2, no first-clear multiplier; `dojoTicketsPerLoss: 1` | `dojoTicketCapPerDay: 12` per day key, **shared with sparring** (§4.6) |
 | Belt | all mazes of a belt won | — (beat) | once |
 | First-clear item | `firstClearItem` | — | once per maze |
-| Prize wall | tickets → cosmetics: the Dojo Headband (a wardrobe hat, 24) and the Training Dummy (`dojo_dummy`, 12, also crafted); no titles (dropped by the owner) | `DOJO_PRIZES` in `dojo.config.ts` | once per prize |
+| Prize wall | tickets → cosmetics: the Dojo Headband (a wardrobe hat, 24) and the Training Dummy (`dojo_dummy`, 12), an existing craftable piece (its recipe is off where the old furniture is converted, as in production). Titles were planned here and dropped by the owner | `DOJO_PRIZES` in `dojo.config.ts` | once per prize |
 
 **Buying (2026-12-27).** `DojoPrizeService` (`features/town/services/`) pays
 in one town-records write (`claimDojoPrize`), then delivers: furniture through
@@ -714,7 +714,7 @@ Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 **The dojo dialog** (`features/town/ui/dialog/dojo-dialog/`, opened from
 station `dojo`, registered in `HUB_STATION_DIALOGS` for e2e) is the bulletin
 board's shape: `PmdDialogFrameComponent`, a `role="tablist"` header slot,
-three panels:
+four panels:
 
 - **Mazes** — the ladder as a list grouped by belt; locked mazes render with
   the `[class.locked]` + `Locked` band pattern from `dungeon-select-dialog`
@@ -727,8 +727,9 @@ three panels:
   opener, *Sit out* to spectate, the party code for people who came here
   first. Guests can spar — it is the party layer — and the panel says
   nothing about signing in.
-- **Belts & Prizes** — belts as a progress list; the prize wall
-  (`dojoPrizes[]`) with ticket costs.
+- **Belts** — belts as a progress list, and the first-clear prizes. A
+  reading page: nothing on it can be pressed.
+- **Prizes** — the prize wall (`DOJO_PRIZES`) with ticket costs (§2.2).
 
 **As built (2026-11-18).** The seat list, ruleset picker and *Spar* button
 shipped in Play Together's Spar tab (`app-spar-lobby` in
@@ -740,8 +741,18 @@ only "The mats are empty." since T5a, now shows this save's spar record
 sends the player to Play Together's Spar tab, plus a note that the record
 is *claimed*, not ranked (`story.dojo.spar.*`). A save with no games says
 so in one line. The tab holds nothing pressable, so focus stays on the tab
-strip. Belts & Prizes lists the belts and the first-clear prizes; the screen
-of the prize wall is not built (its rules are, §2.2).
+strip. Belts lists the belts and the first-clear prizes.
+
+**The Prizes tab (2026-12-27).** `DojoPrizeWallComponent` is a cursor list
+over `DOJO_PRIZES` on the pattern of the Play Yard's wall. A row has the
+prize's name, one line about it, and its price with "already yours" or how
+many tickets are missing. Its button keeps focus when it cannot buy, and
+every press is answered in a live region, which says where the prize went:
+the bag, the storeroom, the home, or the Wardrobe for the headband. Opening
+the tab calls `DojoPrizeService.reconcile()`. A new row in `DOJO_PRIZES`
+shows by itself and needs only its line, `story.dojo.prizes.about.<id>`, in
+the three packs. It is a tab of its own because Belts has nothing to press,
+and a cursor on a row that selects nothing is what doc 29 §8 fences.
 
 **In-match HUD.** `party-sidebar.component.ts` already renders per-peer
 chips with HP and round state; in arena mode it groups chips under **team
@@ -856,7 +867,7 @@ thread; the dojo only inherits the belt.
 - [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honor it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped; `DOJO_KIT` and `dojoTicketsPerLoss` followed on 2026-09-28** (§2.3, §5.3), and with the arena as chances rather than tables (see §5.4's box)
 - [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`features/dungeon/lib/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
-- [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `shell/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`features/town/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._
+- [x] Dojo dialog (Mazes / Spar / Belts / Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `shell/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`features/town/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._
 - [ ] `square.dojo` scene + visitor bout + notice + hint, i18n in en/es/ja, `validate-story-keys` green
 - [ ] `FloorSimState.teams`, `isAlly` derived from teams, arena-mode `engagedPeers`, `peerFainted`/`matchEnded`/`forfeit`, `vfx` on `peerAttackApplied`, speed-ordered same-round hits
 - [ ] Table lobby on the party layer with seats and spectators; `dojoStart` payload; rematch; series
@@ -936,11 +947,12 @@ rematch), §5.1 (level cap copies), §6's Spar panel, sidebar and results.
 ## Open items
 
 - #7507 The dojo prize wall. Built: the Dojo Headband, `DOJO_PRIZES` with the
-  headband and the Training Dummy, and buying them (§2.2). Not built: the
-  screen, which calls `DojoPrizeService.reconcile()` when it opens, and the
-  mat and honor wall rows. The owner named art pack pieces for those two on
-  2026-12-25: `R451_Mat_2` at 18 tickets and `R1607_Weapon_Rack_1` at 36.
-  A piece on the wall leaves Sudowoodo's shop.
+  headband and the Training Dummy, buying them (§2.2), and the Prizes tab
+  (§6). Titles are dropped, not open. Not built: the mat and honor wall
+  rows, which show on the tab once they are in the table. The owner named
+  art pack pieces for those two on 2026-12-25: `R451_Mat_2` at 18 tickets
+  and `R1607_Weapon_Rack_1` at 36. A piece on the wall leaves Sudowoodo's
+  shop.
 - none (needs an owner call: the shipped ladder is seven belts, white to
   black, with no rung for them) Belt 5's cameo bouts, one `keeper-<id>`
   maze per freed Keeper gated on `requiresCleared` (not built), and belt

@@ -201,7 +201,7 @@ deterministic grant id:
 | `bidoof_plaque` | prize | Play Yard prize wall, `yard-piece-bidoof-plaque`, 12 tickets (2026-11-18) |
 | `fish_mount` | fishing | Play Yard prize wall, `yard-piece-fish-mount`, 15 tickets (2026-11-18). The pond never stocked it (`FISHING_PRIZES` awards `aquarium`, `FISHING_JUNK` `driftwood_table`), and its registry row still says `fishing` |
 | `lantern_stone` | prize | Play Yard prize wall, `yard-piece-lantern-stone`, 20 tickets (2026-11-18) |
-| `punching_bag` | prize | Play Yard prize wall, `yard-piece-punching-bag`, 24 tickets (2026-11-18). Doc 42 had it as a Marowak Dojo prize; the dojo has no prize table |
+| `punching_bag` | prize | Play Yard prize wall, `yard-piece-punching-bag`, 24 tickets (2026-11-18). Doc 42 had it as a Marowak Dojo prize; the dojo's prizes are other pieces (doc 25 §2.2) |
 | `lantern_paper` | prize | café milestone `three_star_x3` (`restaurant-quests.config.ts` `MILESTONES`) |
 | `trophy_shelf` | prize | café milestone `complete` |
 | `bell` | prize | café milestone `complete_remix` |

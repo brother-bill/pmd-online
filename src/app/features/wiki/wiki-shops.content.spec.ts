@@ -17,6 +17,8 @@ import { CRAFT_RECIPES } from '../../shared/config/craft-recipes.config';
 import { MAX_LEVEL } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { hash32 } from '../../shared/lib/util/rng';
+import { DOJO_PRIZES } from '../../shared/config/dojo/dojo.config';
+import { claimDojoPrize, emptyDojoRecord } from '../../shared/lib/records/dojo-tickets';
 import { claimYardPrize, emptyYardRecords } from '../../shared/lib/minigames/yard-tickets';
 import { buyPrize, emptyFishingRecord } from '../../shared/lib/fishing-records/fishing-records';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
@@ -63,8 +65,8 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         expect(SHOPS_SECTION.summary.length).toBeLessThanOrEqual(160);
     });
 
-    it('pays every row from one of the four kinds of money, and lists each place once', () => {
-        const purses: readonly Purse[] = ['carried', 'bank', 'post', 'yard-tickets', 'pond-tickets'];
+    it('pays every row from one of the purses, and lists each place once', () => {
+        const purses: readonly Purse[] = ['carried', 'bank', 'post', 'yard-tickets', 'pond-tickets', 'dojo-tickets'];
         expect(Object.keys(PURSE_NAMES).sort()).toEqual([...purses].sort());
         expect(new Set(SHOP_ROWS.map(r => r.id)).size).toBe(SHOP_ROWS.length);
         expect(SHOP_TABLE.rows).toHaveLength(SHOP_ROWS.length);
@@ -74,6 +76,7 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
         });
         expect(PURSE_NAMES['yard-tickets']).toMatch(/tickets$/);
         expect(PURSE_NAMES['pond-tickets']).toMatch(/tickets$/);
+        expect(PURSE_NAMES['dojo-tickets']).toMatch(/tickets$/);
     });
 
     describe('the square', () => {
@@ -419,9 +422,16 @@ describe('wiki: Money & shops (player report 2026-12-09)', () => {
             expect(trade).toContain('The Post wallet and Persian’s bank');
         });
 
-        it('spends dojo tickets on a spar', () => {
+        it('spends dojo tickets on a spar and on Marowak’s prizes', () => {
             expect(source('features/multiplayer/services/dojo-session.service.ts')).toMatch(/await this\.records\.spendDojoTickets\(\)/);
-            expect(topicText(topic('Where each purse fills'))).toContain('Dojo tickets come from the dojo’s bouts and pay for spars');
+            expect(topicText(topic('Where each purse fills'))).toContain('Dojo tickets come from the dojo’s bouts and pay for spars and prizes.');
+            const record = { ...emptyDojoRecord(), tickets: 5 };
+            expect(claimDojoPrize(record, DOJO_PRIZES[0].id, 3)?.tickets).toBe(2);
+            expect(claimDojoPrize(record, DOJO_PRIZES[0].id, 6)).toBeNull();
+            expect(row('dojo-prizes').pays).toBe('dojo-tickets');
+            for (const kind of new Set(DOJO_PRIZES.map(p => p.kind))) {
+                expect(row('dojo-prizes').what).toContain({ accessory: 'Wardrobe pieces', furniture: 'furniture' }[kind]);
+            }
         });
     });
 
