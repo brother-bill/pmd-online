@@ -32,7 +32,6 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 log: 'expanded',
                 requests: 'expanded',
                 slimBar: 'collapsed',
-                quickItems: 'expanded',
                 minimap: 'small',
             });
         });
@@ -43,7 +42,6 @@ describe('dungeon HUD prefs (doc 69 §3.1)', () => {
                 log: 'collapsed',
                 requests: 'expanded',
                 slimBar: 'collapsed',
-                quickItems: 'expanded',
                 minimap: 'small',
             });
         });

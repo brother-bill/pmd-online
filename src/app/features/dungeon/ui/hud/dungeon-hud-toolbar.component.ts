@@ -172,7 +172,7 @@ function ariaKeyName(token: string): string {
                 min-height: chrome.$slim-control;
             }
 
-            /* Low on space, a layout on trial (hud-fit.ts): less padding and
+            /* Low on space (hud-fit.ts): less padding and
                a smaller key, and still 24 CSS px or more, 44 by touch. */
             :host-context(.hud-frame.low) .tool {
                 min-height: max(34px, var(--dhud-target, 24px));

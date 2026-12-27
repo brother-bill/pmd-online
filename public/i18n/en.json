@@ -22215,8 +22215,6 @@
                 "power": "{{category}} · {{power}}",
                 "pp_aria": "{{current}} of {{max}} PP",
                 "pp": "PP",
-                "more": "More",
-                "more_aria": "More moves: open the move wheel",
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
@@ -23585,16 +23583,8 @@
             "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
-            "hudBarA": "HUD bar A: one flat row",
-            "hudBarAHint": "Low on space: the four moves and the quick slots in one row, the log beside the bar or one line over it. A wins over B and C.",
-            "hudBarB": "HUD bar B: moves first",
-            "hudBarBHint": "Low on space: the moves with every fact, and one button that opens all eight quick slots. B wins over C.",
-            "hudBarC": "HUD bar C: moves and a block of eight",
-            "hudBarCHint": "Low on space: the moves in one row beside the eight quick slots in two rows of four. No bar on an upright phone.",
-            "hudBarD1": "HUD bar D1: slots open, one row upright",
-            "hudBarD1Hint": "Low on space: the moves with every fact beside the eight quick slots, which a button folds, and the log on one line over the bar. On an upright phone the four moves stay and the items scroll beside them. A, B and C win over D.",
-            "hudBarD2": "HUD bar D2: slots open, two rows upright",
-            "hudBarD2Hint": "As D1 on a computer. On an upright phone the moves have a row of their own over the items."
+            "hudBarSide": "HUD bar, phone on its side: moves in sight",
+            "hudBarSideHint": "The four moves always stand in one slim row between the stick and the buttons."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",

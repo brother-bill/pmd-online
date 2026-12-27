@@ -20,11 +20,7 @@ export const DEV_TOOL_TOGGLES = [
     'netcodeLog',
     'classicCamp',
     'yardPieces',
-    'hudBarA',
-    'hudBarB',
-    'hudBarC',
-    'hudBarD1',
-    'hudBarD2',
+    'hudBarSide',
 ] as const;
 
 export type DevToolToggle = (typeof DEV_TOOL_TOGGLES)[number];

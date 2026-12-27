@@ -410,7 +410,10 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
         const at = hud.indexOf('.hud-frame.sideways .bar-slot {');
         expect(at).toBeGreaterThan(-1);
         expect(hud.slice(hud.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape)');
-        for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(hud).toContain(`var(${name}, 0px)`);
+        // The frame's shared lengths ($deck-bar-*), which that rule uses
+        const lengths = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss'), 'utf-8');
+        for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(lengths).toContain(`var(${name}, 0px)`);
+        expect(hud.slice(at, at + 700)).toMatch(/\$deck-bar-left[\s\S]*\$deck-bar-right[\s\S]*\$deck-bar-bottom/);
         for (const name of [BAR_BAND_VARS.shoulderRoom, BAR_BAND_VARS.edgeRoom]) expect(hud).toContain(`var(${name}, 50vh)`);
         expect(hud).toContain(`var(${BAR_BAND_VARS.edgeLane}, 0px)`);
     });

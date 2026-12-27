@@ -1,40 +1,10 @@
 /**
- * How the dungeon HUD gives way when the player's text size leaves it short
- * of room (#7763, owner 2026-12-24: the panels themselves must fit at the
- * largest text size). Every length is design px: a bigger text size makes the
- * design box smaller, so a 1920x1080 window at the largest size lays out in
- * 960x540. The math alone, so a unit spec holds every window at every size.
- *
- * Nothing here applies at the normal text size on a computer, whose box is
- * never under 1920x1080, nor on a phone, which has layouts of its own
- * (`PhoneLayoutService`).
+ * How the dungeon HUD gives way when it is short of room (#7763; the bar's
+ * layout, owner 2026-12-27). Lengths are design px unless a name says CSS px: a
+ * bigger text size makes the design box smaller, so a 1920x1080 window at the
+ * largest size lays out in 960x540. The math alone, so a unit spec holds
+ * every window at every size.
  */
-
-/**
- * The bottom bar's shapes, roomiest first:
- * - `wide`: four cards in a row, all eight quick slots, Bag and Menu;
- * - `paired`: the cards two by two (name over key, type and PP), the rest as it was;
- * - `half`: and four quick slots to a page, two by two;
- * - `least`: and Bag and Menu as icons.
- */
-export type HudBarStep = 'wide' | 'paired' | 'half' | 'least';
-
-/**
- * The least room each shape needs with its cards still wide enough for a
- * twelve-letter move name. `wide` stands under the 1240 a 960x540 window
- * leaves at the normal text size, so no window changes there.
- */
-const BAR_ROOM: readonly (readonly [HudBarStep, number])[] = [
-    ['wide', 1200],
-    ['paired', 800],
-    ['half', 670],
-];
-
-/** The bar's shape for the width it has between the log and the screen's right edge. 0 (not measured yet) is `wide`. */
-export function hudBarStep(room: number): HudBarStep {
-    if (!(room > 0)) return 'wide';
-    return BAR_ROOM.find(([, least]) => room >= least)?.[0] ?? 'least';
-}
 
 /** The HUD's design box. */
 export interface HudBox {
@@ -44,20 +14,12 @@ export interface HudBox {
 
 /**
  * Narrower than any box the normal text size has (1920, less a hair for a
- * window that is not quite 16:9): only here does the frame lay out by the
- * rules of this file, so the normal size looks as it always has.
+ * window that is not quite 16:9).
  */
 const TIGHT_WIDTH = 1900;
 
 export function hudBoxTight(box: HudBox | null): boolean {
     return box !== null && box.width > 0 && box.width < TIGHT_WIDTH;
-}
-
-/** Under this width HP and Belly stand one over the other: side by side they need the map's room. */
-const NARROW_TOP_WIDTH = 1340;
-
-export function hudTopNarrow(box: HudBox | null): boolean {
-    return box !== null && box.width > 0 && box.width < NARROW_TOP_WIDTH;
 }
 
 /**
@@ -73,146 +35,143 @@ export function hudBoxSnug(box: HudBox | null): boolean {
     return box !== null && box.width > 0 && box.height > 0 && (box.width < SNUG_WIDTH || box.height < SNUG_HEIGHT);
 }
 
-// ─── The layouts on trial for a HUD low on space (behind a developer switch) ───
+// ─── The bottom bar's shape ───
 
 /**
- * Which layout the bar tries where the HUD is low on space:
- * - `a`: one flat row, the four moves and the quick slots side by side;
- * - `b`: the moves at their full height, and one button that opens the eight slots;
- * - `c`: the moves in one row beside the eight slots in two rows of four;
- * - `d1` and `d2`: `b`'s cards with the eight slots open beside them, and the
- *   log one line over the bar. They differ on an upright phone, where the
- *   moves are always on screen: `d1` is one row whose items scroll sideways,
- *   `d2` a row of moves over a row of items.
+ * The bottom bar's shapes, by the room there is and never by the device:
+ * - `roomy`: the four cards with every fact, the eight quick slots, Bag and
+ *   Menu with their words, and the log beside it;
+ * - `cards`: low on space (`hudLowOnSpace`): the cards in one row, the eight
+ *   slots in two rows of four, Bag and Menu as icons, and the log on one line
+ *   over the bar. Where the slots do not fit (`slotsFitBar`) one button opens
+ *   them in a panel;
+ * - `row`: small room (`hudRoomSmall`): one slim row, the four moves, the quick
+ *   items, which scroll sideways, then Bag and Menu (`itemRow`).
+ *
+ * A touch phone on its side has a layout of its own (doc 69 §7).
  */
-export type HudBarOption = 'a' | 'b' | 'c' | 'd1' | 'd2';
+export type HudBarShape = 'roomy' | 'cards' | 'row';
 
 /**
- * Low on space, one rule for the whole HUD: a phone layout, a window
- * `UI_SHORT_WINDOW_MAX_HEIGHT_PX` or less tall, or a box narrower than the
+ * The picture is narrower than this many CSS px: too narrow for four cards
+ * with their facts at every text size, so the bar is one slim row. Every phone
+ * held upright is, and so is a computer's window made that small.
+ */
+export const SMALL_ROOM_PX = 720;
+/** Once small, it takes this much more to go back, so that a window dragged along the edge does not flicker. */
+const SMALL_ROOM_SLACK_PX = 24;
+
+/** Whether `widthPx` CSS px of picture is small room, `was` being the answer until now. */
+export function hudRoomSmall(widthPx: number, was: boolean): boolean {
+    return widthPx > 0 && widthPx < SMALL_ROOM_PX + (was ? SMALL_ROOM_SLACK_PX : 0);
+}
+
+/**
+ * Low on space, one rule for the whole HUD: a phone layout, a window `UI_SHORT_WINDOW_MAX_HEIGHT_PX` or less tall, a box narrower than the
  * normal text size ever has in a window of the usual shape (`hudBoxTight`: a
- * text size over normal, or a window under about 820 CSS px wide). Browser
- * zoom makes the window shorter in CSS px, so it counts by itself. So does a
- * touch pad drawn over the picture's corners (`pad`), whatever the screen.
+ * text size over normal, or a window under about 820 CSS px wide), or a touch
+ * pad drawn over the picture's corners. Browser zoom makes the window
+ * shorter in CSS px, so it counts by itself.
  */
-export function hudLowOnSpace(at: { phone: boolean; shortWindow: boolean; box: HudBox | null; pad?: boolean }): boolean {
-    return at.phone || at.shortWindow || (at.pad ?? false) || hudBoxTight(at.box);
+export function hudLowOnSpace(at: { phone: boolean; shortWindow: boolean; pad: boolean; box: HudBox | null }): boolean {
+    return at.phone || at.shortWindow || at.pad || hudBoxTight(at.box);
 }
 
-/** How one option lays the bar and the log out. */
-export interface HudBarPlan {
-    readonly option: HudBarOption;
-    /** Small buttons, no page count, Bag and Menu as icons. False: the bar as it is with room to spare. */
-    readonly low: boolean;
-    /** The move cards in one row: `tall` with every fact, `lean` with the name, type and PP; null the usual cards. */
-    readonly cards: 'tall' | 'lean' | null;
-    /**
-     * The quick slots: one row, two rows of four, or behind one button;
-     * `docked` two rows of four that a button folds; `scroll` one row that
-     * scrolls sideways with Bag and Menu; null the usual strip.
-     */
-    readonly slots: 'row' | 'block' | 'button' | 'docked' | 'scroll' | null;
-    /** No room beside the bar: the log rests as one line over it. */
-    readonly logOver: boolean;
-    /** An upright touch phone, whose L, R and START reach everything: no bar at all. */
-    readonly away: boolean;
-    /** An upright phone's moves, always drawn: in one row with the items, or in a row of their own. */
-    readonly uprightMoves: 'beside' | 'over' | null;
-    /** The one-line log has a chat button, and folds again once a line is sent. */
-    readonly lineLog: boolean;
+/** What the `cards` bar shares its width with: the cards' gaps and pads, then the arrows, Bag and Menu and theirs. */
+const CARDS_BAR = { card: 124, gaps: 18, rest: 160 } as const;
+
+/**
+ * Whether the eight slots, `slot` design px each, have room in the bar beside
+ * four cards still wide enough for a twelve-letter move name. `room` is the
+ * bar's row; 0 (not measured yet) has it.
+ */
+export function slotsFitBar(room: number, slot: number): boolean {
+    return !(room > 0) || room >= 4 * CARDS_BAR.card + CARDS_BAR.gaps + 4 * slot + CARDS_BAR.rest;
 }
 
-/** Under this box width there is no room for the log beside the bar. */
-const LOG_BESIDE_WIDTH: Readonly<Record<HudBarOption, number>> = { a: 1500, b: 940, c: 1200, d1: Infinity, d2: Infinity };
-/** From this box width `c` keeps the tall cards. */
-const TALL_CARDS_WIDTH = 1700;
+// ─── The slim row ───
 
-export function hudBarPlan(
-    option: HudBarOption,
-    at: { low: boolean; width: number; upright: boolean; uprightTouch: boolean },
-): HudBarPlan {
-    const rest = { option, low: at.low, cards: null, slots: null, logOver: false, away: false, uprightMoves: null, lineLog: false } as const;
-    if (!at.low) return rest;
-    if (at.upright) {
-        if (option === 'd1' || option === 'd2') return { ...rest, slots: 'scroll', uprightMoves: option === 'd1' ? 'beside' : 'over' };
-        return { ...rest, slots: option === 'b' ? 'button' : 'row', away: option === 'c' && at.uprightTouch };
+/**
+ * The slim row's numbers. `height` and `cell` (a button's width: an item, Bag
+ * or Menu) are design px, 30 and 26 CSS px on a phone at the normal HUD size,
+ * which scales them. The rest are CSS px, since they are what an eye and a
+ * finger need: a target's floor, the gap, a move wide enough for "Thunder
+ * Wave" at the text floor, and one that still fits "Double-Edge".
+ */
+const ROW = { height: 76, cell: 66, target: 24, gap: 2, move: 55, leastMove: 47, moves: 4, system: 2 } as const;
+
+/** How the slim row shares its width. */
+export interface ItemRow {
+    /** A button's width, design px. */
+    readonly cell: number;
+    /** How many cells the item part is wide. With more items than that it scrolls, and an arrow stands on a cell at a side with more. */
+    readonly cells: number;
+}
+
+/**
+ * The slim row in `width` design px, for `items` quick items, where one CSS
+ * px is `realPx` design px (owner 2026-12-27). The moves come first, then Bag
+ * and Menu, which are always there, then as many items as fit. Four cells
+ * (three items and an arrow) are kept while a move stays readable; at a
+ * large HUD size, whose buttons are bigger, three.
+ */
+export function itemRow(width: number, items: number, realPx: number): ItemRow {
+    const floor = ROW.target * realPx;
+    const cell = Math.max(ROW.cell, floor);
+    const room = (cells: number) => width - (ROW.moves + ROW.system + cells - 1) * ROW.gap * realPx;
+    /** The widest a button can be with `cells` of them for items and each move `move` CSS px. */
+    const widest = (cells: number, move: number) => (room(cells) - ROW.moves * move * realPx) / (cells + ROW.system);
+    if (!(width > 0) || !(realPx > 0)) return { cell, cells: Math.min(items, 4) };
+    for (let cells = items; cells > 4; cells--) {
+        if (widest(cells, ROW.move) >= cell) return { cell, cells };
     }
-    const logOver = at.width > 0 && at.width < LOG_BESIDE_WIDTH[option];
-    switch (option) {
-        case 'a':
-            return { ...rest, cards: 'lean', slots: 'row', logOver };
-        case 'b':
-            return { ...rest, cards: 'tall', slots: 'button', logOver };
-        case 'c':
-            return { ...rest, cards: at.width >= TALL_CARDS_WIDTH ? 'tall' : 'lean', slots: 'block', logOver };
-        case 'd1':
-        case 'd2':
-            return { ...rest, cards: 'tall', slots: 'docked', logOver, lineLog: true };
-    }
+    const few = Math.min(items, 4);
+    const at = Math.min(cell, Math.max(widest(few, ROW.move), Math.min(floor, widest(few, ROW.leastMove))));
+    if (few < 4 || at >= Math.max(floor, 0.8 * cell) - 0.5) return { cell: Math.max(floor, at), cells: few };
+    return { cell: Math.max(floor, Math.min(cell, widest(3, ROW.move))), cells: 3 };
 }
-
-/** A quick slot's side and how many stand in one row. */
-export interface SlotRow {
-    readonly size: number;
-    readonly perPage: number;
-}
-
-/** What a row of slots shares its room with, design px: a card at its narrowest, and the gaps. */
-const ROW = { cards: 4 * 100 + 18 + 18, arrow: 20, gap: 3, pads: 36, maxSlots: 8, least: 36, most: 48 } as const;
 
 /**
- * The row of quick slots `room` design px has: as many of the eight as fit
- * beside the four moves, the two arrows, Bag and Menu, never a set number.
- * `least` is the smallest a slot may be and `arrow` a page arrow, which the
- * HUD size and the 24 CSS px floor decide.
- * On an upright phone there are no moves and no arrows in the row.
+ * The slim row's height, design px: `ROW.height`, which the HUD size scales, or
+ * a little less where a short picture at the largest size would put it on HP
+ * and Belly. Never under the target's floor.
  */
-export function slotRow(room: number, boxWidth: number, floor: { least: number; arrow: number }, upright: boolean): SlotRow {
-    const size = Math.ceil(Math.max(floor.least, upright ? 0 : Math.min(ROW.most, Math.max(ROW.least, boxWidth * 0.031))));
-    if (!(room > 0)) return { size, perPage: ROW.maxSlots };
-    const gap = upright ? 6 : ROW.gap;
-    const taken = upright ? 2 * (size + gap) + 14 : ROW.cards + 2 * (Math.max(floor.arrow, ROW.arrow) + gap) + 2 * (size + gap) + ROW.pads;
-    const fit = Math.floor((room - taken + gap) / (size + gap));
-    return { size, perPage: Math.min(ROW.maxSlots, Math.max(1, fit)) };
+export function rowHeight(boxHeight: number, realPx: number): number {
+    const own = boxHeight > 0 ? Math.min(ROW.height, 0.32 * boxHeight) : ROW.height;
+    return Math.max(own, ROW.target * realPx);
 }
 
-/** Under this box height two rows of slots over the bar would reach HP, the map or the requests. */
-const TWO_ROWS_HEIGHT = 680;
-/** And under this one, one row would. */
-const ONE_ROW_HEIGHT = 500;
-
-/** Where the block of eight slots goes when the bar has no room for it. */
-export type SlotsOverBar = 'block' | 'row' | 'popover' | null;
-
-/**
- * Where the block of eight slots (`docked`) goes: null in the bar, beside four
- * cards still wide enough for a twelve-letter move name (in the smaller of its
- * two sizes); short of that room over the bar's right end, in two rows of
- * four, in a low box in one, and in the lowest only while asked for. `room` is the bar's row, design px.
- */
-export function slotsOverBar(room: number, boxHeight: number, slot: number): SlotsOverBar {
-    if (!(room > 0) || room >= 4 * 124 + 18 + 4 * slot + 160) return null;
-    if (boxHeight > 0 && boxHeight < ONE_ROW_HEIGHT) return 'popover';
-    return boxHeight < TWO_ROWS_HEIGHT && room >= 8 * (slot + 6) + 60 ? 'row' : 'block';
+/** Where the item part stands: `first` cells scrolled past, `cells` wide, `items` long. */
+export interface RowScroll {
+    readonly first: number;
+    readonly cells: number;
+    readonly items: number;
 }
 
-/** How much of the item at the edge of a row that scrolls may show: enough to see, and clearly cut. */
-const CUT = { least: 0.25, most: 0.75 } as const;
-
-/**
- * The gap between the items of a row that scrolls sideways, design px. Where
- * they do not all fit, the one at the edge is cut, which says that there is
- * more: the gap grows a little when the edge would fall between two items.
- * `view` is the row's width, `count` the items of `item` px.
- */
-export function scrollGap(view: number, item: number, count: number, gap = 6): number {
-    if (!(view > 0) || count * (item + gap) - gap <= view) return gap;
-    const whole = Math.floor(view / (item + gap));
-    const cut = (view - whole * (item + gap)) / item;
-    if (whole < 1 || (cut >= CUT.least && cut <= CUT.most)) return gap;
-    const before = cut > CUT.most ? whole : whole - 1;
-    return before < 1 ? gap : (view - CUT.most * item) / before - item;
+/** The items in sight, first and last: an arrow stands on the end cell of a side with more. */
+export function inSight({ first, cells, items }: RowScroll): readonly [number, number] {
+    const last = Math.min(items, first + cells) - 1;
+    return [first > 0 ? first + 1 : 0, last < items - 1 ? last - 1 : last];
 }
+
+const held = (first: number, at: RowScroll) => Math.max(0, Math.min(first, at.items - at.cells));
+
+/** Where an arrow's press scrolls to: on by the items in sight, none left out. */
+export function rowPage(at: RowScroll, direction: 1 | -1): number {
+    const [from, to] = inSight(at);
+    // The cell before the first new item is the other arrow's.
+    return held(direction > 0 ? to : from + 1 - at.cells, at);
+}
+
+/** Where to scroll to for item `item` to be in sight, clear of both arrows: no further than it takes. */
+export function rowShow(at: RowScroll, item: number): number {
+    const [from, to] = inSight(at);
+    if (item < from) return held(item - 1, at);
+    if (item > to) return held(item + 2 - at.cells, at);
+    return at.first;
+}
+
+// ─── The top row ───
 
 /** Where HP and Belly stand once the floor counter has the middle of the screen. */
 export interface TopRow {

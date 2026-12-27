@@ -46,31 +46,57 @@ describe('PhoneLayoutService', () => {
         expect(at(true, false, false), 'small window').toBe(false);
     });
 
-    it('draws a bar layout on trial only with its developer switch on, and never on a touch phone on its side', () => {
-        const at = (on: string | null, queries: Record<string, boolean> = {}, touch = false) => {
-            TestBed.resetTestingModule();
-            const media = new FakeMediaMatcher(queries);
-            const portrait = queries[PORTRAIT_QUERY] ?? false;
-            TestBed.configureTestingModule({
-                providers: [
-                    media.provider(),
-                    { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && portrait) } },
-                    { provide: DEV_TOOLS, useValue: { isOn: (id: string) => id === on } },
-                ],
-            });
-            const layout = TestBed.inject(PhoneLayoutService);
-            layout.setHudBox({ width: 960, height: 540 });
-            return layout;
-        };
-        expect(at(null).barPlan()).toBeNull();
-        expect(at(null).faceInMenu()).toBe(false);
-        expect(at('hudBarA').barPlan()).toMatchObject({ option: 'a', low: true, slots: 'row' });
-        expect(at('hudBarB').barPlan()).toMatchObject({ option: 'b', slots: 'button' });
-        expect(at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true }, true).barPlan(), 'sideways').toBeNull();
-        expect(at('hudBarD1').barPlan()).toMatchObject({ option: 'd1', slots: 'docked', lineLog: true });
-        const upright = at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true, [PORTRAIT_QUERY]: true }, true);
-        expect(upright.barPlan()?.away).toBe(true);
-        expect(upright.faceInMenu()).toBe(true);
+    /** The layout on a floor, its picture `width` CSS px wide and its design box `box`. */
+    function drawnAt(at: { width: number; box?: [number, number]; queries?: Record<string, boolean>; touch?: boolean; on?: string }) {
+        TestBed.resetTestingModule();
+        const queries = at.queries ?? {};
+        const touch = at.touch ?? false;
+        TestBed.configureTestingModule({
+            providers: [
+                new FakeMediaMatcher(queries).provider(),
+                { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && (queries[PORTRAIT_QUERY] ?? false)) } },
+                { provide: DEV_TOOLS, useValue: { isOn: (id: string) => id === at.on } },
+            ],
+        });
+        TestBed.inject(DungeonTurnStore).startDungeon();
+        const layout = TestBed.inject(PhoneLayoutService);
+        const [width, height] = at.box ?? [1920, 1080];
+        layout.setHudBox({ width, height }, at.width);
+        return layout;
+    }
+    const UPRIGHT = { [UI_PHONE_LAYOUT_QUERY]: true, [PORTRAIT_QUERY]: true };
+
+    it('shapes the bar by the room there is, not by the device (owner 2026-12-27)', () => {
+        expect(drawnAt({ width: 1920 }).barShape()).toBe('roomy');
+        expect(drawnAt({ width: 1920, box: [1280, 720] }).barShape(), 'larger text').toBe('cards');
+        const phone = drawnAt({ width: 393, box: [1000, 562], queries: UPRIGHT, touch: true });
+        const pc = drawnAt({ width: 700, box: [1615, 909] });
+        expect([phone.barShape(), pc.barShape()]).toEqual(['row', 'row']);
+        // The same window, made bigger again and dragged about the edge
+        const shape = (width: number) => { pc.setHudBox({ width: 1920, height: 1080 }, width); return pc.barShape(); };
+        expect([730, 743, 744, 730, 719].map(shape)).toEqual(['row', 'row', 'roomy', 'roomy', 'row']);
+    });
+
+    it('is a phone held upright until the HUD has measured itself', () => {
+        expect(drawnAt({ width: 0, queries: UPRIGHT, touch: true }).barShape()).toBe('row');
+        expect(drawnAt({ width: 0 }).barShape()).toBe('roomy');
+    });
+
+    it('rests the log on the bar wherever that is short of room, but not where it has a band of its own', () => {
+        expect(drawnAt({ width: 1366, box: [1280, 720] }).logOverBar()).toBe(true);
+        expect(drawnAt({ width: 700, box: [1615, 909] }).logOverBar()).toBe(true);
+        expect(drawnAt({ width: 1920 }).logOverBar()).toBe(false);
+        const phone = drawnAt({ width: 393, box: [1000, 562], queries: UPRIGHT, touch: true });
+        expect(phone.logOverBar(), 'under the picture').toBe(false);
+        expect(phone.faceInMenu()).toBe(true);
+    });
+
+    it('leaves a touch phone on its side its own layout, with the moves in sight only behind the developer switch', () => {
+        const sideways = { width: 844, box: [1948, 900] as [number, number], queries: { [UI_PHONE_LAYOUT_QUERY]: true }, touch: true };
+        expect(drawnAt(sideways).barShape()).toBeNull();
+        expect(drawnAt(sideways).sidewaysMoves()).toBe(false);
+        expect(drawnAt({ ...sideways, on: 'hudBarSide' }).sidewaysMoves()).toBe(true);
+        expect(drawnAt({ width: 1920, on: 'hudBarSide' }).sidewaysMoves()).toBe(false);
     });
 
     it('folds the HUD on a phone, on a floor, while a scene is scripted — and only then', () => {
@@ -98,10 +124,8 @@ describe('PhoneLayoutService', () => {
         expect(layout.snug(), 'off a floor').toBe(false);
         store.startDungeon();
         expect(layout.snug()).toBe(true);
-        expect(layout.topNarrow()).toBe(true);
         media.set(UI_PHONE_LAYOUT_QUERY, true);
         expect(layout.snug(), 'a phone').toBe(false);
-        expect(layout.topNarrow(), 'a phone').toBe(false);
         media.set(UI_PHONE_LAYOUT_QUERY, false);
         layout.setHudBox({ width: 1920, height: 1080 });
         expect(layout.snug(), 'the normal text size').toBe(false);

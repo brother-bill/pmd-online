@@ -274,9 +274,9 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 max-width: none;
             }
 
-            /* The floor's log in a bar layout on trial: the lane is the log's
-               floor, so the bar keeps clear of no more than that. Over the
-               bar, it is what the Face button leaves. */
+            /* The dungeon floor's log: the lane is its floor, so the bar keeps
+               clear of no more than that. Over the bar it starts where the
+               bar does, and is what the Face button leaves. */
             .hud-dock-start:has(.chat-panel.lean) {
                 width: min(calc(140px + 4.5em), calc(100dvw - 24px));
                 max-width: none;
@@ -284,10 +284,6 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
 
             .hud-dock-start:has(.chat-panel.over-bar) {
                 width: max(calc(140px + 4.5em), 48%);
-            }
-
-            /* One that is always over the bar starts where the bar does */
-            .hud-dock-start:has(.chat-panel.line-log) {
                 left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
             }
 
@@ -419,8 +415,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     width: max(var(--lane-open), var(--lane-gap));
                 }
 
-                /* A bar layout on trial (PhoneLayoutService.logOverBar): the
-                   log's line rests on the dungeon's bar here too, between
+                /* PhoneLayoutService.logOverBar: the log's line rests on the dungeon's bar here too, between
                    the stick and the diamond, not in the top left. */
                 :host(.deck-corners) .hud-dock-start:has(.chat-panel.over-bar.resting) {
                     position: fixed;

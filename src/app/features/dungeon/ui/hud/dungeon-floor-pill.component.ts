@@ -145,8 +145,8 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
-            /* A bar layout on trial, HP and Belly under it (hud-fit.ts) */
-            :host-context(.hud-frame.on-trial.phone[data-vitals='under-stack']) .pill {
+            /* HP and Belly under it (hudTopRow) */
+            :host-context(.hud-frame.centered.phone[data-vitals='under-stack']) .pill {
                 padding-block: 0;
             }
         `,

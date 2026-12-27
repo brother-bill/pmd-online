@@ -37,6 +37,7 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { closeWaresStock, routeWaresStock } from '../helpers/wares-stock';
 import { cutOffParts, overlapFaults, unreachableControls } from '../helpers/dialog-reach';
 import { keepTouchDeckUp } from '../helpers/touch-deck';
+import { fillQuickSlots } from '../helpers/quick-slots';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -157,9 +158,9 @@ import EN from '../../public/i18n/en.json';
  *   again with the key caps a touch player never sees (Sort's S, the list's
  *   PgUp/PgDn cue), which drew at 11.9 and 11.6px before the sheet floored
  *   them.
- *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
- *   as many as fit between its page arrows, each 24 CSS px or more with Bag
- *   and Menu, paged on to slot 8 and back; on its side (where the log
+ *   On the floor it holds the bar (doc 69 §7): upright, one slim row of the
+ *   moves, the quick slots, which scroll by an arrow on each side with
+ *   more, Bag and Menu, each 24 CSS px or more; on its side (where the log
  *   arrow's turns end, then at 640x360), the bar put away, then asked for:
  *   one slim row between the deck's corners above START.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
@@ -407,7 +408,6 @@ const DUNGEON_HUD_PIECES = [
     'app-dungeon-move-cards',
     'app-dungeon-quick-items',
 ];
-const PORTRAIT_PHONE_HUD_PIECES = DUNGEON_HUD_PIECES.filter(sel => sel !== 'app-dungeon-move-cards');
 
 /**
  * Skip tutorial on a floor (R70, owner 2026-11-28): a toolbar button beside
@@ -1251,23 +1251,19 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
 }
 
 /**
- * A phone's quick slots (doc 69 §7; pages since the owner's 2026-12-10
- * playtest). Held upright: ONE row beside Bag and Menu, with the page arrows
- * at its sides: as many slots as fit, more than four at the normal HUD size
- * (`phoneRowSlots`), then the rest of the eight, then the rest of the bag.
- * Each slot, both arrows, Bag and Menu have a box of at least
- * `UI_TARGET_MIN_PX` (24 CSS px, owner 2026-12-26; L, R and START open the
- * same with big buttons) both ways, on the screen and under no touch
- * control; a tap on the next arrow shows the slots after and says so once,
- * the previous arrow brings the first back; and the bar stays clear of the
- * chat button (`expectHudClearOfChat`, the slots and the arrows among its
- * pieces). Ends on slot 1's page, as a floor starts.
+ * A phone's bar held upright (doc 69 §7, owner 2026-12-27): ONE slim row of
+ * the moves, the quick slots that hold an item, which scroll, then Bag and
+ * Menu, which stand still. An arrow stands on a side with more items. Every
+ * button in sight has a box of at least `UI_TARGET_MIN_PX` (24 CSS px; L, R
+ * and START open the same with big buttons) both ways, on the screen and
+ * under no touch control; taps on the arrows bring every one of the eight
+ * into sight and back; and the bar stays clear of the chat button. Ends on
+ * slot 1, as a floor starts.
  */
 const QUICK_SLOT = 'app-dungeon-quick-items button[data-quick-slot]';
-const QUICK_PAGER = 'app-dungeon-quick-items button.pager';
-const QUICK_NEXT = 'app-dungeon-quick-items button.pager.next';
-const QUICK_PREV = 'app-dungeon-quick-items button.pager.prev';
+const QUICK_ARROW = 'app-dungeon-quick-items button.edge';
 const QUICK_SYSTEM = 'app-dungeon-quick-items .system button';
+const ROW_MOVE = 'app-dungeon-move-cards button';
 
 interface ProbeRect {
     left: number;
@@ -1280,7 +1276,8 @@ interface ProbeRect {
 
 interface QuickSlotsLayout {
     slots: (ProbeRect & { slot: number })[];
-    pager: ProbeRect[];
+    arrows: ProbeRect[];
+    moves: ProbeRect[];
     system: ProbeRect[];
     bar: ProbeRect | null;
     controls: (ProbeRect & { name: string })[];
@@ -1288,42 +1285,51 @@ interface QuickSlotsLayout {
 }
 
 function readQuickSlots(page: Page): Promise<QuickSlotsLayout> {
-    return page.evaluate(({ QUICK_SLOT, QUICK_PAGER, QUICK_SYSTEM }: { QUICK_SLOT: string; QUICK_PAGER: string; QUICK_SYSTEM: string }) => {
+    return page.evaluate((sel: { slot: string; arrow: string; system: string; move: string }) => {
         const rect = (el: Element) => {
             const r = el.getBoundingClientRect();
             return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
         };
         const drawn = <T extends { w: number; h: number }>(r: T) => r.w > 0 && r.h > 0;
         const bar = document.querySelector('app-dungeon-hud-overlay .bottom-bar');
+        const view = rect(document.querySelector('app-dungeon-quick-items .slots')!);
+        const arrows = Array.from(document.querySelectorAll(sel.arrow)).map(rect).filter(drawn);
+        // In sight: whole in the item part, and no arrow over it.
+        const inSight = (r: ReturnType<typeof rect>) =>
+            r.left > view.left - 1 && r.right < view.right + 1 && !arrows.some(a => r.left < a.right - 1 && r.right > a.left + 1);
         return {
-            slots: Array.from(document.querySelectorAll<HTMLElement>(QUICK_SLOT))
+            slots: Array.from(document.querySelectorAll<HTMLElement>(sel.slot))
                 .map(el => ({ slot: Number(el.dataset['quickSlot']), ...rect(el) }))
-                .filter(drawn),
-            pager: Array.from(document.querySelectorAll(QUICK_PAGER)).map(rect).filter(drawn),
-            system: Array.from(document.querySelectorAll(QUICK_SYSTEM)).map(rect),
+                .filter(r => drawn(r) && inSight(r)),
+            arrows,
+            moves: Array.from(document.querySelectorAll(sel.move)).map(rect).filter(drawn),
+            system: Array.from(document.querySelectorAll(sel.system)).map(rect),
             bar: bar ? rect(bar) : null,
             controls: Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)'))
                 .map(el => ({ name: `${el.tagName.toLowerCase()}.${el.className}`, ...rect(el) }))
                 .filter(drawn),
             viewport: { width: window.innerWidth, height: window.innerHeight },
         };
-    }, { QUICK_SLOT, QUICK_PAGER, QUICK_SYSTEM });
+    }, { slot: QUICK_SLOT, arrow: QUICK_ARROW, system: QUICK_SYSTEM, move: ROW_MOVE });
 }
 
 function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string[] {
     const out: string[] = [];
     const slots = state.slots.map(s => s.slot);
     if (slots.join() !== row.join()) out.push(`slots drawn ${slots.join(',') || 'none'}, not ${row.join(',')}`);
-    if (state.pager.length !== 2) out.push(`${state.pager.length} page arrows drawn, not 2`);
+    const sides = Number(row[0] !== 1) + Number(row[row.length - 1] !== 8);
+    if (state.arrows.length !== sides) out.push(`${state.arrows.length} arrows drawn, not ${sides}`);
+    if (state.system.length !== 2) out.push('Bag and Menu are not both there');
     const targets = [
         ...state.slots.map(s => ({ ...s, name: `slot ${s.slot}` })),
-        ...state.pager.map((r, i) => ({ ...r, name: i === 0 ? 'the previous arrow' : 'the next arrow' })),
+        ...state.arrows.map(r => ({ ...r, name: 'an arrow' })),
+        ...state.moves.map((r, i) => ({ ...r, name: `move ${i + 1}` })),
         ...state.system.map((r, i) => ({ ...r, name: i === 0 ? 'Bag' : 'Menu' })),
     ];
     const over = (a: ProbeRect, b: ProbeRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     for (const t of targets) {
-        // A tenth of a CSS px of slack for subpixel layout (an arrow measures 23.997).
+        // A tenth of a CSS px of slack for subpixel layout (a button measures 23.997).
         if (t.w < UI_TARGET_MIN_PX - 0.1 || t.h < UI_TARGET_MIN_PX - 0.1) {
             out.push(`${t.name} is ${t.w.toFixed(1)}x${t.h.toFixed(1)} CSS px, under ${UI_TARGET_MIN_PX}`);
         }
@@ -1339,25 +1345,18 @@ function quickRowFaults(state: QuickSlotsLayout, row: readonly number[]): string
 async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly string[]): Promise<void> {
     const rowIs = (row: readonly number[], message: string) =>
         expect.poll(async () => quickRowFaults(await readQuickSlots(page), row), { message, timeout: 15_000 }).toEqual([]);
-    const next = page.locator(QUICK_NEXT);
-    const prev = page.locator(QUICK_PREV);
-    await expect.poll(async () => (await readQuickSlots(page)).slots.length, { message: `${where}: more than four slots` }).toBeGreaterThan(4);
-    const fit = (await readQuickSlots(page)).slots.length;
-    const first = Array.from({ length: fit }, (_, i) => i + 1);
-    const after = Array.from({ length: 8 - fit }, (_, i) => fit + i + 1);
-    await rowIs(first, `${where}: the first quick slots`);
-    await expect(prev, `${where}: no page before the first`).toBeDisabled();
-    await expectHudClearOfChat(page, where, [...pieces, QUICK_SLOT, QUICK_PAGER]);
-    // The next arrow, by touch: the slots after, said once, then the previous one back.
+    const next = page.locator(`${QUICK_ARROW}.after`);
+    const prev = page.locator(`${QUICK_ARROW}.before`);
+    await rowIs([1, 2, 3], `${where}: the first items`);
+    expect((await readQuickSlots(page)).moves.length, `${where}: the moves are in sight`).toBeGreaterThan(0);
+    await expectHudClearOfChat(page, where, [...pieces, QUICK_SYSTEM]);
     await next.tap();
-    await rowIs(after, `${where}: the quick slots after`);
-    await expect(page.locator('app-dungeon-hud-overlay .hud-announcer'), `${where}: the turn is said`).toHaveText(
-        // All eight on one page: the next one is the rest of the bag.
-        after.length > 0 ? new RegExp(`${fit + 1}\\D+8`) : /page 2 of/,
-    );
-    await expectHudClearOfChat(page, `${where}, the slots after`, [...pieces, ...(after.length > 0 ? [QUICK_SLOT] : []), QUICK_PAGER]);
+    await rowIs([4, 5], `${where}: the items after`);
+    await next.tap();
+    await rowIs([6, 7, 8], `${where}: the last items`);
     await prev.tap();
-    await rowIs(first, `${where}: back to the first slots`);
+    await prev.tap();
+    await rowIs([1, 2, 3], `${where}: back to the first`);
 }
 
 /** Every button of the slim row (doc 69 §7): the moves, then the first quick slots. */
@@ -1923,6 +1922,7 @@ test.describe('portrait phone, 390x844', () => {
             read: readWithLeaderDamageNumber(page),
         });
 
+        await fillQuickSlots(page);
         const hud = await page.evaluate((pieces: readonly string[]) =>
             pieces.map(sel => {
                 const el = document.querySelector(sel);
@@ -1935,7 +1935,7 @@ test.describe('portrait phone, 390x844', () => {
                     ? { sel, compact, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
                     : { sel, missing: true as const };
             }),
-            PORTRAIT_PHONE_HUD_PIECES,
+            DUNGEON_HUD_PIECES,
         );
         for (const panel of hud) {
             expect('missing' in panel, `${panel.sel} not rendered`).toBe(false);
@@ -1949,18 +1949,10 @@ test.describe('portrait phone, 390x844', () => {
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
         await offerTutorialSkip(page);
-        await expectHudClearOfChat(page, 'portrait phone', [...PORTRAIT_PHONE_HUD_PIECES, SKIP_TOOL]);
-        // A portrait phone's bar draws no move cards (doc 69 §7): the wheel casts
-        expect(
-            await page.evaluate(() => {
-                const r = document.querySelector('app-dungeon-move-cards')?.getBoundingClientRect();
-                return r ? r.width * r.height : 0;
-            }),
-            'move cards drawn on a portrait phone',
-        ).toBe(0);
+        await expectHudClearOfChat(page, 'portrait phone', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
         await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
-        // The quick slots upright: one row of four between the page arrows
-        await expectPhoneQuickSlots(page, 'portrait phone', PORTRAIT_PHONE_HUD_PIECES);
+        // Upright, one slim row: the moves, the items that scroll, Bag and Menu
+        await expectPhoneQuickSlots(page, 'portrait phone', DUNGEON_HUD_PIECES);
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
         // nearest-neighbour DOWNscale of every glyph. The backing store is the

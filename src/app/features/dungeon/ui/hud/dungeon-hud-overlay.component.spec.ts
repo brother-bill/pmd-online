@@ -1224,9 +1224,8 @@ describe('a text size that leaves the HUD short of room (#7763)', () => {
     }
 
     it('lays out as it always has at the normal text size', () => {
-        const { store, host, render, classes } = at(1920, 1080);
-        expect(classes('.hud-frame')).not.toContain('tight');
-        expect(host.classList).not.toContain('top-narrow');
+        const { store, render, classes } = at(1920, 1080);
+        expect(classes('.hud-frame')).not.toContain('low');
         expect(classes('.side-panel')).not.toContain('compact');
         store.setMoveWheelOpen(true);
         render();
@@ -1234,9 +1233,8 @@ describe('a text size that leaves the HUD short of room (#7763)', () => {
     });
 
     it('starts the party folded at the largest, and P opens it for that size only', () => {
-        const { host, render, classes, ui } = at(960, 540);
-        expect(classes('.hud-frame')).toContain('tight');
-        expect(host.classList).toContain('top-narrow');
+        const { render, classes, ui } = at(960, 540);
+        expect(classes('.hud-frame')).toContain('low');
         expect(classes('.side-panel')).toContain('compact');
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', bubbles: true }));
         render();
@@ -1263,7 +1261,7 @@ describe('a text size that leaves the HUD short of room (#7763)', () => {
     it('keeps the bar’s width out of the frame’s columns', () => {
         at(960, 540);
         const css = sheetsContaining('.hud-frame');
-        const rule = /\.hud-frame\.tight\[[^\]]+\]\s+\.bar-slot\[[^\]]+\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+        const rule = /\.hud-frame\.low\[[^\]]+\]\s+\.bar-slot\[[^\]]+\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
         expect(rule).toMatch(/contain:\s*inline-size/);
         expect(rule).toMatch(/justify-self:\s*stretch/);
     });

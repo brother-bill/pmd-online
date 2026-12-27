@@ -79,8 +79,9 @@ import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
-import { hudBarStep, hudTopRow, scrollGap, slotRow, slotsOverBar, type TopRow } from './hud-fit';
-import { PHONE_BAR_CONTROL, phoneRowSlots, slimBarControlPx, slimRowShort, slimSlotCount } from './quick-items';
+import { hudTopRow, itemRow, rowHeight, slotsFitBar, type TopRow } from './hud-fit';
+import { slimBarControlPx, slimRowShort, slimSlotCount } from './quick-items';
+import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -162,6 +163,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         DungeonFloorPillComponent,
         DungeonVitalsComponent,
         DungeonMoveCardsComponent,
+        DungeonBarLayoutsComponent,
         DungeonQuickItemsComponent,
         DungeonHudToolbarComponent,
         LevelUpPanelComponent,
@@ -179,8 +181,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         '(document:pointerdown)': 'onPointerDown($event)',
         '[class.side-compact]': 'sideCompact()',
         '[class.phone]': 'layout.phone()',
-        '[class.top-narrow]': "plan() ? topRow()?.vitals === 'stack' || topRow()?.vitals === 'under-stack' : layout.topNarrow()",
-        '[class.on-trial]': 'plan() !== null',
+        '[class.top-narrow]': "topRow()?.vitals === 'stack' || topRow()?.vitals === 'under-stack'",
+        '[class.centered]': 'layout.barShape() !== null',
     },
     template: `
         @if (store.dungeonActive()) {
@@ -195,25 +197,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
              folds the cards, the map, the requests and the bar away
              (PhoneLayoutService.hudFolded); the bar also folds for any
              scene, since the story box sits over it. -->
+        <app-dungeon-bar-layouts />
         <div
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
             [class.portrait]="layout.phone() && layout.portrait()"
             [class.sideways]="layout.sideways()"
-            [class.tight]="layout.tight() || (plan()?.low ?? false)"
-            [class.low]="plan()?.low ?? false"
-            [class.on-trial]="plan() !== null"
+            [class.centered]="layout.barShape() !== null"
+            [class.low]="low()"
+            [class.row-bar]="layout.barShape() === 'row'"
             [class.log-over]="layout.logOverBar()"
-            [class.slots-float]="plan()?.slots === 'docked' && slotsOpen() && (slotsFloat() === 'block' || slotsFloat() === 'row')"
-            [class.slots-row]="slotsFloat() === 'row'"
-            [attr.data-bar-layout]="plan()?.option ?? null"
-            [attr.data-cards]="plan()?.cards ?? null"
-            [attr.data-upright-moves]="uprightMoves()"
             [attr.data-vitals]="topRow()?.vitals ?? null"
             [style.--dhud-vitals-shift.px]="topRow()?.shift ?? null"
             [style.--dhud-pill-max.px]="topRow()?.pillMax ?? null"
-            [style.--quick-slot-size.px]="slotFit()?.size ?? null"
-            [style.--dock-button-size.px]="dockButton()"
+            [style.--quick-slot-size.px]="slotSize()"
+            [style.--bar-button-size.px]="buttonSize()"
+            [style.--row-height.px]="rowHigh()"
             [class.requests-open]="requestsOpen()"
             [class.deck-corners]="corners()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
@@ -319,30 +318,22 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 <div class="bottom-bar" data-wheel-avoid [hidden]="barAway()">
                     <app-dungeon-move-cards
                         class="bar-cell"
-                        [slim]="layout.sideways() || uprightMoves() !== null"
-                        [short]="slimShort() || uprightMoves() !== null"
-                        [upright]="uprightMoves()"
-                        [wide]="plan()?.lineLog ?? false"
-                        [paired]="!plan() && barStep() !== 'wide'"
-                        [row]="plan()?.cards ?? null"
+                        [slim]="layout.sideways()"
+                        [short]="slimShort()"
+                        [twoLines]="rowTall()"
+                        [shape]="layout.barShape() ?? 'roomy'"
                         data-hud-group="moves"
                         (restore)="onMoveRestore($event)"
                         (click)="onMovesClick($event)" />
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
-                        [slimSlots]="layout.sideways() ? slimSlots() : null"
-                        [half]="!plan() && (barStep() === 'half' || barStep() === 'least')"
-                        [icons]="plan()?.low ?? barStep() === 'least'"
-                        [low]="plan()?.low ?? false"
-                        [arrange]="plan()?.slots ?? null"
-                        [open]="slotsOpen()"
-                        [floating]="slotsFloat()"
-                        (fold)="onFoldSlots()"
-                        [under]="uprightMoves() === 'over'"
-                        [style.--scroll-gap.px]="itemGap()"
-                        [rowSlots]="slotFit()?.perPage ?? phoneSlots()"
-                        [style.--quick-slot-size.px]="slotFit()?.size ?? null"
+                        [slimSlots]="layout.sideways() ? (slimBarOn() ? slimSlots() : 0) : null"
+                        [shape]="layout.barShape() ?? 'roomy'"
+                        [inPanel]="slotsInPanel()"
+                        [rowCells]="rowFit().cells"
+                        [style.--row-cells]="rowFit().cells"
+                        [style.--quick-slot-size.px]="slotSize()"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
                         (useStack)="onStripStack($event.cell, $event.bagIndex)"
                         (choose)="onChooseQuickSlot($event.slot)"
@@ -372,67 +363,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
     styles: [
         `
             @use './dungeon-hud-chrome' as chrome;
+            @use './dungeon-hud-frame' as *;
 
             /* Design space (inside .overlay-wrapper): raw 1920x1080 px, the
                box is --ui-box-w x --ui-box-h, and nothing here sets a font. */
-            $gutter: 16px;
-            $phone-gutter: 8px;
-            $side-width: chrome.$side-width;
-            /* The requests card keeps its own width (it is not the party
-               panel's column any more). */
-            $requests-width: 320px;
-            $phone-side-width: 240px;
-            /* How far the bottom-right HUD dock (the chat's resting log and
-               its open button, app-hud-dock) reaches into the canvas, in
-               design px. The dock publishes it in SCREEN px on
-               #game-container (HUD_DOCK_BLOCK_SIZE_VAR, hud-dock.service.ts);
-               over --ui-scale it is design px. 0 when the dock sits outside
-               the canvas (a portrait phone). The battle log docks in the
-               OTHER corner on a floor (doc 69 §3 [F], H8), so in a dungeon
-               this is 0 on a desktop. */
-            $dock-reach: calc(var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
-            /* The battle log's corner (bottom-left): how far it reaches in
-               from the left and up from the bottom, in design px. The bar
-               keeps right of the first; the team column stops above the
-               second (less the bar row's own height, which it already
-               leaves). A touch screen on its side docks the log along the
-               TOP-left instead while its touch buttons are up (owner
-               2026-12-09), where neither reserve applies: its media block
-               below sets them aside. */
-            $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
-            $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
-            /* Where the bar's row begins, right of the log. */
-            $bar-start: max(0px, #{$log-inline} - #{$gutter} + 10px);
-            /* A touch phone on its side (doc 69 §7): how far the bar keeps in
-               from each edge of the frame to stand between the deck's
-               corners, above START and ! (barBand in touch-deck-band.ts, on
-               :root in client px; the canvas box is the viewport there, so
-               over --ui-scale it is design px from the box's edges, less the
-               frame's own gutter). 0 with no deck drawn. */
-            $deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
-            $deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
-            $deck-bar-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
-            /* The bar row: the bar and the Face strip over it. */
-            $bar-row: calc(var(--dhud-bar-h, #{chrome.$bar-height}) + 56px);
-            /* The party column's right edge (the open panel and its tab),
-               design px from the box's left. */
-            $party-edge: $gutter + $side-width + 26px + 12px;
-            /* What the party column keeps clear at the frame's foot: the
-               bar row, but only where the bar comes in under the column.
-               The overlay publishes the bar's left edge on #game-container
-               (HUD_BAR_INLINE_START_VAR, screen px); past the column's edge
-               the clamp is the whole reserve and this is 0, short of it the
-               clamp is 0 and this is the bar row. No bar on screen (a
-               scene folds it) publishes nothing, which reads as far right. */
-            $bar-under-party: calc(
-                #{$bar-row} + 8px -
-                    clamp(
-                        0px,
-                        (var(--hud-bar-inline-start, 100000px) / var(--ui-scale, 1) - #{$party-edge}) * 1000,
-                        #{$bar-row} + 8px
-                    )
-            );
-
             :host {
                 display: block;
                 position: absolute;
@@ -457,16 +391,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             /* HP over Belly (dungeon-vitals): 258px narrower */
             :host(.top-narrow) {
                 --dhud-map-room: calc(var(--ui-box-w, 1920px) - var(--dhud-side-edge) - 322px);
-            }
-
-            /* The centered counter's half of the row is not the map's
-               (hudTopRow): half the box, less half a counter and the gaps. */
-            :host(.on-trial:not(.phone)) {
-                --dhud-map-room: calc(var(--ui-box-w, 1920px) / 2 - 160px);
-            }
-
-            :host(.on-trial.phone) {
-                --dhud-map-room: calc(var(--ui-box-w, 1000px) / 2 - 130px);
             }
 
             :host(.side-compact) {
@@ -711,14 +635,14 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 gap: 0;
             }
 
-            /* A big text size (hud-fit.ts, PhoneLayoutService.tight): the slot
+            /* Low on space (HudBarShape, hud-fit.ts): the slot
                is the whole row right of the log, and the bar stands at its
                right end, as wide as it needs. Contained, because this slot
                spans all three of the frame's columns: at a big text size the
                bar's width counted toward them, and the frame grew past the screen's right edge with the map and the
                requests on it (#7763). Its width is also what hudBarStep
                reads, so nothing the bar draws can change it. */
-            .hud-frame.tight .bar-slot {
+            .hud-frame.low .bar-slot {
                 justify-self: stretch;
                 contain: inline-size;
                 max-width: none;
@@ -729,7 +653,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             }
 
             /* Folded, only as wide as its title: the room is HP and Belly's */
-            .hud-frame.tight .requests-slot {
+            .hud-frame.low .requests-slot {
                 width: fit-content;
                 max-width: min(#{$requests-width}, calc(var(--dhud-map-room) + 14px));
             }
@@ -739,7 +663,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                same moves or slots, and takes the bar's room for its own text
                (owner 2026-12-24: "the text and icons get too small").
                visibility, which is what the wheel's fit reads. */
-            .hud-frame.tight .bar-slot.under-wheel {
+            .hud-frame.low .bar-slot.under-wheel {
                 visibility: hidden;
             }
 
@@ -752,185 +676,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
             .hud-frame.requests-open .toolbar-row {
                 align-items: flex-start;
-            }
-
-            /* ── The layouts on trial (HudBarPlan, a developer switch) ── */
-
-            /* The floor counter on the screen's own center line: its row is
-               the whole frame, with equal sides, whatever stands in them.
-               HP and Belly give way to it (hudTopRow, data-vitals). */
-            .hud-frame.on-trial:not(.sideways) .pill-slot {
-                grid-column: 1 / -1;
-                grid-row: 1;
-                justify-self: stretch;
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-                align-items: center;
-                gap: 6px 10px;
-                padding: 0;
-                z-index: 1;
-            }
-
-            .hud-frame.on-trial:not(.sideways) .pill-slot app-dungeon-floor-pill {
-                grid-area: 1 / 2;
-                margin: 0;
-                max-width: var(--dhud-pill-max, none);
-            }
-
-            .hud-frame.on-trial:not(.sideways) .pill-slot app-dungeon-vitals {
-                grid-area: 1 / 1;
-                justify-self: end;
-            }
-
-            .hud-frame.on-trial:is([data-vitals='under-row'], [data-vitals='under-stack']):not(.sideways) .pill-slot app-dungeon-vitals {
-                grid-area: 2 / 1 / 3 / -1;
-                justify-self: center;
-                translate: var(--dhud-vitals-shift, 0) 0;
-            }
-
-            .hud-frame.on-trial.phone:not(.sideways) .pill-slot {
-                row-gap: 2px;
-            }
-
-            .hud-frame.on-trial:not(.sideways) .banner-slot {
-                grid-column: 1 / -1;
-                justify-self: center;
-            }
-
-            .hud-frame.on-trial:not(.sideways) .party-region {
-                margin-top: var(--dhud-party-top, 0px);
-                max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}) - var(--dhud-party-top, 0px));
-            }
-
-            /* The log's line starts where the bar does, so it is in the party
-               panel's way only where the bar is */
-            .hud-frame.on-trial[data-bar-layout^='d']:not(.sideways, .phone) .party-region {
-                max-height: calc(
-                    100% - max(0px, min(#{$log-block} - #{$gutter} + 8px, #{$bar-under-party} * 1000), #{$bar-under-party}) -
-                        var(--dhud-party-top, 0px)
-                );
-            }
-
-            .hud-frame.on-trial.deck-corners:not(.sideways) .party-region {
-                max-height: calc(100% - max(0px, #{$bar-under-party}) - var(--dhud-party-top, 0px));
-            }
-
-            .hud-frame.on-trial.phone:not(.sideways) .party-region {
-                max-height: calc(
-                    min(100% - max(0px, #{$log-block} - #{$phone-gutter} + 8px), var(--dhud-party-bottom, 100%)) -
-                        var(--dhud-party-top, 0px)
-                );
-            }
-
-            .hud-frame.low {
-                --dhud-target: var(--ui-target-min, 24px);
-            }
-
-            .hud-frame.low[data-bar-layout='a'] {
-                --dhud-bar-h: max(84px, calc(var(--quick-slot-size) + 14px));
-            }
-
-            .hud-frame.low[data-bar-layout='b'] {
-                --dhud-bar-h: max(140px, calc(3 * var(--quick-slot-size) + 22px));
-            }
-
-            .hud-frame.low[data-bar-layout='c'] {
-                --dhud-bar-h: max(108px, calc(2 * var(--quick-slot-size) + 18px));
-            }
-
-            .hud-frame.low[data-bar-layout='c'][data-cards='tall'] {
-                --dhud-bar-h: max(136px, calc(2 * var(--quick-slot-size) + 18px));
-            }
-
-            .hud-frame.low[data-bar-layout^='d'] {
-                --dhud-bar-h: max(140px, calc(3 * var(--dock-button-size, 40px) + 22px));
-            }
-
-            /* The eight slots standing over the bar are in the requests' column */
-            .hud-frame.slots-float .requests-slot.requests-slot {
-                max-height: calc(100% - 2 * var(--quick-slot-size) - 40px);
-            }
-
-            .hud-frame.slots-float.slots-row .requests-slot.requests-slot {
-                max-height: calc(100% - var(--quick-slot-size) - 22px);
-            }
-
-            /* The pad over the picture's corners: the bar stands between the
-               stick and the diamond, above START (barBand), as the slim row
-               does, and no side panel runs down to L or R. */
-            .hud-frame.low.deck-corners[data-bar-layout^='d']:not(.sideways) {
-                .bar-slot {
-                    margin-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$gutter}));
-                    margin-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$gutter}));
-                    margin-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$gutter}));
-                    justify-content: center;
-                }
-
-                .party-region.party-region {
-                    max-height: calc(
-                        min(
-                                var(--pmd-touch-shoulder-room, 50vh) / var(--ui-scale, 1) - #{$gutter},
-                                100% - max(0px, min(#{$log-block} - #{$gutter} + 8px, #{$bar-under-party} * 1000), #{$bar-under-party})
-                            ) - var(--dhud-party-top, 0px)
-                    );
-                }
-            }
-
-            .hud-frame.low .bottom-bar {
-                height: var(--dhud-bar-h);
-                min-height: 0;
-            }
-
-            .hud-frame.low .bar-divider {
-                margin-block: 8px;
-                margin-inline: -2px;
-            }
-
-            .hud-frame.low .toolbar-row {
-                margin-bottom: 5px;
-            }
-
-            .hud-frame.log-over .bar-slot {
-                margin-left: 0;
-            }
-
-            /* The log has the strip's left end there, so the Face button and
-               the opened requests keep their own places. */
-            .hud-frame.log-over .toolbar-row {
-                align-items: flex-end;
-            }
-
-            .hud-frame.log-over .requests-slot {
-                max-height: 100%;
-            }
-
-            /* Upright: each control on its own, with no panel round them */
-            .hud-frame.low.portrait .bottom-bar:not([hidden]) {
-                height: auto;
-                padding: 0;
-                border: 0;
-                background: none;
-                box-shadow: none;
-            }
-
-            .hud-frame.low.portrait .bar-divider {
-                display: none;
-            }
-
-            /* The moves always on screen: across the whole row, the items
-               beside them or under them */
-            .hud-frame.low.portrait[data-upright-moves] .bar-slot {
-                grid-template-columns: minmax(0, 1fr);
-            }
-
-            .hud-frame.low.portrait[data-upright-moves] .bottom-bar:not([hidden]) {
-                gap: 6px;
-                align-items: center;
-            }
-
-            .hud-frame.low.portrait[data-upright-moves='over'] .bottom-bar:not([hidden]) {
-                flex-direction: column;
-                align-items: stretch;
             }
 
             /* The strip over the bar: the team section on the left (its
@@ -1064,13 +809,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 gap: 2px;
             }
 
-            /* A phone's bar is short of room for the fixed height: it sizes
-               to its two cards and More (doc 69 §7) */
-            .hud-frame.phone .bottom-bar {
-                height: auto;
-                min-height: 0;
-            }
-
             /* Upright the bar's row is the frame's own width, whatever the
                party, HP and the map ask of the columns: at the largest HUD
                size they ask for more than there is. Contained, so the bar
@@ -1090,11 +828,6 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 justify-content: end;
             }
 
-            /* Upright the move cards are not in it: nothing to divide */
-            .hud-frame.portrait .bar-divider {
-                display: none;
-            }
-
             .bottom-bar[hidden] {
                 display: none;
             }
@@ -1104,6 +837,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                round them, so the floor shows between and above. */
             .hud-frame.sideways .bottom-bar:not([hidden]) {
                 display: flex;
+                height: auto;
                 align-items: center;
                 justify-content: center;
                 gap: calc(3 * var(--ui-real-px, 1px));
@@ -1150,7 +884,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     max-width: 100%;
                 }
 
-                .hud-frame.deck-corners.tight .bar-slot {
+                .hud-frame.deck-corners.low .bar-slot {
                     margin-left: 0;
                 }
 
@@ -1332,75 +1066,50 @@ export class DungeonHudOverlayComponent {
     /** The story box sits over the bar in any scene, on any screen. */
     /** The bar is put away: a touch phone on its side whose player has not asked for the slim row. */
     protected readonly barAway = computed(
-        () => (this.plan()?.away ?? false) || (this.layout.sideways() && this.ui.dungeonHudPrefs(true).slimBar === 'collapsed'),
+        () => this.layout.sideways() && !this.slimBarOn() && !this.layout.sidewaysMoves(),
     );
+    /** That player has asked for the slim row (Settings, Controls), quick slots and all. */
+    protected readonly slimBarOn = computed(() => this.ui.dungeonHudPrefs(true).slimBar !== 'collapsed');
 
-    /** The layout on trial, or null (`PhoneLayoutService.barPlan`). */
-    protected readonly plan = computed(() => this.layout.barPlan());
+    /** The bar gives up what it can: smaller buttons, fewer facts (`HudBarShape`). */
+    protected readonly low = computed(() => this.layout.barShape() === 'cards' || this.layout.barShape() === 'row');
 
-    /** The smallest a control of the bar may be, 24 CSS px, in design px. */
-    private readonly target = signal(24);
-    /** The least the HUD size starts from under a finger on a screen bigger than a phone, design px. */
-    private readonly fingerSize = signal(0);
+    /** One CSS px, in design px. */
+    private readonly realPx = signal(1);
+    /** The screen's pointer is a finger. */
+    private readonly finger = signal(false);
 
-    /** An upright phone's moves, always on screen (`HudBarPlan.uprightMoves`). */
-    protected readonly uprightMoves = computed(() => this.plan()?.uprightMoves ?? null);
-    /** The eight quick slots are open beside the moves (`docked`), as the player left them. */
-    protected readonly slotsOpen = computed(
-        () => !this.slotsAside() && this.ui.dungeonHudPrefs(this.layout.phone()).quickItems === 'expanded',
+    /** Four cards leave the eight quick slots no room in the bar: one button opens them in a panel. */
+    protected readonly slotsInPanel = computed(
+        () => this.layout.barShape() === 'cards' && !slotsFitBar(this.barRoom(), this.cardsSlot()),
     );
-    /** Standing over the bar, they give their place to the log while it is open. */
-    private readonly slotsAside = computed(() => this.slotsFloat() !== null && this.layout.logOverBar() && this.layout.logOpen());
-    /** No room for them in the bar: they stand over its right end. */
-    protected readonly slotsFloat = computed(() => slotsOverBar(this.barRoom(), this.layout.boxHeight(), this.slotFit()?.size ?? 48));
-    /** The side of the button that folds them, and of Bag and Menu under it. */
-    protected readonly dockButton = computed(() =>
-        this.plan()?.slots === 'docked' ? Math.ceil(Math.max(this.target(), this.fingerSize() > 0 ? 46 : 40)) : null,
-    );
-    /** Their button: folds or opens them, and where the open log has their place, puts the log away. */
-    protected onFoldSlots(): void {
-        const phone = this.layout.phone();
-        if (this.slotsAside()) this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
-        else this.ui.toggleDungeonHudFold('quickItems', phone);
-    }
+    /** A quick slot's side there. */
+    private readonly cardsSlot = computed(() => Math.ceil(Math.max(UI_TARGET_MIN_PX * this.realPx(), this.finger() ? 54 : 48)));
 
-    /** The width of the row of items that scrolls, design px. */
-    private readonly itemView = signal(0);
-    protected readonly itemGap = computed(() =>
-        this.plan()?.slots === 'scroll'
-            ? scrollGap(this.itemView(), this.slotFit()?.size ?? PHONE_BAR_CONTROL, this.quickItems()?.scrollCount() ?? 2)
-            : null,
-    );
+    /** How the slim row shares its width (`itemRow`). */
+    protected readonly rowFit = computed(() => itemRow(this.barRoom(), this.quickItems()?.rowItems().length ?? 0, this.realPx()));
+    protected readonly rowHigh = computed(() => (this.layout.barShape() === 'row' ? rowHeight(this.layout.boxHeight(), this.realPx()) : null));
 
-    /** The quick slots' side, and how many one row has room for. */
-    protected readonly slotFit = computed(() => {
-        const plan = this.plan();
-        if (!plan?.low) return null;
-        const upright = this.layout.phone() && this.layout.portrait();
-        const least = Math.max(this.target(), upright ? PHONE_BAR_CONTROL : this.fingerSize());
-        switch (plan.slots) {
-            case 'row':
-                return slotRow(this.barRoom(), this.layout.boxWidth(), { least, arrow: this.target() }, upright);
-            case 'scroll':
-                return { size: Math.ceil(least), perPage: 8 };
-            case 'docked':
-                return { size: Math.ceil(Math.max(this.target(), this.fingerSize() > 0 ? 54 : 48)), perPage: 8 };
-            case 'button':
-                return { size: Math.ceil(Math.max(least, 40)), perPage: 8 };
-            default:
-                return { size: Math.ceil(Math.max(least, plan.cards === 'tall' ? 54 : 44)), perPage: 8 };
-        }
+    /** It is high enough for a move's name on two lines: 44 CSS px. */
+    protected readonly rowTall = computed(() => (this.rowHigh() ?? 0) >= 44 * this.realPx());
+
+    /** A quick slot's side, or on the slim row its width; null where the strip's own holds. */
+    protected readonly slotSize = computed(() => {
+        const shape = this.layout.barShape();
+        return shape === 'cards' ? this.cardsSlot() : shape === 'row' ? this.rowFit().cell : null;
     });
+    /** Bag's and Menu's side there: a slot's, or less with the panel's button over them. */
+    protected readonly buttonSize = computed(() =>
+        this.slotsInPanel() ? Math.ceil(Math.max(UI_TARGET_MIN_PX * this.realPx(), this.finger() ? 46 : 40)) : this.cardsSlot(),
+    );
 
-    /** The top row round the centered floor counter (`hudTopRow`), with a layout on trial. */
+    /** The top row round the centered floor counter (`hudTopRow`), . */
     protected readonly topRow = signal<TopRow | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 
     /** How many quick slots fit beside the moves on the slim row (`slimSlotCount`). */
     protected readonly slimSlots = signal(0);
     /** The slim row is too low for a move's name on two lines (`slimRowShort`). */
     protected readonly slimShort = signal(false);
-    /** How many quick slots fit in an upright phone's row (`phoneRowSlots`). */
-    protected readonly phoneSlots = signal<number | null>(null);
 
     /** The requests are open in a HUD short of room, where they start folded. */
     protected readonly requestsOpen = computed(
@@ -1409,9 +1118,6 @@ export class DungeonHudOverlayComponent {
 
     /** The width the bar's row has, design px (0 until measured). */
     private readonly barRoom = signal(0);
-    /** The bar's shape in that room (`hudBarStep`); a phone's bar has its own, and so has the normal text size. */
-    protected readonly barStep = computed(() => (this.layout.tight() ? hudBarStep(this.barRoom()) : 'wide'));
-
     protected readonly barFolded = computed(() => this.layout.hudFolded() || this.store.cutsceneActive());
 
     /** The group HUD focus mode is on, while it is on. */
@@ -1433,6 +1139,10 @@ export class DungeonHudOverlayComponent {
         });
         effect(() => {
             if (!this.store.dungeonActive()) untracked(() => this.announcer.clear());
+        });
+        // Another surface over the floor: the open quick slots are not there behind it.
+        effect(() => {
+            if (this.store.groundMenuOpen() || this.store.moveWheelOpen()) untracked(() => this.quickItems()?.shutPanel());
         });
         this.measureBarCover();
     }
@@ -1581,7 +1291,7 @@ export class DungeonHudOverlayComponent {
 
     /** On a phone, where the party column starts and stops (`partyColumnSpan`), design px from the frame's top. */
     private publishPartySpan(): void {
-        const frame = this.layout.phone() || this.plan() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
+        const frame = this.layout.phone() || this.layout.barShape() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
         const column = frame?.querySelector<HTMLElement>('.side-wrap');
         const style = this.host.style;
         if (!frame || !column || frame.offsetWidth === 0) {
@@ -1619,7 +1329,7 @@ export class DungeonHudOverlayComponent {
 
     /** The room round the screen's middle for the top row, design px from the frame's left. */
     private fitTopRow(): void {
-        const frame = this.plan() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
+        const frame = this.layout.barShape() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
         const pill = frame?.querySelector<HTMLElement>('app-dungeon-floor-pill');
         const meters = Array.from(frame?.querySelectorAll<HTMLElement>('app-dungeon-vitals .meter') ?? [], el => el.offsetWidth);
         const party = frame?.querySelector<HTMLElement>('.side-wrap');
@@ -1645,11 +1355,10 @@ export class DungeonHudOverlayComponent {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
         const publish = () => {
-            this.layout.setHudBox({ width: this.host.clientWidth, height: this.host.clientHeight });
+            this.layout.setHudBox({ width: this.host.clientWidth, height: this.host.clientHeight }, this.host.getBoundingClientRect().width);
             const real = this.host.clientWidth / (this.host.getBoundingClientRect().width || this.host.clientWidth || 1);
-            const finger = this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches ?? false;
-            this.target.set(UI_TARGET_MIN_PX * (real || 1));
-            this.fingerSize.set(finger ? 60 : 0);
+            this.realPx.set(real || 1);
+            this.finger.set(this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches ?? false);
             this.fitTopRow();
             this.publishPartySpan();
             this.fitParty();
@@ -1662,11 +1371,7 @@ export class DungeonHudOverlayComponent {
                 this.slimSlots.set(slimSlotCount(bar.getBoundingClientRect().width, slimBarControlPx(scale)));
                 this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             }
-            const frame = this.layout.phone() && this.layout.portrait() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
-            this.phoneSlots.set(frame && scale > 0 ? phoneRowSlots(frame.clientWidth, 1 / scale) : null);
             if (bar) this.barRoom.set(bar.clientWidth);
-            this.itemView.set(this.host.querySelector<HTMLElement>('app-dungeon-quick-items')?.clientWidth ?? 0);
-            this.quickItems()?.readScroll();
             const cover =
                 !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()
                     ? 0
@@ -1699,9 +1404,11 @@ export class DungeonHudOverlayComponent {
                 this.partyStep();
                 this.sideCompact();
                 this.layout.phone();
-                this.plan();
+                this.layout.barShape();
                 this.topRow();
-                this.itemGap();
+                this.rowFit();
+                this.rowHigh();
+                this.slotsInPanel();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
                     if (bar && bar !== observed) {
@@ -2238,6 +1945,8 @@ export class DungeonHudOverlayComponent {
             this.toggleMapFocus();
             return;
         }
+        // B out of the open panel of quick slots first, whoever opened it.
+        if (action === HUD_FOCUS_PAD.BACK && !this.dialogs.hasOpenDialogs() && this.quickItems()?.shutPanel()) return;
         if (!this.store.hudFocusActive() || this.dialogs.hasOpenDialogs()) return;
         const active = this.document.activeElement as HTMLElement | null;
         const arrow = PAD_ARROWS[action];

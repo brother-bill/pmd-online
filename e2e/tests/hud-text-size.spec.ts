@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
-import { UI_SCALE_PREF_STEPS, UI_TARGET_MIN_PX } from '@pmd-app/shared/config/ui-scale.config';
+import { UI_SCALE_PREF_STEPS, UI_SHORT_WINDOW_MAX_HEIGHT_PX, UI_TARGET_MIN_PX } from '@pmd-app/shared/config/ui-scale.config';
 import { contrastRatio } from '@pmd-app/shared/config/type-colours.config';
 import { assetsReachable, enterDungeon, openApp, playFromMenu } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { installVirtualPad, restoreVirtualPad } from '../helpers/kitchen-input';
+import { fillQuickSlots } from '../helpers/quick-slots';
 
 /**
  * The whole dungeon HUD is on the screen at every text size (#7763, owner
@@ -163,7 +164,9 @@ test.describe('the dungeon HUD at every text size', () => {
                 const { wrong, folded } = await read(page);
                 const at = `${window.width}x${window.height} at ${pref}`;
                 said.push(...wrong.map(line => `${at}: ${line}`));
-                if (pref <= 1 && folded > 0) said.push(`${at}: ${folded} panels start folded`);
+                // A short window rests the log as one line over the bar, at every size (`hudLowOnSpace`).
+                const line = window.height <= UI_SHORT_WINDOW_MAX_HEIGHT_PX ? 1 : 0;
+                if (pref <= 1 && folded > line) said.push(`${at}: ${folded} panels start folded`);
             }
         }
         expect(said).toEqual([]);
@@ -239,7 +242,7 @@ async function barAt(page: Page, size: number): Promise<Bar> {
     await page.evaluate(s => (window as any).__pmdTestApi.uiScale(s), size);
     return page.evaluate(async () => {
         const kinds: Record<string, string> = {
-            slot: '.slot:not(.gap)', arrow: '.pager', bag: '.sys.bag', menu: '.sys.menu', move: 'app-dungeon-move-cards .card:not(.empty)',
+            slot: '.slot:not(.gap)', arrow: ':is(.pager, .edge)', bag: '.sys.bag', menu: '.sys.menu', move: 'app-dungeon-move-cards .card:not(.empty)',
         };
         const seen = (el: Element) => {
             const r = el.getBoundingClientRect();
@@ -264,6 +267,9 @@ async function barAt(page: Page, size: number): Promise<Bar> {
             sizes[kind] = Math.min(...found.map(el => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height); }));
             for (const el of found) {
                 const r = el.getBoundingClientRect();
+                // The slim row's items scroll: those past the item part are not drawn.
+                const view = el.closest('.row .slots')?.getBoundingClientRect() ?? bar;
+                if (view !== bar && (r.right < view.left + 1 || r.left > view.right - 1)) continue;
                 if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > picture.bottom + 0.5) wrong.push(`${kind} is out of the picture`);
                 if (r.left < bar.left - 1 || r.right > bar.right + 1) wrong.push(`${kind} is outside the bar`);
             }
@@ -313,6 +319,58 @@ test('on a small laptop and at 1920x1080 the HUD size setting changes the whole 
     }
 });
 
+/**
+ * The bar's shape goes by the room there is, on the same page and with no
+ * reload (owner 2026-12-27): a computer's window made as narrow as a phone gets
+ * the phone's one slim row, and where the eight quick slots do not fit beside
+ * the moves they are behind one button, never both. The edges are
+ * `hud-fit.spec.ts`.
+ */
+test('the bar goes by the room in the window: the slots in sight, behind one button, or one slim row', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    const found = await page.evaluate(() => (window as any).__pmdTestApi.uiScale() as number);
+    const drawn = async (width: number, height: number, size: number) => {
+        await page.setViewportSize({ width, height });
+        await barAt(page, size);
+        return page.evaluate(() => {
+            const seen = (selector: string) => [...document.querySelectorAll(`.bottom-bar ${selector}`)].filter(el => el.getBoundingClientRect().width > 0);
+            const over = seen('.edge').map(el => el.getBoundingClientRect());
+            const view = document.querySelector('.bottom-bar .slots')!.getBoundingClientRect();
+            const clear = (r: DOMRect) => r.left > view.left - 1 && r.right < view.right + 1 && !over.some(o => r.left < o.right - 1 && r.right > o.left + 1);
+            return {
+                moves: seen('app-dungeon-move-cards .card').length,
+                slots: seen('.slot').filter(el => clear(el.getBoundingClientRect())).length,
+                button: seen('.sys.quick').length,
+                bagAndMenu: seen('.sys.bag, .sys.menu').length,
+                arrows: seen('.edge').map(el => (el.classList.contains('before') ? 'left' : 'right')),
+            };
+        });
+    };
+    try {
+        await enterDungeon(page);
+        await fillQuickSlots(page);
+        const moves = await page.locator('.bottom-bar app-dungeon-move-cards .card:not(.empty)').count();
+        const wide = { moves: 4, slots: 8, button: 0, bagAndMenu: 2, arrows: [] };
+        expect(await drawn(1366, 768, 1.5), '1366x768, larger').toEqual(wide);
+        expect(await drawn(760, 600, LARGEST), '760x600, the largest').toEqual({ ...wide, slots: 0, button: 1 });
+        await page.locator('.bottom-bar .sys.quick').click();
+        await expect(page.locator('.bottom-bar .slot').first(), 'the panel').toBeVisible();
+        await expect(page.locator('.bottom-bar .slot')).toHaveCount(8);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.bottom-bar .slot').first()).toBeHidden();
+        expect(await drawn(700, 600, 1), '700x600').toEqual({ ...wide, moves });
+        expect(await drawn(393, 873, 1), '393x873').toEqual({ ...wide, moves, slots: 3, arrows: ['right'] });
+        await page.locator('.bottom-bar .edge.after').click();
+        await page.locator('.bottom-bar .edge.after').click();
+        await expect(page.locator('.bottom-bar .edge.after'), 'the last item is in sight').toHaveCount(0);
+        await expect(page.locator('.bottom-bar .edge.before')).toBeVisible();
+        expect(await drawn(1366, 768, 1), 'and back').toEqual(wide);
+    } finally {
+        await page.evaluate(pref => { (window as any).__pmdTestApi.uiScale(pref); }, found);
+    }
+});
+
 // COLD BOOT: `isMobile` / `hasTouch` are context options, which the shared
 // desktop page cannot change.
 test.describe('the bar on a phone', () => {
@@ -323,7 +381,8 @@ test.describe('the bar on a phone', () => {
         test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
         await playFromMenu(page);
         await enterDungeon(page);
-        await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu']);
+        await fillQuickSlots(page);
+        await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu', 'move', 'move name']);
 
         await page.setViewportSize({ width: 844, height: 390 });
         // The slim row is the player's to ask for there; until then there is no bar to size.

@@ -1,25 +1,25 @@
 /**
- * The dungeon's bottom bar on small screens: what shape it takes at which
- * window and text size, how far the floor counter stands from the middle of
- * the screen, and pictures of each layout on one pinned floor with one party.
+ * The dungeon's bottom bar on small screens (`HudBarShape`): what shape it takes
+ * at which window and HUD size, what is in sight, what overlaps, and pictures
+ * on one pinned floor with one party.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &     # on 4201
  *   node scripts/capture-hud-small-screens.cjs <url> <out dir> measure "1366x768 1280x720@125"
- *   node scripts/capture-hud-small-screens.cjs <url> <out dir> shots "now:1366x768@1.25 a:1280x720@1"
+ *   node scripts/capture-hud-small-screens.cjs <url> <out dir> shots "1366x768@1.25 760x600@2+items"
  *
  * `measure` takes windows, each with an optional browser zoom in percent
- * (a zoomed window lays out in its size over the zoom), and reads every text
- * size. `shots` takes `<layout>:<window>@<text size>[+open]`; the layout is
- * `now`, or `a`, `b`, `c`, `d1` or `d2`, switched in the Dev tools hub's storage before
- * the page loads, so one run is one layout. `+open` unfolds every panel, `+log` the log.
- * `walk` takes one `<layout>:<window>@<text size>` and prints what the
- * keyboard, a pad, the mouse and (`PMD_PROBE_PHONE=1`) a finger reach in it.
+ * (a zoomed window lays out in its size over the zoom), and reads every HUD
+ * size. `shots` takes `<window>@<HUD size>[+items|+log|+open]`: `+items` opens
+ * the panel of quick slots, `+log` the log, `+open` every panel.
+ * `walk` takes one `<window>@<HUD size>` and prints what the keyboard, a pad,
+ * the mouse and (`PMD_PROBE_PHONE=1`) a finger reach in it.
+ * `resize` takes a window and drags its width over the edge between the slim
+ * row and the cards, there and back.
  * `PMD_PROBE_FULL=1` stages four requests and a party of eight.
  * `PMD_PROBE_PHONE=1` is a touch phone (DPR 2.75), `PMD_PROBE_TABLET=1` a
  * touch tablet with the stick and the buttons on screen, `PMD_PROBE_EMPTY=1` leaves
  * the quick slots empty, `PMD_PROBE_TURNS=5` fills the log.
- * `PMD_PROBE_ALSO="uprightA"` turns more developer
- * switches on (another layout this one is shown with).
+ * `PMD_PROBE_SWITCHES="hudBarSide"` turns developer switches on.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
  */
 const fs = require('node:fs');
@@ -28,8 +28,7 @@ const { chromium } = require('playwright');
 const { bootToHub, enterDungeon, takeTurn } = require('@singularity/pmd-capture/automation');
 
 const [, , BASE = 'http://localhost:4201', OUT = '/tmp/hud-small-screens', MODE = 'measure', LIST = '1366x768 1280x720 1536x864 1920x1080'] = process.argv;
-const LAYOUT = MODE !== 'measure' ? LIST.split(':')[0] : process.env.PMD_PROBE_LAYOUT || 'now';
-const TOGGLES = { a: 'hudBarA', b: 'hudBarB', c: 'hudBarC', d1: 'hudBarD1', d2: 'hudBarD2' };
+const SWITCHES = (process.env.PMD_PROBE_SWITCHES || '').split(' ').filter(Boolean);
 const PREFS = (process.env.PMD_PROBE_PREFS || '0.75 1 1.25 1.5 1.75 2').split(' ').map(Number);
 const FULL = Boolean(process.env.PMD_PROBE_FULL);
 const PHONE = Boolean(process.env.PMD_PROBE_PHONE);
@@ -37,7 +36,6 @@ const TABLET = Boolean(process.env.PMD_PROBE_TABLET);
 const BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
 const MOVES = ['Thunderbolt', 'Double-Edge', 'Quick Attack', 'Thunder Wave'];
 const ITEMS = [['oran_berry', 3], ['reviver_seed', 1], ['max_elixir', 2], ['sitrus_berry', 1], ['pecha_berry', 2], ['luminous_orb', 1], ['iron_thorn', 12], ['sleep_seed', 1]];
-const NAMES = [/Oran Berry/, /Reviver Seed/, /Max Elixir/, /Sitrus Berry/, /Pecha Berry/, /Luminous Orb/, /Iron Thorn/, /Sleep Seed/];
 const PEERS = [['Mika', 'Eevee', 31, 44], ['Jo', 'Squirtle', 9, 40], ['Ren', 'Riolu', 38, 38], ['Ada', 'Mudkip', 22, 41], ['Kai', 'Vulpix', 35, 36], ['Lin', 'Skitty', 17, 33]];
 const PIECES = {
     party: '.side-wrap', vitals: '.vitals', pill: 'app-dungeon-floor-pill .pill', map: '.minimap-plate',
@@ -69,21 +67,19 @@ const read = page => page.evaluate(pieces => {
         const r = [...document.querySelectorAll(selector)].find(seen)?.getBoundingClientRect();
         if (r) hud[name] = { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
     }
-    const layoutOf = () => { const f = document.querySelector('.hud-frame'); return f?.getAttribute('data-bar-layout') ? `${f.getAttribute('data-bar-layout')}/${f.classList.contains('low') ? 'low' : 'roomy'}` : ''; };
     const has = (selector, name) => document.querySelector(selector)?.classList.contains(name) ?? false;
     const overlay = document.querySelector('app-dungeon-hud-overlay');
-    // A row that scrolls is as wide as its view, and what it hides is not outside the bar.
-    const scroller = document.querySelector('app-dungeon-quick-items.scrolls');
-    if (scroller && hud.items) {
-        const r = scroller.getBoundingClientRect();
-        hud.items = { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
-        delete hud.system;
-    }
+    // The slim row's items that show whole, no arrow over them.
+    const strip = document.querySelector('app-dungeon-quick-items.row .slots');
+    const over = [...document.querySelectorAll('app-dungeon-quick-items .edge')].map(el => el.getBoundingClientRect());
+    const view = strip?.getBoundingClientRect();
+    const inSight = view ? [...strip.querySelectorAll('.slot')].map(el => el.getBoundingClientRect()).filter(r => r.left >= view.left - 1 && r.right <= view.right + 1 && !over.some(o => r.left < o.right - 1 && r.right > o.left + 1)).length : 0;
+    if (document.querySelector('app-dungeon-quick-items.panel') && hud.items) { hud.panel = hud.items; delete hud.items; }
     const pad = [...document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)')].filter(seen).map(el => {
         const r = el.getBoundingClientRect();
         return { name: el.textContent.trim().split(/\s/)[0] || 'stick', l: r.left, t: r.top, r: r.right, b: r.bottom };
     });
-    const targets = [...document.querySelectorAll('.bottom-bar button')].filter(el => seen(el) && !scroller?.contains(el)).map(el => el.getBoundingClientRect());
+    const targets = [...document.querySelectorAll('.bottom-bar button')].filter(el => seen(el) && !el.closest('.slots')).map(el => el.getBoundingClientRect());
     const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect();
     const picture = document.querySelector('#game-container')?.getBoundingClientRect();
     return {
@@ -93,14 +89,18 @@ const read = page => page.evaluate(pieces => {
         box: [overlay.clientWidth, overlay.clientHeight],
         room: document.querySelector('.bar-slot')?.clientWidth ?? 0,
         phone: has('.hud-frame', 'phone'),
-        tight: has('.hud-frame', 'tight'),
-        shape: has('app-dungeon-quick-items', 'icons') ? 'least' : has('app-dungeon-quick-items', 'half') ? 'half' : has('app-dungeon-move-cards', 'paired') ? 'paired' : 'wide',
-        layout: layoutOf(),
+        shape: has('.hud-frame', 'row-bar') ? 'row' : has('.hud-frame', 'low') ? (has('app-dungeon-quick-items', 'panel') ? 'panel' : 'cards') : 'roomy',
+        inSight,
         slots: [...document.querySelectorAll('app-dungeon-quick-items .strip .slot')].filter(seen).length,
         vitals: document.querySelector('.hud-frame')?.getAttribute('data-vitals') ?? '',
         smallest: targets.length ? Math.round(Math.min(...targets.map(r => Math.min(r.width, r.height))) * 10) / 10 : 0,
         outside: targets.filter(r => bar && (r.left < bar.left - 1 || r.right > bar.right + 1 || r.top < bar.top - 1 || r.bottom > bar.bottom + 1)).length,
-        cut: [...document.querySelectorAll('app-dungeon-move-cards .name')].filter(el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 14).map(el => el.textContent),
+        cut: [...document.querySelectorAll('app-dungeon-move-cards .name')].filter(el => {
+            // Of the text itself: scrollWidth is rounded, and half a pixel too much is an ellipsis.
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect().width > el.getBoundingClientRect().width;
+        }).map(el => el.textContent),
     };
 }, PIECES);
 
@@ -131,27 +131,14 @@ function underPad({ hud, pad }) {
     return pad.length ? out.join(' ') || 'clear of the pad' : '';
 }
 
-/** The eight items into the eight quick slots, each through the bar's own "choose an item". */
-async function fillSlots(page) {
-    await page.evaluate(items => items.forEach(([id, n]) => window.__pmdTestApi.grantRunItems(id, n)), ITEMS);
-    for (let slot = 0; slot < ITEMS.length; slot++) {
-        // The DOM's own click: a phone's buttons stand over the bar, and one layout keeps the slots behind a button.
-        await page.evaluate(n => document.querySelector(`[data-strip-cell="${n}"]`).click(), slot + 1);
-        const item = page.locator('.ground-menu li', { hasText: NAMES[slot] }).first();
-        await item.waitFor({ timeout: 5_000 });
-        await item.evaluate(el => (el.querySelector('button') ?? el).click());
-        await page.waitForFunction(() => !document.querySelector('.ground-menu'), undefined, { timeout: 2_000 }).catch(() => page.keyboard.press('Escape'));
+/** The eight items into the bag and the eight quick slots. */
+const fillSlots = page => page.evaluate(async items => {
+    const api = window.__pmdTestApi;
+    for (const [slot, [id, n]] of items.entries()) {
+        api.grantRunItems(id, n);
+        await api.assignQuickSlot(slot, id);
     }
-}
-
-/** The same on a phone, whose layout may draw no cells: the slots go to the save, which the next floor reads. */
-async function storeSlots(page) {
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await settled(page);
-    await fillSlots(page);
-    await page.setViewportSize({ width: 393, height: 873 });
-    await settled(page);
-}
+}, ITEMS);
 
 /** One standard pad, pressed by index. */
 const FAKE_PAD = () => {
@@ -207,63 +194,136 @@ async function walk(page) {
             console.log(`${how} ${first.group}: ${names.join(' | ')}`);
         }
     };
-    if (PHONE && LAYOUT.startsWith('d')) {
-        const row = () => page.evaluate(() => {
-            const el = document.querySelector('app-dungeon-quick-items');
-            return { at: Math.round(el.scrollLeft), of: el.scrollWidth - el.clientWidth };
-        });
-        const turn = () => page.evaluate(() => { const s = window.__pmdTestApi.dungeonState(); return { turn: s.turnNumber ?? s.turn, pp: document.querySelector('app-dungeon-move-cards .pp')?.textContent.trim() }; });
-        const inView = () => page.evaluate(() => {
-            const r = document.activeElement.getBoundingClientRect();
-            const v = document.querySelector('app-dungeon-quick-items').getBoundingClientRect();
-            return r.left >= v.left - 1 && r.right <= v.right + 1;
-        });
-        const slot = await page.locator('app-dungeon-quick-items .slot').nth(1).boundingBox();
-        console.log('row before a swipe:', JSON.stringify(await row()));
-        const cdp = await page.context().newCDPSession(page);
-        const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: slot.y + slot.height / 2 }] });
-        await touch('touchStart', slot.x + slot.width / 2);
-        for (let i = 1; i <= 10; i++) {
-            await touch('touchMove', slot.x + slot.width / 2 - 8 * i);
-            await frames(1);
-        }
-        await touch('touchEnd');
-        await frames(12);
-        console.log('row after a swipe that began on a slot:', JSON.stringify(await row()), JSON.stringify(await open()));
-        await page.evaluate(() => { document.querySelector('app-dungeon-quick-items').scrollLeft = 0; });
-        for (let hop = 0; hop < 9 && (await at()).group !== 'items'; hop++) await page.keyboard.press('F6');
-        const names = [];
-        for (let i = 0; i < 7; i++) {
-            await page.keyboard.press('ArrowRight');
+    if ((await read(page)).shape === 'panel') {
+        const button = page.locator('.sys.quick');
+        const turn = () => page.evaluate(() => { const s = window.__pmdTestApi.dungeonState(); return `turn ${s.turnNumber ?? s.turn}, ${s.player.position.x},${s.player.position.y}`; });
+        const look = async label => { await frames(6); console.log(label.padEnd(34), JSON.stringify(await open()), PHONE ? '' : JSON.stringify(await at()), await turn()); };
+        const shut = async () => { for (let i = 0; i < 4 && ((await open()).menu || (await open()).strip); i++) { await page.keyboard.press('Escape'); await frames(8); } };
+        const beside = async press => { const r = await page.locator('#game-container').boundingBox(); await press(r.x + r.width * 0.3, r.y + r.height * 0.55); };
+        if (TABLET) {
+            await button.tap();
+            await look('finger, button:');
+            await beside((x, y) => page.touchscreen.tap(x, y));
+            await look('finger, beside the panel:');
+            await button.tap();
+            await page.locator('app-dungeon-quick-items .slot').first().tap();
+            await look('finger, slot 1:');
+            await shut();
+            await button.tap();
             await frames(4);
+            await page.locator('app-touch-controls button', { hasText: /^\s*B/ }).first().tap();
+            await look('finger, the pad\'s B:');
+            return;
         }
-        names.push((await at()).name, await inView());
-        await page.keyboard.press('F6');
-        await page.keyboard.press('End');
-        await frames(4);
-        names.push((await at()).name, await inView());
-        console.log('keys along the row, last slot then the end:', JSON.stringify(names), JSON.stringify(await row()));
-        await page.keyboard.press('Escape');
-        await frames(4);
-        const before = await turn();
-        await page.locator('app-dungeon-move-cards .card').first().tap();
-        await page.waitForFunction(pp => document.querySelector('app-dungeon-move-cards .pp')?.textContent.trim() !== pp, before.pp, { timeout: 8000 }).catch(() => 0);
-        console.log('finger on move 1:', JSON.stringify(before), '->', JSON.stringify(await turn()));
+        const steps = async (how, next, press, back, arrow) => {
+            for (let i = 0; i < 9 && (await at()).group !== 'system'; i++) await next();
+            await press();
+            await look(`${how}, button opened:`);
+            const seen = [];
+            for (const way of ['Right', 'Right', 'Right', 'Down', 'Left', 'Up']) {
+                await arrow(way);
+                const now = await at();
+                seen.push(`${way} ${now.name.split(',')[0]}${now.ring ? '' : ' (NO RING)'}`);
+            }
+            console.log(`${how}, about the panel:`, seen.join(' | '));
+            await back();
+            await look(`${how}, shut:`);
+            await press();
+            await press();
+            await look(`${how}, slot 1 pressed:`);
+            await shut();
+            await look(`${how}, menu backed out of:`);
+            for (let i = 0; i < 2 && (await at()).group !== 'game'; i++) { await page.keyboard.press('Escape'); await frames(4); }
+        };
+        await steps('keys', () => page.keyboard.press('F6'), () => page.keyboard.press('Enter'), () => page.keyboard.press('Escape'), way => page.keyboard.press(`Arrow${way}`));
+        await page.evaluate(() => window.__probePad.connect());
+        await steps('pad', () => pad(11), () => pad(0), () => pad(1), way => pad({ Up: 12, Down: 13, Left: 14, Right: 15 }[way]));
+        await shut();
+        await button.click();
+        await look('mouse, button:');
+        await beside((x, y) => page.mouse.click(x, y));
+        await look('mouse, beside the panel:');
+        await button.click();
+        await page.locator('app-dungeon-quick-items .slot').first().click();
+        await look('mouse, slot 1:');
+        await shut();
         return;
     }
-    if (PHONE) {
-        for (const name of ['.sys.quick', '.sys.bag', '.sys.menu', '.strip .slot']) {
-            const target = page.locator(`app-dungeon-quick-items ${name}`).first();
-            if (!(await target.isVisible().catch(() => false))) { console.log(`finger ${name}: not drawn`); continue; }
-            await target.tap();
-            await frames(6);
-            console.log(`finger ${name}:`, JSON.stringify(await open()));
-            for (let i = 0; i < 3 && (await open()).menu; i++) {
-                await page.keyboard.press('Escape');
-                await frames(6);
+    if ((await read(page)).shape === 'row') {
+        const row = () => page.evaluate(() => {
+            const box = document.querySelector('app-dungeon-quick-items .slots');
+            const view = box.getBoundingClientRect();
+            const arrows = [...document.querySelectorAll('app-dungeon-quick-items .edge')];
+            const over = arrows.map(el => el.getBoundingClientRect());
+            const clear = el => { const r = el.getBoundingClientRect(); return r.left >= view.left - 1 && r.right <= view.right + 1 && !over.some(o => r.left < o.right - 1 && r.right > o.left + 1); };
+            const active = document.activeElement;
+            return {
+                seen: [...box.querySelectorAll('.slot')].filter(clear).map(el => el.querySelector('.slot-no').textContent).join(''),
+                arrows: arrows.map(el => (el.classList.contains('before') ? '<' : '>')).join(''),
+                focus: active.closest('app-dungeon-quick-items, app-dungeon-move-cards') ? `${(active.getAttribute('aria-label') || active.textContent.trim()).split(',')[0]}${getComputedStyle(active).outlineStyle === 'none' ? ' NO RING' : ''}${active.matches('.slot') && !clear(active) ? ' COVERED' : ''}` : '-',
+            };
+        });
+        const say = async label => { await frames(5); console.log(label.padEnd(30), Object.values(await row()).join('  '), (await open()).menu ? 'menu open' : ''); };
+        const press = async how => {
+            await say(`${how}, at the start:`);
+            for (const side of ['after', 'after', 'after', 'before', 'before', 'before']) {
+                const arrow = page.locator(`app-dungeon-quick-items .edge.${side}`);
+                if (!(await arrow.count())) continue;
+                await (how === 'finger' ? arrow.tap() : arrow.click());
+                await say(`${how}, ${side === 'after' ? 'right' : 'left'} arrow:`);
             }
-            await frames(6);
+        };
+        await press(PHONE ? 'finger' : 'mouse');
+        if (PHONE) {
+            const slot = await page.locator('app-dungeon-quick-items .slot').nth(2).boundingBox();
+            const cdp = await page.context().newCDPSession(page);
+            const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: slot.y + slot.height / 2 }] });
+            const x = slot.x + slot.width / 2;
+            await touch('touchStart', x);
+            for (let i = 1; i <= 10; i++) { await touch('touchMove', x - 6 * i); await frames(1); }
+            await touch('touchEnd');
+            await frames(20);
+            await say('swipe that began on a slot:');
+            for (const name of ['.bag', '.menu']) {
+                await page.locator(`app-dungeon-quick-items .sys${name}`).tap();
+                await say(`finger, ${name}:`);
+                for (let i = 0; i < 3 && (await open()).menu; i++) { await page.keyboard.press('Escape'); await frames(6); }
+            }
+            const pp = () => page.locator('app-dungeon-move-cards .pp').first().textContent();
+            const was = await pp();
+            await page.locator('app-dungeon-move-cards .card').first().tap();
+            await page.waitForFunction(old => document.querySelector('app-dungeon-move-cards .pp')?.textContent !== old, was, { timeout: 8000 }).catch(() => 0);
+            console.log('finger, move 1: PP', was.trim(), '->', (await pp()).trim());
+            return;
         }
+        const box = await page.locator('app-dungeon-quick-items .slots').boundingBox();
+        await page.mouse.move(box.x + 10, box.y + 10);
+        await page.mouse.wheel(0, 120);
+        await say('mouse, wheel down:');
+        await page.mouse.wheel(0, -120);
+        await frames(30);
+        await page.mouse.wheel(0, -120);
+        await say('mouse, wheel up:');
+        await page.mouse.move(box.x, 40);
+        for (let i = 0; i < 9 && (await at()).group !== 'items'; i++) await page.keyboard.press('F6');
+        await say('keys, F6 to the items:');
+        for (let i = 0; i < 8; i++) { await page.keyboard.press('ArrowRight'); await say('keys, Right:'); }
+        await page.keyboard.press('PageDown');
+        await say('keys, Page Down:');
+        for (let i = 0; i < 4; i++) {
+            await page.keyboard.press('Tab');
+            await say('keys, Tab:');
+            if ((await row()).focus.startsWith('Next')) { await page.keyboard.press('Enter'); await say('keys, Enter on it:'); break; }
+        }
+        await page.keyboard.press('Escape');
+        await frames(4);
+        await page.evaluate(() => window.__probePad.connect());
+        for (let i = 0; i < 9 && (await at()).group !== 'items'; i++) await pad(11);
+        for (let i = 0; i < 4; i++) { await pad(15); await say('pad, d-pad right:'); }
+        await pad(7);
+        await say('pad, RT:');
+        await page.keyboard.press('Escape');
+        await frames(4);
         return;
     }
     await tour('keys', () => page.keyboard.press('F6'), () => page.keyboard.press('ArrowRight'));
@@ -273,20 +333,12 @@ async function walk(page) {
     await page.evaluate(() => window.__probePad.connect());
     await frames(4);
     await tour('pad', () => pad(11), () => pad(15));
-    if (LAYOUT.startsWith('d')) {
-        const strip = () => page.evaluate(() => ({ open: document.querySelector('.sys.quick').getAttribute('aria-expanded'), kept: JSON.parse(localStorage.getItem('pmd:ui-settings') || '{}').dungeonHud?.quickItems ?? 'never folded' }));
+    {
         const chat = () => page.evaluate(() => {
             const panel = document.querySelector('.chat-panel');
             const r = panel.getBoundingClientRect();
             return { size: `${Math.round(r.width)}x${Math.round(r.height)}`, folded: panel.classList.contains('log-folded'), typing: document.activeElement?.className.includes('talk-input') ?? false, newest: panel.querySelector('.chat-log > :last-child')?.textContent.trim().slice(0, 40) };
         });
-        console.log('slots at the start:', JSON.stringify(await strip()));
-        await page.locator('.sys.quick').click();
-        await settled(page);
-        console.log('slots, button pressed:', JSON.stringify(await strip()));
-        await page.locator('.sys.quick').click();
-        await settled(page);
-        console.log('slots, pressed again:', JSON.stringify(await strip()));
         console.log('log at rest:', JSON.stringify(await chat()));
         await page.keyboard.press('Enter');
         await settled(page);
@@ -324,24 +376,6 @@ async function walk(page) {
         await page.keyboard.press('l');
         await settled(page);
         console.log('log, L again:', JSON.stringify(await chat()));
-    } else if (await page.locator('.sys.quick').count()) {
-        const to = async next => { for (let i = 0; i < 9 && (await at()).group !== 'system'; i++) await next(); };
-        await to(() => page.keyboard.press('F6'));
-        await page.keyboard.press('Enter');
-        console.log('keys, button opened:', JSON.stringify(await open()), JSON.stringify(await at()));
-        await page.keyboard.press('ArrowDown');
-        console.log('keys, down a row:', JSON.stringify(await at()));
-        await page.keyboard.press('Escape');
-        console.log('keys, Escape:', JSON.stringify(await open()), JSON.stringify(await at()));
-        await page.keyboard.press('Escape');
-        await to(() => pad(11));
-        await pad(0);
-        console.log('pad, button opened:', JSON.stringify(await open()), JSON.stringify(await at()));
-        await pad(1);
-        console.log('pad, B:', JSON.stringify(await open()), JSON.stringify(await at()));
-        await page.locator('.sys.quick').click();
-        console.log('mouse, button opened:', JSON.stringify(await open()), JSON.stringify(await at()));
-        if (process.env.PMD_PROBE_SHOT) await page.screenshot({ path: path.join(OUT, `${LAYOUT}-walk-slots.jpg`), type: 'jpeg', quality: 86 });
     }
     await page.locator('app-dungeon-quick-items .slot').first().click();
     await frames(6);
@@ -359,7 +393,7 @@ async function walk(page) {
     const { hud } = await read(page);
     const { width, height } = page.viewportSize();
     console.log('log, L key:', seen.join(' -> '), wrong(hud, width, height).join(' ') || 'fits');
-    if (process.env.PMD_PROBE_SHOT) await page.screenshot({ path: path.join(OUT, `${LAYOUT}-walk-log.jpg`), type: 'jpeg', quality: 86 });
+    if (process.env.PMD_PROBE_SHOT) await page.screenshot({ path: path.join(OUT, 'walk-log.jpg'), type: 'jpeg', quality: 86 });
     const grip = page.locator('.chat-resize');
     if (await grip.isVisible()) {
         const box = await grip.boundingBox();
@@ -375,7 +409,7 @@ async function walk(page) {
 
 async function floor(browser) {
     const context = await browser.newContext({ baseURL: BASE, ...(PHONE ? { viewport: { width: 393, height: 873 }, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true } : { viewport: { width: 1920, height: 1080 }, ...(TABLET ? { isMobile: true, hasTouch: true } : {}) }) });
-    const on = [TOGGLES[LAYOUT], ...(process.env.PMD_PROBE_ALSO || '').split(' ')].filter(Boolean);
+    const on = SWITCHES;
     if (on.length) await context.addInitScript(ids => localStorage.setItem('pmd.devTools.toggles.v1', JSON.stringify(Object.fromEntries(ids.map(id => [id, true])))), on);
     if (MODE === 'walk') await context.addInitScript(FAKE_PAD);
     const page = await context.newPage();
@@ -409,7 +443,7 @@ async function floor(browser) {
             name, species, hp, maxHp, floor: 1, rankTier: 2 + i, location: 'dungeon', level: 9 + i, x: (p.position.x + 2 + i) * 24, y: p.position.y * 24,
         }));
     }, PEERS.slice(0, FULL ? 6 : 2));
-    if (!process.env.PMD_PROBE_EMPTY) await (PHONE ? storeSlots(page) : fillSlots(page));
+    if (!process.env.PMD_PROBE_EMPTY) await fillSlots(page);
     for (let i = 0; i < Number(process.env.PMD_PROBE_TURNS || 1); i++) {
         await takeTurn(page, () => page.keyboard.press(i % 2 ? '2' : 'Space')).catch(e => console.warn('[turn]', e.message));
     }
@@ -430,7 +464,10 @@ async function floor(browser) {
         const page = await floor(browser);
         const say = async (label, width, height, open) => {
             await settled(page);
-            if (open === '+log') {
+            if (open === '+items') {
+                await page.evaluate(() => document.querySelector('.sys.quick').click());
+                await settled(page);
+            } else if (open === '+log') {
                 await page.keyboard.press('l');
                 await settled(page);
             } else if (open) {
@@ -444,13 +481,37 @@ async function floor(browser) {
             const off = hud.pill ? Math.round((hud.pill.l + hud.pill.r) / 2 - width / 2) : '-';
             console.log([
                 label.padEnd(22), `box=${at.box.join('x')}`.padEnd(14), `room=${at.room}`.padEnd(10),
-                (at.layout || (at.phone ? 'phone' : at.shape)).padEnd(8), at.tight ? 'tight' : '     ', `slots=${at.slots}`, `least=${at.smallest}px`.padEnd(11),
+                at.shape.padEnd(6), `sight=${at.inSight}`, `slots=${at.slots}`, `least=${at.smallest}px`.padEnd(11),
                 `log=${hud.log ? hud.log.r - hud.log.l : 0}`.padEnd(8), `pill=${off > 0 ? '+' : ''}${off}`.padEnd(9), at.vitals.padEnd(11),
                 wrong(hud, width, height).join(' ') || 'fits', hud.bar && hud.bar.b > at.foot + 1 ? `bar>PICTURE:${Math.round(hud.bar.b - at.foot)}px` : '', at.outside ? `outside=${at.outside}` : '', underPad(at), at.cut.length ? `cut=${at.cut}` : '',
             ].join(' '));
         };
-        for (const item of LIST.replace(/^\w+:/, '').split(' ').map(s => s.replace(/^\w+:/, ''))) {
-            const [, w, h, at, open] = /^(\d+)x(\d+)(?:@([\d.]+))?(\+open|\+log)?$/.exec(item);
+        for (const item of LIST.split(' ')) {
+            const [, w, h, at, open] = /^(\d+)x(\d+)(?:@([\d.]+))?(\+open|\+log|\+items)?$/.exec(item);
+            if (MODE === 'resize') {
+                const shape = () => page.evaluate(() => (document.querySelector('.hud-frame.row-bar') ? 'row' : 'cards'));
+                const widths = [];
+                for (let x = -30; x <= 40; x += 5) widths.push(Number(w) + x);
+                for (const way of [widths, [...widths].reverse()]) {
+                    const seen = [];
+                    for (const width of way) {
+                        await page.setViewportSize({ width, height: Number(h) });
+                        await settled(page);
+                        // Every shape drawn in the next second's half: more than one is a flicker.
+                        const drawn = await page.evaluate(async () => {
+                            const all = new Set();
+                            for (let i = 0; i < 20; i++) {
+                                await new Promise(r => requestAnimationFrame(() => r(null)));
+                                all.add(document.querySelector('.hud-frame.row-bar') ? 'row' : 'cards');
+                            }
+                            return all.size;
+                        });
+                        seen.push(`${width}:${await shape()}${drawn > 1 ? ' FLICKERS' : ''}`);
+                    }
+                    console.log(way === widths ? 'wider:   ' : 'narrower:', seen.join(' '));
+                }
+                continue;
+            }
             if (MODE === 'measure') {
                 const zoom = Number(at || 100) / 100;
                 const [width, height] = [Math.round(w / zoom), Math.round(h / zoom)];
@@ -462,12 +523,12 @@ async function floor(browser) {
             } else {
                 await page.setViewportSize({ width: Number(w), height: Number(h) });
                 await page.evaluate(p => window.__pmdTestApi.uiScale(p), Number(at || 1));
-                await say(`${LAYOUT} ${item}`, Number(w), Number(h), open);
+                await say(item, Number(w), Number(h), open);
                 if (MODE === 'walk') {
                     await walk(page);
                     continue;
                 }
-                const name = `${process.env.PMD_PROBE_NAME || LAYOUT}-${FULL ? 'full-' : ''}${w}x${h}-${at || 1}x${open ? open.replace('+', '-') : ''}.jpg`;
+                const name = `${process.env.PMD_PROBE_NAME || 'hud'}-${FULL ? 'full-' : ''}${w}x${h}-${at || 1}x${open ? open.replace('+', '-') : ''}.jpg`;
                 await page.screenshot({ path: path.join(OUT, name), type: 'jpeg', quality: 86 });
             }
         }

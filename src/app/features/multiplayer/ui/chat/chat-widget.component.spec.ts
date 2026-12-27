@@ -8,7 +8,6 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../services/chat.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
-import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { PartySessionService } from '../../services/party-session.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -3288,10 +3287,9 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
  * other". Pinned on the stylesheet, since jsdom lays nothing out; the
  * layout itself is measured by the dungeon HUD (HUD_BAR_INLINE_START_VAR).
  */
-describe('ChatWidgetComponent — one line over the bar (a bar layout on trial, HudBarPlan.lineLog)', () => {
-    /** A floor in a window short of room, with layout D switched on. */
+describe('ChatWidgetComponent — one line over the dungeon’s bar (PhoneLayoutService.logOverBar)', () => {
+    /** A floor in a window short of room. */
     async function onALineFloor() {
-        TestBed.overrideProvider(DEV_TOOLS, { useValue: { isOn: (id: string) => id === 'hudBarD1' } });
         const ui = await onAFloor();
         TestBed.inject(PhoneLayoutService).setHudBox({ width: 1280, height: 720 });
         ui.detect();
@@ -3303,11 +3301,9 @@ describe('ChatWidgetComponent — one line over the bar (a bar layout on trial, 
         const panel = ui.panel()!;
         expect(panel.classList.contains('over-bar')).toBe(true);
         expect(panel.classList.contains('log-folded')).toBe(true);
-        expect(TestBed.inject(PhoneLayoutService).logOpen()).toBe(false);
         panel.querySelector<HTMLButtonElement>('.compact-chat')!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
-        expect(TestBed.inject(PhoneLayoutService).logOpen()).toBe(true);
     });
 
     it('Enter opens it, and a line sent puts it back to one line', async () => {

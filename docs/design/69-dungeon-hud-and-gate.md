@@ -595,8 +595,9 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
   pressed in focus mode while slot n is not drawn hands focus back to the
   cell that held it.
 
-**On a phone** (2026-12-10): held upright a page is one row of as many as
-fit, in the same order: the quick slots, then the rest of the bag, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
+**Low on space** (owner 2026-12-27, §7): the eight are in the bar, or where
+they do not fit behind one button, never both. In small room, a phone held
+upright included, the slots that hold an item scroll in one slim row. On its
 side (2026-12-23) the whole bar is put away unless the player asks
 for its slim row, which has the first one to four slots (§7).
 
@@ -1438,20 +1439,47 @@ space, so it does not add one.
 4×190, items 4×64 + gaps, Bag/Menu 72. The bar is 150 tall; the overlay
 reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.ts:83`).
 
-**A big text size** (#7763, owner 2026-12-24: "make the panels themselves fit
-at the largest text size"). The UI size setting makes the design box smaller:
-a 1920x1080 window at 2x lays out in 960x540. `hud-fit.ts` says how the HUD
-gives way, and nothing in it applies at the normal size, whose box is never
-under 1920x1080, nor on a phone:
+**The bottom bar goes by the room there is, never by the device** (owner
+2026-12-27; `HudBarShape`, `hud-fit.ts`, read by `PhoneLayoutService.barShape`):
 
-| Room | What gives |
-|---|---|
-| Box under 1900 wide (`tight`) | the bar's slot is the row right of the log and is contained, so the bar's width no longer widens the frame's columns past the screen; the map and the requests are capped at the width left |
-| Bar's row under 1200 | the move cards stand two by two, the whole name over the key, the type and the PP |
-| Under 800 | four quick slots to a page, two by two |
-| Under 670 | Bag and Menu are their icons, named and with a tooltip |
-| Box under 1340 wide | HP stands over Belly |
-| Box under 1200 wide or 650 tall (`PhoneLayoutService.snug`) | the party panel, the log and the requests start folded; the log may be narrower; opened requests run down beside the Face strip, which moves to the bar's left end |
+| Shape | Where | What it draws |
+|---|---|---|
+| `roomy` | everywhere else | the cards with every fact, the eight slots with their pages, Bag and Menu with their words, the log beside it |
+| `cards` | **low on space**: a window 800 CSS px tall or less, a text size over normal, a box under 1900 design px wide, a phone layout, or the touch pad over the picture (`hudLowOnSpace`) | the four cards in one row with the name on a line of its own, the slots in two rows of four, Bag and Menu as icons, and the log on one line over the bar |
+| `row` | **small room**: a picture under 720 CSS px wide (`hudRoomSmall`; once small, 744 to go back, so a window dragged along the edge does not flicker) | one slim row: the moves, the items, which scroll, then Bag and Menu, which stand still |
+
+- **The slots are in plain view or behind one button, never both**
+  (`slotsFitBar`). On a computer they always fit, but for a window about 720
+  to 780 px wide at the largest text; on a tablet with the pad up, not at
+  the larger text sizes. The button opens the same strip over the bar until
+  an item is picked, Escape or B, or a press beside it, which costs no turn.
+- **The slim row** (`itemRow`) shares its width in this order: four moves of
+  47 to 55 CSS px or more, Bag and Menu, then the items. An arrow stands on
+  a side with more, on a whole cell, so no item shows cut, and goes on by the
+  items in sight; a swipe, the wheel, Page Up / Page Down, LT / RT and focus
+  scroll it too. Every button is 24 CSS px or more both ways (WCAG 2.2
+  SC 2.5.8) and follows the HUD size setting. Items in sight on a phone:
+
+  | Picture's width | Smallest HUD size | Normal | Largest |
+  |---|---|---|---|
+  | 360 CSS px | 3 | 3 | 2 |
+  | 393 CSS px | 3 | 3 | 2 |
+  | 430 CSS px | 4 | 3 | 2 |
+
+- **A move's name** is made smaller to fit its card, down to 12 CSS px, and
+  then ends in an ellipsis; its accessible name has it whole.
+- **The floor counter is on the screen's center line** in every shape
+  (`hudTopRow`). HP and Belly give way: beside it on one line, one over the
+  other, then under it; then the map shrinks; the counter wraps last.
+- **The log** starts as narrow as its footer allows, and its grip widens it.
+  On one line over the bar, the arrow or L opens it, Enter or its chat button
+  opens it on the text field, and a line sent or Escape folds it back.
+
+A big text size (#7763, owner 2026-12-24) makes the design box smaller: a
+1920x1080 window at 2x lays out in 960x540. Under 1200 wide or 650 tall
+(`PhoneLayoutService.snug`) the party panel, the log and the requests start
+folded. The bar's slot is contained, so its width widens no column.
+Pictures: [`hud-small-screens`](../reference/hud-small-screens/index.md).
 
 What a player opens in a snug HUD is remembered apart from the roomy one
 (`dungeonHudSnug`, §3.1), so changing the text size never changes the other
@@ -1465,8 +1493,7 @@ short side ≤ 500px):
 - **Desktop / tablet**: as §3.
 - **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is put away
   unless the player asks for its slim row (below). A desktop window this
-  small keeps **2 move cards + a "More" card** that opens the wheel, and its
-  item slots collapse into the Bag button with a count. Party cards and log
+  small has the bar its width has room for (above). Party cards and log
   default collapsed. Minimap defaults small.
   - **Decided (owner's yes, 2026-12-22, on the four-move pictures): the bar
     is hidden by default.** The owner: "It just feels like it should
@@ -1501,6 +1528,8 @@ short side ≤ 500px):
     - **Turned on** in Settings, Controls, "Moves and items on screen"
       (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
       everybody until then.
+    - **On trial, off by default:** a Dev tools switch (`hudBarSide`) keeps the
+      four moves in sight there without the setting.
     - **The slim row:** one row 42 CSS px high at the normal HUD size (31 at
       the smallest, 83 at the largest), above START, with no panel.
       First each known move, with its name, type and PP (or the word for why
@@ -1523,33 +1552,14 @@ short side ≤ 500px):
     - **The log** put away is one 44 px icon. Open, it scrolls, stops over L,
       and on a first run starts open with the "Chat unlocks…" line last.
     - **The menu and the bag** are centered over START.
-- **Phone, portrait**: the bar is the quick items: **one row of four
-  cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
-  cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
-  flip became the pager on 2026-12-10.)
-  - **2026-12-10 (owner playtest):** the row pages through the same order
-    as the desktop's strip, four at a time: quick slots 1-4, then 5-8, then
-    the rest of the bag. ‹ and › (each a slot's size), a sideways swipe and
-    the arrow keys off the row's ends turn it, each turn said once through
-    the HUD announcer ("Quick slots 5 to 8, page 2 of 4", "Rest of the bag,
-    page 3 of 4"); Up / Down stay put on the one row. A floor starts on
-    1-4. This replaces 2026-12-09's flip ("Show quick slots 5 to 8"),
-    which could only swap the two rows of slots.
-  - The row is only what is drawn: Shift+5 is slot 5 whichever page shows,
-    and an empty slot tapped chooses its item, as on the desktop.
-  - Every cell, ‹, ›, Bag and Menu are 24 CSS px or more both ways
-    (WCAG 2.2 SC 2.5.8) and follow the HUD size setting (owner 2026-12-26):
-    `$phone-control`, 76 design px, is 30 CSS px at the normal size on a
-    393 px phone, 24 at the smallest and 60 at the largest. They were held
-    at 44 CSS px, so the setting did nothing to them; L, R and START open
-    the same things with big buttons. The row shows as many slots as fit
-    (`phoneRowSlots`: all eight at the normal size), Bag and Menu are
-    their icons, named and with a tooltip, and there is no page count under
-    them: the slots' numbers say which these are.
-    `ui-scale-probe.spec.ts` holds the boxes and turns the page both ways;
-    `hud-text-size.spec.ts` holds the setting on four screens.
+- **Phone, portrait**: the slim row (above). Party cards collapsed; the log
+  in the band under the picture.
+  - Shift+5 and R's wheel have all eight slots, whatever is in sight. An
+    empty slot is not drawn; the bag's own "Quick slot" fills one.
+  - `ui-scale-probe.spec.ts` holds the boxes and takes the arrows to the last
+    item and back; `hud-text-size.spec.ts` holds the shapes and the setting.
   - The bar's cover (`hudBarCover`) and the camera framing measure the
-    taller bar as they measure any bar contents.
+    row as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.
 
 **Gate breakpoints** (pane width in zoomed px): **≥ 1100** three columns;
