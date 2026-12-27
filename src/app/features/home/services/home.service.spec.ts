@@ -13,6 +13,7 @@ import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
+import { HOME_PLAN_START } from '../view-3d/rooms/home-plan';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -207,6 +208,10 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(Object.keys(sent.pack).sort()).toEqual(['pieces', 'rooms', 'ways']);
             save.home['placed'] = kept([]);
             expect(await service.buildMine()).not.toHaveProperty('pack');
+            // Rooms that were built are a home of its owner's, with nothing in them too.
+            const plan = { rooms: HOME_PLAN_START.rooms.slice(0, 1), ways: {} };
+            save.home['placed'] = [{ ...kept([])[0], rooms: { 'home-1': { plan } } }];
+            expect(await service.buildMine()).toMatchObject({ pack: { rooms: plan.rooms, pieces: [] } });
         } finally {
             usePacks(false);
         }

@@ -74,7 +74,7 @@ import { AmbienceService } from '../../core/services/ambience/ambience.service';
 import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { QuickSlotsService } from '../../features/dungeon/services/quick-slots/quick-slots.service';
-import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
+import { districtTextureLedger, pokemonSheetsHeld, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
 import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
 import { ACCESSORIES, parseAccessoryIds } from '../../shared/config/accessories.config';
@@ -5468,7 +5468,8 @@ export class TestApiService implements TestApiHookSink {
              * `district-texture-budget.ts`): every texture's RGBA estimate,
              * the budget, the town art left after the last sweep, and the
              * recent evictions (the front door's release among them), and
-             * `frontDoorMb`, the boot and title art still resident.
+             * `frontDoorMb`, the boot and title art still resident, and
+             * `pokemon`, the species whose sheets are held and their size.
              *
              *   __pmdTestApi.textureBudget()
              *   __pmdTestApi.textureBudget({ mb: 16 })    // probe a phone's budget; { mb: null } for the device's
@@ -5482,7 +5483,7 @@ export class TestApiService implements TestApiHookSink {
                 }
                 // `frontDoorMb`: boot and title art still resident (front-door-textures.ts), 0 once released.
                 const frontDoorMb = Math.round((frontDoorResidentBytes(scene.textures) / (1024 * 1024)) * 100) / 100;
-                return { ...textureBudgetReport(scene.textures), frontDoorMb };
+                return { ...textureBudgetReport(scene.textures), frontDoorMb, pokemon: pokemonSheetsHeld(scene.textures) };
             },
 
             /**

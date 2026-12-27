@@ -200,7 +200,8 @@ keeps the client and api-time consuming identical schema + seed logic.
     (`SyncService.reloadIfRestoredInPlay`). A guest's run is replaced whole
     by the account's save, never merged into it.
 - Quiz is repeatable forever from the hub quiz tent (doc 08 §6) — retakes
-  add a new starter to the roster, never reset `quizCompletedAt`.
+  add a new starter to the roster as its leader and end a Town look, never
+  reset `quizCompletedAt`.
 
 ## Definition of done (M3 client / M5 server)
 

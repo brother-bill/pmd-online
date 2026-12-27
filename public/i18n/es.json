@@ -6415,6 +6415,10 @@
                         "label": "Correr",
                         "touch": "B"
                     },
+                    "wait": {
+                        "label": "Esperar / Descansar",
+                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno"
+                    },
                     "mute": {
                         "label": "Silenciar",
                         "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
@@ -10530,6 +10534,7 @@
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
                 "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón.",
                 "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeonWaitTouch": "Esperar un turno sin actuar: mantén {{sprint}} en la pantalla y toca {{attack}}. Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
                 "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
             }
@@ -23791,7 +23796,8 @@
                 "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa.",
                 "yardPrize": "Es un premio del Patio de juegos. Sudowoodo no lo vende.",
                 "pondPrize": "Es un premio del Estanque de Whiscash. Sudowoodo no lo vende.",
-                "crafted": "Hay que fabricarlo. Sudowoodo no lo vende."
+                "crafted": "Hay que fabricarlo. Sudowoodo no lo vende.",
+                "unsold": "Hoy no está a la venta."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
             "buy": "Comprar",
@@ -23835,7 +23841,20 @@
             "goIn": "Entrar",
             "ready": "La tienda está lista.",
             "plainInfo": "Mientras tanto, puedes comprar en esta lista.",
-            "buyNamed": "Comprar {{name}} por {{price}}"
+            "buyNamed": "Comprar {{name}} por {{price}}",
+            "whole": {
+                "open": "Comprar todo lo de esta sala",
+                "stands": "{{count}} en esta sala",
+                "each": "{{price}} Poké por unidad",
+                "none": "Nada",
+                "amount": "Cuántos: {{name}}",
+                "total": "Total: {{price}} Poké",
+                "left": "Te quedarán {{money}} Poké",
+                "full": "No cabe. En una casa caben {{most}} tipos de muebles.",
+                "tooMany": "Quita lo que no cabe: {{count}}",
+                "bought": "Comprado: {{count}}. Todo te espera en casa.",
+                "failed": "No se ha comprado nada ni se ha cobrado nada."
+            }
         },
         "panel": {
             "label": "El panel lateral",

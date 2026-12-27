@@ -2353,7 +2353,7 @@ export class BulletinBoardDialogComponent {
             })
             : 'gone';
         if (outcome === 'reclaimed') {
-            void this.rescueConfirm.confirm(jobId).catch(this.crashReports.reportRejection('board/rescue-reconfirm'));
+            void this.rescueConfirm.reclaimed(jobId).catch(this.crashReports.reportRejection('board/rescue-reconfirm'));
         }
         if (outcome === 'stale') return;
         if (outcome === 'reclaimed' || outcome === 'unavailable') {

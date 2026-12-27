@@ -7,6 +7,7 @@ import {
     provideAppInitializer,
     type EnvironmentProviders,
 } from '@angular/core';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { SceneService } from '../scene/scene.service';
@@ -26,6 +27,9 @@ export interface TabCrashMarker {
     readonly pixelRatio: string;
     /** The build the page was running, which need not be the one that reports it. */
     readonly build: string;
+    /** When the page started, and when it last said it was on screen (epoch ms). Absent from a marker of a build before 2026-12-27. */
+    readonly since?: number;
+    readonly at?: number;
 }
 
 /** A stored marker, or null when there is none or it is not one. */
@@ -41,7 +45,35 @@ export function parseTabCrashMarker(raw: string | null): TabCrashMarker | null {
     const { scene, orientation, pixelRatio, build } = value;
     if (typeof scene !== 'string' || typeof pixelRatio !== 'string' || typeof build !== 'string') return null;
     if (orientation !== 'portrait' && orientation !== 'landscape') return null;
-    return { scene, orientation, pixelRatio, build };
+    const { since, at } = value;
+    const times = typeof since === 'number' && typeof at === 'number' ? { since, at } : {};
+    return { scene, orientation, pixelRatio, build, ...times };
+}
+
+/** A span as a tag: the first of these it is under, `longer`, or `unknown` when it was not measured. */
+const SPANS: readonly (readonly [label: string, minutes: number])[] = [
+    ['<30s', 0.5], ['<2m', 2], ['<10m', 10], ['<30m', 30], ['<2h', 120],
+];
+export function spanTag(ms: number | undefined): string {
+    if (ms === undefined || !(ms >= 0)) return 'unknown';
+    return SPANS.find(([, minutes]) => ms < minutes * 60_000)?.[0] ?? 'longer';
+}
+
+/**
+ * Whether a page that found a marker is a session the browser RESTORED, not
+ * a page it killed: a browser closed with the game on screen and opened again.
+ * Chromium ends the page of a closing browser without `pagehide`; Firefox
+ * sends it, but restores the sessionStorage it had saved before. In both the
+ * restored tab says `back_forward` and still has the marker (measured in
+ * Chromium 148 and Firefox ESR, 2026-12-27); a tab Chromium killed says `reload`.
+ *
+ * Never for WebKit, which is every browser on an iPhone: it reloads a killed
+ * page as a back/forward load (`WebPageProxy::launchProcessForReload`), so
+ * `back_forward` is what a real one may say there.
+ */
+export function isRestoredSession(navigation: string, userAgent: string): boolean {
+    const webKit = /AppleWebKit/.test(userAgent) && !/Chrom(?:e|ium)\//.test(userAgent);
+    return navigation === 'back_forward' && !webKit;
 }
 
 /**
@@ -56,18 +88,25 @@ export function parseTabCrashMarker(raw: string | null): TabCrashMarker | null {
  * neither, and that boot sends one report: the scene, the orientation, the
  * pixel ratio and the build, as they were on the page that died.
  *
+ * A browser that was closed and brought its tabs back is not reported
+ * (`isRestoredSession`): 9 of the first 21 reports were that, all on a
+ * desktop (Sentry PMD-ONLINE-HA, 2026-12-27).
+ *
  * What it cannot tell apart, so a count is a ceiling:
- *  - a crash of the whole browser, or a device that lost power, where the
- *    browser restores the tab's sessionStorage afterwards;
+ *  - Safari closed and opened again, if it ends the page without `pagehide`
+ *    too. The `away` tag sorts these: a page Safari killed is back within
+ *    seconds, a browser opened again usually is not;
  *  - a tab opened with a copy of this one's sessionStorage (duplicated, or
  *    `window.open` with its opener) while this one is on screen.
  *
- * The `navigation` tag sorts these out: in Chromium 148 a killed tab that is
- * reloaded says `reload`, and a copied one `navigate` (2026-12-24).
+ * The `navigation` tag sorts these out in Chromium 148: a killed tab that is
+ * reloaded says `reload`, and a copied one `navigate` (2026-12-24). `ran` is
+ * how long the page had been up: memory that grows ends one late, not early.
  *
  * What it misses: a page killed in the background (the marker is off by
  * then, and the player was not looking), one killed before Angular started,
- * and a browser that refuses sessionStorage.
+ * one that Chromium or Firefox brought back from its history, and a browser
+ * that refuses sessionStorage.
  */
 @Injectable({ providedIn: 'root' })
 export class TabCrashMarkerService {
@@ -80,6 +119,7 @@ export class TabCrashMarkerService {
     private started = false;
     /** The marker as last written, so a resize drag does not write the same one each frame. */
     private written: string | null = null;
+    private readonly since = Date.now();
 
     /** Reports what the last page in this tab left, then marks this one. Called once, at boot. */
     start(): void {
@@ -94,7 +134,10 @@ export class TabCrashMarkerService {
         // first report, so one sent before the stamp lands would leave every
         // later report of this page without a build. `load` never rejects.
         const stamped = this.build.load();
-        if (left) void stamped.then(() => this.report(left));
+        if (left && !isRestoredSession(this.navigationType(), win.navigator.userAgent)) {
+            const away = left.at === undefined ? undefined : this.since - left.at;
+            void stamped.then(() => this.report(left, away));
+        }
 
         const mark = () => this.mark();
         const clear = () => this.clear();
@@ -107,7 +150,12 @@ export class TabCrashMarkerService {
         win.addEventListener('resize', mark);
         // As the scene starts, before it loads: loading is when memory grows.
         const offVisit = this.scenes.onVisitStart(mark);
+        // Says when the page was last alive: a page that dies leaves no other trace of it.
+        const beat = win.setInterval(() => {
+            if (this.written !== null) this.mark(true);
+        }, BALANCE.tabCrashBeatMs);
         this.destroyRef.onDestroy(() => {
+            win.clearInterval(beat);
             this.document.removeEventListener('visibilitychange', visibility);
             win.removeEventListener('pagehide', clear);
             win.removeEventListener('pageshow', mark);
@@ -127,12 +175,14 @@ export class TabCrashMarkerService {
         return this.document.visibilityState === 'visible';
     }
 
-    private mark(): void {
+    private mark(beat = false): void {
         if (!this.onScreen()) return;
-        const marker = JSON.stringify(this.now());
-        if (marker === this.written) return;
+        const now = this.now();
+        const marker = JSON.stringify(now);
+        if (marker === this.written && !beat) return;
         try {
-            this.document.defaultView?.sessionStorage.setItem(TAB_CRASH_MARKER_KEY, marker);
+            this.document.defaultView?.sessionStorage.setItem(
+                TAB_CRASH_MARKER_KEY, JSON.stringify({ ...now, since: this.since, at: Date.now() }));
             this.written = marker;
         } catch {
             // Storage refused or full: this tab's crash goes unreported.
@@ -168,13 +218,15 @@ export class TabCrashMarkerService {
         };
     }
 
-    private report(left: TabCrashMarker): void {
+    private report(left: TabCrashMarker, away: number | undefined): void {
         this.crashReports.captureDegradation(TAB_CRASH_REPORT.where, TAB_CRASH_REPORT.message, {
             scene: left.scene,
             orientation: left.orientation,
             pixel_ratio: left.pixelRatio,
             build: left.build,
             navigation: this.navigationType(),
+            ran: spanTag(left.at === undefined || left.since === undefined ? undefined : left.at - left.since),
+            away: spanTag(away),
         });
     }
 

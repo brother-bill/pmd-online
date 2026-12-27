@@ -696,12 +696,37 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
+**Buying a whole room** (owner 2026-12-27). In Sudowoodo's walk-in shop one
+button lists the furniture of the room the player is in
+(`WaresRoomListDialogComponent`), a line for each kind, starting with what
+they do not have yet; the room's wall and floor are lines too, off at the
+start. Nothing is paid before Buy.
+
+- The list and the money are one purchase (`SaveService.buyHomeWares`). The
+  debit and a receipt (`deedPurchase: { kind: 'wares', mark, price }`) are one
+  profile write; the home write after it brings all the furniture and `mark`.
+  A save that stopped between the two is settled by the same
+  `recoverDeedPurchase()` as a deed: the furniture is there, or the money goes
+  back to what the player carries.
+- It is held against the home as it is saved when Buy is pressed: another
+  tab's purchase, another game day, a home with no space for a kind
+  (`PACK_HOME_MOST.wares`) or over `SAVE_LIMITS.homeBytes` refuses all of it,
+  and nothing is paid.
+- The server is asked about one line, which settles the day. The others are
+  held to `WARE_ROOM_TABLE` here, by the rule and the list the server itself
+  uses: a room has up to seventy-seven kinds, and its check takes one at a
+  time.
+- The wall and floor on the list are the ones on show. Most rooms of the pack
+  have none of their own for sale: in the shop they stand with
+  `STAND_IN_LOOK`, which is the line; in a showroom, with the pack's own
+  walls, there is no line for it.
+
 **The home of the furniture packs** (2026-12-23). A host who furnished it
 sends it along in the same snapshot, as `pack` (`HomePackSchema`: rooms,
 openings and pieces, 48 KB at most, and nothing else of the save). An older
-client drops the key and shows the old rooms, and so does a visitor whose
-device has no 3D. Everyone else walks into it from the host's door
-(`PackVisitDialogComponent`):
+client drops the key and shows the old rooms. A visitor whose device has no
+3D keeps the one plain 2D room. Everyone else walks into it from the host's
+door (`PackVisitDialogComponent`):
 
 - Doors, drawers, lamps and seats work for that visit only, and the party
   members inside one home see each other and what they use
@@ -709,8 +734,15 @@ device has no 3D. Everyone else walks into it from the host's door
 - When the host saves a change, the visitor is shown it and stays where they
   stand; one who was sitting gets up. When the host leaves, the visitor is
   let out.
-- A host who has put no furniture in the new home is still visited in the old
-  rooms, and so are the model homes.
+- Nobody is shown the old rooms (owner, 2026-12-27). A home sent with no
+  `pack`, as every one published before that day's release is, or with one
+  that cannot be read, is the bare home its tier starts with, one room for a
+  tent, as its owner sees it before placing anything (`homeToVisit`, decided
+  on the visitor's side). A host who built rooms and put nothing in them is
+  visited in those rooms.
+- The model homes are furnished with the packs' pieces in
+  `model-home-rooms.ts` (stills: `previews/visited-homes/`).
+- The residents say their line of the day when talked to, as in the old rooms.
 
 The ordinary live visit touches no save and needs no server. A visitor who
 has never signed in can visit; a guest owner can host. Friend deeds and

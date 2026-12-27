@@ -124,7 +124,7 @@ export class HomeResidentsService {
      * `<key>.species_<slug>` first and falls back to the plain key.
      */
     lineKey(
-        entry: PmdRosterEntry,
+        entry: Pick<PmdRosterEntry, 'id'>,
         dayKey: string,
         roomOrLineCount: RoomLayout | number | undefined = undefined,
     ): string {
@@ -143,6 +143,17 @@ export class HomeResidentsService {
         const mood = moods[seed % moods.length];
         const line = (Math.floor(seed / moods.length) % lineCount) + 1;
         return `story.home.resident.${mood}.${line}`;
+    }
+
+    /**
+     * The line they say when talked to, their species' own where there is one:
+     * a missing key renders AS the key (doc 14 §3), which is how "none" is told.
+     */
+    spokenKey(entry: Pick<PmdRosterEntry, 'id' | 'species'>, dayKey: string, translate: (key: string) => unknown, room?: RoomLayout): string {
+        const base = this.lineKey(entry, dayKey, room);
+        const variant = this.speciesVariantKey(base, entry.species);
+        const text = translate(variant);
+        return typeof text === 'string' && text !== variant ? variant : base;
     }
 
     speciesVariantKey(key: string, species: string): string {

@@ -341,6 +341,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'packRooms.tap.*': one(PACK_ROOM_ACTIONS),
     'packRooms.pad.*': one(PACK_ROOM_ACTIONS),
     'packRooms.leave.*': one(['title', 'body', 'save', 'discard', 'stay']),
+    'packRooms.wares.whole.*': one(['open', 'stands', 'each', 'none', 'amount', 'total', 'left', 'full', 'tooMany', 'bought', 'failed']),
     'packRooms.wares.*': one([
         'title', 'trackRoom', 'trackedRooms', 'looksInfo', 'todayInfo', 'roomsInfo', 'roomsOnly', 'elsewhere', 'forSale', 'next', 'keys', 'choose', 'row', 'exit', 'shut', 'retry', 'broken', 'counterComing', 'counterFailed', 'goIn', 'ready', 'plainInfo',
         'alikeBack', 'noneTracked', 'shelf.today', 'shelf.rooms', 'shelf.tracked', 'shelf.emotes', 'shelf.outfits', 'shelf.ground', 'shelf.more',

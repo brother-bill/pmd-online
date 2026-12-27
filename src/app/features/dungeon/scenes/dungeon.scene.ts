@@ -176,6 +176,7 @@ import {
 import type {
     BoardCarry,
     LeaderSwitchHost,
+    LeaderSwitchRefusal,
     PartyCarry,
     SwitchCandidate,
 } from '../lib/turn-system';
@@ -345,6 +346,7 @@ import {
 } from '../../multiplayer/lib/mp-spawn';
 import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { heldBackCopy, heldBackVitals, waitingCarry, type HeldBackAlly } from '../lib/held-back';
+import { missingBody, reportMissingPartner, type MissingPartnerHow } from '../lib/missing-partners';
 import { bodyIdOf, memberIdOf, renameHeldBack, renameKey, renameTeamMember, teamByMember } from '../lib/team-ids';
 import { bossCrowd, entrantPeers, spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState, ShopDebtEntry } from '../../multiplayer/lib/floor-state';
@@ -1306,6 +1308,10 @@ export class DungeonScene extends BaseScene {
     private allyCarry = new Map<string, PartyCarry>();
     /** Allies on the run with no body on this floor, by entity id (`holdBack`). */
     private heldBack?: Map<string, HeldBackAlly>;
+    /** The bodies this floor put down for the team, to find one that is gone (`reportLostPartners`). */
+    private partnerBodies?: EnemyEntity[];
+    /** A leader switch is rebuilding the team: another waits until everyone stands again. */
+    private leaderSwitching = false;
     /**
      * A party floor's escort clients whose sprite would not load here. The
      * shared ledger still lists them (`floorEscortSnapshots`), so nobody's
@@ -4461,6 +4467,7 @@ export class DungeonScene extends BaseScene {
             this.turnsOnFloorCarry = undefined;
             this.allyCarry.clear();
             this.heldBack?.clear();
+            this.partnerBodies = [];
             this.storyGuestHealed.clear();
             // Mega is a per-run battle state — a fresh/resumed run starts
             // un-evolved (the leader re-megas in battle). Floor advances
@@ -7940,6 +7947,8 @@ export class DungeonScene extends BaseScene {
             void this.persistLeader().catch(
                 this.crashReports.reportRejection('dungeon/persist-leader'),
             );
+            // Save & leave is what brings a missing partner back, so ask here
+            DungeonScene.reportLostPartners(this);
             // A Rest walks the team home, and leaving a dungeon frees every
             // stuck item (owner, 2026-12-04; doc 30 §1.4): the parked bag
             // and the team's held items alike.
@@ -8015,7 +8024,7 @@ export class DungeonScene extends BaseScene {
         // the menu greyed the row out on the board as it was when the page
         // opened, and an enemy can have stepped in beside us since.
         this.onBus(AppEvents.SWITCH_DUNGEON_LEADER, async ({ allyId }) => {
-            const refusal = await switchDungeonLeader(this.leaderSwitchHost(), allyId);
+            const refusal = await this.switchLeader(allyId);
             if (refusal) {
                 this.dungeonTurnStore.addMessage(leaderSwitchRefusalKey(refusal));
             }
@@ -11458,6 +11467,7 @@ export class DungeonScene extends BaseScene {
             pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
             moveLinks: this.turnEngine?.getMoveLinks(),
         };
+        DungeonScene.reportLostPartners(this);
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             // Multiplayer escorts carry through FloorSync's shared ledger;
@@ -11500,9 +11510,52 @@ export class DungeonScene extends BaseScene {
      */
     private holdBack(id: string, ally: HeldBackAlly, sameFloor: boolean): void {
         this.heldBack ??= new Map();
-        const said = sameFloor && this.heldBack.has(id);
+        const before = this.heldBack.get(id);
+        const said = sameFloor && before !== undefined && !before.arriving;
         this.heldBack.set(id, { ...ally, carry: waitingCarry(ally.carry) });
         if (!said) this.sayFellBehind(ally.name);
+    }
+
+    /**
+     * The team about to walk in, kept until each one stands (`HeldBackAlly.
+     * arriving`). One already waiting keeps its own record, which says that
+     * the log has named it.
+     */
+    private expectArrivals(party: readonly PmdRosterEntry[], freshEntry: boolean): void {
+        this.heldBack ??= new Map();
+        for (const read of party) {
+            const member = DungeonScene.underPresentId(this, read);
+            const carry = this.allyCarry.get(member.id);
+            if (this.heldBack.has(member.id) || (!freshEntry && !carry)) continue;
+            this.heldBack.set(member.id, {
+                name: member.nickname ?? member.species,
+                entry: member,
+                carry: waitingCarry(carry),
+                arriving: true,
+            });
+        }
+    }
+
+    /**
+     * Partners this floor put down that are gone or not drawn, with no faint
+     * to say why (`missing-partners.ts`). Static, as `teamItemHolders` is, so
+     * the scene doubles the specs drive need none of it.
+     */
+    private static reportLostPartners(scene: DungeonScene): void {
+        for (const body of scene.partnerBodies ?? []) {
+            const how = missingBody(body, id => scene.entityGrid?.getById(id) === body);
+            if (how) scene.reportMissing(how, 'leaving', scene.allyRoster.get(body.id)?.partySlot);
+        }
+        scene.partnerBodies = [];
+    }
+
+    private reportMissing(how: MissingPartnerHow, seenAt: 'arrival' | 'leaving', slot: number | undefined): void {
+        reportMissingPartner(this.crashReports, how, {
+            seenAt,
+            dungeonId: this.run.dungeon()?.id ?? '',
+            floor: this.dungeonTurnStore.floorNumber(),
+            slot,
+        });
     }
 
     private sayFellBehind(name: string): void {
@@ -11581,6 +11634,16 @@ export class DungeonScene extends BaseScene {
         }
         // First-clear cap (doc 02 §3.1) — the same rule the leader took.
         party = party.map(m => firstClearEntrant(m, this.firstClearCap));
+        // The team was read behind awaits: this floor may be gone already
+        if (this.entityGrid !== grid) return;
+        this.expectArrivals(party, freshEntry);
+        // Somebody of the last floor's team the save no longer has on it: no body can be built for them.
+        for (const [id, entry] of lastFloor) {
+            const now = DungeonScene.presentId(this, id);
+            const onTheRun = this.allyCarry.has(now) || this.heldBack?.has(now) === true;
+            const onTheTeam = party.some(m => DungeonScene.presentId(this, m.id) === now);
+            if (!freshEntry && onTheRun && !onTheTeam) this.reportMissing('no-place', 'arrival', entry.partySlot);
+        }
         for (const read of party) {
             // The register may have named it since the team was read
             const member = DungeonScene.underPresentId(this, read);
@@ -11604,13 +11667,15 @@ export class DungeonScene extends BaseScene {
             const spawned = pos !== null && await this.spawnAllyEntity(member, pos);
             // Torn down meanwhile: this build has nobody to place any more.
             if (this.entityGrid !== grid) return;
+            // The register may have named it while its sprite loaded, too
+            const { id } = DungeonScene.underPresentId(this, member);
             if (spawned) {
-                this.heldBack?.delete(member.id);
+                this.heldBack?.delete(id);
             } else {
-                this.holdBack(member.id, {
+                this.holdBack(id, {
                     name: member.nickname ?? member.species,
-                    entry: member,
-                    carry: this.allyCarry.get(member.id),
+                    entry: { ...member, id },
+                    carry: this.allyCarry.get(id),
                 }, sameFloor);
             }
         }
@@ -12291,6 +12356,7 @@ export class DungeonScene extends BaseScene {
             return false;
         }
         this.allyRoster.set(entry.id, entry);
+        (this.partnerBodies ??= []).push(ally);
         return true;
     }
 
@@ -12318,6 +12384,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * One switch at a time. The team walks back in one by one, each behind its
+     * sprite's load, and a second switch asked for meanwhile captured a board
+     * the last partner was not on yet (player report 2026-12-26).
+     */
+    private async switchLeader(allyId: string): Promise<LeaderSwitchRefusal | null> {
+        if (this.leaderSwitching) return 'not-your-turn';
+        this.leaderSwitching = true;
+        try {
+            return await switchDungeonLeader(this.leaderSwitchHost(), allyId);
+        } finally {
+            this.leaderSwitching = false;
+        }
+    }
+
+    /**
      * The seven steps of a switch, bound to this scene (`leader-switch.ts`
      * owns the order and the refusals; this owns the machinery).
      */
@@ -12341,7 +12422,9 @@ export class DungeonScene extends BaseScene {
                     candidates,
                     allyId,
                     dungeonActive: this.dungeonTurnStore.dungeonActive(),
-                    playerTurn: this.dungeonTurnStore.isPlayerTurn(),
+                    // Not the phase alone: it still says 'player' while a
+                    // floor is being built, with half the team on it.
+                    playerTurn: this.dungeonTurnStore.isPlayerTurn() && this.turnEngine?.playerPromptOpen() === true,
                     canSwitchLeader: this.dungeonTurnStore.canSwitchLeader(),
                     locked: this.dungeonTurnStore.leaderSwitchLocked(),
                 };
@@ -15935,6 +16018,19 @@ export class DungeonScene extends BaseScene {
         ally.updateStatusIndicator(ally.statuses ?? []);
     }
 
+    /**
+     * Give back the sheets of Pokémon this floor did not ask for: the last
+     * floors' wild ones (`PokemonLoaderService.sweepStretch`). The leader's
+     * caches and the cutscene stage hold theirs across floors, so those stay.
+     */
+    private freeLeftSprites(): void {
+        this.pokemonLoader.sweepStretch(this, new Set([
+            ...(this.leaderManager ? [this.leaderManager] : []),
+            ...this.pokemonManagers.values(),
+            ...(this.cutsceneStage?.heldManagers() ?? []),
+        ]));
+    }
+
     /** Hold `manager` as the leader's sprite, drawn in `coat`. */
     private holdLeaderSprite(manager: PokemonSpriteManager | undefined, coat: SpriteVariant): void {
         this.leaderManager = manager;
@@ -16594,7 +16690,7 @@ export class DungeonScene extends BaseScene {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
                     // A fresh claim is too new to confirm: this starts the
                     // confirmer's background retry for it.
-                    void this.rescueConfirm.confirm(jobId)
+                    void this.rescueConfirm.reclaimed(jobId)
                         .catch(this.crashReports.reportRejection('dungeon/rescue-reconfirm'));
                 } else {
                     this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'
@@ -18200,6 +18296,7 @@ export class DungeonScene extends BaseScene {
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
         if (!faded || this.sceneVisit !== visit) return;
+        this.pokemonLoader.beginStretch();
 
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
@@ -18277,6 +18374,8 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
+        // The way out of a side room leads back to the same wild Pokémon.
+        if (!toSecretRoom && this.sceneVisit === visit) this.freeLeftSprites();
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();

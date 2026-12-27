@@ -429,6 +429,9 @@ helper.
   delta decides. A wheel event less than `BALANCE.listWheelGapMs` (180 ms)
   after the last one is the same gesture and turns nothing, so a trackpad's
   inertia turns one page, not ten.
+- A list with a declared count inside a column that scrolls (the make-room
+  panel's storage, 2026-12-27) leaves the wheel to the column: its page can be
+  taller than the column shows.
 - A list of ONE page leaves the wheel alone, so a column that scrolls still
   scrolls under a short list. A list with more pages cancels the scroll for
   the whole gesture, at an end too: no free scrolling inside a list (§8),

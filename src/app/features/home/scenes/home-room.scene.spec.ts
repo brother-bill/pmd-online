@@ -93,7 +93,7 @@ describe('dedicated base room input', () => {
 
 /** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
 const WALK_HELPERS = {
-    ...Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'leaveYardCamp', 'roomDoor']
+    ...Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'leaveYardCamp', 'roomDoor', 'staysPlain2d', 'visitsPlainRoom']
         .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown])),
     // The Decorate door's rule reads it (`roomDoor`): no dev preview here.
     mapPreview: { active: () => false },

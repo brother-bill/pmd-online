@@ -49,8 +49,11 @@ interface StoredSettings {
  *   the HUD dock shows a speaker button for as long as it is on.
  * - `muteInBackground`, ON by default (owner 2026-12-10; the row is
  *   Settings → Audio): while it is on, the game is silent whenever the page
- *   is hidden (another tab, a minimized window). The page state comes from
- *   `visibilitychange`, armed in `start()` (`provideAudioSettings()`).
+ *   is hidden (another tab, a minimized window, a locked phone). The page
+ *   state comes from the page's own events, armed in `start()`
+ *   (`provideAudioSettings()`). A level of 0 does not stop a phone from
+ *   starting the music again, so `AudioGraphService` also pauses everything,
+ *   told through `onBackgroundSilence` inside the event itself.
  *
  * Either one makes `silenced` true, and `musicGain` and `sfxGain` read 0
  * while it is. Every sound in the game already goes through one of those
@@ -70,6 +73,9 @@ export class AudioSettingsService {
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private started = false;
+    private readonly silenceListeners = new Set<(silenced: boolean) => void>();
+    /** What the listeners were last told. */
+    private silenceTold = false;
 
     readonly master = this._master.asReadonly();
     readonly music = this._music.asReadonly();
@@ -78,11 +84,14 @@ export class AudioSettingsService {
     readonly muted = this._muted.asReadonly();
     /** The "Mute when the tab is in the background" setting. */
     readonly muteInBackground = this._muteInBackground.asReadonly();
-    /** The page is hidden (`document.visibilityState`), as of the last `visibilitychange`. */
+    /** The page is hidden, frozen or put away, as of its last event (`start`). */
     readonly pageHidden = this._pageHidden.asReadonly();
 
+    /** The page is in the background, and the player wants it silent there. */
+    readonly backgroundSilenced = computed(() => this._muteInBackground() && this._pageHidden());
+
     /** Nothing should sound: the quick mute, or a hidden page with background mute on. */
-    readonly silenced = computed(() => this._muted() || (this._muteInBackground() && this._pageHidden()));
+    readonly silenced = computed(() => this._muted() || this.backgroundSilenced());
 
     /** Effective music multiplier (master × music), 0 while `silenced`. */
     readonly musicGain = computed(() => (this.silenced() ? 0 : this._master() * this._music()));
@@ -124,9 +133,14 @@ export class AudioSettingsService {
     }
 
     /**
-     * Follow the page's visibility, for `muteInBackground`, and the other
-     * open tabs of the game (owner 2026-12-09: the quick mute has to mute
-     * them too). Every tab keeps these settings in the one localStorage
+     * Follow the page into the background and back, for `muteInBackground`.
+     * `visibilitychange` alone can come late or not at all (an iPhone sent to
+     * the home screen from Safari's tab overview), so `pagehide` and `freeze`
+     * count as leaving too. Any sign of the page in front ends it, a key or a
+     * tap included, so a missed return can never leave the game silent.
+     *
+     * It follows the other open tabs of the game too (owner 2026-12-09: the
+     * quick mute has to mute them). Every tab keeps these settings in the one localStorage
      * record, and the browser fires `storage` in every OTHER tab of the
      * origin when one writes it, so a tab that hears it takes the record as
      * its own: the mute, the background switch and the sliders. Taking the
@@ -139,10 +153,23 @@ export class AudioSettingsService {
         if (this.started) return;
         this.started = true;
         const doc = this.document;
-        const read = () => this._pageHidden.set(doc.visibilityState === 'hidden');
-        read();
-        doc.addEventListener('visibilitychange', read);
         const view = doc.defaultView;
+        const page = (hidden: boolean) => {
+            if (hidden === this._pageHidden()) return;
+            this._pageHidden.set(hidden);
+            this.tellSilence();
+        };
+        const read = () => page(doc.visibilityState === 'hidden');
+        const away = () => page(true);
+        read();
+        const inDocument = { visibilitychange: read, freeze: away, resume: read };
+        // `focus` is the window's own: not captured, or a control focused by script would count.
+        const inWindow = { pagehide: away, pageshow: read, focus: read };
+        for (const [type, heard] of Object.entries(inDocument)) doc.addEventListener(type, heard);
+        for (const [type, heard] of Object.entries(inWindow)) view?.addEventListener(type, heard);
+        // Captured, so the sound is back before anything retries it on the same gesture.
+        const gestures = ['pointerdown', 'keydown'];
+        for (const type of gestures) view?.addEventListener(type, read, { capture: true, passive: true });
         const sync = (event: StorageEvent) => {
             // A null key is another tab's localStorage.clear(): nothing to take.
             if (event.key !== STORAGE_KEY || event.newValue === null) return;
@@ -151,12 +178,32 @@ export class AudioSettingsService {
             } catch {
                 /* another tab wrote something unreadable: keep ours */
             }
+            this.tellSilence();
         };
         view?.addEventListener('storage', sync);
         this.destroyRef.onDestroy(() => {
-            doc.removeEventListener('visibilitychange', read);
+            for (const [type, heard] of Object.entries(inDocument)) doc.removeEventListener(type, heard);
+            for (const [type, heard] of Object.entries(inWindow)) view?.removeEventListener(type, heard);
+            for (const type of gestures) view?.removeEventListener(type, read, true);
             view?.removeEventListener('storage', sync);
         });
+    }
+
+    /**
+     * Hear `backgroundSilenced` change, inside the event that changed it. An
+     * effect is too late for this: a phone may freeze the page before one
+     * runs. Returns the undo.
+     */
+    onBackgroundSilence(listener: (silenced: boolean) => void): () => void {
+        this.silenceListeners.add(listener);
+        return () => this.silenceListeners.delete(listener);
+    }
+
+    private tellSilence(): void {
+        const silenced = this.backgroundSilenced();
+        if (silenced === this.silenceTold) return;
+        this.silenceTold = silenced;
+        for (const listener of [...this.silenceListeners]) listener(silenced);
     }
 
     setMuted(muted: boolean): void {
@@ -173,6 +220,7 @@ export class AudioSettingsService {
     setMuteInBackground(on: boolean): void {
         this._muteInBackground.set(on);
         this.persist();
+        this.tellSilence();
     }
 
     setMaster(value: number): void {

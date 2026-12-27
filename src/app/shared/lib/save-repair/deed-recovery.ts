@@ -177,3 +177,40 @@ export function decideYardRepair(receipt: YardPurchaseReceipt, state: YardWorldS
         ? { action: 'clear', outcome: 'completed' }
         : { action: 'refund', outcome: 'refunded' };
 }
+
+// ─── a room's furniture, bought whole (Sudowoodo's shop) ───
+
+/**
+ * The receipt for a list of furniture bought in one press, in the same
+ * `pmdProfile.deedPurchase` field and for the same reason: the money is on the
+ * profile, the furniture on the home. It is paid from what the player carries
+ * (`money`), not from the bank, so that is where a refund goes.
+ *
+ * `kind: 'wares'` and no `tier`, as a yard receipt has none: no build that
+ * does not know it takes it for a deed's.
+ */
+export interface WaresPurchaseReceipt {
+    kind: 'wares';
+    /** This purchase and no other; the home's record keeps it once the furniture is in it (`waresLanded`). */
+    mark: string;
+    price: number;
+    startedAt?: string;
+}
+
+/** Read one back, or `undefined` for anything this build cannot act on. */
+export function readWaresReceipt(stored: unknown): WaresPurchaseReceipt | undefined {
+    if (!stored || typeof stored !== 'object') return undefined;
+    const { kind, mark, price, startedAt } = stored as Record<string, unknown>;
+    if (kind !== 'wares' || typeof mark !== 'string' || !mark) return undefined;
+    if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) return undefined;
+    return { kind, mark, price, ...(typeof startedAt === 'string' ? { startedAt } : {}) };
+}
+
+/**
+ * Whether the furniture paid for is in the home: the write that brought it
+ * put the purchase's mark in the same record. Every purchase settles the
+ * receipt before it, so the last mark is the only one ever asked for.
+ */
+export function waresLanded(placed: readonly Record<string, unknown>[] | undefined, mark: string): boolean {
+    return (placed ?? []).some(record => record['bought'] === mark);
+}

@@ -39,8 +39,8 @@ export interface StarterChoiceResult {
     readonly species: string;
     readonly gender?: StarterGender;
     /**
-     * The confirm step offered Male and Female (the full list, a species that
-     * can be either), so `gender` is the player's own answer and the scene
+     * The confirm step offered Male and Female (a species that can be
+     * either), so `gender` is the player's own answer and the scene
      * keeps it. Absent, the gender is the rule's (`starterGender`).
      */
     readonly genderChosen?: true;
@@ -86,7 +86,7 @@ interface StarterCard {
  * story and the dialog has no cancel, so one mis-tap is never the decision;
  * Choose again hands the focus back to the card.
  *
- * ## Gender: the nature's on the cards, the player's in the full list
+ * ## Gender: the nature's first, then the player's
  *
  * The quiz asks no gender question. Every card and tile shows its gender as
  * an icon with the word beside it for a screen reader (`starterGender`: the
@@ -94,15 +94,12 @@ interface StarterCard {
  * any other starter its leaning in the tables or one roll). That is decided
  * once per dialog, so Choose again and Back show the same one.
  *
- * - The three suggested cards keep it: their confirm step offers no choice
- *   (owner 2026-12-02: "the gender assigned to the pokemon is based on their
- *   nature too").
- * - In the full list the confirm step offers Male and Female for a species
- *   that can be either, the tile's gender already pressed (owner 2026-12-23,
- *   for a player who wanted a female Shinx). The nature's own three get the
- *   choice too when they are picked there. A change shows on the question
- *   and the tile, never on a suggested card (`picked` is the list's alone),
- *   and the result says it was the player's (`genderChosen`).
+ * The confirm step then offers Male and Female for a species that can be
+ * either, that gender already pressed: in the full list (owner 2026-12-23,
+ * for a player who wanted a female Shinx) and on the three suggested cards
+ * (player report 2026-12-27: any starter should have the choice). A change
+ * shows on the question, the card and the tile alike, and the result says it
+ * was the player's (`genderChosen`).
  */
 @Component({
     selector: 'app-starter-choice-dialog',
@@ -214,7 +211,7 @@ interface StarterCard {
                  stay in view while it asks. The slot element is always
                  there (projection cannot reach into an @if); before a pick
                  it holds the hint and the way to the other view. -->
-            <div pmdDialogFooter class="confirm" [class.in-grid]="view() === 'grid'" aria-live="polite">
+            <div pmdDialogFooter class="confirm" [class.compact]="view() === 'grid' || genderOptions().length > 1" aria-live="polite">
                 @if (selected(); as name) {
                     <div class="asking">
                         <!-- The gender again beside the question, so the live
@@ -546,6 +543,11 @@ interface StarterCard {
                 line-height: 1.2;
             }
 
+            /* The compact footer: the full list's always, and the cards' once
+               it asks Male or Female, which stacked over Yes is taller than
+               the frame lets a footer be on a phone held sideways (its
+               words were clipped, probe 2026-12-27). */
+
             /* The full list, anywhere wider than an upright phone: the line
                and its buttons share one row, and the height they gave up is
                a row of tiles. The same height before and after a pick, so
@@ -555,7 +557,7 @@ interface StarterCard {
                    (a second would cost a row of tiles, and on a phone held
                    sideways push Choose again off the screen); only a box
                    too narrow for all three takes a second. */
-                .confirm.in-grid {
+                .confirm.compact {
                     display: flex;
                     flex-wrap: wrap;
                     align-items: center;
@@ -564,47 +566,47 @@ interface StarterCard {
                     margin-top: 4px;
                 }
 
-                .confirm.in-grid .hint,
-                .confirm.in-grid .question {
+                .confirm.compact .hint,
+                .confirm.compact .question {
                     margin: 0;
                 }
 
-                .confirm.in-grid .asking {
+                .confirm.compact .asking {
                     display: flex;
                     align-items: center;
                     gap: 14px;
                 }
 
-                .confirm.in-grid button {
+                .confirm.compact button {
                     min-height: max(24px, var(--ui-target-min));
                     margin: 0;
                     padding: 5px 14px;
                     font-size: 0.875rem;
                 }
 
-                .confirm.in-grid .answers,
-                .confirm.in-grid .genders {
+                .confirm.compact .answers,
+                .confirm.compact .genders {
                     flex-wrap: nowrap;
                 }
 
                 /* Its border is thicker than Back's, which it replaces: the
                    row stays Back's height. */
-                .confirm.in-grid .yes {
+                .confirm.compact .yes {
                     margin-block: -1px;
                 }
 
                 /* Japanese is set in the wider fallback face: smaller and
                    tighter, or the row is too long at every size. */
-                .confirm.in-grid:lang(ja),
-                .confirm.in-grid:lang(ja) .asking {
+                .confirm.compact:lang(ja),
+                .confirm.compact:lang(ja) .asking {
                     column-gap: 10px;
                 }
 
-                .confirm.in-grid:lang(ja) .question {
+                .confirm.compact:lang(ja) .question {
                     font-size: 0.8125rem;
                 }
 
-                .confirm.in-grid:lang(ja) button {
+                .confirm.compact:lang(ja) button {
                     padding-inline: 8px;
                     font-size: 0.75rem;
                 }
@@ -612,33 +614,33 @@ interface StarterCard {
 
             /* A phone held sideways, or a small tablet. */
             @media (min-width: 501px) and (max-width: 900px) {
-                .confirm.in-grid,
-                .confirm.in-grid .asking {
+                .confirm.compact,
+                .confirm.compact .asking {
                     column-gap: 8px;
                 }
 
-                .confirm.in-grid .answers,
-                .confirm.in-grid .genders {
+                .confirm.compact .answers,
+                .confirm.compact .genders {
                     gap: 6px;
                 }
 
-                .confirm.in-grid button {
+                .confirm.compact button {
                     padding-inline: 8px;
                 }
 
-                .confirm.in-grid:lang(ja),
-                .confirm.in-grid:lang(ja) .asking,
-                .confirm.in-grid:lang(ja) .answers,
-                .confirm.in-grid:lang(ja) .genders {
+                .confirm.compact:lang(ja),
+                .confirm.compact:lang(ja) .asking,
+                .confirm.compact:lang(ja) .answers,
+                .confirm.compact:lang(ja) .genders {
                     column-gap: 2px;
                 }
 
-                .confirm.in-grid:lang(ja) .question {
+                .confirm.compact:lang(ja) .question {
                     font-size: 0.75rem;
                 }
 
                 /* The least that keeps the focus ring off the words. */
-                .confirm.in-grid:lang(ja) button {
+                .confirm.compact:lang(ja) button {
                     padding-inline: 5px;
                 }
             }
@@ -650,7 +652,7 @@ interface StarterCard {
                and @angular/aria's grid then takes the focus back from Yes
                (2026-12-24). A long question takes two lines in its row. */
             @media (max-width: 500px), (max-width: 680px) and (orientation: portrait) {
-                .confirm.in-grid {
+                .confirm.compact {
                     display: flex;
                     flex-flow: column nowrap;
                     align-items: center;
@@ -658,8 +660,8 @@ interface StarterCard {
                     margin-top: 4px;
                 }
 
-                .confirm.in-grid .asking,
-                .confirm.in-grid .hint {
+                .confirm.compact .asking,
+                .confirm.compact .hint {
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -668,22 +670,22 @@ interface StarterCard {
                     margin: 0;
                 }
 
-                .confirm.in-grid .question {
+                .confirm.compact .question {
                     margin: 0;
                 }
 
-                .confirm.in-grid .genders {
+                .confirm.compact .genders {
                     flex: none;
                     flex-wrap: nowrap;
                     gap: 6px;
                 }
 
-                .confirm.in-grid button {
+                .confirm.compact button {
                     min-height: 44px;
                     margin: 0;
                 }
 
-                .confirm.in-grid .genders button {
+                .confirm.compact .genders button {
                     padding-inline: 8px;
                 }
             }
@@ -759,18 +761,18 @@ export class StarterChoiceDialogComponent {
     private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** Each species' gender, decided once per dialog: a roll is never shown twice differently. */
     private readonly genders = new Map<string, StarterGender | undefined>();
-    /** The genders the player pressed in the full list, which the suggested cards never read. */
+    /** The genders the player pressed on the confirm step, whichever view it stood in. */
     private readonly picked = signal<ReadonlyMap<string, StarterGender>>(new Map());
 
     protected readonly suitedCards = computed((): StarterCard[] =>
-        this.cardsFor(this.suited, species => this.genderOf(species)));
+        this.cardsFor(this.suited));
     protected readonly allCards = computed((): StarterCard[] =>
-        this.cardsFor(CHOOSABLE_STARTER_SPECIES, species => this.listGender(species)));
+        this.cardsFor(CHOOSABLE_STARTER_SPECIES));
 
-    /** What the confirm step offers: both genders in the full list for a species that has both, else nothing. */
+    /** What the confirm step offers: both genders for a species that has both, else nothing. */
     protected readonly genderOptions = computed((): readonly StarterGender[] => {
         const species = this.selected();
-        if (!species || this.view() !== 'grid') return [];
+        if (!species) return [];
         const options = speciesGenders(species);
         return options.length > 1 ? options : [];
     });
@@ -796,7 +798,7 @@ export class StarterChoiceDialogComponent {
         else this.dialogRef.close({ species, gender });
     }
 
-    /** Male or Female on the full list's confirm step. */
+    /** Male or Female on the confirm step. */
     protected pickGender(species: string, gender: StarterGender): void {
         this.picked.update(picked => new Map(picked).set(species, gender));
     }
@@ -844,22 +846,17 @@ export class StarterChoiceDialogComponent {
         return this.genders.get(species);
     }
 
-    /** The gender the full list shows: the player's own pick, or the quiz's. */
-    private listGender(species: string): StarterGender | undefined {
+    /** The gender shown for `species`, which is what Yes saves: the player's own pick, or the quiz's. */
+    protected shownGender(species: string): StarterGender | undefined {
         return this.picked().get(species) ?? this.genderOf(species);
     }
 
-    /** The gender the current view shows for `species`, which is what Yes saves. */
-    protected shownGender(species: string): StarterGender | undefined {
-        return this.view() === 'grid' ? this.listGender(species) : this.genderOf(species);
-    }
-
-    private cardsFor(species: readonly string[], genderOf: (species: string) => StarterGender | undefined): StarterCard[] {
+    private cardsFor(species: readonly string[]): StarterCard[] {
         return species.map(name => ({
             species: name,
             types: this.typesOf(name),
             portraitUrl: this.art.url(speciesPortrait(name)),
-            gender: genderOf(name),
+            gender: this.shownGender(name),
             suggested: this.suited.includes(name),
         }));
     }

@@ -44,6 +44,7 @@ import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enInstant, enText } from '../../../testing/en-pack';
 import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
+import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
@@ -816,7 +817,7 @@ describe('player wiki derived tables', () => {
             const { headings, rows } = lookalikeTable();
             const limit = headings.indexOf('Per bag slot');
             expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
-            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
+            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe(String(bagLimitFor('oran_berry')));
             expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
         });
 
@@ -904,7 +905,9 @@ describe('player wiki derived tables', () => {
 
     it('states both storage limits', () => {
         const text = section('items').topics.find(t => t.title === 'Storage limits')!.bullets!.join(' ');
-        expect(text).toContain(`${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces`);
+        expect(text).toContain('Kangaskhan keeps 200 to 1,000 spaces of dungeon items, by team rank.');
+        expect(RANK_TABLE.rows.map(row => row[RANK_TABLE.headings.indexOf('Kangaskhan storage (spaces)')]))
+            .toEqual(['200', '250', '300', '350', '400', '500', '600', '700', '850', '1,000']);
         expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
         expect(text).toContain('an item that does not stack takes one per copy');
         expect(text).toMatch(/one per stack/);
@@ -2058,12 +2061,12 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(wiki).not.toContain(pitShinyLevelWords(!enabled));
     });
 
-    it("prints the Pit's faint song chance as the 0.25% it is, not a rounded 0.3% or 0%", () => {
+    it("prints the Pit's faint song chance as the 0.1% it is, never a rounded 0%", () => {
         const song = pitTopic().bullets?.filter(line => line.includes('sing Perish Song as it goes down')) ?? [];
         expect(song).toHaveLength(1);
-        expect(song[0]).toContain('has a 0.25% chance to sing');
-        expect([0.0025, 0.004, 0.0004, 0, 0.01, 0.034, 0.125, 1].map(percent))
-            .toEqual(['0.25%', '0.4%', '0.04%', '0%', '1%', '3.4%', '12.5%', '100%']);
+        expect(song[0]).toContain('has a 0.1% chance to sing');
+        expect([0.001, 0.0025, 0.004, 0.0004, 0, 0.01, 0.034, 0.125, 1].map(percent))
+            .toEqual(['0.1%', '0.25%', '0.4%', '0.04%', '0%', '1%', '3.4%', '12.5%', '100%']);
     });
 
     it('explains the move picker at the gate by its button, its limits and whose pick it is (doc 97 §4)', async () => {

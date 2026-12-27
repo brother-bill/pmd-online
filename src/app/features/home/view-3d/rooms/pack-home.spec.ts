@@ -41,6 +41,11 @@ describe('the packs’ home in the save', () => {
         expect(readPackHome([{ id: 'pack-home', spots: { camp: 'forest', house: { x: 0, y: 0 } } }])).not.toHaveProperty('spots');
     });
 
+    it('keeps the mark of the last list that was bought, and no other thing for one', () => {
+        expect(readPackHome([{ id: 'pack-home', bought: 'm1' }]).bought).toBe('m1');
+        expect(readPackHome([{ id: 'pack-home', bought: 5 }])).not.toHaveProperty('bought');
+    });
+
     it('reads no more than that back, the newest marks first', () => {
         const home = readPackHome([full(3)]);
         expect(home.rooms[BIG_HOME.id].pieces).toHaveLength(PACK_HOME_MOST.pieces);

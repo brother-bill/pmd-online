@@ -823,6 +823,20 @@ test.describe('personality quiz through the real scenes', () => {
                 await settleAt(page, PHONE_SIDEWAYS);
                 await expectCardsFit(page, `${PHONE_SIDEWAYS.label} cards`);
                 await settleAt(page, DESKTOP);
+                // A suggested card's confirm step asks Male or Female too
+                // (player report 2026-12-27): all of it fits everywhere, and
+                // on a computer the cards stay whole above it.
+                await starterChoice(page).locator('.card').first().click();
+                await expect(starterChoice(page).getByRole('button', { name: /yes/i })).toBeFocused();
+                await expectCardsFit(page, '1280x720 cards, confirming');
+                for (const size of [{ label: '1280x720', ...DESKTOP }, PHONE, PHONE_SIDEWAYS]) {
+                    await settleAt(page, size);
+                    await expectGenderChoiceFits(page, `${size.label} card confirm`);
+                    await page.screenshot({ path: test.info().outputPath(`card-confirm-${size.width}x${size.height}.png`) });
+                }
+                await settleAt(page, DESKTOP);
+                await starterChoice(page).getByRole('button', { name: /choose again/i }).click();
+                await expect(starterChoice(page).locator('.card').first()).toBeFocused();
                 const suited = await starterChoice(page).locator('.card').evaluateAll(cards =>
                     cards.map(card => card.getAttribute('data-species')));
                 const neither = starterChoice(page).getByRole('button', { name: /none of these, let me choose/i });

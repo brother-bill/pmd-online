@@ -338,6 +338,67 @@ describe('PokemonLoaderService eviction', () => {
  * live CDN, plain Mega_X flagged `is_shiny` and all: a loader that trusted
  * the flags — or read camelCase ones that never existed — never switched.
  */
+describe('PokemonLoaderService stretches: a dungeon run frees the floors it left (PMD-ONLINE-HA)', () => {
+    let service: PokemonLoaderService;
+    const NARROW = { animations: ['Idle', 'Walk'] };
+    const sheet = 'Walk_Anim_0352_0000';
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(PokemonLoaderService);
+    });
+
+    /** A running scene that draws `keys`. */
+    function floorOf(...keys: string[]) {
+        const { scene } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const list = keys.map(key => ({ texture: { key } }));
+        Object.assign(scene, { sys: { isActive: () => true, settings: { status: 5 }, displayList: { list } } });
+        return scene;
+    }
+
+    it('frees a species the new floor never asked for, though its scene still runs', async () => {
+        const scene = floorOf();
+        await service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        expect(scene.textures.exists(sheet)).toBe(true);
+
+        service.beginStretch();
+        expect(service.sweepStretch(scene, new Set())).toBe(1);
+
+        expect(scene.textures.exists(sheet)).toBe(false);
+    });
+
+    it('keeps one the new floor asked for again, and hands back the same manager', async () => {
+        const scene = floorOf();
+        const manager = await service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        service.beginStretch();
+        expect(await service.loadPokemon(scene, '0352', 'Kecleon', NARROW)).toBe(manager);
+
+        expect(service.sweepStretch(scene, new Set())).toBe(0);
+        expect(scene.textures.exists(sheet)).toBe(true);
+    });
+
+    it('keeps one a body is drawn with, one the scene holds, and another scene\'s', async () => {
+        const drawing = floorOf(sheet);
+        await service.loadPokemon(drawing, '0352', 'Kecleon', NARROW);
+        service.beginStretch();
+        expect(service.sweepStretch(drawing, new Set())).toBe(0);
+
+        const holding = floorOf();
+        const held = await service.loadPokemon(holding, '0352', 'Kecleon');
+        service.beginStretch();
+        expect(service.sweepStretch(holding, new Set([held!]))).toBe(0);
+        expect(service.sweepStretch(floorOf(), new Set())).toBe(0);
+    });
+
+    it('leaves a load still on its way to whoever is waiting for it', async () => {
+        const scene = floorOf();
+        const pending = service.loadPokemon(scene, '0352', 'Kecleon', NARROW);
+        service.beginStretch();
+        expect(service.sweepStretch(scene, new Set())).toBe(0);
+        expect(await pending).toBeDefined();
+    });
+});
+
 describe('PokemonLoaderService coats', () => {
     let service: PokemonLoaderService;
 

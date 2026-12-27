@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { SaveService } from '../../../core/services/save/save.service';
 import { RescueService } from '../services/rescue.service';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { rescueJobToMission } from '../services/rescue.service';
@@ -37,6 +38,7 @@ describe('real rescue marker acknowledgment boundary', () => {
         const lapsedClaimState = vi.fn<RescueService['lapsedClaimState']>().mockResolvedValue('gone');
         const claimOutcome = vi.fn<RescueService['claimOutcome']>().mockResolvedValue({ kind: 'gone' });
         const confirm = vi.fn().mockResolvedValue(true);
+        const reclaimed = vi.fn<RescueConfirmService['reclaimed']>().mockResolvedValue({ kind: 'refused', code: 'rescue-too-soon' });
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             activeMissions: [entry], sharedMissionsDone: new Set(), rescueVisit: {},
             pendingRescueCompletions: new Map(),
@@ -45,12 +47,12 @@ describe('real rescue marker acknowledgment boundary', () => {
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null, hasUnaskedRecruits: () => false },
             // The marker asks through the confirmer (`RescueConfirmService`),
             // which retries a too-soon in the background; its own spec covers that.
-            rescue: { lapsedClaimState, claimOutcome }, rescueConfirm: { confirm: complete }, saveService: { completeMission, abandonMission },
+            rescue: { lapsedClaimState, claimOutcome }, rescueConfirm: { confirm: complete, reclaimed }, saveService: { completeMission, abandonMission },
             dialogService: { confirm }, trans: { instant: (key: string) => key },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         }) as DungeonScene;
         return { scene, store, entry, complete, completeMission, abandonMission, clearMissionClient,
-            lapsedClaimState, claimOutcome, confirm,
+            lapsedClaimState, claimOutcome, confirm, reclaimed,
             resolve: (result: RescueCompletionResult) => resolve(result),
             pending: () => Promise.all((scene as unknown as { pendingRescueCompletions: Map<string, Promise<void>> }).pendingRescueCompletions.values()) };
     }
@@ -118,6 +120,8 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(log.mock.calls.map(([key]) => key)).toEqual([
             'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.reclaimed',
         ]);
+        // The new claim's completion is asked for in the background.
+        expect(h.reclaimed).toHaveBeenCalledExactlyOnceWith(42);
     });
 
     it.each([
@@ -263,6 +267,7 @@ describe('real rescue marker acknowledgment boundary', () => {
 
     it('banks ordinary run loot after the real completion request times out', async () => {
         TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, renewSession: async () => false, accountVersion: 1 } });
+        TestBed.overrideProvider(SaveService, { useValue: { getMissions: async () => [] } });
         const h = setup();
         h.store.resumeRunState(1, 80, [{ itemKey: 'oran_berry', count: 2 }], 0, 55);
         h.store.setEndReason('escape');

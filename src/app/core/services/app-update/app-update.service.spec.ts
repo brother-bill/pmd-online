@@ -595,6 +595,19 @@ describe('AppUpdateService', () => {
             expect(refused.reload).toHaveBeenCalledOnce();
         });
 
+        it('a save from a newer build puts the prompt up and reloads nothing; the build being served already says nothing', async () => {
+            const old = armed();
+            await old.service.offerIfStale();
+            expect(old.service.prompting()).toBe(true);
+            expect(old.save).not.toHaveBeenCalled();
+            expect(old.reload).not.toHaveBeenCalled();
+
+            TestBed.resetTestingModule();
+            const newest = armed({ running: NEW_SERVED.main });
+            await newest.service.offerIfStale();
+            expect(newest.service.prompting()).toBe(false);
+        });
+
         it('never twice from one build: a page that comes back on it and misses again gets the prompt', async () => {
             sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, OLD_MAIN);
             const { service, reload, save } = armed();

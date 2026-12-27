@@ -17,6 +17,7 @@ import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '
 import type { GuildEmblem, Mission } from '@singularity/pmd-contracts';
 import { LAMPKEEPERS_EMBLEM } from '../../../services/guild-roll/guild-roll.model';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { rescueClaimLapsed } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
@@ -26,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { By } from '@angular/platform-browser';
+import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -1066,8 +1068,11 @@ describe('BulletinBoardDialogComponent', () => {
         setup(h);
         const abandonMission = vi.fn();
         const setMissionStatus = vi.fn();
+        const updateMissionProgress = vi.fn(async (id: string, patch: Record<string, boolean>) => {
+            missionDocs = (missionDocs as PmdMissionDoc[]).map(doc => doc.id === id ? { ...doc, progress: { ...doc.progress, ...patch } } : doc);
+        });
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs, expireBoardMissions: async () => [],
-            abandonMission, setMissionStatus } });
+            abandonMission, setMissionStatus, updateMissionProgress } });
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob()), progress: {} }];
         const el = await render();
         clickTab(el, 'Accepted');
@@ -1116,6 +1121,8 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.notice).toBe('story.rescue.reclaimed');
         expect(h.complete).toHaveBeenCalledTimes(2);
         expect(TestBed.inject(RescueConfirmService).retrying(42)).toBe(true);
+        // The square may ask for it again after a reload: there is a claim.
+        expect(rescueClaimLapsed(missionDocs[0] as PmdMissionDoc)).toBe(false);
     });
 
     it('says so when a turn-in breaks, and leaves the job on the list', async () => {
@@ -1174,6 +1181,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
         // A job the list leaves out is still asked for: the claim is the last word.
         expect(h.claimOutcome).toHaveBeenCalledTimes(state === 'gone' ? 1 : 0);
+        expect(rescueClaimLapsed(missionDocs[0] as PmdMissionDoc)).toBe(true);
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 

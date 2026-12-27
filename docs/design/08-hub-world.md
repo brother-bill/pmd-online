@@ -77,8 +77,9 @@ Three facts that follow from it and are worth having in one place:
 
 ### 6. Quiz tent
 - NPC that re-runs the personality quiz (scene exists) any number of times.
-  Retaking offers "start a new leader as <result>?" — adds that starter to
-  the roster and optionally sets it leader; it never wipes progress.
+  Retaking adds the result to the roster as a new starter and makes it the
+  leader (2026-12-27); the old leader takes the slot it came from, and it
+  never wipes progress. Chansey changes the leader back.
   First-run behavior + persistence rules live in doc 09 §5.
 
 ## Scene flow changes
