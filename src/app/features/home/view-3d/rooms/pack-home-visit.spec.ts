@@ -1,8 +1,11 @@
-import { HOME_LIMITS, HomePackSchema, HomeYardSchema } from '@singularity/pmd-contracts';
+import { HOME_LIMITS, HomePackSchema, HomeYardSchema, type HomePack } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 
 import { HOME_PLAN_START } from './home-plan';
-import { packForVisitors, spotsForVisitors, visitedHome, visitedYard, yardForVisitors } from './pack-home-visit';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { sanitizeHomeSnapshot } from '../../../../shared/lib/home-snapshot/home-snapshot';
+import { startPlan } from './pack-home';
+import { homeToVisit, packForVisitors, spotsForVisitors, visitedHome, visitedYard, yardForVisitors } from './pack-home-visit';
 import type { DecorPiece } from './pack-room-decor';
 import { NATURE_FILE } from './pack-yard';
 
@@ -20,10 +23,12 @@ describe('a pack home for visitors', () => {
         expect(pieces).toEqual([{ ...TABLE, turn: 0 }, { ...CUP, x: 1.23, y: 0.76, z: -2, turn: 270 }]);
     });
 
-    it('is of the first rooms where only furniture was saved, and none before any is', () => {
+    it('is of the first rooms where only furniture was saved, of the rooms alone where only those were built, and none before either', () => {
         const start = { ...HOME_PLAN_START, rooms: HOME_PLAN_START.rooms.slice(0, 1) };
         expect(packForVisitors({ pieces: [TABLE] }, start)!.rooms).toHaveLength(1);
-        for (const bare of [{}, { pieces: [] }, { plan: HOME_PLAN_START }]) expect(packForVisitors(bare, start)).toBeNull();
+        expect(packForVisitors({ plan: HOME_PLAN_START, pieces: [] }, start)).toMatchObject({ rooms: HOME_PLAN_START.rooms, pieces: [] });
+        expect(HomePackSchema.safeParse(packForVisitors({ plan: HOME_PLAN_START }, start)).success).toBe(true);
+        for (const bare of [{}, { pieces: [] }]) expect(packForVisitors(bare, start)).toBeNull();
     });
 
     it('leaves out the last pieces of a home too large to send, never one that others stand on', () => {
@@ -58,5 +63,41 @@ describe('a pack home for visitors', () => {
         const pack = packForVisitors({ pieces: [TABLE] }, HOME_PLAN_START)!;
         expect(visitedHome({ ...pack, rooms: [pack.rooms[0], { ...pack.rooms[1], x: 0 }] })).toBeNull();
         expect(visitedHome({ ...pack, pieces: [pack.pieces[0], pack.pieces[0]] })).toBeNull();
+    });
+});
+
+describe('the home behind a host\'s door', () => {
+    const pack = packForVisitors({ pieces: [TABLE] }, HOME_PLAN_START)!;
+    const TIERS = BALANCE.packHomeRoomsByTier.map((rooms, tier) => [tier, Math.min(rooms, HOME_PLAN_START.rooms.length)] as const);
+    const UNREAD: Readonly<Record<string, HomePack>> = {
+        'rooms over each other': { ...pack, rooms: [pack.rooms[0], { ...pack.rooms[1], x: 0 }] },
+        'two pieces of one name': { ...pack, pieces: [pack.pieces[0], pack.pieces[0]] },
+    };
+
+    it.each(TIERS)('at tier %i is the %i bare rooms its owner starts with, where none was sent or none can be read', (tier, rooms) => {
+        const bare = { plan: startPlan(BALANCE.packHomeRoomsByTier[tier]), pieces: [] };
+        expect(bare.plan.rooms).toHaveLength(rooms);
+        expect(homeToVisit({ tier })).toEqual(bare);
+        for (const broken of Object.values(UNREAD)) expect(homeToVisit({ tier, pack: broken })).toEqual(bare);
+    });
+
+    it.each(TIERS)('at tier %i is the one that was sent, with nothing in it too', tier => {
+        expect(homeToVisit({ tier, pack })).toEqual(visitedHome(pack));
+        const empty = { ...pack, rooms: pack.rooms.slice(0, 1), pieces: [] };
+        expect(homeToVisit({ tier, pack: empty })).toMatchObject({ plan: { rooms: empty.rooms }, pieces: [] });
+    });
+
+    it.each(TIERS)('at tier %i is the same for a copy published before there were such homes, or with one the reader refuses', (tier, rooms) => {
+        const published = { tier, terrain: 'forest', house: 'house', visibility: 'public', teamName: 'Team Marill', leaderSpecies: 'Marill', badge: '', updatedAt: '2026-10-14T00:00:00Z', residents: [], rooms: [{ id: tier ? 'main' : 'tent', w: 8, h: 6, placed: [] }] };
+        for (const extra of [{}, { pack: {} }, { pack: null }, { pack: { ...pack, rooms: [] } }]) {
+            const snapshot = sanitizeHomeSnapshot({ ...published, ...extra })!;
+            expect(snapshot).not.toHaveProperty('pack');
+            expect(homeToVisit(snapshot).plan.rooms).toHaveLength(rooms);
+        }
+    });
+
+    it('is a home even for a tier this build does not have', () => {
+        expect(homeToVisit({ tier: 99 }).plan.rooms).toHaveLength(HOME_PLAN_START.rooms.length);
+        expect(homeToVisit({ tier: -1 }).plan.rooms).toHaveLength(1);
     });
 });

@@ -49,8 +49,18 @@
  *   there is nothing to wake anyway; Phaser's own unlock and the boot gate
  *   start the sound on it.
  *
- * Music does not go through Phaser (MusicService, AudioGraphService) and
- * keeps playing through a background tab at its own gain.
+ * - Phaser's per-frame resume is swapped the same way. Its sound manager
+ *   calls `context.resume()` on EVERY game step while the context is
+ *   suspended or interrupted, with nothing catching the promise. An iPhone
+ *   that will not start its audio device rejects each one: "InvalidStateError:
+ *   Failed to start the audio device", Sentry PMD-ONLINE-Z. The swap catches
+ *   it, asks a few times a second at most, and never on a hidden page.
+ * - While the game is held silent in the background (`onHold`, which is
+ *   `AudioGraphService`'s), Phaser's context is suspended with everything
+ *   else, and resumed on the way back.
+ *
+ * Music does not go through Phaser: `AudioGraphService` owns it, and what
+ * becomes of it in the background.
  */
 
 import { clamp01 } from '../util/clamp';
@@ -83,9 +93,14 @@ export const PHASER_GAME_VISIBLE = 'visible';
 /** Phaser's wait before its iOS suspend/resume on return (`onGameVisible`). */
 export const VISIBLE_NUDGE_DELAY_MS = 100;
 
+/** Phaser's per-step resume asks this often at most. */
+export const WAKE_EVERY_MS = 250;
+
 export interface BackgroundSfxOptions {
     /** The player's effective SFX gain (master × sfx), read at play time. */
     gain: () => number;
+    /** Told when the game is silenced in the background (true) and when that ends; returns the undo. */
+    onHold?: (listener: (held: boolean) => void) => () => void;
     document?: Document;
 }
 
@@ -94,14 +109,18 @@ export interface BackgroundSfxOptions {
  */
 export function guardBackgroundSfx(
     manager: GuardedSoundManager,
-    { gain, document: doc = document }: BackgroundSfxOptions,
+    { gain, onHold, document: doc = document }: BackgroundSfxOptions,
 ): () => void {
     const originalPlay = manager.play;
     const originalSprite = manager.playAudioSprite;
     const originalPauseOnBlur = manager.pauseOnBlur;
 
+    let held = false;
+    /** Nobody is in front of the page: nothing plays, and nothing asks for the audio device. */
+    const away = (): boolean => held || doc.visibilityState === 'hidden';
+
     const audible = (): boolean => {
-        if (doc.visibilityState === 'hidden') return false;
+        if (away()) return false;
         const context = manager.context;
         if (context === undefined || context.state === 'running') return true;
         // Visible, unlocked, yet not running: Phaser's suspend/resume on the
@@ -137,9 +156,19 @@ export function guardBackgroundSfx(
     };
     doc.addEventListener('visibilitychange', onVisibility);
     syncGain();
-    const restoreVisibleNudge = quietVisibleNudge(manager);
+    const restoreVisibleNudge = quietVisibleNudge(manager, away);
+    const restoreWake = quietWake(manager, away);
+    const releaseHold = onHold?.(next => {
+        held = next;
+        const context = manager.context;
+        // Before the first gesture there is nothing to suspend, and a resume would be refused.
+        if (!context || manager.locked) return;
+        void (held ? context.suspend?.() : context.resume?.())?.catch(ignore);
+    });
 
     return () => {
+        releaseHold?.();
+        restoreWake();
         restoreVisibleNudge();
         doc.removeEventListener('visibilitychange', onVisibility);
         manager.play = originalPlay;
@@ -154,18 +183,18 @@ export function guardBackgroundSfx(
  * locked (no gesture yet: the browser would refuse the resume). Returns the
  * undo. A manager with no such listener (the HTML5 fallback) is left alone.
  */
-function quietVisibleNudge(manager: GuardedSoundManager): () => void {
+function quietVisibleNudge(manager: GuardedSoundManager, away: () => boolean): () => void {
     const events = manager.game?.events;
     const original = manager.onGameVisible;
     if (!events || !original) return () => undefined;
-    const ignore = (): void => undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onVisible = (): void => {
         if (timer !== undefined) clearTimeout(timer);
         timer = setTimeout(() => {
             timer = undefined;
             const context = manager.context;
-            if (!context || manager.locked) return;
+            // Gone again within the wait: what it is now, it stays.
+            if (!context || manager.locked || away()) return;
             void context.suspend?.().catch(ignore);
             void context.resume?.().catch(ignore);
         }, VISIBLE_NUDGE_DELAY_MS);
@@ -177,6 +206,37 @@ function quietVisibleNudge(manager: GuardedSoundManager): () => void {
         events.off(PHASER_GAME_VISIBLE, onVisible);
         events.on(PHASER_GAME_VISIBLE, original, manager);
     };
+}
+
+/**
+ * Replace Phaser's `onFocus` (a bare `context.resume()`, run by its
+ * `update` on every step) with one that catches the promise, waits
+ * `WAKE_EVERY_MS` between tries, and does nothing while the page is away.
+ * Returns the undo.
+ */
+function quietWake(manager: GuardedSoundManager, away: () => boolean): () => void {
+    // Protected in Phaser's typings, so not on `GuardedSoundManager`.
+    const stepped = manager as { onFocus?: () => void };
+    const original = stepped.onFocus;
+    if (!original) return () => undefined;
+    let lastTry = Number.NEGATIVE_INFINITY;
+    const wake = (): void => {
+        const context = manager.context;
+        if (!context || manager.locked || away()) return;
+        if (context.state !== 'suspended' && context.state !== 'interrupted') return;
+        const now = performance.now();
+        if (now - lastTry < WAKE_EVERY_MS) return;
+        lastTry = now;
+        void context.resume?.().catch(ignore);
+    };
+    stepped.onFocus = wake;
+    return () => {
+        stepped.onFocus = original;
+    };
+}
+
+function ignore(): void {
+    /* refused: the next step, gesture or return tries again */
 }
 
 const GAIN_EPSILON = 1e-4;

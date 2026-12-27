@@ -22,10 +22,10 @@ import type { QuizNewcomer } from './quiz-sitting';
  *   never offers a gender the species cannot have).
  *
  * The dialog shows the result as an icon on every card and tile before the
- * player confirms. On the nature's three cards it is final. In the full list
- * it is only what is preselected: the confirm step offers Male and Female for
- * a species that can be either (owner 2026-12-23), and `keptStarterGender`
- * keeps the player's answer over this rule.
+ * player confirms, and it is only what is preselected: the confirm step
+ * offers Male and Female for a species that can be either, in the full list
+ * (owner 2026-12-23) and on the nature's three cards (2026-12-27), and
+ * `keptStarterGender` keeps the player's answer over this rule.
  */
 
 /** A starter's gender: the save's own spelling. */
@@ -80,7 +80,7 @@ export function starterGender(
 }
 
 /**
- * The gender the player chose for `species` in the full list, or null when
+ * The gender the player chose for `species` on the confirm step, or null when
  * there is none to keep: the dialog offered no choice (`genderChosen` absent),
  * or the species cannot have it. Null leaves the gender to `starterGender`.
  */

@@ -6,6 +6,7 @@ import {
     readSaveImport,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, PmdSaveFile } from '@singularity/pmd-contracts';
+import { saveMisfit } from '../../../core/services/save/save-fit';
 import { fileNameSlug } from '../../../shared/lib/page/download-text-file';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
@@ -46,8 +47,9 @@ export const SAVE_FILE_MAX_BYTES = SAVE_LIMITS.maxBodyBytes * 2;
  * - `unreadable`: not JSON (or not text at all).
  * - `notSave`: JSON, but not this game's save file (a bare save blob
  *   included: the admin import takes one, the game reads only its files).
- * - `newer`: a save file from a later version of the game.
- * - `invalid`: a save file `readSaveImport` refuses for any other reason.
+ * - `newer`: a save file from a later version of the game, or one holding a
+ *   field this build's collections do not know (`save-fit.ts`).
+ * - `invalid`: a save file refused for any other reason.
  */
 export type SaveFileRefusal = 'tooLarge' | 'unreadable' | 'notSave' | 'newer' | 'invalid';
 
@@ -110,6 +112,9 @@ export function parseSaveFile(text: string): SaveFileRead {
     if (!isRecord(data) || data['format'] !== PMD_SAVE_FILE_FORMAT) return { ok: false, reason: 'notSave' };
     const read = readSaveImport(data);
     if (!read.ok) return { ok: false, reason: isNewer(data) ? 'newer' : 'invalid' };
+    // The contract carries some of the save unread; the collections here may not hold it.
+    const misfit = saveMisfit(read.blob);
+    if (misfit) return { ok: false, reason: misfit.newer ? 'newer' : 'invalid' };
     // `PmdSaveFileSchema` held `exportedAt` to a string.
     return { ok: true, blob: read.blob, teamName: read.blob.profile.teamName, exportedAt: String(data['exportedAt']) };
 }

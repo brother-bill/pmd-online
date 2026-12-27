@@ -210,6 +210,10 @@ export class RhythmService {
     private lastAdvanceAt = 0;
     /** Solo: the clock's last answer, where a fallback continues from. */
     private lastClockMs = 0;
+    /** Solo: when that answer was given, on `performance.now()`. */
+    private lastClockAt = 0;
+    /** Solo: the browser would not start paused music again; the next press asks once more. */
+    private resumeRefused = false;
     /** Solo: a seek to bring recovered music back to the run is in flight. */
     private reseeking = false;
     /** The drift log (doc 72 §4): one sample per beat crossed while the audio clock runs. */
@@ -572,6 +576,8 @@ export class RhythmService {
         this.wallFrom = null;
         this.lastRaw = Number.NaN;
         this.lastClockMs = 0;
+        this.lastClockAt = 0;
+        this.resumeRefused = false;
         this.reseeking = false;
         this.resetClock();
         // Warm the track during the count-in, so the start costs a seek, not a fetch.
@@ -597,6 +603,8 @@ export class RhythmService {
             return;
         }
         if (!this.machine || !this.running()) return;
+        // The same gesture for a solo run whose music stopped in the background.
+        if (this.resumeRefused) this.rejoinMusic();
         // Judging is paused while the shared audio is stalled or re-seeking.
         if (this.synced && !this.judgingLive()) return;
         this.judge(this.machine.press(lane, this.songAt(atPerfMs)));
@@ -845,6 +853,13 @@ export class RhythmService {
                 else if (result !== 'superseded') this.musicFallback = true;
             });
         }
+        // The music was paused under the run: the page went to the background
+        // (`AudioGraphService`), or the system stopped it. No frame ran
+        // meanwhile and the song did not wait, as it never did: the run goes
+        // on from where the clock says, and `followWall` brings the music there.
+        if (!this.wallFrom && this.musicPlaying && this.music.syncedHealth() === 'paused') {
+            this.fallBackToWall(now, this.lastClockMs + (now - this.lastClockAt));
+        }
         if (this.wallFrom) return this.followWall(chart, now);
         const grace = BALANCE.stadiumClock.audioStartGraceMs;
         // Only once the seek to 0 has landed: until then the element may still
@@ -864,6 +879,7 @@ export class RhythmService {
                 const smoothed = this.audioClock.sample(position, now, 1);
                 this.logDrift(chart, smoothed, position);
                 this.lastClockMs = this.heard(smoothed);
+                this.lastClockAt = now;
                 return this.lastClockMs;
             }
             return this.fallBackToWall(now, this.lastClockMs);
@@ -876,6 +892,7 @@ export class RhythmService {
         const hold = Math.min(this.heard(0), wall);
         if (!this.musicFallback && waited < grace) {
             this.lastClockMs = hold;
+            this.lastClockAt = now;
             return hold;
         }
         return this.fallBackToWall(now, hold);
@@ -883,34 +900,45 @@ export class RhythmService {
 
     /**
      * Solo, on the wall clock. If the music starts moving again (a stall
-     * that recovered, a late fetch), it is seeked to where the run now is and
-     * the audio clock takes over again; until then the wall clock runs.
+     * that recovered, a late fetch), or was paused and can be started, it is
+     * seeked to where the run now is and the audio clock takes over again;
+     * until then the wall clock runs.
      */
     private followWall(chart: Beatmap, now: number): number {
         const from = this.wallFrom!;
         const songMs = from.songMs + (now - from.perfMs);
-        const raw = this.musicPlaying && this.music.current() === chart.track ? this.music.positionMs() : null;
-        if (raw !== null && raw !== this.lastRaw && !this.reseeking) {
-            this.reseeking = true;
-            const token = this.runToken;
-            const elementAt = () => {
-                const at = from.songMs + (this.now() - from.perfMs);
-                return at + (at - this.heard(at));
-            };
-            void this.music.seekSynced(elementAt).then(result => {
-                if (token !== this.runToken) return;
-                this.reseeking = false;
-                if (result !== 'playing') {
-                    this.lastRaw = this.music.positionMs() ?? this.lastRaw;
-                    return;
-                }
-                this.wallFrom = null;
-                this.musicFallback = false;
-                this.lastRaw = Number.NaN;
-                this.lastAdvanceAt = this.now();
-            });
-        }
+        const ours = this.musicPlaying && this.music.current() === chart.track;
+        const raw = ours ? this.music.positionMs() : null;
+        const paused = ours && !this.resumeRefused && this.music.syncedHealth() === 'paused';
+        if (paused || (raw !== null && raw !== this.lastRaw)) this.rejoinMusic();
         return songMs;
+    }
+
+    /** Solo, on the wall clock: seek the music to where the run is, and follow it again if it plays. */
+    private rejoinMusic(): void {
+        const from = this.wallFrom;
+        if (!from || this.reseeking) return;
+        this.reseeking = true;
+        this.resumeRefused = false;
+        const token = this.runToken;
+        const elementAt = () => {
+            const at = from.songMs + (this.now() - from.perfMs);
+            return at + (at - this.heard(at));
+        };
+        void this.music.seekSynced(elementAt).then(result => {
+            if (token !== this.runToken) return;
+            this.reseeking = false;
+            if (result !== 'playing') {
+                this.resumeRefused = result !== 'superseded' && this.music.syncedHealth() === 'paused';
+                this.lastRaw = this.music.positionMs() ?? this.lastRaw;
+                return;
+            }
+            this.wallFrom = null;
+            this.musicFallback = false;
+            this.lastRaw = Number.NaN;
+            this.lastAdvanceAt = this.now();
+            this.contextAnchor = null;
+        });
     }
 
     /** Solo: from here on the run is timed by the wall clock, continuing from `songMs`. */
@@ -1116,6 +1144,7 @@ export class RhythmService {
         run.lastAdvanceAt = now;
         run.stallSince = null;
         run.lastSeekAt = now;
+        this.contextAnchor = null;
 
         if (run.joinPending) {
             run.joinPending = false;

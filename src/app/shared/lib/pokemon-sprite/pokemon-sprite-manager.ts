@@ -1089,6 +1089,12 @@ export class PokemonSpriteManager {
         if (this.activeLoads === 0 && this.drainingResources === 0) this.releaseHeld();
     }
 
+    /** Whether any of these texture keys is a sheet this manager holds. */
+    holdsAnyTexture(keys: ReadonlySet<string>): boolean {
+        for (const id of this.held) if (id.startsWith('tex:') && keys.has(id.slice(4))) return true;
+        return false;
+    }
+
     private releaseHeld(): void {
         const counts = this.counts;
         for (const id of this.held) {

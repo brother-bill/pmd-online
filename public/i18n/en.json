@@ -8394,6 +8394,10 @@
                         "gamepad": "Ⓑ",
                         "touch": "B"
                     },
+                    "wait": {
+                        "label": "Wait / Rest",
+                        "touch": "Hold B → tap A · keep holding both to rest turn after turn"
+                    },
                     "history": {
                         "label": "Message history",
                         "keyboard": "T"
@@ -12436,6 +12440,7 @@
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
                 "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button.",
                 "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
+                "dungeonWaitTouch": "Wait a turn without acting: hold {{sprint}} on screen and tap {{attack}}. Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
                 "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C has a job of its own, hold Z or R."
             }
@@ -24153,7 +24158,8 @@
                 "full": "You own {{most}} kinds of furniture, the most a home can keep.",
                 "yardPrize": "A prize of the Play Yard. Sudowoodo does not sell it.",
                 "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it.",
-                "crafted": "This item needs to be crafted. Sudowoodo does not sell it."
+                "crafted": "This item needs to be crafted. Sudowoodo does not sell it.",
+                "unsold": "Not for sale today."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "buy": "Buy",
@@ -24197,7 +24203,20 @@
             "goIn": "Go in",
             "ready": "The shop is ready.",
             "plainInfo": "You can buy from this list meanwhile.",
-            "buyNamed": "Buy {{name}} for {{price}}"
+            "buyNamed": "Buy {{name}} for {{price}}",
+            "whole": {
+                "open": "Buy everything in this room",
+                "stands": "{{count}} in this room",
+                "each": "{{price}} Poké each",
+                "none": "None",
+                "amount": "How many: {{name}}",
+                "total": "Total: {{price}} Poké",
+                "left": "Left after this: {{money}} Poké",
+                "full": "No space for it. A home keeps {{most}} kinds of furniture.",
+                "tooMany": "Take off what has no space: {{count}}",
+                "bought": "Bought: {{count}}. It is all waiting at home.",
+                "failed": "Nothing was bought, and nothing was paid."
+            }
         },
         "panel": {
             "label": "The side panel",

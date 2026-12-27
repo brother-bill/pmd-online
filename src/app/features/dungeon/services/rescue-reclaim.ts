@@ -37,33 +37,49 @@ export function reclaimPrompt(teamName: string, t: Translate): ConfirmData {
  */
 export type LapsedClaimOutcome = 'reclaimed' | 'declined' | 'gone' | 'unavailable' | 'stale';
 
-/**
- * Offer to claim a lapsed rescue again, instead of abandoning it. Asks when
- * the board still lists the job as open (`lapsedClaimState`). A job it does
- * not list is claimed without asking, because the list is not the final word
- * and the claim is: api-time leaves out SOSes that can still be claimed (all
- * but one of a poster's rescued ones, and those of a partner past the pair
- * caps), and a finished rescue is not given up on the list's account.
- */
-export async function offerRescueReclaim(opts: {
+interface LapsedClaim {
     rescue: Pick<RescueService, 'lapsedClaimState' | 'claimOutcome'>;
-    dialogs: Pick<DialogService, 'confirm'>;
     jobId: number;
-    teamName: string;
-    t: Translate;
     alive: () => boolean;
-    dialogConfig?: Parameters<DialogService['confirm']>[1];
-}): Promise<LapsedClaimOutcome> {
-    const state = await opts.rescue.lapsedClaimState(opts.jobId);
-    if (!opts.alive()) return 'stale';
-    if (state === 'unreachable') return 'unavailable';
-    if (state === 'claimable') {
-        const again = await opts.dialogs.confirm(reclaimPrompt(opts.teamName, opts.t), opts.dialogConfig);
-        if (!opts.alive()) return 'stale';
-        if (!again) return 'declined';
-    }
-    const claimed = await opts.rescue.claimOutcome(opts.jobId);
+}
+
+async function claimLapsed({ rescue, jobId, alive }: LapsedClaim): Promise<'reclaimed' | 'gone' | 'unavailable' | 'stale'> {
+    const claimed = await rescue.claimOutcome(jobId);
     // Told even to a visit that ended: the caller has a confirmation to ask for.
     if (claimed.kind === 'claimed') return 'reclaimed';
-    return opts.alive() ? claimed.kind : 'stale';
+    return alive() ? claimed.kind : 'stale';
+}
+
+/**
+ * Settle a lapsed rescue as far as it goes without a question. A job the
+ * board does not list is claimed, because the list is not the final word and
+ * the claim is: api-time leaves out SOSes that can still be claimed (all but
+ * one of a poster's rescued ones, those of a partner past the pair caps, and
+ * one this rescuer already holds), and a finished rescue is not given up on
+ * the list's account. `open` is a job the board does list: claiming that one
+ * is the rescuer's choice (`offerRescueReclaim`).
+ */
+export async function settleLapsedUnasked(claim: LapsedClaim): Promise<Exclude<LapsedClaimOutcome, 'declined'> | 'open'> {
+    const state = await claim.rescue.lapsedClaimState(claim.jobId);
+    if (!claim.alive()) return 'stale';
+    if (state === 'unreachable') return 'unavailable';
+    return state === 'claimable' ? 'open' : claimLapsed(claim);
+}
+
+/**
+ * Offer to claim a lapsed rescue again, instead of abandoning it. Asks when
+ * the board still lists the job as open; anything else is settled without a
+ * question (`settleLapsedUnasked`).
+ */
+export async function offerRescueReclaim(opts: LapsedClaim & {
+    dialogs: Pick<DialogService, 'confirm'>;
+    teamName: string;
+    t: Translate;
+    dialogConfig?: Parameters<DialogService['confirm']>[1];
+}): Promise<LapsedClaimOutcome> {
+    const settled = await settleLapsedUnasked(opts);
+    if (settled !== 'open') return settled;
+    const again = await opts.dialogs.confirm(reclaimPrompt(opts.teamName, opts.t), opts.dialogConfig);
+    if (!opts.alive()) return 'stale';
+    return again ? claimLapsed(opts) : 'declined';
 }

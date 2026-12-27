@@ -4,6 +4,7 @@ import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { speciesFormVariant, spriteVariantKey } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { AssetService } from '../../../core/services/asset.service';
+import { texturesOnScreen } from '../rendering/district-texture-budget';
 
 /**
  * The padded dex id a cache key belongs to. Keys are
@@ -59,6 +60,8 @@ interface PokemonLoad extends LoadedPokemon {
     cancel: () => void;
     phase: string;
     visit?: number;
+    /** The stretch that last asked for it (`beginStretch`). */
+    stretch: number;
 }
 
 @Injectable({
@@ -68,6 +71,7 @@ export class PokemonLoaderService {
     private assetService = inject(AssetService);
 
     private loadedPokemon = new Map<string, PokemonLoad>();
+    private stretch = 0;
 
     /** Scene-filtered copies; observing does not populate the cache or start work. */
     debugLoadSnapshots(scene: object) {
@@ -135,6 +139,7 @@ export class PokemonLoaderService {
 
         const existing = this.loadedPokemon.get(cacheKey);
         if (existing?.scene === scene && existing.loadState !== 'error') {
+            existing.stretch = this.stretch;
             return existing.pending;
         }
         // Another scene's entry that it still draws with is left to that
@@ -161,6 +166,7 @@ export class PokemonLoaderService {
             loadState: 'loading',
             phase: 'manifest wait',
             visit: (scene as Phaser.Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit,
+            stretch: this.stretch,
             pending,
             cancel: () => {
                 if (cancellation.signal.aborted) return;
@@ -263,4 +269,35 @@ export class PokemonLoaderService {
         }
     }
 
+    /**
+     * Start a new stretch of a scene that stays up: a dungeon floor. What is
+     * asked for from here on is this stretch's (`sweepStretch`).
+     */
+    beginStretch(): void {
+        this.stretch++;
+    }
+
+    /**
+     * Free what `scene` loaded for an earlier stretch and has not asked for
+     * since `beginStretch`. `unloadAllExcept` never touches a running scene,
+     * so a dungeon run kept every species of every floor until it ended: 62
+     * MiB of sheets on floor 1 of Temporal Tower and 372 on floor 16, and a
+     * decoded image beside each (Sentry PMD-ONLINE-HA, Safari ending the tab
+     * in dungeons; `e2e/perf/dungeon-floors-memory.spec.ts`).
+     *
+     * Call it once the new stretch's cast stands. Kept whatever their age: a
+     * manager in `keep` (one the scene holds and does not ask for again), one
+     * with a sheet a live scene draws, and one still loading, whose caller is
+     * waiting for it. Returns how many went.
+     */
+    sweepStretch(scene: Phaser.Scene, keep: ReadonlySet<PokemonSpriteManager>): number {
+        const old = [...this.loadedPokemon.values()].filter(entry =>
+            entry.scene === scene && entry.stretch < this.stretch && entry.loadState === 'loaded' &&
+            entry.manager !== undefined && !keep.has(entry.manager));
+        if (old.length === 0) return 0;
+        const drawn = texturesOnScreen([scene as unknown as Parameters<typeof texturesOnScreen>[0][number]]);
+        const unused = old.filter(entry => !entry.manager!.holdsAnyTexture(drawn));
+        for (const entry of unused) entry.cancel();
+        return unused.length;
+    }
 }

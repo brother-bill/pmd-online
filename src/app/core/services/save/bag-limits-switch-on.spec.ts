@@ -121,3 +121,15 @@ describe('the day the bag limits go on', () => {
         expect((await s.save.getStorage()).find(row => row.itemId === 'escape_orb')?.qty).toBe(4);
     });
 });
+
+describe('a bag filled when a stack was smaller (owner 2026-12-27)', () => {
+    it.each(['apple_red', 'oran_berry', 'max_elixir'])('%s: all of it stays in town, and one stack of today sets out', async itemId => {
+        const stack = bagLimitFor(itemId)!;
+        const s = theDayBefore(EMPTY);
+        await s.save.setBag([{ itemId, qty: stack + 1 }]);
+        expect(await s.save.moveBagExtrasToStorage()).toEqual([]);
+        expect(await s.save.moveSetOutExtrasToStorage()).toEqual([{ itemId, qty: 1, locked: 0 }]);
+        expect(await s.save.getBag()).toEqual([expect.objectContaining({ itemId, qty: stack })]);
+        expect(await s.save.moveSetOutExtrasToStorage()).toEqual([]);
+    });
+});

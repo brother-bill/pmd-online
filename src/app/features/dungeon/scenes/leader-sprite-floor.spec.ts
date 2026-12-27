@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MockInstance } from 'vitest';
+import type { Mock, MockInstance } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
 import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
@@ -160,7 +160,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
         tweens: fake.scene.tweens,
         time: { ...(fake.scene.time as object), now: 0 },
         input: { keyboard },
-        pokemonLoader: { loadPokemon, getLoadedPokemon: () => undefined },
+        pokemonLoader: { loadPokemon, getLoadedPokemon: () => undefined, beginStretch: vi.fn(), sweepStretch: vi.fn(() => 0) },
         pokemonManagers: new Map(),
         leaderMega: undefined,
         currentPokemonId: GROUDON,
@@ -288,6 +288,23 @@ describe('a shiny leader on floor 2 (owner report 2026-09-30)', () => {
 
         expect(h.body().played).toContain('0006_0001/0001_Idle_down');
         expect(stepRight(h)).toHaveLength(1);
+    });
+
+    it('frees the last floor\'s Pokémon once the new floor stands, and never the leader\'s (PMD-ONLINE-HA)', async () => {
+        const h = harness(groudon());
+        await descend(h);
+
+        const loader = h.priv['pokemonLoader'] as { beginStretch: Mock; sweepStretch: Mock };
+        const order = (fn: unknown) => (fn as Mock).mock.invocationCallOrder[0];
+        expect(order(loader.beginStretch)).toBeLessThan(order(h.priv['buildDungeon']));
+        expect(order(h.priv['initTurnSystem'])).toBeLessThan(order(loader.sweepStretch));
+        expect(loader.sweepStretch).toHaveBeenCalledExactlyOnceWith(h.scene, new Set([h.priv['leaderManager']]));
+    });
+
+    it('a side room frees nothing: the run comes back to the same Pokémon', async () => {
+        const h = harness(groudon(), { detourPending: 'hidden' });
+        await descend(h);
+        expect((h.priv['pokemonLoader'] as { sweepStretch: Mock }).sweepStretch).not.toHaveBeenCalled();
     });
 
     it('the boss floor and a dungeon switch rebuild from the same manager', async () => {

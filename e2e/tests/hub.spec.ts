@@ -266,7 +266,7 @@ test.describe('hub stations (doc 08)', () => {
         await expect(bank.getByRole('button', { name: 'Withdraw All' })).toBeDisabled();
     });
 
-    test('team management: a quiz retake recruit can take the lead', async ({ game }) => {
+    test('team management: a quiz retake leads, and the lead can be handed back by hand', async ({ game }) => {
         const { page } = game;
 
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Brave', 'Bulbasaur'));
@@ -286,27 +286,27 @@ test.describe('hub stations (doc 08)', () => {
         const box = team.getByRole('grid');
         const cell = (species: string) =>
             box.getByRole('gridcell').getByRole('button', { name: new RegExp(`^${species}, level \\d+,`) });
-        await expect(cell('Charmander')).toHaveCount(1);
-        await expect(cell('Charmander')).toHaveAccessibleName(/leading the party/);
         await expect(cell('Bulbasaur')).toHaveCount(1);
-        await expect(cell('Bulbasaur')).not.toHaveAccessibleName(/leading the party/);
+        await expect(cell('Bulbasaur')).toHaveAccessibleName(/leading the party/);
+        await expect(cell('Charmander')).toHaveCount(1);
+        await expect(cell('Charmander')).not.toHaveAccessibleName(/leading the party/);
 
-        // Party edit: promote the recruit to leader (doc 08 §5). Pressing a
+        // Party edit: hand the lead back to the first starter (doc 08 §5). Pressing a
         // cell opens its actions menu (aria-haspopup="menu"), anchored to the
         // cell; "Make leader" is one of the six.
-        await expect(cell('Bulbasaur')).toHaveAttribute('aria-haspopup', 'menu');
-        await cell('Bulbasaur').click();
+        await expect(cell('Charmander')).toHaveAttribute('aria-haspopup', 'menu');
+        await cell('Charmander').click();
         await page.getByRole('menuitem', { name: 'Make leader' }).click();
-        await expect(team.getByText('Bulbasaur is now the leader.')).toBeVisible();
+        await expect(team.getByText('Charmander is now the leader.')).toBeVisible();
         // …and the box says so too: the two cells trade the words.
-        await expect(cell('Bulbasaur')).toHaveAccessibleName(/leading the party/);
-        await expect(cell('Charmander')).toHaveAccessibleName(/in party/);
+        await expect(cell('Charmander')).toHaveAccessibleName(/leading the party/);
+        await expect(cell('Bulbasaur')).toHaveAccessibleName(/in party/);
 
         const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
-        expect(roster.find((r: { species: string }) => r.species === 'Bulbasaur')?.partySlot).toBe(
+        expect(roster.find((r: { species: string }) => r.species === 'Charmander')?.partySlot).toBe(
             0,
         );
-        expect(roster.find((r: { species: string }) => r.species === 'Charmander')?.partySlot).toBe(
+        expect(roster.find((r: { species: string }) => r.species === 'Bulbasaur')?.partySlot).toBe(
             1,
         );
     });

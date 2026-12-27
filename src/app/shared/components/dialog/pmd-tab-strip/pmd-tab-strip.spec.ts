@@ -485,7 +485,10 @@ describe('PmdTabStripComponent', () => {
             expect(root().querySelector('.rail-more')!.getAttribute('aria-hidden')).toBe('true');
             expect(list().querySelector('.rail-more')).toBeNull();
         } finally {
-            Element.prototype.scrollIntoView = original;
+            // jsdom has none: put back as undefined, it would still be `in` the
+            // prototype for the next spec file in this worker.
+            if (original as unknown) Element.prototype.scrollIntoView = original;
+            else delete (Element.prototype as Partial<Element>).scrollIntoView;
         }
     });
 

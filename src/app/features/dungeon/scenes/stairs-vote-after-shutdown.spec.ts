@@ -87,6 +87,7 @@ function harness(options: { running: boolean }) {
         stairsVote: null,
         waitingAtStairs: false,
         unfinishedFloorMissions: () => [],
+        pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
         persistLeader: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         captureCarryOver: vi.fn(),

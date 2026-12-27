@@ -50,6 +50,10 @@
             "count": 1,
             "reason": "internal 1: browser label for the app-update diagnostics report (Sentry), never rendered"
         },
+        "src/app/core/services/audio-graph/playback-hold.ts": {
+            "count": 1,
+            "reason": "internal 1: message of the AbortError an interrupted play() rejects with, worded as Chrome words its own; caught, never rendered"
+        },
         "src/app/core/services/battle-sfx/battle-sfx.service.ts": {
             "count": 1,
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
@@ -93,6 +97,10 @@
         "src/app/core/services/save-slots/save-slot-pointer.ts": {
             "count": 1,
             "reason": "internal 1: IndexedDB database name"
+        },
+        "src/app/core/services/save/save-fit.ts": {
+            "count": 1,
+            "reason": "internal 1: Error.message for crash reports (reportRejection); the player sees keyed notices"
         },
         "src/app/core/services/sync/cloud-save-unreadable.ts": {
             "count": 1,
@@ -213,6 +221,10 @@
         "src/app/features/dungeon/lib/dungeon-renderer/dungeon-loader.service.ts": {
             "count": 1,
             "reason": "internal 1: load-state error field, never rendered"
+        },
+        "src/app/features/dungeon/lib/missing-partners.ts": {
+            "count": 1,
+            "reason": "internal 1: the message of the missing-partner report (Sentry), never rendered"
         },
         "src/app/features/dungeon/lib/particle/particle-loader.service.ts": {
             "count": 2,

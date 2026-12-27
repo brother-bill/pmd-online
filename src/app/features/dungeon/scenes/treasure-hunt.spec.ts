@@ -111,6 +111,7 @@ describe('the treasure hunt job', () => {
             debugTools: { canUseDevTools: () => false, isOn: () => false },
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+            pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
             persistLeader: async () => undefined,
             collectPartySummary: () => [],
             missionClientSprites: new Map(), missionClientTiles: new Map(), missionItemTiles: new Map(),

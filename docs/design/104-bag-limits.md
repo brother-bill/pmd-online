@@ -11,7 +11,8 @@ items, starting with what most players hold a lot of; storage keeps
 its stacks; "increase bag inventory size for lower tiers, but lower the
 amount of items you can stack"; and "maybe restocking every 100F would be
 fair". The numbers were this job's proposal and are now approved. Data from
-real saves (§9) may still change a single limit. The code was read at
+real saves (§9) may still change a single limit. **On 2026-12-27 the owner made
+15 stacks of food, healing and PP items bigger** (§1). The code was read at
 pmd-online `1b8ff0338`. This replaces the poll #7088._
 
 ## §1 What the owner decided
@@ -45,10 +46,36 @@ the build:
 - No player loses an item.
 - The owner sees all new text before it is merged.
 
+**Bigger stacks for food, healing and PP (owner, 2026-12-27).** Players found the
+new stacks too small, and asked for "more apples and elixirs/max elixirs". They
+ship with the next game release:
+
+| Item | First limit | Now |
+|---|---|---|
+| Apple | 20 | **40** |
+| Big Apple | 10 | **20** |
+| Huge Apple | 5 | **10** |
+| Meal Box | 5 | **10** |
+| Oran Berry, Sitrus Berry, each | 20 | **30** |
+| Leppa Berry, Elixir, Max Elixir, each | 10 | **20** |
+| Lum, Pecha, Cheri, Chesto, Rawst and Aspear Berry, each | 10 | **20** |
+
+- **Every other limit stays,** the Reviver Seeds' 10 above all: they decide how
+  deep a Pit run goes (§5). So does "one stack of each item sets out".
+- **A lookalike follows its original,** as before.
+- **What it does to the Pit** is measured in §5: about 12 floors on average.
+- **A run or a bag from before the change loses nothing.** A parked run comes back
+  with the stacks it had, and they fill up to the new size. A stack of 20 and one
+  of 10 stay two stacks until one of that item is used; then they are one. The
+  town bag stores counts and no stacks, so it has the new ones at once.
+- **The Pit restock fills to the new stack,** for a run that was parked before the
+  change too.
+- **The server does not change:** it takes up to 99 a slot.
+
 | # | Question | Decided | Not taken |
 |---|---|---|---|
 | Q1 | Is the limit for the whole bag, or for each slot? | **For each slot** (changed 2026-12-25). An 11th Reviver Seed opens a second slot while one is free. The bag's slots are what runs out. A team sets out with one stack of each item (above). | The whole bag, "10 at most", which the owner chose first. A player with room to spare had to leave a seed on the floor. |
-| Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. | Change any row. Reviver Seeds matter most (§5). |
+| Q2 | Are the limits in §3 right? | **Yes:** 10 Reviver Seeds, 10 Max Elixirs, 20 Oran and 20 Sitrus Berries, 3 Escape Orbs, 5 Keys. (Since 2026-12-27: 20 Max Elixirs, 30 Oran and 30 Sitrus Berries, above.) | Change any row. Reviver Seeds matter most (§5). |
 | Q3 | Are the new bag sizes in §4 right? | **Yes:** 28 slots at Normal (16 today), and the same 56 at Guildmaster. | 24 at Normal. |
 | Q4 | How often does the Pit restock? | **Once every 100 floors, without end:** on the first rest floor after floor 100, 200, 300 and so on. | Every 50 or every 75 floors. The owner looked at this again with §5's table and kept 100 (2026-12-25, w331). |
 | Q5 | Should resuming a parked Pit run stop bringing in the town bag? | **Yes, in the Pit only.** Today a player can Save & leave on any floor, fill the bag in town and resume. With that open, a restock every 100 floors changes nothing. | Leave it open, and skip the restock floor. |
@@ -82,31 +109,33 @@ the build:
 
 "Found" is what lies loose on the floors if a player picks up everything:
 the average over all 104 dungeons, the most in any one dungeon, and floors 1
-to 100 of the Pit. Bosses, shops, buried items and rewards come on top.
+to 100 of the Pit. Bosses, shops, buried items and rewards come on top. "Today"
+is the day before the limits, and "Limit" has the numbers of 2026-12-27 (§1).
 
 | Item | Today | Limit | Found, average dungeon | Most in one dungeon | Pit, floors 1 to 100 |
 |---|---|---|---|---|---|
 | **Reviver Seed** | 99 | **10** | 0.9 | 4 | 2 |
 | Max Reviver Seed | 99 | **3** | none | none | none |
-| **Oran Berry** | 99 | **20** | 5.5 | 29 | 16 |
-| **Sitrus Berry** | 99 | **20** | 2.5 | 10 | 7 |
-| **Leppa Berry** | 99 | **10** | 2.4 | 8 | 8 |
-| **Elixir** | 99 | **10** | 2.9 | 10 | 9 |
-| **Max Elixir** | 99 | **10** | 1.0 | 3 | 3 |
+| **Oran Berry** | 99 | **30** | 5.5 | 29 | 16 |
+| **Sitrus Berry** | 99 | **30** | 2.5 | 10 | 7 |
+| **Leppa Berry** | 99 | **20** | 2.4 | 8 | 8 |
+| **Elixir** | 99 | **20** | 2.9 | 10 | 9 |
+| **Max Elixir** | 99 | **20** | 1.0 | 3 | 3 |
 | **Escape Orb** | 99 | **3** | 2.8 | 12 | 8 |
 | **Key** | 99 | **5** | 0.6 | 2 | 2 |
 | Link Box | 99 | **5** | 1.0 | 3 | 3 |
-| **Apple** | 99 | **20** | 6.8 | 53 | 11 |
-| Big Apple | 99 | **10** | 2.5 | 20 | 6 |
-| Huge Apple | 99 | **5** | 0.5 | 2 | 2 |
-| Golden Apple, Meal Box | 99 | **5** | none | none | none |
+| **Apple** | 99 | **40** | 6.8 | 53 | 11 |
+| Big Apple | 99 | **20** | 2.5 | 20 | 6 |
+| Huge Apple | 99 | **10** | 0.5 | 2 | 2 |
+| Meal Box | 99 | **10** | none | none | none |
+| Golden Apple | 99 | **5** | none | none | none |
 | Grimy Food | 99 | **10** | 0.5 | 2 | 2 |
 | Berry Snack | 99 | **10** | none | none | none |
 | The 18 type Gummis, each | 99 | **10** | 1.0 | 3 | 3 |
 | Wonder Gummi, Nectar | 99 | **5** | 0.5 | 2 | 2 |
 | Rainbow Gummi | 99 | **5** | none | none | none |
-| Lum Berry | 99 | **10** | 1.5 | 6 | 4 |
-| Pecha, Cheri, Chesto, Rawst and Aspear Berry, each | 99 | **10** | 3.1 to 3.8 | 24 | 9 to 12 |
+| Lum Berry | 99 | **20** | 1.5 | 6 | 4 |
+| Pecha, Cheri, Chesto, Rawst and Aspear Berry, each | 99 | **20** | 3.1 to 3.8 | 24 | 9 to 12 |
 | Blast, Sleep, Stun, Totter, Blinker, Eyedrop, Warp and Heal Seed, each | 99 | **10** | 2.1 to 3.5 | 20 | 6 to 9 |
 | Doom Seed | 99 | **10** | 0.5 | 2 | 2 |
 | Quick, Violent and Vile Seed, each | 99 | **5** | 1.0 to 1.6 | 6 | 3 to 5 |
@@ -121,8 +150,10 @@ That is all 117 items that stack.
 
 - **How the numbers were picked.** A limit is well above what an average
   dungeon gives, so it stops a hoard and not a haul. Healing for a whole run
-  gets 20, one-use answers get 10, and rare or permanent items get 5. The
-  Escape Orb gets 3 because one ends the run.
+  gets 30, PP items and status berries get 20, one-use seeds get 10, and rare or
+  permanent items get 5. The Escape Orb gets 3 because one ends the run.
+- **Food was raised with the healing** (2026-12-27). An Apple is 500 turns of
+  Belly, so a stack of 40 is 20,000 turns.
 - **Lookalikes must share the limit of what they copy.** If a Reviver Seed
   stops at 10 and a Reviser Seed at 99, the number on the bag tile gives the
   trick away.
@@ -165,7 +196,9 @@ That is all 117 items that stack.
 
 No rank gets a smaller bag, and every rank-up still adds slots.
 
-What new players carry, over about 300 simulated runs a row. The player
+What new players carry, over about 300 simulated runs a row, with the first
+limits (before 2026-12-27; with bigger stacks the slots needed can only be
+fewer). The player
 starts with 12 kinds of supplies, picks up everything and uses nothing, so
 real runs need less:
 
@@ -182,6 +215,23 @@ and needs another slot, on a run that uses nothing.
 
 ## §5 What it does to the Pit
 
+**With the bigger stacks of 2026-12-27** (§1). The same 60 runs a row, one stack
+of each item at the start and a restock every 100 floors. This is what ships:
+
+| Oran / Sitrus / Reviver Seed / Max Elixir | Average floor | Past 100 | Reach floor 300 |
+|---|---|---|---|
+| 20 / 20 / 10 / 10, the first limits | 104 | 40% | 5% |
+| **30 / 30 / 10 / 20, since 2026-12-27** | **116** | **48%** | **5%** |
+
+- **About 12 floors more on average, and no more runs to floor 300.** The Reviver
+  Seeds decide how deep the best runs go, and they stay at 10.
+- **Apples are not in these numbers,** since the simulator does not count Belly.
+  Nor are Elixirs and Leppa Berries: it packs only the four items above.
+
+**Everything below was measured with the first limits** and is kept as it was
+decided on. `limits` in the commands reads today's table, so for the old start
+write `limits+oran_berry=20+sitrus_berry=20+max_elixir=10`.
+
 `pnpm sim:pit`'s simulator, 12 strong teams on 5 seeds each (60 runs a row),
 stopped at floor 300, with rest floors on and healed to full. Measured
 2026-12-25. A slot holds §3's limit, the bag has the last rank's 56 slots, and
@@ -190,14 +240,14 @@ the restock is on the real floor (§6).
 **Decided: the Pit restock stays at every 100 floors** (owner, 2026-12-25, page
 row w331), with the table below in hand. Every run now sets out
 with one stack of each item (§1), so the first row of each block here is the
-start every player gets: 20 Oran Berries, 20 Sitrus Berries, 10 Reviver Seeds
-and 10 Max Elixirs. **A restock fills each item back to one stack** (owner,
-2026-12-25, page row w323, §6), so what ships is the row "1 stack, every 100".
+start every player got until 2026-12-27: 20 Oran Berries, 20 Sitrus Berries, 10
+Reviver Seeds and 10 Max Elixirs. **A restock fills each item back to one stack** (owner,
+2026-12-25, page row w323, §6), so what shipped is the row "1 stack, every 100".
 The rows with 3 and 5 stacks show what the other choice was worth. The other
 three items go back up to one stack in every row:
 
 **The last run before the switch went on** (2026-12-26, the same 12 teams and
-5 seeds) has the row that ships at 104 ± 15: 83% past floor 50, 40% past 100,
+5 seeds) has the row that shipped at 104 ± 15: 83% past floor 50, 40% past 100,
 5% past 200 and 5% at floor 300, with 17 of 60 runs restocked. Without a
 restock it is 90 ± 8, and with the 99-stack bag from before 265 or more. The
 tables below are from the day before; every row moved by less than its margin
@@ -464,10 +514,10 @@ have no cloud save.
 begin transaction read only;
 set local statement_timeout = '60s';
 with lim(item_id, cap) as (values
-    ('reviver_seed', 10), ('max_reviver_seed', 3), ('oran_berry', 20), ('sitrus_berry', 20),
-    ('leppa_berry', 10), ('elixir', 10), ('max_elixir', 10), ('apple_red', 20), ('big_apple', 10),
-    ('huge_apple', 5), ('golden_apple', 5), ('escape_orb', 3), ('key', 5), ('link_box', 5),
-    ('lum_berry', 10), ('heal_seed', 10), ('blast_seed', 10), ('sleep_seed', 10), ('stun_seed', 10),
+    ('reviver_seed', 10), ('max_reviver_seed', 3), ('oran_berry', 30), ('sitrus_berry', 30),
+    ('leppa_berry', 20), ('elixir', 20), ('max_elixir', 20), ('apple_red', 40), ('big_apple', 20),
+    ('huge_apple', 10), ('golden_apple', 5), ('escape_orb', 3), ('key', 5), ('link_box', 5),
+    ('lum_berry', 20), ('heal_seed', 10), ('blast_seed', 10), ('sleep_seed', 10), ('stun_seed', 10),
     ('totter_seed', 10), ('warp_seed', 10), ('quick_seed', 5), ('violent_seed', 5), ('vile_seed', 5)
 ), saves as (
     select id,
@@ -600,7 +650,8 @@ rest) are gone. A full bag says what it says today.
 | The bag, a new line | none | Setting out, you take at most one stack of each stackable item. The rest goes to storage, and a message lists it. Items you find can fill more stacks while a slot is free, and all of them stay in your bag when you come home. |
 | Storage limits | She counts the way the bag does: a stack of up to 99 takes one space | In storage a stack of up to 99 takes one space |
 
-**Pictures**, from a test build with the switch on:
+**Pictures**, from a test build with the switch on, taken with the first limits (an
+Apple says "20 a stack" there, and 40 since 2026-12-27):
 [the message on setting out](previews/104-bag-limits/4-set-out-message-desktop.jpg),
 [the town message](previews/104-bag-limits/1-town-message-desktop.jpg),
 [a bag with two stacks of one item](previews/104-bag-limits/2-bag-two-stacks-desktop.jpg)
@@ -750,7 +801,8 @@ off. On the bag's side the limit still reads "10 a stack".
 - "If you rest and leave a Pit run, it keeps the bag it had. A resumed Pit run
   does not bring in what is in your town bag."
 
-**Pictures**, from a test build with the switch on. The dialog's two show
+**Pictures**, from a test build with the switch on, taken with the first limits
+(§1 has the numbers of today). The dialog's two show
 the storage side with the Reviver Seeds back at one stack, the reason under the
 number, and Sitrus Berries the bag already has more than a stack of:
 [the room](previews/104-bag-limits/4-pit-restock-room.jpg),
@@ -759,6 +811,7 @@ number, and Sitrus Berries the bag already has more than a stack of:
 
 ## Open items
 
+- none (the bigger stacks of 2026-12-27, §1: built whole, in the one table)
 - #7745 done: one limit a stack, on a dungeon floor, in town and in the words, and one stack in (§7, §11).
 - none (approved, partly built: §10's ten tickets were proposed on 2026-12-24 with this doc, and each replaces its part of this line with its number when it lands)
 - none (outside this plan, proposed as a ticket of its own: a Pit run parked past floor 999 is left out when a cloud save is restored, bag included, because `RUN_LOADOUT_LIMITS.maxFloor` is 999)

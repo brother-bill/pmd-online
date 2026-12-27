@@ -4,7 +4,7 @@ import { floorLevel } from './floor-level';
 import { HOME_WALL_THICK, boundsOf, stretches, type HomePlan, type HomeRoom, type HomeSide, type HomeStretch } from './home-plan';
 import { ROOM_PLOT } from './pack-room';
 import { FLOOR_LAYS, WALL_LAYS, layOut, type Corner, type Face } from './home-lay';
-import type { WindowLook } from './home-looks';
+import { STAND_IN_LOOK, type WindowLook } from './home-looks';
 import { cutAway, doorwayFrame } from './pack-room-doorway';
 
 /**
@@ -115,7 +115,7 @@ export class HomeKit {
     }
 
     private look(kind: 'Wall' | 'Floor', file: number): { readonly name: string; readonly parts: readonly { readonly geometry: THREE.BufferGeometry; readonly material: THREE.Material }[] } {
-        const name = this.parts.has(`${kind}_${file}`) ? `${kind}_${file}` : [...this.parts.keys()].find(each => each.startsWith(kind))!;
+        const name = [`${kind}_${file}`, `${kind}_${STAND_IN_LOOK[kind]}`].find(each => this.parts.has(each)) ?? [...this.parts.keys()].find(each => each.startsWith(kind))!;
         return { name, parts: this.parts.get(name)! };
     }
 

@@ -15,13 +15,13 @@ import { EntityGrid } from './entity-grid';
 import { rollFaintSong, singsAsItFaints } from './faint-song';
 import { StatusEngine, hasStatus } from './status-engine';
 import { TurnEngine } from './turn-engine';
-import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 
 /**
  * The Pit's faint song (owner 2026-12-10, epic #84): in the Pit of 104
  * Trials, and only there, a wild Pokémon that faints very rarely sings
  * Perish Song (`BALANCE.pitFaintPerishSongChance`). What is pinned:
- *  - the number is the owner's 0.25%, and the engine's
+ *  - the number is the owner's 0.1%, and the engine's
  *    default is 0, which draws NOTHING (no other dungeon's stream moves);
  *  - one draw per wild faint; only a wild sings (no boss, decoy, calm
  *    shopkeeper or teammate);
@@ -29,7 +29,9 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *    second accuracy roll, and never the other wilds; Protect and
  *    Soundproof still keep it out, and a body already counting down keeps
  *    its count;
- *  - the engine's `defeatEntity` asks it, and logs the line.
+ *  - the engine's `defeatEntity` asks it, and logs the line;
+ *  - the count then falls once a TURN (2, 1, 0), whatever the hearer's IQ
+ *    skill, speed or second strike.
  */
 
 /** Under any chance above 0: the song is sung. */
@@ -94,12 +96,12 @@ function pinDraws(value: number): { count: () => number } {
 afterEach(() => resetGameplayRng());
 
 describe('the faint song: the number', () => {
-    it('is the owner\'s 0.25% (2026-12-24)', () => {
-        expect(BALANCE.pitFaintPerishSongChance).toBe(0.0025);
+    it('is the owner\'s 0.1% (2026-12-27)', () => {
+        expect(BALANCE.pitFaintPerishSongChance).toBe(0.001);
     });
 
-    it('sings just under 0.25% and stays quiet at it, so a draw that sang at the old 1% no longer does', () => {
-        for (const [draw, sung] of [[0.0024, true], [0.0025, false], [0.0099, false]] as const) {
+    it('sings just under 0.1% and stays quiet at it, so a draw that sang at the old 0.25% no longer does', () => {
+        for (const [draw, sung] of [[0.0009, true], [0.001, false], [0.0024, false]] as const) {
             const { fallen, board } = floor();
             pinDraws(draw);
             expect(rollFaintSong(fallen, BALANCE.pitFaintPerishSongChance, board).length > 0, `draw ${draw}`).toBe(sung);
@@ -304,5 +306,142 @@ describe('the faint song: the engine asks it on a wild faint', () => {
         await engine.defeatEntity(wild);
         expect(hasStatus(player, 'perishSong')).toBe(false);
         expect(draws.count()).toBe(0);
+    });
+});
+
+/**
+ * The count of a song from a fainting wild, through the real run loop
+ * (owner 2026-12-27, after more complaints). The leader's first swing fells
+ * the wild, its song lands on the team, and every count is noted with the
+ * turn it was said in. The strikes are fake (`speed-full-actions.spec.ts`
+ * does the same); the faint, the song, the sub-rounds, the ability's repeat
+ * and the status clock are the engine's.
+ */
+describe('the faint song: the count falls once a turn', () => {
+    const SWING: EntityAction = { type: 'attack', direction: 'right' };
+
+    async function hearFaintSong(arrange: (team: { leader: DungeonEntity; partner: DungeonEntity }) => void, weather: string | null = null) {
+        let turn = 0;
+        let over = false;
+        const swings: string[] = [];
+        const counts: Record<string, [turn: number, count: number][]> = {};
+        const messages: string[] = [];
+        const say = pushLog(messages);
+        const store = {
+            dungeonActive: () => !over && turn < BALANCE.perishSongTurns + 2,
+            turnNumber: () => turn,
+            advanceTurn: () => void turn++,
+            floorNumber: () => 1,
+            belly: () => 100,
+            depleteBelly: vi.fn(),
+            currentWeather: () => weather,
+            tickWeather: () => weather,
+            inventory: () => [],
+            setMaxBelly: vi.fn(),
+            markExplored: vi.fn(),
+            setMinimapPois: vi.fn(),
+            syncEntities: vi.fn(),
+            setPhase: vi.fn(),
+            setEndReason: vi.fn(),
+            endDungeon: () => void (over = true),
+            allyTactic: () => 'normal' as const,
+            allyTacticFor: () => 'normal' as const,
+            addMessage: (key: string, params?: Record<string, unknown>) => {
+                say(key, params as never);
+                const count = /^(\w+)'s Perish Song count fell to (\d)!$/.exec(messages[messages.length - 1] ?? '');
+                if (count) (counts[count[1]] ??= []).push([turn, Number(count[2])]);
+            },
+        };
+        const swinger = (overrides: Parameters<typeof body>[0]) => {
+            const made: DungeonEntity = body({
+                statuses: [],
+                waitForAction: () => Promise.resolve(SWING),
+                ...overrides,
+            }, 30);
+            made.stats.ability = 'Static';
+            made.stats.secondAbility = undefined;
+            return made;
+        };
+        const leader = Object.assign(
+            swinger({ id: 'player', speciesName: 'Pikachu', position: { x: 1, y: 1 }, isPlayer: true }),
+            { lockInput: vi.fn(), setConfusionRedirect: vi.fn(), tickIdleWait: () => false },
+        );
+        const partner = swinger({ id: 'ally-1', speciesName: 'Chikorita', position: { x: 1, y: 2 }, isAlly: true });
+        const wild = body({ id: 'enemy-0', speciesName: 'Misdreavus', position: { x: 2, y: 1 }, statuses: [] });
+        arrange({ leader, partner });
+        const grid = new EntityGrid();
+        for (const entity of [leader, partner, wild]) grid.add(entity);
+        const engine = new TurnEngine(
+            store as never, grid, { getTileAt: () => ({ type: 2 }) } as never, leader as never,
+            {
+                getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
+                getBuriedItemLocations: () => [], getTileStateAt: () => undefined,
+                monsterHouseArmed: () => false,
+            } as never,
+        );
+        engine.setEnemies([wild]);
+        engine.isXpDisabled = () => true;
+        engine.setFaintSongChance(1);
+        const internals = engine as unknown as {
+            yieldFrame(): Promise<void>;
+            delayMs(ms: number): Promise<void>;
+            executeLinkedChain(action: EntityAction): Promise<boolean>;
+            executeAttackStrike(action: EntityAction, primary?: boolean): Promise<void>;
+            performEntityAttack(entity: DungeonEntity, action: EntityAction): Promise<EntityAction | null>;
+        };
+        vi.spyOn(internals, 'yieldFrame').mockResolvedValue();
+        vi.spyOn(internals, 'delayMs').mockResolvedValue();
+        vi.spyOn(internals, 'executeLinkedChain').mockImplementation(async () => {
+            swings.push(`leader:${turn}`);
+            if (wild.stats.hp > 0) {
+                wild.stats.hp = 0;
+                await engine.defeatEntity(wild);
+            }
+            return true;
+        });
+        // The ability's repeat of the leader's swing.
+        vi.spyOn(internals, 'executeAttackStrike').mockImplementation(async () => void swings.push(`leader:${turn}`));
+        vi.spyOn(internals, 'performEntityAttack').mockImplementation(async (entity, action) => {
+            swings.push(`${entity.id}:${turn}`);
+            return action;
+        });
+        await engine.run();
+        return { counts, swings, messages, leader };
+    }
+
+    const swingsIn = (swings: string[], who: string, turn: number) => swings.filter(s => s === `${who}:${turn}`).length;
+    /** The song's own turn ends on 2, the next on 1, and the third is the faint. */
+    const ONCE_A_TURN = [[0, 2], [1, 1], [2, 0]];
+
+    it.each<[name: string, swingsATurn: number, give: (leader: DungeonEntity) => void, weather?: string]>([
+        ['with nothing special', 1, () => undefined],
+        ['with Self-Curer', 1, leader => void (leader.stats.iqSkills = ['Self-Curer'])],
+        ['at double speed', 2, leader => void (leader.stats.travelSpeed = 2)],
+        ['at triple speed', 3, leader => void (leader.stats.travelSpeed = 3)],
+        ['with Chlorophyll striking twice in the sun', 2, leader => void (leader.stats.ability = 'Chlorophyll'), 'sunny'],
+        ['at double speed with Self-Curer and Chlorophyll', 4, leader => {
+            leader.stats.travelSpeed = 2;
+            leader.stats.iqSkills = ['Self-Curer'];
+            leader.stats.ability = 'Chlorophyll';
+        }, 'sunny'],
+    ])('2, 1, 0 over three turns for a leader %s', async (_name, swingsATurn, give, weather) => {
+        const { counts, swings, messages, leader } = await hearFaintSong(team => give(team.leader), weather);
+        expect(messages.filter(line => line.includes('sang Perish Song as it fainted'))).toHaveLength(1);
+        // It really did act or strike that often, on the song's turn and the next.
+        expect(swingsIn(swings, 'leader', 0)).toBe(swingsATurn);
+        expect(swingsIn(swings, 'leader', 1)).toBe(swingsATurn);
+        expect(counts['Pikachu']).toEqual(ONCE_A_TURN);
+        expect(leader.stats.hp).toBeLessThanOrEqual(0);
+    });
+
+    it('2, 1, 0 for a partner at double speed with Self-Curer, too', async () => {
+        const { counts, swings } = await hearFaintSong(({ leader, partner }) => {
+            // Out of the song's reach, so the run outlives the partner's count.
+            leader.stats.ability = 'Soundproof';
+            partner.stats.travelSpeed = 2;
+            partner.stats.iqSkills = ['Self-Curer'];
+        });
+        expect(swingsIn(swings, 'ally-1', 1)).toBe(2);
+        expect(counts).toEqual({ Chikorita: ONCE_A_TURN });
     });
 });

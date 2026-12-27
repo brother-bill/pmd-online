@@ -187,6 +187,8 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   Register refusing this build's acquisition catalog, #7062) takes the
  *   same path through {@link staleBuildSuspected}, under the same
  *   once-per-build guard.
+ * - **A save from a newer build** ({@link offerIfStale}, PMD-ONLINE-HV):
+ *   this tab cannot hold it, so it is left alone and the prompt goes up.
  * - **The kill switch** is the worker's own: deploy without `ngsw.json` (a
  *   404, never the SPA fallback, for a `.json`) and every installed worker
  *   deletes its caches and unregisters itself on its next check.
@@ -331,6 +333,18 @@ export class AppUpdateService {
         });
         this.checkingStale = run;
         return run;
+    }
+
+    /**
+     * A save this tab was handed was written by a newer build than its own
+     * (`save-fit.ts`): put the update prompt up when the server serves
+     * another build. The prompt, not the reload {@link staleBuildSuspected}
+     * makes: nothing on the device was changed, so the moment is the
+     * player's, and at boot a worker may still be fetching the new build.
+     * The same build served means a reload would change nothing.
+     */
+    async offerIfStale(): Promise<void> {
+        if ((await this.compareServedBuild()).verdict === 'other') this.offer();
     }
 
     /**

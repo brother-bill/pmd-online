@@ -957,6 +957,12 @@ export class EnemyEntity implements DungeonEntity {
         if (named) this.showNameplate();
     }
 
+    /** Is there nothing to see here: the body destroyed, switched off or faded out? (`missing-partners.ts`) */
+    isHidden(): boolean {
+        const { visible, alpha } = this.sprite;
+        return this.destroyed || visible === false || alpha === 0;
+    }
+
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;
