@@ -3,6 +3,7 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY, UI_SHORT_WINDOW_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -34,6 +35,9 @@ export const PORTRAIT_QUERY = '(orientation: portrait)';
  *   (doc 69 §3 [F]).
  * - `under-canvas`: a touch screen held upright, in the band under the
  *   canvas strip and the deck's shoulder row, clear of the whole HUD.
+ * - `picture`: a dungeon floor on a phone held upright (owner 2026-12-27): two
+ *   lines on the picture's foot, over the bar, and open, a panel over the
+ *   picture and the row of buttons (`PictureLogService`).
  * - `left`: a touch screen on its side with its buttons up, whose stick
  *   stands bottom left. The top-left, held above L and the stick, on a floor
  *   (owner 2026-12-09, right of the party column and left of HP / Belly) and
@@ -41,7 +45,7 @@ export const PORTRAIT_QUERY = '(orientation: portrait)';
  *   top-right: there it sat over the minimap on a floor, and pushed the town
  *   clock out of its corner off one.
  */
-export type ChatLogPlacement = 'corner' | 'under-canvas' | 'left';
+export type ChatLogPlacement = 'corner' | 'under-canvas' | 'picture' | 'left';
 
 @Injectable({ providedIn: 'root' })
 export class PhoneLayoutService {
@@ -66,6 +70,7 @@ export class PhoneLayoutService {
     /** The touch layouts, on the same queries the dock's and the deck's stylesheets use. */
     private readonly touch = inject(TouchDeviceService);
     private readonly deck = inject(TouchDeckService);
+    private readonly pictureLog = inject(PictureLogService);
 
     /**
      * A touch phone on its side: the one layout whose on-screen buttons stand
@@ -100,6 +105,8 @@ export class PhoneLayoutService {
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
 
     private readonly itemWheelUp = signal(false);
+    /** The quick item wheel is up. */
+    readonly itemWheelOpen = this.itemWheelUp.asReadonly();
 
     /** The quick item wheel came up or went away. */
     setItemWheelUp(up: boolean): void {
@@ -145,9 +152,16 @@ export class PhoneLayoutService {
      * for a bottom-left log where it is not.
      */
     readonly chatLogPlacement = computed((): ChatLogPlacement => {
-        if (this.touch.isPortraitTouch()) return 'under-canvas';
+        if (this.touch.isPortraitTouch()) return this.pictureLog.placed() ? 'picture' : 'under-canvas';
         return this.deck.corners() ? 'left' : 'corner';
     });
+
+    /**
+     * What is drawn of the log on the picture (`picture`), its two lines or
+     * its panel, or null. The dungeon HUD measures it: the camera keeps the
+     * leader clear of it.
+     */
+    readonly logOnPicture = signal<HTMLElement | null>(null);
 
     /**
      * Whether the player may move or resize the log themselves (the drag and

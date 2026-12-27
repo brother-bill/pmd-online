@@ -53,7 +53,7 @@ const read = page =>
             tileCss: view ? round(picture.width / view.across) : null,
             aspect: round(picture.width / picture.height),
             picture: box('#game-container'),
-            log: box('app-chat-widget .chat-panel, app-hud-dock .chat-panel'),
+            log: box('app-hud-dock .log-strip, app-chat-widget .chat-panel, app-hud-dock .chat-panel'),
             row: box('app-touch-controls .top-row'),
             stick: box('app-touch-controls .stick-base'),
             faces: box('app-touch-controls .diamond'),
@@ -128,7 +128,7 @@ async function shoot(browser, shot) {
         await page.locator('.ground-menu.sheet').waitFor({ timeout: 10_000 });
         if (shot.is('bag')) await page.locator('.ground-menu.sheet .lib-game-menu-item', { hasText: 'Items' }).tap();
     }
-    if (shot.is('moves')) await deck.filter({ hasText: /^\s*L/ }).dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch' });
+    if (shot.is('moves')) await deck.filter({ hasText: /^\s*L(?!og)/ }).dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch' });
     if (shot.is('items')) await deck.filter({ hasText: /^\s*R/ }).dispatchEvent('pointerdown', { pointerId: 9, pointerType: 'touch' });
     await snap();
     if (shot.is('turn')) {

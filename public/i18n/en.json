@@ -22323,6 +22323,7 @@
             },
             "log": {
                 "fold": "Battle log",
+                "fold_unread": "Battle log, {{unread}} unread",
                 "fold_hint": "{{label}} ({{key}})",
                 "title": "Log",
                 "collapse": "Collapse the log",

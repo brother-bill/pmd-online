@@ -1,7 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { LibGameCountComponent, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { LibGameButtonDirective, LibGameCountComponent, LibGamepadButton, LibGamepadService, LibToolTipDirective } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -13,6 +12,9 @@ import {
     setVirtualStick as setPadStick,
 } from '../../../../shared/lib/input/virtual-pad';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
+import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
+import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -23,6 +25,7 @@ import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { CoveredControls, DeckRect, TouchDeckControls } from './touch-deck-band';
 import {
     START_ROOM_VAR,
+    THUMB_ROOM_VAR,
     barBand,
     coveredControls,
     dockRoom,
@@ -32,6 +35,7 @@ import {
     publishEndBand,
     publishStoryInsets,
     storyBandInsets,
+    thumbRoom,
 } from './touch-deck-band';
 
 /**
@@ -82,6 +86,9 @@ import {
  * while a question is up the deck takes a finger on its face buttons and
  * stick back from the backdrop (`underQuestion`).
  *
+ * On a floor of a phone held upright the row has the log's button too, in
+ * its middle (`PictureLogService`).
+ *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
  * reaches every other surface. The controls themselves do not: a button, the
@@ -94,7 +101,7 @@ import {
 @Component({
     selector: 'app-touch-controls',
     standalone: true,
-    imports: [LibToolTipDirective, LibGameCountComponent],
+    imports: [LibToolTipDirective, LibGameButtonDirective, LibGameCountComponent, HudIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <!-- touchstart preventDefault: Safari ignores pointerdown's
@@ -116,7 +123,7 @@ import {
                  whose size changes when the phone is turned end for end
                  (the notch swaps sides, the window keeps its size). -->
             <span #insetProbe class="inset-probe" aria-hidden="true"></span>
-            <div class="top-row">
+            <div class="top-row" [class.with-log]="log.offered()">
             <button
                 type="button"
                 data-screen-notice-avoid
@@ -154,6 +161,32 @@ import {
                 (touchstart)="$event.stopPropagation()"
                 (click)="reports.open()"
             ><span aria-hidden="true">!</span></button>
+            <!-- The dungeon's log, in the middle of the row on a floor of a
+                 phone held upright (owner 2026-12-27): the one button that
+                 opens it and puts it away, so while the log is open it stands
+                 over the panel, in the same place. A click, not a pad press:
+                 no button of a pad is its own. -->
+            @if (log.offered()) {
+            <button
+                type="button"
+                libGameBtn variant="secondary"
+                data-screen-notice-avoid
+                data-hud-obstacle
+                class="pill log captioned"
+                [class.open]="log.open()"
+                [attr.aria-label]="logLabel()"
+                [attr.aria-expanded]="log.open()"
+                [attr.aria-controls]="log.open() ? logId : null"
+                [attr.aria-disabled]="log.live() ? null : 'true'"
+                (touchstart)="$event.stopPropagation()"
+                (mousedown)="$event.preventDefault()"
+                (click)="log.toggle()"
+            >
+                <app-hud-icon [name]="log.open() ? 'chevron-down' : 'log'" />
+                <span class="pill-caption" aria-hidden="true">{{ captions.log }}</span>
+                <lib-game-count class="start-badge" [count]="log.unread()" />
+            </button>
+            }
             <button
                 type="button"
                 data-screen-notice-avoid
@@ -351,7 +384,9 @@ import {
                 letter-spacing: 0.08em;
             }
 
-            .report { min-width: 44px; }
+            .report, .log { min-width: 44px; }
+
+            .log { --hud-icon-size: 16px; }
 
             /* L and R on a floor: the letter over its wheel's word. Both are
                held to the pill's own 44px, which does not magnify, so the
@@ -562,6 +597,32 @@ import {
                 }
 
                 .start { min-width: 72px; position: relative; }
+
+                .pill.log {
+                    position: relative;
+                    width: 44px;
+                    padding: 0;
+                    border-radius: 999px;
+                    /* The deck's face, which its other pills have as plain buttons. */
+                    font-family: Arial, sans-serif;
+                }
+
+                /* Over the panel it opened (the HUD dock's layer), in the
+                   game's yellow: the way back (owner 2026-12-27). */
+                .pill.log.open {
+                    z-index: var(--pmd-z-touch-deck);
+                    border-color: var(--pmd-gold);
+                    background: var(--pmd-gold);
+                    color: #16161c;
+                }
+
+                /* START's word grows with the text size and five buttons share
+                   a 328px row on the narrowest phone: past 18px it stops. */
+                .with-log .start {
+                    font-size: min(max(12px, calc(12px * var(--ui-magnification, 3))), 18px);
+                    letter-spacing: 0.04em;
+                }
+
                 /* Over START's top right corner, clear of its label. */
                 .start-badge {
                     position: absolute;
@@ -782,11 +843,12 @@ import {
                     visibility: hidden;
                 }
 
-                /* Whatever the chat's open composer reaches on a floor: L
-                   and R stood on its bottom row (coveredControls). */
-                .covered {
-                    visibility: hidden;
-                }
+            }
+
+            /* Whatever the chat drawn over the deck reaches on a floor
+               (coveredControls): the open log upright, the composer on its side. */
+            .covered {
+                visibility: hidden;
             }
         `,
     ],
@@ -810,6 +872,14 @@ export class TouchControlsComponent {
             { count },
         ));
     });
+    /** The upright floor's log, which the row has the button of. */
+    protected readonly log = inject(PictureLogService);
+    protected readonly logId = PICTURE_LOG_ID;
+    /** The log button's name, with the unread lines in words. */
+    protected logLabel(): string {
+        const unread = this.log.unread();
+        return String(this.trans.instant(unread > 0 ? 'dungeon.hud.log.fold_unread' : 'dungeon.hud.log.fold', { unread }));
+    }
     protected reportLabel(): string { return this.trans.instant('story.issueReport.open'); }
 
     protected readonly aria = {
@@ -864,6 +934,7 @@ export class TouchControlsComponent {
     protected readonly captions = {
         l: this.trans.instant('touch_controls.l_caption'),
         r: this.trans.instant('touch_controls.r_caption'),
+        log: this.trans.instant('dungeon.hud.log.title'),
     };
     protected readonly wheelCaptions = computed(() => this.dungeon.dungeonActive());
     /**
@@ -918,6 +989,8 @@ export class TouchControlsComponent {
     private readonly documentRef = inject(DOCUMENT);
     private readonly hudDock = inject(HudDockService);
     private readonly deckState = inject(TouchDeckService);
+    private readonly upright = inject(UprightLayoutService);
+    private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     /** The controls as last measured; null before the first layout. */
     private readonly controls = signal<TouchDeckControls | null>(null);
     /**
@@ -1004,8 +1077,17 @@ export class TouchControlsComponent {
     /**
      * Measure the controls whenever the deck's layout can have moved: its
      * own size (the canvas strip above it changing aspect, a rotation), the
-     * safe area's insets (the notch swapping sides) and the window's. The band follows from those and the HUD dock's rect, and
-     * goes onto `:root` for the story box's wrapper (styles.scss).
+     * safe area's insets (the notch swapping sides) and the window's.
+     *
+     * The deck also MOVES without changing size: on a tall phone it stands at
+     * the screen's foot, under a picture that takes the rest. A window that
+     * grew by 96px, with the deck measured before it had moved, left the
+     * chat's room 96px short and no line of the log in it (2026-12-27). So
+     * what places it is watched too: the picture over it, the box both stand
+     * in, and the upright plan.
+     *
+     * The band follows from those and the HUD dock's rect, and goes onto
+     * `:root` for the story box's wrapper (styles.scss).
      */
     private watchLayout(): void {
         const root = this.documentRef.documentElement;
@@ -1018,6 +1100,10 @@ export class TouchControlsComponent {
             observer?.observe(this.deck().nativeElement);
             observer?.observe(this.diamond().nativeElement);
             observer?.observe(this.insetProbe().nativeElement);
+            const around = this.hostElement.parentElement;
+            const picture = around?.querySelector('#game-container');
+            if (around) observer?.observe(around);
+            if (picture) observer?.observe(picture);
             view?.addEventListener('resize', measure);
             measure();
             this.destroyRef.onDestroy(() => {
@@ -1025,7 +1111,12 @@ export class TouchControlsComponent {
                 view?.removeEventListener('resize', measure);
             });
         });
+        afterRenderEffect(() => {
+            this.upright.plan();
+            untracked(() => this.measureControls());
+        });
         this.destroyRef.onDestroy(() => {
+            publishDockRoom(root, null, THUMB_ROOM_VAR);
             publishStoryInsets(root, null);
             publishDockRoom(root, null);
             publishDockRoom(root, null, START_ROOM_VAR);
@@ -1078,6 +1169,7 @@ export class TouchControlsComponent {
         // the chat panel growing to this cap cannot feed back into it.
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
         publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
+        publishDockRoom(root, deck ? thumbRoom(deck) : null, THUMB_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
         // The dungeon's slim row keeps between the corners, above START
         // (doc 69 §7): its own sides, not the story box's evened ones.

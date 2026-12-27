@@ -268,7 +268,7 @@ The choices made while building it:
   dungeon floor the game is a strip, so the bag's pages leave it for the same
   sheet in the free screen below: eight rows at 390x844, five at 360x640,
   where the description stands over the strip. The row itself stays clear and
-  live. Desktop and a phone on its side are unchanged. (Since 2026-12-27 a tall
+  live. Desktop and a phone on its side are unchanged. (Since 2026-12-27 a
   phone's floor is a tall picture with the row just over the stick: there the
   bag covers the row, goes up over the picture to keep its rows, and leaves
   240 px of the picture; `docs/reference/dungeon-upright-phone/index.md`.)

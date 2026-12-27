@@ -5,6 +5,14 @@ import { clampCenterToRoom, roomCameraBounds, sameWorldRect } from './room-camer
 const ROOM = { x: 0, y: 0, width: 13 * 24, height: 9 * 24 };
 
 describe('roomCameraBounds', () => {
+    it('runs on past the bottom wall by what is drawn over the foot of the view, and by nothing else', () => {
+        const room = { x: 0, y: 0, width: 600, height: 600 };
+        const view = { width: 780, height: 1080, zoom: 3 };
+        const plain = roomCameraBounds(room, view);
+        expect(roomCameraBounds(room, view, 0)).toEqual(plain);
+        expect(roomCameraBounds(room, view, 90)).toEqual({ ...plain, height: plain.height + 90 });
+    });
+
     it('centres an axis the room is narrower than the view on', () => {
         // 1920 / 5 = 384 world px of view against a 312 px room.
         const bounds = roomCameraBounds(ROOM, { width: 1920, height: 1080, zoom: 5 });

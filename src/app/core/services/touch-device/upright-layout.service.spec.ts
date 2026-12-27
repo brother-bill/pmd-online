@@ -63,6 +63,7 @@ describe('UprightLayoutService', () => {
     });
 
     it('does not move when the address bar hides: the window grows, the small viewport does not', () => {
+        scene.set(Scenes.HubWorld);
         small = 700;
         const service = start();
         const before = [service.plan(), service.stableScreen(), service.sideways()];
@@ -71,6 +72,25 @@ describe('UprightLayoutService', () => {
         window.dispatchEvent(new Event('resize'));
         TestBed.tick();
         expect([service.plan(), service.stableScreen(), service.sideways()]).toEqual(before);
+        vi.unstubAllGlobals();
+    });
+
+    it('follows a small viewport that settles after the window has said it was resized', () => {
+        const watched: { element: Element; settle: () => void }[] = [];
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(private readonly callback: () => void) {}
+            observe(element: Element) { watched.push({ element, settle: this.callback }); }
+            disconnect() { watched.length = 0; }
+        });
+        small = 664;
+        const service = start();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        expect(service.stableScreen()?.height).toBe(664);
+        small = 760;
+        for (const { settle } of watched) settle();
+        TestBed.tick();
+        expect(service.stableScreen()?.height).toBe(760);
         vi.unstubAllGlobals();
     });
 });

@@ -14,7 +14,9 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
+import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
@@ -30,6 +32,7 @@ import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { PORTRAIT_QUERY } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { HUD_ICON_PATHS } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { ChatWidgetComponent } from './chat-widget.component';
 import { baseQuickChatIds } from '../../config/quick-chat.config';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
@@ -5310,3 +5313,216 @@ describe('ChatWidgetComponent — the Guild channel', () => {
         expect(ui.menu(), 'back in the log').toEqual([]);
     });
 });
+
+describe('ChatWidgetComponent — a floor on a phone held upright (owner 2026-12-27)', () => {
+    async function floor({ chatRemembered = true, height = 664 } = {}) {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height);
+        onTestFinished(() => void vi.restoreAllMocks());
+        const ui = await setup(Scenes.Dungeon, { touch: true, portrait: true, chatRemembered });
+        TestBed.inject(InputDeviceService).use('touch');
+        TestBed.inject(UprightLayoutService).start();
+        ui.store.startDungeon();
+        for (const line of ['One.', 'Two.', 'Three.']) ui.store.addMessage(line);
+        ui.detect();
+        const log = TestBed.inject(PictureLogService);
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        return {
+            ...ui,
+            log,
+            strip: () => ui.root.querySelector<HTMLElement>('app-hud-dock .hud-dock-picture .log-strip'),
+            sheet: () => ui.root.querySelector<HTMLElement>('app-hud-dock .hud-dock-picture .chat-panel.over-picture'),
+            /** The row's button, which the touch deck draws. */
+            toggle: () => { log.toggle(); ui.detect(); },
+            padB: () => { pad.press(LibGamepadButton.B); pad.release(LibGamepadButton.B); ui.detect(); },
+        };
+    }
+
+    it('rests as the newest two lines, in one button that opens the log', async () => {
+        for (const height of [640, 873]) {
+            const ui = await floor({ height });
+            expect(ui.sheet()).toBeNull();
+            expect([...ui.strip()!.querySelectorAll('.log-strip-lines > *')].map(line => line.textContent?.trim())).toEqual(['Two.', 'Three.']);
+            const open = ui.strip()!.querySelectorAll<HTMLButtonElement>('button');
+            expect(open).toHaveLength(1);
+            expect(open[0].getAttribute('aria-label')).toBe('dungeon.hud.log.open');
+            expect(document.getElementById(open[0].getAttribute('aria-describedby')!)?.textContent).toContain('Three.');
+            open[0].click();
+            ui.detect();
+            expect(ui.log.open()).toBe(true);
+            expect(ui.strip()).toBeNull();
+            expect(ui.sheet()!.querySelectorAll('.chat-log > .message')).toHaveLength(3);
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('open it is the log to read, with the chat field, and does not hold the player still', async () => {
+        const ui = await floor();
+        ui.toggle();
+        expect(ui.sheet()!.id).toBe(PICTURE_LOG_ID);
+        // Alone, too: the log is opened on purpose here.
+        expect(ui.input()).not.toBeNull();
+        expect(ui.input()!.readOnly, 'one tap brings the phone\'s keyboard').toBe(false);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.inputCaptured()).toBe(false);
+        // A press on the game: the log stays.
+        ui.canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        ui.detect();
+        expect(ui.sheet()).not.toBeNull();
+    });
+
+    it('has no arrow and no handles of its own while the row has the button, and an arrow when it has not', async () => {
+        const ui = await floor();
+        ui.toggle();
+        expect(ui.sheet()!.querySelector('.log-fold, .chat-move, .chat-resize')).toBeNull();
+        TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
+        ui.detect();
+        ui.sheet()!.querySelector<HTMLButtonElement>('.log-fold')!.click();
+        ui.detect();
+        expect([ui.sheet(), ui.strip() !== null]).toEqual([null, true]);
+    });
+
+    it('closes on B, on Escape and on the button, a line half written in it too', async () => {
+        const ui = await floor();
+        for (const close of [ui.padB, () => ui.press('Escape'), ui.toggle]) {
+            ui.toggle();
+            ui.input()!.dispatchEvent(new Event('focus'));
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            close();
+            ui.detect();
+            expect([ui.sheet(), ui.chat.panelOpen(), ui.log.open()]).toEqual([null, false, false]);
+            expect(ui.strip()).not.toBeNull();
+        }
+        ui.toggle();
+        ui.padB();
+        expect(ui.sheet(), 'B while only reading').toBeNull();
+        expect(ui.chat.inputCaptured(), 'the same B is not the leader\'s').toBe(true);
+    });
+
+    it('a press away from the field ends the writing, not the reading', async () => {
+        const ui = await floor();
+        ui.toggle();
+        ui.input()!.dispatchEvent(new Event('focus'));
+        ui.detect();
+        ui.canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        ui.detect();
+        expect([ui.chat.panelOpen(), ui.log.open()]).toEqual([false, true]);
+        expect(ui.sheet()).not.toBeNull();
+    });
+
+    it('opens for a key that writes, and T from the game', async () => {
+        const ui = await floor();
+        TestBed.inject(InputDeviceService).use('keyboard');
+        ui.press('t');
+        expect([ui.chat.panelOpen(), ui.log.open(), ui.sheet() !== null]).toEqual([true, true, true]);
+    });
+
+    it('counts what is said while it rests, and reads it by opening', async () => {
+        const ui = await floor();
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'p1', name: 'Mika', badge: '' }]);
+        ui.detect();
+        ui.session.onChat?.({ v: 1, seq: 1, kind: 't', text: 'hello' }, 'p1');
+        ui.detect();
+        const unread = ui.chat.unread();
+        expect(ui.log.unread()).toBe(unread);
+        ui.toggle();
+        expect([ui.chat.unread(), ui.log.unread()]).toEqual([0, 0]);
+    });
+
+    it('is put away by the ground menu, a scene and Hide, and cannot open under them', async () => {
+        const ui = await floor();
+        const settings = TestBed.inject(UiSettingsService);
+        const under: [string, () => void, () => void][] = [
+            ['the menu', () => ui.store.setGroundMenuOpen(true), () => ui.store.setGroundMenuOpen(false)],
+            ['a scene', () => ui.store.setCutsceneActive(true), () => ui.store.setCutsceneActive(false)],
+            ['Hide', () => settings.setChatUi('hide'), () => settings.setChatUi('show')],
+        ];
+        for (const [name, begin, end] of under) {
+            ui.toggle();
+            expect(ui.log.open(), name).toBe(true);
+            begin();
+            ui.detect();
+            expect([ui.sheet(), ui.log.open(), ui.log.live()], name).toEqual([null, false, false]);
+            ui.toggle();
+            expect(ui.log.open(), `${name}: the button`).toBe(false);
+            end();
+            ui.detect();
+            expect(ui.strip(), `${name}: over`).not.toBeNull();
+        }
+    });
+
+    it('is not there while a run is entered or left, though chat has lines', async () => {
+        const ui = await floor();
+        ui.chat.sendTeamTalk('bye', true);
+        ui.toggle();
+        ui.store.endDungeon();
+        ui.detect();
+        expect([ui.sheet(), ui.strip(), ui.panel(), ui.log.open(), ui.log.live()]).toEqual([null, null, null, false, false]);
+    });
+
+    it('opens on the newest line, and stays where the player reads while lines land', async () => {
+        const ui = await floor();
+        ui.toggle();
+        const box = ui.sheet()!.querySelector<HTMLElement>('.chat-log')!;
+        /** Rows of 20px in a box of 40; jsdom has no layout. */
+        vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+            return Array.from(this.parentElement?.children ?? []).indexOf(this) * 20;
+        });
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
+        Object.defineProperty(box, 'clientHeight', { configurable: true, value: 40 });
+        Object.defineProperty(box, 'scrollHeight', { configurable: true, get: () => box.children.length * 20 });
+        const say = (text: string) => { ui.store.addMessage(text); ui.detect(); };
+        for (let i = 0; i < 6; i++) say(`Line ${i}.`);
+        box.scrollTop = 20;
+        box.dispatchEvent(new Event('scroll'));
+        ui.session.join('QK7PW3');
+        ui.chat.sendTeamTalk('and a chat line', true);
+        say('Newest.');
+        expect(box.scrollTop, 'older lines, held').toBe(20);
+        // The log full: its oldest line goes as the next one lands.
+        const reading = box.children[1];
+        box.children[0].remove();
+        say('And another.');
+        expect(box.children[0]).toBe(reading);
+        expect(box.scrollTop, 'the same line at the top').toBe(0);
+        ui.input()!.dispatchEvent(new Event('focus'));
+        ui.detect();
+        expect(box.scrollTop, 'and while writing').toBe(0);
+        ui.toggle();
+        ui.toggle();
+        expect(TestBed.inject(PictureLogService).open()).toBe(true);
+        const again = ui.sheet()!.querySelector<HTMLElement>('.chat-log')!;
+        Object.defineProperty(again, 'scrollHeight', { configurable: true, value: 400 });
+        ui.store.addMessage('One more.');
+        ui.detect();
+        expect(again.scrollTop, 'opened again: the newest').toBe(400);
+    });
+
+    it('has Quick Chat as an icon of its own, named, with no words', async () => {
+        const ui = await floor();
+        ui.toggle();
+        const quick = ui.sheet()!.querySelector<HTMLButtonElement>('.quick-btn')!;
+        expect(quick.textContent?.trim()).toBe('');
+        expect(quick.getAttribute('aria-label')).toBe('story.chat.quick');
+        expect(quick.querySelector('path')!.getAttribute('d')).toBe(HUD_ICON_PATHS['quick-chat']);
+        expect(new Set([HUD_ICON_PATHS['quick-chat'], HUD_ICON_PATHS.log, HUD_ICON_PATHS.chat]).size).toBe(3);
+    });
+
+    it('before chat unlocks the open log is the log and the line saying when', async () => {
+        const ui = await floor({ chatRemembered: false });
+        ui.toggle();
+        expect(ui.input()).toBeNull();
+        expect(ui.sheet()!.querySelector('.unlock-notice')).not.toBeNull();
+        expect(ui.sheet()!.querySelectorAll('.chat-log > .message')).toHaveLength(3);
+    });
+
+    it('is see-through on the one scrim every log color is held to 4.5:1 on, resting and open', () => {
+        for (const file of ['chat-log-strip', 'chat-log-sheet']) {
+            const css = readFileSync(join(process.cwd(), `src/app/features/multiplayer/ui/chat/${file}.component.ts`), 'utf8');
+            expect(css, file).toContain('background: var(--dhud-log-bg);');
+        }
+    });
+});
+

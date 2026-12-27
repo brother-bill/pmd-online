@@ -99,7 +99,7 @@ import { provideBadgeSheets } from '../lib/badges/badge-sheets';
 import { nameplateIfPlaceholder } from '../lib/badges/species-nameplate';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { prepareFaintSpin, startFaintSpin } from '../../../shared/lib/pokemon-sprite/faint-spin';
-import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
+import { HUD_LOG_COVER_MAX, hudBarFollowOffsetY, hudLogFrameCover } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { followRestCenter } from '../../../shared/lib/rendering/follow-handback';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
@@ -1310,6 +1310,8 @@ export class DungeonScene extends BaseScene {
 
     /** The HUD bar's cover while it was last open (`hudBarFramingCover`). */
     private hudBarOpenCover = 0;
+    /** `hudLogFramingCover`'s, likewise. */
+    private hudLogOpenCover = 0;
     /** The HP bar's, likewise (`arenaCovers`). */
     private hudTopOpenCover = 0;
     /** The camera of the mini boss's arena being stood in: how long its shout has to fit, how tall it is, and the zoom's ease. */
@@ -7257,7 +7259,11 @@ export class DungeonScene extends BaseScene {
         if (arena) {
             const { height, zoom } = this.cameras.main;
             const leader = this.player?.sprite?.y ?? 0;
-            return arenaCameraRect(arena, this.arenaOverhead(arena, zoom), height / zoom, this.arenaCovers(), leader + DungeonConfig.TILE.TILE_SIZE / 2);
+            const covers = this.arenaCovers();
+            // The log over its foot counts as the bar does, and the row under the leader with it.
+            const log = this.hudLogFramingCover();
+            const bar = log > 0 ? Math.max(covers.bar, log + (DungeonConfig.TILE.TILE_SIZE * zoom) / height) : covers.bar;
+            return arenaCameraRect(arena, this.arenaOverhead(arena, zoom), height / zoom, { ...covers, bar }, leader + DungeonConfig.TILE.TILE_SIZE / 2);
         }
         const room = this.secretRoom;
         if (room) {
@@ -7435,7 +7441,10 @@ export class DungeonScene extends BaseScene {
 
     /** The follow's offset for the HUD bar at `zoom`, in the board's directions. */
     private hudBarOffset(zoom: number): { x: number; y: number } {
-        const up = hudBarFollowOffsetY(this.hudBarFramingCover(), this.cameras.main.height, zoom);
+        const { height } = this.cameras.main;
+        const bar = this.hudBarFramingCover();
+        const cover = hudLogFrameCover(bar, this.hudLogFramingCover(), height, zoom * DungeonConfig.TILE.TILE_SIZE);
+        const up = hudBarFollowOffsetY(cover, height, zoom, HUD_LOG_COVER_MAX);
         // A mini boss's arena is stood in the lane beside the floor pill too
         const lane = this.miniArena() ? this.dungeonTurnStore.hudTopLane() : 0;
         const { dx, dy } = rotateStepQuarterTurns(Math.round((lane * this.cameras.main.width) / zoom), up, -viewTurnOf(this).quarters);
@@ -7457,6 +7466,17 @@ export class DungeonScene extends BaseScene {
         const store = this.dungeonTurnStore;
         if (!store.cutsceneActive()) this.hudBarOpenCover = store.hudBarCover();
         return this.hudBarOpenCover;
+    }
+
+    /**
+     * The same for the log on the picture of a phone held upright: the leader
+     * stands clear of its two lines, and of its panel while that is open. A
+     * scene puts the log away, and it comes back when the scene ends.
+     */
+    private hudLogFramingCover(): number {
+        const store = this.dungeonTurnStore;
+        if (!store.cutsceneActive()) this.hudLogOpenCover = store.hudLogCover?.() ?? 0;
+        return this.hudLogOpenCover;
     }
 
     /**
@@ -7484,7 +7504,9 @@ export class DungeonScene extends BaseScene {
             const rest = this.dungeonRestZoom();
             if (camera.zoom !== rest) camera.setZoom(rest);
         }
-        const bounds = roomCameraBounds(room, { width: camera.width, height: camera.height, zoom: camera.zoom });
+        const { width, height, zoom } = camera;
+        const foot = this.miniArena() ? 0 : (this.hudLogFramingCover() * height) / zoom;
+        const bounds = roomCameraBounds(room, { width, height, zoom }, foot);
         if (sameWorldRect(bounds, this.detourRoomBounds)) return;
         this.detourRoomBounds = bounds;
         camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
