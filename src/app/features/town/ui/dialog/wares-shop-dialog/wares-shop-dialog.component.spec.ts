@@ -261,6 +261,8 @@ describe('the Sudowoodo Wares preview', () => {
         expect(shownRoom(stage)).toBe(WARES_ROOMS[1]);
         // Beside the rooms' names: with it the row along the top is too long for its buttons.
         expect(root.querySelector('app-room-switcher [data-testid="wares-back"]')?.getAttribute('aria-label')).toBe('Back to the shop');
+        // Its words are what a narrow view leaves out, never its name.
+        expect(root.querySelector('[data-testid="wares-back"] .back-word')?.textContent).toBe('Back to the shop');
         expect(root.querySelector('[data-testid="wares-row"] [data-testid="wares-back"]')).toBeNull();
         await click('[data-testid="wares-back"]');
         expect(shownRoom(stage).id).toBe(SHOP);

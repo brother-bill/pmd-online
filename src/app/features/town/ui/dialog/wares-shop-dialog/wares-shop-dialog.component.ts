@@ -202,7 +202,7 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                             <app-room-view [bare]="true" [name]="nameOf(room())" [keysLabel]="t('next')" [keysText]="t('keys')" [kept]="kept" [quiet]="card() && phone()" (decor)="onDecor($event)" (pressed)="onPress($event)" (entered)="within.set($event)" />
                             @if (!inShop()) {
                                 <app-room-switcher [rooms]="rooms" [selected]="room()" (picked)="enter($event)">
-                                    <button roomSwitcherStart type="button" libGameBtn class="act" data-testid="wares-back" [attr.aria-label]="t('back')" (click)="backToShop()"><app-room-icon name="shop" />@if (!phone()) {{{ t('back') }}}</button>
+                                    <button roomSwitcherStart type="button" libGameBtn class="act" data-testid="wares-back" [attr.aria-label]="t('back')" (click)="backToShop()"><app-room-icon name="shop" />@if (!phone()) {<span class="back-word">{{ t('back') }}</span>}</button>
                                 </app-room-switcher>
                             }
                             @if (card()) {
@@ -336,6 +336,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             .away { margin-inline: 4px; --lib-game-btn-bg: #5b2a86; --lib-game-btn-bg-hover: #7238a6; --lib-game-btn-bg-active: #7f45b5; --lib-game-btn-border-color: #d9b8ff; }
             .middle { flex: 1 1 auto; position: relative; isolation: isolate; display: flex; min-width: 0; min-height: 0; --room-view-top: var(--row); }
             app-room-switcher { top: calc(var(--row) + var(--ui-space-2)); --room-icon-size: var(--ui-icon-sm); }
+            /* The way back is the first to be only its icon: the name beside it says more. */
+            @container room-switcher (max-width: 260px) { .back-word { display: none; } }
             .panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; min-width: 0; min-height: 0; padding: calc(var(--row) + var(--ui-space-2)) var(--ui-space-3) var(--ui-space-2); background: var(--pmd-place-card); }
             @media (max-aspect-ratio: 1/1) { .panel { padding: 0 var(--ui-space-3) var(--ui-space-2); } }
             @media (max-height: 500px) and (min-aspect-ratio: 1/1) { .panel { flex: 1 1 0; gap: var(--ui-space-1); padding-block: calc(var(--row) + 1px) 0; } }
