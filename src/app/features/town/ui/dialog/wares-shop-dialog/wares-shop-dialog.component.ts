@@ -17,6 +17,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { spriteVariantFor } from '../../../../../shared/lib/sprites/sprite-variant';
 import type { BesideShelf, ShopDialogData } from '../../../../../core/dialogs/shop.dialog';
@@ -33,8 +34,8 @@ import { HudIconComponent, type HudIconName } from '../../../../../shared/compon
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.config';
-import { NO_LOOKS, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
-import { changeRoom, homePart, paint } from '../../../../home/view-3d/rooms/home-plan';
+import { NO_LOOKS, STAND_IN_LOOK, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
+import { changeRoom, homePart, paint, roomById } from '../../../../home/view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_LOCAL_GAME, planOf, type Keeper, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
 import { DECOR_IDLE, catalogEntry, numberedLabel, type CatalogPiece, type DecorState } from '../../../../home/view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
@@ -61,6 +62,7 @@ import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, RoomViewComponent, roomLab
 import { WareAislesComponent } from '../../../../home/ui/rooms/ware-aisles/ware-aisles.component';
 import { WareBarComponent, type ChosenWare } from '../../../../home/ui/rooms/ware-bar/ware-bar.component';
 import { WaresPlainListComponent, type PlainWare } from './wares-plain-list.component';
+import { WaresRoomListDialogComponent, type RoomLook, type WaresRoomListData } from './wares-room-list-dialog.component';
 import { BONSLY, nextBonslyLine, type BonslyLine } from './bonsly-lines';
 
 /** The pad's shoulder buttons, for the row along the top. */
@@ -69,7 +71,7 @@ const ROW_PAD = { prev: 'waresRowPrev', next: 'waresRowNext' } as const;
 /** This dialog's own words. */
 type Text =
     | 'title' | 'back' | 'desk.keeper' | 'trackRoom' | 'trackedRooms' | 'next' | 'keys' | 'row' | 'exit' | 'shut' | 'retry' | 'broken' | 'counterComing' | 'counterFailed' | 'choose' | 'alikeBack' | 'noneTracked' | 'looksInfo' | 'todayInfo' | 'roomsInfo' | 'roomsOnly' | 'elsewhere' | 'forSale'
-    | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked' | 'shelf.emotes' | 'shelf.outfits' | 'shelf.ground' | 'shelf.more';
+    | 'whole.open' | 'shelf.today' | 'shelf.rooms' | 'shelf.tracked' | 'shelf.emotes' | 'shelf.outfits' | 'shelf.ground' | 'shelf.more';
 const SHELF_TEXTS: Readonly<Record<Shelf, Text>> = { today: 'shelf.today', rooms: 'shelf.rooms', tracked: 'shelf.tracked' };
 
 type Shelf = 'today' | RoomShelf;
@@ -209,6 +211,9 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
                                 <app-ware-bar class="card" [card]="true" [piece]="piece()" [ware]="chosenWare()" [canBuy]="refusal() === null" [notice]="notice()" [failed]="failed()" [purse]="purse()" (bought)="buy()" (alike)="likeIt()" (left)="putBack()">
                                     <ng-container ngProjectAs="[wareActs]" [ngTemplateOutlet]="acts" />
                                 </app-ware-bar>
+                            }
+                            @if (standing() && !card() && roomHere(); as here) {
+                                <button type="button" libGameBtn class="act whole" data-testid="wares-whole-room" [attr.aria-disabled]="!catalog()?.length || null" (click)="listRoom(here)"><app-room-icon name="buy" />{{ t('whole.open') }}</button>
                             }
                             <app-room-cover [open]="standing() || !entered()" [text]="waitText()" [waiting]="!broken()">
                                 @if (broken()) {
@@ -351,6 +356,8 @@ const UNTOUCHED: PackRoomStageDeps['kept'] = { read: () => null, write: () => un
             /* Under the piece that was taken up. */
             .card { position: absolute; z-index: 3; right: var(--ui-space-3); bottom: var(--ui-space-3); width: min(46%, 420px); }
             @media (max-aspect-ratio: 1/1) { .card { left: var(--ui-space-3); width: auto; } }
+            /* Over the picture's foot, where nothing else is until a piece is taken up. */
+            .whole { position: absolute; z-index: 2; left: 50%; bottom: var(--ui-space-3); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--ui-space-3)); white-space: normal; --room-icon-size: var(--ui-icon-sm); --lib-game-btn-padding: 5px 12px; --lib-game-btn-min-height: var(--ui-target-min); }
             .line { display: flex; align-items: center; gap: 5px; flex: none; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; }
             .end { margin-inline-start: auto; }
             .line { min-height: var(--ui-target-min); }
@@ -593,7 +600,8 @@ export class WaresShopDialogComponent {
 
     /**
      * A pad's stick and arrows walk while the room has the focus, so its
-     * shoulder buttons go to the row, and along it. With something open beside
+     * shoulder buttons go to the row, along it, and to the button that lists
+     * the room. With something open beside
      * the room they are for the tabs in there.
      */
     private takeShoulders(): void {
@@ -602,7 +610,7 @@ export class WaresShopDialogComponent {
         const heard = this.gamepad.buttonEvents().subscribe(({ action, type }) => {
             if (type !== 'down' || this.panel() || (action !== ROW_PAD.prev && action !== ROW_PAD.next)) return;
             const on = document.activeElement;
-            const entries = [...this.host.querySelectorAll<HTMLElement>('[data-entry]')];
+            const entries = [...this.host.querySelectorAll<HTMLElement>('[data-entry], .whole')];
             const at = entries.findIndex(entry => entry === on);
             if (at < 0 && !this.host.querySelector('app-room-view')?.contains(on)) return;
             const next = action === ROW_PAD.next ? at + 1 : at < 0 ? entries.length - 1 : at - 1;
@@ -707,6 +715,25 @@ export class WaresShopDialogComponent {
 
     protected trackRoom({ id, parts: [{ file }] }: PackRoomSet): void {
         this.tracked.toggleDesign(id, sameRoom(this.catalog() ?? [], file));
+    }
+
+    private readonly dialogs = inject(DialogService);
+
+    /** All the furniture of the room the buyer is in, with its walls and floor as they are on show, to be bought in one press. */
+    protected listRoom(room: PackRoomSet): void {
+        const catalog = this.catalog();
+        if (!catalog?.length) return;
+        const [{ file }] = room.parts;
+        const built = planOf(this.papered ?? this.room());
+        const here = built && roomById(built, this.within() ?? 0);
+        // A room of the shop is built, with a stand-in for a wall the pack does not have; a showroom is the pack's own.
+        const look = (kind: RoomLook['kind'], own: number): RoomLook[] =>
+            [own, ...(here ? [STAND_IN_LOOK[kind]] : [])].map(id => ({ kind, id, name: this.lookName({ kind, id }) })).filter(({ name }) => name).slice(0, 1);
+        const looks = [...look('Wall', here?.looks.back ?? file), ...look('Floor', here?.floor ?? file)];
+        this.dialogs.open<WaresRoomListDialogComponent, WaresRoomListData>(WaresRoomListDialogComponent, { data: { room, name: this.label(room), catalog, looks } }).closed.subscribe(() => {
+            // The day may have changed the rooms meanwhile, and the button with them: the keys go back to the picture.
+            afterNextRender(() => this.host.contains(document.activeElement) || this.view()?.focusKeys(), { injector: this.injector });
+        });
     }
 
     private cost(price: number): string {
