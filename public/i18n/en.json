@@ -504,6 +504,7 @@
             "flag": {
                 "recruit": "Recruiting possible",
                 "recruit_boss": "Recruiting: the boss only",
+                "recruit_pit": "Recruiting: shinies and bosses only",
                 "recruit_none": "No recruiting here",
                 "monster_house": "A Monster House may be hiding here",
                 "story": "The story moves on when you clear it",
@@ -2682,7 +2683,8 @@
                 }
             },
             "pit": {
-                "newer": "This run was saved in a newer version of the game, and this one doesn't know its floors. Reload for the update. Your team and bag are safe."
+                "newer": "This run was saved in a newer version of the game, and this one doesn't know its floors. Reload for the update. Your team and bag are safe.",
+                "older_member": "{{name}} can't come along: their game is an older version, with other floors in the Pit. They can join this run once they reload."
             }
         },
         "act1": {

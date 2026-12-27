@@ -79,6 +79,7 @@ function member(parked: PmdRunState[] = []) {
         isActive: () => true,
         hasCompany: () => true,
         supportsPartyVotes: () => true,
+        namesOnOtherPitFloors: () => [],
         collectMissionOffers: async () => ({ offers: [], membersCleared: true }),
         broadcastRunStart: (dungeonId: string, runSeed: number, extras: object) => {
             // Over the wire, and through the receiver's validator
@@ -186,7 +187,9 @@ describe('a Pit floor whose mini boss already fell (doc 103 §6)', () => {
     const shipped = miniSwitch.enabled;
     beforeEach(() => { miniSwitch.enabled = true; });
     afterEach(() => { miniSwitch.enabled = shipped; });
-    const pit = (over: Partial<PmdRunState> = {}) => row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: 10, ...over });
+    // Only a run in the order of a day has mini bosses
+    const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+    const pit = (over: Partial<PmdRunState> = {}) => row({ id: PIT_ID, dungeonId: PIT_ID, floorNumber: 10, pitOrder, ...over });
 
     it('is down for everybody the resume brings, and for whoever joins later', async () => {
         const host = member();

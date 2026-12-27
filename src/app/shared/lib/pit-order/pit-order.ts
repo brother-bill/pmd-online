@@ -46,22 +46,17 @@ export function pitOrderToPark(order: PitRunOrder): ParkedPitOrder {
 
 /**
  * The order a parked Pit run goes on in: what its row says, from the save on
- * its way in on. A row from before that field has it on its leader's row, and
- * no word there is the main quest's order: the run was parked before there was
- * another. Null for such an older row saved only on its way in, before a team
- * or a floor of it stood (`DungeonScene.pitPartyToSave`): it takes its order as
- * a new run does.
+ * its way in on. A row from before that field has it on its leader's row. No
+ * word in either is the main quest's order, also with no team yet (a run saved
+ * only on its way in): the run began before there was another.
  */
 export function parkedPitOrder(row: {
-    readonly floorNumber: number;
     readonly pitOrder?: { readonly pitDay?: unknown; readonly pitRule?: unknown };
     readonly pitParty?: readonly { readonly pitDay?: unknown; readonly pitRule?: unknown }[];
-}): PitRunOrder | null {
+}): PitRunOrder {
     const own = row.pitOrder && pitRunOrderOf(row.pitOrder);
     if (own) return own;
-    const leader = row.pitParty?.[0];
-    if (!leader) return row.floorNumber > 1 ? {} : null;
-    return pitRunOrderOf(leader) ?? {};
+    return pitRunOrderOf(row.pitParty?.[0] ?? {}) ?? {};
 }
 
 /** The team a Pit run is parked with, its leader's row naming the run's order and no other: where a game from before `PmdRunState.pitOrder` reads it. */

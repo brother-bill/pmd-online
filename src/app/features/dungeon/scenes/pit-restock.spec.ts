@@ -34,6 +34,8 @@ import { DungeonRunService } from '../services/dungeon-run.service';
  */
 const RUN_SEED = 7;
 const floorsWhere = (holds: (floor: number) => boolean) => Array.from({ length: 330 }, (_, i) => i + 1).filter(holds);
+/** As a new run sets out: in the order of a day, so with mini bosses. */
+const ORDER = { pitDay: '2027-01-04', pitRule: 1 };
 const [FIRST, SECOND] = floorsWhere(floor => isPitRestockFloor(RUN_SEED, floor));
 const PLAIN_REST = floorsWhere(floor => isPitRestFloor(RUN_SEED, floor) && floor > FIRST)[0];
 
@@ -92,7 +94,7 @@ function setup(floor = FIRST) {
     /** Stand on `at` in run `seed`, from a parked row when there is one. */
     const stand = (at: number, row?: PmdRunState) => {
         const { run, store } = game;
-        run.startPitRun(RUN_SEED);
+        run.startPitRun(RUN_SEED, ORDER);
         run.pitAdvanceTo(at);
         store.startDungeon();
         store.setBagCap(28);
@@ -404,7 +406,7 @@ describe('the Pit restock', () => {
         s.reload();
         s.stand(FIRST, blobSuspendedRuns(wire)![0]);
         expect(await s.restock()).toBeNull();
-        s.now().run.startPitRun(RUN_SEED);
+        s.now().run.startPitRun(RUN_SEED, ORDER);
         s.now().run.pitAdvanceTo(FIRST);
         expect(s.now().run.restockOpen(FIRST)).toBe(true);
     });

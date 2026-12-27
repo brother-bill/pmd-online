@@ -4191,6 +4191,14 @@ export class PartySessionService {
         return laysOurPitOrder(this._peers().get(peerId));
     }
 
+    /**
+     * The members here whose game would lay other floors for a run that names
+     * an order, by name. One whose presence has not come yet has no name.
+     */
+    namesOnOtherPitFloors(): string[] {
+        return this.peers().filter(peer => !laysOurPitOrder(peer) && !this.refusedPeers.has(peer.peerId)).map(peer => peer.name);
+    }
+
     /** Does it hold for every admitted live peer, one whose presence has not come yet included? True alone. */
     private everyLivePeer(holds: (peer: PeerPresence | undefined) => boolean): boolean {
         if (!this.isActive()) return true;

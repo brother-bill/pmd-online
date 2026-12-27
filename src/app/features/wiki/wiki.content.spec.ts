@@ -27,7 +27,7 @@ import {
     CAFE_ASSIST_TABLE, CAFE_DISH_NAMES, CAFE_DISH_TABLE, CAFE_DONENESS_NAMES, CAFE_STATION_NAMES, cafeStarTeamShare,
     FISH_TIER_NAMES, FISHING_BITE_TABLE, FISHING_JUNK_NAMES, FISHING_JUNK_TABLE, FISHING_PRIZE_NAMES, FISHING_PRIZE_TABLE,
     FISHING_ROD_NAMES, FISHING_ROD_TABLE, FISHING_ROD_UNLOCKS, fishingBand, fishingBiteChance, townFeatureOpens,
-    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitOrderBullets, pitShinyLevelWords,
+    PIT_KEEPER_BULLETS, pitRestockBullets, PIT_PICKER_BULLETS, PIT_REST_BULLETS, PIT_TUTOR_PARAGRAPHS, pitMiniBossBullets, pitMiniBossSealWords, pitOrderBullets, pitShinyLevelWords,
     rescueShortcutBullets, rescueShortcutSources,
 } from './wiki.content';
 import { RECIPES, dishIngredients, dishSteps, ingredientName, isTimedDish } from '../../shared/config/cafe/recipes.config';
@@ -2028,7 +2028,19 @@ describe('rescues spelled out (#6139 audit)', () => {
         expect(joins).toContain('asks to join');
         expect(rest).toContain('skip a mini boss’s floor');
         const inTopic = (pitTopic().bullets ?? []).filter(line => lines.includes(line));
-        expect(inTopic).toEqual(rule.enabled ? lines : []);
+        expect(inTopic).toEqual(lines);
+        expect(section(REGISTER_SECTION_ID).topics.flatMap(t => t.paragraphs ?? []).join()).toContain(`any other floor of the Pit${pitMiniBossSealWords()}, a catch`);
+        expect(pitMiniBossSealWords()).toContain('counts as a boss');
+        // A run has them in the order of the day alone
+        const orderSwitch: { enabled: boolean } = BALANCE.pitOrder;
+        const shipped = orderSwitch.enabled;
+        try {
+            orderSwitch.enabled = false;
+            expect(pitMiniBossBullets({ ...rule, enabled: true })).toEqual([]);
+            expect(pitMiniBossSealWords()).toBe('');
+        } finally {
+            orderSwitch.enabled = shipped;
+        }
     });
 
     it('tells of the order of the day and a shiny’s level in it only while it is switched on (doc 106 §7)', () => {

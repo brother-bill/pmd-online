@@ -30,25 +30,23 @@ describe("a Pit run's order", () => {
     });
 
     it('a parked run goes on in its own, and one parked before there was another in the main quest\'s', () => {
-        const row = (floorNumber: number, ...pitParty: object[]) => ({ floorNumber, pitParty });
-        expect(parkedPitOrder(row(37, DAY, {}))).toEqual(DAY);
-        for (const floor of [1, 37]) expect(parkedPitOrder(row(floor, {}, {}))).toEqual({});
-        expect(parkedPitOrder(row(37, { pitRule: 1 }))).toEqual({});
-        expect(parkedPitOrder({ floorNumber: 37 })).toEqual({});
-        // Saved on its way in, before a floor stood: it has no order yet
-        expect(parkedPitOrder({ floorNumber: 1 })).toBeNull();
-        expect(parkedPitOrder(row(1))).toBeNull();
+        const row = (...pitParty: object[]) => ({ pitParty });
+        expect(parkedPitOrder(row(DAY, {}))).toEqual(DAY);
+        expect(parkedPitOrder(row({}, {}))).toEqual({});
+        expect(parkedPitOrder(row({ pitRule: 1 }))).toEqual({});
+        // Saved on its way in, before it had a team to say it on
+        for (const bare of [{}, row()]) expect(parkedPitOrder(bare)).toEqual({});
     });
 
     it('a parked run\'s own word goes first, with no team to say it on too, and one that does not read is none', () => {
         for (const order of [DAY, {}, { ...DAY, pitRule: 2 }]) {
             const pitOrder = pitOrderToPark(order);
-            expect(parkedPitOrder({ floorNumber: 1, pitOrder })).toEqual(order);
-            expect(parkedPitOrder({ floorNumber: 37, pitOrder, pitParty: [{ pitDay: '2027-01-01', pitRule: 1 }] })).toEqual(order);
+            expect(parkedPitOrder({ pitOrder })).toEqual(order);
+            expect(parkedPitOrder({ pitOrder, pitParty: [{ pitDay: '2027-01-01', pitRule: 1 }] })).toEqual(order);
         }
         expect(pitOrderToPark({})).toEqual({ pitRule: 0 });
-        expect(parkedPitOrder({ floorNumber: 1, pitOrder: { pitRule: 1 } })).toBeNull();
-        expect(parkedPitOrder({ floorNumber: 37, pitOrder: { pitRule: 1 }, pitParty: [DAY] })).toEqual(DAY);
+        expect(parkedPitOrder({ pitOrder: { pitRule: 1 } })).toEqual({});
+        expect(parkedPitOrder({ pitOrder: { pitRule: 1 }, pitParty: [DAY] })).toEqual(DAY);
     });
 
     it('is on the leader\'s row alone, and the run\'s word replaces the row\'s', () => {

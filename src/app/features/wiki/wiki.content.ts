@@ -1615,10 +1615,11 @@ export function pitRestockBullets(): string[] {
 
 /**
  * The Pit's mini bosses (doc 103 §2), opening on the panel's own line. None
- * while they are off.
+ * while they are off, or while no new run is in the order of the day, whose
+ * runs alone have them (`DungeonRunService.miniBosses`).
  */
 export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pitMiniBoss): readonly string[] {
-    if (!mini.enabled) return [];
+    if (!mini.enabled || !BALANCE.pitOrder.enabled) return [];
     return [
         `Every ${mini.intervalFloors} floors a mini boss guards the stairs, on a floor of its own, except on every ${PIT_BOSS_INTERVAL}th floor, where a trial’s shiny legendary waits. The floor is one arena with the look and the weather of the dungeon you have just come through, with no other wild Pokémon and nothing lying on it.`,
         `The mini boss is one of the strongest wild Pokémon of the floors just above, never a legendary, up to ${mini.levelBonus} levels over what the depth gives and with more HP, and more again for each partner or teammate in the run.`,
@@ -1626,6 +1627,11 @@ export function pitMiniBossBullets(mini: typeof BALANCE.pitMiniBoss = BALANCE.pi
         'Sometimes a beaten mini boss asks to join you. If you say yes, it goes to storage.',
         'A rest floor is never on a mini boss’s floor. The wild Pokémon that wait after a rest floor skip a mini boss’s floor and stand on the one below it.',
     ];
+}
+
+/** What the registered kinds say of a mini boss, which counts as a boss (doc 103 §2.3). Nothing while there are none. */
+export function pitMiniBossSealWords(): string {
+    return pitMiniBossBullets().length > 0 ? ' (but a mini boss that joins you counts as a boss, and can be registered)' : '';
 }
 
 /** The Pit's order of the day (doc 106 §7), or none while its dungeons come in the main quest's order. */
@@ -3953,7 +3959,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'In the dojo only your leader’s seal is checked. If your leader has leveled up, learned a move or evolved since your save last reached the server, Chansey asks to see it again: let your save sync, then spar.',
             ], table: SEAL_TABLE },
             { title: 'How a Pokémon gets registered', paragraphs: [
-                `Seven kinds of Pokémon are registered. Everything else stays unregistered: a Pokémon from any other floor of the Pit, a catch at Whiscash Pond, and any recruit you did not register in time. The wild Pokémon, bosses and Pit prizes you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day.`,
+                `Seven kinds of Pokémon are registered. Everything else stays unregistered: a Pokémon from any other floor of the Pit${pitMiniBossSealWords()}, a catch at Whiscash Pond, and any recruit you did not register in time. The wild Pokémon, bosses and Pit prizes you choose share ${REGISTRATION_CONFIG.registersPerDay} places a day.`,
             ], bullets: [
                 'Your starter and your partner from the personality quiz.',
                 'A legendary you win in the weekly raid.',
