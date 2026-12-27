@@ -16594,7 +16594,7 @@ export class DungeonScene extends BaseScene {
                     pendingNote = 'dungeon.log.rescue.reclaimed';
                     // A fresh claim is too new to confirm: this starts the
                     // confirmer's background retry for it.
-                    void this.rescueConfirm.confirm(jobId)
+                    void this.rescueConfirm.reclaimed(jobId)
                         .catch(this.crashReports.reportRejection('dungeon/rescue-reconfirm'));
                 } else {
                     this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'

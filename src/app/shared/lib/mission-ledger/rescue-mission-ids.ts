@@ -24,6 +24,19 @@ export function isPlayerRescueMissionId(id: string): boolean {
 }
 
 /**
+ * The `progress` flag of a board rescue whose completion the server refused
+ * with `claim-expired`, and that has not been claimed again since. Written by
+ * `RescueConfirmService`. `progress` is an open record of booleans, so it is
+ * saved and synced without a schema version.
+ */
+export const RESCUE_CLAIM_LAPSED = 'claimLapsed';
+
+/** Whether sending this rescue's completion again can only be refused again. */
+export function rescueClaimLapsed(doc: { progress?: Record<string, boolean> }): boolean {
+    return doc.progress?.[RESCUE_CLAIM_LAPSED] === true;
+}
+
+/**
  * Whether a job takes one of the places the board's caps count
  * (`BOARD.maxAcceptedMissions`, `BOARD.maxAcceptedRescues`): one not turned
  * in yet, except a FINISHED player rescue. That one rides no more runs and
