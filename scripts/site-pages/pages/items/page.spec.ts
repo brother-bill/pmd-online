@@ -251,14 +251,16 @@ test('the build writes every category page, lists each in sitemap.xml, and its c
     }
 });
 
-test('once bag limits are on, a page with an item that stacks says how many one bag slot holds, and no page does before (doc 104 §8)', () => {
+test('with bag limits on, a page with an item that stacks says how many one bag slot holds, and with them off no page does (doc 104 §8)', () => {
     const headings = (doc: Document) => [...doc.querySelectorAll('main thead th')].map(text);
-    for (const [path, doc] of docs) assert.ok(!headings(doc).includes('Per bag slot'), path);
+    const draw = (category: PageCategory) =>
+        parseHtml(renderPage(pages().find(page => page.path === categoryPath(category))!, site, { stylesheet: '/s.css' }));
     const config = BALANCE.bagLimits as { enabled: boolean };
-    config.enabled = true;
+    const shipped = config.enabled;
     try {
-        const draw = (category: PageCategory) =>
-            parseHtml(renderPage(pages().find(page => page.path === categoryPath(category))!, site, { stylesheet: '/s.css' }));
+        config.enabled = false;
+        for (const category of PAGE_CATEGORIES) assert.ok(!headings(draw(category)).includes('Per bag slot'), category);
+        config.enabled = true;
         const seeds = draw('seed');
         assert.equal(headings(seeds).at(-1), 'Per bag slot');
         const last = (id: string) => text([...seeds.querySelectorAll('main tbody tr')].find(row => row.id === id)?.lastElementChild);
@@ -266,6 +268,6 @@ test('once bag limits are on, a page with an item that stacks says how many one 
         assert.equal(last('quick_seed'), '5');
         assert.ok(!headings(draw('held')).includes('Per bag slot'), 'nothing held stacks');
     } finally {
-        config.enabled = false;
+        config.enabled = shipped;
     }
 });

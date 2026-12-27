@@ -46,7 +46,9 @@ test('audio metadata never turns missing recordings or uncredited roles into nam
         if (row.metadata.status === 'cdn-404') assert.deepEqual(row.contributors, []);
         if (row.metadata.status === 'embedded-tags') assert.match(row.metadata.id3Sha256, /^[a-f0-9]{64}$/);
         for (const credit of row.contributors) {
-            assert.ok(Object.values(row.metadata.tags).includes(credit.credit));
+            // A file with no tags is credited by hand: its note says who made it and how that is known.
+            if (row.metadata.status === 'manual') assert.ok(row.metadata.note.includes(credit.credit), row.path);
+            else assert.ok(Object.values(row.metadata.tags).includes(credit.credit), row.path);
             assert.ok(!row.missingRoles.includes(credit.role));
         }
         assert.ok(row.missingRoles.includes('ripper'));
