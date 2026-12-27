@@ -74,7 +74,7 @@ import { ALTCOLOR_LOOK_MAX } from '../../../shared/lib/pokemon-data/altcolor-loo
 import { SPOT_SEED_MAX } from '../../../shared/lib/sprites/spot-seed';
 import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
-import { IQ_SKILL_ROWS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
+import { IQ_SKILLS } from '../../../shared/lib/pokemon-data/pmd-iq';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import {
     LOG_SIDES,
@@ -708,7 +708,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         ),
         belly: optional(raw['belly'], sheetStat),
     };
-    const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILL_ROWS.length, entry => id(entry)));
+    const iqSkills = optional(raw['iqSkills'], v => list(v, IQ_SKILLS.length, entry => id(entry)));
     const sheetStatuses = optional(raw['statuses'], statuses);
     const statStages = optional(raw['statStages'], v =>
         map(v, STAT_STAGE_KEYS.length, (entry, key) =>

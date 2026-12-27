@@ -36,7 +36,8 @@ import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
  * wall stays a wall. The leader's pickup is a floor pickup's: the same log
  * line and the same `ITEM_PICKED_UP`, which the scene's claim arbitrates in
  * a party. A phasing ALLY in such a wall puts the item in the team bag too
- * (Explorers of Sky), the only pickup an ally makes. Each of the leader's
+ * (Explorers of Sky); on open ground it takes what it steps on by its Item
+ * Gatherer IQ skill. Each of the leader's
  * own turns spent in the rock costs `BALANCE.inWallBellyPerTurn`. And a
  * protected wall (`f_impassable_wall`, the map border) refuses a phaser, the
  * same rock an Absolute Mover cannot break.
@@ -325,19 +326,104 @@ describe('a phasing ally takes what is buried in the wall', () => {
         expect(picked).toEqual([]);
     });
 
-    it('allies still walk past floor items', async () => {
+    it('does so with Item Gatherer switched off: its body reaches in, not its IQ', async () => {
         const f = fixture({
-            leader: { from: { x: 6, y: 2 } },
-            ally: { species: 'Gastly', from: { x: 2, y: 2 }, steps: [{ x: 3, y: 2 }] },
+            leader: { from: { x: 4, y: 2 } },
+            ally: { species: 'Gastly', from: { x: 2, y: 2 }, steps: [WALL] },
         });
-        f.state.setItemAt(3, 2, APPLE, 1);
+        gatherer(f, ['Item Gatherer']);
+        f.state.restoreBuriedItem(WALL.x, WALL.y, { itemKey: APPLE, count: 1 });
+
+        await f.run();
+
+        expect(f.bag()).toEqual([{ itemKey: APPLE, count: 1 }]);
+    });
+});
+
+/** Give the fixture's ally an IQ of 0, as a new recruit has, less the skills in `off`. */
+function gatherer(f: ReturnType<typeof fixture>, off?: string[]): void {
+    Object.assign(f.ally!.stats, { iq: 0, iqGroup: 'A', ...(off ? { iqSkillsOff: off } : {}) });
+}
+
+/** Item Gatherer through the real round; what it leaves alone is `ally-floor-pickup.spec.ts`. */
+describe('an ally picks up the floor item it ends a step on', () => {
+    const ITEM = { x: 3, y: 2 };
+    const walkOnto = (over: FixtureOptions = {}) => fixture({
+        leader: { from: { x: 6, y: 2 } },
+        ally: { species: 'Machop', from: { x: 2, y: 2 }, steps: [ITEM] },
+        ...over,
+    });
+
+    it('puts it in the team bag, with the leader’s own event and its own name in the line', async () => {
+        const f = walkOnto();
+        gatherer(f);
+        f.state.setItemAt(ITEM.x, ITEM.y, APPLE, 1);
 
         const picked = await f.run();
 
-        expect(f.ally!.position).toEqual({ x: 3, y: 2 });
-        expect(f.state.getTileStateAt(3, 2)?.hasItem).toMatchObject({ itemKey: APPLE, pickedUp: false });
+        expect(f.ally!.position).toEqual(ITEM);
+        expect(f.bag()).toEqual([{ itemKey: APPLE, count: 1 }]);
+        expect(picked).toEqual([{ ...ITEM, itemKey: APPLE, count: 1 }]);
+        expect(f.logKeys()).toContain('dungeon.log.tile.ally-floor-picked-up');
+        expect(f.state.getLootedTiles()).toContain(`${ITEM.x},${ITEM.y}`);
+    });
+
+    it('walks past it with the skill switched off', async () => {
+        const f = walkOnto();
+        gatherer(f, ['Item Gatherer']);
+        f.state.setItemAt(ITEM.x, ITEM.y, APPLE, 1);
+
+        const picked = await f.run();
+
+        expect(f.ally!.position).toEqual(ITEM);
+        expect(f.state.getTileStateAt(ITEM.x, ITEM.y)?.hasItem).toMatchObject({ itemKey: APPLE, pickedUp: false });
         expect(f.bag()).toEqual([]);
         expect(picked).toEqual([]);
+    });
+
+    it('takes what lies on the tile a swap walks it onto', async () => {
+        // The leader leaves the item's tile by trading places with the ally.
+        const f = fixture({
+            leader: { species: 'Machop', from: ITEM, steps: [{ x: 2, y: 2 }] },
+            ally: { species: 'Machop', from: { x: 2, y: 2 } },
+        });
+        gatherer(f);
+        f.state.setItemAt(ITEM.x, ITEM.y, APPLE, 1);
+
+        await f.run();
+
+        expect(f.ally!.position).toEqual(ITEM);
+        expect(f.bag()).toEqual([{ itemKey: APPLE, count: 1 }]);
+    });
+
+    it('the run and the tutorial can keep a tile for the leader', async () => {
+        const kept = walkOnto();
+        const tutorial = walkOnto();
+        for (const f of [kept, tutorial]) {
+            gatherer(f);
+            f.state.setItemAt(ITEM.x, ITEM.y, APPLE, 1);
+        }
+        const asked = vi.fn(() => true);
+        kept.engine.keepsForLeader = asked;
+        tutorial.engine.setFloorEntryPickupDisabled(true);
+
+        await kept.run();
+        await tutorial.run();
+
+        expect(asked).toHaveBeenCalledWith(ITEM, APPLE);
+        expect(kept.bag()).toEqual([]);
+        expect(tutorial.bag()).toEqual([]);
+    });
+
+    it('on a party floor it leaves what came out of any player’s bag', async () => {
+        const f = walkOnto();
+        gatherer(f);
+        f.state.setItemAt(ITEM.x, ITEM.y, APPLE, 1);
+        f.engine.floorItemIsGoods = () => true;
+
+        await f.run();
+
+        expect(f.bag()).toEqual([]);
     });
 });
 

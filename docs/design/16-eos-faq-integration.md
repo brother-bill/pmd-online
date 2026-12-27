@@ -167,6 +167,7 @@ Two invariants govern all integration:
   Nature Gifter) got the closest effect on existing mechanics — doc 30 §1.5
   has each one — so all 62 do something; three of them (Course Checker,
   Exclusive Move-User, Status Checker) were already how the ally AI behaved.
+  2026-12-26: a 63rd, Item Gatherer, is this game's own (doc 06 §3.13.1).
 - ✅ **Bulletin mission-type variety** (escort / deliver-item / defeat-outlaw on
   the board).
 

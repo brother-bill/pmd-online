@@ -124,7 +124,7 @@ export { isOneOfSpecies } from './species-gate';
 
 // IQ groups + skills
 export type { IqSkill } from './pmd-iq';
-export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill, normalizeIqSkillsOff } from './pmd-iq';
+export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, knowsOnlyFirstIqSkills, unlockedIqSkills, hasIqSkill, normalizeIqSkillsOff } from './pmd-iq';
 
 // Level-up learnsets: the newest generation per species (#6785), and
 // Explorers of Sky's spawn rule over one

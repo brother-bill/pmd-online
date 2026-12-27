@@ -1331,8 +1331,9 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 Epic #85, from a player's Discord list. Two regulars objected to allies or
 foes filling the bag with litter. The owner chose option 1 of four: enemies
 pick up floor items as in Explorers of Sky, with a log line, the pickup
-sound and a drop on KO. Allies do not pick up, foes get no IQ skills for now,
-and a throw gets a sound.
+sound and a drop on KO. Foes get no IQ skills for now, and a throw gets a
+sound. Allies did not pick up either, until §3.13.1 gave them a rule of their
+own that a player can switch off.
 
 **The rule** (`turn-system/wild-pickup.ts`). EoS's own routine is
 `TryNonLeaderItemPickUp` (pret/pmd-sky `src/overlay_29_0230F810.c`): a body
@@ -1381,6 +1382,49 @@ upload (`PENDING_UPLOAD`); until then a throw stays silent.
   takes one of that item out of the host's bag. A foe's held item is not on
   the wire either, so after a host hands over, the new host's foes hold
   nothing.
+
+## §3.13.1 Partners pick up floor items (owner, 2026-12-26)
+
+From a player's idea. **Item Gatherer** is an IQ skill of this game's own
+(`OWN_IQ_SKILL_ROWS`, `pmd-iq.ts`): every Pokémon of every IQ group knows it
+from IQ 0, and it is on until the player switches it off for that Pokémon with
+the switch every IQ skill has (`iqSkillsOff`). There is no other setting. The
+name and its line are the first proposal and wait for the owner's word.
+
+**The rule** (`TileInteractionHandler.allyTakesFloorItem`). An ally that ends
+a step on a floor item puts it in the team bag, or a Poké pile in the run's
+money, with the leader's own event (`ITEM_PICKED_UP`), sound and party claim,
+and a log line that names the ally. The swap with the leader is such a step.
+It never leaves its path for an item: no planner reads the skill. It draws
+nothing from the seeded stream. As under the leader, an item taken off a trap's
+tile leaves the trap unsprung.
+
+**What it leaves**, without a word:
+
+- anything the bag has no room for (no swap prompt: that is the leader's);
+- Kecleon's goods, on a hostile carpet too, and a ware still owed for;
+- a job's item, and any copy of what an open find or delivery job asks for;
+- what the leader put down, swapped out, dropped to a Trip Trap or threw on
+  this floor (`TileState.hasItem.putDown`; in a party, whatever came out of
+  any player's bag);
+- every item of the tutorial floor, whose lessons start on the leader's pickup;
+- what the party's rules refuse the leader (doc 100 §4.8).
+
+**In a party** only the owner's own client walks an ally, so only it picks up
+for it, and two allies on one tile are settled by the floor host's claim like
+two leaders. A follower's ally farther from its leader than the host grants a
+claim (`FloorHost.reachesItem`), and the ally of a downed leader, whose claims
+the host drops, leave the item.
+
+**Seeded runs** (doc 87 §4.3). A Daily Descent or a Weekly Trial plays without
+it until generator 23 (`ALLY_PICKUP_GENERATOR`, `lib/ally-pickup.ts`), which
+every player starts on the same game day. The skill itself moves no floor, so
+it is no reason for a bump. Every other run has it at once.
+
+Nothing new is saved. A run parked before the skill existed resumes with it on.
+The IQ lists (the team's IQ skills panel and the Status sheet) are never empty
+now, so they say how to learn more under a Pokémon that knows only this one
+(`knowsOnlyFirstIqSkills`).
 
 ## §3.14 Goggle Specs, Scope Lens and Weather Band (2026-12-20)
 

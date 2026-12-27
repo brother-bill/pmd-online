@@ -1079,6 +1079,11 @@ export interface TurnEngineContext {
      */
     floorItemRefusal?(at: GridPosition): LogLine | null;
     /**
+     * Does this floor keep `itemKey`, lying on `at`, for the leader, so an
+     * ally with Item Gatherer walks over it (`ally-pickup.ts`)?
+     */
+    allyLeavesFloorItem?(at: GridPosition, itemKey: string): boolean;
+    /**
      * An area move resolves its targets one at a time (doc 07 §3.5). Called
      * just before target `index` (0-based, the strike's order) is announced
      * and hit, so a caller can tag the log lines and events that follow as

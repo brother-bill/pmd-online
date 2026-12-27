@@ -3669,7 +3669,7 @@
                 "list_label": "IQスキル(それぞれ スイッチ)",
                 "on": "オン",
                 "off": "オフ",
-                "none": "IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。"
+                "none": "ほかの IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。"
             },
             "empty_duplicates": "ボックスに ダブっている ポケモンは いない。いろちがいと ふつうの いろは べつの ポケモンと して かぞえる。",
             "no-account": {
@@ -8733,7 +8733,7 @@
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
-                "none": "IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。",
+                "none": "ほかの IQスキルは まだありません。パッチールの カフェの ジュースバーで グミを ジュースに してもらうと IQが あがります。",
                 "off": "(オフ)"
             }
         },
@@ -20474,7 +20474,9 @@
                 "poke-picked-up": "{{amount}}ポケ ひろった！",
                 "item-picked-up": "{{item}}を ひろった！",
                 "ally-picked-up": "{{name}}は かべの なかから {{item}}を とりだした！",
-                "ally-poke-picked-up": "{{name}}は かべの なかから {{amount}}ポケ とりだした！"
+                "ally-poke-picked-up": "{{name}}は かべの なかから {{amount}}ポケ とりだした！",
+                "ally-floor-picked-up": "{{name}}は {{item}}を ひろった！",
+                "ally-floor-poke-picked-up": "{{name}}は {{amount}}ポケ ひろった！"
             },
             "trap": {
                 "floated-over": "{{name}}は {{trap}}の うえを うかんで とおりすぎた！",
