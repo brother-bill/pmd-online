@@ -484,7 +484,7 @@
             "withdraw": "Retirar SOS",
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
-            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Los {{held}} Poké que llevaba tu equipo vuelven a estar en tu monedero.",
+            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo llevaba {{held}} Poké, que vuelven a estar en tu monedero.",
             "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda y el juego seguirá preguntando.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
@@ -21679,8 +21679,6 @@
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas",
                     "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido"
                 },
-                "more": "Más",
-                "more_aria": "Más movimientos: abrir la rueda de movimientos",
                 "no_pp": "Sin PP",
                 "restore_aria": "pulsa para restaurar",
                 "power": "{{category}} · {{power}}",
@@ -23457,7 +23455,9 @@
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
-            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor."
+            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor.",
+            "hudBarSide": "Barra con el móvil en horizontal: movimientos a la vista",
+            "hudBarSideHint": "Los cuatro movimientos están siempre en una fila fina entre la palanca y los botones."
         },
         "width": {
             "label": "Ancho del panel",

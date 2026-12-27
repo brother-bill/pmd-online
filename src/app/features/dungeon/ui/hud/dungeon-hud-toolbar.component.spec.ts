@@ -27,7 +27,7 @@ function render(sideways = false) {
     TestBed.configureTestingModule({
         imports: [DungeonHudToolbarComponent],
         providers: [
-            { provide: PhoneLayoutService, useValue: { phone: signal(sideways), portrait: signal(false), sideways: signal(sideways) } },
+            { provide: PhoneLayoutService, useValue: { phone: signal(sideways), portrait: signal(false), sideways: signal(sideways), faceInMenu: signal(sideways) } },
             {
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },

@@ -1759,7 +1759,7 @@ export class DungeonGroundMenuComponent {
         // Face in place, stay-on (doc 69 §7): on a touch phone on its side
         // the bar that holds the toggle is put away, and holding Y is the
         // only other way to turn on the spot.
-        if (this.phoneLayout.sideways()) rows.push(this.faceOption());
+        if (this.phoneLayout.faceInMenu()) rows.push(this.faceOption());
         // The Dev tools hub (owner 2026-11-14): the pad's and touch's way in
         // on a floor, behind the developer gate (F3 is the keyboard's).
         if (this.debugTools.canUseDevTools()) {

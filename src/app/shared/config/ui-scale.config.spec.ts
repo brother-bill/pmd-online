@@ -1936,10 +1936,8 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         // makes its authored width a readable one. The leader block is a
         // row of the party panel since the 2026-11-04 rework (its own
         // min-width before), so the width is the panel's phone width.
-        const overlay = read(
-            'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts',
-        );
-        const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(overlay);
+        const frame = read('src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss');
+        const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(frame);
         expect(minWidth, '$phone-side-width').not.toBeNull();
         const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
         expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);

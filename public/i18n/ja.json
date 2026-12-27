@@ -21679,8 +21679,6 @@
                     "repeatLockout": "さっき つかった：2かい つづけて つかえない",
                     "throatChop": "じごくづき：おとの わざが つかえない"
                 },
-                "more": "ほかの わざ",
-                "more_aria": "ほかの わざ：わざホイールを ひらく",
                 "no_pp": "PPなし",
                 "restore_aria": "おすと PPを かいふく",
                 "power": "{{category}} ・ {{power}}",
@@ -23457,7 +23455,9 @@
             "offsetOverlay": "オフセット点",
             "offsetOverlayHint": "リーダーを暗くし、そのフレームのオフセット点（頭、体、手）を表示します。",
             "tileGrid": "タイルグリッド",
-            "tileGridHint": "フロアのタイルグリッドと、カーソル下のタイルの座標を表示します。"
+            "tileGridHint": "フロアのタイルグリッドと、カーソル下のタイルの座標を表示します。",
+            "hudBarSide": "HUDバー、横向きのスマホ:技を常に表示",
+            "hudBarSideHint": "スティックとボタンの間に、技4つを細い1列でいつも表示します。"
         },
         "width": {
             "label": "パネルの幅",

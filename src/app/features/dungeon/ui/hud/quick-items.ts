@@ -3,16 +3,12 @@ import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { UI_TOUCH_TARGET_PX } from '../../../../shared/config/ui-scale.config';
+import { UI_TARGET_MIN_PX } from '../../../../shared/config/ui-scale.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import type { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 
-/** Cells in one row of the bar's grid (doc 69 §3 [I]: 2x4), and on an upright phone a page (one row). */
+/** Cells in one row of the bar's grid (doc 69 §3 [I]: 2x4). */
 export const QUICK_SLOT_COLUMNS = 4;
-
-/** A page of four: an upright phone's one row, and a bar short of room's two rows of `HALF_COLUMNS`. */
-export const HALF_PAGE = 4;
-export const HALF_COLUMNS = 2;
 
 /**
  * What a cell of the strip is (#6105, doc 69 D13):
@@ -91,7 +87,7 @@ export type StripCell =
 
 /** One page of the strip. */
 export interface StripPage {
-    /** `quick`: quick slots (the first page, or an upright phone's first two); `bag`: the rest of the bag. */
+    /** `quick`: quick slots (the first page); `bag`: the rest of the bag. */
     readonly kind: 'quick' | 'bag';
     /** Exactly `perPage` positions; a bag page ends in nulls after its last stack. */
     readonly cells: readonly StripCell[];
@@ -99,9 +95,8 @@ export interface StripPage {
 
 /**
  * The strip's pages (owner playtest 2026-12-10, doc 69 §3 [I]): the quick
- * slots first, as one page of eight (`perPage` 8, the desktop's 4x2) or as
- * two of four (`perPage` 4, an upright phone's one row: slots 1-4, then
- * 5-8), then the rest of the bag `perPage` to a page. Pages snap, so a
+ * slots first, as one page of eight, then the rest of the bag `perPage` to a
+ * page. Pages snap, so a
  * position is always the same cell of its page.
  */
 export function stripPages(quick: readonly QuickCell[], rest: readonly BagCell[], perPage: number): StripPage[] {
@@ -150,7 +145,7 @@ export interface StripSpot {
  * strip's way (doc 86 §3): an arrow off either end of a page continues on
  * the next or previous one, Home and End reach the first and last cell of
  * the WHOLE strip, and Up / Down move a row of the grid (`columns` to a
- * row; an upright phone's one row has none above or below). Off the very
+ * row; the slim row has none above or below). Off the very
  * ends the arrows wrap round the strip, as the toolbar wraps round a page.
  *
  * `focusable` is `focusablePositions` of each page; `forward` / `backward`
@@ -228,20 +223,34 @@ export function quickCellLabel(cell: QuickCell, t: Translate, key: string | null
     return withKey(t('dungeon.hud.items.slot_count', { item: name, count: item.count }));
 }
 
+/** A control of a phone's bar on its side, design px (`$slim-control` in the HUD's chrome): the HUD size scales it. */
+export const SLIM_BAR_CONTROL = 96;
+
+/** The slim row's height on screen, CSS px. */
+export function slimBarControlPx(scale: number): number {
+    return Math.max(UI_TARGET_MIN_PX, SLIM_BAR_CONTROL * scale);
+}
+
+/** The slim row is too low for a move's name on two lines over its type and PP. */
+export function slimRowShort(controlPx: number): boolean {
+    return controlPx < 40;
+}
+
 /**
  * The slim row's numbers in CSS px (doc 69 §7): four moves, each wide enough
- * for its name on two lines at the text floor, a slot, and the gap.
+ * for its name at the text floor, the gap, and the slots it may have.
  */
-const SLIM_ROW = { move: 64, moves: 4, slot: UI_TOUCH_TARGET_PX, gap: 3, maxSlots: 4 } as const;
+const SLIM_ROW = { move: 64, oneLineMove: 78, moves: 4, gap: 3, maxSlots: 4 } as const;
 
 /**
  * How many quick slots stand beside four moves in a row `widthPx` CSS px
  * wide: the column the touch deck leaves, 318 at 640x360 and 522 at 844x390.
+ * `slotPx` is a slot's side there (`slimBarControlPx`), which the HUD size sets.
  * The moves come first: a slot is left out before a name is squeezed (R has
  * all eight). Always counted for four moves, so learning one moves no slot.
  */
-export function slimSlotCount(widthPx: number): number {
-    const moves = SLIM_ROW.moves * SLIM_ROW.move + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
-    const room = Math.floor((widthPx - moves) / (SLIM_ROW.slot + SLIM_ROW.gap));
+export function slimSlotCount(widthPx: number, slotPx: number): number {
+    const moves = SLIM_ROW.moves * Math.max(slimRowShort(slotPx) ? SLIM_ROW.oneLineMove : SLIM_ROW.move, 1.5 * slotPx) + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
+    const room = Math.floor((widthPx - moves) / (slotPx + SLIM_ROW.gap));
     return Math.max(0, Math.min(SLIM_ROW.maxSlots, room));
 }

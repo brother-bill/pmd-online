@@ -73,6 +73,7 @@ import { AudioSettingsService } from '../../core/services/audio-settings/audio-s
 import { AmbienceService } from '../../core/services/ambience/ambience.service';
 import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { QuickSlotsService } from '../../features/dungeon/services/quick-slots/quick-slots.service';
 import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
 import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
@@ -444,6 +445,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly modelPrefetch = inject(ModelPrefetchService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
+    private readonly quickSlots = inject(QuickSlotsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly ambience = inject(AmbienceService);
     private readonly musicPlayer = inject(MusicService);
@@ -5855,6 +5857,8 @@ export class TestApiService implements TestApiHookSink {
              */
             grantRunItems: (itemKey: string, qty = 1) =>
                 this.store.addToInventory(itemKey, qty),
+            /** Put an item in quick slot `slot` (0-based), as the bag's own "Quick slot" does. */
+            assignQuickSlot: (slot: number, itemKey: string) => this.quickSlots.assign(slot, itemKey),
             /** The run bag as SLOTS: `[{itemKey, count, sticky?}, …]`. */
             runBagStacks: () =>
                 this.store.inventory().map(i => ({

@@ -1544,6 +1544,13 @@ import { PmdDialogScrollDirective } from '../../../../shared/components/dialog/p
                 line-height: chrome.$line-height;
             }
 
+            /* Low on space (hud-fit.ts) */
+            :host-context(.hud-frame.low) .status-btn {
+                min-height: max(32px, var(--dhud-target, 24px));
+                padding: 1px 8px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+            }
+
             .forfeit {
                 pointer-events: auto;
                 flex: 1 1 auto;

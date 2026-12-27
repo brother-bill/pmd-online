@@ -15,7 +15,6 @@ import type { FloorConditionType } from '../../lib/turn-system/floor-condition-t
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { contrastRatio, TYPE_COLOURS, typeTint } from '../../../../shared/config/type-colours.config';
 import { DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from '../../../../shared/config/ui-colours.config';
@@ -38,7 +37,6 @@ interface Gates {
     cutscene?: boolean;
     dialog?: boolean;
     answer?: boolean;
-    phone?: boolean;
     /** The floor's conditions, and the leader's types (a Grass walker by default). */
     floor?: FloorConditionType[];
     types?: string[];
@@ -50,7 +48,6 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     // The friendly-fire prompt (`FriendlyFireDialogComponent`), answered at once.
     const confirm = vi.fn(() => ({ closed: of({ go: gates.answer ?? false, snooze: false }) }));
     const play = vi.fn();
-    const requestMoveWheel = vi.fn();
     const player = signal({ id: 'player', moveSlots: slots, stats: { types: gates.types ?? ['Grass'] } });
     TestBed.configureTestingModule({
         imports: [DungeonMoveCardsComponent],
@@ -64,10 +61,8 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
                     groundMenuOpen: () => gates.groundMenu ?? false,
                     moveWheelOpen: () => gates.wheel ?? false,
                     cutsceneActive: () => gates.cutscene ?? false,
-                    requestMoveWheel,
                 },
             },
-            { provide: PhoneLayoutService, useValue: { phone: signal(gates.phone ?? false), portrait: signal(false) } },
             { provide: DungeonActionService, useValue: { submitAction } },
             // The blips go through the one UI-sound guard, which never throws.
             { provide: UiSfxService, useValue: { play } },
@@ -86,7 +81,7 @@ function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const card = (slot: number) => host.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
-    return { fixture, host, card, submitAction, confirm, play, requestMoveWheel, cmp: fixture.componentInstance };
+    return { fixture, host, card, submitAction, confirm, play, cmp: fixture.componentInstance };
 }
 
 const TACKLE: MoveSlotSnapshot = { name: 'Tackle', currentPp: 12, maxPp: 35 };
@@ -319,29 +314,16 @@ describe('casting from a card', () => {
     });
 });
 
-describe('the move cards on a phone (doc 69 §7, ticket H10)', () => {
+describe('the move cards on a slim row (doc 69 §7)', () => {
     const FOUR: MoveSlotSnapshot[] = ['Tackle', 'Growl', 'Ember', 'Smokescreen'].map(name => ({ name, currentPp: 10, maxPp: 10 }));
 
-    it('shows two cards and a More card that opens the wheel latched (a tap, not a hold)', () => {
-        const { host, card, requestMoveWheel } = render(FOUR, { phone: true });
-        expect(card(1)).toBeTruthy();
-        expect(card(2)).toBeTruthy();
-        expect(host.querySelector('[data-slot="3"]')).toBeNull();
-        const more = host.querySelector<HTMLButtonElement>('[data-move-more]')!;
-        expect(more.tagName).toBe('BUTTON');
-        expect(more.getAttribute('aria-label')).toBeTruthy();
-        more.click();
-        expect(requestMoveWheel).toHaveBeenCalledTimes(1);
-    });
-
     it('the slim row draws every known move small, each named in full, and casts on a tap (owner 2026-12-23)', () => {
-        const { fixture, host, card, submitAction } = render([FOUR[0], { ...FOUR[1], sealed: true }, FOUR[2]], { phone: true });
+        const { fixture, host, card, submitAction } = render([FOUR[0], { ...FOUR[1], sealed: true }, FOUR[2]]);
         const full = [1, 2].map(slot => card(slot).getAttribute('aria-label'));
         fixture.componentRef.setInput('slim', true);
         fixture.detectChanges();
-        // The moves there are: no empty card and no More
+        // The moves there are: no empty card
         expect(host.querySelectorAll('.card')).toHaveLength(3);
-        expect(host.querySelector('[data-move-more]')).toBeNull();
         expect([1, 2].map(slot => card(slot).getAttribute('aria-label'))).toEqual(full);
         expect(card(1).querySelector('.name')?.textContent).toBe(FOUR[0].name);
         expect(card(1).querySelector('.pp')?.textContent?.trim()).toBe(`${FOUR[0].currentPp}/${FOUR[0].maxPp}`);
@@ -352,10 +334,20 @@ describe('the move cards on a phone (doc 69 §7, ticket H10)', () => {
         expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: FOUR[0].name });
     });
 
-    it('keeps all four cards and no More card off a phone', () => {
-        const { host } = render(FOUR);
-        expect(host.querySelectorAll('[data-slot]')).toHaveLength(4);
-        expect(host.querySelector('[data-move-more]')).toBeNull();
+    it('the bar’s own slim row draws the same buttons, each letter count given to its name’s size', () => {
+        const { fixture, host, card } = render([FOUR[0], { ...FOUR[1], name: 'Double-Edge' }]);
+        const full = card(2).getAttribute('aria-label');
+        fixture.componentRef.setInput('shape', 'row');
+        fixture.detectChanges();
+        expect(host.querySelectorAll('.card')).toHaveLength(2);
+        expect(card(2).querySelector('.name')?.textContent).toBe('Double-Edge');
+        expect(card(2).getAttribute('aria-label'), 'whole, whatever the card shows').toBe(full);
+        const letters = () => card(2).style.getPropertyValue('--name-letters');
+        expect(letters()).toBe('11');
+        // On two lines the longest word is what has to fit
+        fixture.componentRef.setInput('twoLines', true);
+        fixture.detectChanges();
+        expect(letters()).toBe('6');
     });
 });
 
@@ -413,14 +405,14 @@ describe('the move cards show each move’s rank (doc 87 §7; player request 202
     });
 });
 
-describe('the cards two by two, in a bar short of room (#7763)', () => {
+describe('the cards low on space (HudBarShape)', () => {
     it('keeps every card, its key and its whole name', () => {
         const view = render([TACKLE, { ...TACKLE, name: 'Growl', currentPp: 0 }]);
         const names = () => [1, 2, 3, 4].map(slot => view.card(slot).getAttribute('aria-label') ?? view.card(slot).textContent?.trim());
         const before = names();
-        view.fixture.componentRef.setInput('paired', true);
+        view.fixture.componentRef.setInput('shape', 'cards');
         view.fixture.detectChanges();
-        expect(view.host.classList).toContain('paired');
+        expect(view.host.classList).toContain('tall');
         expect(names()).toEqual(before);
         expect(view.card(2).querySelector('.state')?.textContent).toBe('No PP');
     });

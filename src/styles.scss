@@ -881,6 +881,29 @@ app-chat-widget {
     --lib-game-btn-bg-selected-hover: #766846;
 }
 
+// A finger leaves no hover behind (owner 2026-12-26). A touch browser keeps
+// `:hover` on the last thing tapped until the next tap somewhere else, and
+// ngx-ui's button draws its hover fill for it, so a tapped button looked as if
+// it stayed pressed (the party panel's collapse tab). Where the pointer cannot
+// hover, hovered is drawn as at rest; pressed keeps its own fill. Tokens on
+// the button itself, so they win over the ones its panel hands down. The
+// states are ngx-ui's (_game-button.scss), which is where this belongs in the
+// end: its hover rules behind `@media (hover: hover)`.
+@media (hover: none) {
+    .lib-game-btn {
+        --lib-game-btn-bg-hover: var(--lib-game-btn-bg);
+        --lib-game-btn-border-color-hover: var(--lib-game-btn-border-color, currentColor);
+        --lib-game-btn-bg-primary-hover: var(--lib-game-btn-bg-primary);
+        --lib-game-btn-bg-selected-hover: var(--lib-game-btn-bg-selected);
+        --lib-game-selected-hover-stripe: 0px;
+    }
+
+    // At rest a ghost has no fill to go back to.
+    .lib-game-btn[data-variant='ghost'] {
+        --lib-game-btn-bg-hover: transparent;
+    }
+}
+
 // The dock's button GEOMETRY, for every docked button (owner 2026-12-10:
 // the Friends button's corners did not match the chat's). The generated
 // --lib-game-btn-radius and padding are real px, sized for a pane that

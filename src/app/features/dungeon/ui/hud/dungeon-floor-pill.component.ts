@@ -144,6 +144,11 @@ export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: st
                 padding: 3px 10px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
+
+            /* HP and Belly under it (hudTopRow) */
+            :host-context(.hud-frame.centered.phone[data-vitals='under-stack']) .pill {
+                padding-block: 0;
+            }
         `,
     ],
 })

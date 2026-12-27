@@ -20,7 +20,6 @@ import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.ser
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
-import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DUNGEON_MOVE_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { moveCategoryKey } from '../../../../shared/components/move-details/move-details.component';
@@ -37,6 +36,7 @@ import {
     type MoveCastOutcome,
     type MoveCastRefusal,
 } from './move-cast';
+import type { HudBarShape } from './hud-fit';
 
 /** The card's short range word, by range (the long one is the details panel's). */
 export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
@@ -103,9 +103,9 @@ interface MoveCard {
  * a room-wide move asks the same friendly-fire question. A card out of PP
  * (and only that: sealed, locked and empty still refuse) casts nothing and
  * emits `restore` instead, which the overlay answers with the ground menu's
- * "Restore ‹move›'s PP" page (#6373 part 2, option A). The wheel stays:
- * it is the pad's path and the phone's (the cards fold away on a phone
- * until the phone bar variant, H10).
+ * "Restore ‹move›'s PP" page (#6373 part 2, option A). The wheel stays
+ * the pad's path. The cards are there at every size: low on space with fewer
+ * facts, and in small room as the slim row's buttons (`HudBarShape`).
  *
  * Each card is a `libGameBtn` in a `libRovingToolbar` named "Moves"; its
  * accessible name is the whole card in order ("1, Tackle, Normal, Front,
@@ -128,7 +128,7 @@ interface MoveCard {
         HudIconComponent,
         MoveRankMeterComponent,
     ],
-    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()' },
+    host: { '[class.slim]': 'slim()', '[class.tall]': "shape() === 'cards'", '[class.in-row]': "shape() === 'row'" },
     template: `
         <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -139,11 +139,14 @@ interface MoveCard {
                 variant="card"
                 libRovingToolbarItem
                 class="card"
+                [class.short]="short()"
+                [class.two-lines]="twoLines()"
                 [class.sealed]="card.refusal === 'sealed'"
                 [class.no-pp]="card.refusal === 'no-pp' || card.refusal === 'locked'"
                 [class.allies]="card.alliesInBlast > 0"
                 [attr.data-slot]="card.index + 1"
                 [attr.data-type]="details.type"
+                [style.--name-letters]="nameLetters(card.slot.name)"
                 [style.--tint-top]="card.tint?.top"
                 [style.--tint-body]="card.tint?.body"
                 [style.--tint-hover]="card.tint?.hover"
@@ -153,12 +156,15 @@ interface MoveCard {
                 [attr.aria-label]="cardLabel(card)"
                 (mousedown)="$event.preventDefault()"
                 (click)="cast(card.index)">
-                @if (slim()) {
-                <!-- A phone on its side: the move, its type and its PP, or
+                @if (small()) {
+                <!-- A slim row: the move, its type and its PP, or
                      the word for why it cannot be used now. The name still
                      says the whole card. -->
                 <span class="name" aria-hidden="true" lang="en">{{ card.slot.name }}</span>
                 <span class="slim-facts" aria-hidden="true">
+                    @if (shape() === 'row') {
+                    <span class="key">{{ card.index + 1 }}</span>
+                    }
                     <app-type-icon class="type-badge" [type]="details.type" />
                     @if (card.refusal === 'sealed') {
                     <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
@@ -217,28 +223,25 @@ interface MoveCard {
                 <span class="name">{{ t('dungeon.hud.moves.empty') }}</span>
             </div>
             } }
-            @if (compact()) {
-            <!-- A landscape phone's bar (doc 69 §7): two cards and More,
-                 which opens the move wheel with all four. -->
-            <button
-                type="button"
-                libGameBtn
-                variant="card"
-                libRovingToolbarItem
-                class="card more"
-                data-move-more
-                [attr.aria-label]="t('dungeon.hud.moves.more_aria')"
-                (mousedown)="$event.preventDefault()"
-                (click)="openWheel()">
-                <app-hud-icon class="more-glyph" name="wheel" />
-                <span class="name" aria-hidden="true">{{ t('dungeon.hud.moves.more') }}</span>
-            </button>
-            }
         </div>
     `,
     styles: [
         `
             @use './dungeon-hud-chrome' as chrome;
+
+            /* A move's name on one line in its card (a size container): as
+               big as $size, smaller where its letters (0.36em each at most in the
+               game's font) need it, down to 12 CSS px, and an ellipsis
+               after that. The card's accessible name has it whole. */
+            @mixin fitted-name($size) {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: max(
+                    calc(12 * var(--ui-real-px, 1px)),
+                    min(#{$size}, calc(100cqw / (0.36 * var(--name-letters, 12))))
+                );
+            }
 
             /* Design space: raw 1920x1080 px, fonts times --ui-font-scale,
                colours from the tokens. A cell of the bottom bar: the bar
@@ -470,152 +473,144 @@ interface MoveCard {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
-            /* Two by two in the same height, for a text size that leaves the
-               bar short of room (hud-fit.ts): the name on the first line,
-               the key, the type's badge and the PP on the second. What a
-               press would refuse or warn of takes the PP's place, as on the
-               slim row. The rest is in the card's name, as ever. */
-            :host(.paired) {
-                .cards {
-                    display: grid;
-                    grid-template-columns: repeat(2, minmax(0, 236px));
-                    grid-template-rows: repeat(2, minmax(0, 1fr));
-                    gap: 6px;
-                    padding: 5px 6px;
-                }
-
+            /* Low on space (HudBarShape 'cards'): four in one row, the name a
+               line of its own, fitted to its card. */
+            :host(.tall) {
                 .card.card {
                     display: grid;
-                    grid-template-columns: auto auto minmax(0, 1fr);
-                    grid-template-rows: auto auto;
-                    align-content: center;
-                    align-items: center;
-                    gap: 2px 6px;
+                    container-type: inline-size;
                     width: auto;
                     min-width: 0;
                     height: auto;
-                    padding: 2px 6px 2px 10px;
+                    grid-template-columns: auto auto minmax(0, 1fr) auto;
+                    grid-template-rows: auto auto auto minmax(0, 1fr);
+                    align-items: center;
+                    gap: 2px 6px;
+                    padding: 5px 6px 5px 11px;
                 }
 
                 .row {
                     display: contents;
                 }
 
-                .words,
-                .category,
-                .power,
-                .pp-key,
-                .rank,
-                .pips,
-                .flag-word,
-                .card:has(.state) .pp {
-                    display: none;
+                .cards {
+                    display: grid;
+                    grid-template-columns: repeat(4, minmax(0, 270px));
+                    grid-template-rows: minmax(0, 1fr);
+                    gap: 6px;
+                    padding: 6px;
                 }
 
                 .name {
                     grid-area: 1 / 1 / 2 / -1;
-                    font-size: calc(10px * var(--ui-font-scale, 1));
-                    line-height: 0.8;
+                    @include fitted-name(calc(10px * var(--ui-font-scale, 1)));
+                    line-height: 1;
                 }
 
                 .key {
                     grid-area: 2 / 1;
-                    min-width: 1.2em;
-                    height: 1.2em;
                 }
 
                 .type-badge {
-                    --type-icon-size: calc(10px * var(--ui-font-scale, 1));
+                    --type-icon-size: calc(11px * var(--ui-font-scale, 1));
                     grid-area: 2 / 2;
                     margin-left: 0;
                 }
 
-                .pp,
-                .state,
-                .flag {
+                .words {
                     grid-area: 2 / 3;
-                    margin-left: 0;
-                    line-height: 1;
+                    font-size: calc(9px * var(--ui-font-scale, 1));
+                    color: var(--dhud-text-dim);
+                }
+
+                .card:has(.state) .words,
+                .flag-word {
+                    display: none;
+                }
+
+                .state {
+                    grid-area: 2 / 3 / 3 / -1;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    font-size: calc(9px * var(--ui-font-scale, 1));
+                }
+
+                .category {
+                    display: none;
+                }
+
+                .power {
+                    grid-area: 3 / 1 / 4 / 3;
                 }
 
                 .pp {
                     justify-self: end;
                 }
 
+                .pips {
+                    grid-area: 4 / 1 / 5 / -1;
+                    align-self: end;
+                }
+
+                .rank {
+                    display: none;
+                }
+
+                /* The rank ends the name's line where a card is wide enough
+                   for the two; the card's name says it at any width. */
+                @container (min-width: 205px) {
+                    .rank {
+                        display: inline-flex;
+                        grid-area: 1 / 4;
+                        margin: 0;
+                    }
+
+                    .card:not(.empty) .name {
+                        grid-area: 1 / 1 / 2 / 4;
+                    }
+                }
+
+                .pp {
+                    grid-area: 3 / 4;
+                }
+
+                .words {
+                    grid-area: 2 / 3 / 3 / -1;
+                }
+
                 .flag {
-                    justify-self: start;
+                    grid-area: 3 / 3;
                 }
 
-                .state {
-                    min-width: 0;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
+                @container (max-width: 195px) {
+                    .pp-key {
+                        display: none;
+                    }
+
+                    .power {
+                        grid-area: 3 / 1;
+                    }
+
+                    .pp {
+                        grid-area: 3 / 2 / 4 / -1;
+                    }
                 }
 
-                .card.empty .key {
-                    grid-area: 1 / 1 / -1 / 2;
+                @container (max-width: 150px) {
+                    .words {
+                        display: none;
+                    }
                 }
-
-                .card.empty .name {
-                    grid-area: 1 / 2 / -1 / -1;
-                }
-            }
-
-            /* Phone, landscape (doc 69 §7): two cards and More, narrower */
-            :host-context(.phone) .cards {
-                gap: 6px;
-                padding: 6px;
-            }
-
-            :host-context(.phone) .card {
-                flex: 0 1 200px;
-                min-width: 130px;
-            }
-
-            /* A phone card is too narrow for "Physical 150 PP 35/35" (owner
-               2026-11-04: card 2 read "Phys···"), and a wider one runs the
-               bar under the touch deck's buttons. The PP word goes instead:
-               the count sits on its pips, and the card's name still says
-               "35 of 35 PP". */
-            :host-context(.phone) .stats {
-                gap: 4px;
-            }
-
-            :host-context(.phone) .pp-key {
-                display: none;
-            }
-
-            .card.more,
-            :host-context(.phone) .card.more {
-                display: flex;
-                flex-direction: column;
-                flex: 0 0 auto;
-                width: auto;
-                min-width: 72px;
-                padding: 6px 10px;
-                align-items: center;
-                justify-content: center;
-                gap: 4px;
-                text-align: center;
-                box-shadow: none;
-            }
-
-            .card.more .name {
-                flex: none;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-            }
-
-            .more-glyph {
-                --hud-icon-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             /* The slim row (a touch phone on its side, doc 69 §7): one
                finger's height, the move's name over its type and PP. The
                text is the HUD's floor, said in design space over the
-               scale, so it never drops under it. A long name takes two
-               lines rather than being cut ("Dynamic / Punch"): two lines
-               at the font's own box, the gap and the facts are 38 of the
-               44 CSS px (owner 2026-12-23: four moves with long names). */
+               scale, so it never drops under it, and grows with the HUD
+               size over it. A long name takes two lines rather than being
+               cut ("Dynamic / Punch": owner 2026-12-23), where the HUD size
+               leaves the button that tall (.short is where it does not). */
             :host(.slim) {
                 $gap: calc(3 * var(--ui-real-px, 1px));
                 height: auto;
@@ -631,13 +626,13 @@ interface MoveCard {
                     align-items: stretch;
                     justify-content: center;
                     flex: 0 1 auto;
-                    width: calc(84 * var(--ui-real-px, 1px));
-                    min-width: chrome.$touch-floor;
-                    height: chrome.$touch-floor;
+                    width: max(194px, calc(78 * var(--ui-real-px, 1px)));
+                    min-width: chrome.$slim-control;
+                    height: chrome.$slim-control;
                     padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));
-                    row-gap: calc(3 * var(--ui-real-px, 1px));
-                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
-                    line-height: chrome.$line-height;
+                    row-gap: calc(2 * var(--ui-real-px, 1px));
+                    font-size: max(28px, calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1)));
+                    line-height: 0.75;
                 }
 
                 .name {
@@ -653,6 +648,10 @@ interface MoveCard {
                     line-height: 0.68;
                 }
 
+                .card.short .name {
+                    -webkit-line-clamp: 1;
+                }
+
                 .slim-facts {
                     display: flex;
                     align-items: center;
@@ -662,7 +661,7 @@ interface MoveCard {
                 }
 
                 .slim-facts .type-badge {
-                    --type-icon-size: calc(14 * var(--ui-real-px, 1px));
+                    --type-icon-size: max(32px, calc(10 * var(--ui-real-px, 1px)));
                 }
 
                 .slim-facts .pp,
@@ -676,9 +675,85 @@ interface MoveCard {
                 }
             }
 
-            /* Phone, portrait: Bag and Menu only; moves by the wheel */
-            :host-context(.phone.portrait) {
-                display: none;
+            /* The bar's one slim row (HudBarShape 'row'): the four moves, all
+               that Bag, Menu and the items beside them leave. */
+            :host(.in-row) {
+                flex: 1 1 0;
+                min-width: 0;
+                height: auto;
+
+                .cards {
+                    gap: calc(2 * var(--ui-real-px, 1px));
+                    padding: 0;
+                }
+
+                .card.card {
+                    container-type: inline-size;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: stretch;
+                    justify-content: center;
+                    flex: 1 1 0;
+                    width: auto;
+                    min-width: 0;
+                    height: var(--row-height, 76px);
+                    padding: 0 calc(0.5 * var(--ui-real-px, 1px)) 0 calc(2.5 * var(--ui-real-px, 1px));
+                    row-gap: calc(1 * var(--ui-real-px, 1px));
+                    box-shadow: inset calc(2 * var(--ui-real-px, 1px)) 0 0 var(--tint-accent, var(--dhud-frame));
+                    font-size: clamp(calc(12 * var(--ui-real-px, 1px)), 38px, calc(20 * var(--ui-real-px, 1px)));
+                    line-height: 0.75;
+                }
+
+                .name {
+                    flex: none;
+                    @include fitted-name(1em);
+                }
+
+                .card.two-lines .name {
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    white-space: normal;
+                }
+
+                .slim-facts {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: calc(1 * var(--ui-real-px, 1px));
+                    min-width: 0;
+                }
+
+                .type-badge {
+                    margin-left: 0;
+                    --type-icon-size: clamp(calc(9 * var(--ui-real-px, 1px)), 28px, calc(16 * var(--ui-real-px, 1px)));
+                }
+
+                .key {
+                    min-width: 1.05em;
+                    height: 1.05em;
+                    padding: 0;
+                    font-size: 0.8em;
+                }
+
+                .pp,
+                .state {
+                    min-width: 0;
+                    margin-left: auto;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    font-size: max(calc(12 * var(--ui-real-px, 1px)), min(1em, 20cqw));
+                    font-variant-numeric: tabular-nums;
+                }
+
+                /* The type's icon and the count come before the number, which
+                   only a keyboard presses */
+                @container (max-width: 160px) {
+                    .key {
+                        display: none;
+                    }
+                }
             }
         `,
     ],
@@ -698,8 +773,6 @@ export class DungeonMoveCardsComponent {
         return String(this.trans.instant(key, params));
     }
 
-    private readonly layout = inject(PhoneLayoutService);
-
     /**
      * A card out of PP was pressed (a click, a tap, or its slot key through
      * the overlay): nothing was cast, and the overlay opens the ground
@@ -711,31 +784,25 @@ export class DungeonMoveCardsComponent {
     /** The slim row of a touch phone on its side (doc 69 §7): every known move, drawn small. */
     readonly slim = input(false);
 
-    /** A bar short of room (`hudBarStep`): the four cards two by two. */
-    readonly paired = input(false);
+    /** The slim row is too low for a name on two lines (`slimRowShort`). */
+    readonly short = input(false);
 
-    /** A phone's bar: two cards and a More card (doc 69 §7). */
-    protected readonly compact = computed(() => this.layout.phone() && !this.slim());
+    /** The bar's shape (`HudBarShape`): how much of a card there is room for. */
+    readonly shape = input<HudBarShape>('roomy');
 
-    /** The cards drawn: all four, a phone's first two, or on the slim row the moves there are. */
-    protected readonly shownCards = computed(() => {
-        if (this.slim()) return this.cards().filter(card => card.slot !== null);
-        return this.compact() ? this.cards().slice(0, 2) : this.cards();
-    });
+    /** The slim row is high enough for a name on two lines, so for bigger letters. */
+    readonly twoLines = input(false);
 
-    /** More: the move wheel, latched open (the phone's way to slots 3 and 4). */
-    openWheel(): void {
-        if (
-            !this.store.dungeonActive() ||
-            this.store.groundMenuOpen() ||
-            this.store.moveWheelOpen() ||
-            this.store.cutsceneActive() ||
-            this.dialog.hasOpenDialogs()
-        ) {
-            return;
-        }
-        this.store.requestMoveWheel();
+    /** How many letters of `name` one line has to hold: all of it, or on two lines its longest word. */
+    protected nameLetters(name: string): number {
+        return this.twoLines() ? Math.max(...name.split(/[\s-]/).map(word => word.length)) : name.length;
     }
+
+    /** A slim row's button: the name over the type and PP. */
+    protected readonly small = computed(() => this.slim() || this.shape() === 'row');
+
+    /** The cards drawn: all four, or on a slim row the moves there are. */
+    protected readonly shownCards = computed(() => (this.small() ? this.cards().filter(card => card.slot !== null) : this.cards()));
 
     protected readonly cards = computed((): MoveCard[] => {
         const player = this.store.playerEntity();

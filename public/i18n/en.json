@@ -22224,8 +22224,6 @@
                 "power": "{{category}} · {{power}}",
                 "pp_aria": "{{current}} of {{max}} PP",
                 "pp": "PP",
-                "more": "More",
-                "more_aria": "More moves: open the move wheel",
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
@@ -23596,7 +23594,9 @@
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
             "convertFurniture": "Convert old furniture",
-            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save."
+            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save.",
+            "hudBarSide": "HUD bar, phone on its side: moves in sight",
+            "hudBarSideHint": "The four moves always stand in one slim row between the stick and the buttons."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",
