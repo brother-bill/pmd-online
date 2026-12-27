@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
 import { LIB_STORAGE } from '@singularity/ngx-utils';
+import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
@@ -8,8 +9,9 @@ import { isCraftOnly } from '../../../shared/config/craft-recipes.config';
 import { prizeWallOf } from '../../../shared/config/pack-prizes.config';
 import type { CampSpots } from '../lib/camp-spots';
 import { takePrize } from '../lib/furniture-conversion';
+import { ORDER_MOST, costOf, withoutSpace, type OrderLine } from '../lib/room-order';
 import { withoutTraded } from '../lib/trade-furniture';
-import { PACK_HOME_MOST, emptyPackHome, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
+import { PACK_HOME_MOST, emptyPackHome, isLookWare, readPackHome, type KeptRoom, type PackHome } from '../view-3d/rooms/pack-home';
 import { BIG_HOME } from '../view-3d/rooms/pack-room';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
 import { HomeService } from './home.service';
@@ -201,6 +203,53 @@ export class PackHomeService {
             throw error;
         }
         return true;
+    }
+
+    /**
+     * Pay for a whole list and take all of it home, or do neither: one
+     * purchase of the save (`SaveService.buyHomeWares`). It is held against
+     * the home as it is saved at that moment, not as it is shown here.
+     *
+     * `changed`: the list is not of that home (another tab bought some of it,
+     * a wall it has already), or `stillSold` says no; what is owned is then
+     * shown anew. `full`: there is no space for all of it.
+     */
+    async buyAll(order: readonly OrderLine[], stillSold: () => boolean = () => true): Promise<'bought' | 'changed' | 'full' | 'short'> {
+        const seen = this.record().owned;
+        const sound = order.length > 0 && new Set(order.map(({ ware }) => ware)).size === order.length
+            && order.every(({ ware, count, price }) => Number.isInteger(count) && count > 0 && count <= (isLookWare(ware) ? 1 : ORDER_MOST) && Number.isInteger(price) && price >= 0 && !prizeWallOf(ware) && !isCraftOnly(ware));
+        if (!sound) return 'changed';
+        let refused: 'changed' | 'full' = 'changed';
+        let kept: PackHome | null = null;
+        this.writing++;
+        try {
+            const done = await this.save.buyHomeWares(costOf(order), ({ placed = [], ...home }, mark) => {
+                const { bought: _last, ...was } = readPackHome(placed);
+                if (!stillSold() || order.some(({ ware }) => (was.owned[ware] ?? 0) !== (seen[ware] ?? 0) || (isLookWare(ware) && was.owned[ware]))) return null;
+                const next: PackHome = { ...order.reduce<PackHome>((each, { ware, count }) => withMore(each, ware, count), was), bought: mark };
+                const after = [...placed.filter(each => each['id'] !== next.id), { ...next }];
+                const bytes = new TextEncoder().encode(JSON.stringify({ ...home, placed: after })).length;
+                if (withoutSpace(order.map(({ ware }) => ware), was.owned).size || bytes > SAVE_LIMITS.homeBytes) {
+                    refused = 'full';
+                    return null;
+                }
+                kept = next;
+                return { placed: after };
+            });
+            if (done === null) throw new Error('the save was replaced while furniture was bought');
+            if (done !== 'bought') kept = null;
+            if (done === 'bought') this.sync.markDirty();
+            return done === 'refused' ? refused : done;
+        } catch (error) {
+            kept = null;
+            throw error;
+        } finally {
+            this.writing--;
+            if (this.writing === 0) {
+                if (kept) this.show(kept);
+                else await this.load().catch(() => undefined);
+            }
+        }
     }
 }
 

@@ -696,6 +696,31 @@ pattern (`party-session.service.ts:258-261`):
 - The owner leaving (or the party dropping) fades the visitor back to their
   own plot with one authored line.
 
+**Buying a whole room** (owner 2026-12-27). In Sudowoodo's walk-in shop one
+button lists the furniture of the room the player is in
+(`WaresRoomListDialogComponent`), a line for each kind, starting with what
+they do not have yet; the room's wall and floor are lines too, off at the
+start. Nothing is paid before Buy.
+
+- The list and the money are one purchase (`SaveService.buyHomeWares`). The
+  debit and a receipt (`deedPurchase: { kind: 'wares', mark, price }`) are one
+  profile write; the home write after it brings all the furniture and `mark`.
+  A save that stopped between the two is settled by the same
+  `recoverDeedPurchase()` as a deed: the furniture is there, or the money goes
+  back to what the player carries.
+- It is held against the home as it is saved when Buy is pressed: another
+  tab's purchase, another game day, a home with no space for a kind
+  (`PACK_HOME_MOST.wares`) or over `SAVE_LIMITS.homeBytes` refuses all of it,
+  and nothing is paid.
+- The server is asked about one line, which settles the day. The others are
+  held to `WARE_ROOM_TABLE` here, by the rule and the list the server itself
+  uses: a room has up to seventy-seven kinds, and its check takes one at a
+  time.
+- The wall and floor on the list are the ones on show. Most rooms of the pack
+  have none of their own for sale: in the shop they stand with
+  `STAND_IN_LOOK`, which is the line; in a showroom, with the pack's own
+  walls, there is no line for it.
+
 **The home of the furniture packs** (2026-12-23). A host who furnished it
 sends it along in the same snapshot, as `pack` (`HomePackSchema`: rooms,
 openings and pieces, 48 KB at most, and nothing else of the save). An older

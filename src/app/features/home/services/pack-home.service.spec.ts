@@ -127,4 +127,71 @@ describe('PackHomeService', () => {
         expect(save.state.money).toBe(500);
         expect(homes.owned()).toEqual({ '1/Chair': 2 });
     });
+
+    describe('a whole list at once', () => {
+        const CHAIR = { ware: '1/Chair', count: 2, price: 50 };
+        const BED = { ware: '3/Bed', count: 1, price: 100 };
+
+        it('is paid and taken home in one purchase', async () => {
+            const { save, homes, markDirty } = setup();
+            await homes.load();
+            const buying = vi.spyOn(save, 'buyHomeWares');
+            expect(await homes.buyAll([CHAIR, BED])).toBe('bought');
+            expect(buying).toHaveBeenCalledOnce();
+            expect(save.state.money).toBe(300);
+            expect(save.state.placed).toEqual([OTHER, { ...HOME, owned: { '1/Chair': 4, '3/Bed': 1 }, bought: 'mark-1' }]);
+            expect(homes.owned()).toEqual({ '1/Chair': 4, '3/Bed': 1 });
+            expect(markDirty).toHaveBeenCalledOnce();
+        });
+
+        it('is refused whole to a player who is short', async () => {
+            const { save, homes, markDirty } = setup();
+            await homes.load();
+            expect(await homes.buyAll([CHAIR, { ...BED, price: 401 }])).toBe('short');
+            expect(save.state).toEqual({ money: 500, placed: [OTHER, HOME] });
+            expect(homes.owned()).toEqual({ '1/Chair': 2 });
+            expect(markDirty).not.toHaveBeenCalled();
+        });
+
+        it('is refused when another tab bought some of it, and what is owned is shown anew', async () => {
+            const { save, homes } = setup();
+            await homes.load();
+            save.state.placed = [{ ...HOME, owned: { '1/Chair': 4 } }];
+            expect(await homes.buyAll([CHAIR, BED])).toBe('changed');
+            expect(save.state.money).toBe(500);
+            expect(homes.owned()).toEqual({ '1/Chair': 4 });
+        });
+
+        it('is refused when it is no longer sold at the moment of the write', async () => {
+            const { save, homes } = setup();
+            await homes.load();
+            expect(await homes.buyAll([BED], () => false)).toBe('changed');
+            expect(save.state).toEqual({ money: 500, placed: [OTHER, HOME] });
+        });
+
+        it('is refused whole when one new kind of it has no space, and more of a kind always fits', async () => {
+            const owned = Object.fromEntries(Array.from({ length: PACK_HOME_MOST.wares - 1 }, (_, index) => [`1/Chair${index}`, 1]));
+            const { save, homes } = setup(homeSave({ money: 500, placed: [{ ...HOME, owned }] }));
+            await homes.load();
+            expect(await homes.buyAll([BED, { ...BED, ware: '3/Lamp' }])).toBe('full');
+            expect(save.state.money).toBe(500);
+            expect(await homes.buyAll([BED, { ...CHAIR, ware: '1/Chair0' }])).toBe('bought');
+        });
+
+        it('is refused when the home would be more than a save holds', async () => {
+            const { save, homes } = setup(homeSave({ money: 500, placed: [{ id: 'old', text: 'x'.repeat(512 * 1024) }, HOME] }));
+            await homes.load();
+            expect(await homes.buyAll([BED])).toBe('full');
+            expect(save.state.money).toBe(500);
+        });
+
+        it('has no wall twice, no kind twice and no number that is none', async () => {
+            const { save, homes } = setup(homeSave({ money: 5_000, placed: [{ ...HOME, owned: { 'Wall/4': 1 } }] }));
+            await homes.load();
+            const wall = { ware: 'Wall/4', count: 1, price: 300 };
+            for (const order of [[], [wall], [{ ...wall, ware: 'Floor/7', count: 2 }], [BED, BED], [{ ...BED, count: 0 }], [{ ...BED, count: -1 }], [{ ...BED, count: 100 }], [{ ...BED, price: -5 }]]) expect(await homes.buyAll(order), JSON.stringify(order)).toBe('changed');
+            expect(save.state.money).toBe(5_000);
+            expect(await homes.buyAll([{ ...wall, ware: 'Floor/7' }])).toBe('bought');
+        });
+    });
 });
