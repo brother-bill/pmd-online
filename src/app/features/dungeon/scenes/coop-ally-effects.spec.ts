@@ -368,7 +368,7 @@ describe('what one player’s move does to another player’s Pokémon', () => {
     };
 
     it('names no move that lands nothing which does not reach another player', () => {
-        const names = new Set(reaching.map(move => move.name));
+        const names = new Set<string>(reaching.map(move => move.name));
         expect(Object.keys(NOTHING_LANDS).filter(name => !names.has(name))).toEqual([]);
     });
 
