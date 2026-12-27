@@ -16,7 +16,7 @@ export const LANTERN_WALL_SHEET = {
     texture: 'lantern-wall:crescent',
     /** The frame, from the sheet's top left. Its last `shadow` rows are the shadow under the feet line. */
     frame: { w: 48, h: 54, shadow: 2 },
-    /** The moon's first and last columns on the frame, its outline in: clear of the grass on its left in the plaza. */
+    /** The moon's first and last columns on the frame, its outline in. */
     moon: { x0: 3, x1: 45 },
     /** The middle of its hollow, where the lanterns' light gathers on it. */
     hollow: { x: 25, y: 23 },
@@ -49,10 +49,10 @@ export function swingingRows(cord: number): number {
     return Math.floor(cord / 2);
 }
 
-/** The frame's top left on the map, standing at `at`. */
-export function lanternWallFrameAt(at: MapPoint = LANTERN_WALL_POINT): MapPoint {
+/** The frame's top left on the map. */
+export function lanternWallFrameAt(): MapPoint {
     const { w, h, shadow } = LANTERN_WALL_SHEET.frame;
-    return { x: at.x - w / 2, y: at.y - h + shadow };
+    return { x: LANTERN_WALL_POINT.x - w / 2, y: LANTERN_WALL_POINT.y - h + shadow };
 }
 
 export interface HungLantern {

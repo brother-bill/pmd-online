@@ -277,15 +277,14 @@ import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown,
 import {
     LANTERN_WALL_KEY,
     LANTERN_WALL_ART,
-    LANTERN_WALL_PLACE,
-    LANTERN_WALL_PLACES,
+    LANTERN_WALL_DRAWN_POINT,
+    LANTERN_WALL_POINT,
     lanternWallFootprint,
     lanternWallGlow,
     lanternWallInteractable,
     lanternWallSlots,
     mountLanternWall,
     type LanternWallArt,
-    type LanternWallPlace,
 } from './square-lantern-wall';
 import { LanternWallScenery } from './square-lantern-wall-art';
 import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-crescent';
@@ -698,8 +697,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private lanternWallDrawn?: string;
     /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
     private lanternWallScenery?: LanternWallScenery;
-    /** The place the test API moved it to, for the owner's previews; else `LANTERN_WALL_PLACE`. */
-    private lanternWallPlace?: LanternWallPlace;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -4920,10 +4917,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const { texture, path } = LANTERN_WALL_SHEET;
             const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
             if (!current()) return;
-            const at = this.lanternWallPoint();
-            const drawn = JSON.stringify([art, rows, at]);
+            const drawn = JSON.stringify([art, rows]);
             if (this.lanternWallDrawn === drawn) return;
             this.takeDownLanternWall();
+            const at = art ? LANTERN_WALL_POINT : LANTERN_WALL_DRAWN_POINT;
             if (art) this.standLanternWall(rows);
             else this.drawLanternWall(rows);
             // The frame's foot: the walker bumps into it rather than through it.
@@ -4935,20 +4932,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
-    private lanternWallPoint(): MapPoint {
-        return LANTERN_WALL_PLACES[this.lanternWallPlace ?? LANTERN_WALL_PLACE];
-    }
-
-    /** Stand the wall in another of its places (`__pmdTestApi.lanternWallPlace`). */
-    async moveLanternWall(place: LanternWallPlace): Promise<void> {
-        this.lanternWallPlace = place;
-        await this.refreshLanternWall();
-    }
-
     /** The wall as its art: the crescent moon and its lanterns, lit by the town's dusk and lighting the square. */
     private standLanternWall(rows: readonly LanternWallRow[]): void {
         const scenery = new LanternWallScenery(this, {
-            at: this.lanternWallPoint(),
             lanterns: hungLanterns(rows),
             // With the street lamps' own glow: under the crowns, over every walker.
             haloDepth: DISTRICT_DEPTHS.above - 0.25,
@@ -4962,7 +4948,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** The wall drawn in code, while its sheet is not here. */
     private drawLanternWall(rows: readonly LanternWallRow[]): void {
-        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows), this.lanternWallPoint());
+        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
         const day = BALANCE.lanternWall.dayGlow;
         const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
         light();

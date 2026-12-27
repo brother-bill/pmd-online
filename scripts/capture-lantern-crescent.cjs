@@ -1,17 +1,16 @@
 /**
- * The lantern wall's crescent moon in the real square, in each of the places
- * it could stand (owner, 2026-12-22): one boot of a BUILT app, the wall up
- * with the player's own lantern on it, shot close up in today's place and
- * with the WHOLE square in view in every place, by day and by night.
+ * The lantern wall's crescent moon in the real square, on the south road: one
+ * boot of a BUILT app, the wall up with the player's own lantern on it, shot
+ * close up and with the WHOLE square in view, by day and by night.
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-lantern-crescent.cjs http://localhost:4201 <outDir>
  *
- * The sheet is answered from `docs/reference/lantern-wall/staging/`. At every
- * place it also walks the leader up, waits for the wall's own prompt and
+ * The sheet is answered from `docs/reference/lantern-wall/staging/`. It
+ * also walks the leader up from the road, waits for the wall's own prompt and
  * opens the panel with E, and throws when either does not come.
  *
- * Writes `close-<day|night>.png` and `<place>-<day|night>.png`.
+ * Writes `close-<day|night>.png` and `south-road-<day|night>.png`.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,16 +25,12 @@ const MAP = { w: 944, h: 704 };
 const VIEW = { width: 2504, height: 1408 };
 /** The camera's zoom is over a 1080 px high view, whatever the canvas's own size. */
 const WHOLE = 1080 / MAP.h;
-/** `LANTERN_WALL_PLACES`, and where the leader walks up to it from. */
-const PLACES = {
-    plaza: { x: 461, y: 376, from: { x: 461, y: 350 } },
-    'south-road': { x: 552, y: 598, from: { x: 512, y: 590 } },
-    'bank-corner': { x: 583, y: 292, from: { x: 583, y: 304 } },
-};
+/** `LANTERN_WALL_POINT`, and where on the road the leader walks up to it from. */
+const WALL = { x: 552, y: 598, from: { x: 512, y: 590 } };
 const HOURS = { day: 13, night: 22 };
 /** Beats of a save well into Act 2, so the Old Well stands in its corner too. */
 const BEATS = [...HUB_ENTRY_BEATS, 'act2.team-alakazam', 'act2.jirachi-day-4', 'act2.jirachi-day-7'];
-/** The close-up: map px around the wall in the plaza, at this many screen px each. */
+/** The close-up: map px around the wall, at this many screen px each. */
 const CLOSE = { w: 150, h: 96, dy: -26, scale: 8 };
 const PNG_STAGING = path.resolve(__dirname, '../docs/reference/lantern-wall/staging');
 
@@ -87,7 +82,7 @@ async function openPanel(page, from) {
         log('in the square');
         await page.waitForTimeout(3000); // COMMAND: sit out the square's fade-in.
         // The player's own lantern, written at the wall: the picker's first word.
-        const dialog = await openPanel(page, PLACES.plaza.from);
+        const dialog = await openPanel(page, WALL.from);
         await dialog.getByRole('button').first().click();
         for (let i = 0; i < 2; i++) {
             await dialog.getByRole('option').first().click();
@@ -95,29 +90,18 @@ async function openPanel(page, from) {
         }
         if (await dialog.count()) await dialog.getByRole('button').last().click();
         await dialog.waitFor({ state: 'detached' });
-        log('own lantern written');
-        const places = Object.entries(PLACES);
-        for (const [name, at] of places) {
-            if (!(await page.evaluate(id => window.__pmdTestApi.lanternWallPlace(id), name))) throw new Error('not in the square');
-            const panel = await openPanel(page, at.from);
-            log(name, 'prompt and panel answer');
-            await page.keyboard.press('Escape');
-            await panel.waitFor({ state: 'detached' });
-        }
+        log('prompt and panel answered; own lantern written');
         await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
         for (const [hour, at] of Object.entries(HOURS)) {
             await page.evaluate(h => window.__pmdLighting.setHour(h), at);
-            for (const [name, spot] of places) {
-                await page.evaluate(id => window.__pmdTestApi.lanternWallPlace(id), name);
-                // On the crossroads: the same spot in every picture, out of every prompt's reach.
-                await place(page, { x: 504, y: 318 });
-                await page.waitForTimeout(2500); // COMMAND: the lamps come on one after another over a second.
-                await shoot(page, `${name}-${hour}`, { x: MAP.w / 2, y: MAP.h / 2 }, WHOLE, { w: MAP.w * 2, h: MAP.h * 2 });
-                if (name !== 'plaza') continue;
-                await place(page, { x: spot.x + 63, y: spot.y - 36 }); // Beside it for scale, out of the prompt's reach.
-                await frames(page, 30);
-                await shoot(page, `close-${hour}`, { x: spot.x + 8, y: spot.y + CLOSE.dy }, WHOLE * CLOSE.scale / 2, { w: CLOSE.w * CLOSE.scale, h: CLOSE.h * CLOSE.scale });
-            }
+            // On the crossroads: the same spot in both pictures, out of every prompt's reach.
+            await place(page, { x: 504, y: 318 });
+            await page.waitForTimeout(2500); // COMMAND: the lamps come on one after another over a second.
+            await shoot(page, `south-road-${hour}`, { x: MAP.w / 2, y: MAP.h / 2 }, WHOLE, { w: MAP.w * 2, h: MAP.h * 2 });
+            // On the road for scale, out of the wall's own reach.
+            await place(page, { x: WALL.x - 48, y: WALL.y - 54 });
+            await frames(page, 30);
+            await shoot(page, `close-${hour}`, { x: WALL.x - 8, y: WALL.y + CLOSE.dy }, WHOLE * CLOSE.scale / 2, { w: CLOSE.w * CLOSE.scale, h: CLOSE.h * CLOSE.scale });
         }
     } finally {
         await browser.close();

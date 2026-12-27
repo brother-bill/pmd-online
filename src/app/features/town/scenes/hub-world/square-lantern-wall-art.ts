@@ -22,8 +22,6 @@ import {
 } from './square-lantern-wall-crescent';
 
 export interface LanternWallSceneryOptions {
-    /** Its feet line, centered; `LANTERN_WALL_POINT` when not given. */
-    readonly at?: MapPoint;
     readonly lanterns: readonly HungLantern[];
     /** The depth of the halos: over the light map, with the street lamps' own. */
     readonly haloDepth: number;
@@ -62,13 +60,11 @@ export class LanternWallScenery {
     private readonly mounted: MountedLantern[] = [];
     private readonly schedule: LampSchedule;
     private levels: readonly number[] = [];
-    private readonly at: MapPoint;
 
     constructor(scene: Phaser.Scene, private readonly opts: LanternWallSceneryOptions) {
         const { frame, texture } = LANTERN_WALL_SHEET;
-        this.at = opts.at ?? LANTERN_WALL_POINT;
-        const at = lanternWallFrameAt(this.at);
-        const depth = districtPropDepth(this.at.y);
+        const at = lanternWallFrameAt();
+        const depth = districtPropDepth(LANTERN_WALL_POINT.y);
         const sheet = scene.textures.get(texture);
         const cut = (name: string, x: number, y: number, w: number, h: number): string => {
             if (!sheet.has(name)) sheet.add(name, 0, x, y, w, h);
@@ -85,7 +81,7 @@ export class LanternWallScenery {
         const { halo } = BALANCE.lanternWall;
         opts.lanterns.forEach((lantern, index) => {
             const { dx, y, cord } = LANTERN_WALL_HOOKS[index];
-            const x = this.at.x + dx;
+            const x = LANTERN_WALL_POINT.x + dx;
             const top = at.y + y + cord;
             const { mid, h } = LANTERN_WALL_CELL;
             // The cord: its upper half stays on the moon, its lower half swings with the lantern.
@@ -153,8 +149,8 @@ export class LanternWallScenery {
     lights(): LightSource[] {
         const { pool, moon, core } = BALANCE.lanternWall;
         const level = this.levels.length ? this.levels.reduce((sum, value) => sum + value, 0) / this.levels.length : 0;
-        const { x, y } = this.at;
-        const frame = lanternWallFrameAt(this.at);
+        const { x, y } = LANTERN_WALL_POINT;
+        const frame = lanternWallFrameAt();
         const { hollow } = LANTERN_WALL_SHEET;
         return [
             { id: 'lantern-wall:pool', x, y: y + pool.dy, radius: pool.radius, colour: pool.colour, level, strength: pool.strength },

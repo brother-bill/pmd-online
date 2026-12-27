@@ -89,20 +89,23 @@ build it (#6713, #6714, #6715; §9)._
 
 ### §2.1 The wall (decided)
 
-A timber frame strung with paper lanterns, against the plaza's edge a few
-steps from the Old Well. Its spot is the client block's to pick on the live
-map, held standable by `src/testing/station-reach.ts`, with one walk-up
+The town's paper lanterns, hung in the square where everyone passes. Its spot
+is held standable by `src/testing/station-reach.ts`, with one walk-up
 prompt at `BALANCE.walkUpPromptRadiusPx` like every other square station.
 
 - **It goes up with the first festival.** Before `act2.jirachi-day-4` there
   is no wall. From that night it is in the square for good, lit at dusk and
   night and dark by day.
+- **Its place** (the owner's pick, 2026-12-27): on the grass at the east side
+  of the south road, past the end of the hedge, on the way to the Landing and
+  the festival's pond.
 - **Its look** (the owner, 2026-12-22: "something more like a ramadan moon,
   and lanterns hanging off its crescent"): a gilded crescent moon on a stone
   foot, with three paper lanterns on cords from its upper horn, which light
   the moon and the ground around them and sway slightly
-  (`square-lantern-wall-crescent.ts`, `docs/reference/lantern-wall/`). While its sheet is not on the CDN, the
-  frame first drawn in code stands on the same foot.
+  (`square-lantern-wall-crescent.ts`, `docs/reference/lantern-wall/`). While
+  its sheet is not on the CDN, the frame first drawn in code stands in the
+  plaza, across the south road from the Old Well.
 - **It is not a Charter row** (decided). A Charter feature has a keeper, an
   unlock scene and a gray state; the wall has none of those. The festival
   beat is its only gate.
@@ -513,7 +516,7 @@ write belong in an existing square journey.
 Each of these is this doc's choice; merging the pull request approves them,
 and any one can be overruled:
 
-1. The wall stands in the square beside the Old Well, from the first
+1. The wall stands in the square (§2.1 has its place), from the first
    festival on, all year; it is not a Charter row.
 2. A player writes both at the festival (once per festival, after the beat)
    and at the wall (once a game day).

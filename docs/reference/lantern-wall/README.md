@@ -1,21 +1,22 @@
 # The lantern wall in the square
 
-## The crescent moon (2026-12-27), waiting on the owner
+## The crescent moon (2026-12-27), waiting on the upload
 
 The owner turned the ring below down on 2026-12-22 ("doesn't look like a moon
 at all. Something more like a ramadan moon, and lanterns hanging off its
 crescent?") and was not sure of the place. The square's code now draws a
-crescent, `feature/lantern-wall/crescent.png`, once that sheet is on the CDN
+crescent on the south road (the owner's pick of three places, 2026-12-27),
+`feature/lantern-wall/crescent.png`, once that sheet is on the CDN
 ([`upload-allowlist.json`](upload-allowlist.json)); until then the first wall,
-drawn in code, stands as before.
+drawn in code, stands in the plaza as before.
 
 - [The pictures and the three places](../../design/previews/lantern-moon/README.md).
 - `scripts/lantern-wall/build-crescent.cjs` draws the sheet pixel by pixel.
 - `scripts/capture-lantern-crescent.cjs` shoots it in the game, and checks the
-  prompt and the panel in every place.
+  prompt and the panel.
 - The code is `square-lantern-wall-crescent.ts` (the numbers) and
-  `square-lantern-wall-art.ts` (the drawing); the places are
-  `LANTERN_WALL_PLACES`.
+  `square-lantern-wall-art.ts` (the drawing); its place is
+  `LANTERN_WALL_POINT`.
 
 The rest of this page is the record of the ring, which no code draws now.
 

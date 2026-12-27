@@ -197,8 +197,6 @@ import {
 } from '../../shared/lib/rendering/camera-jitter-model';
 import { TEAM_NAMED_FLAG } from '../../shared/lib/team/team-name';
 import type { BossArenaAmbienceReader, TestApiHookSink } from '../../features/dev-tools/services/test-api-hooks.service';
-import type { HubWorldScene } from '../../features/town/scenes/hub-world/hub-world.scene';
-import type { LanternWallPlace } from '../../features/town/scenes/hub-world/square-lantern-wall';
 
 /** One damage number a screen drew (`CombatTrace.labels`). */
 export interface CombatTraceLabel {
@@ -1800,21 +1798,6 @@ export class TestApiService implements TestApiHookSink {
              */
             districtStations: () =>
                 this.districtStationsOf(this.scenes.getCurrentScene()),
-
-            /**
-             * Stand the square's lantern wall in another of its places
-             * (`LANTERN_WALL_PLACES`), for the pictures the owner picks from
-             * (`scripts/capture-lantern-crescent.cjs`). Resolves once it stands
-             * there; false outside the square.
-             *
-             *   await __pmdTestApi.lanternWallPlace('south-road')
-             */
-            lanternWallPlace: async (place: LanternWallPlace) => {
-                const scene = this.scenes.getCurrentScene();
-                if (scene?.scene.key !== Scenes.HubWorld) return false;
-                await (scene as unknown as HubWorldScene).moveLanternWall(place);
-                return true;
-            },
 
             /**
              * Square v5's v4 half (owner 2026-10-22): its lamps (each one's
