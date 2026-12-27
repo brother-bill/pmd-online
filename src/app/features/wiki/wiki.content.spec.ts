@@ -44,6 +44,7 @@ import type { WikiSection, WikiTable, WikiTopic } from './wiki.models';
 import { enInstant, enText } from '../../../testing/en-pack';
 import { resolveWikiText } from './lib/floor-generation';
 import { CRAFT_RECIPES, CRAFT_STATIONS } from '../../shared/config/craft-recipes.config';
+import { bagLimitFor } from '../../shared/config/bag-limits.config';
 import { FURNITURE_SETS } from '../home/config/furniture-sets.config';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { calcAbilityActsOn, calcAbilityOf, calculatePMDDamage, isCalcAbility } from '../../shared/lib/pokemon-data/pmd-damage';
@@ -816,7 +817,7 @@ describe('player wiki derived tables', () => {
             const { headings, rows } = lookalikeTable();
             const limit = headings.indexOf('Per bag slot');
             expect(rows.find(row => row[0] === 'Reviser Seed')![limit]).toBe('10');
-            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe('20');
+            expect(rows.find(row => row[0] === 'Oren Berry')![limit]).toBe(String(bagLimitFor('oran_berry')));
             expect(rows.find(row => row[0] === 'Gaggle Specs')![limit]).toBe('1');
         });
 
