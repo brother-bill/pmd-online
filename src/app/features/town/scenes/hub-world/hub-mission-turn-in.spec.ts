@@ -3,7 +3,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -33,6 +33,7 @@ import { boardRecruit } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from '../../services/mission-turn-in/mission-payout.service';
 import type { TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
+import { RELEASED_PIT_ROW } from '../../../../../testing/parked-rows.fixture';
 
 /**
  * Finished daily jobs and story quests turn in on arrival in the square
@@ -54,7 +55,7 @@ function call(scene: Hub, method: string): Promise<void> {
 }
 
 describe('the square entry: where the turn-in step sits', () => {
-    function entry(options: { leavesAtFrozenRun?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; bagExtrasThrow?: boolean; recipesThrow?: boolean; stairsLit?: boolean; newsThrows?: boolean } = {}) {
+    function entry(options: { leavesAtFrozenRun?: boolean; rejoins?: boolean; mapPreview?: boolean; guildTour?: boolean; turnInThrows?: boolean; eggNotice?: boolean; eggThrows?: boolean; capThrows?: boolean; bagExtrasThrow?: boolean; recipesThrow?: boolean; stairsLit?: boolean; newsThrows?: boolean } = {}) {
         const order: string[] = [];
         let running = false;
         const crashReports = fakeCrashReports();
@@ -93,6 +94,11 @@ describe('the square entry: where the turn-in step sits', () => {
             run: { isActive: () => running },
             homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => null },
             save: { ensureCampLedger: async () => {}, pruneFreedPokemonRecords: async () => 0 },
+            awaitRejoinFollow: async () => {
+                order.push('rejoin');
+                if (options.rejoins) running = true;
+            },
+            db: { listRunStates: async () => [] },
             resolveFrozenRun: vi.fn(async () => {
                 order.push('frozen-run');
                 if (options.leavesAtFrozenRun) running = true;
@@ -133,10 +139,12 @@ describe('the square entry: where the turn-in step sits', () => {
         return { scene, order, turnInFinished, noticeIfNear, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
-    it('after the rescues, thank-yous and gifts; before the extra copies, the drain, the Eggs, the taught recipes, the roster cap, guild night, the Old Well and the story beat, then the recipes again', async () => {
+    // Until 2026-12-27 the frozen-run review came first, and the jobs after the
+    // gifts: a Resume at the board left every finished job unpaid (owner).
+    it('after a reload\'s rejoin and the rescues; before the frozen-run review, the thank-yous and gifts, the extra copies, the drain, the Eggs, the taught recipes, the roster cap, guild night, the Old Well and the story beat, then the recipes again', async () => {
         const { order, run } = entry();
         await run();
-        expect(order).toEqual(['frozen-run', 'rescues', 'thanks', 'gifts', 'turn-in', 'held:true', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'guild-night', 'old-well', 'beat', 'old-well', 'recipes', 'register-list']);
+        expect(order).toEqual(['rejoin', 'rescues', 'turn-in', 'held:true', 'frozen-run', 'thanks', 'gifts', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'guild-night', 'old-well', 'beat', 'old-well', 'recipes', 'register-list']);
     });
 
     it('a bag move that throws is reported, and what is owed is still placed', async () => {
@@ -185,10 +193,16 @@ describe('the square entry: where the turn-in step sits', () => {
         expect((scene['player'] as { inputLocked: boolean }).inputLocked).toBe(false);
     });
 
-    it('is skipped by an early return: a run resumed at the frozen-run review, a map preview, the guild tour', async () => {
+    it('has paid every finished job by the time a run is resumed at the frozen-run review, and nothing follows it', async () => {
         const resumed = entry({ leavesAtFrozenRun: true });
         await resumed.run();
-        expect(resumed.turnInFinished).not.toHaveBeenCalled();
+        expect(resumed.order).toEqual(['rejoin', 'rescues', 'turn-in', 'held:true', 'frozen-run']);
+    });
+
+    it('is skipped by an early return: a rejoin that went back underground, a map preview, the guild tour', async () => {
+        const rejoined = entry({ rejoins: true });
+        await rejoined.run();
+        expect(rejoined.order).toEqual(['rejoin']);
 
         const preview = entry({ mapPreview: true });
         await preview.run();
@@ -200,11 +214,74 @@ describe('the square entry: where the turn-in step sits', () => {
         expect(tour.turnInFinished).not.toHaveBeenCalled();
     });
 
-    it("a step that throws is reported as hub/turn-in, and the entry carries on to the drain and the beat", async () => {
+    it("a step that throws is reported as hub/turn-in, and the entry carries on to the board, the drain and the beat", async () => {
         const { order, crashReports, run } = entry({ turnInThrows: true });
         await run();
         expect(crashReports.wheres()).toEqual(['hub/turn-in']);
-        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'guild-night', 'old-well', 'beat', 'old-well', 'recipes', 'register-list']);
+        expect(order.slice(order.indexOf('turn-in'))).toEqual(['turn-in', 'frozen-run', 'thanks', 'gifts', 'bag-extras', 'drain', 'eggs', 'recipes', 'roster-cap', 'guild-night', 'old-well', 'beat', 'old-well', 'recipes', 'register-list']);
+    });
+});
+
+describe('the expedition board and the turn-ins of the same entry', () => {
+    /** The square's real entry and review over one saved Pit run, its jobs held until `turnedIn`. */
+    function arriving() {
+        let turnedIn!: () => void;
+        const held = new Promise<void>(resolve => { turnedIn = resolve; });
+        const board = new Subject<undefined>();
+        const open = vi.fn((_component: unknown, _config: { data: { rows: { state: { dungeonId: string } }[] } }) => ({ closed: board }));
+        let active = true;
+        const crashReports = fakeCrashReports();
+        const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            hubVisitId: 1,
+            auth: { accountVersion: 1 },
+            scene: { key: Scenes.HubWorld, isActive: () => active },
+            mapPreview: { active: () => false },
+            trackDebugLifecycle: (work: Promise<void>) => work,
+            run: { isActive: () => false },
+            awaitRejoinFollow: async () => {},
+            homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => null },
+            save: { ensureCampLedger: async () => {}, pruneFreedPokemonRecords: async () => 0 },
+            db: { listRunStates: async () => [RELEASED_PIT_ROW] },
+            rescueOffers: { reconcile: async () => {} },
+            rescueTurnIn: { turnInCompleted: async () => [] },
+            arrivalTurnIn: { turnInFinished: vi.fn(() => held.then(() => [])) },
+            dialogService: { open },
+            // Nothing after the board is this spec's business.
+            rescueThanks: { recoverSends: async () => { active = false; } },
+            crashReports,
+        }) as unknown as Hub;
+        return { scene, open, crashReports, turnedIn, later: () => board.next(undefined) };
+    }
+    const settled = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    it('a review asked for at the bulletin board meanwhile waits, and the board then opens once', async () => {
+        const { scene, open, crashReports, turnedIn, later } = arriving();
+        const entry = call(scene, 'runHubEntryFlow');
+        // Asked at once, and again under the reward scenes
+        void call(scene, 'resolveFrozenRun');
+        await settled();
+        void call(scene, 'resolveFrozenRun');
+        await settled();
+        expect((scene['arrivalTurnIn'] as { turnInFinished: unknown }).turnInFinished).toHaveBeenCalledOnce();
+        expect(open).not.toHaveBeenCalled();
+
+        turnedIn();
+        await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+        expect(open.mock.calls[0][1].data.rows.map(row => row.state.dungeonId)).toEqual(['the-pit']);
+        later();
+        await entry;
+        expect(open).toHaveBeenCalledOnce();
+        expect(crashReports.wheres()).toEqual([]);
+    });
+
+    it('an entry that ends before its turn-ins keeps no later review waiting', async () => {
+        const { scene, open, later } = arriving();
+        Object.assign(scene, { mapPreview: { active: () => true } });
+        await call(scene, 'runHubEntryFlow');
+        const review = call(scene, 'resolveFrozenRun');
+        await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+        later();
+        await review;
     });
 });
 

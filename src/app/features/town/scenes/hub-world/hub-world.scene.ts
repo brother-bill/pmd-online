@@ -3487,15 +3487,21 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     // ─── Story cutscenes (doc 13) ───
 
     /**
-     * Ordered hub-entry interactions: frozen-run resolution first (it can
-     * leave the hub entirely), then one-shot story beats — and only if we
-     * are actually staying in the square.
+     * Ordered hub-entry interactions: finished jobs are turned in, then
+     * frozen-run resolution (it can leave the hub entirely), then one-shot
+     * story beats — and only if we are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
         this.hubEntryDone = false;
         const visit = this.hubVisitId;
+        let over: () => void = () => undefined;
+        const turnIns = { done: new Promise<void>(resolve => { over = resolve; }), over };
+        this.entryTurnIns = turnIns;
         return this.trackDebugLifecycle(
-            this.performHubEntryFlow().finally(() => { if (visit === this.hubVisitId) this.hubEntryDone = true; }),
+            this.performHubEntryFlow().finally(() => {
+                turnIns.over();
+                if (visit === this.hubVisitId) this.hubEntryDone = true;
+            }),
             false,
             'hub entry',
         );
@@ -3503,6 +3509,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** The entry sequence has finished: a later turn-in may take the screen. */
     private hubEntryDone = false;
+
+    /**
+     * This entry's turn-ins. `done` resolves once they are over, or the entry
+     * ended without them. The expedition board waits for it: a review asked
+     * for at the bulletin board meanwhile must not open under a reward scene.
+     */
+    private entryTurnIns: { readonly done: Promise<void>; readonly over: () => void } | null = null;
+
+    /**
+     * What an arrival turns in before its expedition board opens (doc 82 §2):
+     * finished rescues, then finished daily jobs and story quests. On every
+     * quiet entry that gets this far, whatever the square was entered from.
+     *
+     * A reload's rejoin is waited out first: it may take us straight back
+     * underground instead (doc 52 §3.3 cause 1). And an SOS from before the
+     * wallet went down with the team settles first (`settlePurseSos`).
+     *
+     * What was paid is the save's before the player can choose Resume. An
+     * item with no room is owed, and a beat a quest records (`setsBeat`)
+     * waits: both for this visit's later steps, or the next visit's.
+     */
+    private async turnInBeforeExpeditions(alive: () => boolean): Promise<void> {
+        await this.awaitRejoinFollow();
+        const here = () => alive() && !this.run.isActive();
+        if (!here()) return;
+        await this.settlePurseSos(here).catch(this.crashReports.reportRejection('hub/purse-sos'));
+        if (!here()) return;
+        await this.turnInRescues(here);
+        if (!here()) return;
+        await this.turnInFinishedJobs(here);
+    }
 
     /** Is something holding the screen, so a rescue turn-in must wait? */
     private rescueTurnInBlocked(): boolean {
@@ -3538,8 +3575,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * Turn in every finished daily job and story quest (doc 82 §2–§8):
      * paid while the walker is held, each paid job's reward scene, ONE summary and the
-     * rank-ups (`ArrivalTurnInService`). The items are owed, for the drain
-     * that follows to place.
+     * rank-ups (`ArrivalTurnInService`). An item with no room is owed, for the
+     * drain that follows (or the next visit's) to place.
      */
     private async turnInFinishedJobs(alive: () => boolean): Promise<void> {
         try {
@@ -3654,8 +3691,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/deed-purchase-recovery')(error);
         }
         if (!alive()) return;
-        // `resolveFrozenRun` first waits out a reload's rejoin, which may take
-        // us straight back underground instead (doc 52 §3.3 cause 1).
+        // Finished jobs are turned in before the expedition board opens
+        // (owner 2026-12-27): a Resume there leaves the square, and used to
+        // leave them unpaid until the next visit.
+        await this.turnInBeforeExpeditions(alive).catch(this.crashReports.reportRejection('hub/turn-in'));
+        if (this.run.isActive() || !alive()) return;
+        this.entryTurnIns?.over();
         try {
             await this.resolveFrozenRun();
         } catch (error) {
@@ -3664,12 +3705,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !alive()) return;
-        // Finished rescues are turned in by themselves (owner 2026-12-06):
-        // nobody claims them at the board by hand. Before the thank-yous,
-        // which may be for the very rescues paid here.
-        await this.turnInRescues(alive);
-        if (!alive()) return;
-        // Rescue thank-yous (#2027), both directions, at the first quiet
+        // Rescue thank-yous (#2027), both directions, at the next quiet
         // moment back in town: a gift this save sent whose answer was lost is
         // settled, and gifts other players sent US for rescuing them are
         // added, collected and announced. Before the owed-grant drain, so an
@@ -3696,15 +3732,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         } catch (error) {
             this.crashReports.reportRejection('hub/gift-arrivals')(error);
         }
-        if (!alive()) return;
-        // Finished daily jobs and story quests are turned in by themselves
-        // too (doc 82 §2): on every quiet entry that gets this far, whatever
-        // the square was entered from. After the thank-yous and gifts, which
-        // are about someone else; before the drain, which places the jobs'
-        // items with everything else owed; before the story beat, so a
-        // quest's outro plays first and a beat a quest records (`setsBeat`)
-        // may play in this same visit.
-        await this.turnInFinishedJobs(alive);
         if (!alive()) return;
         // The bag keeps as many stacks as it has slots and the rest goes to
         // storage (doc 104 §7). Every visit: a device on an older build can
@@ -5298,6 +5325,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const account = this.auth.accountVersion;
         const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
         await this.awaitRejoinFollow();
+        await this.entryTurnIns?.done;
         if (this.run.isActive() || !alive()) return;
         // An SOS offer a closed tab left between its writes is finished
         // before anything here resumes or settles its run.
@@ -5467,8 +5495,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Three answers: Resume (the parked run, by its own path), Set out (the
      * new run; the parked one stays on the expedition board with its bag),
      * or the frame's close and Escape (neither: back in the square). Focus
-     * opens on Resume, the answer that spends nothing. True when the entry
-     * should not go ahead.
+     * opens on Set out, what the player had just chosen (owner 2026-12-27):
+     * the saved run waits either way. The buttons keep their order, and a
+     * press left over from the dialog before answers nothing
+     * (`ConfirmGrace`). A saved Pit run is asked about in its own words. True
+     * when the entry should not go ahead.
      */
     private async offerUnfinishedRunFirst(targetId: string): Promise<boolean> {
         const states = await this.db.listRunStates();
@@ -5481,7 +5512,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const { ref } = this.dialogService.ask(
             {
                 title: this.storyText('story.hub.parked.unfinished.title'),
-                body: this.storyText('story.hub.parked.unfinished.body', {
+                body: this.storyText(parked.dungeonId === PIT_ID ? 'story.hub.parked.unfinished.body_pit' : 'story.hub.parked.unfinished.body', {
                     dungeon,
                     floor: String(parked.floorNumber),
                     count: String(parkedItemCount(parked)),
@@ -5489,6 +5520,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 note: this.storyText('story.hub.parked.unfinished.note', { target }),
                 confirmLabel: this.storyText('story.hub.parked.unfinished.resume', { dungeon }),
                 cancelLabel: this.storyText('story.hub.parked.unfinished.proceed', { target }),
+                defaultTo: 'cancel',
             },
             { disableClose: false },
         );
@@ -5510,6 +5542,22 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.bankLootToStorage(state);
         await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
+    }
+
+    /**
+     * An SOS from before the wallet went down with the team holds none
+     * (`sos-wallet.ts`), so one that ran out takes its loss from the purse.
+     * It is settled before an arrival's jobs pay into that purse, or their
+     * Poké would be part of the loss. The board's review settles every other.
+     */
+    private async settlePurseSos(alive: () => boolean): Promise<void> {
+        const states = await this.db.listRunStates();
+        for (const state of states) {
+            if (state.status !== 'awaiting-rescue' || state.walletAtCollapse !== undefined) continue;
+            if (!alive()) return;
+            // One that cannot come back is the review's to retire.
+            if (!(await this.parkedRunUnresumable(state))) await this.resolveRescueStatus(state);
+        }
     }
 
     /** A parked raid's row name on the expedition board: "<boss> Raid". */

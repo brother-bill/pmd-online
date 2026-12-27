@@ -319,7 +319,7 @@
             "story_quests_action": "Take side quest(s) ({{count}})",
             "story_quests_action_label": "Take {{count}} side quest(s) for {{dungeon}}",
             "story_quest_accepted": "Quest accepted: {{title}}",
-            "story_quest_expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+            "story_quest_expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
             "story_quest_full": "You already carry {{max}} missions. Finish or abandon one first.",
             "story_quest_duplicate": "Already accepted.",
             "under_level": "Your team is Lv {{team}}; this dungeon is recommended for Lv {{recommended}}+.",
@@ -2634,6 +2634,7 @@
                 "unfinished": {
                     "title": "Unfinished expedition",
                     "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "body_pit": "You have a saved run on B{{floor}}F of {{dungeon}}, with its bag (items: {{count}}). It will wait for you. Go back to it now?",
                     "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
                     "resume": "Resume {{dungeon}}",
                     "proceed": "Set out for {{target}}"
@@ -12129,7 +12130,7 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
                 "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first."
             },
             "redeem": {
@@ -18824,7 +18825,7 @@
             "notice": {
                 "rescue-taken": "Rescue taken on! Enter {{dungeon}}: the floors will match theirs exactly.",
                 "rescue-revived": "Your team is safe. Resume the expedition in {{dungeon}} from the Expeditions tab.",
-                "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
+                "expedition": "You have a saved expedition in {{dungeon}}. Finish or abandon it before taking jobs there.",
                 "full": "You already carry {{count}} missions. Finish or abandon one first.",
                 "claim-failed": "Could not claim: someone may have beaten you to it.",
                 "rescue-claimed": "Rescue claimed! Enter {{dungeon}}: the floors will match theirs exactly.",

@@ -1489,7 +1489,35 @@ describe('BulletinBoardDialogComponent', () => {
             .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
         await settle();
         expect(h.claimOutcome).toHaveBeenCalledTimes(asked);
-        expect(noticeOf()).toBe(enInstant(asked ? 'story.board.notice.claim-failed' : 'story.board.notice.expedition'));
+        expect(noticeOf()).toBe(asked
+            ? enInstant('story.board.notice.claim-failed')
+            : 'You have a saved expedition in Tiny Woods. Finish or abandon it before taking jobs there.');
+    });
+
+    it.each([
+        ['elsewhere', 'mt-thunder', []],
+        ["in the rescue's own dungeon", 'tiny-woods', []],
+        ['elsewhere, a Pit run saved beside it', 'mt-thunder', ['the-pit']],
+        ['elsewhere, an expedition saved beside it', 'mt-thunder', ['mt-blaze']],
+    ])('with the own team waiting for a rescue %s, no SOS is claimed', async (_where, downIn, savedToo) => {
+        const h = rescueProviders([], [
+            ...savedToo.map(dungeonId => ({ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] })),
+            { id: downIn, dungeonId: downIn, status: 'awaiting-rescue', floorNumber: 2, rescueJobId: 41, inventory: [] },
+        ]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77 }) });
+        const acceptMission = vi.fn().mockResolvedValue('accepted');
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], acceptMission } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(acceptMission).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe('story.rescue_code.mission.refusal.sos');
     });
 
     it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {

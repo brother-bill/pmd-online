@@ -12,6 +12,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { TEAM_AWAITING_RESCUE_KEY } from '../../../../../core/services/save/parked-job';
 import { RescueCodeService } from '../../../services/rescue-code.service';
 import type {
     AcceptSosOutcome,
@@ -725,7 +726,7 @@ export class RescueCodeDialogComponent {
                     });
                     return;
                 }
-                this.notice.set(this.t(ACCEPT_NOTICES[outcome], { count: BOARD.maxAcceptedRescues }));
+                this.notice.set(this.t(ACCEPT_NOTICES[outcome], { count: BOARD.maxAcceptedRescues, dungeon: this.nameOf(reading.dungeon) }));
                 return;
             }
             case 'a-ok': {
@@ -811,7 +812,7 @@ const MISSION_REFUSALS: Record<MissionRunRefusal, string> = {
     'in-run': 'story.rescue_code.mission.refusal.in_run',
     'not-in-town': 'story.rescue_code.mission.refusal.not_in_town',
     locked: 'story.rescue_code.mission.refusal.locked',
-    sos: 'story.rescue_code.mission.refusal.sos',
+    sos: TEAM_AWAITING_RESCUE_KEY,
     parked: 'story.rescue_code.mission.refusal.parked',
     'rescue-here': 'story.rescue_code.mission.refusal.rescue_here',
     'seed-unreachable': 'story.rescue_code.mission.refusal.seed_unreachable',
@@ -823,6 +824,7 @@ const ACCEPT_NOTICES: Record<Exclude<AcceptSosOutcome, 'accepted'>, string> = {
     'wrong-kind': 'story.rescue_code.accept.wrong_kind',
     'own-run': 'story.rescue_code.accept.own_run',
     locked: 'story.rescue_code.accept.locked',
+    sos: TEAM_AWAITING_RESCUE_KEY,
     duplicate: 'story.rescue_code.accept.duplicate',
     full: 'story.rescue_code.accept.full',
     'rescues-full': 'story.rescue_code.accept.rescues_full',

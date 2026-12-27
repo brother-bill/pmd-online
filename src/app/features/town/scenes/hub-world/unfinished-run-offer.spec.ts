@@ -91,6 +91,8 @@ describe('a new entry while an unfinished run exists', () => {
         );
         expect(asked[0].confirmLabel).toContain('story.hub.parked.unfinished.resume');
         expect(asked[0].cancelLabel).toContain('story.hub.parked.unfinished.proceed');
+        // On Set out, what the player had just chosen (owner 2026-12-27)
+        expect(asked[0].defaultTo).toBe('cancel');
         expect(hub['launchFrozenRun']).toHaveBeenCalledExactlyOnceWith(PARKED_DEF, state, false);
         expect(hub['run']['startRun']).not.toHaveBeenCalled();
     });
@@ -134,6 +136,8 @@ describe('a new entry while an unfinished run exists', () => {
         const pit = parked({ id: PIT_ID, dungeonId: PIT_ID });
         const fromPit = gateHub([pit], true);
         await fromPit.call('launchRun', TARGET_DEF as DungeonDef);
+        expect(fromPit.asked[0].body).toMatch(/^story\.hub\.parked\.unfinished\.body_pit /);
+        expect(fromPit.asked[0].defaultTo).toBe('cancel');
         expect(fromPit.hub['launchFrozenPit']).toHaveBeenCalledExactlyOnceWith(pit);
     });
 

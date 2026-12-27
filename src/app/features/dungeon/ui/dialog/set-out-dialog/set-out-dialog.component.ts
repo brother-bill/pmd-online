@@ -3130,7 +3130,7 @@ export class SetOutDialogComponent {
         try {
             for (const quest of quests) {
                 const result = await this.storyQuestService.accept(quest);
-                this.storyNotice.set(this.storyQuestService.notice(result, this.t(quest.titleKey)));
+                this.storyNotice.set(this.storyQuestService.notice(result, quest));
                 if (result === 'expedition' || result === 'full') break;
             }
             await this.refreshRequests();

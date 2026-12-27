@@ -64,6 +64,8 @@ interface MountOptions {
     unlocked?: number;
     /** Runs parked on this save (default: none). */
     states?: PmdRunState[];
+    /** The save's answer to the mission (default: accepted). */
+    accept?: 'accepted' | 'expedition';
     /** What the server says about a salted code (default: its layout seed). */
     layout?: 'answers' | LayoutSeedRefusal;
 }
@@ -99,8 +101,9 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
                 provide: SaveService,
                 useValue: {
                     acceptMission: async (mission: Mission) => {
-                        missions.push(mission);
-                        return 'accepted' as const;
+                        const answer = options.accept ?? 'accepted';
+                        if (answer === 'accepted') missions.push(mission);
+                        return answer;
                     },
                     getMissions: async () => [],
                     holdSosWallets: async () => {},
@@ -246,6 +249,23 @@ describe('typing a code', () => {
 });
 
 describe('acting on a code', () => {
+    it.each([
+        ['a team of the player\'s own is waiting for a rescue', { id: 'tiny-woods', dungeonId: 'tiny-woods', status: 'awaiting-rescue' as const }, 'accepted' as const,
+            "Your team is still down in a dungeon waiting for a rescue. No new expeditions until they're home."],
+        ['a run is saved in its dungeon', { id: MT_THUNDER.id, dungeonId: MT_THUNDER.id, status: 'active' as const }, 'expedition' as const,
+            `You have a saved expedition in ${MT_THUNDER.displayName}. Finish or abandon it before taking jobs there.`],
+    ])('refuses an SOS and says why while %s', async (_why, run, accept, line) => {
+        const state = { ...run, runSeed: 7, floorNumber: 2, belly: 60, inventory: [], updatedAt: '2026-12-27T00:00:00.000Z' } as PmdRunState;
+        const { fixture, host, close, missions } = await mount({}, { states: [state], accept });
+        type(fixture, host, SOS);
+        host.querySelector<HTMLButtonElement>('.entry .field-row button')!.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(status(host)).toContain(line);
+        expect(missions).toHaveLength(0);
+        expect(close).not.toHaveBeenCalled();
+    });
+
     it('takes on an SOS and closes with where to go', async () => {
         const { fixture, host, close, missions } = await mount();
         type(fixture, host, SOS);
