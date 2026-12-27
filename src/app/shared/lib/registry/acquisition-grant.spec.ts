@@ -12,7 +12,9 @@ import {
     grantMatchesEntry,
     parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
+    receiptFitsEntry,
     receiptMatchesGrant,
+    rowRegistersReceipt,
     type SlotAsk,
 } from './acquisition-grant';
 import { redemptionExpired, REDEMPTION_GRACE_MS } from './registry-queue';
@@ -140,6 +142,16 @@ describe('acquisition grant rules (doc 28 §3.1)', () => {
         ])('refuses an entry with %s', (_label, overrides) => {
             expect(grantMatchesEntry(grant(), entry(overrides))).toBe(false);
         });
+
+        it('takes one that has evolved since, where asked to, and nothing else with it', () => {
+            for (const species of ['Whismur', 'Loudred', 'Exploud']) {
+                expect(grantMatchesEntry(grant(), entry({ species }), true)).toBe(true);
+            }
+            expect(grantMatchesEntry(grant(), entry({ species: 'Rattata' }), true)).toBe(false);
+            expect(grantMatchesEntry(grant({ species: 'Loudred' }), entry({ species: 'Whismur' }), true)).toBe(false);
+            expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', shiny: true }), true)).toBe(false);
+            expect(grantMatchesEntry(grant(), entry({ species: 'Loudred', gender: 'M' }), true)).toBe(false);
+        });
     });
 
     describe('receiptMatchesGrant', () => {
@@ -199,5 +211,28 @@ describe('acquisition grant rules (doc 28 §3.1)', () => {
         it('retires a redemption whose redeemBy is not a time', () => {
             expect(redemptionExpired(queued('soon'), new Date())).toBe(true);
         });
+    });
+});
+
+describe('a receipt and its Pokémon (§3.1.17)', () => {
+    const receipt = { entryId: 'a', species: 'Whismur', shiny: false };
+    const entry = { id: 'a', species: 'Whismur' } as PmdRosterEntry;
+
+    it('is the one it names, in its coat, as it joined or evolved since', () => {
+        expect(receiptFitsEntry(receipt, entry)).toBe(true);
+        expect(receiptFitsEntry(receipt, { ...entry, species: 'Exploud' })).toBe(true);
+        expect(receiptFitsEntry(receipt, { ...entry, id: 'b' })).toBe(false);
+        expect(receiptFitsEntry(receipt, { ...entry, shiny: true })).toBe(false);
+        expect(receiptFitsEntry(receipt, { ...entry, species: 'Pikachu' })).toBe(false);
+        // Never backwards: what joined as a Loudred is no Whismur
+        expect(receiptFitsEntry({ ...receipt, species: 'Loudred' }, entry)).toBe(false);
+    });
+
+    it('is registered by a living row of ours that is that Pokémon', () => {
+        const row = { species: 'Whismur', shiny: false, origin: 'recruit', status: 'active', holder: 'roster' } as RegisteredPokemon;
+        expect(rowRegistersReceipt(row, receipt)).toBe(true);
+        for (const over of [{ status: 'released' }, { holder: 'listing' }, { origin: 'raid' }, { shiny: true }, { species: 'Pikachu' }]) {
+            expect(rowRegistersReceipt({ ...row, ...over } as RegisteredPokemon, receipt), JSON.stringify(over)).toBe(false);
+        }
     });
 });

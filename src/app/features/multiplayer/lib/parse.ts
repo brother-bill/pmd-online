@@ -20,6 +20,8 @@ import {
     WORLD_TOWN_MEGA_RE,
     WorldIdSchema,
     WorldPeerIdSchema,
+    decodeTownGuildMark,
+    type TownGuildMark,
 } from '@singularity/pmd-contracts';
 import type { AttestationResponse, Mission, RegisterMirror, ScenePackRefusal } from '@singularity/pmd-contracts';
 import { readScenePack, ScenePackIdSchema, ScenePackNameTextSchema } from '@singularity/pmd-contracts';
@@ -32,7 +34,9 @@ import type {
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
+import { runNumberKeyOf } from '../../../shared/lib/registry/run-number';
 import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import { pitRunOrderOf } from '../../../shared/lib/pit-order/pit-order';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { treasureBoxFoe } from '../../../shared/config/treasure-box.config';
@@ -2545,10 +2549,14 @@ function runShortcuts(raw: unknown): RunShortcuts | null {
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor. So is
- * `coatSalt` (a resume's kept coats), on the same rule, and `floorBoosts`
+ * `coatSalt` (the run's own coats), on the same rule, with the key of the
+ * number it is (`numberKey`, a uuid when present) or the word that there is
+ * none for want of an account (`noAccount`), and `floorBoosts`
  * (doc 88 §8, EX-6d), which decide which floors have a shop or a hidden
- * staircase, `floorTaken`, which decides what still lies on the first, and
- * `shortcuts` (doc 105 §7), which decides where the party is offered one.
+ * staircase, `floorTaken`, which decides what still lies on the first,
+ * `shortcuts` (doc 105 §7), which decides where the party is offered one, and
+ * `pitDay` with `pitRule` (doc 106 §5.3), which decide the Pit's dungeons. A
+ * rule newer than this build is passed on: the follow says it cannot go.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2565,10 +2573,13 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const arena = optional(raw['arena'], flag);
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
     const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
+    const numberKey = optional(raw['numberKey'], v => runNumberKeyOf(v) ?? null);
+    const noAccount = optional(raw['noAccount'], flag);
     const boosts = optional(raw['floorBoosts'], floorBoosts);
     const taken = optional(raw['floorTaken'], floorTaken);
     const miniBossDown = optional(raw['miniBossDown'], flag);
     const shortcuts = optional(raw['shortcuts'], runShortcuts);
+    const pitOrder = pitRunOrderOf(raw);
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2580,7 +2591,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(arena) || bad(contentsSalt) || bad(coatSalt) || bad(numberKey) || bad(noAccount) || bad(boosts) || bad(taken) || bad(miniBossDown) || bad(shortcuts) || pitOrder === null || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2589,10 +2600,13 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (arena === true) payload.arena = true;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
     if (coatSalt !== undefined) payload.coatSalt = coatSalt;
+    if (numberKey !== undefined) payload.numberKey = numberKey;
+    if (noAccount === true) payload.noAccount = true;
     if (boosts !== undefined) payload.floorBoosts = boosts;
     if (taken !== undefined) payload.floorTaken = taken;
     if (miniBossDown === true) payload.miniBossDown = true;
     if (shortcuts !== undefined) payload.shortcuts = shortcuts;
+    Object.assign(payload, pitOrder);
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
@@ -3023,7 +3037,7 @@ export function parsePartyEscape(raw: unknown): PartyEscapePayload | null {
 // ─── presence ───
 
 /** What a peer says about itself; the transport supplies `peerId` and we `lastSeen`. */
-export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen'> & ZonePresenceFields;
+export type PresenceBody = Omit<PeerPresence, 'peerId' | 'lastSeen' | 'guildMark'> & ZonePresenceFields;
 
 type OptionalPresenceKey = {
     [K in keyof PresenceBody]-?: undefined extends PresenceBody[K] ? K : never;
@@ -3177,11 +3191,23 @@ const PRESENCE_OPTIONAL: {
     // Shortcuts (`PeerPresence.scv`). A range, so that raising it later costs
     // this build nothing.
     scv: v => int(v, 0, 255),
+    // The Pit's orders (`PeerPresence.pov`), a range for the same reason.
+    pov: v => int(v, 0, 255),
     // The Pit gate's move picker (`PeerPresence.md`, doc 97 §5.4).
     md: v => int(v, 0, 2),
     mn: v => int(v, 0, 0xffff),
     ml: moveWaitNote,
     fs: v => int(v, 0, 2),
+    // The lake (`PeerPresence.fl`, doc 108 §5). The held species is one the
+    // dex knows, in its spelling; an unknown one reads as nothing held rather
+    // than costing the heartbeat, as `il` does. Whether the pond holds it is
+    // the pier's own check (`pierCatch`).
+    fl: v => int(v, 0, 6),
+    fc: v => {
+        const raw = text(v);
+        return raw === null ? null : (getPMDSpecies(raw)?.name ?? '');
+    },
+    fcs: bit,
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).
     cs: v => text(v, MAX_PRESENCE_TEXT),
@@ -3209,6 +3235,25 @@ const PRESENCE_OPTIONAL: {
 export function presenceName(name: string): string {
     const bounded = filterChatText(name).slice(0, TEAM_NAME_MAX_LENGTH);
     return /[\uD800-\uDBFF]$/.test(bounded) ? bounded.slice(0, -1) : bounded;
+}
+
+/** The last answers of `parseWorldGuildMark`: one string a Guild, asked for again on every tick. */
+const guildMarks = new Map<string, TownGuildMark | null>();
+const MAX_GUILD_MARKS_KEPT = 256;
+
+/**
+ * The Guild mark on a WORLD presence record, which the relay stamps
+ * (`WORLD_GUILD_MARK_KEY`). Read apart from `parsePresence`, which party-mates'
+ * own records go through too: what a peer says of itself is never a mark.
+ */
+export function parseWorldGuildMark(raw: unknown): TownGuildMark | null {
+    if (typeof raw !== 'string' || raw === '' || raw.length > MAX_PRESENCE_TEXT) return null;
+    const known = guildMarks.get(raw);
+    if (known !== undefined) return known;
+    if (guildMarks.size >= MAX_GUILD_MARKS_KEPT) guildMarks.clear();
+    const mark = decodeTownGuildMark(raw);
+    guildMarks.set(raw, mark);
+    return mark;
 }
 
 /**

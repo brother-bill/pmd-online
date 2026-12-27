@@ -539,7 +539,7 @@ the player or the browser:
 the counterpart of the existing `forceKecleonShop`. It marks the room around
 the leader and then raises the *real* `MONSTER_HOUSE_TRIGGERED` event, so
 everything after it is the shipped handler. It exists because the ambush was
-otherwise unreachable: the generator rolls a house on ~20% of floors and
+otherwise unreachable: the generator rolls a house on about 5% of floors (~20% then) and
 never on one with a Kecleon shop, and 35 floors were walked with a Trigger
 trap underfoot (which rings the alarm and springs any armed house) without
 meeting one. Measured through it, 2026-09-20: the floor track gives way to
@@ -618,6 +618,34 @@ wrong move is worse than an honest type burst:
 
 Re-measure with `pnpm run audit:move-vfx`; it fails if an authored key
 stops naming a real sheet, which is the one way this table can rot.
+
+The audit also reads every sheet's pixels and fails on one that would draw
+as a box (a frame with no transparency, a wrong frame size): none does
+(2026-12-26). It lists the 25 strips wider than 4096 px as well, among them
+four of Gust's five layers. Many phone GPUs refuse a texture that wide and
+draw it as black squares, so the particle loader folds such a strip into
+rows on those devices (`shared/lib/rendering/fold-sheet.ts`).
+
+Pokémon sheets have the same problem and the same fix. 13 body sheets are
+wider than 4096 px, each with a shadow sheet of its size (2026-12-26; none is
+taller):
+
+| Sheet | Coats | Size |
+|---|---|---|
+| Jirachi (0385) cutscene `Special2` | usual, shiny, alternate | 6192×96 |
+| Zygarde (0718) Mega `SpAttack` | usual, shiny | 5544×1472 |
+| Celebi (0251) cutscene `Special0` | usual, shiny | 5368×136 |
+| Zygarde (0718) second Mega drawing `SpAttack` | usual, shiny | 4960×1600 |
+| Palkia (0484) cutscene `Special1` | usual, shiny | 4920×1216 |
+| Hoopa (0720) Unbound `Special0` | usual, shiny | 4320×152 |
+
+Only Hoopa Unbound's is drawn in play: every dungeon body loads `Special0`,
+and a teammate's plays it when they use an item that is not eaten. The other
+eleven are seen in the Dev tools' sprite viewer. `PokemonSpriteManager` folds
+a sheet before it builds the animations, which covers every Phaser scene, and
+`PmdSpriteSheets` folds it for the 3D views, where three.js would otherwise
+shrink the sheet and blur it. `pnpm run audit:sprite-atlases` lists every
+sheet over 4096 px, so a new one shows up there.
 
 ## 2. Priority — by "feels like PMD" restored per hour
 

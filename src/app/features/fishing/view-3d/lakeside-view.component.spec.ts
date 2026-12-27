@@ -3,12 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import { LibGamepadButton, LibGamepadHapticsService, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as THREE from 'three';
 
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { keyEchoTranslation } from '../../../../testing/fakes/translation';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -22,6 +23,8 @@ import {
     FishingService,
     type FishingUiPhase,
 } from '../services/fishing.service';
+import type { PierAngler, RareCatch } from '../lib/pier/pier-anglers';
+import { PierService } from '../services/pier.service';
 import type { FishingSnapshot3d } from '../lib/fishing-machine-3d';
 import type { ReelView } from '../lib/reel-sim';
 import { HudDockItemDirective } from '../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -30,12 +33,26 @@ import { UiSettingsService } from '../../../core/services/ui-settings/ui-setting
 import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { graphicsPreset, withGraphicsControl, type GraphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { Scenes } from '../../../shared/enums/scenes';
+import { AppEvents, EventBus } from '../../../shared/events';
+import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { ChatService } from '../../multiplayer/services/chat.service';
+import { EmoteService } from '../../multiplayer/services/emote.service';
+import { EmoteWheelComponent } from '../../multiplayer/ui/emote-wheel/emote-wheel.component';
 import { LakesideViewComponent } from './lakeside-view.component';
 import { FestivalAfterglowService } from '../../story/services/festival-afterglow.service';
 import type { FestivalId } from '../../story/lib/festival-afterglow';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 import type { LakesideGrass } from './lakeside-grass';
 import type { LakeTextures } from './lakeside-textures';
+import { ThreeStage } from '../../../shared/lib/three/three-stage';
+import { lakeArmsRect } from './lake-layout';
+import { pierFeet } from './lake-pier';
+import { LakesideAnglers } from './lakeside-anglers';
+import { LAKESIDE_FLYER_DEX_ID } from './lakeside-wildlife';
+import { PMD_BILLBOARD_DEPTH_NUDGE, type PmdBillboard } from '../../../shared/lib/three/pmd-billboard';
+import { isPlaceDrawn, PIER_PLACES } from '../lib/pier/pier-places';
 import { lakeFogRange, lakeGraphics, lakeSceneryCount, LakesideScene } from './lakeside-scene';
 
 function fakeFishing() {
@@ -54,6 +71,8 @@ function fakeFishing() {
             phase.set('idle');
         }),
         leave: vi.fn(async () => undefined),
+        lakeOpened: vi.fn(),
+        lakeClosed: vi.fn(),
         advance: vi.fn(),
         keepCatch: vi.fn(() => true),
         releaseCatch: vi.fn(async () => true),
@@ -61,6 +80,12 @@ function fakeFishing() {
 }
 
 let fishing = fakeFishing();
+/** `PierService` as the view reads it: the arms are up. */
+let armsUp = signal(false);
+/** …and who else is fishing. */
+let anglers = signal<readonly PierAngler[]>([]);
+/** …and the last rare catch among them. */
+let rareCatch = signal<RareCatch | null>(null);
 const soundFx = { play: vi.fn() };
 
 /** `ServerClock` at a pinned instant; `resync` is a re-sync that moves it. */
@@ -84,9 +109,12 @@ function fakeClock(iso: string) {
 }
 let clock = fakeClock('2026-09-25T16:00:00.000Z');
 
-function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
+function render(opts: { touch?: boolean; afterglow?: FestivalId | null; armsUp?: boolean } = {}) {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
+    armsUp = signal(opts.armsUp ?? false);
+    anglers = signal<readonly PierAngler[]>([]);
+    rareCatch = signal<RareCatch | null>(null);
     // Noon in New York (EDT): day.
     clock = fakeClock('2026-09-25T16:00:00.000Z');
     soundFx.play.mockReset();
@@ -97,6 +125,9 @@ function render(opts: { touch?: boolean; afterglow?: FestivalId | null } = {}) {
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game: { loop } }) } },
             { provide: SaveService, useValue: { getTownLook: () => Promise.resolve({ leader: undefined, look: undefined }) } },
             { provide: FishingService, useValue: fishing as unknown as FishingService },
+            { provide: PierService, useValue: { armsUp, anglers, rareCatch, count: computed(() => anglers().length) } },
+            { provide: ChatService, useValue: { chatEnabled: signal(false), sendEmote: () => false } },
+            { provide: PartySessionService, useValue: { isPartyPeer: () => false, inWorld: () => true, partyTag: () => null } },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
             { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
@@ -180,6 +211,19 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         fixture.componentInstance.setSceneDescription(null);
         fixture.detectChanges();
         expect(canvas.getAttribute('aria-label')).toContain('story.fishing.ui.lake.scene.day');
+    });
+
+    it.each([
+        [0, null],
+        [1, 'story.fishing.ui.pier.othersOne'],
+        [2, 'story.fishing.ui.pier.others {"n":2}'],
+    ])('with %i others fishing, the canvas\'s name says %s', async (count, sentence) => {
+        const { fixture, el } = render();
+        await fixture.whenStable();
+        anglers.set(Array.from({ length: count }, (_, arrival) => ({ arrival, party: false, held: null, place: null, peer: { peerId: `p${arrival}`, name: 'Ann', species: 'Pikachu' } })) as unknown as readonly PierAngler[]);
+        fixture.detectChanges();
+        const parts = ['story.fishing.ui.lake.scene.day', sentence, 'story.fishing.ui.lake.phase.cast'];
+        expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe(parts.filter(Boolean).join(' '));
     });
 
     it("says the festival's lanterns are in the sky while its afterglow lasts, and only then", async () => {
@@ -372,11 +416,20 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         save.getTownLook = () => Promise.resolve({ leader: spinda, look: spinda });
         await lake.showLeader();
         expect(showLeader).toHaveBeenLastCalledWith({ dexId: '327', shiny: true, spots: 0x2c5e91a7 });
+        // The look picked at Chansey, and the Mega its held stone shows in town, as everybody else sees them.
+        const alt = { id: 'r3', species: 'Bulbasaur', dexNo: 1, shiny: true, look: 1 };
+        save.getTownLook = () => Promise.resolve({ leader: spinda, look: alt });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '1', shiny: true, look: '0001' });
+        const mega = { id: 'r4', species: 'Venusaur', dexNo: 3, shiny: false, heldItem: 'venusaurite' };
+        save.getTownLook = () => Promise.resolve({ leader: mega, look: mega });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '3', mega: 'Mega' });
         // Any other species carries no seed at all.
         const pikachu = { id: 'r2', species: 'Pikachu', dexNo: 25, shiny: false };
         save.getTownLook = () => Promise.resolve({ leader: pikachu, look: pikachu });
         await lake.showLeader();
-        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25', shiny: false });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25' });
         lake.scene = null;
     });
 
@@ -396,7 +449,7 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
             await lake.showLeader();
         };
         await stand({ id: 'r1', species: 'Marowak-Alola', dexNo: 105, shiny: false });
-        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '105', shiny: false, form: '0001' });
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '105', form: '0001' });
         await stand({ id: 'r2', species: 'Unown', dexNo: 201, shiny: true, arrivedAs: { name: 'Unown-B' } });
         expect(showLeader).toHaveBeenLastCalledWith({ dexId: '201', shiny: true, form: '0001' });
 
@@ -699,6 +752,112 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
     });
 });
 
+describe('LakesideViewComponent — whether we stand on the shared pier (doc 108 §5)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /** A lake whose scene builds: the renderer is a stand-in, and no frame ever runs. */
+    async function openLake(opts: Parameters<typeof render>[0] = {}) {
+        const createRenderer = vi.spyOn(ThreeStage.prototype as unknown as { createRenderer(): unknown }, 'createRenderer');
+        createRenderer.mockImplementation(() => ({
+            outputColorSpace: '',
+            render: vi.fn(),
+            setPixelRatio: vi.fn(),
+            setSize: vi.fn(),
+            getDrawingBufferSize: (target: { set(x: number, y: number): unknown }) => target.set(1, 1),
+            info: { render: { calls: 0, triangles: 0 } },
+            getContext: () => ({ getExtension: () => null, getParameter: () => '' }),
+            dispose: vi.fn(),
+            forceContextLoss: vi.fn(),
+        }));
+        vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValue(1);
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this spec'));
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const view = render(opts);
+        await view.fixture.whenStable();
+        return { ...view, lake: view.fixture.componentInstance as unknown as { scene: unknown; interrupt(): void } };
+    }
+
+    it('says the lake is open once its scene stands, and closed when the view goes', async () => {
+        const { fixture, lake } = await openLake();
+        expect(lake.scene).not.toBeNull();
+        expect(fishing.lakeOpened).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed).not.toHaveBeenCalled();
+        fixture.destroy();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+    });
+
+    /** The lake opened in a view of this shape, and the pose its first frame is drawn at. */
+    async function openIn(width: number, height: number, others: boolean) {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, width, height));
+        const view = await openLake({ armsUp: others });
+        const { camera } = view.fixture.componentInstance;
+        return { ...view, camera, drawn: () => camera.step(1 / 60, null).dist };
+    }
+
+    it.each([
+        ['alone on a wide screen', 1280, 720, false, 9],
+        ['alone on an upright phone', 390, 700, false, 9],
+        ['with others on a wide screen', 1280, 720, true, 12],
+        ['with others on an upright phone', 390, 700, true, 15],
+    ])('opens %s at its own distance from the first frame, and Recenter returns there', async (_, width, height, others, dist) => {
+        const { camera, drawn } = await openIn(width, height, others);
+        expect(drawn()).toBe(dist);
+        camera.zoomStep(-1);
+        camera.turn(1);
+        expect(camera.goal.dist).toBe(dist - FISHING_3D.camera.zoomPerPress);
+        camera.recentre();
+        expect(camera.goal).toEqual({ az: FISHING_3D.camera.startAzimuth, polar: FISHING_3D.camera.pitch, dist });
+    });
+
+    it('brings the arms up while the lake is open and moves no camera for them, Recenter\'s place included', async () => {
+        const { fixture, lake, camera, drawn } = await openIn(1280, 720, false);
+        const arms = vi.spyOn(lake.scene as LakesideScene, 'setPierArms');
+        armsUp.set(true);
+        fixture.detectChanges();
+        expect(arms.mock.calls).toEqual([[true]]);
+        expect(drawn()).toBe(9);
+        camera.recentre();
+        expect(camera.goal.dist).toBe(9);
+    });
+
+    it('stands the arms from the first frame when others are there as it opens', async () => {
+        const arms = vi.spyOn(LakesideScene.prototype, 'setPierArms');
+        await openLake({ armsUp: true });
+        expect(arms).toHaveBeenLastCalledWith(true);
+    });
+
+    it('hands the scene everyone on the pier, as they come and go, and lets them load once your own Pokémon has answered', async () => {
+        const drawn = vi.spyOn(LakesideScene.prototype, 'setAnglers');
+        const load = vi.spyOn(LakesideScene.prototype, 'loadAnglers');
+        const { fixture } = await openLake();
+        expect(drawn.mock.calls).toEqual([[[]]]);
+        await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
+        const here = [{ arrival: 0, party: false, held: null, place: null, peer: { peerId: 'ann', name: 'Ann', species: 'Pikachu' } }] as unknown as readonly PierAngler[];
+        const set = drawn.mockImplementation(() => undefined);
+        anglers.set(here);
+        fixture.detectChanges();
+        expect(set).toHaveBeenLastCalledWith(here);
+    });
+
+    it('says it is closed when a standing lake is lost, before the line comes in', async () => {
+        const { lake } = await openLake();
+        fishing.phase.set('wait');
+        lake.interrupt();
+        expect(fishing.lakeClosed).toHaveBeenCalledOnce();
+        expect(fishing.leave).toHaveBeenCalledOnce();
+        expect(fishing.lakeClosed.mock.invocationCallOrder[0]).toBeLessThan(fishing.leave.mock.invocationCallOrder[0]);
+    });
+
+    it('never says a lake that could not draw is open', async () => {
+        const { fixture } = render();
+        await fixture.whenStable();
+        expect(fishing.lakeOpened).not.toHaveBeenCalled();
+    });
+});
+
 describe('LakesideViewComponent — the chat over the lake (owner 2026-12-26)', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
@@ -801,10 +960,534 @@ describe('LakesideViewComponent — the chat over the lake (owner 2026-12-26)', 
     });
 });
 
+describe('LakesideViewComponent — the emote wheel over the lake (doc 108 §4)', () => {
+    const balance = BALANCE as { sharedPier: boolean };
+    const shipped = balance.sharedPier;
+
+    afterEach(() => {
+        balance.sharedPier = shipped;
+        setVirtualPadEnabled(false);
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    /**
+     * The real lake and the real wheel beside it, as the shell mounts them,
+     * over the real dialog layer: the pond's full view holds the modal flag
+     * and the pad (`FullViewComponent`), and the wheel is outside it.
+     */
+    function open(opts: { sharedPier?: boolean; touch?: boolean } = {}) {
+        balance.sharedPier = opts.sharedPier ?? true;
+        const playSlot = vi.fn((_index: number) => true);
+        const slots = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id => ({ id, nameKey: id, glyph: id }));
+        TestBed.overrideProvider(SceneService, {
+            useValue: { getCurrentScene: () => ({ scene: { key: Scenes.DistrictSouth }, game: { loop: { sleep: vi.fn(), wake: vi.fn() } } }) },
+        });
+        TestBed.overrideProvider(EmoteService, {
+            useValue: {
+                enabled: signal(true), wheelOpen: signal(false), composing: signal(false), slotCount: slots.length,
+                spokes: signal(slots), slots: signal(slots.map(slot => slot.id)), ownedDefs: signal(slots), speakerName: signal(''),
+                canPlay: () => true, syncSpeaker: async () => undefined, setSlot: async () => undefined, playSlot,
+            },
+        });
+        const { fixture, el } = render({ touch: opts.touch });
+        const lake = fixture.componentInstance;
+        const inner = lake as unknown as { interrupted: { set(v: boolean): void }; frame(dt: number): unknown };
+        inner.interrupted.set(false);
+        const dialogs = TestBed.inject(DialogService);
+        const leave = vi.fn();
+        const releases = [dialogs.holdModal(), dialogs.claimInput({ element: el, cancel: leave, guardConfirm: true })];
+        fixture.detectChanges();
+        const wheel = TestBed.createComponent(EmoteWheelComponent);
+        const root = wheel.nativeElement as HTMLElement;
+        // TestBed takes the first component off the page for the second.
+        document.body.append(el, root);
+        onTestFinished(() => {
+            releases.forEach(release => release());
+            el.remove();
+            root.remove();
+        });
+        const detect = () => {
+            fixture.detectChanges();
+            wheel.detectChanges();
+            // The wheel's button is drawn in the lake's lane.
+            fixture.detectChanges();
+        };
+        detect();
+        action(el).focus();
+
+        const key = (type: 'keydown' | 'keyup', name: string, repeat = false) => {
+            const event = new KeyboardEvent(type, { key: name, code: name === 'v' ? 'KeyV' : name, repeat, bubbles: true, cancelable: true });
+            (document.activeElement ?? document.body).dispatchEvent(event);
+            detect();
+        };
+        const bridge = TestBed.inject(LibGamepadService);
+        setVirtualPadEnabled(true);
+        inner.frame(1 / 60);
+        /** A pad button as the app hears it: the bridge's event and the lake's own poll. */
+        const pad = (button: number, down: boolean) => {
+            setVirtualButton(button, down);
+            bridge.setVirtualButton(button, down);
+            detect();
+            inner.frame(1 / 60);
+            detect();
+        };
+        const goal = { ...lake.camera.goal };
+        const untouched = () => {
+            expect(fishing.cast).not.toHaveBeenCalled();
+            expect(fishing.press).not.toHaveBeenCalled();
+            expect(fishing.setReelHold).not.toHaveBeenCalled();
+            expect(lake.camera.goal).toEqual(goal);
+            expect(leave).not.toHaveBeenCalled();
+        };
+        const emotesButton = () => [...el.querySelectorAll<HTMLButtonElement>('.chat-lane button')].find(b => b.textContent!.includes('story.emote.wheel.open')) ?? null;
+        return { fixture, el, lake, root, dialogs, detect, key, pad, playSlot, untouched, emotesButton, up: () => root.querySelector('.wheel') !== null };
+    }
+
+    it('has the Emotes button on a touch screen, gone while reeling and with the shared pier off', async () => {
+        const t = open({ touch: true });
+        for (const phase of ['idle', 'wait', 'bite'] as const) {
+            fishing.phase.set(phase);
+            t.detect();
+            expect(t.emotesButton(), phase).not.toBeNull();
+        }
+        // A finger moves no focus until it lifts, so the button may still have it as it goes.
+        t.emotesButton()!.focus();
+        fishing.press.mockImplementation(() => fishing.phase.set('reel'));
+        action(t.el).dispatchEvent(pointer('pointerdown', { kind: 'touch' }));
+        t.detect();
+        expect(t.emotesButton()).toBeNull();
+        expect(document.activeElement).toBe(action(t.el));
+        fishing.phase.set('landed');
+        t.detect();
+        t.emotesButton()!.click();
+        await Promise.resolve();
+        t.detect();
+        expect(t.up()).toBe(true);
+        TestBed.resetTestingModule();
+        expect(open({ touch: true, sharedPier: false }).emotesButton()).toBeNull();
+        TestBed.resetTestingModule();
+        // With the chat's panel up there is a V or an LB to hold.
+        expect(open().emotesButton()).toBeNull();
+    });
+
+    it('takes one press of A to open from the button, one to play, and neither reaches the lake', async () => {
+        const t = open({ touch: true });
+        // Past the pond's own guard against a press from before it opened.
+        const opened = Date.now();
+        vi.spyOn(Date, 'now').mockImplementation(() => opened + BALANCE.confirmGraceMs);
+        fishing.phase.set('bite');
+        t.detect();
+        t.emotesButton()!.focus();
+        t.pad(LibGamepadButton.A, true);
+        await Promise.resolve();
+        t.detect();
+        expect(t.up()).toBe(true);
+        t.pad(LibGamepadButton.A, false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+        t.pad(LibGamepadButton.A, true);
+        expect(t.playSlot).toHaveBeenCalledOnce();
+        t.pad(LibGamepadButton.A, false);
+        expect(t.up()).toBe(false);
+        expect(document.activeElement).toBe(action(t.el));
+        t.untouched();
+        t.pad(LibGamepadButton.A, true);
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['the strike', INPUT_ACTIONS.FISHING_STRIKE],
+        ['a camera turn', INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT],
+    ])('gives a press to %s alone when the player has bound it to LB, or to V', (_, bound) => {
+        const t = open();
+        const bindings = TestBed.inject(InputBindingsService);
+        onTestFinished(() => bindings.reset());
+        bindings.setBinding(bound, { keys: ['v'], buttons: [LibGamepadButton.LB] });
+        fishing.phase.set('bite');
+        t.detect();
+        const before = t.lake.camera.goal.az;
+        const turned = () => t.lake.camera.goal.az !== before;
+        const strike = bound === INPUT_ACTIONS.FISHING_STRIKE;
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.LB, false);
+        expect(fishing.press).toHaveBeenCalledTimes(strike ? 1 : 0);
+        expect(turned()).toBe(!strike);
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(false);
+        t.key('keyup', 'v');
+        expect(fishing.press).toHaveBeenCalledTimes(strike ? 2 : 0);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
+
+    it.each<FishingUiPhase>(['idle', 'wait', 'bite', 'landed', 'missed'])('opens while the lake is at "%s", on V and on LB', phase => {
+        const t = open();
+        fishing.phase.set(phase);
+        t.detect();
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(true);
+        t.key('keydown', 'Escape');
+        t.key('keyup', 'v');
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(true);
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.up()).toBe(false);
+        t.untouched();
+    });
+
+    it.each<[string, (t: ReturnType<typeof open>) => void]>([
+        ['on the reel', () => fishing.phase.set('reel')],
+        ['with a side panel open', t => t.fixture.componentRef.setInput('covered', true)],
+        ['under a dialog', t => void t.dialogs.confirm({ title: 'a', message: 'b' } as never)],
+        ['under the Dev tools hub', t => void t.dialogs.holdModal()],
+    ])('refuses %s', (_, arrange) => {
+        const t = open();
+        arrange(t);
+        t.detect();
+        t.key('keydown', 'v');
+        expect(t.up()).toBe(false);
+        t.key('keyup', 'v');
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the shared pier is switched off', () => {
+        const t = open({ sharedPier: false });
+        t.key('keydown', 'v');
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(false);
+    });
+
+    it('closes without sending when a fish takes the line to the reel, and does not come back for the same hold', () => {
+        const t = open();
+        t.pad(LibGamepadButton.LB, true);
+        expect(t.up()).toBe(true);
+        fishing.phase.set('reel');
+        t.detect();
+        expect(t.up()).toBe(false);
+        expect(document.activeElement).toBe(action(t.el));
+        fishing.phase.set('landed');
+        t.detect();
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.up()).toBe(false);
+        expect(t.playSlot).not.toHaveBeenCalled();
+    });
+
+    it('keeps every key pressed in it off the reel and the camera, then hands focus back to the action button', () => {
+        const t = open();
+        fishing.phase.set('bite');
+        t.detect();
+        t.key('keydown', 'v');
+        t.key('keydown', 'v', true);
+        for (const name of ['ArrowRight', ',', '.', '=', '-', 'c', ' ', 'Enter']) {
+            t.key('keydown', name);
+            t.key('keyup', name);
+        }
+        expect(t.playSlot).toHaveBeenCalledExactlyOnceWith(1);
+        // Enter still down as V comes up: its repeat on the button is not a strike.
+        t.key('keydown', 'Enter');
+        t.key('keyup', 'v');
+        expect(document.activeElement).toBe(action(t.el));
+        t.key('keydown', 'Enter', true);
+        t.key('keydown', ' ', true);
+        t.untouched();
+        // The bite is still there for a press of its own.
+        t.key('keydown', ' ');
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it('keeps every pad press made in it off the reel, the camera and the way out', () => {
+        const t = open();
+        fishing.phase.set('bite');
+        t.detect();
+        t.pad(LibGamepadButton.LB, true);
+        for (const button of [LibGamepadButton.DPAD_RIGHT, LibGamepadButton.R3, LibGamepadButton.LT, LibGamepadButton.RT]) {
+            t.pad(button, true);
+            t.pad(button, false);
+        }
+        // A plays, and is still down as LB comes up.
+        t.pad(LibGamepadButton.A, true);
+        t.pad(LibGamepadButton.LB, false);
+        expect(t.playSlot).toHaveBeenCalledExactlyOnceWith(1);
+        expect(document.activeElement).toBe(action(t.el));
+        t.untouched();
+        t.pad(LibGamepadButton.A, false);
+        // B cancels the wheel and is not the pond's Leave.
+        t.pad(LibGamepadButton.LB, true);
+        t.pad(LibGamepadButton.B, true);
+        expect(t.up()).toBe(false);
+        t.pad(LibGamepadButton.B, false);
+        t.pad(LibGamepadButton.LB, false);
+        t.untouched();
+        t.pad(LibGamepadButton.A, true);
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+});
+
+describe('LakesideViewComponent — cheering for a rare catch (doc 108 §4)', () => {
+    const balance = BALANCE as { sharedPier: boolean };
+    const shipped = balance.sharedPier;
+
+    beforeEach(() => void (balance.sharedPier = true));
+    afterEach(() => {
+        balance.sharedPier = shipped;
+        setVirtualPadEnabled(false);
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    const ANN = { arrival: 3, party: false, held: null, place: PIER_PLACES[1], peer: { peerId: 'ann', name: 'Ann', species: 'Pikachu' } } as unknown as PierAngler;
+
+    function open(opts: { touch?: boolean } = {}) {
+        const sendEmote = vi.fn((_id: string) => true);
+        TestBed.overrideProvider(ChatService, { useValue: { chatEnabled: signal(true), sendEmote } });
+        const { fixture, el } = render(opts);
+        const lake = fixture.componentInstance as unknown as {
+            interrupted: { set(v: boolean): void };
+            frame(dt: number): unknown;
+            scene: unknown;
+            camera: LakesideViewComponent['camera'];
+        };
+        lake.interrupted.set(false);
+        const cheerFor = vi.fn();
+        lake.scene = { cheerFor, setAnglers: vi.fn(), setReelPhase: vi.fn(), dispose: vi.fn() };
+        document.body.append(el);
+        const release = TestBed.inject(DialogService).claimInput({ element: el, cancel: () => undefined });
+        onTestFinished(() => {
+            release();
+            el.remove();
+        });
+        const land = (caught: Partial<RareCatch['caught']> = {}) => {
+            anglers.set([ANN]);
+            rareCatch.set({ angler: ANN.arrival, name: 'Ann', caught: { species: 'Dratini', tier: 'rare', shiny: false, ...caught }, at: performance.now() });
+            fixture.detectChanges();
+        };
+        const key = (init: KeyboardEventInit, target: Element = document.activeElement!) => {
+            const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+            target.dispatchEvent(event);
+            fixture.detectChanges();
+            return event;
+        };
+        const pad = (button: number, down: boolean) => {
+            setVirtualButton(button, down);
+            lake.frame(1 / 60);
+            fixture.detectChanges();
+        };
+        fixture.detectChanges();
+        action(el).focus();
+        return {
+            fixture, el, lake, sendEmote, cheerFor, land, key, pad,
+            button: () => el.querySelector<HTMLButtonElement>('button.cheer'),
+            said: () => el.querySelector('[data-said="news"]')!.textContent!.trim(),
+        };
+    }
+
+    it('says it in a polite region that was already there, beside a button that takes no focus', () => {
+        const t = open();
+        const region = t.el.querySelector('[data-said="news"]')!;
+        expect([region.getAttribute('role'), t.said(), t.button()]).toEqual(['status', '', null]);
+        t.land();
+        expect(t.el.querySelector('[data-said="news"]')).toBe(region);
+        expect(t.said()).toBe('story.fishing.ui.pier.rareCatch {"name":"Ann","species":"Dratini"}');
+        expect(region.contains(t.button())).toBe(false);
+        expect(document.activeElement).toBe(action(t.el));
+        // Your own bite stays the one assertive line.
+        expect(t.el.querySelectorAll('[aria-live="assertive"], [role="alert"]')).toHaveLength(1);
+        t.land({ shiny: true });
+        expect(t.said()).toContain('shinyCatch');
+    });
+
+    it('names the key, the pad\'s button in words for a reader, and on touch neither', () => {
+        const t = open();
+        t.land();
+        const device = TestBed.inject(InputDeviceService);
+        const names = () => [t.button()!.textContent!.trim(), t.button()!.getAttribute('aria-label')];
+        expect(names()).toEqual(['[H] story.fishing.ui.pier.cheer', '[H] story.fishing.ui.pier.cheer']);
+        TestBed.inject(InputBindingsService).setBinding(INPUT_ACTIONS.FISHING_CHEER, { keys: ['k'] });
+        t.fixture.detectChanges();
+        expect(names()[0]).toBe('[K] story.fishing.ui.pier.cheer');
+        device.use('gamepad');
+        t.fixture.detectChanges();
+        expect(names()).toEqual([`[${device.padGlyph(LibGamepadButton.Y)}] story.fishing.ui.pier.cheer`, '[story.controls.pad.y] story.fishing.ui.pier.cheer']);
+        device.use('touch');
+        t.fixture.detectChanges();
+        expect(names()).toEqual(['story.fishing.ui.pier.cheer', 'story.fishing.ui.pier.cheer']);
+    });
+
+    it.each<[string, (t: ReturnType<typeof open>) => void]>([
+        ['the key, from the action button', t => void t.key({ key: 'h' })],
+        ['the key, from the canvas', t => void t.key({ key: 'h' }, t.el.querySelector('canvas')!)],
+        ['a pointer', t => t.button()!.click()],
+        ['pad Y', t => {
+            setVirtualPadEnabled(true);
+            t.pad(LibGamepadButton.Y, false);
+            t.pad(LibGamepadButton.Y, true);
+            t.pad(LibGamepadButton.Y, true);
+        }],
+    ])('cheers once with %s, turns your Pokémon to them, and says so', (_, press) => {
+        const t = open();
+        t.land();
+        press(t);
+        t.fixture.detectChanges();
+        expect(t.sendEmote).toHaveBeenCalledExactlyOnceWith('emoji.happy');
+        expect(t.cheerFor).toHaveBeenCalledExactlyOnceWith(ANN.place);
+        expect(t.said()).toBe('story.fishing.ui.pier.cheered {"name":"Ann"}');
+        expect(t.button()).toBeNull();
+        expect(document.activeElement).toBe(action(t.el));
+        expect(fishing.cast).not.toHaveBeenCalled();
+        t.key({ key: 'h' });
+        expect(t.sendEmote).toHaveBeenCalledOnce();
+    });
+
+    it('takes the pad\'s A on the button as the button\'s, never as a cast once focus is back', () => {
+        const t = open();
+        t.land();
+        setVirtualPadEnabled(true);
+        t.pad(LibGamepadButton.A, false);
+        t.button()!.focus();
+        // The dialog layer's click for the press comes before the lake's own look at the pad.
+        setVirtualButton(LibGamepadButton.A, true);
+        t.button()!.click();
+        t.fixture.detectChanges();
+        expect(document.activeElement).toBe(action(t.el));
+        t.pad(LibGamepadButton.A, true);
+        expect(t.sendEmote).toHaveBeenCalledOnce();
+        expect(fishing.cast).not.toHaveBeenCalled();
+        t.pad(LibGamepadButton.A, false);
+        t.pad(LibGamepadButton.A, true);
+        expect(fishing.cast).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the button when the chat refuses, with nothing moved', () => {
+        const t = open();
+        t.land();
+        t.sendEmote.mockReturnValueOnce(false);
+        t.key({ key: 'h' });
+        expect(t.cheerFor).not.toHaveBeenCalled();
+        expect(t.button()).not.toBeNull();
+        t.key({ key: 'h' });
+        expect(t.cheerFor).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the key alone with nobody to cheer for, held down, with Ctrl, in typed text and in the chat', () => {
+        const t = open();
+        expect(t.key({ key: 'h' }).defaultPrevented).toBe(false);
+        t.land();
+        const input = document.createElement('input');
+        t.el.append(input);
+        const lane = t.el.querySelector('app-hud-dock-lane')!;
+        const chat = lane.appendChild(document.createElement('button'));
+        input.focus();
+        expect(t.key({ key: 'h' }).defaultPrevented).toBe(false);
+        chat.focus();
+        expect(t.key({ key: 'h' }).defaultPrevented).toBe(false);
+        setVirtualPadEnabled(true);
+        t.pad(LibGamepadButton.Y, false);
+        t.pad(LibGamepadButton.Y, true);
+        action(t.el).focus();
+        t.key({ key: 'h', ctrlKey: true });
+        t.key({ key: 'h', repeat: true });
+        expect(t.sendEmote).not.toHaveBeenCalled();
+    });
+
+    it('is not pressed under something raised over the lake', () => {
+        const t = open();
+        t.land();
+        const over = document.createElement('div');
+        const release = TestBed.inject(DialogService).claimInput({ element: over, cancel: () => undefined });
+        t.key({ key: 'h' });
+        release();
+        expect(t.sendEmote).not.toHaveBeenCalled();
+    });
+
+    it('gives a camera turn bound to H back its key once there is nobody to cheer for', () => {
+        const t = open();
+        const bindings = TestBed.inject(InputBindingsService);
+        bindings.setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { keys: ['h'] });
+        const { az } = t.lake.camera.goal;
+        t.land();
+        t.key({ key: 'h' });
+        expect(t.sendEmote).toHaveBeenCalledOnce();
+        expect(t.lake.camera.goal.az).toBe(az);
+        t.key({ key: 'h' });
+        expect(t.lake.camera.goal.az).not.toBe(az);
+    });
+
+    it.each<[string, (t: ReturnType<typeof open>) => void]>([
+        ['its time is up', () => vi.advanceTimersByTime(FISHING_3D.pier.cheerOfferMs)],
+        ['your own bite is on', () => fishing.phase.set('bite')],
+        ['the angler left or was muted', () => rareCatch.set(null)],
+        ['a side panel opens', t => t.fixture.componentRef.setInput('covered', true)],
+    ])('hands focus back to the action button when %s, and takes none it did not have', (_, end) => {
+        vi.useFakeTimers();
+        try {
+            const t = open();
+            t.land();
+            t.button()!.focus();
+            expect(document.activeElement).toBe(t.button());
+            end(t);
+            t.fixture.detectChanges();
+            expect(t.button()).toBeNull();
+            expect(t.said()).toBe('');
+            expect(document.activeElement).toBe(action(t.el));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('takes no focus from elsewhere when it goes', () => {
+        const t = open();
+        t.land();
+        const canvas = t.el.querySelector('canvas')!;
+        canvas.focus();
+        rareCatch.set(null);
+        t.fixture.detectChanges();
+        expect(document.activeElement).toBe(canvas);
+    });
+
+    it('waits while you reel, on the lake as in the service', () => {
+        const t = open();
+        hook();
+        t.land();
+        expect([t.said(), t.button()]).toEqual(['', null]);
+        fishing.phase.set('landed');
+        t.fixture.detectChanges();
+        expect(t.button()).not.toBeNull();
+    });
+
+    it('has no line and no region with the shared pier switched off', () => {
+        balance.sharedPier = false;
+        const { el } = render();
+        expect(el.querySelector('.news')).toBeNull();
+    });
+});
+
 describe('LakesideViewComponent — fishing feedback', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
+    });
+
+    it('says an emote on the pier once, in a polite region of its own, and never a line', async () => {
+        const balance = BALANCE as { sharedPier: boolean };
+        const shipped = balance.sharedPier;
+        onTestFinished(() => void (balance.sharedPier = shipped));
+        balance.sharedPier = false;
+        expect(render().el.querySelector('[data-said="emote"], app-lakeside-labels')).toBeNull();
+        TestBed.resetTestingModule();
+        balance.sharedPier = true;
+        const { fixture, el } = render();
+        const region = el.querySelector('[data-said="emote"]')!;
+        expect(region.getAttribute('role')).toBe('status');
+        EventBus.emit(AppEvents.CHAT_BUBBLE, { speakerId: 'self', text: 'Hello' });
+        fixture.detectChanges();
+        expect(region.textContent!.trim()).toBe('');
+        EventBus.emit(AppEvents.CHAT_BUBBLE, { speakerId: 'self', text: 'Heart', emoteId: 'emoji.heart', announce: 'You: Heart' });
+        fixture.detectChanges();
+        const said = [...el.querySelectorAll('[aria-live], [role="status"], [role="log"]')].filter(live => live.textContent!.includes('You: Heart'));
+        expect(said).toEqual([region]);
     });
 
     it('announces bite feedback assertively and session messages politely', () => {
@@ -1592,6 +2275,248 @@ describe('LakesideScene — on a ThreeStage, under Settings → Video', () => {
         // Every file the library parsed is freed: the phone tier's once swapped away, the rest with the lake.
         expect(freed.length).toBeGreaterThan(0);
         expect(freed.every(spy => spy.mock.calls.length > 0)).toBe(true);
+    });
+
+    /** One made-up angler at the nearest place on the right arm, and so on out. */
+    const others = (n: number): PierAngler[] =>
+        Array.from({ length: n }, (_, i) => ({
+            arrival: i, party: false, phase: 'line-out', held: null, heldUntil: 0, place: PIER_PLACES[i],
+            peer: { peerId: `p${i}`, name: '', species: 'Pikachu', badge: '', floor: 0, hp: 1, maxHp: 1, x: 0, y: 0, location: 'south', lastSeen: 0 },
+        }));
+
+    /** A CDN with one 32x40 frame of everything, each manifest noted as it is asked for. */
+    function onePokemonCdn() {
+        const asked: string[] = [];
+        const animation = (name: string) => ({ frame_width: 32, frame_height: 40, frame_count: 1, durations: [30], files: { Anim: { image: `${name}.png`, json: `${name}.json` } } });
+        const animations = Object.fromEntries(['Idle', 'Throw', 'Hop', 'Hover'].map(name => [name, animation(name)]));
+        const fetchJson = async (url: string): Promise<unknown> => {
+            if (!url.endsWith('manifest.json')) return { frames: { 'A_000_000.png': { frame: { x: 0, y: 0, w: 32, h: 40 } } } };
+            asked.push(url.split('/')[1]);
+            return { default_variant: '0000', variants: { '0000': { metadata: { id: '0000', name: '0000', path: '0000' }, animations } } };
+        };
+        return { asked, spriteSheets: { fetchJson, loadImage: async () => ({ width: 32, height: 40 }) as never, readPixels: () => null } };
+    }
+
+    it('loads nobody else\'s picture until the leader and the lake are in, then draws them on their own shade', async () => {
+        stubFrames();
+        const { asked, spriteSheets } = onePokemonCdn();
+        const { lake } = build({ spriteSheets });
+        lake.resize(640, 360, 1);
+        lake.start();
+        try {
+            lake.setPierArms(true);
+            lake.setAnglers(others(3));
+            await vi.waitFor(() => expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID]));
+            frames.at(-1)!(performance.now());
+            await lake.showLeader({ dexId: '1' });
+            frames.at(-1)!(performance.now());
+            expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID, '0001']);
+            await lake.loadAnglers();
+            const { contacts } = lake as unknown as { contacts: { count: number } };
+            const alone = contacts.count;
+            frames.at(-1)!(performance.now());
+            // One Pikachu's sheet, shared by the three of them.
+            expect(asked).toEqual([LAKESIDE_FLYER_DEX_ID, '0001', '0025']);
+            await vi.waitFor(() => expect(lake.graphicsState().anglers).toMatchObject({ drawn: 3, loading: 0 }));
+            frames.at(-1)!(performance.now());
+            expect(contacts.count).toBe(alone + 3);
+        } finally {
+            lake.dispose();
+        }
+        expect(lake.graphicsState().anglers.drawn).toBe(0);
+    });
+
+    it('says on each frame where the heads in the picture are, and plays your own emotes on you', async () => {
+        stubFrames();
+        const { spriteSheets } = onePokemonCdn();
+        const pose: { az: number; polar: number; dist: number } = { az: 0, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.pier.openDistance.wide };
+        let heads = new Map<string, [number, number]>();
+        const { lake } = build({
+            spriteSheets,
+            camera: { step: () => pose },
+            onDrawn: () => {
+                heads = new Map();
+                lake.eachHead((id, x, y) => heads.set(id, [x, y]));
+            },
+        });
+        lake.resize(640, 360, 1);
+        lake.start();
+        const draw = () => frames.at(-1)!(performance.now());
+        try {
+            expect(lake.emoteDriver('self')).toBeNull();
+            lake.setAnglers(others(2));
+            await lake.showLeader({ dexId: '1' });
+            await lake.loadAnglers();
+            draw();
+            await vi.waitFor(() => expect(lake.graphicsState().anglers).toMatchObject({ drawn: 2, loading: 0 }));
+            draw();
+            draw();
+            expect([...heads.keys()].sort()).toEqual(['0', '1', 'self']);
+            // You in the middle, the first two on either side of you.
+            const [you, right, left] = ['self', '0', '1'].map(id => heads.get(id)!);
+            expect(left[0]).toBeLessThan(you[0]);
+            expect(right[0]).toBeGreaterThan(you[0]);
+            expect([...heads.values()].flat().every(share => share > 0 && share < 1)).toBe(true);
+
+            const { leader } = lake as unknown as { leader: PmdBillboard };
+            lake.emoteDriver('self')!.playEmote!('Throw', 'down', 'until-moved');
+            draw();
+            expect(leader.role).toBe('Throw');
+            lake.setReelPhase('bite');
+            draw();
+            expect(leader.role).toBe('Idle');
+
+            // An upright view up close: both neighbors' heads are past its sides.
+            lake.resize(120, 360, 1);
+            pose.dist = FISHING_3D.camera.minDistance;
+            draw();
+            expect([...heads.keys()]).toEqual(['self']);
+        } finally {
+            lake.dispose();
+        }
+    });
+
+    /** Your Pokémon on the jetty, one frame drawn, on a clock of the test's. */
+    async function onTheJetty(reducedMotion: boolean) {
+        stubFrames();
+        let now = 1_000;
+        vi.spyOn(performance, 'now').mockImplementation(() => now);
+        const { lake } = build({ spriteSheets: onePokemonCdn().spriteSheets, reducedMotion });
+        onTestFinished(() => lake.dispose());
+        lake.resize(640, 360, 1);
+        lake.start();
+        await lake.showLeader({ dexId: '1' });
+        const { leader } = lake as unknown as { leader: PmdBillboard };
+        const draw = async (ms = 0) => {
+            now += ms;
+            frames.at(-1)!(now);
+            await new Promise(resolve => setTimeout(resolve));
+            frames.at(-1)!(now);
+        };
+        await draw();
+        const facing = () => [Math.sign(leader.facing.x), Math.sign(leader.facing.z)];
+        return { lake, leader, draw, facing };
+    }
+    const TO_THE_LAKE = [0, -1];
+
+    it('turns your Pokémon to the angler it cheers for, hops it once, and faces it to the lake again', async () => {
+        const { lake, leader, draw, facing } = await onTheJetty(false);
+        for (const place of PIER_PLACES.slice(0, 2)) {
+            lake.cheerFor(place);
+            await draw();
+            expect(facing()).toEqual([Math.sign(pierFeet(place).x), 0]);
+            expect(leader.role).toBe('Hop');
+            await draw(FISHING_3D.pier.cheerTurnMs - 1);
+            expect(leader.role).toBe('Hop');
+            await draw(1);
+            expect([facing(), leader.role]).toEqual([TO_THE_LAKE, 'Idle']);
+        }
+    });
+
+    it('under reduced motion only turns it', async () => {
+        const { lake, leader, draw, facing } = await onTheJetty(true);
+        lake.cheerFor(PIER_PLACES[0]);
+        await draw();
+        expect([facing(), leader.role]).toEqual([[Math.sign(pierFeet(PIER_PLACES[0]).x), 0], 'Idle']);
+        await draw(FISHING_3D.pier.cheerTurnMs);
+        expect(facing()).toEqual(TO_THE_LAKE);
+    });
+
+    it('waits out a throw to cheer, and faces the lake for a bite', async () => {
+        const { lake, leader, draw, facing } = await onTheJetty(false);
+        lake.setReelPhase('starting');
+        lake.cheerFor(PIER_PLACES[0]);
+        lake.setReelPhase('wait');
+        await draw();
+        expect([facing(), leader.role]).toEqual([TO_THE_LAKE, 'Throw']);
+        await draw(FISHING_3D.reel.castMs);
+        await draw();
+        expect(leader.role).toBe('Hop');
+        expect(facing()).not.toEqual(TO_THE_LAKE);
+        lake.setReelPhase('bite');
+        await draw();
+        expect([facing(), leader.role]).toEqual([TO_THE_LAKE, 'Idle']);
+    });
+
+    it('moves how many are drawn with the preset, live: the arms alone at Low, whose lines are then the only ones', () => {
+        const rows = Object.fromEntries((['software', 'low', 'medium', 'high', 'ultra'] as const).map(p => [p, lakeGraphics(graphicsPreset(p), p).pierDrawn]));
+        expect(rows).toEqual({ software: 12, low: 12, medium: 24, high: 49, ultra: 49 });
+        for (const preset of ['software', 'low'] as const) {
+            expect(PIER_PLACES.filter(place => isPlaceDrawn(place, rows[preset])).every(place => place.on === 'arm')).toBe(true);
+        }
+        stubFrames();
+        const setDrawn = vi.spyOn(LakesideAnglers.prototype, 'setDrawn');
+        const { lake } = build({ graphics: { settings: graphicsPreset('high'), preset: 'high' } });
+        lake.setGraphics(graphicsPreset('low'), 'low');
+        lake.setGraphics(graphicsPreset('medium'), 'medium');
+        lake.dispose();
+        expect(setDrawn.mock.calls).toEqual([[12], [24]]);
+    });
+
+    it('draws your Pokémon over the arm\'s post at the far camera stop, and only with the arms up', async () => {
+        stubFrames();
+        const { spriteSheets } = onePokemonCdn();
+        const pose = { az: 0.7, polar: FISHING_3D.camera.pitch, dist: FISHING_3D.camera.minDistance };
+        const { lake } = build({ spriteSheets, camera: { step: () => pose } });
+        lake.resize(640, 360, 1);
+        lake.start();
+        await lake.showLeader({ dexId: '1' });
+        await lake.showCatch({ kind: 'pokemon', dexId: '129' });
+        const drawn = lake as unknown as { leader: PmdBillboard; catchBillboard: PmdBillboard };
+        const nudges = (): number[] => {
+            frames.at(-1)!(performance.now());
+            return [drawn.leader.depthNudge, drawn.catchBillboard.depthNudge];
+        };
+        try {
+            expect(nudges()).toEqual([PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_DEPTH_NUDGE]);
+            lake.setPierArms(true);
+            const [leader, caught] = nudges();
+            // The post stands 1.5 nearer the lens than the feet.
+            expect(leader).toBeGreaterThan(1.4);
+            // The catch keeps its place in front of the leader.
+            expect(caught).toBe(leader);
+            pose.az = 0;
+            expect(nudges()).toEqual([PMD_BILLBOARD_DEPTH_NUDGE, PMD_BILLBOARD_DEPTH_NUDGE]);
+        } finally {
+            lake.dispose();
+        }
+    });
+
+    it('puts the pier\'s arms up and down: two more jetties, the same count of pads, and their shade on the water', () => {
+        stubFrames();
+        const { lake } = build();
+        const { water } = lake as unknown as { water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> };
+        const { uDeckRect, uArmsRect } = water.material.uniforms;
+        const jetties = () => {
+            const scene = (lake as unknown as { scene: THREE.Scene }).scene;
+            return (scene.getObjectByName('lake-placeholder:jetty') as THREE.InstancedMesh).count;
+        };
+        try {
+            const alone = lake.graphicsState().scenery;
+            const deck = uDeckRect.value.toArray();
+            const shader = water.material.version;
+            expect(jetties()).toBe(1);
+            // Far off the lake, whose water is 300 across: no shade of theirs anywhere on it.
+            expect(uArmsRect.value.x).toBeGreaterThan(1000);
+            const lens = lake.camera.position.toArray();
+            lake.setPierArms(true);
+            expect(jetties()).toBe(3);
+            expect(lake.graphicsState().scenery).toBe(alone + 2);
+            expect(uArmsRect.value.toArray()).toEqual([...lakeArmsRect()]);
+            expect(uDeckRect.value.toArray()).toEqual(deck);
+            // No recompile, and the camera stays.
+            expect(water.material.version).toBe(shader);
+            expect(lake.camera.position.toArray()).toEqual(lens);
+            lake.setPierArms(false);
+            expect(jetties()).toBe(1);
+            expect(lake.graphicsState().scenery).toBe(alone);
+            expect(uArmsRect.value.x).toBeGreaterThan(1000);
+        } finally {
+            lake.dispose();
+        }
+        // A closed lake takes no arms.
+        lake.setPierArms(true);
+        expect(uArmsRect.value.x).toBeGreaterThan(1000);
     });
 
     it('holds the fps cap: an early frame is neither drawn nor rendered, and the bench counts drawn frames', async () => {

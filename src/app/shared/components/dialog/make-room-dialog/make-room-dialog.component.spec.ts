@@ -5,6 +5,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { MakeRoomDialogComponent, type MakeRoomData } from './make-room-dialog.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { FAVORITE_ITEMS_SETTING } from '../../../../core/services/save/favorite-items';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { rankForRp } from '../../../../features/dungeon/lib/progression';
@@ -41,10 +42,10 @@ const ONE: MakeRoomData = {
 
 function render(
     data: MakeRoomData = ONE,
-    opts: { freeBagSlots?: number; storage?: { itemId: string; qty: number }[]; pack?: ReturnType<typeof switchablePack> } = {},
+    opts: { favorites?: string; freeBagSlots?: number; storage?: { itemId: string; qty: number }[]; pack?: ReturnType<typeof switchablePack> } = {},
 ) {
     const fake = fakeDatabaseService({
-        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '', ...(opts.favorites ? { settings: { [FAVORITE_ITEMS_SETTING]: opts.favorites } } : {}) }],
         // Every stack slot taken by default, and the first stack four deep so
         // the whole-stack discard has something to be tested against. That
         // stack is a STACKABLE item: four of an unknown filler would be four
@@ -130,6 +131,25 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(names()[0]).toBe('Reviver Seed');
         expect(names()[1]).toBe('Oran Berry');
         expect(names().at(-1)).toBe('Power Band');
+    });
+
+    it('lists a starred item without Throw away, in the bag and in storage, and Continue still works', async () => {
+        const { fixture, closed } = render(ONE, {
+            favorites: 'oran_berry,power_band',
+            storage: [{ itemId: 'power_band', qty: 1 }, { itemId: 'joy_ribbon', qty: TIER1.storageCap }],
+        });
+        await flush(fixture);
+        const row = (name: string) =>
+            [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row.inline')].find(
+                el => el.querySelector('.name')!.textContent!.trim() === name,
+            )!;
+        for (const name of ['Oran Berry', 'Power Band']) {
+            expect(row(name).querySelector('button')).toBeNull();
+            expect(row(name).querySelector('.kept')!.textContent).toBe('★ Favorite');
+        }
+        expect(row('Joy Ribbon').querySelector('button')).not.toBeNull();
+        byText(fixture, transStub.instant('story.grant.continueSome', { n: 1 }))!.click();
+        expect(closed).toEqual([{ declined: [] }]);
     });
 
     it('draws one picture box a row, decorative, empty for an item with no art', async () => {

@@ -214,7 +214,9 @@ is inside the pond's focus trap and modal dialog rather than under it.
 - **Keys:** T, Y and / open and close it. Enter stays the lake's. On a pad
   SELECT opens it with the on-screen keyboard and RB opens Quick Chat;
   while it is open the pad and the arrow keys are the chat's alone, so
-  nothing typed casts or reels.
+  nothing typed casts or reels. The key that opens the composer puts focus
+  in its field in the same task, so on a slow computer the letters right
+  behind it are in the line too, and none of them is a strike (2026-12-26).
 - **A bite waits** (it has no timer): the button still says "Catch it!", and
   closing the chat puts focus back on it. A press on it with the composer
   open strikes at once, and the composer goes once that press is over.
@@ -1008,8 +1010,9 @@ cast → wait → bite → **reel** → landed / missed:
   stay high (500 seeds on an Old Rod: 452 commons, 175 legendaries), so
   one held button is enough to play, and following the fish is what lands
   the rest.
-- Multiplayer is unchanged: the reel is local, peers see only the presence
-  pose (`fs`) and the outcome.
+- The reel stays local. Since the shared pier (doc 108, §13), the others at
+  the lake see what your line is doing and the Pokémon you landed, never the
+  reel itself.
 
 ## §13 The near scenery as models (2026-11-20)
 
@@ -1045,6 +1048,55 @@ the far bank stays fogged low-poly (D2's (a) half).
   piece would block; the hand-placed ones are held to it by
   `lake-layout.spec.ts`. Every camera stop swings right (+x), so the
   fisher's things sit on the jetty's left.
+- **The shared pier** (doc 108) is on: `BALANCE.sharedPier`. Off, the lake is
+  yours alone and nothing about it is sent. `PierService` is who is there, and
+  the rest of this list is how they are drawn, named and heard.
+- **The shared pier's arms** (doc 108 §3) are two more `lake_jetty` pieces,
+  turned sideways off the deck's end (`lakeArms`), up while
+  `PierService.armsUp()`. The lily pads and the mooring post then stand at
+  their `withArms` places, and the arms shade the water as the deck does
+  (`uArmsRect`). With no arms the lake is as this section lays it out.
+- **The other anglers** (doc 108 §4, §8) are `LakesideAnglers`: one
+  billboard each, in the coat, form and look the town draws, and at most
+  five draws for everybody's tackle together: the rods, the lines, the
+  bobbers, the "!" and the splashes (`LakesidePierTackle`). Their pictures load after the leader's and
+  the lake's, nearest first, `FISHING_3D.pier.loadsAtOnce` at a time, and a
+  picture nobody uses any more is freed at once (`LakeSheetPool`). While the
+  arms are up, the leader is drawn over an arm's post or a neighbor that
+  stands between them and the lens (`keepLeaderInSight`).
+  `__pmdTestApi.lakeside.stageAnglers(n)` stands made-up ones for a frame
+  bench or a capture.
+- **Names, bubbles and emotes** (doc 108 §4) are HTML over the canvas,
+  `LakesideLabelsComponent`, placed on every drawn frame from the heads the
+  scene reports (`eachHead`). `namedAnglers` says who is named: your party,
+  the three nearest places, and whoever holds a catch up or just spoke.
+  `layoutPierLabels` keeps each label inside the lake's edges and clear of
+  everything that wears `data-screen-notice-avoid`, and of the chat. Bubbles
+  are placed first, so a name moves up out of a bubble's way, and a label with
+  no clear place is left out. What is said is `LakeSpeechService`'s, off the
+  town's `CHAT_BUBBLE`, performed by the town's `EmoteStage`; any phase of an
+  angler's line ends their emote, as walking off does in town.
+- **A rare catch and its cheer** (doc 108 §4) are `LakeCheerService`'s: one
+  line under the log and a Cheer button, for `FISHING_3D.pier.cheerOfferMs`.
+  They wait while your own bite is on, while you reel and while a side panel is
+  open. Their time starts when they show, and starts again after a wait. They go
+  with an angler who leaves or is muted. A cheer is the starter emote
+  `emoji.happy`, sent by `ChatService`, and one it refuses leaves the button.
+  `FISHING_CHEER` (H, pad Y) presses it too, and takes its key from the camera
+  only while there is somebody to cheer for. Your Pokémon turns to them, hops
+  and faces the lake again (`cheerFor`); under reduced motion it only turns.
+- **What a screen reader hears.** The canvas's name says how many others are
+  fishing, a rare catch and your cheer are said in a polite region, and your
+  own bite is the one assertive line. Nobody else's casts and bites are said.
+  A chat line is said by the chat's own live region, which the pond's dialog
+  takes in (`FullViewComponent.owns`). An emote is said once, by the lake. The
+  Landing's chat layer under it is quiet while the lake is up
+  (`chatShownElsewhere`). The labels are hidden, since the "Fishing now" list
+  names everyone.
+- **The "Fishing now" button and panel** (doc 108 §7) are the pond overlay's
+  third: the count on the bar, and `PierListComponent` with Invite and Mute &
+  hide for a stranger. A mute takes its angler off the list, the count and the
+  lake at once.
 - **Detail.** The scatter and the bank thin by Settings → Video's density
   (`foliageDensity × coverShare`, `lakeSceneryCount`, per batch); the jetty
   and the fisher's things always stand. A tier change asks again and frees
@@ -1054,7 +1106,7 @@ the far bank stays fogged low-poly (D2's (a) half).
   they stand for (`lakeModelLook`), with three's color management switch
   untouched. Models render smooth, as everywhere (`smoothModel`).
 - **Chunk.** GLTF, Draco and KTX2 stay the library's dynamic imports, so
-  the lake's chunk holds no loader: 125.6 KB gzip with the library, under
+  the lake's chunk holds no loader: 138 KB gzip with the library, under
   the 150 KB line (`lakeside-chunk.spec.ts`, which counts a dynamic import
   as the chunk of its own it is).
 
@@ -1104,6 +1156,7 @@ models shipped on 2026-11-20.
 - #822 done: the lakeside view as the pond's only fishing view, in a
   full-view overlay, with one strike and the hold-to-lift reel (§12); the
   wrangle and timing phases and the Patient/Simple options were never built.
+- #8008: the shared pier (doc 108), whose own list says what is left.
 - none (needs real phones, which no automated job has) F3D-7's phone frame
   rate: §9.3 measured only SwiftShader, and "no real phone has been
   measured" still stands; Auto's verdict on a phone GPU is unverified.

@@ -82,15 +82,18 @@ describe('SaveService.setIqSkillOn', () => {
         expect((await save.getRoster())[0].iqSkillsOff).toEqual(expected);
     });
 
-    it('deletes the key when the last skill comes back on, never storing an empty list', async () => {
-        const { save } = setup([entry({ id: 'a', iqSkillsOff: ['Gap Prober', 'Item Catcher'] })]);
+    it('keeps an empty list when the last skill comes back on, for the other devices, and none where nothing was ever off', async () => {
+        const { save } = setup([entry({ id: 'a', iqSkillsOff: ['Gap Prober', 'Item Catcher'] }), entry({ id: 'untouched' })]);
         await save.setIqSkillOn('a', 'Gap Prober', true);
         expect((await save.getRoster())[0].iqSkillsOff).toEqual(['Item Catcher']);
         await save.setIqSkillOn('a', 'Item Catcher', true);
-        expect('iqSkillsOff' in (await save.getRoster())[0]).toBe(false);
+        expect((await save.getRoster())[0].iqSkillsOff).toEqual([]);
         // On again for a skill already on leaves it as it was.
         expect(await save.setIqSkillOn('a', 'Item Catcher', true)).toBe(true);
-        expect('iqSkillsOff' in (await save.getRoster())[0]).toBe(false);
+        expect((await save.getRoster())[0].iqSkillsOff).toEqual([]);
+
+        expect(await save.setIqSkillOn('untouched', 'Item Catcher', true)).toBe(true);
+        expect('iqSkillsOff' in (await save.getRoster()).find(r => r.id === 'untouched')!).toBe(false);
     });
 
     it('refuses a name the IQ table does not have, and says false when the Pokémon is gone', async () => {

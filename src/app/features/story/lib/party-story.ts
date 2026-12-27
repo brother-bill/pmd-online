@@ -67,19 +67,22 @@ export interface StoryMissionTally {
  * floors, from the floor the run started on to the boss floor, both
  * included; a floor counts as done when this client entered it during the
  * run. A detour (the treasure room, the bazaar) keeps its floor number and
- * is not an extra objective.
+ * is not an extra objective. Neither is a floor a shortcut skipped (`skipped`
+ * of them between the two, doc 105): nobody could enter it, so it neither
+ * earns nor costs credit.
  */
 export function storyMissionTally(
     present: ReadonlySet<number>,
     firstFloor: number,
     bossFloor: number,
+    skipped = 0,
 ): StoryMissionTally {
     const first = Math.max(1, Math.floor(firstFloor));
     const last = Math.floor(bossFloor);
     if (last < first) return { done: 0, total: 0 };
     let done = 0;
     for (let floor = first; floor <= last; floor++) if (present.has(floor)) done++;
-    return { done, total: last - first + 1 };
+    return { done, total: last - first + 1 - skipped };
 }
 
 /** Did this tally earn the story mission (`BALANCE.storyGuestCreditShare`)? */

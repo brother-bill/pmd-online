@@ -3,7 +3,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { RestaurantPayout } from '../../lib/economy/restaurant-records';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { CafeWeeklyService, type CafeWeeklyStanding } from '../../services/cafe-weekly.service';
 import { RestaurantRecordsService } from '../../services/restaurant-records.service';
+import { WeeklyBoardDialogComponent } from '../dialog/weekly-board/weekly-board-dialog.component';
 import { esInstant } from '../../../../../testing/es-pack';
 import { RestaurantResultsComponent } from './restaurant-results.component';
 import type { RestaurantResultsData, RestaurantResultsRun } from './restaurant-results.model';
@@ -30,6 +33,13 @@ describe('RestaurantResultsComponent pay lines', () => {
         newBest: false,
     };
 
+    const standing = signal<CafeWeeklyStanding | null>(null);
+    const open = vi.fn();
+    beforeEach(() => {
+        standing.set(null);
+        open.mockClear();
+    });
+
     function render(payout: RestaurantPayout, status: RestaurantResultsRun['status'] | null, instant: typeof esInstant = key => key): HTMLElement {
         const data: RestaurantResultsData = {
             mode: status === null ? 'weekly' : 'run',
@@ -54,6 +64,8 @@ describe('RestaurantResultsComponent pay lines', () => {
             providers: [
                 { provide: TranslationService, useValue: { instant } },
                 { provide: RestaurantRecordsService, useValue: { cafeName: signal<string | null>(null) } },
+                { provide: CafeWeeklyService, useValue: { standing } },
+                { provide: DialogService, useValue: { open } },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: data },
             ],
@@ -145,6 +157,30 @@ describe('RestaurantResultsComponent pay lines', () => {
         it('says a shift Dev tools touched was not kept', () => {
             const touched = { ...WEEKLY, share: 0, paid: 0, fresh: false, weekly: { kept: false, newBest: false, best: null } };
             expect(payLines(touched, null)).toEqual(['story.restaurant.weekly.notKept']);
+            TestBed.resetTestingModule();
+            // An earlier best's place on the board is not this shift's news.
+            standing.set('sent');
+            expect(render(touched, null).querySelector('.standing')).toBeNull();
+        });
+
+        it('says where the best stands with the friends board, as the answer comes in', () => {
+            standing.set('waiting');
+            const root = render(WEEKLY, null);
+            const line = root.querySelector('.standing')!;
+            expect(line.closest('[role="status"]')).not.toBeNull();
+            // Above the dishes: a computer's and a sideways phone's scroll hid it below them.
+            expect(line.compareDocumentPosition(root.querySelector('.dishes')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(line.textContent).toBe('story.restaurant.weekly.board.standing.waiting');
+            standing.set('sent');
+            TestBed.tick();
+            expect(line.textContent).toBe('story.restaurant.weekly.board.standing.sent');
+        });
+
+        it('opens the friends board, which no other result offers', () => {
+            render(WEEKLY, null).querySelector<HTMLButtonElement>('.board')!.click();
+            expect(open).toHaveBeenCalledWith(WeeklyBoardDialogComponent);
+            TestBed.resetTestingModule();
+            expect(render(PAYOUT, 'on').querySelector('.board, .standing')).toBeNull();
         });
     });
 

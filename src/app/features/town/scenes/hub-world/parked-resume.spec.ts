@@ -80,9 +80,21 @@ describe('parkedRunResume', () => {
         expect(parkedRunResume(parked(), 4)).not.toHaveProperty('coatSalt');
     });
 
+    it('carries the run\'s number, and nothing for a run that has none (doc 28 §3.1.4)', () => {
+        const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+        expect(parkedRunResume(parked({ coatSalt: 9, numberKey }), 4)).toMatchObject({ coatSalt: 9, numberKey });
+        expect(parkedRunResume(parked({ coatSalt: 9 }), 4)).not.toHaveProperty('numberKey');
+    });
+
     it('carries the boss already taken, and nothing for a row from before (owner 2026-12-23)', () => {
         expect(parkedRunResume(parked({ bossTakenFloor: 4 }), 4).bossTakenFloor).toBe(4);
         expect(parkedRunResume(parked(), 4)).not.toHaveProperty('bossTakenFloor');
+    });
+
+    it('carries the floors its shortcuts skipped, and nothing for a run that took none (doc 105 §8)', () => {
+        const shortcuts = { skipped: 10, landing: 25 };
+        expect(parkedRunResume(parked({ shortcuts }), 27).shortcuts).toEqual(shortcuts);
+        expect(parkedRunResume(parked(), 4)).not.toHaveProperty('shortcuts');
     });
 
     it('a resumed raid arms the run money too', async () => {

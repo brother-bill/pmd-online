@@ -229,6 +229,21 @@ describe('a suspended run on the wire', () => {
             expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatsTaken');
         });
 
+        it('the run\'s number rides both copies with the salt, also when the floor\'s own parts are dropped (doc 28 §3.1.4)', () => {
+            const numberKey = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e02'; // gitleaks:allow (a fixture run number, not a secret)
+            const row: PmdRunState = { ...SKY_TOWER, coatSalt: 0x51a7, numberKey };
+            expect(parkedRunOf(record(row))).toMatchObject({ coatSalt: 0x51a7, numberKey });
+            expect(carriedRunOf(row)).toEqual(row);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect(crowded.detail).toMatchObject({ coatSalt: 0x51a7, numberKey });
+            for (const bad of ['', 'number-1', 7, null]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, numberKey: bad } }), String(bad)).not.toHaveProperty('numberKey');
+                expect(carriedRunOf({ ...row, numberKey: bad }), String(bad)).not.toHaveProperty('numberKey');
+            }
+            // A record with no seed rebuilds other floors, which the number is not for
+            expect(parkedRunOf({ ...base, detail: { numberKey } })).not.toHaveProperty('numberKey');
+        });
+
         it('a cure berry\'s guard on a member or the story guest comes back at its turns, and a count that does not read is dropped (doc 07 §6)', () => {
             const member = { rosterId: 'a', hp: 9, maxHp: 30, pp: [1] };
             const guest = { id: 'story-guest-tyranitar', level: 30, hp: 9, maxHp: 90, moves: ['Crunch'], pp: [1] };
@@ -266,6 +281,40 @@ describe('a suspended run on the wire', () => {
             }
             // A record with no seed rebuilds other floors, whose boss is another roll
             expect(parkedRunOf({ ...base, detail: { bossTakenFloor: 9 } })).not.toHaveProperty('bossTakenFloor');
+        });
+
+        it('the floors its shortcuts skipped ride both copies, also when the floor\'s own parts are dropped (doc 105 §8)', () => {
+            const shortcuts = { skipped: 10, landing: 25 };
+            const row: PmdRunState = { ...SKY_TOWER, shortcuts };
+            expect(parkedRunOf(record(row))?.shortcuts).toEqual(shortcuts);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('shortcuts');
+            expect(carriedRunOf(row)).toEqual(row);
+            const crowded = suspendedRunState({ ...row, lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`) })!;
+            expect((crowded.detail as Record<string, unknown>)['shortcuts']).toEqual(shortcuts);
+            // Without a seed the floors are others, and the skipped ones are still not walked
+            expect(parkedRunOf({ ...base, detail: { shortcuts } })?.shortcuts).toEqual(shortcuts);
+            for (const bad of [null, 10, {}, { skipped: 0, landing: 5 }, { skipped: 10 }, { skipped: 10, landing: 11 }, { skipped: 1.5, landing: 25 }, { skipped: 10, landing: 100001 }]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, shortcuts: bad } }), JSON.stringify(bad)).not.toHaveProperty('shortcuts');
+                expect(carriedRunOf({ ...row, shortcuts: bad }), JSON.stringify(bad)).not.toHaveProperty('shortcuts');
+            }
+        });
+
+        it('the order a Pit run set out in rides both copies, also when the floor\'s own parts and the team are dropped (doc 106 §5.3)', () => {
+            const pitOrder = { pitDay: '2027-01-04', pitRule: 1 };
+            const row: PmdRunState = { ...SKY_TOWER, id: 'the-pit', dungeonId: 'the-pit', mode: 'pit', pitOrder };
+            expect(parkedRunOf(record(row))?.pitOrder).toEqual(pitOrder);
+            expect(carriedRunOf(row)).toEqual(row);
+            // The main quest's order is a word of its own; a row from before the field says none
+            expect(carriedRunOf({ ...row, pitOrder: { pitRule: 0 } })?.pitOrder).toEqual({ pitRule: 0 });
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('pitOrder');
+            const copy = { rosterId: 'r1', species: 'Riolu', dexNo: 447, level: 5, xp: 0, moves: Array.from({ length: 4000 }, () => 'Quick Attack') };
+            const bare = suspendedRunState({ ...row, pitParty: [copy] })!.detail as Record<string, unknown>;
+            expect(bare).not.toHaveProperty('pitParty');
+            expect(bare['pitOrder']).toEqual(pitOrder);
+            for (const bad of [null, 1, {}, { pitRule: 1 }, { pitDay: '2027-01-04' }, { pitDay: 'today', pitRule: 1 }, { ...pitOrder, pitRule: 1.5 }]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, pitOrder: bad } }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
+                expect(carriedRunOf({ ...row, pitOrder: bad }), JSON.stringify(bad)).not.toHaveProperty('pitOrder');
+            }
         });
 
         it('a beaten shiny still waiting for its answer rides both copies, also when the floor\'s own parts are dropped', () => {
@@ -309,6 +358,20 @@ describe('a suspended run on the wire', () => {
             expect(blobSuspendedRuns(wire)![0].pitParty).toEqual([{ ...copy, restockFloor: floor }]);
         }
         for (const bad of [0, -1, 107.5, '107']) expect(carriedRunOf(row(bad))?.pitParty, String(bad)).toEqual([copy]);
+    });
+
+    it("a Pit run's order rides both copies, a newer build's rule too, so a resume elsewhere lays its floors (doc 106 §5.3)", () => {
+        const copy = { rosterId: 'leader', species: 'Charmander', dexNo: 4, level: 24, xp: 1, moves: ['Ember'], heldItem: null };
+        const row = (order: object) => ({ ...SKY_TOWER, dungeonId: 'the-pit', id: 'the-pit', mode: 'pit', pitParty: [{ ...copy, ...order }] }) as PmdRunState;
+        for (const order of [{ pitDay: '2027-01-04', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: 2 }]) {
+            const record: SuspendedRunRecord = { ...suspendedRunState(row(order))!, slot: 1, storedAt: '2027-01-08T13:40:01.000Z' };
+            expect(parkedRunOf(record)?.pitParty).toEqual([{ ...copy, ...order }]);
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([row(order)]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)![0].pitParty).toEqual([{ ...copy, ...order }]);
+        }
+        for (const bad of [{ pitRule: 1 }, { pitDay: 'today', pitRule: 1 }, { pitDay: '2027-01-04', pitRule: '1' }]) {
+            expect(carriedRunOf(row(bad))?.pitParty, JSON.stringify(bad)).toEqual([copy]);
+        }
     });
 
     it('a hand only the parked row knows stays marked in both copies (`parked-hands.ts`)', () => {

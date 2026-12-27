@@ -5,6 +5,10 @@ import { EnemySpawner } from '../lib/turn-system';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { DecoyEntity } from '../lib/turn-system/decoy-entity';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * A leader switch is a rebuild on the floor the party is still standing on
@@ -184,6 +188,7 @@ function expeditionFloor() {
             floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
+            foeStrengthOn: () => undefined,
             restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,
             cafeMealOn: () => null,
             isTutorial: () => false,

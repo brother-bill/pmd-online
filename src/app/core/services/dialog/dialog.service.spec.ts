@@ -167,6 +167,20 @@ describe('DialogService', () => {
         expect(service.hasOpenDialogs()).toBe(false);
     });
 
+    it('says a full view is covered by a pane or by a second modal surface, never by itself', () => {
+        const release = service.holdModal();
+        expect(service.fullViewCovered()).toBe(false);
+        const releaseHub = service.holdModal();
+        expect(service.fullViewCovered()).toBe(true);
+        releaseHub();
+        expect(service.fullViewCovered()).toBe(false);
+        const pane = service.open(PlainDialogComponent);
+        expect(service.fullViewCovered()).toBe(true);
+        pane.close();
+        expect(service.fullViewCovered()).toBe(false);
+        release();
+    });
+
     it('tells the dialog under another that an Escape was for the one over it', () => {
         const escape = () => {
             const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });

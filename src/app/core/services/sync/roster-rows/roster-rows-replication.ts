@@ -22,6 +22,8 @@ import { rosterEntryDoc, withRosterLocal } from '../../save/roster-entry-doc';
 import {
     RosterBases,
     batchChanges,
+    fillChange,
+    filledResult,
     mergeRoster,
     planChange,
     sameText,
@@ -385,7 +387,36 @@ export class RosterRowsReplication {
         for (const batch of batchChanges(changes, BALANCE.rosterRows.batchSize)) {
             results.push(...(await this.send(batch, kept)));
         }
-        return this.apply(rows, results, kept);
+        return this.apply(rows, await this.fill(rows, results, kept), kept);
+    }
+
+    /**
+     * Rows that won over a change from here and leave out what this device
+     * knows of the Pokémon (`fillChange`): written again with it, on top of
+     * the server's word. Kept on the device alone it would never leave: RxDB
+     * takes an adopted row for what the server holds.
+     */
+    private async fill(
+        rows: readonly RosterWrite[],
+        results: readonly RosterChangeResult[],
+        kept: Set<string>,
+    ): Promise<readonly RosterChangeResult[]> {
+        const local = new Map(rows.map(row => [row.newDocumentState.id, row.newDocumentState]));
+        const fills = new Map<string, { readonly change: RosterRowChange; readonly row: RosterRow }>();
+        for (const result of results) {
+            const settled = settle(result);
+            if (settled.kind !== 'adopt' || !('row' in result) || !result.row) continue;
+            const change = await fillChange(settled.server, withRosterLocal(settled.doc, local.get(result.id)));
+            if (change) fills.set(result.id, { change, row: result.row });
+        }
+        const answers = new Map<string, RosterChangeResult>();
+        for (const batch of batchChanges([...fills.values()].map(fill => fill.change), BALANCE.rosterRows.batchSize)) {
+            for (const answer of await this.send(batch, kept)) {
+                const { change, row } = fills.get(answer.id)!;
+                answers.set(answer.id, filledResult(change, answer, row));
+            }
+        }
+        return results.map(result => answers.get(result.id) ?? result);
     }
 
     /**
@@ -491,14 +522,15 @@ export class RosterRowsReplication {
             this.unbacked.delete(id);
             if (settled.kind === 'drop' && !sent.get(id)?._deleted) gone.push(settled.row);
             if (settled.kind !== 'adopt') continue;
-            await this.bases.adopted(settled.doc, settled.server);
+            const local = sent.get(id);
+            const doc = withRosterLocal(settled.doc, local);
+            await this.bases.adopted(doc, settled.server);
             // The same Pokémon in the server's spelling: nothing to write, and
             // RxDB would forget the answer if it were handed over as a conflict.
-            const local = sent.get(id);
             const own = local && !local._deleted ? wireEntry(local) : null;
-            const theirs = wireEntry(settled.doc);
+            const theirs = wireEntry(doc);
             if (own && theirs && canonicalJson(own) === canonicalJson(theirs)) continue;
-            winners.push({ ...withRosterLocal(settled.doc, local), _deleted: false });
+            winners.push({ ...doc, _deleted: false });
         }
         // Removed through the save, which fills a vacated leader slot; the
         // delete that makes finds a tombstone and changes nothing.
@@ -528,6 +560,7 @@ export class RosterRowsReplication {
         const { asked } = this;
         this.asked = false;
         if (this.unreadable || host.busy() || !(asked || host.behind(this.since))) return nothing;
+        let filled = false;
         for (let tries = 0; tries < PULL_TRIES; tries++) {
             const { pushes } = this;
             // A read from 0 leaves tombstones out: what the server had and
@@ -548,9 +581,32 @@ export class RosterRowsReplication {
             }
             // Read before a change of this device's own landed: an older word
             // about that Pokémon than the one just given.
-            if (this.pushes === pushes) return this.deliver(internal, read, had);
+            if (this.pushes !== pushes) continue;
+            // Once a pull: a server that will not take it is not asked in a circle.
+            if (filled || !(await this.fillPulled(read.rows))) return this.deliver(internal, read, had);
+            filled = true;
         }
         return nothing;
+    }
+
+    /**
+     * `fill` for rows that are read: an older build wrote one, and left out
+     * what this device knows. True when any was sent, and the rows are then
+     * read again.
+     */
+    private async fillPulled(rows: ReadonlyMap<string, RosterRow>): Promise<boolean> {
+        const here = await this.run.collection.findByIds([...rows.keys()]).exec();
+        const changes: RosterRowChange[] = [];
+        for (const { id, entry } of rows.values()) {
+            const own = here.get(id);
+            const change = entry && own && (await fillChange(entry, withRosterLocal(rosterEntryDoc(entry), own.toJSON() as PmdRosterEntry)));
+            if (change) changes.push(change);
+        }
+        if (changes.length === 0) return false;
+        await this.run.host.clear();
+        const kept = new Set<string>();
+        for (const batch of batchChanges(changes, BALANCE.rosterRows.batchSize)) await this.send(batch, kept);
+        return true;
     }
 
     private notPulled(why: Exclude<RosterRowsRead['kind'], 'read'>): void {

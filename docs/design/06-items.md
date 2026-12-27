@@ -93,6 +93,13 @@ to a partner fills it, as an Apple does. The Gummi's 20 is
    Ammunition and on-hit berries/seeds keep their hit semantics: rocks
    bounce off teammates, supportive berries go off on them via
    `itemHitPeer`, and enemies never catch.
+   **Inside a wall (2026-12-26).** Whatever a body standing in the rock lets
+   go of (it faints, throws, is hit by Knock Off, or places it) comes down on
+   the nearest free floor tile the leader can walk to, never in the wall, where
+   only a Ghost could take it (`turn-system/wall-drop.ts`,
+   `TurnEngine.wallDropTile`). With no free tile on the whole floor it stays on
+   the nearest tile that has room, the wall included. No draw, and one client
+   picks the tile: the ordered drop carries it to the party.
 3. **Orb effects** — room/floor scope resolution reusing `range-resolver.ts`
    `room`/`floor` ranges.
 4. **Reviver Seed** — intercept in the faint path before defeat handling

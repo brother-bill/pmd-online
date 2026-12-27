@@ -1,5 +1,6 @@
-import { SEEDED_TEAM_VERDICTS } from '@singularity/pmd-contracts';
+import { SEEDED_SEALS, SEEDED_TEAM_VERDICTS } from '@singularity/pmd-contracts';
 import {
+    SEEDED_RECORD_SEALS,
     SEEDED_RECORD_TEAMS,
     beginSeededAttempt,
     betterSeededResult,
@@ -218,6 +219,35 @@ describe('seeded-records (doc 87 §4.4, SR-3)', () => {
             const recorded = { attemptKey: KEY, state: 'recorded', timeMs: 5 };
             for (const team of SEEDED_TEAM_VERDICTS) expect(read({ ...recorded, team })).toEqual({ ...recorded, team });
             for (const team of ['a-later-word', null, 3]) expect(read({ ...recorded, team })).toEqual(recorded);
+        });
+
+        it('keeps the week\'s rewarded mark through a checkpoint and a reload, and never on an attempt the server did not open (doc 87 §10.3)', () => {
+            const rewarded = attempt(WEEK, { salt: null, recording: { attemptKey: KEY }, rewarded: true });
+            const checked = checkpointSeededAttempt(beginSeededAttempt({}, 'weekly', rewarded).record, 'weekly', WEEK, CHECKPOINT, 1000);
+            expect(seededRecordOf(JSON.parse(JSON.stringify(checked))).weekly?.attempt?.rewarded).toBe(true);
+            const read = (raw: object) => seededRecordOf({ weekly: { attempt: raw } }).weekly?.attempt;
+            expect(read({ ...attempt(WEEK), rewarded: true })).not.toHaveProperty('rewarded');
+            expect(read({ ...rewarded, rewarded: 'yes' })).not.toHaveProperty('rewarded');
+        });
+
+        it('settles the rewarded attempt with what it paid, and reads the grant back tolerantly (doc 87 §10.2)', () => {
+            // Spelled out in the file, as the verdicts are.
+            expect(SEEDED_RECORD_SEALS).toEqual(SEEDED_SEALS);
+            const reward = { seal: 3 as const, vaultPoke: 1500, items: [{ itemId: 'reviver_seed', qty: 2 }], badges: ['trial-expert'] };
+            const owed = result(WEEK, { rewarded: true, recording: { attemptKey: KEY, state: 'pending' } });
+            const settled = settleSeededEnd(finishSeededAttempt({}, 'weekly', owed).record, 'weekly', { attemptKey: KEY, state: 'recorded', timeMs: 5, reward });
+            const back = seededRecordOf(JSON.parse(JSON.stringify(settled))).weekly?.result;
+            expect(back?.rewarded).toBe(true);
+            expect(back?.recording).toEqual({ attemptKey: KEY, state: 'recorded', timeMs: 5, reward });
+
+            const read = (grant: unknown) =>
+                seededRecordOf({ weekly: { result: { ...owed, recording: { attemptKey: KEY, state: 'recorded', timeMs: 5, reward: grant } } } }).weekly?.result
+                    ?.recording;
+            // No seal this build knows is no grant; anything else unreadable is left out of it.
+            for (const grant of [null, 'x', {}, { seal: 9 }, { seal: '3' }]) expect(read(grant)).toEqual({ attemptKey: KEY, state: 'recorded', timeMs: 5 });
+            expect(read({ seal: 1, vaultPoke: -4, items: [{ itemId: 7 }, { itemId: 'joy_seed', qty: 0 }, 3], badges: [1, 'trial-explorer'] })).toMatchObject({
+                reward: { seal: 1, vaultPoke: 0, items: [], badges: ['trial-explorer'] },
+            });
         });
     });
 });

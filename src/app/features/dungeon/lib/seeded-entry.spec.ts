@@ -196,16 +196,32 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         });
 
         it('says where a result stands with the server', () => {
-            expect(seededRecordingLine(t, RESULT)).toBe(enText('dungeon.seeded.record.unrecorded'));
-            expect(seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'pending' } })).toBe(
+            expect(seededRecordingLine(t, 'daily', RESULT)).toBe(enText('dungeon.seeded.record.unrecorded'));
+            expect(seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'pending' } })).toBe(
                 enText('dungeon.seeded.record.pending'),
             );
-            expect(seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.pace' } })).toBe(
+            expect(seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.pace' } })).toBe(
                 enText('dungeon.seeded.record.refused'),
             );
             expect(
-                seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 } }),
+                seededRecordingLine(t, 'daily', { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 } }),
             ).toBe('Recorded: B47F in 38:40 by the server\'s clock. Your friends see it on the friends board.');
+        });
+
+        it('a recorded weekly is on the friends board only when it was the rewarded attempt (doc 87 §10.5)', () => {
+            const recorded: SeededResult = { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: 1000 } };
+            const params = { floor: RESULT.floor, time: '0:01' };
+            expect(seededRecordingLine(t, 'weekly', recorded)).toBe(enInstant('dungeon.seeded.record.recorded_practice', params));
+            expect(seededRecordingLine(t, 'weekly', { ...recorded, rewarded: true })).toBe(enInstant('dungeon.seeded.record.recorded', params));
+        });
+
+        it('marks an attempt rewarded from the server\'s ticket alone (doc 87 §10.3)', () => {
+            const ticket = { attemptKey: ATTEMPT_KEY, key: '2026-W51', seed: 5, generatorVersion: 17 };
+            const attemptOf = (rewarded?: boolean) =>
+                seededStartOf('weekly', '2026-W51', { kind: 'recorded', ticket: { ...ticket, ...(rewarded === undefined ? {} : { rewarded }) } })?.attempt;
+            expect(attemptOf(true)).toMatchObject({ rewarded: true, recording: { attemptKey: ATTEMPT_KEY } });
+            expect(attemptOf(false)).not.toHaveProperty('rewarded');
+            expect(attemptOf()).not.toHaveProperty('rewarded');
         });
     });
 });

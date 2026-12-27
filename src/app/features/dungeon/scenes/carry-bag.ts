@@ -116,9 +116,9 @@ export function restoredRunBag(rows: readonly ParkedBagRow[]): ParkedBagRow[] {
  * steps, in this order:
  *
  * 1. The rank's slot cap goes on the run bag BEFORE anything is carried. The
- *    run store is a root singleton whose cap defaults to Normal's 16, so the
- *    first run after a page load used to carry a higher rank's bag into 16
- *    slots and leave the rest at home.
+ *    run store is a root singleton whose cap defaults to Normal's, so the
+ *    first run after a page load used to carry a higher rank's bag into
+ *    Normal's slots and leave the rest at home.
  * 2. The home bag is carried in (`carryBagIntoRun`), on a resume too. What a
  *    player took out of storage while the run was parked is in the home bag,
  *    and a resume that skipped the carry left it there: the run came back

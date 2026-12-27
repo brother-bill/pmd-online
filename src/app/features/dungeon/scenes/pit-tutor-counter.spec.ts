@@ -202,11 +202,25 @@ describe("the Pit relearner's counter in the scene", () => {
         await visit;
         expect(run.tutorMovesLeft()).toBe(BALANCE.pitRest.movesPerRun - 1);
         const parked = floor.saveRunState.mock.calls[0][0];
+        expect(parked.pitParty![0]).not.toHaveProperty('pitRule');
 
         run.startPitRun(7);
         expect(run.tutorMovesLeft()).toBe(BALANCE.pitRest.movesPerRun);
         run.resumeSaved(parked);
         expect(run.tutorMovesLeft()).toBe(BALANCE.pitRest.movesPerRun - 1);
+    });
+
+    it("a save names the order the run's dungeons come in, on the leader's row (doc 106 §5.3)", async () => {
+        const order = { pitDay: '2027-01-04', pitRule: 1 };
+        run.startPitRun(7, order);
+        run.pitAdvanceTo(REST_FLOOR);
+        const floor = await restFloor();
+        const visit = floor.walkUp();
+        (await floor.counter()).answer(LEADER_ORDER);
+        await visit;
+        const [leader, partner] = floor.saveRunState.mock.calls[0][0].pitParty!;
+        expect(leader).toMatchObject({ ...order, tutorMoves: 1 });
+        for (const field of ['pitDay', 'pitRule']) expect(partner).not.toHaveProperty(field);
     });
 
     it('left without an order, changes nothing and saves nothing', async () => {

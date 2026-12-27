@@ -11,7 +11,7 @@ import { pitDungeonLevel, pitEnemyLevel } from '../../../shared/config/pit-confi
 import type { SharedEnemyRoster } from '../../multiplayer/lib/enemy-roster';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import type { TurnEngine } from '../lib/turn-system/turn-engine';
-import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
+import { createEntityStats, createFoeStats } from '../lib/turn-system/entity-stats-factory';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { pitMiniBossAsks, pitMiniBossId, pitMiniBossItems, pitMiniBossShiny, pitMiniBossSpecies } from '../lib/pit-mini-boss';
 import { PIT_MINI_BOSS_DRAW, type PmdRecruitAsk } from '../../../shared/lib/recruit-ask/recruit-ask';
@@ -74,6 +74,7 @@ function floor(over: Partial<PitMiniBossHost> = {}) {
         runSeed: () => SEED,
         coatSalt: () => SALT,
         crowd: () => state.crowd,
+        strength: () => undefined,
         partyRoster: () => state.roster,
         tile: () => ({ x: 4, y: 5 }),
         drawStairs: () => void drawn.push(boss.stands() ? 'locked' : 'open'),
@@ -116,6 +117,18 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('standing it up', () => {
+    it('is brought to the floor as its wild Pokémon are, then given its HP (doc 106 §6)', async () => {
+        const strength = { stats: 0.7, exp: 0.8 };
+        const f = floor({ strength: () => strength });
+        await f.boss.arm(POOL);
+        const [body] = f.state.board!.bodies;
+        const wild = createFoeStats(SPECIES, pitEnemyLevel(FLOOR) + 3, strength);
+        expect(body.stats).toEqual({ ...wild, maxHp: Math.round(wild.maxHp * 1.5), hp: Math.round(wild.maxHp * 1.5) });
+        expect(body.stats.strength).toBe(strength);
+        // What a party member's copy is built with
+        expect(f.boss.statsFor(ID, SPECIES, body.stats.level)).toEqual(body.stats);
+    });
+
     it('is one of the floor\'s own, three levels up, with half again the HP, by the stairs, and says so', async () => {
         const f = floor();
         await f.boss.arm(POOL);

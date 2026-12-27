@@ -663,9 +663,8 @@ describe('HudDockComponent — every docked button has the neighbors’ box (own
 
     it('is the box the chat and the 2D/3D switch restate, which also stand outside the dock', () => {
         const chat = ruleIn('src/app/features/multiplayer/ui/chat/chat-widget.component.ts', '.chat-panel .lib-game-btn');
-        const help = ruleIn('src/app/features/multiplayer/ui/chat/chat-help.component.ts', ':host .lib-game-btn');
         const toggle = ruleIn('src/app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts', '.walk-toggle');
-        for (const [label, body] of [['chat', chat], ['chat help', help], ['2D/3D switch', toggle]] as const) {
+        for (const [label, body] of [['chat', chat], ['2D/3D switch', toggle]] as const) {
             expect(prop(body, 'border-radius'), label).toBe(token('radius'));
             expect(prop(body, 'padding'), label).toBe(token('padding'));
             expect(prop(body, 'border-width'), label).toBe(token('border-width'));

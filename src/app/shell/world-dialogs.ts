@@ -20,6 +20,7 @@ import { CreditsRollDialogComponent } from '../features/story/ui/dialog/credits-
 import { BulletinBoardDialogComponent } from '../features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { CraftingDialogComponent } from '../features/town/ui/dialog/crafting-dialog/crafting-dialog.component';
 import { FriendAreasDialogComponent } from '../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { GuildRollDialogComponent } from '../features/town/ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
 import { KecleonShopDialogComponent } from '../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../features/town/ui/dialog/storage-dialog/storage-dialog.component';
 import { TableDialogComponent } from '../features/town/ui/dialog/table-dialog/table-dialog.component';
@@ -31,3 +32,4 @@ registerDialog(FriendAreasDialogComponent);
 registerDialog(KecleonShopDialogComponent);
 registerDialog(BulletinBoardDialogComponent);
 registerDialog(CreditsRollDialogComponent);
+registerDialog(GuildRollDialogComponent);

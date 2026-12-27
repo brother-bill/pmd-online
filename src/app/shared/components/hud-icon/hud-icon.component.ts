@@ -86,6 +86,8 @@ export const HUD_ICON_PATHS = {
     'zoom-out':
         'M6.8 1.5a5.3 5.3 0 0 1 4.2 8.5l3.7 3.7-1.2 1.2-3.7-3.7A5.3 5.3 0 1 1 6.8 1.5Zm0 1.7a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2ZM4.7 6h4.2v1.6H4.7V6Z',
     whole: 'M2 2h4.5v1.7H3.7v2.8H2V2Zm7.5 0H14v4.5h-1.7V3.7H9.5V2ZM2 9.5h1.7v2.8h2.8V14H2V9.5Zm10.3 0H14V14H9.5v-1.7h2.8V9.5Z',
+    // Guild night's fishing: a fish, its eye cut out.
+    fish: 'M1 8c1.7-2.9 4-4.3 6.4-4.3 2 0 3.6 1 4.7 2.5L15 3.9v8.2l-2.9-2.3c-1.1 1.5-2.7 2.5-4.7 2.5C5 12.3 2.7 10.9 1 8Zm3.9-1.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z',
     // Moving a piece of furniture: across the view, up and down off the floor, and back.
     bookmark: 'M3.5 1.5h9v13L8 11.2l-4.5 3.3v-13Z',
     'arrow-left': 'M1.5 8 7 2.5l1.3 1.3L5 7.1h9.5v1.8H5l3.3 3.3L7 13.5 1.5 8Z',

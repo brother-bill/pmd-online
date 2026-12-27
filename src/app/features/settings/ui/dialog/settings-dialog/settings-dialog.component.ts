@@ -27,6 +27,7 @@ import { FullscreenService } from '../../../../../core/services/fullscreen/fulls
 import { TouchDeviceService } from '../../../../../core/services/touch-device/touch-device.service';
 import { ChatService } from '../../../../multiplayer/services/chat.service';
 import { FriendMessagesService } from '../../../../multiplayer/services/friend-messages.service';
+import { GuildMessagesService } from '../../../../multiplayer/services/guild-messages.service';
 import { BuildVersionService } from '../../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/auth-contract';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -583,6 +584,9 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </span>
                             </label>
                             <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
+                            <!-- What is kept of it, and what a tap on a line does: it was
+                                 in the chat's own help until that went (doc 23 §4). -->
+                            <p class="chat-hint chat-session-notice">{{ t('story.chat.sessionNotice') }}</p>
                         }
 
                         <!-- Friends chat (doc 84 §4.2, §4.4): the opt-in, off by default,
@@ -616,6 +620,24 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                                 </button>
                             </div>
                             <p class="chat-layout-reset-status" role="status" aria-live="polite">{{ friendMessagesCleared() ? t('story.chat.friends.cleared') : '' }}</p>
+
+                            <!-- The Guild channel (doc 102 §4, idea 3): off by default, on the
+                                 same terms, since it also decides which guildmates see them
+                                 around. Nothing said in it is kept, so there is nothing to clear. -->
+                            <label libGameChoice class="toggle-row">
+                                <input
+                                    id="guild-chat-toggle"
+                                    type="checkbox"
+                                    libGameCheckbox
+                                    aria-describedby="guild-chat-hint"
+                                    [checked]="guildMessages.enabled()"
+                                    (change)="onGuildChatToggle($event)" />
+                                <span class="toggle-label">{{ t('story.chat.guild.label') }}</span>
+                                <span class="pct" aria-hidden="true">
+                                    {{ guildMessages.enabled() ? t('story.chat.on') : t('story.chat.off') }}
+                                </span>
+                            </label>
+                            <p id="guild-chat-hint" class="chat-hint">{{ t('story.chat.guild.hint') }}</p>
                         }
                         }
                         @case ('controls') {
@@ -1262,6 +1284,7 @@ export class SettingsDialogComponent {
     });
     protected readonly chat = inject(ChatService);
     protected readonly friendMessages = inject(FriendMessagesService);
+    protected readonly guildMessages = inject(GuildMessagesService);
     /** Set by Clear message history; the status line under it says so. */
     protected readonly friendMessagesCleared = signal(false);
     protected readonly buildVersion = inject(BuildVersionService);
@@ -1630,6 +1653,11 @@ export class SettingsDialogComponent {
 
     protected onFriendMessagesToggle(event: Event): void {
         void this.friendMessages.setEnabled((event.target as HTMLInputElement).checked);
+        this.blip();
+    }
+
+    protected onGuildChatToggle(event: Event): void {
+        void this.guildMessages.setEnabled((event.target as HTMLInputElement).checked);
         this.blip();
     }
 

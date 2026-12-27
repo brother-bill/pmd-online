@@ -580,3 +580,65 @@ describe('PokemonSpriteManager reported resource failure ownership', () => {
         manager.destroy();
     });
 });
+
+describe('a sheet wider than the GPU takes', () => {
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    /**
+     * Phaser's side of the fold: every sheet is one 4-frame row 96px wide,
+     * and `limit` is the texture limit. A folded copy goes back in the game's
+     * textures under its own key.
+     */
+    function gpu(limit: number, foldable = true) {
+        const fake = fakePhaserScene(makeSpriteManifest(['Special2']));
+        const folded = new Map<string, { source: HTMLCanvasElement; frames: Record<string, { frame: { x: number; y: number } }> }>();
+        const { exists, get } = fake.scene.textures;
+        const add = vi.fn((key: string, source: HTMLCanvasElement, data: { frames: Record<string, { frame: { x: number; y: number } }> }) => {
+            // The unusable one goes before its copy is made, or Phaser refuses the key.
+            expect(exists(key)).toBe(false);
+            folded.set(key, { source, frames: data.frames });
+            return {};
+        });
+        Object.assign(fake.scene, { renderer: { getMaxTextureSize: () => limit } });
+        Object.assign(fake.scene.textures, {
+            exists: (key: string) => folded.has(key) || exists(key),
+            get: (key: string) => ({
+                ...get(key),
+                has: (name: string) => folded.has(key) ? name in folded.get(key)!.frames : /_000_\d{3}\.png$/.test(name),
+                getSourceImage: () => folded.get(key)?.source ?? { width: 96, height: 24 },
+                getFrameNames: () => [0, 1, 2, 3].map(i => `Special2-${key.includes('_Shadow_') ? 'Shadow' : 'Anim'}_000_00${i}.png`),
+                get: (name: string) => ({ cutX: 24 * Number(name.slice(-5, -4)), cutY: 0, cutWidth: 24, cutHeight: 24, customData: { trimmed: false } }),
+            }),
+            addAtlasJSONHash: add,
+        });
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(foldable ? { drawImage: vi.fn() } as never : null);
+        return { ...fake, add, folded };
+    }
+
+    it('folds the body and its shadow once, before their animations, with the same frame names', async () => {
+        const { scene, add, folded, createdAnims } = gpu(48);
+        const manager = new PokemonSpriteManager(scene, '0025');
+        await manager.initialize();
+        expect([...folded.keys()]).toEqual(['Special2_Anim_0025_0000', 'Special2_Shadow_0025_0000']);
+        const body = folded.get('Special2_Anim_0025_0000')!;
+        expect([body.source.width, body.source.height]).toEqual([48, 48]);
+        expect(body.frames['Special2-Anim_000_003.png']).toEqual({ trimmed: false, frame: { x: 24, y: 24, w: 24, h: 24 } });
+        expect(createdAnims).toEqual(['0025_0000_Special2_down', '0025_0000_Special2_shadow_down']);
+        // A second body of the species takes the folded sheets as they are.
+        await new PokemonSpriteManager(scene, '0025').initialize();
+        expect(add).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves a sheet the GPU takes alone', async () => {
+        const { scene, add, createdAnims } = gpu(4096);
+        await new PokemonSpriteManager(scene, '0025').initialize();
+        expect(add).not.toHaveBeenCalled();
+        expect(createdAnims).toHaveLength(2);
+    });
+
+    it('makes no animation of a sheet it could not fold, so no black square is ever played', async () => {
+        const { scene, createdAnims } = gpu(48, false);
+        await new PokemonSpriteManager(scene, '0025').initialize();
+        expect(createdAnims).toEqual([]);
+    });
+});

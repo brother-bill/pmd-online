@@ -41,9 +41,9 @@ export class OwnLookService {
     /** The run writing the queue, until it is empty; null with nothing to write. */
     private draining: Promise<void> | null = null;
 
-    /** The earned pieces this player owns, read fresh from the save (free pieces are everyone's). */
+    /** The earned pieces this player owns, read fresh from the save and the player card (free pieces are everyone's). */
     owned(): Promise<ReadonlySet<string>> {
-        return this.ownership.load();
+        return this.ownership.load({ askCard: true });
     }
 
     /**

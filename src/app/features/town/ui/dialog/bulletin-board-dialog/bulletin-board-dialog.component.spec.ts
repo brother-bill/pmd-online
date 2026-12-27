@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { inject } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../../../shared/events';
@@ -11,10 +11,11 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { esInstant } from '../../../../../../testing/es-pack';
 import { onTestFinished, vi } from 'vitest';
-import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
+import { DAILY_POOLS_FROM_DAY, dailyJobsFor, gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { GuildEmblem, Mission } from '@singularity/pmd-contracts';
+import { LAMPKEEPERS_EMBLEM } from '../../../services/guild-roll/guild-roll.model';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -34,17 +35,20 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import { RescueService } from '../../../../dungeon/services/rescue.service';
+import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { GuildRollService } from '../../../services/guild-roll/guild-roll.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { FakePartyGoods } from '../../../../../../testing/fake-party-goods';
-import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import { fakeTownRecords } from '../../../../../../testing/fake-town-records';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { getTownFeature } from '../../../../../shared/config/town/town-features';
 import { enInstant } from '../../../../../../testing/en-pack';
+import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { placementFor, REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
@@ -97,11 +101,14 @@ describe('BulletinBoardDialogComponent', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<BulletinBoardDialogComponent>>;
     /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
     let missionDocs: unknown[];
+    /** What the save's progress says is cleared (`notice-reach.ts` reads it). */
+    let clearedIds: string[];
 
     let goods: FakePartyGoods;
 
     beforeEach(async () => {
         missionDocs = [];
+        clearedIds = DUNGEON_REGISTRY.map(def => def.id);
         await TestBed.configureTestingModule({
             imports: [BulletinBoardDialogComponent],
             providers: [
@@ -113,7 +120,7 @@ describe('BulletinBoardDialogComponent', () => {
                 { provide: DungeonSpawnTablesService, useValue: { tables: () => null, load: async () => ({}) } },
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
-                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                fakeTownRecords(),
                 (goods = new FakePartyGoods()).provider(),
                 // The build plays today's seeded run: the generator today's
                 // game day is pinned to, whatever the pins say (#7345).
@@ -143,7 +150,9 @@ describe('BulletinBoardDialogComponent', () => {
                     useValue: {
                         listRunStates: async () => [],
                         getProgress: async () => ({
-                            clearedIds: [],
+                            // Every dungeon cleared unless a test says otherwise:
+                            // the whole board is within this team's story.
+                            clearedIds,
                             highestUnlockedIndex: 1,
                         }),
                     },
@@ -152,7 +161,8 @@ describe('BulletinBoardDialogComponent', () => {
                     provide: RescueService,
                     useValue: { listOpen: async () => [], listMine: async () => [] },
                 },
-                { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
+                { provide: GuildRollService, useValue: { myGuild: () => null, loadMine: async () => undefined } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => false, user: () => null } },
                 {
                     provide: StoryStateService,
                     useValue: { hasBeat: async () => false, markBeat: async () => undefined },
@@ -310,6 +320,80 @@ describe('BulletinBoardDialogComponent', () => {
         const rows = el.querySelectorAll('.missions li');
         expect(rows).toHaveLength(1);
         expect(rows[0].textContent).toContain('Abandon');
+    });
+
+    describe('holds back the notices past this team\'s story (owner 2026-12-23)', () => {
+        let board: Mission[];
+        const ACT1_START = ['tiny-woods', 'frosty-forest'];
+        const listed = (el: HTMLElement) => [...el.querySelectorAll('.missions li:not(.empty)')];
+
+        /** Pin the first day whose board has a notice at one of `ids`. */
+        function dayWith(ids: readonly string[]): void {
+            let time = Date.UTC(2026, 9, 5, 12);
+            for (; ; time += 24 * 60 * 60 * 1000) {
+                board = generateDailyBoard(gameDayKey(new Date(time)));
+                if (board.some(mission => ids.includes(mission.dungeonId))) break;
+            }
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date(time));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+        }
+        const accepted = (mission: Mission) => ({
+            id: mission.id, boardDate: mission.id.slice(6, 16), missionJson: mission, status: 'accepted', progress: {},
+            acceptedAt: '2026-10-05T08:00:00.000Z',
+        });
+
+        it('shows a new team only the rows it has come to, as the seed wrote them', async () => {
+            // Mt. Thunder's door opens with Frosty Forest's, and is still not named.
+            dayWith(['mt-thunder']);
+            clearedIds = ['tiny-woods'];
+            const el = await render();
+            const expected = board.filter(mission => ACT1_START.includes(mission.dungeonId));
+            expect(listed(el)).toHaveLength(expected.length);
+            expect(expected.length).toBeLessThan(board.length);
+        });
+
+        it('says the board is bare when no notice is in reach, and never before the save is read', async () => {
+            dayWith(['mt-thunder']);
+            clearedIds = [];
+            const pending = TestBed.createComponent(BulletinBoardDialogComponent);
+            pending.detectChanges();
+            const first = pending.nativeElement as HTMLElement;
+            expect(listed(first)).toHaveLength(0);
+            expect(first.querySelector('.missions li.empty')!.textContent).toBe('');
+            pending.destroy();
+
+            const el = await render();
+            expect(el.querySelector('.missions li.empty')!.textContent).toBe(boardInstant('story.board.empty.daily'));
+        });
+
+        it("from the pools' first day a new team has jobs in the dungeons it has reached, and no others", async () => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date(`${DAILY_POOLS_FROM_DAY}T17:00:00Z`));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            clearedIds = [...ACT1_START];
+            await render();
+            const expected = dailyJobsFor({ dateUtc: DAILY_POOLS_FROM_DAY, reached: ACT1_START, posted: [] });
+            expect(expected).toHaveLength(5);
+            expect(fixture.componentInstance['rows']().map(row => row.id)).toEqual(expected.map(job => job.id));
+        });
+
+        it('keeps a job already accepted, on the daily tab and on the Accepted tab', async () => {
+            dayWith(['mt-blaze']);
+            clearedIds = ['tiny-woods'];
+            const taken = board.find(mission => mission.dungeonId === 'mt-blaze')!;
+            missionDocs = [accepted(taken)];
+            const el = await render();
+            const labels = listed(el).map(row => row.querySelector('button')!.textContent!.trim());
+            expect(labels).toContain('Accepted');
+            clickTab(el, 'Accepted');
+            expect(listed(el)).toHaveLength(1);
+            expect(listed(el)[0].querySelector('button')!.textContent!.trim()).toBe('Abandon');
+        });
     });
 
     /**
@@ -724,7 +808,7 @@ describe('BulletinBoardDialogComponent', () => {
         const confirm = vi.fn().mockResolvedValue(true);
         const closed = new Subject<void>();
         TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn(), closed } });
-        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: 1 }) } });
         TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => openJobs, listMine, cancel, complete, lapsedClaimState, claimOutcome, release, drop } });
         TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
         TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string; team?: string; title?: string }) =>
@@ -917,7 +1001,7 @@ describe('BulletinBoardDialogComponent', () => {
         let release!: (job: RescueJob) => void;
         h.cancel.mockImplementation(() => new Promise<RescueJob>(resolve => { release = resolve; }));
         let account = 1;
-        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, get accountVersion() { return account; } } });
+        TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: account }), get accountVersion() { return account; } } });
         await render();
         const emit = vi.spyOn(EventBus, 'emit');
         try {
@@ -1018,10 +1102,68 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 
+    // The new claim lapses 20 minutes after it is made (api-time's
+    // `RESCUE_CLAIM_START_WINDOW_MS`), so somebody has to ask again before
+    // that. Nobody did: a rescuer who came back later was asked to claim the
+    // same rescue again, every time, and it never turned in.
+    it('keeps asking for the confirmation of a rescue claimed again, as its notice promises', async () => {
+        const h = await turnInRefused(h => {
+            h.complete.mockResolvedValueOnce({ kind: 'refused', code: 'claim-expired' })
+                .mockResolvedValue({ kind: 'refused', code: 'rescue-too-soon' });
+            h.lapsedClaimState.mockResolvedValue('claimable');
+            h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob() });
+        });
+        expect(h.notice).toBe('story.rescue.reclaimed');
+        expect(h.complete).toHaveBeenCalledTimes(2);
+        expect(TestBed.inject(RescueConfirmService).retrying(42)).toBe(true);
+    });
+
+    it('says so when a turn-in breaks, and leaves the job on the list', async () => {
+        const h = await turnInRefused(h => h.complete.mockRejectedValue(new Error('broken')));
+        expect(h.notice).toBe('story.turn-in-summary.failed');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.setMissionStatus).not.toHaveBeenCalled();
+    });
+
+    it('says a finished rescue needs a sign-in, and keeps it', async () => {
+        const h = await turnInRefused(h => h.complete.mockResolvedValue({ kind: 'unavailable', signedOut: true }));
+        expect(h.notice).toBe('story.rescue.turn-in-signed-out');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+    });
+
+    it('says on the row that a finished rescue waits, and that it holds no place', async () => {
+        rescueProviders([]);
+        missionDocs = [
+            { id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob()), progress: {} },
+            { id: 'player-rescue-43', status: 'accepted', missionJson: rescueJobToMission(rescueJob({ id: 43 })), progress: {} },
+        ];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        const rows = [...el.querySelectorAll<HTMLElement>('.missions .mission')];
+        expect(rows.map(row => row.textContent?.includes('story.rescue.finished-waiting'))).toEqual([true, false]);
+    });
+
+    it('takes a new rescue while finished ones still wait for the guild', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'gone' });
+        missionDocs = Array.from({ length: BOARD.maxAcceptedMissions }, (_, i) => ({
+            id: `player-rescue-${100 + i}`, boardDate: '', status: 'completed', progress: { reached: true },
+            missionJson: rescueJobToMission(rescueJob({ id: 100 + i })), acceptedAt: '2026-12-26T08:00:00.000Z',
+        }));
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
+    });
+
     it.each([
         ['declined', 'claimable', false, 'story.rescue.claim-expired', true],
         ['no longer open', 'gone', true, 'story.rescue.claim-taken', true],
-        ['unreachable', 'unreachable', true, 'story.rescue.unavailable', false],
+        ['unreachable', 'unreachable', true, 'story.rescue.reclaim-unavailable', false],
     ] as const)('settles a lapsed claim that is %s', async (_case, state, agree, notice, abandons) => {
         const h = await turnInRefused(h => {
             h.complete.mockResolvedValue({ kind: 'refused', code: 'claim-expired' });
@@ -1030,7 +1172,8 @@ describe('BulletinBoardDialogComponent', () => {
         });
         expect(h.notice).toBe(notice);
         expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
-        expect(h.claimOutcome).not.toHaveBeenCalled();
+        // A job the list leaves out is still asked for: the claim is the last word.
+        expect(h.claimOutcome).toHaveBeenCalledTimes(state === 'gone' ? 1 : 0);
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 
@@ -1493,6 +1636,61 @@ describe('BulletinBoardDialogComponent', () => {
         ]);
     });
 
+    // ─── Doc 102 §4 idea 4: a guildmate's SOS first, with the guild's emblem ───
+
+    describe("a guildmate's SOS", () => {
+        const guild = signal<{ emblem: GuildEmblem } | null>(null);
+        const loadMine = vi.fn(async () => { guild.set({ emblem: LAMPKEEPERS_EMBLEM }); });
+        const titles = (el: HTMLElement) => rescueRows(el).map(row => /Team \w+/.exec(row.querySelector('.mission-title')!.textContent!)![0]);
+        const board = [
+            rescueJob({ id: 1, status: 'open', floor: 1, teamName: 'Team One', fromGuildmate: false }),
+            rescueJob({ id: 2, status: 'open', floor: 6, teamName: 'Team Six', fromGuildmate: true }),
+            rescueJob({ id: 3, status: 'open', floor: 2, teamName: 'Team Two', fromGuildmate: false }),
+            rescueJob({ id: 4, status: 'open', floor: 5, teamName: 'Team Five', fromGuildmate: true, rescuersOnTheWay: 1 }),
+        ];
+        beforeEach(() => {
+            guild.set(null);
+            loadMine.mockClear();
+            rescueProviders([]);
+            allUnlocked();
+            TestBed.overrideProvider(GuildRollService, { useValue: { myGuild: guild, loadMine } });
+        });
+
+        it('stands first, with the emblem, the words and the same words in the button name', async () => {
+            openJobs = board;
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(titles(el)).toEqual(['Team Five', 'Team Six', 'Team One', 'Team Two']);
+            const rows = rescueRows(el);
+            expect(rows.map(row => row.querySelector('.guildmate')?.textContent)).toEqual(['Your guildmate', 'Your guildmate', undefined, undefined]);
+            expect(rows.map(row => row.querySelector('app-guild-emblem') !== null)).toEqual([true, true, false, false]);
+            const names = rows.map(row => row.querySelector('button')!.getAttribute('aria-label')!);
+            expect(names[0]).toBe('Your guildmate. Claim rescue for Team Five: 1 rescuer already on the way. ' +
+                'Set out before the first rescue lands and you get the item too');
+            expect(names[1]).toBe('Your guildmate. Claim rescue for Team Six');
+            expect(names[2]).toBe('Claim rescue for Team One');
+            expect(loadMine).toHaveBeenCalledOnce();
+        });
+
+        it('keeps the words when the guild cannot be read, and draws no emblem', async () => {
+            loadMine.mockImplementationOnce(async () => undefined);
+            openJobs = board;
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(rescueRows(el)[0].querySelector('.guildmate')!.textContent).toBe('Your guildmate');
+            expect(el.querySelector('app-guild-emblem')).toBeNull();
+        });
+
+        it('leaves the board as it was for an older server, and asks for no guild', async () => {
+            openJobs = board.map(({ fromGuildmate: _, ...job }) => job);
+            const el = await render();
+            clickTab(el, 'Rescues');
+            expect(titles(el)).toEqual(['Team One', 'Team Two', 'Team Five', 'Team Six']);
+            expect(el.querySelector('.guildmate, app-guild-emblem')).toBeNull();
+            expect(loadMine).not.toHaveBeenCalled();
+        });
+    });
+
     it.each([false, true])('accepts an SOS with rescuers already on the way (rewardClaimed %s)', async rewardClaimed => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Race', rewardClaimed, rewardItemId: 'joy_seed', rescuersOnTheWay: 3 })];
@@ -1817,7 +2015,7 @@ describe('BulletinBoardDialogComponent', () => {
                     acceptMission: async () => 'accepted',
                 },
             });
-            TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+            TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true, user: () => ({ id: 1 }) } });
             TestBed.overrideProvider(RescueService, { useValue: { listOpen, listMine: async () => [] } });
             TestBed.overrideProvider(StoryStateService, { useValue: { hasBeat: async () => false, markBeat } });
             // The empty line is the region prop's own, read as a player reads it.

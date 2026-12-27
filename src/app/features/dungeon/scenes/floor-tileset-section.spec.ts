@@ -40,8 +40,10 @@ function sceneOn(floor: number, wearing: string) {
     return { scene, buildDungeon };
 }
 
-async function advance(floor: number, wearing: string): Promise<[string, number]> {
+/** Down the stairs, or down a shortcut to `landing`. */
+async function advance(floor: number, wearing: string, landing?: number): Promise<[string, number]> {
     const { scene, buildDungeon } = sceneOn(floor, wearing);
+    if (landing !== undefined) Object.assign(scene, { shortcutPending: { from: floor, landing } });
     const advanceFloor = (DungeonScene.prototype as unknown as { advanceFloor(): Promise<void> }).advanceFloor;
     await expect(advanceFloor.call(scene)).rejects.toBe(STOP);
     expect(buildDungeon).toHaveBeenCalledTimes(1);
@@ -73,6 +75,14 @@ describe("the stairs into a deeper section (#7034)", () => {
 
     it("leave a stand-in at the next section's first floor", async () => {
         expect(await advance(6, 'TinyWoods')).toEqual(['PurityForest6', 7]);
+    });
+
+    it('a shortcut over whole sections wears the one it lands in, and builds nothing between (doc 105)', async () => {
+        expect(await advance(3, 'PurityForest2', 11)).toEqual(['PurityForest7', 11]);
+        // Onto the first floor of a section, and inside the one it left
+        expect(await advance(3, 'PurityForest2', 7)).toEqual(['PurityForest6', 7]);
+        expect(await advance(4, 'PurityForest4', 6)).toEqual(['PurityForest4', 6]);
+        expect(await advance(4, 'TinyWoods', 6)).toEqual(['TinyWoods', 6]);
     });
 });
 

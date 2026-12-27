@@ -38,6 +38,17 @@ export interface HudDockView {
     readonly compact: Signal<boolean>;
     /** Give focus back to the view: the canvas the chat normally hands it to is underneath. */
     readonly focusBack: () => void;
+    /**
+     * May the emote wheel open over the view now? A view that leaves it out
+     * never has the wheel over it, as no dialog does. The wheel closes, and
+     * sends nothing, when this turns false while it is up.
+     */
+    readonly emotes?: Signal<boolean>;
+    /**
+     * Does the view answer this pad button itself, by the player's bindings?
+     * Then it is not the emote wheel's hold there: one press, one thing.
+     */
+    readonly takesPadButton?: (button: number) => boolean;
 }
 
 /**
@@ -50,6 +61,13 @@ export interface HudDockClearance {
     readonly bottom: number;
     readonly top: number;
 }
+
+/**
+ * The id of the chat's live region, which says each arriving line once. It is
+ * outside a full view, whose modal dialog can hide it from a screen reader,
+ * so a view the chat docks in takes it in (`FullViewComponent.owns`).
+ */
+export const CHAT_SAID_ID = 'pmd-chat-said';
 
 /** Nothing docked in the box. */
 export const NO_DOCK_CLEARANCE: HudDockClearance = { bottom: 0, top: 0 };
@@ -244,7 +262,8 @@ export const HUD_DOCK_TOP_START_VAR = '--hud-dock-top-start';
  * in `phaser-game.component.html` lays them out.
  *
  * Orders in use, so a new item picks a free slot rather than guessing:
- * 0 the chat (the start lane, or the row under an upright canvas), 10 the "3D view" button a room
+ * 0 the chat (the start lane, or the row under an upright canvas), 1 the
+ * emote wheel's button beside its icon (over a full view only), 10 the "3D view" button a room
  * (`Home3dWalkHostComponent`) or a camp (`Camp3dWalkHostComponent`) shows
  * while its 3D view is down after a failure; a room and its camp are never
  * up at once — 11 the camp's "[F6] On-screen

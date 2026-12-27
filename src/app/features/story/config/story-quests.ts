@@ -191,7 +191,9 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'torchic-blaze-walk',
         titleKey: 'story.quest-title.torchic-blaze-walk',
-        requires: { rankTier: 2 },
+        // Moltres keeps the summit: Bronze alone would send a team there
+        // before the guild does (owner 2026-12-23).
+        requires: { rankTier: 2, dungeonCleared: 'mt-thunder' },
         intro: [
             'story.quest.torchic-blaze-walk.intro.1',
             'story.quest.torchic-blaze-walk.intro.2',
@@ -445,7 +447,9 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'beasts-thunder-relic',
         titleKey: 'story.quest-title.beasts-thunder-relic',
-        requires: {},
+        // Raikou runs the field. Bronze opens it (`the-crater-dare`), and
+        // the job waits for the birds all the same (owner 2026-12-23).
+        requires: { dungeonCleared: 'mt-blaze' },
         intro: [
             'story.quest.beasts-thunder-relic.intro.1',
             'story.quest.beasts-thunder-relic.intro.2',

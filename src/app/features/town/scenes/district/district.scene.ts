@@ -190,6 +190,9 @@ import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant
 import { portraitLooksOf } from '../../../../shared/lib/portraits/species-portrait';
 import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
+import { GhostNameplate } from './ghost-nameplate';
+import { GuildMarkService } from '../../services/guild-roll/guild-mark.service';
+import { GuildEmblemSheetService } from '../../ui/guild-emblem/guild-emblem-sheet.service';
 import { townGhostLabel, visibleTownPeers } from '../../../multiplayer/lib/town-peers';
 import type { GhostLabelView } from '../../../multiplayer/lib/town-peers';
 import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';
@@ -362,6 +365,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private readonly chatCapture = inject(ChatService);
     /** The wheel's send, for the emotes a body does by itself (`mountIdleEmotes`). */
     private readonly emotes = inject(EmoteService);
+    protected readonly guildMarks = inject(GuildMarkService);
+    private readonly guildEmblems = inject(GuildEmblemSheetService);
     /** The player card (parent #4541): a peer's ghost opens it, on maps that say so (`peerCardsEnabled`). */
     protected readonly playerCard = inject(PlayerCardService);
     /**
@@ -3352,7 +3357,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /** A ghost's floating label: the name, and its party tag (doc 50 §7a.3). */
     protected ghostLabel(peer: PeerPresence): GhostLabelView {
-        return townGhostLabel(this.session, peer, this.storyText('story.party.tag.yours'));
+        return townGhostLabel(this.session, peer, this.storyText('story.party.tag.yours'), this.guildMarks.of(peer));
+    }
+
+    /** A ghost's label at its head, with its Guild's emblem before it. */
+    protected addGhostNameplate(x: number, y: number, view: GhostLabelView): GhostNameplate {
+        const words = makeWorldTextReadable(this.addDistrictText(x, y, view.text, 8, { color: view.colour }))
+            .setOrigin(0.5, 1)
+            .setDepth(DISTRICT_DEPTHS.ghostLabel);
+        return new GhostNameplate(this, words, this.guildEmblems, view.emblem);
     }
 
     /**
@@ -3368,10 +3381,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private ghosts(): PeerGhostLayer {
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
             labelDy: GHOST_LABEL_DY_PX,
-            addLabel: (x, y, view) =>
-                makeWorldTextReadable(this.addDistrictText(x, y, view.text, 8, { color: view.colour }))
-                    .setOrigin(0.5, 1)
-                    .setDepth(DISTRICT_DEPTHS.ghostLabel),
+            addLabel: (x, y, view) => this.addGhostNameplate(x, y, view),
             labelFor: peer => this.ghostLabel(peer),
             sort: (sprite, shadow) => void sortMonByFeet(sprite, shadow),
             viewRect: () => this.ghostViewRect(),
@@ -3782,9 +3792,18 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             playSfx: key => void this.emoteSfx.play(key).catch(() => undefined),
             announce: text => void this.exitAnnouncer?.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
-            isActive: () => this.scene.isActive(),
+            isActive: () => this.scene.isActive() && !this.chatShownElsewhere(),
         });
         this.watchEmoteBells();
+    }
+
+    /**
+     * Does another view draw this map's speakers now, their bubbles and
+     * emotes with them? This one then performs and announces nothing, so
+     * nothing is said twice.
+     */
+    protected chatShownElsewhere(): boolean {
+        return false;
     }
 
     /**

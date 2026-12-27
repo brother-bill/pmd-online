@@ -294,6 +294,14 @@ export class DialogService {
      */
     readonly hasOpenPanes = computed(() => this.openCount() > 0);
 
+    /**
+     * True while anything stands over the one full view that is up: a CDK
+     * pane, or a second surface holding the modal flag (the Dev tools hub).
+     * For what may open over that view, and only over it: the emote wheel at
+     * the pond.
+     */
+    readonly fullViewCovered = computed(() => this.openCount() > 0 || this.modalHolds() > 1);
+
     constructor() {
         this.documentRef.addEventListener('keydown', this.onKeydown, true);
         this.documentRef.addEventListener('keyup', this.onKeyup, true);

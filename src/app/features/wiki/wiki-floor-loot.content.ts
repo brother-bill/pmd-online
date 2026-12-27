@@ -5,14 +5,14 @@
  *
  * Every number is `lib/floor-loot.ts`, which reads the floor builder's own
  * tables (`floorLootPool`, `TREASURE_SUBPOOL`, `LOOKALIKE_LOOT`,
- * `EOS_SIGNATURE_LOOT`, `BURIED_LOOT_TABLE` and `BALANCE.floorLoot`), so the
+ * `SIGNATURE_LOOT`, `BURIED_LOOT_TABLE` and `BALANCE.floorLoot`), so the
  * page follows the game. Each static dungeon page (`scripts/site-pages/
  * pages/dungeons/`) prints its own dungeon's pool from the same module and
  * links here; this page holds the rules and every theme × band pool.
  */
 import { BALANCE } from '../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
-import { POKE_MONEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
+import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, getItemDef } from '../../shared/config/item-registry';
 import type { LootBand, LootTheme } from '../../shared/lib/items/floor-loot-pool';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import {
@@ -23,6 +23,7 @@ import {
     bandMultipliers,
     bandPoolRows,
     floorTileOdds,
+    hasOwnSignatures,
     plainPoolKey,
     tagsOfTheme,
     themeMultipliers,
@@ -94,11 +95,25 @@ export function floorRangeName(from: number, to: number): string {
     return from === to ? `B${from}F` : `B${from}F–B${to}F`;
 }
 
+/** Every Gummi of one type, by id: the 18 a band raises together. */
+const TYPE_GUMMI_IDS: readonly string[] = Object.values(ITEM_REGISTRY)
+    .filter(def => def.effect.kind === 'iq-gain' && def.effect.gummiType !== undefined)
+    .map(def => def.id);
+
+/** The names of `itemIds`, all the type Gummis together as one entry when every one is there. */
+function groupNames(itemIds: readonly string[]): string[] {
+    if (!TYPE_GUMMI_IDS.every(id => itemIds.includes(id))) return itemIds.map(lootItemName);
+    return [
+        ...itemIds.filter(id => !TYPE_GUMMI_IDS.includes(id)).map(lootItemName),
+        `the ${TYPE_GUMMI_IDS.length} type Gummis`,
+    ];
+}
+
 /** `×2: Apple and Big Apple. ×0.5: Gravelerock`: a row of multipliers, grouped by size. */
 function multiplierWords(rows: readonly LootMultiplier[]): string {
     const groups = new Map<number, string[]>();
-    for (const row of rows) groups.set(row.multiplier, [...(groups.get(row.multiplier) ?? []), lootItemName(row.itemId)]);
-    return [...groups].map(([multiplier, names]) => `×${multiplier}: ${listAnd(names)}`).join('. ');
+    for (const row of rows) groups.set(row.multiplier, [...(groups.get(row.multiplier) ?? []), row.itemId]);
+    return [...groups].map(([multiplier, ids]) => `×${multiplier}: ${listAnd(groupNames(ids))}`).join('. ');
 }
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(dungeon => dungeon.id === id)?.displayName ?? id;
@@ -213,8 +228,13 @@ export const DUNGEON_LOOT_TABLE: WikiTable = {
     ]),
 };
 
-/** How many dungeons have signature items on some floor. */
-export const SIGNATURE_DUNGEON_COUNT = DUNGEON_LOOT.filter(loot => loot.ranges.some(range => range.signatures.length > 0)).length;
+const SIGNATURE_DUNGEONS = DUNGEON_LOOT.filter(loot => loot.ranges.some(range => range.signatures.length > 0));
+
+/** How many dungeons have their Explorers of Sky namesake's signature items on some floor. */
+export const EOS_SIGNATURE_DUNGEON_COUNT = SIGNATURE_DUNGEONS.filter(loot => !hasOwnSignatures(loot.dungeonId)).length;
+
+/** How many later dungeons have signature items of our own. */
+export const OWN_SIGNATURE_DUNGEON_COUNT = SIGNATURE_DUNGEONS.filter(loot => hasOwnSignatures(loot.dungeonId)).length;
 
 // ─── The walls ───
 
@@ -249,6 +269,7 @@ export const FLOOR_LOOT_SECTION: WikiSection = {
         'src/app/shared/config/balance.config.ts',
         'src/app/shared/config/item-registry.ts',
         'src/app/shared/config/eos-signature-loot.generated.ts',
+        'src/app/shared/config/late-signature-loot.config.ts',
         'src/app/shared/config/lookalike-loot.ts',
         'src/app/shared/config/buried-loot.config.ts',
         'src/app/features/dungeon/lib/dungeon-state.ts',
@@ -266,11 +287,12 @@ export const FLOOR_LOOT_SECTION: WikiSection = {
         ] },
         { title: 'Which pool a dungeon uses', paragraphs: [
             'A dungeon’s pool is set by two things: its theme, from its first landscape (a forest is an orchard, a cave a cavern), and its band, from its dungeon level.',
-            'A theme makes a few items more or less common than their usual weight. A band can make an item more common deeper down, or keep it off the floors altogether: an item a band leaves out is never on its floors, not merely rare.',
+            'A theme makes a few items more or less common than their usual weight. A band can make an item more or less common deeper down, or keep it off the floors altogether: an item a band leaves out is never on its floors, not merely rare.',
             `Every pool has at least a set amount of food in it, ${BALANCE.floorLoot.minBellyPerItemTile} Belly per floor item on average. A pool that would fall short gets a few extra Apples.`,
         ], table: LOOT_THEME_TABLE, extraTable: LOOT_BAND_TABLE },
         { title: 'Signature items and lookalikes', paragraphs: [
-            `${SIGNATURE_DUNGEON_COUNT} dungeons named after an Explorers of Sky dungeon have signature items: on some or all of their floors, up to five of the items that dungeon lays far more often than most are ${BALANCE.floorLoot.signatureBoost} times as common.`,
+            `${EOS_SIGNATURE_DUNGEON_COUNT} dungeons named after an Explorers of Sky dungeon have signature items: on some or all of their floors, up to five of the items that dungeon lays far more often than most are ${BALANCE.floorLoot.signatureBoost} times as common.`,
+            `${OWN_SIGNATURE_DUNGEON_COUNT} more dungeons late in the game have three signature items each, picked to suit the place, and these are ${BALANCE.floorLoot.signatureBoost} times as common on every floor.`,
             'Lookalike items lie only on the floors of the dungeons named after the Explorers of Sky dungeons that hold them, each at its own chance per floor item.',
             'The table below lists every dungeon with its pool, its signature items and its lookalikes, by floor.',
         ], more: { table: DUNGEON_LOOT_TABLE },

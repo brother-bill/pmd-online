@@ -1,5 +1,6 @@
 import { localizeMissionClient } from '../../../lib/rescue-code/rescue-code-client';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { missionVariantOf, type Mission, type MissionVariant } from '@singularity/pmd-contracts';
@@ -108,6 +109,8 @@ export interface ExpeditionResultsData {
      */
     stolenValue?: number;
     rpLost?: number;
+    /** Floors the run's shortcuts skipped (doc 105 §8). Absent or 0 = no line. */
+    floorsSkipped?: number;
     /** Player-rescue completions get their own credit line. */
     rescuesCompleted: number;
     /** Labels of missions completed this run (rewards wait at the board). */
@@ -126,6 +129,8 @@ export interface ExpeditionResultsData {
         stats: { atk: number; spAtk: number; def: number; spDef: number; speed: number };
         boostedKeys: string[];
     }[];
+    /** The list of who can be registered opens next (`RegisterListService`): the button says so. */
+    registerNext?: Signal<boolean>;
 }
 
 /**
@@ -231,6 +236,9 @@ export interface ExpeditionResultsData {
                 @if (data.rescuesCompleted > 0) {
                 <li>{{ t('story.results.rescues', { count: data.rescuesCompleted }) }}</li>
                 }
+                @if ((data.floorsSkipped ?? 0) > 0) {
+                <li>{{ t('story.results.floors-skipped', { count: data.floorsSkipped ?? 0 }) }}</li>
+                }
             </ul>
             @if (data.party && data.party.length > 0) {
             <div class="party">
@@ -257,7 +265,7 @@ export interface ExpeditionResultsData {
             </div>
             }
             <button type="button" class="action" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('story.results.return') }}
+                {{ t(data.registerNext?.() ? 'story.results.register-next' : 'story.results.return') }}
             </button>
         </app-pmd-dialog-frame>
     `,

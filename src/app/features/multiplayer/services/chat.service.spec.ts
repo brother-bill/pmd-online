@@ -6,9 +6,11 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from './chat.service';
 import { FLOOR_CHAT, provideFloorChat } from './floor-chat';
 import { FriendMessagesService } from './friend-messages.service';
+import { GuildMessagesService } from './guild-messages.service';
 import { FriendsService } from './friends.service';
 import { PartySessionService } from './party-session.service';
 import { FakeFriendMessages, friendCard } from '../../../../testing/fake-friend-messages';
+import { FakeGuildMessages, guildmate } from '../../../../testing/fake-guild-messages';
 import { WORLD_REPORT_WINDOW_MS, type Friend } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { TownRecordsMutation } from '../../../core/services/save/save.service';
@@ -89,7 +91,7 @@ class FakeSession {
     }
 
     readonly dmReports: { from: string; line: string }[] = [];
-    reportWorldDm(from: string, line: string): boolean {
+    reportWorldAccount(from: string, line: string): boolean {
         this.dmReports.push({ from, line });
         return true;
     }
@@ -143,6 +145,7 @@ async function setup(
 ) {
     const session = new FakeSession();
     const messages = new FakeFriendMessages();
+    const guild = new FakeGuildMessages();
     const friendsList = signal<Friend[] | null>([friendCard(42, 'Team Ana'), friendCard(43, '', 'Calm Bea #0043')]);
     const gates = fakeFeatureGates(options.chatRemembered === false ? [] : ['chat']);
     const profile = {
@@ -162,6 +165,7 @@ async function setup(
             { provide: PartySessionService, useValue: session },
             { provide: FeatureGateService, useValue: gates },
             { provide: FriendMessagesService, useValue: messages },
+            { provide: GuildMessagesService, useValue: guild },
             { provide: FriendsService, useValue: { friends: friendsList } },
             {
                 provide: SaveService,
@@ -217,6 +221,7 @@ async function setup(
         chat,
         session,
         messages,
+        guild,
         friendsList,
         bubbles,
         gates,
@@ -1747,7 +1752,7 @@ describe('ChatService — the Friends channel', () => {
         try {
             ui.session.join('QK7PW3');
             ui.messages.reachable.set(false);
-            expect(ui.chat.friendsLost()).toBe(true);
+            expect(ui.chat.lostChannel()).toBe('friends');
             expect(ui.chat.sendTeamTalk('for Ana only')).toBe(false);
             expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(false);
             expect(ui.session.sent).toEqual([]);
@@ -1906,4 +1911,135 @@ describe('ChatService — the Friends channel', () => {
             ui.release();
         }
     });
+});
+
+/**
+ * The Guild channel (doc 102 §4, idea 3) over a stand-in for the engine
+ * (`FakeGuildMessages`), whose own rules are
+ * `guild-messages.service.spec.ts`'s.
+ */
+describe('ChatService — the Guild channel', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const noor = guildmate(42, 'Brave Totodile #0042', 'Team Tidepool');
+    const kit = guildmate(43, 'Calm Umbreon #0043');
+
+    async function onGuild(run: (ui: Awaited<ReturnType<typeof setup>>) => void | Promise<void>) {
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.guild.enabled.set(true);
+            ui.chat.setChannel('guild');
+            await run(ui);
+        } finally {
+            ui.release();
+        }
+    }
+
+    const nextSecond = () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.now() + BALANCE.chatRateLimitMs);
+    };
+
+    it('is the fourth channel, offered only while the engine has it', () => onGuild(ui => {
+        ui.session.join('QK7PW3');
+        ui.messages.enabled.set(true);
+        expect(ui.chat.channels()).toEqual(['team', 'town', 'friends', 'guild']);
+        ui.guild.enabled.set(false);
+        expect(ui.chat.channels()).toEqual(['team', 'town', 'friends']);
+        ui.session.leaveWorld();
+        ui.guild.enabled.set(true);
+        expect(ui.chat.channels(), 'no world').toEqual([]);
+    }));
+
+    it('sends Team Talk and Quick Chat to the Guild alone, filtered, with no bubble over anybody', () => onGuild(ui => {
+        ui.session.join('QK7PW3');
+        expect(ui.chat.sendTeamTalk('  what a shit move ')).toBe(true);
+        expect(ui.chat.sendTeamTalk('two'), 'the one send throttle').toBe(false);
+        nextSecond();
+        expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(true);
+        expect(ui.guild.sent.map(({ k, t }) => [k, t])).toEqual([['t', 'what a ♪♪♪ move'], ['q', '']]);
+        expect([ui.session.sent, ui.messages.sent, ui.bubbles]).toEqual([[], [], []]);
+        expect(ui.chat.entries().map(entry => ui.chat.channelOf(entry))).toEqual(['guild', 'guild']);
+    }));
+
+    it('never says a Guild line to a room when the channel goes away', () => onGuild(ui => {
+        ui.session.join('QK7PW3');
+        ui.guild.reachable.set(false);
+        expect(ui.chat.lostChannel()).toBe('guild');
+        expect(ui.chat.sendTeamTalk('for the Guild only')).toBe(false);
+        expect(ui.session.sent).toEqual([]);
+        ui.guild.reachable.set(true);
+        expect([ui.chat.lostChannel(), ui.chat.channel()]).toEqual([null, 'guild']);
+        ui.guild.leaves = false;
+        expect(ui.chat.sendTeamTalk('hello?'), 'the frame did not leave').toBe(false);
+        expect(ui.chat.entries()).toEqual([]);
+    }));
+
+    it('logs a guildmate’s line by the roster’s name, tagged, unread and announced, with no bubble', () => onGuild(ui => {
+        ui.chat.setChannel('town');
+        const heard: string[] = [];
+        ui.chat.directReceived.subscribe(entry => heard.push(entry.text));
+        ui.guild.arrive(noor, 'raid tonight?');
+        const [line] = ui.chat.entries();
+        expect([line.name, line.text, ui.chat.channelOf(line)]).toEqual([noor.name, 'raid tonight?', 'guild']);
+        expect([heard, ui.chat.unread(), ui.bubbles]).toEqual([['raid tonight?'], 1, []]);
+    }));
+
+    it('does not hear somebody muted, by either of their names', () => onGuild(ui => {
+        ui.chat.toggleMute(kit.name);
+        ui.chat.toggleMute(noor.teamName);
+        ui.guild.arrive(kit, 'one');
+        ui.guild.arrive(noor, 'two');
+        expect(ui.chat.entries()).toEqual([]);
+    }));
+
+    it('marks our latest Guild line as heard by nobody, and says so', () => onGuild(ui => {
+        let said = 0;
+        ui.chat.guildUnheard.subscribe(() => said++);
+        ui.chat.sendTeamTalk('first');
+        nextSecond();
+        ui.chat.sendTeamTalk('second');
+        ui.guild.arrive(noor, 'hello', Date.now() + 1);
+        ui.guild.unheard.next();
+        expect(ui.chat.entries().map(entry => [entry.text, entry.guild?.unheard])).toEqual([
+            ['first', false], ['second', true], ['hello', false],
+        ]);
+        expect(said).toBe(1);
+    }));
+
+    it('keeps Guild lines through a party and a world change, and drops them by player or all', () => onGuild(ui => {
+        ui.guild.arrive(noor, 'from Noor');
+        ui.guild.arrive(kit, 'from Kit');
+        ui.chat.sendTeamTalk('mine');
+        ui.session.join('QK7PW3');
+        TestBed.tick();
+        ui.session.enterWorld('other');
+        TestBed.tick();
+        expect(ui.chat.entries()).toHaveLength(3);
+        ui.guild.cleared.next(noor.userId);
+        expect(ui.chat.entries().map(entry => entry.text)).toEqual(['from Kit', 'mine']);
+        ui.guild.cleared.next('all');
+        expect([ui.chat.entries(), ui.chat.unread()]).toEqual([[], 0]);
+    }));
+
+    it('reports a guildmate’s typed line by account, once, and never our own', () => onGuild(ui => {
+        ui.guild.arrive(noor, 'rude');
+        ui.chat.sendTeamTalk('mine');
+        const [theirs, ours] = ui.chat.entries();
+        expect(ui.chat.canReport(ours)).toBe(false);
+        expect(ui.chat.reportLine(theirs)).toBe(true);
+        expect(ui.chat.reportLine(theirs)).toBe(false);
+        expect(ui.session.dmReports).toEqual([{ from: '42', line: 'rude' }]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(theirs.ts + WORLD_REPORT_WINDOW_MS);
+        expect(ui.chat.canReport(theirs), 'past the relay’s window').toBe(false);
+    }));
+
+    it('with Team Talk off, no free text goes out, and the engine is told to drop theirs', () => onGuild(async ui => {
+        await ui.chat.setTeamTalkOn(false);
+        expect(ui.guild.acceptsFreeText()).toBe(false);
+        expect(ui.chat.sendTeamTalk('hello')).toBe(false);
+        expect(ui.chat.sendQuickChat(baseQuickChatIds()[0])).toBe(true);
+    }));
 });

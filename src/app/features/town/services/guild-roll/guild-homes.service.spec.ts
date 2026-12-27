@@ -1,11 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { BlockedPlayer, MyGuildResponse, PlayerCard } from '@singularity/pmd-contracts';
+import type { BlockedPlayer, MyGuildResponse, PlayerCard, GuildHome, GuildHomesResponse } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
-import type { GuildHome, GuildHomesResponse } from '../../lib/guild-corner/guild-homes.route';
 import { GuildmateHomeService } from '../player-card/guildmate-home.service';
 import { GuildHomesService } from './guild-homes.service';
 import { GuildRollService, type GuildRead } from './guild-roll.service';

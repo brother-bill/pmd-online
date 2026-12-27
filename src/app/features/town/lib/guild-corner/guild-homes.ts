@@ -1,5 +1,4 @@
-import { parseDayKey, raidWeekMonday } from '@singularity/pmd-contracts';
-import type { GuildHome } from './guild-homes.route';
+import { parseDayKey, raidWeekMonday, type GuildHome } from '@singularity/pmd-contracts';
 import { inGuildOrder } from './guild-corner';
 
 /**

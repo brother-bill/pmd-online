@@ -17,7 +17,7 @@ import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/
  * that is too: a week is played on its Monday's generator, so the week of
  * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
  */
-// Generator 21 plays from 2026-12-22, a Tuesday (20 has no row, #7345), so
+// Generator 22 plays from 2026-12-27, a Sunday, so
 // its first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
 const DAY = '2026-12-28';
 /** A day pinned to the generator before this build's. */
@@ -38,6 +38,7 @@ function layoutOf(run: DungeonRunService, floor: number): string {
         hiddenStairs: !run.stairsLeadToBoss(floor) && floorHasHiddenStairs(seed),
         dungeonLevel: run.dl(),
         floorProfileId: run.floorProfileId(),
+        floorNumber: floor,
         dungeon: run.dungeon(),
     });
     const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
@@ -333,6 +334,18 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
         expect(run.seededElapsedMs(40_000)).toBe(90_000);
         run.endRun();
         expect(run.seededElapsedMs(50_000)).toBe(0);
+    });
+
+    it('knows the week\'s rewarded attempt while it lasts, and never one the server did not open (doc 87 §10)', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k', rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(true);
+        run.endRun();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, attemptKey: 'k' })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
+        expect(run.startSeededRun(week, GENERATOR_VERSION, { salt: null, rewarded: true })).toBeNull();
+        expect(run.seededRewarded()).toBe(false);
     });
 
     it('a fresh attempt starts its clock at zero', () => {

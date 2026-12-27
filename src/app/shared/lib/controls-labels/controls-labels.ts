@@ -47,6 +47,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.BAG_SORT]: 'story.controls.action.bagSort',
     [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
     [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
+    [INPUT_ACTIONS.FISHING_CHEER]: 'story.controls.action.fishingCheer',
     [INPUT_ACTIONS.COLOSSEUM_KIT]: 'story.controls.action.colosseumKit',
     [INPUT_ACTIONS.COLOSSEUM_LOG]: 'story.controls.action.colosseumLog',
     [INPUT_ACTIONS.COLOSSEUM_CONTROL]: 'story.controls.action.colosseumControl',

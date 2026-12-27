@@ -54,7 +54,7 @@ function square() {
         getAccessories: () => ['straw-hat'],
     };
     const ghost = {
-        species: 'Pikachu', identity: 'Pikachu', sprite, shadow, label, labelColour: '#ffffff', driver,
+        species: 'Pikachu', identity: 'Pikachu', sprite, shadow, label, labelView: { text: 'Friend', colour: '#ffffff' }, driver,
         track: { sample: () => sample },
         lastSeen: 1, accessories: 'straw-hat', labelAt: 0,
         walking: false, flourishUntil: 0, direction: 'down' as Direction8, fs: 0,

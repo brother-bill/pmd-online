@@ -140,7 +140,7 @@ export class DungeonGenerator {
         // mode's own override row (the wiki prints the same object), then
         // this floor's hidden-stairs roll, then a caller's own overrides (the
         // tutorial floor's), which win.
-        const { floor } = floorGenerationProfile(config.dungeonLevel, config.floorProfileId, config.dungeon);
+        const { floor } = floorGenerationProfile(config.dungeonLevel, config.floorProfileId, config.dungeon, config.floorNumber);
         const floorProps: FloorProperties = {
             ...floor,
             kecleon_shop_chance: kecleonShopPercentFor(floor.kecleon_shop_chance, config.kecleonShopBoost === true),

@@ -61,7 +61,7 @@ const TICKET = {
 /** The save a daily brought its team from, as the last push stored it (SR-8). */
 const SAVE = { slot: 1, revision: 42, blobHash: 'ab'.repeat(32) };
 
-function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
+function setup(options: { online?: boolean; signedIn?: boolean; userId?: number | null } = {}) {
     const record = vi.fn();
     const worldTicketSave = vi.fn(async (): Promise<typeof SAVE | null> => null);
     const renewSession = vi.fn(async () => false);
@@ -79,7 +79,11 @@ function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
             provideHttpClientTesting(),
             { provide: ConnectionHealthService, useValue: { record } },
             { provide: ONLINE_FEATURES, useValue: options.online ?? true },
-            { provide: PmdAuthService, useValue: { isSignedIn: () => options.signedIn ?? false, renewSession } },
+            { provide: PmdAuthService, useValue: {
+                isSignedIn: () => options.signedIn ?? false,
+                user: () => (options.userId === null ? null : { id: options.userId ?? 7, email: '' }),
+                renewSession,
+            } },
             { provide: SyncService, useValue: { worldTicketSave } },
             { provide: TownRecordsService, useValue: townRecords },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
@@ -193,13 +197,18 @@ describe('SeededAttemptsService: recorded attempts', () => {
         http.expectNone(req => req.url.endsWith('/pmd/seeded/today'));
     });
 
-    it('reports a floor and asks nothing back', async () => {
+    it('reports a floor, and says whether the server holds it', async () => {
         const { attempts, http } = setup({ signedIn: true });
-        attempts.checkpoint(ATTEMPT_KEY, 12);
-        const checkpoint = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/checkpoints`);
+        const path = `/pmd/seeded/attempts/${ATTEMPT_KEY}/checkpoints`;
+        const refused = attempts.checkpoint(ATTEMPT_KEY, 12);
+        const checkpoint = await next(http, path);
         expect(checkpoint.request.body).toEqual({ floor: 12 });
         // A pace refusal is just a floor the server does not hold.
         checkpoint.flush({ statusCode: 409, message: 'seeded.pace' }, { status: 409, statusText: 'Conflict' });
+        expect(await refused).toBe(false);
+        const held = attempts.checkpoint(ATTEMPT_KEY, 13);
+        (await next(http, path)).flush({ attemptKey: ATTEMPT_KEY, floor: 13, receivedAt: '2026-12-15T08:10:00.000Z' }, { status: 201, statusText: 'Created' });
+        expect(await held).toBe(true);
     });
 
     it('records an end with the server\'s time, and keeps a refusal\'s code', async () => {
@@ -576,5 +585,180 @@ describe('SeededAttemptsService: the daily and its team (doc 87 §5.3.1, SR-8)',
         const offline = attempts.publicBoard('daily', DAY);
         (await next(http, PUBLIC_BOARD)).flush(asGuest);
         expect(await offline).toEqual({ kind: 'board', board: asGuest, ownTeam: null });
+    });
+});
+
+describe('SeededAttemptsService: the week\'s one rewarded attempt (doc 87 §10.3)', () => {
+    const WEEKLY = { ...TICKET, mode: 'weekly', key: WEEK, team: null, rewarded: true };
+    const OPEN = '/pmd/seeded/attempts';
+    const READ = '/pmd/seeded/weekly-reward';
+    const keyOf = (open: TestRequest) => open.request.headers.get('Idempotency-Key');
+    const ask = (attempts: SeededAttemptsService) => attempts.source('weekly', { rewarded: WEEK });
+
+    afterEach(() => localStorage.clear());
+
+    it('opens it marked, and plays the ticket the server marked', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = ask(attempts);
+        const open = await next(http, OPEN);
+        expect(open.request.body).toEqual({ mode: 'weekly', generator: GENERATOR_VERSION, rewarded: true });
+        open.flush(WEEKLY, { status: 201, statusText: 'Created' });
+        expect(await source).toEqual({ kind: 'recorded', ticket: WEEKLY });
+    });
+
+    it('a practice weekly names no reward', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = attempts.source('weekly');
+        const open = await next(http, OPEN);
+        expect(open.request.body).toEqual({ mode: 'weekly', generator: GENERATOR_VERSION });
+        open.flush({ ...WEEKLY, rewarded: false }, { status: 201, statusText: 'Created' });
+        await source;
+    });
+
+    it('never falls back to an unrecorded run: no answer is said, and asking again uses the same key, a reload included', async () => {
+        const first = setup({ signedIn: true });
+        const lost = ask(first.attempts);
+        const open = await next(first.http, OPEN);
+        const key = keyOf(open);
+        open.error(new ProgressEvent('error'));
+        expect(await lost).toEqual({ kind: 'no-answer' });
+        const again = ask(first.attempts);
+        const retry = await next(first.http, OPEN);
+        expect(keyOf(retry)).toBe(key);
+        retry.flush(null, { status: 502, statusText: 'Bad Gateway' });
+        expect(await again).toEqual({ kind: 'no-answer' });
+
+        // The reload: a new service, the same device.
+        TestBed.resetTestingModule();
+        const { attempts, http } = setup({ signedIn: true });
+        // The server opened it after all: the gate still offers it, because this device can have it back.
+        const read = attempts.readWeeklyReward();
+        (await next(http, READ)).flush({ weekKey: WEEK, state: 'in-play', attemptKey: ATTEMPT_KEY });
+        expect(await read).toEqual({ kind: 'unspent', weekKey: WEEK });
+        const back = ask(attempts);
+        const reopened = await next(http, OPEN);
+        expect(keyOf(reopened)).toBe(key);
+        reopened.flush(WEEKLY, { status: 201, statusText: 'Created' });
+        expect(await back).toEqual({ kind: 'recorded', ticket: WEEKLY });
+
+        // In the save: the key is done with, and the week reads as spent.
+        attempts.rewardedAttemptSaved();
+        const after = attempts.readWeeklyReward();
+        (await next(http, READ)).flush({ weekKey: WEEK, state: 'in-play', attemptKey: ATTEMPT_KEY });
+        expect(await after).toEqual({ kind: 'spent', weekKey: WEEK, paid: null });
+    });
+
+    it('never sends another account\'s key, or last week\'s', async () => {
+        const one = setup({ signedIn: true, userId: 7 });
+        const lost = ask(one.attempts);
+        const open = await next(one.http, OPEN);
+        const key = keyOf(open);
+        open.error(new ProgressEvent('error'));
+        await lost;
+        const later = one.attempts.source('weekly', { rewarded: '2026-W52' });
+        const nextWeek = await next(one.http, OPEN);
+        expect(keyOf(nextWeek)).not.toBe(key);
+        nextWeek.error(new ProgressEvent('error'));
+        await later;
+
+        TestBed.resetTestingModule();
+        const two = setup({ signedIn: true, userId: 8 });
+        const other = two.attempts.source('weekly', { rewarded: '2026-W52' });
+        const theirs = await next(two.http, OPEN);
+        expect(keyOf(theirs)).not.toBe(keyOf(nextWeek));
+        theirs.error(new ProgressEvent('error'));
+        await other;
+    });
+
+    it('says the reward is spent, on a second open and on a key this build can no longer ask with, and drops the key', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const keys: (string | null)[] = [];
+        for (const [status, message] of [
+            [409, 'seeded.reward-spent'],
+            [422, 'idempotency-mismatch'],
+        ] as const) {
+            const source = ask(attempts);
+            const open = await next(http, OPEN);
+            keys.push(keyOf(open));
+            open.flush({ statusCode: status, message }, { status, statusText: 'x' });
+            expect(await source).toEqual({ kind: 'refused', code: 'seeded.reward-spent' });
+        }
+        expect(new Set(keys).size).toBe(2);
+    });
+
+    it('an attempt the server did not mark is not the rewarded one: nothing starts', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = ask(attempts);
+        const { rewarded: _unmarked, ...older } = WEEKLY;
+        (await next(http, OPEN)).flush(older, { status: 201, statusText: 'Created' });
+        expect(await source).toEqual({ kind: 'no-answer' });
+    });
+
+    it('asks nothing for a player with no account, a build with no server, or an account not named yet', async () => {
+        for (const options of [{ signedIn: false }, { signedIn: true, online: false }, { signedIn: true, userId: null }]) {
+            const { attempts, http } = setup(options);
+            expect(await ask(attempts)).toEqual({ kind: 'no-answer' });
+            http.expectNone(() => true);
+            TestBed.resetTestingModule();
+        }
+        setup();
+    });
+
+    it('practices offline on the week\'s own floors when the gate has read them, else the public ones, asking nothing', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        expect(attempts.unrecordedSource('weekly')).toEqual({ kind: 'public' });
+        attempts.prepareToday();
+        (await next(http, '/pmd/seeded/today')).flush(TODAY);
+        await vi.waitFor(() => expect(attempts.today()).toEqual(TODAY));
+        expect(attempts.unrecordedSource('weekly')).toEqual({ kind: 'released', release: TODAY.weekly });
+    });
+
+    it('reads where the week stands: unspent, what it paid, no such route, no answer, a guest, no server', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        expect(attempts.weeklyReward()).toEqual({ kind: 'asking' });
+        const reward = { seal: 2, vaultPoke: 800, items: [], badges: [], eggSteps: true };
+        for (const [body, status, stand] of [
+            [{ weekKey: WEEK, state: 'unspent' }, 200, { kind: 'unspent', weekKey: WEEK }],
+            [{ weekKey: WEEK, state: 'granted', attemptKey: ATTEMPT_KEY, reward }, 200, { kind: 'spent', weekKey: WEEK, paid: { seal: 2, vaultPoke: 800 } }],
+            [{ message: 'Cannot GET' }, 404, { kind: 'off' }],
+            [{ message: 'boom' }, 500, { kind: 'unanswered' }],
+        ] as const) {
+            const read = attempts.readWeeklyReward();
+            (await next(http, READ)).flush(body, { status, statusText: 'x' });
+            expect(await read).toEqual(stand);
+            expect(attempts.weeklyReward()).toEqual(stand);
+        }
+        TestBed.resetTestingModule();
+        expect(await setup({ signedIn: false }).attempts.readWeeklyReward()).toEqual({ kind: 'guest' });
+        TestBed.resetTestingModule();
+        expect(await setup({ signedIn: true, online: false }).attempts.readWeeklyReward()).toEqual({ kind: 'off' });
+    });
+
+    it('sends an end still owed before it reads, and keeps what the end paid', async () => {
+        const { attempts, http, setRecord, getRecord } = setup({ signedIn: true });
+        const owed: SeededResult = {
+            key: WEEK, floor: 26, turns: 900, elapsedMs: 1, end: 'fainted', team: [], at: 'x', rewarded: true,
+            recording: { attemptKey: ATTEMPT_KEY, state: 'pending' },
+        };
+        setRecord(finishSeededAttempt({}, 'weekly', owed).record);
+        const read = attempts.readWeeklyReward();
+        const end = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        http.expectNone(req => req.url.endsWith(READ));
+        const reward = { seal: 2, vaultPoke: 800, items: [], badges: ['trial-explorer'], eggSteps: true };
+        end.flush(
+            {
+                attemptKey: ATTEMPT_KEY, mode: 'weekly', key: WEEK, generatorVersion: GENERATOR_VERSION, floor: 26, turns: 900, outcome: 'fainted',
+                startedAt: '2026-12-15T08:00:00.000Z', floorAt: '2026-12-15T08:30:00.000Z', endedAt: '2026-12-15T08:31:00.000Z', team: null, reward,
+            },
+            { status: 201, statusText: 'Created' },
+        );
+        (await next(http, READ)).flush({ weekKey: WEEK, state: 'granted', attemptKey: ATTEMPT_KEY, reward });
+        await read;
+        expect(getRecord().weekly?.result?.recording).toEqual({
+            attemptKey: ATTEMPT_KEY,
+            state: 'recorded',
+            timeMs: 30 * 60 * 1000,
+            reward: { seal: 2, vaultPoke: 800, items: [], badges: ['trial-explorer'] },
+        });
     });
 });

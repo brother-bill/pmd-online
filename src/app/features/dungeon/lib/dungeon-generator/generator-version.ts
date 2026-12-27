@@ -37,14 +37,15 @@
  *
  * - `dungeon-mystery` (PIGO) itself, including its LCG,
  * - `floorGenerationProfile` (`floor-generation-profile.ts`: the defaults,
- *   `floorGenerationProps` and the BALANCE densities it reads:
- *   item/secondary-terrain/river),
+ *   `floorGenerationProps`, the BALANCE densities it reads
+ *   (item/secondary-terrain/river), the shop chance
+ *   `kecleonShopFloorChance` and `EOS_MONSTER_HOUSE_CHANCES`),
  * - the reachability retry sequence in `generateReachableFloor`, and its
  *   way-out pass (`clearWayOut`, and which traps `trapBlocksWayOut` names),
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
  * - what those draws are spent on: `moneyPileChance`, the treasure draw
  *   (`BALANCE.floorLoot.treasureShare`, `TREASURE_SUBPOOL`), the theme ×
- *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `EOS_SIGNATURE_LOOT`),
+ *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `SIGNATURE_LOOT`),
  *   the lookalike step (`LOOKALIKE_LOOT`, `BALANCE.floorLoot.lookalikes`),
  *   the trap pool and `trapIdentityAt`,
  * - the Kecleon stall's wares (`dungeonShopStock`: its candidates, weights
@@ -63,8 +64,7 @@
  *   without a bump: no week before the omen's first had it,
  * - who is asleep on arrival (`wild-sleep.ts`: its stream,
  *   `BALANCE.wildSleepByDL`, and the bodies `layWildSleep` turns down).
- *   Built 2026-12-24 and off until `WILD_SLEEP_GENERATOR`, 22: the bump to
- *   22 turns it on and must say so in its History entry. It moves no tile,
+ *   On since `WILD_SLEEP_GENERATOR`, 22. It moves no tile,
  *   item, trap, species, level, moveset or gameplay draw, so the floor
  *   fingerprint does not see it; `wild-sleep.spec.ts` pins its draws.
  *
@@ -455,5 +455,44 @@
  *     wears the stream's coat; every other run rolls its own.
  *     A v20 code's floor may hold traps, wild Pokémon or a shiny a v21 floor
  *     lacks, so it is refused by name.
+ * 22 — Kecleon Shops and Monster Houses at new chances, deeper loot bands and
+ *     sleeping wild Pokémon (owner 2026-12-22 to 24; the seeded runs play 22
+ *     from 2026-12-27, the game day after its deploy, pmd-contracts'
+ *     `SEEDED_GENERATOR_PINS`).
+ *     A floor builds a Kecleon Shop 10% of the time (`kecleonShopFloorChance`),
+ *     20 before. A dungeon Explorers of Sky has too plays that game's own
+ *     Monster House chance on each floor (`EOS_MONSTER_HOUSE_CHANCES`, 46
+ *     dungeons, 0 to 40%), read by relative depth on the dungeon's REGISTRY
+ *     length, so a story descent and a rescue of it build the same floor.
+ *     Every other floor (our own dungeons, the Pit, a raid, a seeded run) is
+ *     at 5% from DL 6 and none before, where the bands were 5/8/10/12.
+ *     The shop rolls first, and its draw is spent whatever the chance. The
+ *     house's is spent at any chance but 0, where `GenerateMonsterHouse`
+ *     returns before it. So a floor kept every draw only if its rolls fall
+ *     on the same side of the old and the new chances and its house chance
+ *     did not become 0; every other floor moves from that step on (each
+ *     floor of the 18 dungeons past DL 5 that have no house now, and the
+ *     early floors of ten more). A floor that lost its shop may build a
+ *     house, since a shop rules one out. House trap caps and trap density
+ *     are 21's.
+ *     Of the pinned floors, Tiny Woods B3F lost its shop (its roll was under
+ *     20, not under 10), Surrounded Sea B1F stands at 0% and skips the house
+ *     draw, and Sky Tower B3F seed 26 lost its house. Sky Tower B5F and
+ *     Lightning Field B2F did not move. `floor-purity.spec.ts` gained Sky
+ *     Tower B3F seed 32 (a house under the 5% rule) and Spacial Rift B23F
+ *     seed 10 (a house on the original's 40% floor).
+ *     Floor loot (owner 2026-12-23): the Heal Seed's weight went 5 → 3, the
+ *     late and deep bands raise the better items and lower the basics
+ *     (`BALANCE.floorLoot.bandMultipliers`), and 30 late dungeons no Explorers
+ *     of Sky list covers have three signature items each
+ *     (`LATE_SIGNATURE_LOOT`). An item tile spends the draws it always did;
+ *     only which item it picks moved. Solar Cave B5F and Howling Forest B10F
+ *     joined the pinned floors for it.
+ *     Some of a floor's opening wild Pokémon are asleep on arrival
+ *     (`WILD_SLEEP_GENERATOR`, doc 02 §5.2): 12% to DL 5, 10% to DL 14, 8%
+ *     from DL 15, on a stream of their own, so no other draw moved and the
+ *     fingerprint does not see it.
+ *     A v21 code's floor may hold a shop, a house or an item a v22 floor
+ *     lacks, so it is refused by name.
  */
-export const GENERATOR_VERSION = 21;
+export const GENERATOR_VERSION = 22;

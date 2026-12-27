@@ -770,7 +770,7 @@ export class ItemUseHandler {
         // touch, or that sends it back. After the catch, which is no hit.
         const reach = body || catcher ? { reached: onLine, turned: [] } : throwReach(onLine);
         const targets = reach.reached;
-        const rest = targets.length === 0 ? this.throwRest(def, path, reach, throwRangeOf(def, gifts)) : undefined;
+        const rest = targets.length === 0 ? this.throwRest(def, path, reach, throwRangeOf(def, gifts), entity, context) : undefined;
         const bouncedOff = reach.turned.find(turn => turn.bounced)?.holder;
 
         // Host-combat floor (doc 55 ticket 8): a throw that reaches anything
@@ -860,7 +860,7 @@ export class ItemUseHandler {
             return true;
         }
 
-        if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
+        if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, entity, context);
 
         // The first teammate a supportive item reaches carries it (#6482):
         // that hit's intent is the one a co-op refund pays it back on. A
@@ -1023,7 +1023,7 @@ export class ItemUseHandler {
             from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
         });
         if (targets.length === 0) {
-            const rest = this.throwRest(def, path, reach, throwRangeOf(def, gifts));
+            const rest = this.throwRest(def, path, reach, throwRangeOf(def, gifts), thrower, context);
             context.addMessage(rest
                 ? logLine('dungeon.log.item.throw-landed', { item: def.name })
                 : logLine('dungeon.log.item.throw-vanished'));
@@ -1075,13 +1075,33 @@ export class ItemUseHandler {
         path: readonly GridPosition[],
         reach: ThrowReach,
         range: number,
+        thrower: DungeonEntity,
+        context: TurnEngineContext,
     ): GridPosition | undefined {
-        if (!this.dungeonState) return undefined;
         const tiles = turnedThrowPath(path, reach, {
             arc: def.throwable?.arc ?? false,
             range,
         });
-        return thrownItemRest(tiles, pos => tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)));
+        return this.restOn(tiles, thrower, context);
+    }
+
+    /**
+     * The tile of `flight` a thrown item comes to rest on, from its end back.
+     * Only the thrower's own tile can be a wall (a Ghost in the rock whose
+     * throw went nowhere), and nothing is left in there: it goes to the
+     * nearest floor the leader can walk to (`TurnEngineContext.wallDropTile`),
+     * and is not lost when the flight had no room for it either.
+     */
+    private restOn(
+        flight: readonly GridPosition[],
+        thrower: DungeonEntity,
+        context: TurnEngineContext,
+    ): GridPosition | undefined {
+        if (!this.dungeonState) return undefined;
+        const rest = thrownItemRest(flight, pos => tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)));
+        const end = rest ?? flight[0];
+        if (!end || context.isWalkable(end)) return rest;
+        return context.wallDropTile?.(end, thrower) ?? rest;
     }
 
     /** One line for each holder a bag item kept the throw off (doc 88 §8 EX-6c). */
@@ -1118,6 +1138,7 @@ export class ItemUseHandler {
         itemName: string,
         catcher: DungeonEntity,
         path: readonly GridPosition[],
+        thrower: DungeonEntity,
         context: TurnEngineContext,
     ): boolean {
         if (!catcher.isRemotePeer) {
@@ -1131,11 +1152,7 @@ export class ItemUseHandler {
             p => p.x === catcher.position.x && p.y === catcher.position.y,
         );
         const flight = reach < 0 ? path : path.slice(0, reach + 1);
-        const rest = this.dungeonState
-            ? thrownItemRest(flight, pos =>
-                tileRefusesFloorItem(this.dungeonState!.getTileStateAt(pos.x, pos.y)),
-            )
-            : undefined;
+        const rest = this.restOn(flight, thrower, context);
         this.store.removeFromInventory(itemKey);
         if (!rest) {
             context.addMessage('dungeon.log.item.throw-vanished');

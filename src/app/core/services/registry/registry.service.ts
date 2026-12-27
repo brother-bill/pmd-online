@@ -18,14 +18,26 @@ import {
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
+    ReceiptPageSchema,
+    RegisterReceiptsResponseSchema,
+    RequestReceiptsResponseSchema,
+    RunNumberSchema,
     pmdRegister,
     type PostCredit,
     type PrizeSource,
+    PAGE_LIMIT_MAX,
+    type ReceiptPage,
+    type ReceiptRequestItem,
+    type ReceiptResult,
+    type RecruitReceipt,
+    type RegisterReceiptsResponse,
     type RegisteredPokemon,
     type RunEntryKind,
     type RunLoadout,
+    type RunNumber,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
+import { PIT_ID } from '../../../shared/config/pit-config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { GAME_CLOCK } from '../clock/game-clock';
@@ -50,10 +62,15 @@ import {
     acquisitionRefusalKey,
     grantAnswersAsk,
     grantMatchesEntry,
+    isCatalogPending,
     parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
+    receiptFitsEntry,
     receiptMatchesGrant,
+    rowRegistersReceipt,
 } from '../../../shared/lib/registry/acquisition-grant';
+import type { WaitingRunBody } from '../../../shared/lib/registry/waiting-receipts';
+import { within } from '../../../shared/lib/util/within';
 import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
 import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
@@ -77,10 +94,11 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
+import { KeptRecruitsStore } from './kept-recruits.store';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
-import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
+import { pmdRoute, pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
@@ -254,6 +272,19 @@ export type AcquisitionMiss = 'signed-out' | 'ineligible' | 'refused' | 'offline
 export type AcquisitionAnswer<T> =
     | { ok: true; grant: T }
     | { ok: false; reason: AcquisitionMiss; code: AcquisitionErrorCode | null };
+
+/** What a dungeon entry asks its run grant with (`RegistryService.requestRunGrant`). */
+export interface RunGrantRequest {
+    readonly dungeonId: string;
+    readonly partyRunId?: string;
+    readonly loadout?: RunLoadout;
+    readonly entryKind?: RunEntryKind;
+    readonly numberKey?: string;
+    /** A Pit run's order (doc 106 §5.4): the game day it began on and its rule. Absent on the main quest's. */
+    readonly pitDay?: string;
+    readonly pitRule?: number;
+    readonly requestKey: string;
+}
 
 /** What a redemption did to the roster entry it names. */
 export type RedemptionOutcome =
@@ -445,6 +476,7 @@ export class RegistryService {
     private readonly attestationAccountEffect = effect(() => { this.syncAttestationOwner(); });
     private readonly deviceKeys = inject(DeviceKeyStore);
     private readonly catalogMismatch = inject(AcquisitionCatalogMismatchService);
+    private readonly kept = inject(KeptRecruitsStore);
     /** Why the last attestation we checked could not be ours to seal with. */
     private readonly _holderRefusal = signal<HolderRefusal | null>(null);
     /**
@@ -940,6 +972,9 @@ export class RegistryService {
      * only. Neither is in the request's idempotency hash, so a retry is the
      * same entry whatever it carries.
      *
+     * `numberKey` is the run's number (§3.1.4), when it has one: its own, its
+     * party's, or the one it was parked with.
+     *
      * `entryKind` (job 9023) is which way in; absent is an expedition, the
      * only kind that takes wild recruits. Any other kind (a story descent, the
      * Pit, a raid, a dojo bout) opens a LOADOUT-ONLY run, asked only to carry
@@ -948,13 +983,7 @@ export class RegistryService {
      * no recruit slots. Sent only for those kinds, so an expedition's request
      * is the one it always was.
      */
-    async requestRunGrant(ask: {
-        dungeonId: string;
-        partyRunId?: string;
-        loadout?: RunLoadout;
-        entryKind?: RunEntryKind;
-        requestKey: string;
-    }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
+    async requestRunGrant(ask: RunGrantRequest): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         const expedition = (ask.entryKind ?? 'expedition') === 'expedition';
         // The catalog is the server's too: a dungeon outside it is refused
         // there, so asking would spend a request on a known answer. Only an
@@ -962,24 +991,14 @@ export class RegistryService {
         if (expedition && !acquisitionDungeon(ask.dungeonId)) {
             return { ok: false, reason: 'ineligible', code: ACQUISITION_ERRORS.dungeonUnknown };
         }
-        const partyRunId =
-            ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
-        const slot = activeSaveSlot();
-        const carried = {
-            ...(ask.loadout ? { loadout: ask.loadout } : {}),
-            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
-            ...(expedition ? {} : { entryKind: ask.entryKind }),
-        };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
             pmdRegister.pmdOpenAcquisitionRun,
             {
                 body: {
                     protocolVersion: ACQUISITION_PROTOCOL_VERSION,
-                    catalogVersion: ACQUISITION_CATALOG_VERSION,
-                    dungeonId: ask.dungeonId,
-                    ...partyRunId,
-                    ...carried,
+                    ...this.runBody(ask),
+                    ...(ask.loadout ? { loadout: ask.loadout } : {}),
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },
@@ -996,6 +1015,145 @@ export class RegistryService {
             return { ok: false, reason: 'invalid', code: null };
         }
         return { ok: true, grant: parsed.data };
+    }
+
+    /**
+     * What opens `ask`'s run, less its bag: the same words however often and
+     * however late it is asked, as its Idempotency-Key wants.
+     */
+    runBody(ask: RunGrantRequest): WaitingRunBody {
+        const slot = activeSaveSlot();
+        return {
+            catalogVersion: ACQUISITION_CATALOG_VERSION,
+            dungeonId: ask.dungeonId,
+            ...(ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {}),
+            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
+            ...((ask.entryKind ?? 'expedition') === 'expedition' ? {} : { entryKind: ask.entryKind }),
+            ...(ask.numberKey ? { numberKey: ask.numberKey } : {}),
+            ...(ask.pitDay === undefined ? {} : { pitDay: ask.pitDay }),
+            ...(ask.pitRule === undefined ? {} : { pitRule: ask.pitRule }),
+        };
+    }
+
+    /**
+     * Open a run that receipts wait for (§3.1.16), perhaps long after it
+     * ended, as it was first asked. `later`: the register answered, and may
+     * take it another time. `never`: it will not. `unheard`: no answer.
+     */
+    async openWaitingRun(body: WaitingRunBody, requestKey: string): Promise<{ runKey: string } | 'later' | 'never' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdOpenAcquisitionRun,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, ...body } },
+            { headers: { 'Idempotency-Key': requestKey } },
+        ));
+        if (res === 'unheard') return res;
+        if (res.data !== null) {
+            const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
+            return parsed.success && parsed.data.dungeonId === body.dungeonId ? { runKey: parsed.data.runKey } : 'later';
+        }
+        const code = parseAcquisitionCode(res.refusal);
+        // A new day has room again, and a register behind this build catches up
+        const passing = code === ACQUISITION_ERRORS.runDayCap ||
+            (code === ACQUISITION_ERRORS.catalogMismatch && isCatalogPending(res.refusal));
+        return passing || this.verdictFor(res) === 'retry' ? 'later' : 'never';
+    }
+
+    /** Ask for the receipts of `items` (§3.1.16), at most a request's worth; one answer each. */
+    async requestReceipts(items: ReceiptRequestItem[]): Promise<ReceiptResult[] | 'later' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/receipts`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdRequestReceipts,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, items } },
+        ));
+        if (res === 'unheard') return res;
+        const parsed = RequestReceiptsResponseSchema.safeParse(res.data);
+        return parsed.success ? parsed.data.results : 'later';
+    }
+
+    /**
+     * One page of the account's open receipts, newest first, and the places
+     * left today (§3.1.17). Never from a cache: a receipt or a place may be
+     * a moment old.
+     */
+    async listReceipts(cursor?: string): Promise<ReceiptPage | 'unheard'> {
+        const answer = await pmdRoute(
+            pmdRegister.pmdListReceipts,
+            { query: { limit: String(PAGE_LIMIT_MAX), ...(cursor ? { cursor } : {}) } },
+            { http: this.http, schema: ReceiptPageSchema, timeoutMs: REGISTRY.requestTimeoutMs, session: this.auth },
+        );
+        return answer.ok ? answer.data : 'unheard';
+    }
+
+    /** Register the receipts of `receiptKeys`, at most a request's worth. `held`: this account may not register now. */
+    async registerReceipts(receiptKeys: string[]): Promise<RegisterReceiptsResponse | { held: AccountHold } | 'later' | 'unheard'> {
+        const res = await this.receiptWrite(`${ACQUISITION_PATH}/register`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdRegisterReceipts,
+            { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, receiptKeys } },
+        ));
+        if (res === 'unheard') return res;
+        const held = accountHoldIn(res.refusal);
+        if (held) return { held };
+        const parsed = RegisterReceiptsResponseSchema.safeParse(res.data);
+        return parsed.success ? parsed.data : 'later';
+    }
+
+    /**
+     * The register made `pokemon` for this receipt: its Pokémon takes the
+     * register's id and the seal. True when it wears it now, also when an
+     * earlier page had already given it.
+     */
+    async sealRegistered(receipt: RecruitReceipt, pokemon: RegisteredPokemon): Promise<boolean> {
+        if (!pokemon.id || !rowRegistersReceipt(pokemon, receipt)) return false;
+        const sealed = await this.applyReceipt(
+            { localId: receipt.entryId, id: pokemon.id, registeredAt: pokemon.createdAt },
+            { origin: 'wild' },
+            current => current.registered !== true && receiptFitsEntry(receipt, current),
+        );
+        return sealed !== null || (await this.save.getRoster()).some(entry => entry.id === pokemon.id && entry.registered === true);
+    }
+
+    /** A write nobody waits for: its failures are no sync trouble on the Register page. */
+    private async receiptWrite(path: string, send: PmdCallSend): Promise<WriteResult<unknown> | 'unheard'> {
+        const res = await this.write<unknown>(path, send, { readRefusal: true });
+        this.setFailure(path, null);
+        return res.halted || res.status === undefined || res.status === 429 ? 'unheard' : res;
+    }
+
+    /**
+     * Ask for a fresh run's number (§3.1.4), before its first floor: the key
+     * its members open their runs with, and the coat number the run's coats
+     * roll from. Waits at most `waitMs`, and an answer that lands later is
+     * dropped: a run that starts without a number has none to its end. Null
+     * for any answer but a number; signed out says so. Never throws.
+     *
+     * `layoutSeed` is the run's (`DungeonRunService.runSeed`), signed or not:
+     * the floors read the same 32 bits either way. A dungeon the register
+     * takes no recruits from asks nothing, as `requestRunGrant` does not.
+     */
+    async requestRunNumber(
+        ask: { dungeonId: string; layoutSeed: number },
+        waitMs: number = BALANCE.runNumberWaitMs,
+    ): Promise<RunNumber | 'signed-out' | null> {
+        if (!this.auth.isSignedIn()) return 'signed-out';
+        if (ask.dungeonId !== PIT_ID && !acquisitionDungeon(ask.dungeonId)) return null;
+        const answer = this.acquisitionWrite(`${ACQUISITION_PATH}/numbers`, pmdRouteSend(
+            this.http,
+            pmdRegister.pmdCreateRunNumber,
+            {
+                body: {
+                    protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                    dungeonId: ask.dungeonId,
+                    layoutSeed: ask.layoutSeed >>> 0,
+                },
+            },
+            { headers: { 'Idempotency-Key': newIdempotencyKey() } },
+        )).then(res => {
+            const parsed = 'miss' in res ? null : RunNumberSchema.safeParse(res.data);
+            return parsed?.success && parsed.data.dungeonId === ask.dungeonId ? parsed.data : null;
+        });
+        return within(answer, waitMs, null);
     }
 
     /**
@@ -1050,15 +1208,7 @@ export class RegistryService {
                 ? { ok: true, grant: parsed.data }
                 : { ok: false, reason: 'invalid', code: null };
         });
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timedOut = new Promise<AcquisitionAnswer<AcquisitionSlotGrant>>(resolve => {
-            timer = setTimeout(() => resolve({ ok: false, reason: 'timeout', code: null }), waitMs);
-        });
-        try {
-            return await Promise.race([answer, timedOut]);
-        } finally {
-            clearTimeout(timer);
-        }
+        return within(answer, waitMs, { ok: false, reason: 'timeout', code: null });
     }
 
     /**
@@ -1139,12 +1289,14 @@ export class RegistryService {
     }
 
     /**
-     * Finish what a closed page left half done: a recruit whose granted entry
-     * is on the roster beside the local one it replaces. Asks no server, so
-     * it holds offline and signed out, and it runs before a town or a floor
-     * can show both.
+     * Finish what a closed page left half done: a Pokémon that was kept and
+     * not yet written (`KeptRecruitsStore`), and a recruit whose granted
+     * entry is on the roster beside the local one it replaces. Asks no
+     * server, so it holds offline and signed out, and it runs before a town
+     * or a floor can show both.
      */
     async settleReplacedRecruits(): Promise<void> {
+        await this.kept.settle();
         const swaps = ((await this.save.getTownRecords()).pendingAcquisitions ?? []).filter(queued => queued.replaces);
         if (swaps.length === 0) return;
         const held = new Set((await this.save.getRoster()).map(entry => entry.id));
@@ -1173,7 +1325,7 @@ export class RegistryService {
         const parsed = AcquisitionSlotGrantSchema.safeParse(queued.body);
         if (!parsed.success || redemptionExpired(queued, this.clock.now())) return 'drop';
         const entry = (await this.save.getRoster()).find(row => row.id === parsed.data.acquisitionKey);
-        if (!entry || entry.registered === true || !grantMatchesEntry(parsed.data, entry)) return 'drop';
+        if (!entry || entry.registered === true || !this.isStillGranted(parsed.data, entry)) return 'drop';
         return 'send';
     }
 
@@ -1232,9 +1384,14 @@ export class RegistryService {
                 registeredAt: parsed.data.pokemon.createdAt,
             },
             { origin: 'wild' },
-            current => current.registered !== true && grantMatchesEntry(grant, current),
+            current => current.registered !== true && this.isStillGranted(grant, current),
         );
         return { verdict: 'ok', ...(sealed ? { sealed } : {}) };
+    }
+
+    /** `grantMatchesEntry`; with receipts on, also one that has evolved since it joined. */
+    private isStillGranted(grant: AcquisitionSlotGrant, entry: PmdRosterEntry): boolean {
+        return grantMatchesEntry(grant, entry, BALANCE.recruitReceipts);
     }
 
     /** Dequeue settled redemptions by key, from the queue as it is now. */
@@ -1656,7 +1813,9 @@ export class RegistryService {
 
     /**
      * Take a held prize home. Returns the roster entry, or null when the
-     * roster is still at cap (the prize stays exactly where it was).
+     * roster is still at cap (the prize stays exactly where it was). It joins
+     * under the id it was held under, which is the one its receipt names
+     * (`KeptRecruitsStore.hold`), so claiming it twice brings one.
      */
     async claimPrize(prizeId: string): Promise<PmdRosterEntry | null> {
         const records = await this.save.getTownRecords();
@@ -1665,6 +1824,7 @@ export class RegistryService {
         if (!(await this.save.canAddToRoster())) return null;
         const prizeSource = heldPrizeSource(prize);
         const entry = await this.save.addToRoster(prize.species, prize.level, {
+            id: prize.id,
             moves: prize.moves,
             isBossRecruit: prize.isBossRecruit,
             shiny: prize.shiny,
@@ -1672,6 +1832,7 @@ export class RegistryService {
             origin: prize.origin,
             ...(prizeSource ? { prizeSource } : {}),
             ...(prize.spotSeed !== undefined ? { spotSeed: prize.spotSeed } : {}),
+            ...(prize.gender !== undefined ? { gender: prize.gender } : {}),
             // The run it was WON in, not the moment it was collected — the
             // ledger's floor rule is about where the prize came from.
             ...(prize.run ? { run: prize.run } : {}),

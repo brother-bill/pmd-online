@@ -66,6 +66,7 @@ function harness(opts: { variantId?: string; def?: DungeonDef } = {}) {
             runSeed: () => 42,
             contentsRunSeed: () => 42,
             bossLevel: () => 30,
+            guardianStrength: () => undefined,
             dl: () => 5,
             isRaid: () => false,
             isPit: () => false,

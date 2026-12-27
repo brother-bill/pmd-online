@@ -27,6 +27,7 @@ import type {
     InputActionGroupId,
     InputRoute,
 } from '../../../../../shared/config/input-bindings.config';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CAMP_3D_TERRAINS } from '../../../../../shared/config/camp-3d-pilot.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import {
@@ -332,12 +333,14 @@ export class ControlsDialogComponent {
 
     /**
      * An action whose feature is switched off is not listed: a row for a
-     * control that does nothing anywhere is a puzzle, not a setting. Today
-     * that is only the home's 3D view key and its camera, and the camp's
-     * camera and its row's focus key (`BALANCE.home3dEnabled`, and a camp in
-     * `CAMP_3D_TERRAINS`).
+     * control that does nothing anywhere is a puzzle, not a setting, and so
+     * is a key refused for its sake. Today that is only the home's 3D view
+     * key and its camera, the camp's camera and its row's focus key
+     * (`BALANCE.home3dEnabled`, and a camp in `CAMP_3D_TERRAINS`), and the
+     * lake's Cheer (`BALANCE.sharedPier`).
      */
     private readonly offered = (action: InputAction): boolean => {
+        if (action === INPUT_ACTIONS.FISHING_CHEER) return BALANCE.sharedPier;
         if ((CAMP_3D_CAMERA_ACTIONS.includes(action) && !HOME_3D_CAMERA_ACTIONS.includes(action))
             || action === INPUT_ACTIONS.CAMP_HUD_FOCUS) {
             return this.home3d.enabled() && CAMP_3D_TERRAINS.length > 0;
@@ -552,7 +555,7 @@ export class ControlsDialogComponent {
             'key' in route
                 ? keyName(route.key, this.t.bind(this))
                 : padButtonName(route.button, this.t.bind(this), this.inputDevice.padFamily());
-        const conflict = findBindingConflict(this.bindings.bindings(), action, route);
+        const conflict = findBindingConflict(this.bindings.bindings(), action, route, this.offered);
         if (conflict && 'floor' in conflict) {
             this.notice.set(
                 this.t('story.controls.refusedFloor', { reason: this.floorUseText(conflict.floor, conflict.button) }),

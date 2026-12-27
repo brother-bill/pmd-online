@@ -65,10 +65,12 @@ import type {
     RestaurantResultsChoice,
     RestaurantResultsData,
 } from '../ui/results/restaurant-results.model';
+import { CafeWeeklyService } from '../services/cafe-weekly.service';
 import { RestaurantRecordsService } from '../services/restaurant-records.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { parseAccessoryLook, type AccessoryLook } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { RestaurantStart } from '../services/restaurant-lobby';
 import { checkpointEntriesOf, unlocksOfRecord } from '../services/restaurant-lobby';
@@ -442,12 +444,15 @@ export class RestaurantScene extends DistrictScene {
 
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
+    private readonly cafeWeekly = inject(CafeWeeklyService);
     private readonly serverClock = inject(ServerClock);
     private readonly wardrobeOwnership = inject(WardrobeOwnershipService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly planning = inject(RestaurantPlanningService);
     private readonly deck = inject(TouchDeckService);
     private readonly kitchenSession = inject(RestaurantSessionService);
+    /** Hears of each day the party closed (doc 107 §2). */
+    private readonly guildNight = inject(GUILD_NIGHT_REPORT);
     /** Sprint (`INPUT_ACTIONS.SPRINT`), read as the walker reads it: the player's binding, held. */
     private readonly heldInput = inject(HeldInputService);
     /**
@@ -1240,6 +1245,8 @@ export class RestaurantScene extends DistrictScene {
             this.crashReports.reportRejection('restaurant/pay-owed')(error);
             return 0;
         });
+        // A Weekly Shift best api-time has not answered for goes again.
+        void this.cafeWeekly.sendBest();
         const record = await this.records.load().catch(() => this.records.record());
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
         if (owed > 0) {
@@ -2135,12 +2142,18 @@ export class RestaurantScene extends DistrictScene {
     private async payClosedDay(state: KitchenState): Promise<RestaurantPayout> {
         const tutorial = this.tutorialShift;
         const weekly = this.weeklyShift;
+        // Read now: the link may be another service's by the time the day is settled.
+        const together = !tutorial && !weekly && this.kitchen?.solo === false;
         const payout = await this.records.settle(
             state,
             tutorial ? `tutorial:${this.serviceKey}` : this.serviceKey,
             weekly && { week: weekly.week, devTouched: this.kitchenSession.devTouched },
         );
+        // A day settled before (the room was left and entered again over its results) is not another shift.
+        if (together && payout.fresh) this.guildNight.did('cafe');
         if (tutorial) await this.records.completeTutorial().catch(this.crashReports.reportRejection('restaurant/complete-tutorial'));
+        // Nobody waits on it: the results open whatever the server says.
+        if (weekly) void this.cafeWeekly.sendBest();
         return payout;
     }
 

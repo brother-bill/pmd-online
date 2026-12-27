@@ -490,29 +490,14 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         expect(ui.drawn().right).toBeCloseTo(1000, 1);
     });
 
-    it('goes back to the dock from the help\'s Reset position and size', async () => {
+    it('goes back to the dock when Settings → Chat resets it, with no reload', async () => {
         const ui = await setup({ layout: { x: 0.5, y: 0.5, widthEm: 30, heightEm: 15 } });
         ui.open();
         await ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
-        await ui.detect();
-        const reset = document.querySelector<HTMLButtonElement>('#pmd-chat-help .layout-reset');
-        expect(reset?.textContent?.trim()).toBe('story.chat.layout.reset');
-        reset!.click();
+        ui.settings.resetChatLayout();
         await ui.detect();
         expect(ui.settings.chatLayout()).toBeUndefined();
         expect(ui.docked()).not.toBeNull();
-        expect(ui.announced()).toBe('story.chat.layoutReset.done');
-    });
-
-    it('offers no reset in the help while nothing is saved', async () => {
-        const ui = await setup();
-        ui.open();
-        await ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.help-btn')!.click();
-        await ui.detect();
-        expect(document.querySelector('#pmd-chat-help')).not.toBeNull();
-        expect(document.querySelector('#pmd-chat-help .layout-reset')).toBeNull();
     });
 });
 

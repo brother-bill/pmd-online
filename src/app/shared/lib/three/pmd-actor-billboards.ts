@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 
 import { HOME_3D } from '../../config/home-3d.config';
-import type { SpriteVariant } from '../sprites/sprite-variant';
+import { spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
 import { ContactShadows } from './contact-shadows';
 import type { PmdBillboard } from './pmd-billboard';
 import type { PmdAnimationSheet } from './pmd-sprite-sheets';
@@ -136,10 +136,7 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
         for (const actor of actors) {
             const previous = this.entries.get(actor.id);
             if (previous && previous.actor.species === actor.species &&
-                previous.actor.variant.shiny === actor.variant.shiny &&
-                previous.actor.variant.mega === actor.variant.mega &&
-                previous.actor.variant.variantId === actor.variant.variantId &&
-                previous.actor.variant.spots === actor.variant.spots) {
+                spriteVariantKey(previous.actor.variant) === spriteVariantKey(actor.variant)) {
                 previous.actor = actor;
                 previous.seen = generation;
                 continue;

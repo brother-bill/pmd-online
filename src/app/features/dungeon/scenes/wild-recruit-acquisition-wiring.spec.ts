@@ -35,6 +35,10 @@ import { PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { enNode } from '../../../../testing/en-pack';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
+
+// Not about registering: `recruit-yes-reload.spec.ts` and `register-list-wiring.spec.ts` are.
+useRecruitReceipts(false);
 
 /**
  * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`,
@@ -349,6 +353,8 @@ function scene(
         party?: { hosting?: boolean; runId?: string };
         /** The run bag once the home bag is carried in: what the entry's grant carries (#6247). */
         bag?: { itemKey: string; count: number }[];
+        /** The key of the run's number, when it has one (§3.1.4). */
+        numberKey?: string;
     } = {},
 ) {
     let cookie: () => number | null = () => null;
@@ -392,6 +398,7 @@ function scene(
             // The run's latch: it holds through a link blip (coop-allies.ts).
             partyRun: () => opts.party !== undefined,
             runSeed: () => RUN_SEED,
+            numberKey: () => opts.numberKey ?? null,
         },
         session: party.session,
         floorSync: party.floorSync,
@@ -616,6 +623,13 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
             { itemId: 'power_band', qty: 1 },
         ]);
         expect(s.runGrant()).not.toBeNull();
+    });
+
+    it('the entry\'s run grant names the run\'s number, a resume\'s and a party member\'s alike, or says nothing (§3.1.4)', async () => {
+        const server = fakeServer();
+        const numberKey = crypto.randomUUID();
+        for (const opts of [{ numberKey }, { numberKey, party: {} }, {}]) await scene(opts).enter();
+        expect(server.runCalls().map(call => call.body['numberKey'])).toEqual([numberKey, numberKey, undefined]);
     });
 
     it('signed out asks nothing at all', async () => {

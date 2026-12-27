@@ -389,7 +389,7 @@ describe('hub menu — Bag counter', () => {
     it('titles the Bag page with slots used out of the rank cap, counting stacks rather than rows', async () => {
         // 120 Oran Berries are two slots, three Power Bands are three, and a
         // stuck Pecha never shares a slot with its clean twin: 2 + 3 + 2 = 7
-        // slots from three rows. Bronze (100 RP) carries 20.
+        // slots from three rows. Bronze (100 RP) carries 32.
         const fixture = harness({
             scene: sceneStream(Scenes.HubWorld),
             bag: [
@@ -415,8 +415,8 @@ describe('hub menu — Bag counter', () => {
             const counter = root.querySelector('.menu-title .capacity')!;
             expect(counter, root.innerHTML).not.toBeNull();
             // The glyphs are hidden from a screen reader, which hears the sentence
-            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
-            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
+            expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/32');
+            expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/32');
             expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
         } finally {
             fixture.destroy();

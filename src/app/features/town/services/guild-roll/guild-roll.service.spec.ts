@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import {
     FoundGuildRequestSchema,
     GuildDeclineRequestSchema,
+    GuildNightComingRequestSchema,
     PlayerReportRequestSchema,
+    RenameGuildRequestSchema,
+    SetGuildNightRequestSchema,
+    UpdateGuildSettingsRequestSchema,
     type GuildCard,
     type GuildSummary,
     type MyGuildResponse,
@@ -97,6 +101,25 @@ describe('GuildRollService (doc 87 §6)', () => {
         await expect(shown).resolves.toEqual({ ok: true, data: { ...CARD, pennants } });
     });
 
+    it('keeps when each member was last online, and reads an api-time that does not say', async () => {
+        const [ada, bo] = CARD.members;
+        const guild = { ...CARD, members: [{ ...ada, lastOnlineAt: '2026-12-24T09:00:00.000Z' }, bo] };
+        const body = { ...MINE, membership: { ...MINE.membership, guild } };
+        const read = service.loadMine();
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+        await expect(read).resolves.toEqual({ ok: true, data: body });
+    });
+
+    it('keeps whether others see the caller\'s Guild on them, and changes it (doc 102 §4 idea 5)', async () => {
+        const write = service.setMarkShown(false);
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/mark'), { status: 204 });
+        expect(sent.request.body).toEqual({ shown: false });
+        const body = { ...MINE, membership: { ...MINE.membership, markShown: false } };
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+        await expect(write).resolves.toBe('ok');
+        expect(service.mine()?.membership?.markShown).toBe(false);
+    });
+
     it('reads a page of the roll with the page size and the cursor', async () => {
         const first = service.loadRoll(null);
         answerPmdRequest(await sentPmdApi(http, 'GET', `/api/pmd/guilds?limit=${BALANCE.guildRoll.pageSize}`), {
@@ -115,9 +138,45 @@ describe('GuildRollService (doc 87 §6)', () => {
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: CARD });
         await expect(read).resolves.toEqual({ ok: true, data: CARD });
 
+        // Whether anyone joins without asking is kept when api-time sends it, and absent when it does not (above).
+        const open = service.loadGuild(7);
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/7'), { body: { ...CARD, joinWithoutAsking: true } });
+        await expect(open).resolves.toEqual({ ok: true, data: { ...CARD, joinWithoutAsking: true } });
+
         const gone = service.loadGuild(8);
         answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/8'), { status: 404, body: { message: 'guild-gone' } });
         await expect(gone).resolves.toEqual({ ok: false, outcome: 'guild-gone' });
+    });
+
+    it('renames the caller\'s guild and reads their standing again; a rename inside the week is its own refusal', async () => {
+        const renamed = service.rename('Lamp Lighters');
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/name'), { body: CARD });
+        expect(RenameGuildRequestSchema.parse(sent.request.body)).toEqual({ name: 'Lamp Lighters' });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(renamed).resolves.toBe('ok');
+
+        const again = service.rename('Lamp Keepers');
+        answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/name'), { status: 409, body: { message: 'rename-cooldown' } });
+        await expect(again).resolves.toBe('rename-cooldown');
+    });
+
+    it('sends only the settings that change, and an api-time without the route is unavailable', async () => {
+        const saved = service.updateSettings({ openToNewPlayers: false });
+        const sent = answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { body: CARD });
+        expect(sent.request.body).toEqual({ openToNewPlayers: false });
+        expect(UpdateGuildSettingsRequestSchema.parse(sent.request.body)).toEqual({ openToNewPlayers: false });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(saved).resolves.toBe('ok');
+
+        const joins = service.updateSettings({ joinWithoutAsking: true });
+        const alone = answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { body: CARD });
+        expect(alone.request.body).toEqual({ joinWithoutAsking: true });
+        answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: MINE });
+        await expect(joins).resolves.toBe('ok');
+
+        const old = service.updateSettings({ tag: 'LITE' });
+        answerPmdRequest(await sentPmdApi(http, 'PATCH', '/api/pmd/guilds/mine/settings'), { status: 404, body: { message: 'Cannot PATCH /pmd/guilds/mine/settings' } });
+        await expect(old).resolves.toBe('unavailable');
     });
 
     it('reads the Guild\'s open homes, and an api-time without the route is unavailable', async () => {
@@ -228,5 +287,67 @@ describe('GuildRollService (doc 87 §6)', () => {
         answerPmdRequest(pending, { body: MINE });
         await expect(overtaken).resolves.toEqual({ ok: false, outcome: 'unavailable' });
         expect(service.myGuild()).toBeNull();
+    });
+
+    describe('guild night (doc 102 §4 idea 7)', () => {
+        const FRIDAY = '2026-12-26T01:00:00.000Z';
+        const board = (coming: number[], startsAt = FRIDAY) => ({ next: { startsAt, activity: 'cafe' as const, coming }, changeAvailableAt: null });
+        const withNight = (night: ReturnType<typeof board>): MyGuildResponse => ({ ...MINE, membership: { ...MINE.membership!, night } });
+        const load = async (body: MyGuildResponse) => {
+            const read = service.loadMine();
+            answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body });
+            await read;
+        };
+        const night = () => service.mine()?.membership?.night;
+
+        it('knows no night from a server that sends none', async () => {
+            await load(MINE);
+            expect(service.mine()?.membership).not.toBeNull();
+            expect(night()).toBeUndefined();
+        });
+
+        it('sends each call as the contract has it, and keeps the night each one answers without asking again', async () => {
+            await load(withNight(board([])));
+            const picked = service.setNight({ startsAt: FRIDAY, activity: 'cafe' });
+            const put = await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/night');
+            expect(SetGuildNightRequestSchema.parse(put.request.body)).toEqual({ startsAt: FRIDAY, activity: 'cafe' });
+            answerPmdRequest(put, { body: board([11]) });
+            await expect(picked).resolves.toBe('ok');
+            expect(night()?.next?.coming).toEqual([11]);
+
+            const come = service.answerNight({ startsAt: FRIDAY, coming: true });
+            const answer = await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/night/coming');
+            expect(GuildNightComingRequestSchema.parse(answer.request.body)).toEqual({ startsAt: FRIDAY, coming: true });
+            answerPmdRequest(answer, { body: board([11, 12]) });
+            await expect(come).resolves.toBe('ok');
+            expect(night()?.next?.coming).toEqual([11, 12]);
+
+            const stop = service.stopNight();
+            answerPmdRequest(await sentPmdApi(http, 'DELETE', '/api/pmd/guilds/mine/night'), { body: { next: null, changeAvailableAt: FRIDAY } });
+            await expect(stop).resolves.toBe('ok');
+            expect(night()).toEqual({ next: null, changeAvailableAt: FRIDAY });
+        });
+
+        it('reads the guild again on night-changed, so the new evening is there with the refusal', async () => {
+            await load(withNight(board([])));
+            const come = service.answerNight({ startsAt: FRIDAY, coming: true });
+            answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/night/coming'), { status: 409, body: { message: 'night-changed' } });
+            const moved = '2026-12-27T01:00:00.000Z';
+            answerPmdRequest(await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine'), { body: withNight(board([], moved)) });
+            await expect(come).resolves.toBe('night-changed');
+            expect(night()?.next?.startsAt).toBe(moved);
+        });
+
+        it('does not let a read that was already out undo an answer', async () => {
+            await load(withNight(board([])));
+            const read = service.loadMine();
+            const older = await sentPmdApi(http, 'GET', '/api/pmd/guilds/mine');
+            const come = service.answerNight({ startsAt: FRIDAY, coming: true });
+            answerPmdRequest(await sentPmdApi(http, 'PUT', '/api/pmd/guilds/mine/night/coming'), { body: board([12]) });
+            await come;
+            answerPmdRequest(older, { body: withNight(board([])) });
+            await read;
+            expect(night()?.next?.coming).toEqual([12]);
+        });
     });
 });

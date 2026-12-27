@@ -345,7 +345,7 @@ describe('the seed is in Kangaskhan storage', () => {
  * the copy the player saw in their bag had not come along. Two ways that
  * happened were fixed with the resume (`run-resume-bag.spec.ts`: a resume
  * skipped the carry, and the first run after a page load carried under
- * Normal's 16 slots). The one left is a bag with no room for it: the carry
+ * Normal's slots). The one left is a bag with no room for it: the carry
  * takes what fits and leaves the rest in the home bag, and the client then
  * named storage, because storage also held one.
  */

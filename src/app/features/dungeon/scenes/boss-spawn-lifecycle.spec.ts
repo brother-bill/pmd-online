@@ -27,7 +27,7 @@ function harness(count: number) {
         run: {
             dungeon: () => ({ boss: { species: 'Bidoof', dexNo: 399, count } }),
             runInstanceId: () => 'original-run', runSeed: () => 42, contentsRunSeed: () => 42,
-            bossLevel: () => 5, dl: () => 5, isRaid: () => false, isPit: () => false, isActive: () => true,
+            bossLevel: () => 5, guardianStrength: () => undefined, dl: () => 5, isRaid: () => false, isPit: () => false, isActive: () => true,
         },
         dungeonTurnStore: { floorNumber: () => 3 },
         session: { isActive: () => false },

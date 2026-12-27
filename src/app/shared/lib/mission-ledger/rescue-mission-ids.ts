@@ -24,8 +24,23 @@ export function isPlayerRescueMissionId(id: string): boolean {
 }
 
 /**
- * The player rescues among `active` (the jobs not yet claimed), which
- * `BOARD.maxAcceptedRescues` caps.
+ * Whether a job takes one of the places the board's caps count
+ * (`BOARD.maxAcceptedMissions`, `BOARD.maxAcceptedRescues`): one not turned
+ * in yet, except a FINISHED player rescue. That one rides no more runs and
+ * only waits for the guild to confirm it, which can take a while (no
+ * connection, a claim to make again, a day's limit) and which the rescuer
+ * can neither hurry nor give up. Four of them used to keep a rescuer from
+ * taking any other (reported 2026-12-26). A finished daily job or story
+ * quest still counts: the square turns it in on arrival.
+ */
+export function holdsJobPlace(doc: { id: string; status: string }): boolean {
+    if (doc.status === 'claimed') return false;
+    return !(doc.status === 'completed' && isPlayerRescueMissionId(doc.id));
+}
+
+/**
+ * The player rescues among `active` (the jobs that hold a place,
+ * `holdsJobPlace`), which `BOARD.maxAcceptedRescues` caps.
  */
 export function countActiveRescues(active: readonly { id: string }[]): number {
     return active.filter(doc => isPlayerRescueMissionId(doc.id)).length;

@@ -18,6 +18,7 @@ import { restoredRunBag, stockRunBag } from './carry-bag';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { getStoryQuest, storyQuestToMission } from '../../story/config/story-quests';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { deliveryItemsLeftHome } from '../../../shared/lib/mission-ledger/run-missions';
@@ -49,6 +50,8 @@ const QUEST = getStoryQuest('beasts-north-wind')!;
 const MISSION = storyQuestToMission(QUEST);
 const SEED = QUEST.mission.target!;
 const DUNGEON = DUNGEON_REGISTRY[0];
+/** One slot each, and more of them than any rank's bag holds. */
+const TMS = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tm' && !item.stackable).map(item => item.id);
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 let opened: RxDatabase | undefined;
@@ -245,9 +248,7 @@ describe('a parked run resumes with its bag', () => {
     it('a parked run whose home bag does not fit keeps every parked stack, and the rest stays home', async () => {
         const h = await harness();
         const cap = RANK_TIERS[0].bagSlots;
-        const tms = ['tm_dig', 'tm_surf', 'tm_psychic', 'tm_toxic', 'tm_protect', 'tm_reflect', 'tm_agility',
-            'tm_bulk_up', 'tm_calm_mind', 'tm_blizzard', 'tm_fire_blast', 'tm_solar_beam', 'tm_iron_tail',
-            'tm_bug_buzz', 'tm_air_slash', 'tm_dark_pulse'];
+        const tms = TMS.slice(0, cap);
         expect(tms).toHaveLength(cap);
         await h.stock(Object.fromEntries(tms.map(tm => [tm, 1])));
         for (const tm of tms.slice(0, cap - 1)) await h.save.withdrawFromStorage(tm, 1);
@@ -271,21 +272,20 @@ describe('a parked run resumes with its bag', () => {
 });
 
 describe("the run bag's cap on the first floor", () => {
-    it('carries a ranked bag past Normal\'s 16 slots on the first run after a page load', async () => {
+    it('carries a ranked bag past Normal\'s slots on the first run after a page load', async () => {
         const silver = RANK_TIERS.find(tier => tier.name === 'Silver')!;
         const h = await harness(RANK_TIER_RP[silver.tier - 1]);
         expect(await h.save.getBagCap()).toBe(silver.bagSlots);
         expect(h.store.bagCap()).toBe(RANK_TIERS[0].bagSlots);
-        const tms = ['tm_dig', 'tm_surf', 'tm_psychic', 'tm_toxic', 'tm_protect', 'tm_reflect', 'tm_agility',
-            'tm_bulk_up', 'tm_calm_mind', 'tm_blizzard', 'tm_fire_blast', 'tm_solar_beam', 'tm_iron_tail',
-            'tm_bug_buzz', 'tm_air_slash', 'tm_dark_pulse', 'power_band', 'friend_bow', 'joy_ribbon', 'wonder_orb'];
-        for (const item of tms) await h.save.addToBag(item, 1, { enforceCap: true });
-        expect(await h.homeBag()).toHaveLength(20);
+        const carried = RANK_TIERS[0].bagSlots + 4;
+        expect(carried).toBeLessThanOrEqual(silver.bagSlots);
+        for (const tm of TMS.slice(0, carried)) await h.save.addToBag(tm, 1, { enforceCap: true });
+        expect(await h.homeBag()).toHaveLength(carried);
 
         await h.enter(null);
 
         expect(h.store.bagCap()).toBe(silver.bagSlots);
-        expect(h.store.inventory()).toHaveLength(20);
+        expect(h.store.inventory()).toHaveLength(carried);
         expect(await h.homeBag()).toEqual([]);
     });
 });

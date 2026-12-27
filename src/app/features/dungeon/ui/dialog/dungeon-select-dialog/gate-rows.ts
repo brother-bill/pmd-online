@@ -136,6 +136,8 @@ export interface SeededGateEntry {
     readonly preset?: string;
     /** The week's omen by name ("Trawl", doc 95 §1.4); absent for the daily and a week with none. */
     readonly omen?: string;
+    /** Where the week's one rewarded attempt stands (doc 87 §10.3): "Rewarded attempt ready". Absent for the daily, and with nothing to say. */
+    readonly reward?: string;
 }
 
 /** What the special rows need beyond the context: which are open, and the week's raid. */
@@ -248,7 +250,9 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             glyph: '★',
             label: t('dungeon.seeded.name.weekly'),
             // The week's omen rides beside the preset, by name (doc 95 §1.4).
-            blurb: t('set_out.seeded.weekly_blurb', {
+            // The reward's stand goes first: the row is one line, cut at its end.
+            blurb: t(weekly.reward ? 'set_out.seeded.weekly_blurb_reward' : 'set_out.seeded.weekly_blurb', {
+                ...(weekly.reward ? { reward: weekly.reward } : {}),
                 preset: weekly.omen
                     ? t('dungeon.seeded.modifier.with_preset', { preset: weekly.preset ?? '', omen: weekly.omen })
                     : (weekly.preset ?? ''),

@@ -21,6 +21,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { GUILD_NIGHT_REPORT } from '../../multiplayer/services/guild-night-report';
 import { ColosseumDailyBoardService } from './colosseum-daily-board.service';
 import { ColosseumRenownService } from './colosseum-renown.service';
 import { ColosseumRunService } from './colosseum-run.service';
@@ -51,6 +52,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     /** The game day, and what the CSPRNG draws. */
     const today = signal(DAY);
     let drawn: number;
+    /** What guild night heard. */
+    const did = vi.fn();
     /** The wardrobe milestones granted, in order. */
     let granted: string[];
     /** The saved roster, and how often it was read. */
@@ -72,6 +75,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         dirty = 0;
         dirtied = [];
         granted = [];
+        did.mockClear();
         roster = [];
         rosterReads = 0;
         today.set(DAY);
@@ -101,6 +105,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                 { provide: SyncService, useValue: { markDirty: (options?: unknown) => { dirty++; dirtied.push(options); } } },
                 { provide: ColosseumDailyBoardService, useValue: { onRecord: (listener: typeof answered) => (answered = listener) } },
                 { provide: ServerClock, useValue: { gameDay: today.asReadonly() } },
+                { provide: GUILD_NIGHT_REPORT, useValue: { did } },
                 {
                     provide: WardrobeOwnershipService,
                     useValue: {
@@ -152,6 +157,21 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             else if (phase === 'stall') expect(await service.leaveStall()).toBe(true);
             else break;
         }
+    }
+
+    /** The open bout ends as `winner`'s for this service, whatever its seed says. */
+    function forceWinner(service: ColosseumRunService, winner: ColosseumSide | null) {
+        const plan = service.openBoutPlan()!;
+        return vi.spyOn(service, 'openBoutPlan').mockReturnValue({ ...plan, result: { ...plan.result, winner } });
+    }
+
+    /** Seal the next bout and settle it as `winner`'s. */
+    async function fightTo(service: ColosseumRunService, winner: ColosseumSide | null): Promise<void> {
+        await toPlacement(service);
+        expect(await service.startBout()).toBe(true);
+        const forced = forceWinner(service, winner);
+        expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+        forced.mockRestore();
     }
 
     it('starts a run for its fee in one save, drops the replaced receipts, and offers the starters', async () => {
@@ -297,6 +317,68 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         expect(service.receipt()).toMatchObject({ paid: true, run: { over: true, endReason: 'calledOff', payout: FEE } });
         expect(service.money()).toBe(CARRIED);
         expect(service.phase()).toBe('over');
+    });
+
+    describe('what guild night hears (doc 107 §2)', () => {
+        it('one run, once the Final is won and not before', async () => {
+            const service = await started();
+            for (let bout = 0; bout < BALANCE.colosseum.bouts; bout++) {
+                expect(did).not.toHaveBeenCalled();
+                await fightTo(service, 'red');
+            }
+            expect(service.receipt()).toMatchObject({ paid: true, run: { endReason: 'champion' } });
+            expect(did.mock.calls).toEqual([['colosseum']]);
+        });
+
+        it('one run lost to its last heart', async () => {
+            const service = await started();
+            for (let bout = 0; bout < BALANCE.colosseum.bouts && service.phase() !== 'over'; bout++) {
+                expect(did).not.toHaveBeenCalled();
+                await fightTo(service, 'blue');
+            }
+            expect(service.receipt()).toMatchObject({ paid: true, run: { endReason: 'hearts' } });
+            expect(did.mock.calls).toEqual([['colosseum']]);
+        });
+
+        it('one run cashed out, however often it is asked again or read, here or after a reload; the next is another', async () => {
+            const service = await started();
+            expect(await service.cashOut()).toBe(true);
+            expect(did.mock.calls).toEqual([['colosseum']]);
+            expect(await service.cashOut()).toBe(false);
+            await service.refresh();
+            const again = await reloaded();
+            expect(await again.cashOut()).toBe(false);
+            expect(await again.start()).toBe(true);
+            expect(did).toHaveBeenCalledTimes(1);
+            expect(await again.chooseStarter(0)).toBe(true);
+            expect(await again.cashOut()).toBe(true);
+            expect(did).toHaveBeenCalledTimes(2);
+        });
+
+        it('one run when two tabs both cash it out', async () => {
+            const tab = await started();
+            const service = await reloaded();
+            expect(await service.cashOut()).toBe(true);
+            expect(tab.phase()).toBe('place');
+            expect(await tab.cashOut()).toBe(false);
+            expect(did).toHaveBeenCalledTimes(1);
+        });
+
+        it('nothing of a run Marowak calls off, on entry or by the step', async () => {
+            const newBank = () => {
+                const receipt = { ...readArmyReceipt(profile.settings)!, simVersion: 'another-build' };
+                profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: JSON.stringify(receipt) } };
+            };
+            const service = await started();
+            newBank();
+            await service.refresh();
+            expect(service.receipt()!.run.endReason).toBe('calledOff');
+            expect(await service.start()).toBe(true);
+            newBank();
+            expect(await service.callOff()).toBe(true);
+            expect(service.receipt()!.run.endReason).toBe('calledOff');
+            expect(did).not.toHaveBeenCalled();
+        });
     });
 
     it('saves a use before its turn; a reload replays it identically and cannot reach back (§4.3 S6)', async () => {
@@ -616,21 +698,6 @@ describe('ColosseumRunService (doc 64 v2)', () => {
 
         function withRenown(value: string): void {
             profile = { ...profile, settings: { ...profile.settings, [COLOSSEUM_RENOWN_KEY]: value } };
-        }
-
-        /** The open bout ends as `winner`'s for this service, whatever its seed says. */
-        function forceWinner(service: ColosseumRunService, winner: ColosseumSide | null) {
-            const plan = service.openBoutPlan()!;
-            return vi.spyOn(service, 'openBoutPlan').mockReturnValue({ ...plan, result: { ...plan.result, winner } });
-        }
-
-        /** Seal the next bout and settle it as `winner`'s. */
-        async function fightTo(service: ColosseumRunService, winner: ColosseumSide | null): Promise<void> {
-            await toPlacement(service);
-            expect(await service.startBout()).toBe(true);
-            const forced = forceWinner(service, winner);
-            expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
-            forced.mockRestore();
         }
 
         it('earns each bout won its own number, the Final\'s with the payout in one save', async () => {

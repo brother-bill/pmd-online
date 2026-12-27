@@ -17,6 +17,11 @@
  * with their atlas. That list is not a gap: 391 of them leave out drawn rows
  * (2026-12-24, `sheet-directions.ts`).
  *
+ * And it lists every sheet over a phone's texture limit (4096 px), with its
+ * size. Those are no fault: the game folds them on a GPU that refuses them
+ * (`shared/lib/rendering/fold-sheet.ts`), unless the list says one does not
+ * fold.
+ *
  * It prints the broken files as a markdown table: those are files for the
  * asset pipeline to re-publish, never something for the game to work
  * around. A broken file is one whose JSON does not tile its sheet at the
@@ -38,12 +43,14 @@ import {
     atlasDirections,
     atlasGeometryFaults,
     describeAtlasFaults,
+    overGpuLimit,
     type AtlasGeometryFault,
     type AtlasGridSpec,
     type AtlasSize,
     type SpriteAtlasJson,
 } from '../src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { PHONE_TEXTURE_PX } from './move-vfx-sheets.ts';
 
 const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
@@ -93,6 +100,17 @@ interface DirectionGap {
     lacks: string[];
     /** The PNG's height in rows; null under `--no-images`. */
     pictureRows: number | null;
+}
+
+/** A sheet over `PHONE_TEXTURE_PX` on a side (`overGpuLimit`). */
+interface WideSheet {
+    dex: string;
+    species: string;
+    variant: string;
+    animation: string;
+    layer: 'Anim' | 'Shadow';
+    size: AtlasSize;
+    folds: boolean;
 }
 
 /**
@@ -201,6 +219,8 @@ interface AuditRun {
     directionGaps: DirectionGap[];
     /** Anim sheets whose manifest list is not the rows their atlas has. */
     wrongLists: number;
+    /** Sheets a phone's GPU refuses whole. */
+    wideSheets: WideSheet[];
     unreachable: string[];
 }
 
@@ -250,6 +270,7 @@ async function scan(): Promise<AuditRun> {
 
     const findings: Finding[] = [];
     const directionGaps: DirectionGap[] = [];
+    const wideSheets: WideSheet[] = [];
     const unreachable: string[] = [];
     let wrongLists = 0;
     let checked = 0;
@@ -275,6 +296,11 @@ async function scan(): Promise<AuditRun> {
                 lacks,
                 pictureRows: png ? png.size.h / job.spec.frame_height : null,
             });
+        }
+        const wide = overGpuLimit(atlas.body, PHONE_TEXTURE_PX, png?.size);
+        if (wide) {
+            const { dex, species, variant, animation, layer } = job;
+            wideSheets.push({ dex, species, variant, animation, layer, ...wide });
         }
         const listed = job.spec.available_directions;
         const drawn = atlasDirections(prefix, atlas.body);
@@ -302,7 +328,7 @@ async function scan(): Promise<AuditRun> {
         });
     });
 
-    return { manifests: manifests.size, checked, findings, directionGaps, wrongLists, unreachable };
+    return { manifests: manifests.size, checked, findings, directionGaps, wrongLists, wideSheets, unreachable };
 }
 
 const from = option('--from');
@@ -311,6 +337,8 @@ const { checked, findings, unreachable } = run;
 // A run saved before 2026-12-24 has neither.
 const directionGaps = run.directionGaps ?? [];
 const wrongLists = run.wrongLists ?? 0;
+// Nor has one saved before 2026-12-26 this.
+const wideSheets = run.wideSheets ?? [];
 for (const f of findings) f.verdict = atlasVerdict(f);
 
 type SheetId = Pick<Finding, 'dex' | 'variant' | 'animation' | 'layer'>;
@@ -319,6 +347,7 @@ const order = (a: SheetId, b: SheetId) =>
     a.animation.localeCompare(b.animation) || a.layer.localeCompare(b.layer);
 findings.sort(order);
 directionGaps.sort(order);
+wideSheets.sort(order);
 unreachable.sort();
 
 const day = (stamp: string | null) => (stamp ? new Date(stamp).toISOString().slice(0, 10) : '?');
@@ -334,9 +363,10 @@ if (flag('--json')) {
         `${findings.length} atlases break the manifest's grid; ${unreachable.length} atlas JSONs were not on the CDN.`,
         `${directionGaps.length} sheets lack a direction their atlas should have; ${wrongLists} manifest lists` +
             ' (`available_directions`) are not the rows their atlas has, and the game does not read those.',
+        `${wideSheets.length} sheets are over ${PHONE_TEXTURE_PX} px on a side.`,
         '',
         'Rule: `atlasGeometryFaults` (`src/app/features/dungeon/lib/dungeon-player/atlas-geometry.ts`).',
-        'Every row is an ASSET fix, to re-publish on the CDN; the game cuts frames where the JSON says and does not work around it.',
+        'Every atlas that breaks it is an ASSET fix, to re-publish on the CDN; the game cuts frames where the JSON says and does not work around it.',
         '',
     ];
     if (findings.length) {
@@ -371,6 +401,16 @@ if (flag('--json')) {
         for (const g of directionGaps) {
             lines.push(
                 `| ${g.dex} | ${g.species} | ${g.variant} | ${g.animation} | ${g.layer} | ${g.lacks.join(', ')} | ${g.pictureRows ?? '?'} |`,
+            );
+        }
+    }
+    if (wideSheets.length) {
+        lines.push('', `## Sheets over ${PHONE_TEXTURE_PX} px, folded by the game on a GPU that stops there`, '');
+        lines.push('| dex | species | coat | animation | layer | png size | folds |', '|---|---|---|---|---|---|---|');
+        for (const w of wideSheets) {
+            lines.push(
+                `| ${w.dex} | ${w.species} | ${w.variant} | ${w.animation} | ${w.layer} | ${w.size.w}x${w.size.h} |` +
+                    ` ${w.folds ? 'yes' : 'NO: it is never drawn there, so publish a smaller sheet'} |`,
             );
         }
     }

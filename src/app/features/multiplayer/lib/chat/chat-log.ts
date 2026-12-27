@@ -202,6 +202,17 @@ export class ChatLog {
         return false;
     }
 
+    /**
+     * The latest line we said to the Guild reached nobody (the relay's
+     * `guildRe`, which names no line). False with none.
+     */
+    markUnheard(): boolean {
+        const line = this.entries.filter(({ peerId, guild }) => peerId === CHAT_SELF && guild).at(-1)?.guild;
+        if (!line || line.unheard) return false;
+        line.unheard = true;
+        return true;
+    }
+
     /** The line a sender logged under `seq`, if it is still in the log. */
     find(peerId: string, seq: number): ChatEntry | undefined {
         return this.entries.find(entry => entry.peerId === peerId && entry.seq === seq);

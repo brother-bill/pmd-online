@@ -1,4 +1,5 @@
 import type { PmdProfile } from '../database/database.service';
+import { settingsIdsOf, withSettingsId } from './settings-id-list';
 
 /**
  * The dungeons starred on Set Out Exploring (owner 2026-12-24): the gate's
@@ -16,28 +17,16 @@ import type { PmdProfile } from '../database/database.service';
  */
 export const FAVORITE_DUNGEONS_SETTING = 'favoriteDungeons';
 
-/** Never part of a dungeon id (`favorite-dungeons.save.spec.ts`). */
-const SEPARATOR = ',';
-
 /** The starred dungeon ids, in the order they were starred. */
 export function favoriteDungeonsOf(profile: Pick<PmdProfile, 'settings'> | null): ReadonlySet<string> {
-    const value = profile?.settings?.[FAVORITE_DUNGEONS_SETTING];
-    return new Set(typeof value === 'string' ? value.split(SEPARATOR).filter(id => id.length > 0) : []);
+    return settingsIdsOf(profile, FAVORITE_DUNGEONS_SETTING);
 }
 
-/**
- * The settings bag with `dungeonId` starred or not, or null when it already
- * is as asked. The last star taken off deletes the key, never writes ''.
- */
+/** The settings bag with `dungeonId` starred or not, or null when it already is as asked. */
 export function withFavoriteDungeon(
     profile: Pick<PmdProfile, 'settings'>,
     dungeonId: string,
     favorite: boolean,
 ): NonNullable<PmdProfile['settings']> | null {
-    const ids = new Set(favoriteDungeonsOf(profile));
-    if (ids.has(dungeonId) === favorite) return null;
-    if (favorite) ids.add(dungeonId);
-    else ids.delete(dungeonId);
-    const { [FAVORITE_DUNGEONS_SETTING]: _former, ...rest } = profile.settings ?? {};
-    return ids.size > 0 ? { ...rest, [FAVORITE_DUNGEONS_SETTING]: [...ids].join(SEPARATOR) } : rest;
+    return withSettingsId(profile, FAVORITE_DUNGEONS_SETTING, dungeonId, favorite);
 }

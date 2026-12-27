@@ -33,6 +33,14 @@
 
 export interface Act1Lead {
     readonly dungeonId: string;
+    /**
+     * The dungeon whose clear brings the story here, null for the first.
+     * Nothing on the board names a place before that (`notice-reach.ts`; the
+     * side quests' own `dungeonCleared` gates say the same). The road runs
+     * down the list to Lugia; the three beasts are a side road off Mt. Blaze,
+     * one after another, as Growlithe's jobs send a team to them.
+     */
+    readonly follows: string | null;
     readonly why: string;
     readonly after: string;
 }
@@ -40,28 +48,29 @@ export interface Act1Lead {
 /** Tiny Woods is the tutorial's forest; the guild opens only after it, so the desk never leads there. */
 export const ACT1_TINY_WOODS_LEAD: Act1Lead = {
     dungeonId: 'tiny-woods',
+    follows: null,
     why: 'story.act1.lead.tiny-woods.why',
     after: 'story.act1.lead.tiny-woods.after',
 };
 
 /** The guild's leads after the induction, in the order the desk gives them. */
 export const ACT1_DESK_LEADS: readonly Act1Lead[] = [
-    { dungeonId: 'frosty-forest', why: 'story.act1.lead.frosty-forest.why', after: 'story.act1.lead.frosty-forest.after' },
-    { dungeonId: 'mt-thunder', why: 'story.act1.lead.mt-thunder.why', after: 'story.act1.lead.mt-thunder.after' },
-    { dungeonId: 'mt-blaze', why: 'story.act1.lead.mt-blaze.why', after: 'story.act1.lead.mt-blaze.after' },
-    { dungeonId: 'western-cave', why: 'story.act1.lead.western-cave.why', after: 'story.act1.lead.western-cave.after' },
-    { dungeonId: 'buried-relic', why: 'story.act1.lead.buried-relic.why', after: 'story.act1.lead.buried-relic.after' },
-    { dungeonId: 'lightning-field', why: 'story.act1.lead.lightning-field.why', after: 'story.act1.lead.lightning-field.after' },
-    { dungeonId: 'deep-dark-crater', why: 'story.act1.lead.deep-dark-crater.why', after: 'story.act1.lead.deep-dark-crater.after' },
-    { dungeonId: 'northwind-field', why: 'story.act1.lead.northwind-field.why', after: 'story.act1.lead.northwind-field.after' },
-    { dungeonId: 'surrounded-sea', why: 'story.act1.lead.surrounded-sea.why', after: 'story.act1.lead.surrounded-sea.after' },
+    { dungeonId: 'frosty-forest', follows: 'tiny-woods', why: 'story.act1.lead.frosty-forest.why', after: 'story.act1.lead.frosty-forest.after' },
+    { dungeonId: 'mt-thunder', follows: 'frosty-forest', why: 'story.act1.lead.mt-thunder.why', after: 'story.act1.lead.mt-thunder.after' },
+    { dungeonId: 'mt-blaze', follows: 'mt-thunder', why: 'story.act1.lead.mt-blaze.why', after: 'story.act1.lead.mt-blaze.after' },
+    { dungeonId: 'western-cave', follows: 'mt-blaze', why: 'story.act1.lead.western-cave.why', after: 'story.act1.lead.western-cave.after' },
+    { dungeonId: 'buried-relic', follows: 'western-cave', why: 'story.act1.lead.buried-relic.why', after: 'story.act1.lead.buried-relic.after' },
+    { dungeonId: 'lightning-field', follows: 'mt-blaze', why: 'story.act1.lead.lightning-field.why', after: 'story.act1.lead.lightning-field.after' },
+    { dungeonId: 'deep-dark-crater', follows: 'lightning-field', why: 'story.act1.lead.deep-dark-crater.why', after: 'story.act1.lead.deep-dark-crater.after' },
+    { dungeonId: 'northwind-field', follows: 'deep-dark-crater', why: 'story.act1.lead.northwind-field.why', after: 'story.act1.lead.northwind-field.after' },
+    { dungeonId: 'surrounded-sea', follows: 'buried-relic', why: 'story.act1.lead.surrounded-sea.why', after: 'story.act1.lead.surrounded-sea.after' },
 ];
 
 /** Every Act 1 dungeon's row, Tiny Woods first. */
 export const ACT1_LEADS: readonly Act1Lead[] = [ACT1_TINY_WOODS_LEAD, ...ACT1_DESK_LEADS];
 
 /** The dungeon whose clear ends Act 1 (Lugia, A1-9): after it the desk has no Act 1 lead. */
-const ACT1_FINALE = 'surrounded-sea';
+export const ACT1_FINALE = 'surrounded-sea';
 
 /** A dungeon's row, or undefined outside Act 1. */
 export function act1Lead(dungeonId: string): Act1Lead | undefined {

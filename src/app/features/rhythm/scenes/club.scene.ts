@@ -64,6 +64,7 @@ import { EnterClaimService } from '../../../core/services/input/enter-claim.serv
 import { MusicService } from '../../../core/services/music/music.service';
 import { RhythmEffectsService } from '../services/rhythm-effects.service';
 import { RhythmService } from '../services/rhythm.service';
+import { STADIUM_GUILD_MARKS } from '../services/stadium-guild-marks';
 import { SaveService } from '../../../core/services/save/save.service';
 import { BaseScene } from '../../../core/scenes/base/base.scene';
 import { nearestWithin } from '../../../core/scenes/district-kit/district-map';
@@ -464,6 +465,7 @@ export class ClubScene extends BaseScene {
     private readonly session = inject(PartySessionService);
     /** Mute & hide (doc 50 §10.3): a muted stranger is not drawn on the floor. */
     private readonly chat = inject(ChatService);
+    private readonly guildMarks = inject(STADIUM_GUILD_MARKS);
     private readonly hubMenu = inject(HubMenuService);
     /** Enter is ours only while a walk-up is in range; chat's the rest of the time. */
     private readonly enterClaim = inject(EnterClaimService);
@@ -1928,14 +1930,18 @@ export class ClubScene extends BaseScene {
             animations: CLUB_PLAYER_ANIMATIONS,
             readinessPolicy: 'intended-only',
             addLabel: (x, y, view) =>
-                addReadableWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
-                    color: view.colour,
-                    align: 'center',
-                })
-                    .setOrigin(0.5, 1)
-                    .setDepth(DEPTH.ghostLabel),
+                this.guildMarks.nameplate(
+                    this,
+                    addReadableWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
+                        color: view.colour,
+                        align: 'center',
+                    })
+                        .setOrigin(0.5, 1)
+                        .setDepth(DEPTH.ghostLabel),
+                    view.emblem,
+                ),
             labelFor: peer =>
-                townGhostLabel(this.session, peer, this.trans.instant('story.party.tag.yours')),
+                townGhostLabel(this.session, peer, this.trans.instant('story.party.tag.yours'), this.guildMarks.of(peer)),
             sort: (sprite, shadow) => {
                 (sprite as Phaser.GameObjects.Sprite).setName('club-peer');
                 (shadow as Phaser.GameObjects.Sprite).setName('club-peer-shadow');
