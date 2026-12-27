@@ -736,8 +736,8 @@ later. All of it last worked indoors in commit `40f458994` (for a visitor,
 | Crafting stations | verb `craft` → `CRAFTING_DIALOG` (`homeCraftingOpening`) |
 | Books and signs | verb `read`, the piece's `readLines` (`furniture-registry.ts`) |
 | The bell | verb `ring`, `bell-sway.ts` |
-| Flower beds indoors | `garden-verbs.ts`, `garden.service.ts`; drawn by `placed-props.ts` and `home-3d-flowers.spec.ts`'s room |
-| Accessories | the walker's, the ghosts' and the residents' looks, from `room-frame.ts` into `home-3d-actors.ts` |
+| Flower beds indoors | `garden-verbs.ts`, `garden.service.ts`; drawn by `placed-props.ts` in 2D and `home-3d-room.ts` in 3D |
+| Accessories | what a resident wears, `PlotScene.spawnResidents` (`driver.setAccessories`) |
 | Room mood | `room-effects.ts`, `room-effects.config.ts`, `furniture-sets.config.ts` |
 
 The verbs themselves still answer on old pieces standing in the yard.
