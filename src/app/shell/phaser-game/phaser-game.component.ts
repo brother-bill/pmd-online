@@ -54,7 +54,6 @@ import { AudioSettingsService } from '../../core/services/audio-settings/audio-s
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { TouchDeckService } from '../../core/services/touch-device/touch-deck.service';
 import { UprightLayoutService } from '../../core/services/touch-device/upright-layout.service';
-import { DungeonBandPanelComponent } from '../../features/dungeon/ui/band/dungeon-band-panel.component';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
 import {
     GAME_HEIGHT,
@@ -160,7 +159,6 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         CommonModule,
         BaseUiOverlayComponent,
         TouchControlsComponent,
-        DungeonBandPanelComponent,
         DungeonMoveWheelComponent,
         DungeonItemWheelComponent,
         ChatWidgetComponent,
@@ -195,8 +193,6 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
     host: {
         '[class.portrait-fill]': 'portraitFill()',
         '[class.upright]': "upright()?.place === 'floor'",
-        '[class.upright-a]': "upright()?.option === 'a'",
-        '[class.upright-c]': "upright()?.option === 'c'",
         '[class.upright-row-low]': '!!upright()?.rowLow',
         '[class.upright-grows]': '!!upright()?.grows',
         '[class.upright-log]': '!!upright()?.logFills',
@@ -280,7 +276,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     /** The touch deck is up (`TouchDeckService.shown`, which everything that makes room for it reads too). */
     protected readonly touchDeck = inject(TouchDeckService).shown;
     private readonly uprightLayout = inject(UprightLayoutService);
-    /** How a floor uses an upright phone while a Dev tools preview is on; null otherwise. */
+    /** How a floor and the town use a phone held upright; null on every other screen. */
     protected readonly upright = this.uprightLayout.plan;
 
     protected readonly portraitFill = computed(() =>
@@ -495,7 +491,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!this.game) return;
         const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
         const fill = this.fillsBox() && !!box && box.clientHeight > 0;
-        // A preview's picture does not move with the address bar
+        // Upright on a phone, the picture does not move with the address bar
         const stable = this.uprightLayout.stableScreen();
         const width = fill
             ? gameWidthForBox(box.clientWidth, box.clientHeight)

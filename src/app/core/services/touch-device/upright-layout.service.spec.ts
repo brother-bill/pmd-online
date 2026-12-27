@@ -2,15 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Scenes } from '../../../shared/enums/scenes';
-import type { DevToolToggle } from '../dev-state/dev-tool-toggles';
-import { DEV_TOOLS } from '../dev-state/dev-tools';
 import { SceneService } from '../scene/scene.service';
 import { TouchDeckService } from './touch-deck.service';
 import { TouchDeviceService } from './touch-device.service';
 import { UPRIGHT_ROW_ATTR, UprightLayoutService } from './upright-layout.service';
 
 describe('UprightLayoutService', () => {
-    const on = signal<DevToolToggle | null>(null);
     const portrait = signal(true);
     const scene = signal<string>(Scenes.Dungeon);
     const deck = signal(true);
@@ -19,7 +16,6 @@ describe('UprightLayoutService', () => {
     const row = () => document.documentElement.getAttribute(UPRIGHT_ROW_ATTR);
 
     beforeEach(() => {
-        on.set(null);
         portrait.set(true);
         scene.set(Scenes.Dungeon);
         deck.set(true);
@@ -28,7 +24,6 @@ describe('UprightLayoutService', () => {
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(393);
         TestBed.configureTestingModule({
             providers: [
-                { provide: DEV_TOOLS, useValue: { isOn: (id: DevToolToggle) => on() === id } },
                 { provide: TouchDeviceService, useValue: { isPortraitTouch: portrait } },
                 { provide: TouchDeckService, useValue: { shown: deck } },
                 { provide: SceneService, useValue: { currentScene: () => ({ scene: { key: scene() } }) } },
@@ -45,16 +40,15 @@ describe('UprightLayoutService', () => {
         return service;
     };
 
-    it('says nothing and marks nothing until a switch is on', () => {
+    it('says nothing and marks nothing on a screen that is not a phone held upright', () => {
+        portrait.set(false);
         const service = start();
         expect([service.plan(), service.sideways(), service.stableScreen(), row()]).toEqual([null, null, null, null]);
     });
 
     it('marks where the low row stands, floor and town, and lets go when the phone is turned', () => {
         const service = start();
-        on.set('uprightB');
-        TestBed.tick();
-        expect(service.plan()).toMatchObject({ option: 'b', rowLow: true });
+        expect(service.plan()).toMatchObject({ rowLow: true, grows: true });
         expect(row()).toBe('floor');
         scene.set(Scenes.HubWorld);
         TestBed.tick();
@@ -71,8 +65,6 @@ describe('UprightLayoutService', () => {
     it('does not move when the address bar hides: the window grows, the small viewport does not', () => {
         small = 700;
         const service = start();
-        on.set('uprightA');
-        TestBed.tick();
         const before = [service.plan(), service.stableScreen(), service.sideways()];
         expect(service.plan()?.rowLow).toBe(false);
         vi.stubGlobal('innerHeight', 760);

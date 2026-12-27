@@ -157,7 +157,9 @@ import EN from '../../public/i18n/en.json';
  *   again with the key caps a touch player never sees (Sort's S, the list's
  *   PgUp/PgDn cue), which drew at 11.9 and 11.6px before the sheet floored
  *   them.
- *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
+ *   On the floor it holds the tall phone's order (`expectTallPhoneFloor`,
+ *   docs/reference/dungeon-upright-phone), the row where the square had it,
+ *   then the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
  *   arrow's turns end, then at 640x360), the bar put away, then asked for:
@@ -435,10 +437,12 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                     };
                     // The way into chat is the log panel's own footer, the
                     // chat input, in every scene (2026-11-03 on a floor,
-                    // 2026-11-06 everywhere).
+                    // 2026-11-06 everywhere). Upright on a tall phone the log
+                    // may have no footer (alone, by touch), so there it is the
+                    // whole panel.
                     const chat = box(
                         document.querySelector(
-                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
+                            'app-hud-dock .chat-panel.fills-band, app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
                         ),
                     );
                     if (!chat) return 'no chat button on the floor';
@@ -1441,12 +1445,47 @@ async function expectComposerRowFree(page: Page, sizes: readonly { width: number
     for (const control of await deck.all()) await expect(control, 'the deck is back').toBeVisible();
 }
 
+/** Where the deck's L / ! / START / R row stands, CSS px from the top. */
+const shoulderRowTop = (page: Page): Promise<number> =>
+    page.evaluate(() => document.querySelector('app-touch-controls .shoulder-l')!.getBoundingClientRect().top);
+
+/**
+ * A dungeon floor on a tall phone held upright (owner 2026-12-27; upright-layout.ts,
+ * whose spec holds the arithmetic): the picture, the log, the L / START / R
+ * row, the stick and the face buttons, from the top, with no band of empty
+ * deck between them and the row where the square has it. The picture shows no
+ * more tiles than the 19.5 by 9 the same phone does on its side.
+ */
+async function expectTallPhoneFloor(page: Page, townRow: number): Promise<void> {
+    await expect
+        .poll(() => page.evaluate(() => {
+            const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+            const picture = box('#game-container > canvas');
+            const log = box('app-hud-dock .chat-panel.in-dungeon');
+            const row = box('app-touch-controls .shoulder-l');
+            const faces = box('app-touch-controls .diamond');
+            if (!picture || !log || !row || !faces) return ['not all drawn'];
+            const out: string[] = [];
+            const gap = (name: string, from: number, to: number) => {
+                if (to - from < -0.5 || to - from > 25) out.push(`${name}: ${(to - from).toFixed(1)}px`);
+            };
+            gap('the picture to the log', picture.bottom, log.top);
+            gap('the log to the row', log.bottom, row.top);
+            gap('the row to the face buttons', row.bottom, faces.top);
+            const view = (window as any).__pmdTestApi.dungeonView();
+            if (view.across * view.down > 19.5 * 9) out.push(`${view.across} by ${view.down} tiles`);
+            return out;
+        }), { message: 'portrait phone, a dungeon floor: picture, log, row, buttons', timeout: 15_000 })
+        .toEqual([]);
+    expect(Math.abs((await shoulderRowTop(page)) - townRow), 'the row stands where the square has it').toBeLessThanOrEqual(1);
+}
+
 /** A phone on its side, then upright, as many turns as a player makes. */
 const LOG_ARROW_TURNS = [
     { width: 844, height: 390, sideways: true },
-    { width: 390, height: 844, sideways: false },
+    { width: 390, height: 664, sideways: false },
     { width: 844, height: 390, sideways: true },
-    { width: 390, height: 844, sideways: false },
+    { width: 390, height: 664, sideways: false },
     { width: 844, height: 390, sideways: true },
 ] as const;
 
@@ -1457,7 +1496,9 @@ const LOG_ARROW_TURNS = [
  * kept its height, because on its side the deck's room capped the panel at
  * about the two lines the fold kept. Folded on its side it is one icon now
  * (owner 2026-12-23): the transcript and its panel gone, every time, however
- * often the phone turns. Upright the fold still draws the newest two lines,
+ * often the phone turns. Upright, at the height a browser's bars leave (a
+ * taller phone's log fills a band of its own and has no arrow,
+ * `expectTallPhoneFloor`), the fold still draws the newest two lines,
  * so there the panel is only held to never grow on a collapse (the floor's
  * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
  * player had is put back at the end. Which rows a fold draws on each screen
@@ -1477,6 +1518,8 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
         await arrow.tap();
         await expect(arrow, `${where}: aria-expanded after the press`).toHaveAttribute('aria-expanded', String(expanded));
     };
+    await expect(arrow, 'a tall phone held upright: the log fills its band and has no arrow').toHaveCount(0);
+    await page.setViewportSize(LOG_ARROW_TURNS[0]);
     await expect(arrow, 'the floor log\'s corner arrow').toBeVisible();
     const startedExpanded = (await read()).expanded;
     for (const { width, height, sideways } of LOG_ARROW_TURNS) {
@@ -1757,21 +1800,26 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the square fills the screen above the deck ───
         // Polish pass 2026-11-22: the square was a 390x180 strip over an
         // empty band of deck. It is a portrait fill scene now (game-aspect.ts):
-        // the canvas takes everything the deck's controls leave, and is
-        // taller than the phone is wide, so a tile draws at least as large as
-        // on the same phone on its side. The chat rests as its icon.
+        // the canvas takes everything the deck's controls and the chat's icon
+        // leave, and is taller than the phone is wide, so a tile draws at
+        // least as large as on the same phone on its side. The icon stands
+        // between the two, over the row (owner 2026-12-27).
         await expect
             .poll(
                 () =>
                     page.evaluate(() => {
                         const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
-                        const deck = document.querySelector('app-touch-controls')?.getBoundingClientRect();
-                        // Flush with the deck's top edge, to a px of rounding.
-                        return !!canvas && !!deck && Math.abs(deck.top - canvas.bottom) <= 1;
+                        const icon = document.querySelector('app-hud-dock button.chat-icon')?.getBoundingClientRect();
+                        const row = document.querySelector('app-touch-controls .top-row button')?.getBoundingClientRect();
+                        if (!canvas || !icon || !row) return 'not drawn';
+                        if (icon.top < canvas.bottom || icon.bottom > row.top) return `icon ${icon.top}..${icon.bottom} between ${canvas.bottom} and ${row.top}`;
+                        // The icon's band, the row's padding, and no more.
+                        return row.top - canvas.bottom <= 52 + 20 + 1 ? 'fits' : `${row.top - canvas.bottom}px between the canvas and the row`;
                     }),
-                { message: 'portrait phone, the square: the canvas reaches the deck' },
+                { message: 'portrait phone, the square: the canvas, the chat icon, then the row' },
             )
-            .toBe(true);
+            .toBe('fits');
+        const townRow = await shoulderRowTop(page);
         const squareCanvas = await page.locator('#game-container canvas').boundingBox();
         expect(squareCanvas!.height, 'the square canvas, taller than the phone is wide').toBeGreaterThanOrEqual(VIEWPORT.width);
         await expect(page.locator('app-hud-dock button.chat-icon')).toBeVisible();
@@ -1939,6 +1987,7 @@ test.describe('portrait phone, 390x844', () => {
             // What the bottom must keep clear is the chat's corner, below.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
+        await expectTallPhoneFloor(page, townRow);
         await offerTutorialSkip(page);
         await expectHudClearOfChat(page, 'portrait phone', [...PORTRAIT_PHONE_HUD_PIECES, SKIP_TOOL]);
         // A portrait phone's bar draws no move cards (doc 69 §7): the wheel casts

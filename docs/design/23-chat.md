@@ -369,7 +369,9 @@ of it puts the composer away and walks on.
 Where a scene fills the screen above the deck (the café and the town's three
 maps on a phone held upright, `PORTRAIT_FILL_SCENES`), the deck keeps only a
 band for the chat's 44px icon, so the chat rests as that icon there and opens
-over the deck. The footer's field never goes under 120px: Quick Chat folds to
+over the deck. On a tall phone the icon stands over the L / START / R row, and on
+a dungeon floor the log has a short band of its own there, which it fills
+without a fold (2026-12-27, `docs/reference/dungeon-upright-phone/index.md`). The footer's field never goes under 120px: Quick Chat folds to
 its icon first (polish pass 2026-11-22).
 The input remains native so the platform keyboard can open.
 

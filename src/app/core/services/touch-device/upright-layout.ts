@@ -1,30 +1,26 @@
 import { MIN_GAME_ASPECT, gameWidthForViewport } from '../../components/phaser-game/game-aspect';
 
 /**
- * How a dungeon floor uses a phone held upright: three previews behind the
- * Dev tools switches (docs/reference/dungeon-upright-phone), off by default.
- * With no option on, nothing here applies and the layout is today's.
+ * How a dungeon floor uses a phone held upright (owner 2026-12-27; pictures
+ * and tile counts in docs/reference/dungeon-upright-phone). It was the
+ * sideways picture as a strip across the top, over an empty band.
  *
- * - `a`: the picture takes the room, the log keeps a few lines;
- * - `b`: today's wide picture, the log (or the band panel) takes the room;
- * - `c`: a 5:4 picture, the log (or the band panel) takes what is left.
- *
- * On a TALL phone all three stand in one order: picture, log, the row of
- * L / ! / START / R, then the stick and the face buttons (owner 2026-12-26).
- * A shorter one keeps today's: picture, row, log, stick and buttons.
+ * On a TALL phone the order is: the picture, a short log, the row of L / ! /
+ * START / R, then the stick and the face buttons. The picture takes all the
+ * room the rest leaves, the log's too while the chat is hidden, and the
+ * town's maps stand their row in the same place. A shorter phone keeps the
+ * strip, the row under it and the log under that.
  *
  * The heights themselves are the stylesheet's (phaser-game.component.scss).
  */
-export type UprightOption = 'a' | 'b' | 'c';
-
 export const UPRIGHT = {
     /**
      * The SMALL viewport height (100svh) a phone is tall from. The row's
      * controls take about 300, the log 160, and under 720 what is left for
-     * the picture is hardly more than today's strip.
+     * the picture is hardly more than the strip.
      */
     tallFromPx: 720,
-    /** A tablet has the room as it is, and keeps today's layout. */
+    /** A tablet has the room as it is, and keeps the strip. */
     maxWidthPx: 500,
 } as const;
 
@@ -42,31 +38,25 @@ export interface UprightScreen {
 export type UprightPlace = 'floor' | 'town';
 
 export interface UprightPlan {
-    readonly option: UprightOption;
     readonly place: UprightPlace;
     /** The L / ! / START / R row stands just over the stick, the log above it. */
     readonly rowLow: boolean;
-    /** The picture is taller than today's strip, so the game is sized to its box. */
+    /** The picture is taller than the strip, so the game is sized to its box. */
     readonly grows: boolean;
-    /** The band under the picture holds the map, the team or the bag. */
-    readonly panel: boolean;
     /** The resting log is as tall as its band, and does not fold. */
     readonly logFills: boolean;
 }
 
 export function uprightPlan(
-    option: UprightOption | null,
     place: UprightPlace | null,
     screen: UprightScreen | null,
     logHidden: boolean,
 ): UprightPlan | null {
-    if (!option || !place || !screen || !(screen.width > 0) || screen.width > UPRIGHT.maxWidthPx) return null;
+    if (!place || !screen || !(screen.width > 0) || screen.width > UPRIGHT.maxWidthPx) return null;
     const rowLow = screen.height >= UPRIGHT.tallFromPx;
-    if (place === 'town') return { option, place, rowLow, grows: false, panel: false, logFills: false };
+    if (place === 'town') return { place, rowLow, grows: false, logFills: false };
     // A short phone has room to give only while the log is hidden.
-    const grows = option !== 'b' && (rowLow || logHidden);
-    const panel = logHidden && (option === 'b' || (option === 'c' && rowLow));
-    return { option, place, rowLow, grows, panel, logFills: rowLow && !logHidden };
+    return { place, rowLow, grows: rowLow || logHidden, logFills: rowLow && !logHidden };
 }
 
 /** A tile in game px at the dungeon's base zoom of 5, and the rows a 1080 px tall game shows of them. */

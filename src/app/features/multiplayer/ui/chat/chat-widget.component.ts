@@ -1541,9 +1541,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     max-height: var(--pmd-touch-dock-room, 48dvh);
                 }
 
-                /* The upright previews (upright-layout.ts): the band between
-                   the picture and the L / START / R row is the log's own, or
-                   all of the screen under the picture with no deck shown. */
+                /* A floor on a tall phone held upright (upright-layout.ts):
+                   the short band between the picture and the L / START / R
+                   row is the log's own, so it fills it and does not fold. */
                 .chat-panel.in-dock.fills-band {
                     --upright-band: calc(100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px - env(safe-area-inset-bottom, 0px));
                     height: var(--pmd-touch-dock-room, var(--upright-band));
@@ -3614,7 +3614,7 @@ export class ChatWidgetComponent {
     protected readonly touch = inject(TouchDeviceService);
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
-    /** The upright phone previews (Dev tools): the log may have a band to fill. */
+    /** On a floor of a tall phone held upright the log has a band to fill (`logFills`). */
     protected readonly upright = inject(UprightLayoutService);
     private readonly inputBindings = inject(InputBindingsService);
 

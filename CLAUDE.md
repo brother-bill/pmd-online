@@ -1156,7 +1156,12 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `overflow: hidden`), so the directive renders the template in place, or
   into a CDK overlay pane where it docks itself (`position: fixed`, top =
   `100vw / --pmd-game-aspect` + `--pmd-touch-shoulder-h`, so L / START / R
-  stay usable). The hub's Tab menu instead stands on the screen's bottom
+  stay usable). On a TALL phone (100svh of 720 px or more) a floor is a tall
+  picture, a short log, then that row just over the stick, and the town's row
+  stands there too: `UprightLayoutService` (`core/services/touch-device/`) is
+  the one answer, and what hangs under the canvas reads
+  `--pmd-touch-band-gap` / `--pmd-touch-sheet-gap`, which fall back to the
+  row's height (`docs/reference/dungeon-upright-phone/index.md`). The hub's Tab menu instead stands on the screen's bottom
   edge with that band as its least height (2026-12-23): in a portrait-fill
   scene the band is shorter than the menu, and is below the screen once the
   deck hides. Its Bag page, and the dungeon menu's bag pages, have a box of

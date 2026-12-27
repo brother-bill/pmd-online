@@ -49,11 +49,6 @@
 @if (uiOverlayReady() && touchDeck()) {
     <app-touch-controls></app-touch-controls>
 }
-<!-- The upright phone previews (Dev tools): the map, the team or the bag in
-     the band under the picture while the log is hidden. -->
-@if (uiOverlayReady() && upright()?.panel) {
-    <app-dungeon-band-panel></app-dungeon-band-panel>
-}
 <!-- The quick-cast wheel is SCREEN space, not design space. Inside the HUD
      overlay it was clipped to the canvas box, which on a portrait phone is a
      390x180 strip — the spokes were either unreadable or scaled off the

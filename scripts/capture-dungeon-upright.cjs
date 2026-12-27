@@ -1,19 +1,18 @@
 /**
- * The dungeon on a phone held upright: today's layout and the three previews
- * of docs/reference/dungeon-upright-phone (dev tools, Upright dungeon).
+ * The dungeon on a phone held upright (docs/reference/dungeon-upright-phone).
  *
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-dungeon-upright.cjs http://localhost:4201 [outDir] [shots]
  *
- * `shots` is a comma list of `<option>:<width>x<height>[@dpr][:flag...]`,
- * where option is today, a, b or c: `a:393x873@2.75:nolog`. The flags: `nolog`
- * hides the log, `boss` is Mt. Thunder's arena (and `-scene`, its scene),
- * `town` the square, `big` the largest text, `nodeck` no touch buttons; on a
- * floor `menu`, `bag`, `moves` and `items` open the menu, its bag and the two
- * wheels, and `turn` turns the phone on its side and back. Every shot is a
- * page of its own on the same floor, seed and party. It writes a jpg a shot,
- * and prints the camera's view in tiles and the boxes of the picture, the log,
- * the HUD and the touch controls. No assertions: read it and look.
+ * `shots` is a comma list of `<width>x<height>[@dpr][:flag...]`, as in
+ * `393x873@2.75:nolog`. The flags: `nolog` hides the log, `boss` is Mt.
+ * Thunder's arena (and `-scene`, its scene), `town` the square with a story
+ * box open, `big` the largest text, `nodeck` no touch buttons; on a floor
+ * `menu`, `bag`, `moves` and `items` open the menu, its bag and the two wheels,
+ * and `turn` turns the phone on its side and back. Every shot is a page of its
+ * own on the same floor, seed and party. It writes a jpg a shot, and prints the
+ * camera's view in tiles and the boxes of the picture, the log, the HUD and the
+ * touch controls. No assertions: read it and look.
  *
  * The device pixel ratio needs a browser of its own (CLAUDE.md), so shots are
  * grouped by it.
@@ -25,11 +24,11 @@ const { openApp, waitForHub, enterDungeon, HUB_ENTRY_BEATS, DEFAULT_STARTER } = 
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const OUT = path.resolve(process.argv[3] || '/tmp/dungeon-upright-phone');
-const SHOTS = (process.argv[4] || 'today:393x873@2.75').split(',').map(text => {
-    const [option, box, ...flags] = text.split(':');
+const SHOTS = (process.argv[4] || '393x873@2.75').split(',').map(text => {
+    const [box, ...flags] = text.split(':');
     const [size, dpr = '1'] = box.split('@');
     const [width, height] = size.split('x').map(Number);
-    return { option, width, height, dpr: Number(dpr), log: !flags.includes('nolog'), is: flag => flags.includes(flag), name: [option, size, ...flags].join('-') };
+    return { width, height, dpr: Number(dpr), log: !flags.includes('nolog'), is: flag => flags.includes(flag), name: [size, ...flags].join('-') };
 });
 const BAG = [['oran_berry', 3], ['reviver_seed', 1], ['blast_seed', 2], ['pecha_scarf', 1], ['escape_orb', 1], ['apple_red', 2]];
 
@@ -58,7 +57,8 @@ const read = page =>
             row: box('app-touch-controls .top-row'),
             stick: box('app-touch-controls .stick-base'),
             faces: box('app-touch-controls .diamond'),
-            band: box('app-dungeon-band-panel .band'),
+            icon: box('app-hud-dock button.chat-icon'),
+            story: box('app-story-text-dialog app-pmd-dialog-frame'),
             sheet: box('.ground-menu.sheet'),
             hud: Object.fromEntries(['.party-region .side-wrap', '.map-slot', '.requests-slot', '.pill-slot', '.bottom-bar'].map(part => [part, box(`app-dungeon-hud-overlay ${part}`)])),
         };
@@ -66,13 +66,12 @@ const read = page =>
 
 async function shoot(browser, shot) {
     const context = await browser.newContext({ baseURL: BASE, viewport: { width: shot.width, height: shot.height }, isMobile: true, hasTouch: true, deviceScaleFactor: shot.dpr });
-    await context.addInitScript(({ option, log, text, buttons }) => {
+    await context.addInitScript(({ log, text, buttons }) => {
         localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: text, onScreenControls: buttons ? 'always' : 'auto', ...(buttons ? {} : { touchButtonsHidden: true }), language: 'en', ...(log ? {} : { chatUi: 'hide' }) }));
-        if (option !== 'today') localStorage.setItem('pmd.devTools.toggles.v1', JSON.stringify({ [`upright${option.toUpperCase()}`]: true }));
-    }, { option: shot.option, log: shot.log, text: shot.is('big') ? 2 : 1, buttons: !shot.is('nodeck') });
+    }, { log: shot.log, text: shot.is('big') ? 2 : 1, buttons: !shot.is('nodeck') });
     const page = await context.newPage();
     page.on('pageerror', error => console.warn(shot.name, error.message));
-    await openApp(page, { dev: '' });
+    await openApp(page);
     // Chat open, as most players have it, not the first dungeon's notice in its place.
     await page.evaluate(([starter, beats]) => {
         const api = window.__pmdTestApi;
@@ -90,6 +89,8 @@ async function shoot(browser, shot) {
         console.log(`[${name}] ${JSON.stringify(await read(page))}`);
     };
     if (shot.is('town')) {
+        // The guild's induction plays there: its story box stands over the chat's icon.
+        await page.locator('app-story-text-dialog').waitFor({ timeout: 15_000 });
         await snap();
         return context.close();
     }

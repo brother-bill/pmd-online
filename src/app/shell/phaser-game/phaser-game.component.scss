@@ -149,35 +149,36 @@
         margin-bottom: calc(var(--pmd-touch-dock-reserve) + env(safe-area-inset-bottom, 0px));
     }
 
-    /* The upright phone previews (upright-layout.ts, Dev tools), on a floor.
-       The deck shrinks to its controls at the screen's foot, so the L / ! /
-       START / R row stands just over the stick, and the band between it and
-       the picture is the log's. Every height is of the small viewport
-       (100svh): the address bar hiding gives its px to the band, and neither
-       the picture nor its zoom moves. */
+    /* A dungeon floor on a phone held upright (upright-layout.ts). The deck
+       shrinks to its controls at the screen's foot, so the L / ! / START / R
+       row stands just over the stick. The log has a few lines over the row,
+       and the picture has the rest. Every height is of the small viewport
+       (100svh): the address bar hiding gives its px to the log's band, and
+       neither the picture nor its zoom moves. */
     :host(.upright) {
         background-color: #16161c;
         /* The deck's own height (touch-controls.component.ts): its padding,
            the row, and three face buttons with their gaps. */
         --pmd-upright-deck: calc(122px + 3 * clamp(48px, 15vw, 72px) + env(safe-area-inset-bottom, 0px));
-        --pmd-upright-log: 160px;
-        /* Where the band ends, from the screen's foot. */
-        --pmd-upright-foot: calc(var(--pmd-upright-deck) - 78px);
-        --pmd-upright-room: calc(100vh - var(--pmd-upright-deck));
+        --pmd-upright-log: 0px;
+        --pmd-upright-screen: 100vh;
     }
 
     @supports (height: 100svh) {
         :host(.upright) {
-            --pmd-upright-room: calc(100svh - var(--pmd-upright-deck));
+            --pmd-upright-screen: 100svh;
         }
     }
 
-    :host(.upright-row-low) {
-        --pmd-upright-foot: var(--pmd-upright-deck);
+    /* About five lines, and two at the largest text size, where one wraps. */
+    :host(.upright-log) {
+        --pmd-upright-log: max(160px, calc(80px * var(--ui-magnification, 1)));
     }
 
+    /* No buttons (Settings, or Auto while a controller or a keyboard is in
+       use): the picture takes their place, as the town's does. */
     :host(.upright.touch-deck-hidden) {
-        --pmd-upright-foot: calc(8px + env(safe-area-inset-bottom, 0px));
+        --pmd-upright-deck: env(safe-area-inset-bottom, 0px);
     }
 
     :host(.upright-row-low) app-touch-controls {
@@ -188,17 +189,7 @@
     :host(.upright-grows) #game-container {
         flex: none;
         aspect-ratio: auto;
-        height: var(--pmd-upright-room);
-    }
-
-    /* A: all but the log's few lines (all of it with the log hidden). */
-    :host(.upright-grows.upright-a.upright-log) #game-container {
-        height: calc(var(--pmd-upright-room) - var(--pmd-upright-log));
-    }
-
-    /* C: 5:4, and never less than the log's few lines under it. */
-    :host(.upright-grows.upright-c.upright-row-low) #game-container {
-        height: min(80vw, calc(var(--pmd-upright-room) - var(--pmd-upright-log)));
+        height: calc(var(--pmd-upright-screen) - var(--pmd-upright-deck) - var(--pmd-upright-log));
     }
 
     /* The town's maps with the row in the floor's place: the chat icon's

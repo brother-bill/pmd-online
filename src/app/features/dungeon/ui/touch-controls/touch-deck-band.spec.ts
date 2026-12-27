@@ -141,6 +141,19 @@ describe('storyBandInsets', () => {
         expect(844 - insets.bottom).toBeCloseTo(200.1);
     });
 
+    it('a tall phone held upright: over the canvas, above the chat icon that stands over the row (owner 2026-12-27)', () => {
+        const deck: TouchDeckControls = {
+            ...deckOf(MEASURED['390x844']),
+            shoulderL: rect([16, 566.5, 88, 610.5]), report: rect([122, 566.5, 166, 610.5]),
+            start: rect([200, 566.5, 272, 610.5]), shoulderR: rect([302, 566.5, 374, 610.5]),
+        };
+        const icon = rect([330, 502.5, 374, 546.5]);
+        expect(844 - storyBandInsets(deck, [icon])!.bottom).toBeCloseTo(502.5);
+        expect(844 - storyBandInsets(deck, [null])!.bottom).toBeCloseTo(566.5);
+        // The floor's log is a band to stand on, not an icon.
+        expect(844 - storyBandInsets(deck, [rect([8, 394.5, 382, 558.5])])!.bottom).toBeCloseTo(566.5);
+    });
+
     it('landscape: the middle column, the same inset each side, above START and !', () => {
         const m = MEASURED['844x390'];
         const insets = storyBandInsets(deckOf(m), [rect(m.dock)])!;
