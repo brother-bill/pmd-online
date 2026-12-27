@@ -379,7 +379,7 @@ export interface Home3dGraphicsState {
 
 /** A resident to stand in the room: who, which coat, which cell. */
 /**
- * The room's actors and its walls (`roomActorClearance` in `home-3d-probe.ts`), world
+ * The room's actors and its walls (`roomActorClearance` in its specs), world
  * units. A body is clear of the walls when `x - left` and `x + right` lie
  * inside the side walls' faces and it sorts upright with `depthZ` in front
  * of the back wall's face (`e2e/helpers/wall-clearance.ts` judges it).
@@ -647,7 +647,7 @@ export class Home3dScene {
     /**
      * Resolves once every picture and model the room has asked for so far
      * has landed or failed, or after `maxMs`: the first frame worth showing
-     * (`Home3dViewComponent` holds the door's cover until then). Pictures
+     *. Pictures
      * asked for while waiting are waited for too.
      */
     async whenSettled(maxMs: number): Promise<void> {

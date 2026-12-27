@@ -4202,13 +4202,6 @@
             "tier4": {
                 "name": "庭"
             },
-            "layer": {
-                "floor": "地面",
-                "rug": "しきもの",
-                "object": "床",
-                "wall": "壁",
-                "surface": "台の上"
-            },
             "room": {
                 "main": "メインルーム",
                 "ext": "奥の部屋",
@@ -4652,16 +4645,11 @@
                 "ember": "ろうそくの灯りがともり、みんなが だんろの そばで くつろぐようになった"
             },
             "editor": {
-                "title": "模様替え",
                 "opened": "模様替えを開きました。矢印キーでカーソルを動かします。",
                 "closed": "模様替えを閉じました。すべて保存されています。",
                 "no-room": "まだ飾れる部屋がない。テントは テントだ。ペルシアンに小屋の権利書のことを聞いてみよう。家具を置ける最初の部屋は小屋だ。",
                 "fits": "ここに置けます。",
                 "fits-on-top": "この上に置けます。",
-                "slots": "{{total}}枠中{{used}}枠使用",
-                "cursor-at": "カーソル：{{x}}列、{{y}}行",
-                "rooms": "部屋",
-                "heading": "向き：{{degrees}}°",
                 "save-failed": "{{item}}を保存できませんでした。まだ手に持っています。もう一度お試しください。",
                 "saving": "前の変更を保存しています。少しお待ちください。",
                 "empty-hands": "何も持っていません。パレットから選んでください。",
@@ -4669,12 +4657,6 @@
                 "placed": "{{item}}を置きました。",
                 "set-complete": "セット完成：{{set}}（{{effect}}）",
                 "sets": {
-                    "progress": "{{placed}} / {{needed}}",
-                    "missing": "足りない：{{items}}",
-                    "separator": "、",
-                    "complete": "完成：{{effect}}",
-                    "action": "{{item}}を置く",
-                    "row-label": "{{set}}、{{progress}}、{{detail}}",
                     "all-placed": "{{set}}の家具はすべてこの部屋にあります。",
                     "none-owned": "{{set}}に足りない家具が倉庫にもバッグにもありません。"
                 },
@@ -4703,41 +4685,9 @@
                 "floor-set": "床を{{item}}に張りかえました。",
                 "swatch-locked": "{{item}}の見本は まだ持っていません。",
                 "no-swatch-outdoors": "空に壁紙は はれない。",
-                "palette-empty": "家具が まだありません。ウソッキーが きみの キャンプの 西の道の そばの 屋台で 売っています。",
-                "swatches-empty": "見本が まだありません。ダンジョンをクリアすると、どうぐやが その壁を売ってくれます。",
-                "art-pending": "イラスト準備中",
                 "2d-only": "まだ3Dモデルがない家具は、バッグに入ったままです。",
-                "row-label": "{{item}}、{{layer}}、{{count}}個所持",
-                "row-set": "{{set}}セット",
-                "swatch-label": "{{item}}、{{section}}",
-                "tab": {
-                    "palette": "家具",
-                    "swatches": "壁と床",
-                    "sets": "セット"
-                },
-                "section": {
-                    "wall": "壁紙",
-                    "floor": "床"
-                },
                 "action": {
-                    "rotate": "回す",
-                    "free": "自由配置",
-                    "place": "置く",
-                    "lift": "持ち上げる",
-                    "put-away": "しまう",
-                    "undo": "取り消す",
-                    "done": "完了",
-                    "decorate": "模様替え",
-                    "view-3d": "3D表示",
-                    "controls": "操作",
-                    "place-another": "もう一つ置く",
-                    "put-back": "戻す",
-                    "close": "閉じる",
-                    "bag": "バッグ"
-                },
-                "toolbar": {
-                    "selected": "{{item}}の操作",
-                    "carrying": "{{item}}を配置中"
+                    "decorate": "模様替え"
                 },
                 "blocked": {
                     "unknown-piece": "それは置けるものではない。",
@@ -4756,30 +4706,7 @@
                     "not-your-ground": "そこは きみの土地じゃない。下に キャンプがある。"
                 },
                 "how": "「家具」から選び、カーソルをマスに合わせて「置く」。置いた家具は「持ち上げる」で動かせて、「しまう」でそうこに戻せます。変更はその都度保存されます。",
-                "under-cursor": "カーソルの下：{{item}}",
-                "under-cursor-empty": "カーソルの下：なにもない床",
-                "in-hand": "手に持っている",
-                "room-shown": "{{item}}を模様替え中。",
-                "legend": {
-                    "label": "操作",
-                    "move": "移動",
-                    "choose": "選択",
-                    "take": "取る",
-                    "apply": "適用",
-                    "room": "次の部屋",
-                    "put-back": "しまう",
-                    "close": "閉じる",
-                    "zoom": "ズーム",
-                    "recentre": "もどす",
-                    "turn": "まわす",
-                    "bag": "バッグを開く"
-                },
-                "view-3d-off": {
-                    "no-webgl": "3D表示にはWebGL 2が必要ですが、このデバイスでは使えません。"
-                },
-                "controls-hint": "{{key}}で操作方法を表示します。",
-                "controls-hint-touch": "「操作」をタップすると、すべての操作を確認できます。",
-                "controls-hint-dismiss": "このヒントを閉じる"
+                "room-shown": "{{item}}を模様替え中。"
             },
             "deed": {
                 "benefit1": "小屋：奥の壁を含めて{{w}}×{{h}}マス。",
@@ -5493,14 +5420,8 @@
                 }
             },
             "view3d": {
-                "title": "3Dで見るおうち",
-                "intro": "部屋を3Dで模様替えします。",
-                "loading": "部屋をつくっています。",
                 "recentre": "カメラをもどす",
-                "description": "{{room}}の3D表示、{{w}}×{{h}}マス。家具: {{pieces}}。住人: {{residents}}。",
-                "several": "{{item}}({{count}})",
                 "none": "なし",
-                "no-room": "3Dで表示できる部屋がありません。",
                 "camera": {
                     "label": "カメラ",
                     "zoom-in": "ズームイン",
@@ -5510,18 +5431,14 @@
                     "toggle": "カメラボタン"
                 },
                 "walk-position": "リーダーは{{x}}列、{{y}}行にいます。現在の案内: {{prompt}}。",
-                "walk-controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で使います。",
-                "controls-short": "ねらう: {{aim}}、W A S D。置く: {{place}}。{{controls}}ですべての操作を表示します。",
                 "camp": {
                     "description": "{{camp}}の3D表示（おためし）。",
                     "loading": "キャンプをつくっています。",
                     "hud-focus": "画面のボタン",
                     "turn-left": "カメラを左にまわす",
                     "turn-right": "カメラを右にまわす",
-                    "controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で使い、{{turnLeft}}と{{turnRight}}でカメラを回します。",
-                    "editor-controls": "ねらう: {{aim}}、W A S D。置く: {{place}}。カメラをまわす: {{turnLeft}}と{{turnRight}}。{{controls}}ですべての操作を表示します。"
+                    "controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で使い、{{turnLeft}}と{{turnRight}}でカメラを回します。"
                 },
-                "fallback": "3D表示が止まったため、いまは2D表示です。",
                 "fallback-dismiss": "OK",
                 "only-2d": {
                     "camp": "この端末ではキャンプを3Dで表示できないため、飾りつけできないシンプルなキャンプを表示しています。この端末に対応できるか確認するため、不具合を報告してください。",

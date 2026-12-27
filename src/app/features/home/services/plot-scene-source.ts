@@ -17,8 +17,7 @@ import type {
 /*
  * The outdoor camp's rendering contract (ticket #3303): the facts and the
  * frame a camp source hands the 3D view, and the source itself. Types only,
- * so both `Camp3dWalkService` (the camp walk's source) and
- * `Home3dOverlayService` (the docked editor's, doc 77 Option A) can import it
+ * so `Camp3dWalkService`, the scene and the view's chunk can all import it
  * without an import cycle between them (`scripts/check-import-cycles.mjs`).
  */
 
@@ -181,14 +180,7 @@ export interface PlotFrame {
 export interface PlotSceneSource {
     facts(): PlotFacts;
     frame(): PlotFrame | null;
-    /**
-     * The yard's garden this frame when `frame()` cannot carry it: the
-     * docked editor's source (`Home3dOverlayService.attachYardCamp`, doc 77
-     * §2.2) has no walker, so its `frame()` is null, and the camp still
-     * restages the yard on each commit through this. Null when there is no
-     * yard to report. The camp walk's sources leave it unset: their
-     * `PlotFrame.garden` already carries it.
-     */
+    /** The yard's garden this frame for a source with no walker, whose `frame()` is null. The camp's own never sets it: `PlotFrame.garden` carries it. */
     garden?(): PlotGardenFrame | null;
     /**
      * A one-finger tap or a click on the 3D canvas (doc 77 §6, W2), which

@@ -130,13 +130,13 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
     /**
      * A road out never ends on a black screen with no way out (owner prod
      * 2026-11-28: the camp faded to black walking toward the plaza and
-     * stayed there, the yard's Decorate still drawn). Whatever the road
+     * stayed there). Whatever the road
      * waits on can fail or never answer, so `__pmdTestApi.breakNextHandoff`
      * makes the camp's next handoff do each: `'reject'` answers an error, as
      * a request that came back 504 does, and `'hang'` never answers, which
      * the road's own time limit (`BALANCE.sceneLoading.roadOutLimitMs`)
-     * ends. Each time the camp must come back faded in, with its walker, its
-     * Decorate and one line saying the road did not open; walking in again
+     * ends. Each time the camp must come back faded in, with its walker
+     * and one line saying the road did not open; walking in again
      * is the retry, and it goes.
      *
      * The first walk starts the moment the walker is free, which is before
@@ -154,8 +154,6 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
         const hub: { x: number; w: number } = base.exits.hub;
         const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
-        const decorate = page.locator('app-hud-dock, app-view-3d-camera-tools').getByRole('button', { name: /Decorate$/ });
-        await expect(decorate).toBeVisible();
         const cover = () => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()?.cover ?? null);
 
         for (const mode of ['reject', 'hang'] as const) {
@@ -168,14 +166,10 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
             } finally {
                 await page.keyboard.up(toward);
             }
-            // The yard's Decorate goes with the camp at the start of the fade
-            // (seen while the road hangs; a rejected one is back in a blink).
-            if (mode === 'hang') await expect(decorate).toBeHidden();
             await advanceReadyLine(page, { shows: 'The road didn\'t open' });
             expect(await currentScene(page), `${mode}: still on the camp`).toBe('PlotScene');
             await waitForPlayerControl(page);
             await expect.poll(cover, { message: `${mode}: the camp faded back in` }).toBe(0);
-            await expect(decorate).toBeVisible();
         }
 
         // The retry is the road itself.

@@ -9,7 +9,6 @@ import {
     computed,
     effect,
     inject,
-    input,
     isDevMode,
     output,
     type OnInit,
@@ -123,8 +122,8 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
- * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — the
- * room walk view's shape (`Home3dViewComponent` in walk mode). It lives in
+ * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — It
+ * lives in
  * the lazy `features/home/view-3d/camp` chunk behind `Camp3dWalkHostComponent`'s one
  * @defer.
  *

@@ -6,7 +6,7 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
  * The per-frame vocabulary every 3D walk view reads (doc 58 §1.2): a body,
  * a keyed body, the walk-up prompt, a chat line, a one-shot effect, the
  * dig target, a story's emote and the camera's fade. The room's frame
- * (`Home3dRoomFrame`, `home-3d-overlay.service.ts`) and the camp's
+ * (`Home3dRoomFrame`, `home-3d-frame.ts`) and the camp's
  * (`PlotFrame`, `camp-3d-walk.service.ts`) are both made of these, so a
  * renderer draws a walker, a ghost or a bubble the same way indoors and
  * out. Which px space `x`/`y` are in is the FRAME's contract, not this

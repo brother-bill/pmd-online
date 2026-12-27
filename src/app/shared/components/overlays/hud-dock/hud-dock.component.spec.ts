@@ -530,15 +530,15 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         const container = html.slice(html.indexOf('<div id="game-container">'), html.indexOf('</div>\n<!-- Virtual gamepad'));
         expect(container).toContain('<app-hud-dock />');
         expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-ui-overlay'));
-        expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-home-3d-walk-host'));
+        expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-camp-3d-walk-host'));
     });
 
     it('is where the corner items render, with free orders', () => {
         const orders = [
             ['src/app/features/multiplayer/ui/chat/chat-widget.component.ts', 0],
-            ['src/app/features/home/ui/home-3d/home-3d-walk-host.component.ts', 10],
-            ['src/app/features/home/ui/home-editor/home-editor.component.ts', 20],
-            ['src/app/features/home/ui/home-editor/home-editor.component.ts', 21],
+            ['src/app/features/home/ui/camp-3d/camp-3d-walk-host.component.ts', 10],
+            ['src/app/features/home/ui/home-entry/home-entry.component.ts', 20],
+            ['src/app/features/home/ui/home-entry/home-entry.component.ts', 21],
         ] as const;
         for (const [file, order] of orders) {
             expect(read(file), file).toContain(`appHudDockItem [dockOrder]="${order}"`);
@@ -548,7 +548,7 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         expect(read(orders[2][0])).not.toMatch(/\.(house-dock|dock-button) \{[^}]*position:\s*absolute/);
         // The walk mode's item is its host's, not the lazy view's: there from
         // the first frame of walk mode, while three.js is still loading.
-        expect(read('src/app/features/home/view-3d/home/home-3d-view.component.ts')).not.toContain('appHudDockItem');
+        expect(read('src/app/features/home/view-3d/camp/camp-3d-view.component.ts')).not.toContain('appHudDockItem');
     });
 });
 
@@ -674,7 +674,7 @@ describe('HudDockComponent — every docked button has the neighbors’ box (own
 
     it('reaches the Friends, Decorate and mute buttons with no box of their own', () => {
         const friends = ruleIn('src/app/features/town/ui/hub-menu/hub-menu.component.ts', '.dock-friends');
-        const decorate = ruleIn('src/app/features/home/ui/home-editor/home-editor.component.ts', '.dock-button');
+        const decorate = ruleIn('src/app/features/home/ui/home-entry/home-entry.component.ts', '.dock-button');
         const mute = ruleIn('src/app/features/settings/ui/mute-shortcut/mute-shortcut.component.ts', '.mute-indicator');
         for (const [label, body] of [['Friends', friends], ['Decorate', decorate], ['mute', mute]] as const) {
             expect(body, label).not.toMatch(/border-radius|padding|border-width|--lib-game-btn-(radius|padding|border-width)/);

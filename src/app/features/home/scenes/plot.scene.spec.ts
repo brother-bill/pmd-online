@@ -397,13 +397,6 @@ describe('the outdoor plot and the camp 3D view', () => {
             f.attach();
             return (f.camp3dWalk.attachSource.mock.calls[0] as unknown as [CampSource])[0];
         }
-        /** The room's source as `mountRoom` attaches it, read straight off the prototype's handlers. */
-        function roomSource(f: ReturnType<typeof tapFixture>): RoomSource {
-            return {
-                tap: at => Reflect.get(PlotScene.prototype, 'roomWalkTap').call(f.scene, at),
-                face: point => Reflect.get(PlotScene.prototype, 'walk3dFace').call(f.scene, { x: point.x * CELL, y: point.y * CELL }),
-            };
-        }
 
         it("a tap stands a seated leader up, and that press does nothing else; the next one walks", () => {
             const f = tapFixture({ seatedAgo: 10_000 });

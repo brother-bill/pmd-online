@@ -6431,12 +6431,11 @@ export class PlotScene extends DistrictScene {
 
     /**
      * Keep the arrival's curtain down until a 3D view has drawn its first
-     * frame (`FullViewHost.whenDrawn`), within `maxMs`: the room's
-     * `HOME_3D_WALK.doorHoldMs`, or the camp's `campDoorHoldMs` (its first
-     * frame waits for its house). A lost context, a toggle or a leave closes
+     * frame (`FullViewHost.whenDrawn`), within `maxMs` (its first frame waits
+     * for its house). A lost context, a toggle or a leave closes
      * the view, which releases it.
      */
-    private hold3dReveal(drawn: Promise<void>, maxMs: number = HOME_3D_WALK.doorHoldMs): void {
+    private hold3dReveal(drawn: Promise<void>, maxMs: number): void {
         this.sceneLoading?.holdReveal(this.scene.key, drawn, maxMs);
     }
 
@@ -6448,9 +6447,7 @@ export class PlotScene extends DistrictScene {
     /**
      * What only this scene knows about the camp on screen, in plot-world px
      * (`PlotFacts`): the painting, where the yard grid and the sign stand,
-     * and the structure on its door — the house as `home3dYardFacts` reports
-     * it for the yard pane, but with its door where the MAP puts it rather
-     * than relative to the yard.
+     * and the structure on its door — its door where the MAP puts it.
      */
     private campFacts(): PlotFacts {
         // The same pure part the room scene's `yardCampFacts` ends in, fed

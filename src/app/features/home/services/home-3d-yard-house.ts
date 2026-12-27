@@ -6,10 +6,9 @@ import { packHouseFor } from '../config/pack-houses.config';
 import { houseModelSetbackWorld } from '../lib/house-model-footprint';
 
 /*
- * The yard's structure as a 3D view stands it: the room's yard pane
- * (`Home3dYardFacts.house`) and the camp (`PlotFacts.house`) read the same
- * shape. Its own file so the camp's types (`plot-scene-source.ts`) need not
- * import `Home3dOverlayService`'s module, which sits above them.
+ * The yard's structure as the camp's 3D view stands it (`PlotFacts.house`).
+ * Its own file, so the camp's types (`plot-scene-source.ts`) import nothing
+ * above them.
  */
 
 export interface Home3dYardHouse {

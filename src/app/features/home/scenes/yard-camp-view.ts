@@ -9,18 +9,11 @@ import type { HouseDef } from '../../../shared/config/home/house-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
-import { yardOrigin } from './base-ground';
 
 /*
- * The owner's camp as its 3D view's facts (`PlotFacts`), from either side
- * of the door (doc 77 §2.2, A4).
- *
- * The outdoor plot reads them off the map it mounted (`PlotScene.campFacts`).
- * The room scene never mounts the camp: the docked editor's Yard sits on it,
- * so it reads the same camp off the CACHED map the yard pane already cuts
- * its ground from (`PlotScene.yardOnCamp`), through `yardCampFacts`. Both
- * end in `campPlotFacts`, so the two cannot drift: what differs is only
- * where the map's numbers came from.
+ * The camp as its 3D view's facts (`PlotFacts`): `campPlotFacts` for the
+ * outdoor plot, off the map it mounted (`PlotScene.campFacts`), and
+ * `campGround` for a camp's map read without mounting it.
  */
 
 import { waresStallFor, waresStandPoint } from '../config/wares-stall';
@@ -66,7 +59,7 @@ export function campExitFacts(signs: readonly Pick<ExitSign, 'dir' | 'trigger' |
 }
 
 /**
- * THE camp facts, for the outdoor plot and the room scene alike. A camp
+ * THE camp facts. A camp
  * with no yard room yet still gets an empty one while its own pieces stand
  * (the campfire stands on the yard's grid). The yard room is handed on as
  * it is, never copied: the camp compares it by identity (`PlotGardenFrame`).

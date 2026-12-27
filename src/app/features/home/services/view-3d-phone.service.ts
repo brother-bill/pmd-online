@@ -4,7 +4,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 
 import { TouchDeviceService } from '../../../core/services/touch-device/touch-device.service';
-import { UI_PHONE_MAX_SHORT_SIDE_PX } from '../../../shared/config/ui-scale.config';
 
 /** A window as narrow as a phone held upright. */
 export const VIEW_3D_PHONE_MAX_WIDTH_PX = 600;

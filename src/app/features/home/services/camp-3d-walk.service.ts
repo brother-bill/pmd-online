@@ -17,7 +17,7 @@ import { UiSettingsService } from '../../../core/services/ui-settings/ui-setting
 
 /**
  * The camp's frame vocabulary lives in `plot-scene-source.ts`, a types-only
- * file the overlay can import too (its `attachYardCamp`) without joining
+ * file the scene and the view can import too without joining
  * this service's import cycle; these names stay so no importer changes.
  */
 export type {

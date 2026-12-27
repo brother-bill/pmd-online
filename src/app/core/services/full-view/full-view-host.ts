@@ -14,7 +14,7 @@ import { signal } from '@angular/core';
  * until it resolves. The surface's chrome is `FullViewComponent`.
  *
  * Each surface is a root service that extends this (`PondOverlayService`,
- * `Home3dOverlayService`): the template mounts its overlay while `isOpen()`.
+ * `Camp3dWalkService`): the template mounts its overlay while `isOpen()`.
  */
 export class FullViewHost {
     private readonly _open = signal(false);

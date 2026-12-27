@@ -176,9 +176,7 @@ describe('game button text contrast', () => {
     const fullViewBg = /--full-view-bg,\s*(#[0-9a-f]{6})/i.exec(
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
-    const VIEW = source('app/features/home/view-3d/home/home-3d-view.component.ts');
     const CAMP_VIEW = source('app/features/home/view-3d/camp/camp-3d-view.component.ts');
-    const WALK_HOST = source('app/features/home/ui/home-3d/home-3d-walk-host.component.ts');
     const CAMP_HOST = source('app/features/home/ui/camp-3d/camp-3d-walk-host.component.ts');
     // The camera strip and the dock's 2D/3D switch, one of each for the camp
     // and the house (owner 2026-11-04).
@@ -249,11 +247,11 @@ describe('game button text contrast', () => {
         expect(TOOLS).toMatch(/class="tool[^"]*\bpmd-hud-btn\b/);
         expect(TOOLS).not.toMatch(/--lib-game-btn-bg:/);
         // One copy each: the views and hosts draw the shared components, never their own.
-        for (const file of [VIEW, CAMP_VIEW]) {
+        for (const file of [CAMP_VIEW]) {
             expect(file).toContain('<app-view-3d-camera-tools');
             expect(file).not.toMatch(/walk-toggle|class="camera-button"/);
         }
-        for (const file of [WALK_HOST, CAMP_HOST]) {
+        for (const file of [CAMP_HOST]) {
             expect(file).toContain('<app-view-3d-toggle');
             // The "Press J … to return to 2D" hint is gone (owner 2026-11-23).
             expect(file).not.toContain('<app-view-3d-hint');
@@ -457,7 +455,7 @@ describe('game button text contrast', () => {
     });
 
     it('gives the walk host a text colour of its own', () => {
-        const host = /:host \{([^}]*)\}/.exec(WALK_HOST)?.[1];
+        const host = /:host \{([^}]*)\}/.exec(CAMP_HOST)?.[1];
         const colour = /(?:^|[;\s])color:\s*(#[0-9a-f]{3,6})\s*;/i.exec(host ?? '')?.[1];
         expect(colour, 'the walk host :host declares color').toBeDefined();
         expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);

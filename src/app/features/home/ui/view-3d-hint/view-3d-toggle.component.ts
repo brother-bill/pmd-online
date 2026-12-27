@@ -3,7 +3,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The HUD dock's "3D view" button, ONE for the camp and the house
- * (`Camp3dWalkHostComponent`, `Home3dWalkHostComponent`): "[J] 3D view".
+ * (`Camp3dWalkHostComponent`): "[J] 3D view".
  * It is on screen only while the 2D picture stands in for a 3D view that
  * failed, and tries it again. There is no way to choose 2D (owner
  * 2026-12-21: a player who pressed "2D view" could not get back).

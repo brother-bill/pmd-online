@@ -4202,13 +4202,6 @@
             "tier4": {
                 "name": "Patio"
             },
-            "layer": {
-                "floor": "Terreno",
-                "rug": "Alfombra",
-                "object": "Suelo",
-                "wall": "Pared",
-                "surface": "Sobremesa"
-            },
             "room": {
                 "main": "Sala principal",
                 "ext": "Cuarto del fondo",
@@ -4652,16 +4645,11 @@
                 "ember": "ahora la sala brilla a la luz de las velas y todos se quedan junto al fuego"
             },
             "editor": {
-                "title": "Editor de la casa",
                 "opened": "Editor de la casa abierto. Las flechas mueven el cursor.",
                 "closed": "Editor de la casa cerrado. Todo está guardado.",
                 "no-room": "Todavía no hay ninguna habitación que decorar: una tienda es una tienda. Pregúntale a Persian por la escritura de una cabaña; la cabaña es la primera habitación donde caben muebles.",
                 "fits": "Cabe aquí.",
                 "fits-on-top": "Cabe aquí, encima.",
-                "slots": "{{used}} de {{total}} espacios ocupados",
-                "cursor-at": "Cursor en la columna {{x}}, fila {{y}}",
-                "rooms": "Habitaciones",
-                "heading": "Orientación: {{degrees}}°",
                 "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
                 "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
@@ -4669,12 +4657,6 @@
                 "placed": "Colocaste: {{item}}.",
                 "set-complete": "Conjunto completo: {{set}} ({{effect}})",
                 "sets": {
-                    "progress": "{{placed}} / {{needed}}",
-                    "missing": "Faltan: {{items}}",
-                    "separator": ", ",
-                    "complete": "Completo: {{effect}}",
-                    "action": "Colocar {{item}}",
-                    "row-label": "{{set}}, {{progress}}, {{detail}}",
                     "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
                     "none-owned": "No tienes en el almacén ni en la bolsa ninguna pieza que le falte a {{set}}."
                 },
@@ -4703,41 +4685,9 @@
                 "floor-set": "Suelo renovado con {{item}}.",
                 "swatch-locked": "Todavía no tienes la muestra {{item}}.",
                 "no-swatch-outdoors": "Al cielo no se le puede poner papel pintado.",
-                "palette-empty": "Aún no tienes muebles. Sudowoodo los vende en su puesto de tu campamento, junto al camino del oeste.",
-                "swatches-empty": "Aún no tienes muestras. Supera una mazmorra y el mostrador del bazar te venderá sus paredes.",
-                "art-pending": "sin ilustración",
                 "2d-only": "Algunas piezas aún no tienen modelo 3D, así que se quedan en la Bolsa.",
-                "row-label": "{{item}}, {{layer}}, tienes {{count}}",
-                "row-set": "Conjunto {{set}}",
-                "swatch-label": "{{item}}, {{section}}",
-                "tab": {
-                    "palette": "Muebles",
-                    "swatches": "Pared y suelo",
-                    "sets": "Conjuntos"
-                },
-                "section": {
-                    "wall": "Papel pintado",
-                    "floor": "Suelo"
-                },
                 "action": {
-                    "rotate": "Girar",
-                    "free": "Colocación libre",
-                    "place": "Colocar",
-                    "lift": "Levantar",
-                    "put-away": "Guardar",
-                    "undo": "Deshacer",
-                    "done": "Listo",
-                    "decorate": "Decorar",
-                    "view-3d": "Vista 3D",
-                    "controls": "Controles",
-                    "place-another": "Colocar otro",
-                    "put-back": "Devolver",
-                    "close": "Cerrar",
-                    "bag": "Bolsa"
-                },
-                "toolbar": {
-                    "selected": "Acciones para {{item}}",
-                    "carrying": "Colocando {{item}}"
+                    "decorate": "Decorar"
                 },
                 "blocked": {
                     "unknown-piece": "Eso no es algo que puedas colocar.",
@@ -4756,30 +4706,7 @@
                     "not-your-ground": "Ese terreno no es tuyo. El campamento está debajo."
                 },
                 "how": "Elige una pieza en Muebles, lleva el cursor a una casilla y pulsa Colocar. Levantar mueve una pieza ya colocada, Guardar la devuelve al almacén, y todo se guarda sobre la marcha.",
-                "under-cursor": "Bajo el cursor: {{item}}",
-                "under-cursor-empty": "Bajo el cursor: suelo vacío",
-                "in-hand": "en la mano",
-                "room-shown": "Ahora decoras: {{item}}.",
-                "legend": {
-                    "label": "Controles",
-                    "move": "Mover",
-                    "choose": "Elegir",
-                    "take": "Tomar",
-                    "apply": "Aplicar",
-                    "room": "Otra sala",
-                    "put-back": "Devolver",
-                    "close": "Cerrar",
-                    "zoom": "Zoom",
-                    "recentre": "Centrar",
-                    "turn": "Girar",
-                    "bag": "Abrir la bolsa"
-                },
-                "view-3d-off": {
-                    "no-webgl": "La vista 3D necesita WebGL 2, y este dispositivo no lo ofrece."
-                },
-                "controls-hint": "Pulsa {{key}} para ver los controles.",
-                "controls-hint-touch": "Toca Controles para ver todos los controles.",
-                "controls-hint-dismiss": "Cerrar este consejo"
+                "room-shown": "Ahora decoras: {{item}}."
             },
             "deed": {
                 "benefit1": "Cabaña: {{w}} por {{h}} casillas, incluida la pared del fondo.",
@@ -5493,14 +5420,8 @@
                 }
             },
             "view3d": {
-                "title": "Tu casa en 3D",
-                "intro": "Decora tu habitación en 3D.",
-                "loading": "Construyendo la habitación.",
                 "recentre": "Centrar la cámara",
-                "description": "{{room}} en tres dimensiones, {{w}} por {{h}} casillas. Muebles: {{pieces}}. Residentes: {{residents}}.",
-                "several": "{{item}} ({{count}})",
                 "none": "ninguno",
-                "no-room": "No hay ninguna habitación que mostrar en 3D.",
                 "camera": {
                     "label": "Cámara",
                     "zoom-in": "Acercar",
@@ -5510,18 +5431,14 @@
                     "toggle": "Botones de cámara"
                 },
                 "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
-                "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar.",
-                "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles.",
                 "camp": {
                     "description": "{{camp}} en tres dimensiones, una vista previa.",
                     "loading": "Construyendo el campamento.",
                     "hud-focus": "Botones en pantalla",
                     "turn-left": "Girar la cámara a la izquierda",
                     "turn-right": "Girar la cámara a la derecha",
-                    "controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar, y {{turnLeft}} y {{turnRight}} para girar la cámara.",
-                    "editor-controls": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{turnLeft}} y {{turnRight}} giran la cámara. {{controls}} muestra todos los controles."
+                    "controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar, y {{turnLeft}} y {{turnRight}} para girar la cámara."
                 },
-                "fallback": "La vista 3D dejó de funcionar, así que por ahora ves la vista 2D.",
                 "fallback-dismiss": "Vale",
                 "only-2d": {
                     "camp": "Tu dispositivo no puede mostrar tu campamento en 3D, así que ves un campamento sencillo que no puedes decorar. Informa de un error para que veamos si podemos dar soporte a tu dispositivo.",

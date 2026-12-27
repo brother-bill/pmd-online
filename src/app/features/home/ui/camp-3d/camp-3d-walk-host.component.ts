@@ -17,8 +17,7 @@ import { View3dFallbackNoticeComponent } from '../view-3d-hint/view-3d-fallback-
 
 /**
  * The camp's 3D view, in place below the HUD (ticket #3303, B3D-10) —
- * `Home3dWalkHostComponent`'s shape for the outdoor plot, with no modal
- * gate and no pad claim. `phaser-game.component.html` mounts it while the
+ * with no modal gate and no pad claim. `phaser-game.component.html` mounts it while the
  * camp is offered in 3D, shown in 3D, or interrupted.
  *
  * - **In 3D** (`isOpen`): the view, behind this file's ONE @defer (three.js
