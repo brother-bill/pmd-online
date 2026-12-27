@@ -1,8 +1,9 @@
 import type { PmdProfile, PmdRunState } from '../database/database.service';
 
 /**
- * The wallet of a team that sent an SOS (owner decisions 2026-12-23, #7710).
- * Every case is a row of doc 05 section 4's table, each with its spec.
+ * The wallet of a team that sent an SOS (owner decisions 2026-12-23, #7710),
+ * or that the player left with Save & leave (owner 2026-12-27). Every case is
+ * a row of doc 05 section 4's tables, each with its spec.
  *
  * The Poké a team carries goes down with it: when an SOS goes up the whole
  * wallet moves into the frozen run (`PmdRunState.walletAtCollapse`), beside
@@ -17,6 +18,13 @@ import type { PmdProfile, PmdRunState } from '../database/database.service';
  * - the SOS is given up, withdrawn or expires
  *   (`SaveService.settleFrozenCollapse`): it is lost with the run, and
  *   neither the purse nor the bank is touched.
+ *
+ * A run left with Save & leave holds the wallet by the same fields, receipts
+ * and steps, and comes out by the first two ways alone: it is `active`, never
+ * `awaiting-rescue`, so nothing that settles an SOS reads it. Only that
+ * choice names a wallet (`DatabaseService.saveRunState`'s `leaving`); the
+ * floor saves name none. `walletAtCollapse` on an active run therefore means
+ * "this run holds the wallet", not "this team fell".
  *
  * The run and the profile are two documents, so each crossing leaves a
  * receipt in the profile, in the SAME write as its money, under the frozen
@@ -43,6 +51,12 @@ export function sosWalletIsAway(flags: PmdProfile['storyFlags'], settlementId: s
         flags[sosWalletBackFlag(settlementId)] !== true &&
         // Given up already, the row not yet cleared: that Poké is lost.
         flags[`collapse.penalty.${settlementId}`] !== true;
+}
+
+/** Is `flag` a wallet receipt of a settlement id that no run in `live` carries? Nothing reads it again. */
+export function isSpentSosReceipt(flag: string, live: ReadonlySet<string | undefined>): boolean {
+    const prefix = [sosWalletHeldFlag(''), sosWalletBackFlag('')].find(start => flag.startsWith(start));
+    return prefix !== undefined && !live.has(flag.slice(prefix.length));
 }
 
 /**

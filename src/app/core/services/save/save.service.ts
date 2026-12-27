@@ -202,7 +202,7 @@ import {
     type BagWayHome,
 } from './suspended-runs';
 import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
-import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
+import { isSpentSosReceipt, sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
@@ -3694,18 +3694,21 @@ export class SaveService {
     }
 
     /**
-     * Move the wallet of every team waiting on an SOS into its frozen run, or
-     * finish a move a closed tab left halfway (`sos-wallet.ts`). Called with
-     * the freeze and before anything reads a frozen run in town; a run whose
-     * wallet already moved is left as it is, and one whose wallet is already
-     * out again is told so.
+     * Move the wallet of every team waiting on an SOS, or left with Save &
+     * leave, into its run, or finish a move a closed tab left halfway
+     * (`sos-wallet.ts`). Called with the freeze or the leave, and before
+     * anything reads such a run in town; a run whose wallet already moved is
+     * left as it is, and one whose wallet is already out again is told so.
+     * Receipts no run answers to any more go here too.
      */
     async holdSosWallets(accountActive: () => boolean = () => true): Promise<void> {
         await this.db.withSaveMutation(this.db.saveGeneration, accountActive, owned => this.holdSosWalletsOwned(owned));
     }
 
     private async holdSosWalletsOwned(owned: () => boolean): Promise<void> {
-        for (const run of await this.db.listRunStates()) {
+        const runs = await this.db.listRunStates();
+        await this.dropSpentSosReceipts(runs, owned);
+        for (const run of runs) {
             const id = run.collapseSettlementId;
             if (!id || !run.walletAtCollapse) continue;
             let held = run.walletAtCollapse;
@@ -3726,6 +3729,21 @@ export class SaveService {
                 if (held === 0) break;
             }
         }
+    }
+
+    /**
+     * Drop the wallet receipts of runs that are gone, or hold nothing under
+     * that id any more, so a player who leaves often keeps a pair a parked
+     * run and not a pair a leave. The caller holds the save queue, which
+     * every write of a new settlement id goes through.
+     */
+    private async dropSpentSosReceipts(runs: readonly PmdRunState[], owned: () => boolean): Promise<void> {
+        const live = new Set(runs.map(run => run.collapseSettlementId));
+        const spent = (flag: string) => isSpentSosReceipt(flag, live);
+        if (!Object.keys((await this.findProfile())?.storyFlags ?? {}).some(spent)) return;
+        await this.mutateProfile(({ storyFlags }) => (owned()
+            ? { patch: { storyFlags: Object.fromEntries(Object.entries(storyFlags).filter(([flag]) => !spent(flag))) }, result: null }
+            : { patch: {}, result: null }));
     }
 
     /**
@@ -5697,8 +5715,8 @@ export class SaveService {
     /**
      * Credit a parked run's locked Poké into carried Poké, once per parked
      * row, when the run ends from town or is replaced: what it found, and
-     * the wallet it still holds from its SOS (`sos-wallet.ts`; a rescued run
-     * is not a lost one, so nothing of it is). The amounts and their
+     * the wallet it still holds from its SOS or its Save & leave
+     * (`sos-wallet.ts`; neither run is a lost one, so nothing of it is). The amounts and their
      * receipts (`parkedRunMoneyFlag`, `sosWalletBackFlag`) land in ONE
      * profile commit, as a money gift's do, so a retry after the row's
      * delete failed finds the receipts and adds nothing. Resolves to whether

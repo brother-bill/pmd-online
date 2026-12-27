@@ -5498,7 +5498,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited, with a wallet it holds from its SOS (each once per park, `returnParkedItems` and
+     * locked money is credited, with a wallet it holds from its SOS or its Save & leave (each once per park, `returnParkedItems` and
      * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
      * without this loses every item in it.
      */
@@ -5670,7 +5670,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.retireParkedRun(stale),
         );
         if (outcome === 'stale-week') {
-            const carried = state.inventory.some(item => item.count > 0) || (state.money ?? 0) > 0;
+            const carried = state.inventory.some(item => item.count > 0) || parkedRunPoke(state) > 0;
             await this.sayStory([
                 this.storyText('story.hub.raid.stale.1'),
                 this.storyText('story.hub.raid.stale.2', { boss: week.raid.boss }),

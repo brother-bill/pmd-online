@@ -233,6 +233,15 @@ Rules added 2026-07-11 (implemented):
   a second time. A give-up, a withdrawal or an expiry loses the held Poké and
   touches nothing else. Every case is in "The held wallet, case by case"
   below.
+- **A run left with Save & leave keeps the wallet too** (owner 2026-12-27).
+  The same fields, receipts and steps as an SOS: the whole wallet stays with
+  the saved run, the bank is not touched, and a resume banks the purse of
+  that moment and makes the held Poké the purse again, at risk as normal. A
+  run ended from town, replaced, or past rebuilding sends it home to the
+  purse. Only the player's own choice holds it: the save at every floor, a
+  reload, a closed tab and a crash leave the wallet alone. "Return to town" in
+  a party scene that waits too long is the same way out, so it holds it too.
+  The cases are "The wallet of a run that was left" below.
 - **No self-rescue.** The server excludes your own posts from
   `GET /pmd/rescues` and rejects self-claims on `POST claim`; the client
   additionally cross-filters via `listMine`.
@@ -388,6 +397,44 @@ older lines, which name no amount and do not call the purse safe
 | S35 | The thank-you gift before a resume: asked first, so it is paid from the 50 in the purse and then the bank, never from the held Poké | 50 | 700 | 200 | P |
 | S36 | The runs cannot be read while one holds the wallet: no cloud save is built, rather than one without that Poké | unchanged | | | C |
 | S37 | 45 random steps over three dungeons on each of ten seeds, with writes that fail before or after they land: the Poké of the save changes only by what a step earns, spends or states as lost | | | | W |
+
+#### The wallet of a run that was left
+
+The same example: the team is left with **200** Poké on it and **700** in the
+bank, and earns **50** in town. `walletAtCollapse` on a run that is `active`
+says that the run holds the wallet, never that its team fell: everything that
+settles an SOS asks for `awaiting-rescue` first. Specs: **R** is
+`features/town/scenes/hub-world/left-run-wallet.spec.ts`, **D** is
+`features/dungeon/scenes/left-run-wallet.spec.ts`, **U** is
+`core/services/sync/left-run-cloud.spec.ts`.
+
+| # | What happens | Purse | Bank | Held | Spec |
+|---|---|---|---|---|---|
+| L01 | Save & leave, in a dungeon or the Pit, alone or in a party (each player's own wallet with their own run). The upload is built after it | 0 | 700 | 200 | D |
+| L02 | 50 earned in town. The expedition board's "Holding" names the wallet and what the run found together | 50 | 700 | 200 | R |
+| L03 | Resumed from the board or the gate: the purse is banked and the held Poké is the purse. The team comes back as it was, not rested | 200 | 750 | 0 | R |
+| L04 | Rejoined through the party, or entered on the run's own seed. The Pit, the raid and a story run get it at the dungeon's door (`DungeonScene.guardSavedRun`), before the first floor is built; one that cannot get it is not entered | 200 | 750 | 0 | R |
+| L05 | Resumed with an empty purse: nothing to bank, nothing said | 200 | 700 | 0 | R |
+| L06 | Left with an empty purse: nothing is held, and the purse goes along on the resume, as in S07 | 50 | 700 | 0 | D, R |
+| L07 | Ended from town: home to the purse beside what the run found, once | 250 | 700 | 0 | R |
+| L08 | It cannot be rebuilt, is left for the party's run, is replaced by another run, or is a raid of a past week: as L07 | 250 | 700 | 0 | R |
+| L09 | A defeat in the resumed run: 200 lost, and not what was banked | 0 | 750 | 0 | R |
+| L10 | The save at a floor, a reload, a closed tab or a crash: nothing is held | 200 | 700 | 0 | D |
+| L11 | A run saved before the rule: it holds nothing and resumes with the purse | 250 | 700 | 0 | R |
+| L12 | Left, resumed, 40 spent inside, left again: a new settlement id, since the old one's receipts are spent | 0 | 750 | 160 | R (2 tests) |
+| L13 | Left, resumed, then an SOS: the SOS's rules from there | 0 | 750 | 200 | R |
+| L14 | An SOS, rescued by the board or a code, resumed and then left, more than once | 50 | 700 | 200 | R |
+| L15 | Two runs in two dungeons, left or fallen: each holds its own | 0 | 700 | 200 and 50 | R |
+| L16 | The tab closes, or a write fails, between any two writes: the next look finishes the step, and no write is done twice | as the finished step | | | R (3 tests) |
+| L17 | The same leave saved twice, a floor save behind it, or two resumes at once | as once | | | R |
+| L18 | The account changes under the leave: nothing moves | 200 | 700 | not yet | R |
+| L19 | Left often: the receipts of a settlement id no parked run carries are dropped with the next hold (`SaveService.dropSpentSosReceipts`), so there are at most two a parked run | unchanged | | | R |
+| L20 | The cloud save, and that save on this device, on another device, kept aside for another account, or through Export and Import: the held Poké counts in the purse and is never named on the run (S25 to S29) | 250 | 700 | 0 once restored | U (5 tests) |
+| L21 | The cloud save built while the wallet is moving | 900 in all | | | U |
+| L22 | The cloud copy of the run written in before "Keep this device's save" is answered, as S30 | 50 | 700 | 200 | U |
+| L23 | The Save & leave window says it, with the real amount, and says nothing at 0 | unchanged | | | `dungeon-ground-menu-rest.spec.ts` |
+| L24 | The gate's warning about carrying a lot of Poké names the held amount for a dungeon's run that was left, as S34: the same read (`SaveService.heldSosWallet`) | unchanged | | | R (in L02), `set-out-dialog.component.spec.ts` (S34) |
+| L25 | 45 random steps over two dungeons and the Pit on each of ten seeds, leaves and SOS mixed, with writes that fail before or after they land: the Poké of the save changes only by what a step earns or states as lost | | | | R |
 
 ## §5 Runtime pieces to build
 
