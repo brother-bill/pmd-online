@@ -957,6 +957,11 @@ export class EnemyEntity implements DungeonEntity {
         if (named) this.showNameplate();
     }
 
+    /** Is this body drawn: a live sprite, switched on, not faded out? (`missing-partners.ts`) */
+    isDrawn(): boolean {
+        return !!this.sprite?.scene && this.sprite.visible && this.sprite.alpha > 0;
+    }
+
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;

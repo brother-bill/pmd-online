@@ -42,6 +42,15 @@ function inert(own: Record<string, unknown> = {}): unknown {
     });
 }
 
+/** A sprite on the canvas, whose chained calls (`setOrigin`, `setDepth`, ...) answer with itself. */
+function drawnSprite(): unknown {
+    const own: Record<string, unknown> = { scene: {}, x: 0, y: 0, active: true, visible: true, alpha: 1, anims: inert() };
+    const self: unknown = new Proxy(own, {
+        get: (_target, key) => (key in own ? own[key as string] : key === 'then' ? undefined : () => self),
+    });
+    return self;
+}
+
 /** A loaded sprite manager: ready, no fault, and every other call a no-op. */
 function fakeManager() {
     const known: Record<string, unknown> = {
@@ -105,6 +114,7 @@ function run(opts: { party?: PmdRosterEntry[]; peers?: string[]; selfId?: string
     const net = { active: opts.peers !== undefined, peers: opts.peers ?? [], partyRun: (opts.peers ?? []).length > 0 };
     const ledger = { escorts: {} as Record<string, EscortLiveState>, carried: {} as Record<string, EscortLiveState> };
     const sprites = { missing: new Set<string>() };
+    const captureDegradation = vi.fn();
     const getParty = vi.fn(async () => [member('r-lead', 0), ...(opts.party ?? [BULU, PIKA])]);
     let floor = 1;
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
@@ -141,7 +151,9 @@ function run(opts: { party?: PmdRosterEntry[]; peers?: string[]; selfId?: string
             loadPokemon: vi.fn(async (_scene: unknown, _id: string, species: string) =>
                 (sprites.missing.has(species) ? undefined : fakeManager())),
         },
-        add: { sprite: () => inert({ scene: {}, x: 0, y: 0, active: true, visible: true }) },
+        tweens: { killTweensOf: () => undefined },
+        crashReports: { captureDegradation },
+        add: { sprite: () => drawnSprite() },
         anims: { get: () => undefined, exists: () => false },
         textures: { exists: () => false },
         playStoryGuestSceneSoon: vi.fn(),
@@ -165,6 +177,7 @@ function run(opts: { party?: PmdRosterEntry[]; peers?: string[]; selfId?: string
     };
     return {
         scene, state, lines, net, ledger, sprites, getParty, arrive,
+        reports: () => captureDegradation.mock.calls.map(([where, , tags]) => ({ where, ...(tags as Record<string, string>) })),
         said: (key: string) => lines.filter(line => line.key === key).map(line => line.params['name']),
         body: (id: string) => state.entityGrid.getAllAllies().find(ally => ally.id === id),
         party: (freshEntry: boolean, sameFloor = false) => call(scene, 'spawnPartyAllies', freshEntry, sameFloor) as Promise<void>,
@@ -297,6 +310,106 @@ describe('a partner whose sprite does not load', () => {
         expect(copies.find(row => row.rosterId === BULU.id)).toMatchObject({
             species: 'Tapu Bulu', dexNo: 787, level: 12, moves: ['Horn Leech'],
         });
+    });
+});
+
+/**
+ * Player report 2026-12-26: "now and then the third partner disappears from
+ * the dungeon until Save & leave brings it back". The team walks in one at a
+ * time, each behind its own sprite load. A leader switch asked for while the
+ * second partner was still loading read the team off a board that did not
+ * have it yet, and it was out of the run without a word.
+ */
+describe('a floor torn down while the team is still walking in', () => {
+    /** Pikachu's sprite waits for `finish`; everyone else's loads at once. */
+    async function secondPartnerLoading(freshEntry: boolean) {
+        const h = run();
+        const { loadPokemon } = (h.scene as unknown as { pokemonLoader: { loadPokemon: ReturnType<typeof vi.fn> } }).pokemonLoader;
+        if (!freshEntry) {
+            h.arrive(OPEN, 1);
+            await h.party(true);
+            h.body(PIKA.id)!.stats.hp = 7;
+            h.stairs(OPEN, 2);
+        } else {
+            h.arrive(OPEN, 1);
+        }
+        let finish: () => void = () => undefined;
+        const usual = loadPokemon.getMockImplementation()!;
+        loadPokemon.mockImplementation(async (scene: unknown, id: string, species: string) => {
+            if (species === PIKA.species) await new Promise<void>(resolve => { finish = resolve; });
+            return usual(scene, id, species);
+        });
+        const building = h.party(freshEntry);
+        await vi.waitFor(() => expect(h.body(BULU.id)).toBeDefined());
+        await vi.waitFor(() => expect(loadPokemon.mock.lastCall?.[2]).toBe(PIKA.species));
+        expect(h.body(PIKA.id)).toBeUndefined();
+        loadPokemon.mockImplementation(usual);
+        return { h, building, finish: () => finish() };
+    }
+
+    it.each([
+        ['on the floor the run starts on', true],
+        ['on a later floor, with the HP it had', false],
+    ])('keeps the partner whose sprite was still loading, %s', async (_when, freshEntry) => {
+        const { h, building, finish } = await secondPartnerLoading(freshEntry);
+        call(h.scene, 'captureCarryOver', { board: true });
+        h.arrive(OPEN, freshEntry ? 1 : 2);
+        finish();
+        await building;
+
+        await h.party(false, true);
+        expect(h.body(BULU.id)).toBeDefined();
+        expect(h.body(PIKA.id)?.stats.hp).toBe(freshEntry ? createRosterStats(PIKA).maxHp : 7);
+        // It never missed a floor, so nothing is said of it.
+        expect(h.lines).toEqual([]);
+    });
+});
+
+/** What a floor says of a partner that is gone with no faint (`missing-partners.ts`). */
+describe('the report of a partner that is not in the dungeon', () => {
+    async function onFloorOne() {
+        const h = run();
+        h.arrive(OPEN, 1);
+        await h.party(true);
+        return h;
+    }
+    const seen = (how: string, seenAt: string, floor: string, slot: string) => ({
+        'where': 'dungeon/partner-missing', 'partner.how': how, 'partner.seen_at': seenAt,
+        'partner.slot': slot, 'run.id': STORY_GUESTS[0].dungeonId, 'run.floor': floor,
+    });
+
+    it('says nothing of a team that walks down whole, nor of one that fainted', async () => {
+        const h = await onFloorOne();
+        const bulu = h.body(BULU.id)!;
+        bulu.stats.hp = 0;
+        h.state.entityGrid.remove(bulu);
+        h.stairs(OPEN, 2);
+        await h.party(false);
+        h.stairs(OPEN, 3);
+        await h.party(false);
+        expect(h.reports()).toEqual([]);
+    });
+
+    it('says a standing partner has left the board', async () => {
+        const h = await onFloorOne();
+        h.state.entityGrid.remove(h.body(PIKA.id)!);
+        h.stairs(OPEN, 2);
+        expect(h.reports()).toEqual([seen('off-board', 'leaving', '1', '2')]);
+    });
+
+    it('says a partner stands and is not drawn', async () => {
+        const h = await onFloorOne();
+        vi.spyOn(h.body(PIKA.id) as EnemyEntity, 'isDrawn').mockReturnValue(false);
+        h.stairs(OPEN, 2);
+        expect(h.reports()).toEqual([seen('unseen', 'leaving', '1', '2')]);
+    });
+
+    it('says the save no longer has a partner of the run on its team', async () => {
+        const h = await onFloorOne();
+        h.getParty.mockResolvedValue([member('r-lead', 0), BULU]);
+        h.stairs(OPEN, 2);
+        await h.party(false);
+        expect(h.reports()).toEqual([seen('no-place', 'arrival', '2', '2')]);
     });
 });
 
