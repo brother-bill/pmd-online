@@ -152,6 +152,7 @@ function run(opts: { party?: PmdRosterEntry[]; peers?: string[]; selfId?: string
                 (sprites.missing.has(species) ? undefined : fakeManager())),
         },
         tweens: { killTweensOf: () => undefined },
+        events: { on: () => undefined, off: () => undefined },
         crashReports: { captureDegradation },
         add: { sprite: () => drawnSprite() },
         anims: { get: () => undefined, exists: () => false },
