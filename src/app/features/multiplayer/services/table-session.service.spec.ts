@@ -406,6 +406,29 @@ describe('TableSessionService — two clients merge into one table', () => {
      * the HOUSE (`plotKey`, the owner's peer id on both sides), so they land at
      * one board — the host's table — with no handshake beyond the yard's own.
      */
+    it('four sit down in every order: one table on every screen, all four seated, the lowest id hosting', () => {
+        // The first three to sit agree on a host; a lower id that opens the
+        // table after them is at a table of its own. Only the old host used to
+        // ask for that one, and the rest kept their old seats under the new
+        // host's name, deaf to it.
+        const ids = ['aa', 'bb', 'cc', 'dd'];
+        const orders = (left: string[]): string[][] =>
+            left.length === 0 ? [[]] : left.flatMap(id => orders(left.filter(other => other !== id)).map(rest => [id, ...rest]));
+        for (const order of orders(ids)) {
+            const bus = new Bus();
+            const tables = new Map(ids.map(id => [id, client(id, bus)]));
+            for (const id of order) {
+                sitDown(tables.get(id)!);
+                bus.flush();
+            }
+            for (const table of tables.values()) {
+                expect(table.state()!.hostId, order.join()).toBe('aa');
+                expect(table.state()!.seats.map(seat => seat.id).sort(), order.join()).toEqual(ids);
+            }
+            for (const table of tables.values()) table.close();
+        }
+    });
+
     it('an owner and a visitor at the same home table sit at one board', () => {
         const bus = new Bus();
         const owner = client('bbb', bus);
