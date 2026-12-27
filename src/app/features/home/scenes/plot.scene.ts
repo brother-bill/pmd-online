@@ -7263,7 +7263,7 @@ export class PlotScene extends DistrictScene {
             pickups: this.drawnPickups(),
             stageActors: this.stageActorFrames(),
             // 2D's camera holds still under a sitter; only a story's own hold is the 3D view's to follow.
-            camera: { ...cameraCentre(camera), following: !!this.sitting || cameraFollowing(camera) },
+            camera: { ...(this.sceneDirector?.aim ?? cameraCentre(camera)), following: !!this.sitting || cameraFollowing(camera) },
             garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
             effects: this.walkEffects.active(),
             dig: this.digFrame(),
