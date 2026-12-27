@@ -12354,8 +12354,8 @@
                 "open-codes": "救助コードを開く",
                 "review-expedition": "{{name}}の探検を確認",
                 "claim-rescue-points-only": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ",
-                "claim-rescue-in-time-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
-                "claim-rescue-in-time-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
+                "claim-rescue-in-time-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。どうぐをもらえるのは、最初に救助を終えた1組だけ。それより前に出発していれば、ポイントはもらえる",
+                "claim-rescue-in-time-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。どうぐをもらえるのは、最初に救助を終えた1組だけ。それより前に出発していれば、ポイントはもらえる",
                 "claim-rescue-points-only-on-the-way-one": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊1組が向かっている",
                 "claim-rescue-points-only-on-the-way-many": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊{{count}}組が向かっている",
                 "claim-rescue-guildmate": "ギルドの仲間。{{claim}}"
@@ -12449,7 +12449,7 @@
                 "reward-claimed": "お礼は受け取り済み：救助ポイントのみ",
                 "on-the-way-one": "すでに救助隊1組が向かっている",
                 "on-the-way-many": "すでに救助隊{{count}}組が向かっている",
-                "set-out-in-time": "最初の救助が終わる前に出発すれば、きみもどうぐをもらえる",
+                "set-out-in-time": "どうぐをもらえるのは、最初に救助を終えた1組だけ。それより前に出発していれば、ポイントはもらえる",
                 "guildmate": "ギルドの仲間"
             },
             "tab": {

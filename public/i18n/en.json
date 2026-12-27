@@ -18788,8 +18788,8 @@
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
                 "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
-                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Set out before the first rescue lands and you get the item too",
-                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Set out before the first rescue lands and you get the item too",
+                "claim-rescue-in-time-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
+                "claim-rescue-in-time-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
                 "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
                 "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way",
                 "claim-rescue-guildmate": "Your guildmate. {{claim}}"
@@ -18817,7 +18817,7 @@
                 "reward-claimed": "Reward claimed: rescue points only",
                 "on-the-way-one": "1 rescuer already on the way",
                 "on-the-way-many": "{{count}} rescuers already on the way",
-                "set-out-in-time": "Set out before the first rescue lands and you get the item too",
+                "set-out-in-time": "Only the first rescue to land gets the item. Everyone else who set out before that still gets their points",
                 "guildmate": "Your guildmate"
             },
             "empty": {

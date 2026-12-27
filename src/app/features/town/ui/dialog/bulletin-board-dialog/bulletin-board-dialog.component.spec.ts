@@ -1633,9 +1633,9 @@ describe('BulletinBoardDialogComponent', () => {
         [undefined, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [0, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [undefined, true, null, 'Reward claimed: rescue points only', ['story.board.aria.claim-rescue-points-only', {}]],
-        [1, false, '1 rescuer already on the way', 'Set out before the first rescue lands and you get the item too',
+        [1, false, '1 rescuer already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-one', {}]],
-        [3, false, '3 rescuers already on the way', 'Set out before the first rescue lands and you get the item too',
+        [3, false, '3 rescuers already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-many', { count: 3 }]],
         [1, true, '1 rescuer already on the way', 'Reward claimed: rescue points only',
             ['story.board.aria.claim-rescue-points-only-on-the-way-one', {}]],
@@ -1660,7 +1660,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(aria).toBe(enInstant(ariaKey, { team: 'Team Race', ...ariaParams }));
         // The name replaces the row text, so it says what the row says.
         if (onTheWay) expect(aria).toContain(onTheWay);
-        if (count && !rewardClaimed) expect(aria).toContain('Set out before the first rescue lands and you get the item too');
+        if (count && !rewardClaimed) expect(aria).toContain('Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
         if (rewardClaimed) expect(aria).toContain('reward claimed, rescue points only');
         // Accept stays enabled in every case.
         expect(button.getAttribute('aria-disabled')).toBeNull();
@@ -1711,7 +1711,7 @@ describe('BulletinBoardDialogComponent', () => {
             expect(rows.map(row => row.querySelector('app-guild-emblem') !== null)).toEqual([true, true, false, false]);
             const names = rows.map(row => row.querySelector('button')!.getAttribute('aria-label')!);
             expect(names[0]).toBe('Your guildmate. Claim rescue for Team Five: 1 rescuer already on the way. ' +
-                'Set out before the first rescue lands and you get the item too');
+                'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
             expect(names[1]).toBe('Your guildmate. Claim rescue for Team Six');
             expect(names[2]).toBe('Claim rescue for Team One');
             expect(loadMine).toHaveBeenCalledOnce();
