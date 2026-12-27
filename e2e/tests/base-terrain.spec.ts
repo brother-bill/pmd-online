@@ -274,7 +274,7 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         }).toPass({ timeout: 40_000 });
 
         // The camp's own music, not the old west road's Rescue Team Base.
-        expect(base.bgm).toBe('blue_rescue_team/1-17-friend-area-forest');
+        expect(base.bgm).toBe('custom/wayfarers-rest');
         // The forest has no water, so no pond station stands on it (the
         // picker's copy is where the player is told where it went).
         expect(base.water).toBe(false);
