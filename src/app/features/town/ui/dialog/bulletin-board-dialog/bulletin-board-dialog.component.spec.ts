@@ -1475,6 +1475,23 @@ describe('BulletinBoardDialogComponent', () => {
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 
+    it.each([
+        ['the Pit', 'the-pit', 1],
+        ['another dungeon', 'mt-thunder', 1],
+        ["the rescue's own dungeon", 'tiny-woods', 0],
+    ])('with a run saved in %s, the SOS is claimed only when that run is elsewhere', async (_where, dungeonId, asked) => {
+        const h = rescueProviders([], [{ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] }]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledTimes(asked);
+        expect(noticeOf()).toBe(enInstant(asked ? 'story.board.notice.claim-failed' : 'story.board.notice.expedition'));
+    });
+
     it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
