@@ -2,11 +2,14 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    type ElementRef,
+    afterRenderEffect,
     computed,
     effect,
     inject,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
@@ -22,10 +25,9 @@ import { DungeonHudPortraitComponent } from '../hud/leader-panel/hud-portrait.co
 import { HudAnnouncerService } from '../hud/hud-announcer.service';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
-import { levelUpPanelFits } from './level-up-fit';
+import { levelUpPanelFits, statPages } from './level-up-fit';
 
 /**
  * The panel's beats, in ms (owner brief 2026-11-04: "a very fast cute
@@ -90,8 +92,8 @@ type Phase = 'in' | 'out';
  * intro is ignored, so a player mid-fight still sees what grew.
  *
  * Placed beside the leader's portrait, in the HUD's design space. Where the
- * game's picture is too short to hold it (a phone held upright, or a short
- * screen at the largest text) it stands in the middle of the whole screen
+ * game's picture is too small to hold it (a phone, or a computer at the
+ * largest text) it stands in the middle of the whole screen
  * instead, over the touch buttons, which still take every press (`sheet`).
  * The panel is `aria-hidden`: its words go once to the
  * HUD's live region (`HudAnnouncerService`) as one sentence, which is what
@@ -113,9 +115,12 @@ type Phase = 'in' | 'out';
     },
     template: `
         <!-- A @for over at most one entry, tracked by a show counter: each
-             panel is a fresh view, so its CSS animations play from the top. -->
+             panel is a fresh view, so its CSS animations play from the top.
+             The slot stays here when the stage goes to the overlay container:
+             the next panel's view is put in before this one's first node. -->
         @for (shown of showing(); track shown.seq) {
         @let panel = shown.panel;
+        <div class="slot">
         <ng-template [appPmdBandSheet]="sheet()">
         <div
             class="stage"
@@ -125,7 +130,7 @@ type Phase = 'in' | 'out';
             [class.under]="sheet() && dialogs.hasOpenDialogs()"
             [class.reduced]="reduced()"
             [class.settled]="settled()">
-        <div class="panel" [class.out]="phase() === 'out'" [attr.data-level-up]="panel.id">
+        <div #panelBox class="panel" [class.out]="phase() === 'out'" [attr.data-level-up]="panel.id">
             <div class="face-wrap">
                 <app-dungeon-hud-portrait class="face" [species]="panel.species" [shiny]="panel.shiny" [looks]="panel.looks" />
                 @if (!reduced()) {
@@ -143,7 +148,7 @@ type Phase = 'in' | 'out';
                     <span class="to" [class.ticking]="shownLevel() !== panel.toLevel">{{ shownLevel() }}</span>
                 </p>
             </div>
-            <ul class="stats">
+            <ul #statList class="stats">
                 @for (row of rows(); track row.key; let i = $index) {
                 <li class="row" [style.--row-delay.ms]="rowDelay(i)">
                     <span class="stat">{{ row.label }}</span>
@@ -160,6 +165,7 @@ type Phase = 'in' | 'out';
         </div>
         </div>
         </ng-template>
+        </div>
         }
     `,
     styles: [
@@ -172,8 +178,8 @@ type Phase = 'in' | 'out';
             /* Beside the leader's portrait, just right of the dungeon HUD's
                party panel (its edge and leader row are published by the
                HUD overlay as --dhud-side-edge / --dhud-leader-top, open or
-               collapsed; the top centre on a phone, and wherever it is mounted
-               outside that HUD). */
+               collapsed; the top centre wherever it is mounted outside that
+               HUD). */
             :host {
                 position: absolute;
                 top: var(--dhud-leader-top, 150px);
@@ -386,12 +392,6 @@ type Phase = 'in' | 'out';
                 100% { opacity: 0; transform: translate(var(--bx), var(--by)) scale(0.9) rotate(90deg); }
             }
 
-            /* Phone: the same panel, tightened. */
-            :host-context(.phone) .panel {
-                width: 300px;
-                padding: 10px 12px 12px;
-            }
-
             /* The sheet: SCREEN space, in the overlay container, where no
                transform magnifies anything (.pmd-band-sheet makes
                --ui-font-scale the magnification itself, so each font size
@@ -405,6 +405,7 @@ type Phase = 'in' | 'out';
                 inset: 0;
                 box-sizing: border-box;
                 display: grid;
+                grid-template: minmax(0, 1fr) / minmax(0, 1fr);
                 place-items: center;
                 padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px))
                     max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
@@ -477,6 +478,50 @@ type Phase = 'in' | 'out';
                 }
             }
 
+            /* A phone on its side at the largest text has no height to spare
+               between the lines. */
+            @media (orientation: landscape) and (max-height: 500px) {
+                .stage.sheet .panel {
+                    padding: 8px 12px;
+                }
+
+                .stage.sheet .body p,
+                .stage.sheet .row {
+                    line-height: 1;
+                }
+            }
+
+            /* Taller than the whole screen even so (keepOnScreen): the name
+               and the level stay in view, and the stats under them turn
+               their own pages, since no press reaches the panel. */
+            .stage.sheet .panel.scrolls {
+                grid-template-columns: auto minmax(0, 1fr);
+                grid-template-rows: auto minmax(0, 1fr);
+                grid-template-areas:
+                    'face body'
+                    'stats stats';
+                max-height: 100%;
+            }
+
+            .stage.sheet .panel.scrolls .stats {
+                position: relative;
+                align-content: start;
+                padding: 0;
+                border: 0;
+                overflow: hidden;
+            }
+
+            @media (orientation: landscape) {
+                .stage.sheet .panel.scrolls {
+                    column-gap: 0;
+                    row-gap: 4px;
+                }
+
+                .stage.sheet .panel.scrolls .face-wrap {
+                    display: none;
+                }
+            }
+
             /* Reduced motion: everything at once, nothing moves. */
             .reduced .panel,
             .reduced .title,
@@ -523,18 +568,18 @@ export class LevelUpPanelComponent {
     private readonly store = inject(DungeonTurnStore);
 
     protected readonly dialogs = inject(DialogService);
-    private readonly touch = inject(TouchDeviceService);
     private readonly layout = inject(PhoneLayoutService);
 
     protected readonly reduced = this.ui.reduceMotion;
     /**
-     * In screen space instead of in the game's picture: on a phone held
-     * upright, whose picture is a strip along the top, and wherever the
-     * picture is too short for the panel at the player's text size.
+     * In screen space instead of in the game's picture: on a phone, whose
+     * picture is a strip along the top held upright and has no width for a
+     * long name held sideways, and wherever the picture is too short for the
+     * panel at the player's text size.
      */
-    protected readonly sheet = computed(
-        () => (this.layout.phone() && this.touch.isPortraitTouch()) || !levelUpPanelFits(this.layout.box()),
-    );
+    protected readonly sheet = computed(() => this.layout.phone() || !levelUpPanelFits(this.layout.box()));
+    private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
+    private readonly statList = viewChild<ElementRef<HTMLElement>>('statList');
     /** The panel changed places after its intro, so it stands there finished. */
     protected readonly settled = signal(false);
     private readonly shown = signal<{ panel: LevelUpSummary; seq: number } | null>(null);
@@ -585,6 +630,12 @@ export class LevelUpPanelComponent {
         effect(() => {
             this.sheet();
             untracked(() => this.settled.set(this.dismissible));
+        });
+        afterRenderEffect(() => {
+            this.layout.box();
+            this.rows();
+            const panel = this.panelBox()?.nativeElement;
+            if (panel && this.sheet()) this.keepOnScreen(panel);
         });
         const onLevelUp = (summary: LevelUpSummary) => this.enqueue(summary);
         EventBus.on(AppEvents.LEVEL_UP, onLevelUp);
@@ -657,8 +708,34 @@ export class LevelUpPanelComponent {
             }
         }
         const intro = reduced ? 0 : this.introMs;
-        this.after(intro, () => (this.dismissible = true));
+        this.after(intro, () => {
+            this.dismissible = true;
+            this.turnStatPages();
+        });
         this.after(intro + LEVEL_UP_TIMING.holdMs, () => this.dismiss());
+    }
+
+    /** Whether the panel is taller than the room its stage has: then its stat list scrolls (`.scrolls`). */
+    private keepOnScreen(panel: HTMLElement): void {
+        const stage = panel.parentElement!;
+        const style = getComputedStyle(stage);
+        const room = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        panel.classList.remove('scrolls');
+        panel.classList.toggle('scrolls', panel.offsetHeight > room);
+    }
+
+    /** The stats that do not fit take their turns inside the hold, which stays as long as it was. */
+    private turnStatPages(): void {
+        const list = this.statList()?.nativeElement;
+        if (!list) return;
+        const [first, second] = Array.from(list.children) as HTMLElement[];
+        const pages = statPages(list, second.offsetTop - first.offsetTop);
+        pages.forEach((top, i) =>
+            this.after((LEVEL_UP_TIMING.holdMs * (i + 1)) / (pages.length + 1), () => {
+                const shown = this.statList()?.nativeElement;
+                if (shown) shown.scrollTop = top;
+            }),
+        );
     }
 
     private dismiss(): void {
