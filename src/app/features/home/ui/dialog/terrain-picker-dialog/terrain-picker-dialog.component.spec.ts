@@ -268,6 +268,8 @@ describe('the terrain picker keyboard', () => {
         expect(focusedCardName()).toBe('story.home.terrain.cliff.name');
         expect(focused.getAttribute('aria-current')).toBe('true');
         expect(focused.getAttribute('aria-disabled')).toBe('true');
+        // The CDK focuses a dialog on its own as it opens, last in a browser: it goes to this same card.
+        expect([...host.querySelectorAll('[cdkFocusInitial]')]).toEqual([focused]);
         expect(host.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
     });
 

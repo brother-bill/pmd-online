@@ -111,6 +111,7 @@ interface TerrainRow {
                         [disabled]="busy()"
                         [attr.aria-disabled]="row.current && !welcome ? 'true' : null"
                         [attr.aria-current]="row.current ? 'true' : null"
+                        [attr.cdkFocusInitial]="row.current ? '' : null"
                         (click)="pick(row)">
                         <!-- Decorative: the camp's name is under it. -->
                         @if (row.picture; as picture) {
@@ -291,7 +292,9 @@ export class TerrainPickerDialogComponent {
             () => undefined,
         );
         // The cursor on the camp the base stands on. After render: in a CDK
-        // pane the cards are not there on the first one.
+        // pane the cards are not there on the first one. The CDK focuses the
+        // dialog itself as it opens, before or after this, so that card is
+        // its `cdkFocusInitial` too: without it the first card took the focus.
         const opening = afterRenderEffect(() => {
             const camps = this.camps();
             if (camps.length === 0) return;
