@@ -20,15 +20,15 @@ export type MissingPartnerHow = 'no-place' | 'off-board' | 'unseen';
 export interface PartnerBody {
     readonly id: string;
     readonly stats: { readonly hp: number };
-    /** Is its sprite drawn? */
-    isDrawn(): boolean;
+    /** Is there nothing of it to see? */
+    isHidden(): boolean;
 }
 
 /** What is wrong with a body this floor put down, or null. A fainted one is not missing. */
 export function missingBody(body: PartnerBody, onBoard: (id: string) => boolean): MissingPartnerHow | null {
     if (body.stats.hp <= 0) return null;
     if (!onBoard(body.id)) return 'off-board';
-    return body.isDrawn() ? null : 'unseen';
+    return body.isHidden() ? 'unseen' : null;
 }
 
 /** Send the one report. No name and no id: how it went missing, when it was seen, and where. */

@@ -453,7 +453,7 @@ describe('the report of a partner that is not in the dungeon', () => {
 
     it('says a partner stands and is not drawn', async () => {
         const h = await onFloorOne();
-        vi.spyOn(h.body(PIKA.id) as EnemyEntity, 'isDrawn').mockReturnValue(false);
+        vi.spyOn(h.body(PIKA.id) as EnemyEntity, 'isHidden').mockReturnValue(true);
         h.stairs(OPEN, 2);
         expect(h.reports()).toEqual([seen('unseen', 'leaving', '1', '2')]);
     });

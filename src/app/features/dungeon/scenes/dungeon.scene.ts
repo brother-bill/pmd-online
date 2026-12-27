@@ -7948,7 +7948,7 @@ export class DungeonScene extends BaseScene {
                 this.crashReports.reportRejection('dungeon/persist-leader'),
             );
             // Save & leave is what brings a missing partner back, so ask here
-            this.reportLostPartners();
+            DungeonScene.reportLostPartners(this);
             // A Rest walks the team home, and leaving a dungeon frees every
             // stuck item (owner, 2026-12-04; doc 30 §1.4): the parked bag
             // and the team's held items alike.
@@ -11467,7 +11467,7 @@ export class DungeonScene extends BaseScene {
             pp: this.turnEngine?.getPpSnapshot(this.playerAdapter.id),
             moveLinks: this.turnEngine?.getMoveLinks(),
         };
-        this.reportLostPartners();
+        DungeonScene.reportLostPartners(this);
         this.allyCarry.clear();
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
             // Multiplayer escorts carry through FloorSync's shared ledger;
@@ -11536,13 +11536,17 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Partners this floor put down that are gone or not drawn, with no faint to say why (`missing-partners.ts`). */
-    private reportLostPartners(): void {
-        for (const body of this.partnerBodies ?? []) {
-            const how = missingBody(body, id => this.entityGrid?.getById(id) === body);
-            if (how) this.reportMissing(how, 'leaving', this.allyRoster.get(body.id)?.partySlot);
+    /**
+     * Partners this floor put down that are gone or not drawn, with no faint
+     * to say why (`missing-partners.ts`). Static, as `teamItemHolders` is, so
+     * the scene doubles the specs drive need none of it.
+     */
+    private static reportLostPartners(scene: DungeonScene): void {
+        for (const body of scene.partnerBodies ?? []) {
+            const how = missingBody(body, id => scene.entityGrid?.getById(id) === body);
+            if (how) scene.reportMissing(how, 'leaving', scene.allyRoster.get(body.id)?.partySlot);
         }
-        this.partnerBodies = [];
+        scene.partnerBodies = [];
     }
 
     private reportMissing(how: MissingPartnerHow, seenAt: 'arrival' | 'leaving', slot: number | undefined): void {

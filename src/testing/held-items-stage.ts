@@ -224,7 +224,12 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
         },
         held: () => now.held(),
         /** An ally faints: its body leaves the floor, and the run. */
-        faint: (id: string) => now.scene.entityGrid.remove(now.scene.entityGrid.getAllAllies().find(ally => ally.id === id)!),
+        /** Down at 0 HP and off the board, as the engine's own faint leaves it. */
+        faint: (id: string) => {
+            const body = now.scene.entityGrid.getAllAllies().find(ally => ally.id === id)!;
+            body.stats.hp = 0;
+            now.scene.entityGrid.remove(body);
+        },
         /** The register's receipt for a member lands: its id is `serverId` from now on. */
         register: (id: string, serverId: string) => save.adoptRegisteredId(id, serverId, '2026-12-26T00:00:00.000Z'),
         /** The body of a member (`player` for the leader) earns what a fight gives it. */
