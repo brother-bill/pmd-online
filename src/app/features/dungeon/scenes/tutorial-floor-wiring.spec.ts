@@ -31,6 +31,7 @@ import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import type { InputDevice } from '../../../core/services/input/input-device.service';
 import { Scenes } from '../../../shared/enums/scenes';
+import * as pageVisible from '../../../shared/lib/util/page-visible';
 import { TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
@@ -317,7 +318,10 @@ describe('DungeonScene scripted tutorial floor', () => {
         Object.assign(scene, {
             turnEngine: engine, crashReports: { captureDegradation }, cutsceneActive: false,
             dialogService: { hasOpenDialogs: () => dialog.open },
+            game: { loop: { actualFps: 0, delta: 16, inFocus: true } },
+            time: { now: 900, timeScale: 1 }, sys: { isPaused: () => false }, tweens: { paused: false },
         });
+        const onScreen = vi.spyOn(pageVisible, 'pageVisibleForMs').mockReturnValue(BALANCE.roundHoldReportMs);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         call(scene, 'reportHeldRound', engine);
         expect(captureDegradation).not.toHaveBeenCalled();
@@ -327,11 +331,21 @@ describe('DungeonScene scripted tutorial floor', () => {
         call(scene, 'reportHeldRound', { loopDiagnostics: () => loop });
         expect(captureDegradation).not.toHaveBeenCalled();
 
+        // Back from another tab a moment ago: the round stood still because
+        // the page did, and the next pass reports it if it is really stuck.
+        onScreen.mockReturnValueOnce(500);
+        call(scene, 'reportHeldRound', engine);
+        expect(captureDegradation).not.toHaveBeenCalled();
+
         call(scene, 'reportHeldRound', engine);
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), loop);
         expect(captureDegradation).toHaveBeenCalledExactlyOnceWith(
-            'dungeon/round-held', 'A dungeon round is held at world-phase > world-phase > faint', {}, 'warning', { loop },
+            'dungeon/round-held', 'A dungeon round is held at world-phase > world-phase > faint', {}, 'warning', {
+                loop, awaiting: 'world-phase 10000ms > faint:wild-2 9000ms',
+                clock: expect.objectContaining({ sceneTimeMs: 900, actualFps: 0, scenePaused: false }),
+            },
         );
+        onScreen.mockRestore();
         warn.mockRestore();
     });
 

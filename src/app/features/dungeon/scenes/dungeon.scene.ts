@@ -621,6 +621,7 @@ import { newRecruitId, type RecruitJoin } from '../../../shared/lib/registry/wai
 import { RecruitReceiptsService, type ReceiptWanted } from '../../../core/services/registry/recruit-receipts.service';
 import { RegisterListService } from '../services/register-list/register-list.service';
 import { within } from '../../../shared/lib/util/within';
+import { pageVisibleForMs } from '../../../shared/lib/util/page-visible';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
 import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
@@ -725,6 +726,17 @@ interface StagedRosterTeach {
 
 /** What was taken on one floor, as a parked run's row holds it. */
 type FloorLedger = Pick<PmdRunState, 'floorNumber' | 'lootedTiles' | 'trapUses'>;
+
+/**
+ * Whether the manifest that came back has no art of this Mega's own (#7348).
+ * Only a manifest in hand can say so: a load that threw or found nothing is
+ * a network fault, not "no sprite drawn yet".
+ */
+function lacksMegaArt(manager: PokemonSpriteManager, coat: SpriteVariant): boolean {
+    const manifest = manager.getManifest();
+    return manifest !== null && coat.mega !== undefined
+        && !drawsMegaArt(manifest, { mega: coat.mega, shiny: coat.shiny === true });
+}
 
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -9575,16 +9587,23 @@ export class DungeonScene extends BaseScene {
      * is waiting on, on the console and in the crash reports, once a session
      * per await (`captureDegradation` dedupes on the message, which the
      * player's own bug report carries too). Not while the game waits on the
-     * player or plays a scene, nor in a background tab, whose frames stop.
+     * player or plays a scene, nor until the page has been on screen for the
+     * whole of `roundHoldReportMs`: a background tab draws no frames, so a
+     * round it stopped is still open when the player comes back, and ends
+     * then. One that is really stuck is reported at the next pass.
      */
     private reportHeldRound(engine: TurnEngine): void {
         if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
-            this.dialogService.hasOpenDialogs() || document.visibilityState === 'hidden') return;
+            this.dialogService.hasOpenDialogs() || pageVisibleForMs() < BALANCE.roundHoldReportMs) return;
         const loop = engine.loopDiagnostics();
         // Labels without the ids after their colon, so one await is one message.
         const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
         console.warn(`[turn] a round is held at ${held}`, loop);
-        this.crashReports.captureDegradation('dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop });
+        // As text: the crash report cuts a nested list down to "[Object]".
+        const awaiting = loop.awaiting.map(({ label, ms }) => `${label} ${ms}ms`).join(' > ');
+        this.crashReports.captureDegradation(
+            'dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop, awaiting, clock: this.clockDiagnostics() },
+        );
     }
 
     /**
@@ -9597,7 +9616,6 @@ export class DungeonScene extends BaseScene {
      * prompt stops coming back. Copies only.
      */
     turnDiagnostics() {
-        const loop = this.game.loop;
         return {
             engine: this.turnEngine?.loopDiagnostics() ?? null,
             input: {
@@ -9610,12 +9628,18 @@ export class DungeonScene extends BaseScene {
                 floor: this.builtFloorNumber, childFound: this.tutorialChildFound,
                 firedTips: this.tutorialCoach?.firedTips() ?? [], observedTurn: this.tutorialObservedTurn,
             } : null,
-            clock: {
-                sceneTimeMs: Math.round(this.time.now), timeScale: this.time.timeScale,
-                actualFps: Math.round(loop.actualFps), deltaMs: Math.round(loop.delta), inFocus: loop.inFocus,
-                scenePaused: this.sys.isPaused(), tweensPaused: this.tweens.paused,
-            },
+            clock: this.clockDiagnostics(),
             log: this.dungeonTurnStore.messages().slice(-8).map(line => ({ turn: line.turn, key: line.key })),
+        };
+    }
+
+    /** The game's own clock: whether frames are drawn, and whether the scene's time moves with them. */
+    private clockDiagnostics() {
+        const loop = this.game.loop;
+        return {
+            sceneTimeMs: Math.round(this.time.now), timeScale: this.time.timeScale,
+            actualFps: Math.round(loop.actualFps), deltaMs: Math.round(loop.delta), inFocus: loop.inFocus,
+            scenePaused: this.sys.isPaused(), tweensPaused: this.tweens.paused,
         };
     }
 
@@ -16040,27 +16064,28 @@ export class DungeonScene extends BaseScene {
         // just resolved off the live body; a debug species swap keeps its
         // base coat.
         const coat = this.leaderSpriteVariant();
-        // Whether the manifest that came back has no art of this Mega's own
-        // (#7348). Only a manifest in hand can say so: a load that threw or
-        // found nothing is a network fault, not "no sprite drawn yet".
+        // The turn waits for the art `megaSpriteHoldMs` at most: this is
+        // awaited inside the round, and a slow download held it for as long
+        // as it took (Sentry PMD-ONLINE-HM). Past that the body transforms
+        // in its old art, and `drawLateMega` swaps the new one in.
+        let late = false;
         let keepsBaseLook = false;
         try {
-            const manager = await this.pokemonLoader.loadPokemon(
+            const load = this.pokemonLoader.loadPokemon(
                 this,
                 drawnSpriteId(this.currentPokemonId),
                 adapter.speciesName,
                 { ...coat, animations: this.leaderAnimations() },
             );
-            if (manager) {
+            const answer = await within(load.then(manager => ({ manager })), BALANCE.megaSpriteHoldMs, null);
+            late = answer === null;
+            const drawn = answer?.manager;
+            if (drawn) {
                 // Held for the next floor's rebuild too, or the mega rode
                 // across floors in its stats and not in its sprite.
-                this.holdLeaderSprite(manager, coat);
+                this.holdLeaderSprite(drawn, coat);
                 this.player.swapVisual(this.leaderDriver());
-                const manifest = manager.getManifest();
-                keepsBaseLook =
-                    manifest !== null &&
-                    coat.mega !== undefined &&
-                    !drawsMegaArt(manifest, { mega: coat.mega, shiny: coat.shiny === true });
+                keepsBaseLook = lacksMegaArt(drawn, coat);
             }
         } catch {
             /* keep the base sprite; stats still transform */
@@ -16091,17 +16116,34 @@ export class DungeonScene extends BaseScene {
             name: entityName(adapter),
             forme: forme.displayName,
         });
-        // The Mega with no sprite of its own (Mega Charizard Y, Mega Scizor)
-        // draws its base species on purpose (`pickSpriteVariant`), so the
-        // log says why its look did not change (owner, 2026-12-20). Ours
-        // only: a peer's `megaEvolve` cue never gets here.
-        if (keepsBaseLook) {
-            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-no-art', {
-                name: entityName(adapter),
-                forme: forme.displayName,
-                species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
-            });
-        }
+        if (keepsBaseLook) this.sayMegaKeepsLook(adapter, forme);
+        if (late) this.drawLateMega(adapter, forme).catch(this.crashReports.reportRejection('dungeon/mega-late'));
+    }
+
+    /**
+     * The Mega art the turn stopped waiting for, drawn when it comes. The
+     * loader hands back the request already under way, and
+     * `redrawLeaderCoat` leaves the sprite alone when the floor, the leader
+     * or its forme changed meanwhile.
+     */
+    private async drawLateMega(adapter: PlayerEntityAdapter, forme: MegaForme): Promise<void> {
+        const coat = this.leaderSpriteVariant();
+        const drawn = await this.redrawLeaderCoat(adapter);
+        if (drawn && lacksMegaArt(drawn, coat)) this.sayMegaKeepsLook(adapter, forme);
+    }
+
+    /**
+     * The Mega with no sprite of its own (Mega Charizard Y, Mega Scizor)
+     * draws its base species on purpose (`pickSpriteVariant`), so the log
+     * says why its look did not change (owner, 2026-12-20, #7348). Ours
+     * only: a peer's `megaEvolve` cue never gets here.
+     */
+    private sayMegaKeepsLook(adapter: PlayerEntityAdapter, forme: MegaForme): void {
+        this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-no-art', {
+            name: entityName(adapter),
+            forme: forme.displayName,
+            species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
+        });
     }
 
     /**
@@ -16173,8 +16215,9 @@ export class DungeonScene extends BaseScene {
      * (`leaderSpriteVariant`): the base coat after a Mega ends, or whatever
      * `matchLeaderCoat` found the sprite in hand disagreeing with. Left
      * alone when the floor moved on, or the wanted coat changed, meanwhile.
+     * Resolves with the sprite it drew, if it drew one.
      */
-    private async redrawLeaderCoat(adapter: PlayerEntityAdapter): Promise<void> {
+    private async redrawLeaderCoat(adapter: PlayerEntityAdapter): Promise<PokemonSpriteManager | undefined> {
         const coat = this.leaderSpriteVariant();
         const wanted = spriteVariantKey(coat);
         let manager: PokemonSpriteManager | undefined;
@@ -16184,13 +16227,14 @@ export class DungeonScene extends BaseScene {
                 animations: this.leaderAnimations(),
             });
         } catch {
-            return; // the old art stays drawn; the body is already in its forme
+            return undefined; // the old art stays drawn; the body is already in its forme
         }
-        if (!manager || this.playerAdapter !== adapter || !this.player) return;
-        if (spriteVariantKey(this.leaderSpriteVariant()) !== wanted) return;
+        if (!manager || this.playerAdapter !== adapter || !this.player) return undefined;
+        if (spriteVariantKey(this.leaderSpriteVariant()) !== wanted) return undefined;
         this.holdLeaderSprite(manager, coat);
         this.player.swapVisual(this.leaderDriver());
         adapter.updateStatusIndicator(adapter.statuses ?? []);
+        return manager;
     }
 
     /** Load this run's missions — the shared (starter's) list in a party,

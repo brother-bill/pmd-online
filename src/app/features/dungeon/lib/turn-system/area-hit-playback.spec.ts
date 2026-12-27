@@ -219,6 +219,21 @@ describe('area moves: playback one target at a time', () => {
         expect(logTimes(h.log, 'Pidgey')).toEqual([HIT_FRAME_MS + STAGGER]);
     });
 
+    it.each(['flash', 'faint'] as const)('a %s whose animation never ends costs its bound, not the round', async stuck => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }]);
+        h.engine.isXpDisabled = () => true;
+        const foe = h.foes[1]!;
+        foe.stats.hp = 1;
+        const never = () => new Promise<void>(() => undefined);
+        if (stuck === 'flash') foe.playDamageFlash = never;
+        else foe.playFaint = never;
+        const pending = h.strike();
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(foe.destroy).toHaveBeenCalled();
+        expect(h.engine.getPacingReport().stallsByLabel).toEqual({ [stuck === 'flash' ? 'damage-flash' : 'faint']: 1 });
+    });
+
     it("a scene's own line for a faint (an outlaw's, an escort's) prints with the hit that caused it", async () => {
         const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }], {
             onDefeated: (engine, id) => engine.addLocalMessage('dungeon.log.mission.outlaw-defeated', { id }),
