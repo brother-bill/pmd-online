@@ -53,6 +53,8 @@ import { AssetService } from '../../core/services/asset.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { TouchDeckService } from '../../core/services/touch-device/touch-deck.service';
+import { UprightLayoutService } from '../../core/services/touch-device/upright-layout.service';
+import { DungeonBandPanelComponent } from '../../features/dungeon/ui/band/dungeon-band-panel.component';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
 import {
     GAME_HEIGHT,
@@ -158,6 +160,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         CommonModule,
         BaseUiOverlayComponent,
         TouchControlsComponent,
+        DungeonBandPanelComponent,
         DungeonMoveWheelComponent,
         DungeonItemWheelComponent,
         ChatWidgetComponent,
@@ -191,6 +194,12 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.portrait-fill]': 'portraitFill()',
+        '[class.upright]': "upright()?.place === 'floor'",
+        '[class.upright-a]': "upright()?.option === 'a'",
+        '[class.upright-c]': "upright()?.option === 'c'",
+        '[class.upright-row-low]': '!!upright()?.rowLow',
+        '[class.upright-grows]': '!!upright()?.grows',
+        '[class.upright-log]': '!!upright()?.logFills',
         '[class.touch-deck-hidden]': 'touchDevice.isTouchDevice() && !touchDeck()',
     },
 })
@@ -270,6 +279,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     /** The touch deck is up (`TouchDeckService.shown`, which everything that makes room for it reads too). */
     protected readonly touchDeck = inject(TouchDeckService).shown;
+    private readonly uprightLayout = inject(UprightLayoutService);
+    /** How a floor uses an upright phone while a Dev tools preview is on; null otherwise. */
+    protected readonly upright = this.uprightLayout.plan;
 
     protected readonly portraitFill = computed(() =>
         PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
@@ -280,7 +292,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly narrowPortrait = window.matchMedia(NARROW_PORTRAIT_QUERY);
     /** The portrait fill is on: a fill scene, on a screen whose CSS sizes the canvas box from what is left. */
     private fillsBox(): boolean {
-        return this.portraitFill() && (this.portraitTouch.matches || this.narrowPortrait.matches);
+        return (this.portraitFill() && (this.portraitTouch.matches || this.narrowPortrait.matches)) || !!this.upright()?.grows;
     }
     /** Watches the canvas box, which is what the portrait fill sizes the game from. */
     private boxObserver?: ResizeObserver;
@@ -344,6 +356,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     constructor() {
         inject(SparArenaEntryService).start();
         inject(TouchDeckService).start();
+        this.uprightLayout.start();
         // Started here, not by whoever asks first: its OTHER job is
         // answering a teammate's "where is the party?", and that question can
         // land at any moment — including before this client has ever opened
@@ -466,6 +479,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // host class, so re-fit once Angular has applied it.
         effect(() => {
             this.portraitFill();
+            this.upright();
             untracked(() => requestAnimationFrame(() => this.refit()));
         });
     }
@@ -481,9 +495,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!this.game) return;
         const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
         const fill = this.fillsBox() && !!box && box.clientHeight > 0;
+        // A preview's picture does not move with the address bar
+        const stable = this.uprightLayout.stableScreen();
         const width = fill
             ? gameWidthForBox(box.clientWidth, box.clientHeight)
-            : gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+            : gameWidthForViewport(stable?.width ?? window.innerWidth, stable?.height ?? window.innerHeight, this.touchDevice.isTouchDevice());
         // Measure the box BEFORE resizing. Phaser lays the canvas out against
         // its cached parent size and re-measures only after that, with no
         // second layout, and its periodic check then finds nothing new: the

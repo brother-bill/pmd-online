@@ -23428,6 +23428,12 @@
         "toggle": {
             "bossPhaseScenes": "Escenas de fase del jefe",
             "bossPhaseScenesHint": "Derrotar a todos los enemigos, y el Reproducir el desenlace del explorador de la historia, abaten todas las fases de un jefe que se combate por fases (las formas de Deoxys). Activado, cada cambio de fase reproduce su escena por el camino; desactivado, se saltan.",
+            "uprightA": "Móvil vertical A",
+            "uprightAHint": "Una mazmorra con el móvil en vertical: imagen alta, registro corto y L, START y R justo encima de la palanca. Se usa la primera de A, B y C que esté activada.",
+            "uprightB": "Móvil vertical B",
+            "uprightBHint": "La imagen ancha de hoy, con un registro alto debajo. Con el chat oculto, ahí van el mapa, el equipo o la bolsa.",
+            "uprightC": "Móvil vertical C",
+            "uprightCHint": "Una imagen 5:4, con el registro en el resto. Con el chat oculto, ahí van el mapa, el equipo o la bolsa.",
             "colliderMarkers": "Marcadores de colisión",
             "colliderMarkersHint": "Dibuja el contorno de cada colisionador (cuerpos físicos, marcadores de posición del mapa) y registra los clics en el mapa. Se aplica al entrar en el siguiente mapa.",
             "damageTrace": "Rastreo de daño",

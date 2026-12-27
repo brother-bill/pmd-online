@@ -253,6 +253,9 @@ const DUNGEON_TOGGLES: readonly HubToggle[] = [
     { id: 'generatorKey', labelKey: 'devTools.toggle.generatorKey', hintKey: 'devTools.toggle.generatorKeyHint', hotkey: 'Esc' },
     { id: 'damageTrace', labelKey: 'devTools.toggle.damageTrace', hintKey: 'devTools.toggle.damageTraceHint', hotkey: null },
     { id: 'bossPhaseScenes', labelKey: 'devTools.toggle.bossPhaseScenes', hintKey: 'devTools.toggle.bossPhaseScenesHint', hotkey: null },
+    { id: 'uprightA', labelKey: 'devTools.toggle.uprightA', hintKey: 'devTools.toggle.uprightAHint', hotkey: null },
+    { id: 'uprightB', labelKey: 'devTools.toggle.uprightB', hintKey: 'devTools.toggle.uprightBHint', hotkey: null },
+    { id: 'uprightC', labelKey: 'devTools.toggle.uprightC', hintKey: 'devTools.toggle.uprightCHint', hotkey: null },
 ];
 
 const MAPS_TOGGLES: readonly HubToggle[] = [

@@ -389,6 +389,21 @@
     --ui-motion-shift: 1;
 }
 
+// The upright phone previews (upright-layout.ts, Dev tools), whose row stands
+// low, just over the stick, with the log above it. What hangs under the canvas
+// (the HUD dock, the open chat) then starts right under it, and a sheet on a
+// floor covers the row, which its own Back stands in for. The town keeps the
+// row live under its bag: 52px of dock, then the row. Unset, the default,
+// both are the row's own height.
+:root[data-upright-row-low] {
+    --pmd-touch-band-gap: 0px;
+    --pmd-touch-sheet-gap: 0px;
+}
+
+:root[data-upright-row-low='town'] {
+    --pmd-touch-sheet-gap: 116px;
+}
+
 // WCAG 2.2.2 / 2.3.3: a player who has asked their OS for less motion gets
 // fades instead of movement everywhere the token is honoured.
 @media (prefers-reduced-motion: reduce) {
