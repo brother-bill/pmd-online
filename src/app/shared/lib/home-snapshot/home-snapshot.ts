@@ -175,7 +175,7 @@ export interface HomeSnapshot {
     rankTier: number;
     visibility: HomeVisibility;
     updatedAt: string;
-    /** The home built of the furniture packs, once there is something in it: shown in place of `rooms` where its art is. */
+    /** The home built of the furniture packs, once its owner built or furnished it; absent, the bare one of its tier is shown. `rooms` are only for the plain 2D room. */
     pack?: HomePack;
     /** What stands in its yard from the packs: drawn in the camp where its art is. */
     yard?: HomeYard;
@@ -424,7 +424,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
     }
 
     const tier = int(raw['tier'], 0);
-    // A pack home that is not one is left out, and the visitor sees the old rooms.
+    // A pack home that is not one is left out, and the visitor sees the one its tier starts with (`homeToVisit`).
     const pack = HomePackSchema.safeParse(raw['pack']);
     const yard = HomeYardSchema.safeParse(raw['yard']);
     const spots = HomeSpotsSchema.safeParse(raw['spots']);
