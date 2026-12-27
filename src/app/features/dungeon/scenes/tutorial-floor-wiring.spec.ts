@@ -31,7 +31,6 @@ import { createEntityStats } from '../lib/turn-system/entity-stats-factory';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 import type { InputDevice } from '../../../core/services/input/input-device.service';
 import { Scenes } from '../../../shared/enums/scenes';
-import * as pageVisible from '../../../shared/lib/util/page-visible';
 import { TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
@@ -321,7 +320,9 @@ describe('DungeonScene scripted tutorial floor', () => {
             game: { loop: { actualFps: 0, delta: 16, inFocus: true } },
             time: { now: 900, timeScale: 1 }, sys: { isPaused: () => false }, tweens: { paused: false },
         });
-        const onScreen = vi.spyOn(pageVisible, 'pageVisibleForMs').mockReturnValue(BALANCE.roundHoldReportMs);
+        // The page's own clock (`pageVisibleForMs`): on screen long enough to report.
+        let now = performance.now() + BALANCE.roundHoldReportMs;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         call(scene, 'reportHeldRound', engine);
         expect(captureDegradation).not.toHaveBeenCalled();
@@ -333,10 +334,12 @@ describe('DungeonScene scripted tutorial floor', () => {
 
         // Back from another tab a moment ago: the round stood still because
         // the page did, and the next pass reports it if it is really stuck.
-        onScreen.mockReturnValueOnce(500);
+        document.dispatchEvent(new Event('visibilitychange'));
+        now += 500;
         call(scene, 'reportHeldRound', engine);
         expect(captureDegradation).not.toHaveBeenCalled();
 
+        now += BALANCE.roundHoldReportMs;
         call(scene, 'reportHeldRound', engine);
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), loop);
         expect(captureDegradation).toHaveBeenCalledExactlyOnceWith(
@@ -345,7 +348,8 @@ describe('DungeonScene scripted tutorial floor', () => {
                 clock: expect.objectContaining({ sceneTimeMs: 900, actualFps: 0, scenePaused: false }),
             },
         );
-        onScreen.mockRestore();
+        clock.mockRestore();
+        document.dispatchEvent(new Event('visibilitychange'));
         warn.mockRestore();
     });
 
