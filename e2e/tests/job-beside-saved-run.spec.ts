@@ -69,9 +69,17 @@ test('a daily job is taken, played and turned in beside a saved Pit run, which t
     await page.keyboard.press('Escape');
     await expect(board).toHaveCount(0);
 
-    // ── the gate asks about the Pit run once, and goes on ──
+    // ── the gate asks about the Pit run once, starting on Set out, and goes on ──
     await page.evaluate(() => void (window as any).__pmdTestApi.enterDungeon('tiny-woods'));
-    await page.getByRole('button', { name: 'Set out for Tiny Woods', exact: true }).click();
+    const question = page.getByRole('alertdialog', { name: 'Unfinished expedition' });
+    await expect(question).toContainText('You have a saved run on B1050F of');
+    const setOut = question.getByRole('button', { name: 'Set out for Tiny Woods', exact: true });
+    await expect(setOut).toBeFocused();
+    // A press this soon after the question opened is the last dialog's (`ConfirmGrace`)
+    await expect(async () => {
+        if (await question.isVisible()) await page.keyboard.press('Enter');
+        await expect(question).toHaveCount(0, { timeout: 500 });
+    }).toPass();
     await waitForFloor(page);
     const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile() as { money: number; rankPoints: number });
 
@@ -85,16 +93,17 @@ test('a daily job is taken, played and turned in beside a saved Pit run, which t
     await page.getByRole('button', { name: 'Leave the dungeon', exact: true }).click();
     await page.locator('app-expedition-results-dialog').getByRole('button', { name: 'Return to town' }).click();
 
-    // ── the square offers the Pit run first, then turns the job in ──
+    // ── the square turns the job in first, then offers the Pit run ──
     const expeditions = page.locator('app-expedition-board-dialog');
-    await expeditions.locator('[data-pmd-frame-close]').click();
     const summary = page.getByRole('dialog', { name: 'Jobs turned in' });
     const skip = page.getByRole('button', { name: 'Skip the thank-yous' });
     await expect(skip.or(summary)).toBeVisible();
     if (await skip.isVisible()) await skip.click();
     await expect(summary).toBeVisible();
+    await expect(expeditions).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(summary).toHaveCount(0);
+    await expect(expeditions).toBeVisible();
     const after = await page.evaluate(async id => {
         const api = (window as any).__pmdTestApi;
         const { money, rankPoints } = await api.getProfile();
@@ -106,9 +115,6 @@ test('a daily job is taken, played and turned in beside a saved Pit run, which t
 
     // ── the Pit run is untouched, and comes back ──
     expect(await page.evaluate(() => (window as any).__pmdTestApi.getRunState('the-pit'))).toEqual(saved);
-    await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
-    await board.getByRole('tab', { name: 'Expeditions' }).click();
-    await board.getByRole('button', { name: /^review expedition in pit of/i }).click();
     await expeditions.getByRole('button', { name: /^resume pit of \d+ trials$/i }).click();
     // B1050F is a trial: its guardian speaks before the leader may move
     for (;;) {

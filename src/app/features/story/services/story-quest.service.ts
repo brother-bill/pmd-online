@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BOARD } from '../../../shared/config/balance.config';
+import { dungeonNameById } from '../../../shared/config/dungeon-registry';
 import {
     STORY_QUESTS,
     storyQuestToMission,
@@ -115,12 +116,16 @@ export class StoryQuestService {
     }
 
     /** The notice wording must stay identical on the board and at the gate. */
-    notice(result: StoryQuestAcceptance, title?: string): string {
+    notice(result: StoryQuestAcceptance, quest: Pick<StoryQuestDef, 'titleKey' | 'mission'>): string {
         switch (result) {
             case 'accepted':
-                return this.text('dungeon_select.info.story_quest_accepted', { title: title ?? '' });
-            case 'expedition':
-                return this.text('dungeon_select.info.story_quest_expedition');
+                return this.text('dungeon_select.info.story_quest_accepted', { title: this.text(quest.titleKey) });
+            case 'expedition': {
+                const { dungeonId } = quest.mission;
+                return this.text('dungeon_select.info.story_quest_expedition', {
+                    dungeon: dungeonNameById(key => this.text(key), dungeonId) ?? dungeonId,
+                });
+            }
             case 'full':
                 return this.text('dungeon_select.info.story_quest_full', {
                     max: BOARD.maxAcceptedMissions,

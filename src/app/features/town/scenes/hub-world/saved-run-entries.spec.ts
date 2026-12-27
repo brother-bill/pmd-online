@@ -10,6 +10,7 @@ import { getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
+import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { ResolvedRaidWeek } from '../../../dungeon/services/raid-schedule.service';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
@@ -39,6 +40,7 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
     const said: string[] = [];
     const sent: string[] = [];
     const questions: string[] = [];
+    const asked: ConfirmData[] = [];
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         run,
         hubVisitId: 1,
@@ -71,8 +73,9 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
         storyText: (key: string) => key,
         sayStory: async (lines: string[]) => void said.push(...lines),
         dialogService: {
-            ask: ({ title }: { title: string }) => {
-                questions.push(title);
+            ask: (data: ConfirmData) => {
+                questions.push(data.title);
+                asked.push(data);
                 return { ref: { closed: of(opts.answer ?? false) } };
             },
             confirm: async ({ title }: { title: string }) => {
@@ -84,7 +87,7 @@ function square(rows: PmdRunState[], opts: { party?: Party; answer?: boolean; re
     }) as Record<string, unknown>;
     const call = (name: string, ...args: unknown[]) =>
         (HubWorldScene.prototype as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[name].apply(hub, args);
-    return { run, call, written, said, sent, questions, entered: () => (hub['changeScene'] as ReturnType<typeof vi.fn>).mock.calls.length === 1 };
+    return { run, call, written, said, sent, questions, asked, entered: () => (hub['changeScene'] as ReturnType<typeof vi.fn>).mock.calls.length === 1 };
 }
 
 type Square = ReturnType<typeof square>;
@@ -122,6 +125,11 @@ describe.each(SAVED)('with %s saved', (_name, row) => {
             const at = square([row], { party, ...opts });
             await enter(at);
             expect(at.questions).toEqual(way === 'asked' ? ['story.hub.parked.unfinished.title'] : []);
+            // It starts on Set out, and only a Pit run has words of its own
+            for (const { body, defaultTo } of at.asked) {
+                expect(defaultTo).toBe('cancel');
+                expect(body).toBe(`story.hub.parked.unfinished.${row.dungeonId === PIT_ID ? 'body_pit' : 'body'}`);
+            }
             expect(at.said).toEqual([]);
             expect(at.entered()).toBe(true);
             // A run of its own, never the saved one, which nothing wrote to

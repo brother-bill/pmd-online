@@ -17,3 +17,18 @@ import type { PmdRunState } from '../database/database.service';
 export function parkedRunBlocksJob(parked: readonly Pick<PmdRunState, 'dungeonId'>[], dungeonId: string): boolean {
     return parked.some(run => run.dungeonId === dungeonId);
 }
+
+/**
+ * The player's own team still down and waiting for a rescue, or undefined.
+ * While one is, nobody else's rescue is taken on (owner 2026-12-27): the
+ * dungeon gate refuses every expedition until it is home, so a claim would
+ * only lock that SOS away from rescuers who can set out. Asked before the
+ * claim, by the board and by code. Daily jobs and story quests are not
+ * refused for it.
+ */
+export function teamAwaitingRescue<T extends Pick<PmdRunState, 'status'>>(parked: readonly T[]): T | undefined {
+    return parked.find(run => run.status === 'awaiting-rescue');
+}
+
+/** Said when a rescue is refused for `teamAwaitingRescue`, on the board and by code alike. */
+export const TEAM_AWAITING_RESCUE_KEY = 'story.rescue_code.mission.refusal.sos';

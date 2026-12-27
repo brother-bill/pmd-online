@@ -317,7 +317,7 @@
             "story_quests_action": "Aceptar misión(es) secundaria(s) ({{count}})",
             "story_quests_action_label": "Aceptar {{count}} misión(es) secundaria(s) para {{dungeon}}",
             "story_quest_accepted": "Misión aceptada: {{title}}",
-            "story_quest_expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+            "story_quest_expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
             "story_quest_full": "Ya llevas {{max}} misiones. Termina o abandona una primero.",
             "story_quest_duplicate": "Ya aceptada.",
             "under_level": "Tu equipo es Nv {{team}}; esta mazmorra se recomienda para Nv {{recommended}}+.",
@@ -1256,6 +1256,7 @@
                 "unfinished": {
                     "title": "Expedición sin terminar",
                     "body": "Tu equipo sigue en el S{{floor}} de {{dungeon}}, con la bolsa que llevó (objetos: {{count}}). ¿Volver allí primero?",
+                    "body_pit": "Tienes una expedición guardada en el S{{floor}} de {{dungeon}}, con su bolsa (objetos: {{count}}). Te estará esperando. ¿Volver a ella ahora?",
                     "note": "Si sales hacia {{target}}, esa expedición se queda en el tablón de expediciones con su bolsa.",
                     "resume": "Reanudar {{dungeon}}",
                     "proceed": "Salir hacia {{target}}"
@@ -10318,7 +10319,7 @@
             },
             "accept": {
                 "duplicate": "Ya habías aceptado ese rescate.",
-                "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+                "expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
                 "full": "Tu lista de trabajos está llena. Termina o abandona uno primero.",
                 "locked": "Aún no has llegado a esa mazmorra, así que no puedes partir hacia ella.",
                 "own_run": "Ese es el código de tu propio equipo. Tiene que venir otra persona a buscarte.",
@@ -12468,7 +12469,7 @@
                 "claim-failed": "No se pudo reclamar: puede que alguien se te haya adelantado.",
                 "claimed": "¡Has reclamado {{money}}P + {{rp}} RP!",
                 "claimed-items": "¡Has reclamado {{money}}P + {{rp}} RP + {{items}}!",
-                "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+                "expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",

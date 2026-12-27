@@ -206,8 +206,10 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
  * The other half of the dec7 report: home from Save & leave, a 500 Poké
  * rescue thank-you notice came up where the resume prompt should have been.
  * The board had deleted the raid's park, so the first thing left to own the
- * screen was the thank-you. The square's entry runs the board FIRST, and a
- * notice only ever follows it: after Later, or never when Resume leaves.
+ * screen was the thank-you. The square's entry runs the board before any
+ * notice about somebody else, which only ever follows it: after Later, or
+ * never when Resume leaves. The team's own finished jobs come before both
+ * (owner 2026-12-27).
  */
 describe('home with a parked raid: the board comes before any rescue thank-you', () => {
     /** The square's real entry flow over `boardHub`, with the board answered by `answer`. */
@@ -229,6 +231,8 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
                     return { closed: of(answer(raid)) };
                 },
             },
+            rescueTurnIn: { turnInCompleted: async () => [] },
+            arrivalTurnIn: { turnInFinished: async () => { order.push('jobs'); return []; } },
             launchFrozenRaid: vi.fn(async () => {
                 order.push('resume');
                 running = true;
@@ -253,12 +257,12 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
     it('Later: the raid row is on the board, and the thank-you follows it', async () => {
         const { order, enter } = enteringHub(() => undefined);
         await enter();
-        expect(order).toEqual(['board:Kyogre Raid', 'thanks']);
+        expect(order).toEqual(['jobs', 'board:Kyogre Raid', 'thanks']);
     });
 
     it('Resume: the raid is resumed and no thank-you is shown on the way out', async () => {
         const { order, enter } = enteringHub(raid => ({ action: 'resume', state: raid }));
         await enter();
-        expect(order).toEqual(['board:Kyogre Raid', 'resume']);
+        expect(order).toEqual(['jobs', 'board:Kyogre Raid', 'resume']);
     });
 });

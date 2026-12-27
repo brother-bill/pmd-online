@@ -158,7 +158,8 @@ taking another.
   (offline) pays the local reward only, as before.
 - **Turned in on return** (doc 82, 2026-12-17, #6955). Nobody has to walk
   back to the board to claim a finished job. On every quiet entry to the
-  square, after the gift arrivals and before the owed-item drain and the
+  square, before the expedition board opens over a saved run (owner
+  2026-12-27) and before the owed-item drain and the
   story beat (`performHubEntryFlow`), finished daily jobs and story quests
   are turned in by themselves (`ArrivalTurnInService`): their server words
   go out at once while the walker is held under a "Turning in N jobs…"
@@ -224,6 +225,12 @@ Rules added 2026-07-11 (implemented):
   story dungeons are skipped). The **pit stays open** — level-5 copies
   never touch the collapsed team. Resuming OTHER parked runs from the
   expedition board is likewise fine.
+- **Nor is somebody else's rescue taken on meanwhile** (owner 2026-12-27).
+  The gate would refuse the trip, so a claim would only lock that SOS away
+  from rescuers who can go. The board refuses before it asks the server for
+  the claim, and a typed SOS code is refused the same way, both in the same
+  words (`teamAwaitingRescue`, `core/services/save/parked-job.ts`). Daily
+  jobs and story quests are still taken.
 - **The wallet goes down with the team** (owner 2026-12-23, #7710). When an
   SOS goes up, the whole carried wallet moves into the frozen run beside its
   bag (`PmdRunState.walletAtCollapse`, `core/services/save/sos-wallet.ts`),
@@ -257,7 +264,12 @@ Rules added 2026-07-11 (implemented):
   raid and a story run stage none, so a run resumed later neither pays nor
   loses a job taken meanwhile (`saved-run-jobs.spec.ts`). A quest's keepsake
   in a saved run's bag counts as held: taking the quest again hands over no
-  second one.
+  second one. The refusal names the dungeon.
+- **The gate asks about a run saved elsewhere, starting on "Set out"** (owner
+  2026-12-27), the answer the player had just given, not on Resume: the saved
+  run waits either way. A press left over from the dialog before answers
+  nothing (`ConfirmGrace`), and a saved Pit run is asked about in its own
+  words (`HubWorldScene.offerUnfinishedRunFirst`).
 - **A resume carries the home bag too** (player report 2026-12-03). The
   parked stacks come back exactly as the quicksave wrote them, and then the
   home bag is carried in on top, the same move a fresh run makes

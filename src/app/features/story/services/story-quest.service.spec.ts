@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { availableStoryQuests, getStoryQuest, STORY_QUESTS, storyBeatIds, type StoryQuestDef } from '../config/story-quests';
 import { enInstant, enText } from '../../../../testing/en-pack';
+import { esInstant } from '../../../../testing/es-pack';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import { KEEPSAKE_ITEMS } from '../../../shared/config/item-registry';
@@ -187,9 +188,18 @@ describe('StoryQuestService', () => {
 
     it('keeps the board and gate notices on the same wording path', () => {
         const service = TestBed.inject(StoryQuestService);
-        expect(service.notice('expedition')).toBe('dungeon_select.info.story_quest_expedition');
-        expect(service.notice('full')).toBe('dungeon_select.info.story_quest_full');
-        expect(service.notice('duplicate')).toBe('dungeon_select.info.story_quest_duplicate');
+        expect(service.notice('expedition', quest)).toBe('dungeon_select.info.story_quest_expedition');
+        expect(service.notice('full', quest)).toBe('dungeon_select.info.story_quest_full');
+        expect(service.notice('duplicate', quest)).toBe('dungeon_select.info.story_quest_duplicate');
+    });
+
+    it.each([
+        ['English', enInstant, 'You have a saved expedition in Tiny Woods. Finish or abandon it before taking jobs there.'],
+        ['Spanish', esInstant, 'Tienes una expedición guardada en Bosque Diminuto. Termínala o abandónala antes de aceptar trabajos allí.'],
+    ])('names the dungeon with the saved expedition, in %s', (_language, instant, line) => {
+        TestBed.overrideProvider(TranslationService, { useValue: { instant } });
+        expect(quest.mission.dungeonId).toBe('tiny-woods');
+        expect(TestBed.inject(StoryQuestService).notice('expedition', quest)).toBe(line);
     });
 
     describe('recordClaim', () => {

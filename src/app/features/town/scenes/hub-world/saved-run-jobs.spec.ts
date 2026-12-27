@@ -262,19 +262,22 @@ describe('a job in the saved run\'s own dungeon', () => {
     const own = RELEASED_EXPEDITION_ROW.dungeonId;
     const story = getStoryQuest('torchic-blaze-walk')!;
 
+    // By code, a team waiting for a rescue is the first thing said (`teamAwaitingRescue`)
     it.each([
-        ['saved', RELEASED_EXPEDITION_ROW],
-        ['waiting for a rescue', { ...RELEASED_EXPEDITION_ROW, status: 'awaiting-rescue' as const, rescueJobId: 5 }],
-    ])('is refused, whichever kind it is, while that run is %s; one elsewhere is taken', async (_how, row) => {
+        ['saved', RELEASED_EXPEDITION_ROW, 'expedition'],
+        ['waiting for a rescue', { ...RELEASED_EXPEDITION_ROW, status: 'awaiting-rescue' as const, rescueJobId: 5 }, 'sos'],
+    ])('is refused, whichever kind it is, while that run is %s; a daily job and a quest elsewhere are taken', async (_how, row, byCode) => {
         const at = await open(new FakeDatabaseService(), [row, RELEASED_PIT_ROW]);
 
         expect(storyQuestToMission(story).dungeonId).toBe(own);
         expect(await at.save.acceptMission({ ...DAILY, dungeonId: own })).toBe('expedition');
         expect(await TestBed.inject(StoryQuestService).accept(story)).toBe('expedition');
         expect(await at.save.acceptMission(rescueJobToMission({ ...BOARD_RESCUE, dungeonId: own }))).toBe('expedition');
-        expect(await at.codes.acceptSosCode(sosReading(at.codes, own))).toBe('expedition');
+        expect(await at.codes.acceptSosCode(sosReading(at.codes, own))).toBe(byCode);
         expect(await at.save.getMissions()).toEqual([]);
 
         expect(await at.save.acceptMission(DAILY)).toBe('accepted');
+        expect(await TestBed.inject(StoryQuestService).accept(QUEST)).toBe('accepted');
+        expect(await at.codes.acceptSosCode(sosReading(at.codes))).toBe(byCode === 'sos' ? 'sos' : 'accepted');
     });
 });
