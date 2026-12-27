@@ -60,6 +60,8 @@ import { setLanterns, type LanternLaunch, type LanternWater } from '../../../sto
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
 import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
+import { LANTERN_WALL_KEY } from './landing-lantern-wall';
+import { LandingLanternWall } from './landing-lantern-wall-stand';
 import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
 import { FestivalAfterglowService } from '../../../story/services/festival-afterglow.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -160,6 +162,24 @@ export class LandingScene extends DistrictScene {
      * them down (`setLanterns`).
      */
     private afterglow?: LanternWater;
+    /** The lantern wall on the west shore, from the first festival on (`landing-lantern-wall-stand.ts`, doc 92 §2.1). */
+    private readonly lanternStand = new LandingLanternWall({
+        scene: this,
+        wall: this.lanternWall,
+        painting: belowTextureKey(SOUTH_DESCRIPTOR),
+        crashReports: this.crashReports,
+        visit: () => this.currentVisit(),
+        frame: () => this.outdoorLightingFrame(),
+        reducedMotion: () => this.effectiveReducedMotion(),
+        stagedNight: () => this.festivalNight,
+        grade: target => this.registerLightingArt(target),
+        onUpdate: listener => this.onFrame('update', listener),
+        addSolid: rect => this.addSolidRect(rect),
+        addInteractable: def => this.addInteractable(def),
+        removeInteractable: key => this.interactables.remove(key),
+    });
+    /** A festival is playing: its night is over the map whatever the hour, so the wall's lanterns are lit. */
+    private festivalNight = false;
 
     constructor() {
         super(SOUTH_DESCRIPTOR);
@@ -180,6 +200,7 @@ export class LandingScene extends DistrictScene {
         this.pondWash = undefined; // the last visit's shut down with it
         this.lastFishingPhase = 'idle';
         this.afterglow = undefined; // …and so did its lanterns
+        this.festivalNight = false;
     }
 
     /** A peer's ghost here opens their card (parent #4541). */
@@ -235,6 +256,8 @@ export class LandingScene extends DistrictScene {
         if (!remembered) this.washPond();
         await this.createStations();
         this.createPierDeck();
+        // Not awaited: its sheet is a CDN fetch, and the shore is whole without it.
+        void this.lanternStand.refresh();
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -371,6 +394,7 @@ export class LandingScene extends DistrictScene {
             if (!script || !this.scene.isActive()) return;
             const memory = await this.act4FestivalMemory();
             if (!this.scene.isActive()) return;
+            this.festivalNight = true;
             await this.playingBeat(due.beat.id, () =>
                 this.runStoryScene(
                     script,
@@ -379,13 +403,18 @@ export class LandingScene extends DistrictScene {
                     act4FestivalAnimations(script, memory),
                 ),
             );
+            this.festivalNight = false;
             if (!this.scene.isActive()) return;
             await this.recordStoryBeat(due, due.beat.id);
+            // Its town lanterns are this festival's now (doc 92 §4).
+            void this.lanternStand.refresh();
             // The lanterns stay on the water once the scene is over.
             await this.mountFestivalAfterglow();
             await this.offerFestivalLantern(script);
         } catch (error) {
             this.crashReports.reportRejection('landing/act4-festival')(error);
+        } finally {
+            this.festivalNight = false;
         }
     }
 
@@ -450,7 +479,7 @@ export class LandingScene extends DistrictScene {
      * After a festival's scene, and after its beat is recorded (doc 92 §2.2,
      * §2.3): Whiscash offers one name, and the lantern picker opens. Picking
      * writes the player's lantern, which goes out onto the pond with the
-     * town's and up on the square's wall; closing the picker writes nothing.
+     * town's and up on the wall on the shore; closing the picker writes nothing.
      * Nothing waits on it: the beat is already recorded, so a player who
      * closes it, or whose write fails, has finished the festival exactly as
      * before. Skipped on a game day this save already wrote a lantern (the
@@ -466,6 +495,7 @@ export class LandingScene extends DistrictScene {
             const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'pick' } });
             const written = await firstValueFrom(ref.closed, { defaultValue: null });
             if (!written || !this.scene.isActive()) return;
+            void this.lanternStand.refresh();
             const pond = this.stationAt('pond');
             if (pond) await this.afterglow?.launch([ownFestivalLantern(pond, written === 'blank')]);
         } catch (error) {
@@ -541,6 +571,10 @@ export class LandingScene extends DistrictScene {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
             const celebiMet = await this.storyState.hasBeat('act2.celebi');
+            if (!this.scene.isActive()) return;
+            // The first festival is the night before the wall: told again, it
+            // is told without one, on the ground the bank's crowd stands on.
+            this.lanternStand.takeDown();
             const answer = await this.playingBeat(due.beat.id, () =>
                 this.runStoryScene(
                     script,
@@ -552,11 +586,15 @@ export class LandingScene extends DistrictScene {
             if (!this.scene.isActive()) return;
             if (answer) await this.storyState.setChoice(BLANK_LANTERN_CHOICE.id, answer);
             await this.recordStoryBeat(due, due.beat.id);
+            // From this night on, the town's lanterns hang on the shore.
+            void this.lanternStand.refresh();
             // The lanterns stay on the water once the scene is over.
             await this.mountFestivalAfterglow();
             await this.offerFestivalLantern(script);
         } catch (error) {
             this.crashReports.reportRejection('landing/festival')(error);
+        } finally {
+            if (this.scene.isActive() && !this.lanternStand.stands) void this.lanternStand.refresh();
         }
     }
 
@@ -656,6 +694,32 @@ export class LandingScene extends DistrictScene {
     /** On the shared pier the lake shows and says them (`LakeSpeechService`), for as long as it has a scene to draw. */
     protected override chatShownElsewhere(): boolean {
         return BALANCE.sharedPier && this.fishing.lakeUp();
+    }
+
+    /** The lantern wall's `[E]` opens its panel (doc 92 §2.4); everything else on the map is the base's. */
+    protected override interactWith(key: string): Promise<boolean> {
+        if (key !== LANTERN_WALL_KEY || !this.lanternStand.stands) return super.interactWith(key);
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
+        void this.openLanternWall();
+        return Promise.resolve(true);
+    }
+
+    /**
+     * The wall's panel, holding the map's input until it closes; the wall is
+     * drawn again after, with the lantern just written and the day's sample
+     * the panel read.
+     */
+    private async openLanternWall(): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'wall' } });
+            await firstValueFrom(ref.closed, { defaultValue: null });
+        } catch (error) {
+            this.crashReports.reportRejection('landing/lantern-wall')(error);
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (this.scene.isActive()) void this.lanternStand.refresh();
     }
 
     protected override async openStation(key: string): Promise<void> {
@@ -936,6 +1000,7 @@ export class LandingScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.lanternStand.takeDown();
         this.sea?.destroy();
         this.sea = undefined;
         this.ambientNpcs?.destroy();

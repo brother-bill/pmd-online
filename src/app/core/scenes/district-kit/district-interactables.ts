@@ -127,6 +127,12 @@ export interface DistrictInteractable {
     label: InteractableLabel;
     /** How far over its point the label hangs, for a tall prop. Absent, `PROMPT_LIFT_PX.target`. */
     labelLiftPx?: number;
+    /**
+     * Where its art is drawn, for one with no body that is bigger than a
+     * point (the Landing's lantern wall): a click or a tap anywhere on it
+     * means it. Absent, near its point.
+     */
+    clickBox?: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
     response: InteractableResponse;
 }
 
@@ -244,12 +250,13 @@ export class InteractableRegistry<Body = unknown> {
     }
 
     /** Walk-up prompt targets, shaped like a station's. */
-    targets(): { key: string; x: number; y: number; labelLiftPx?: number }[] {
+    targets(): Pick<DistrictInteractable, 'key' | 'x' | 'y' | 'labelLiftPx' | 'clickBox'>[] {
         return [...this.entries.values()].map(({ def }) => ({
             key: def.key,
             x: def.x,
             y: def.y,
             ...(def.labelLiftPx !== undefined ? { labelLiftPx: def.labelLiftPx } : {}),
+            ...(def.clickBox ? { clickBox: def.clickBox } : {}),
         }));
     }
 

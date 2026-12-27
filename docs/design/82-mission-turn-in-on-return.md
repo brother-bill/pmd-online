@@ -118,7 +118,7 @@ the square anyway.
 | 8 | Rescue thank-yous, then gift arrivals | — |
 | 9 | Owed-grant drain (`grants.drain({ interactive: true })`) | now also places the jobs' items |
 | 10 | Eggs: owed egg items, the "can hatch" notice | — |
-| 11 | Old Well and lantern wall, then the story beat (`maybePlayStoryCutscenes`) | — |
+| 11 | Old Well, then the story beat (`maybePlayStoryCutscenes`) | — |
 | 12 | Team name, camp plea (only with no beat) | — |
 
 A board rescue the guild confirms in the background (the minute after its

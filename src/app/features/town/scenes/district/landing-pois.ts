@@ -75,10 +75,12 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The bare west plinth, on the map's own marker.
+    // The bare west plinth, from its open north side: the lantern wall stands
+    // in front of its south one (`landing-lantern-wall.ts`), and has the
+    // prompt there.
     {
         id: 'plinth-west',
-        anchor: 'statue_left',
+        anchor: { x: 141, y: 364 },
         inspect: {
             label: { key: 'story.district.south.poi.plinth-west.name' },
             response: {
@@ -101,10 +103,11 @@ export const LANDING_POIS: readonly DistrictPoi[] = [
             },
         },
     },
-    // The ragged edge of the sand west of the pier, where Wingull walks.
+    // The ragged edge of the sand west of the pier, where Wingull walks,
+    // between the lantern wall and Wingull.
     {
         id: 'tide-line',
-        anchor: { x: 150, y: 426 },
+        anchor: { x: 168, y: 431 },
         inspect: {
             label: { key: 'story.district.south.poi.tide-line.name' },
             response: {

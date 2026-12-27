@@ -3,7 +3,7 @@ import { dialogKey } from '../services/dialog/dialog-key';
 /**
  * Where the lantern dialog opens (doc 92 §2.5):
  *
- * - `wall`: the wall panel, from the square's wall: every lantern it shows,
+ * - `wall`: the wall panel, opened at the wall on the Landing: every lantern it shows,
  *   as text, and **Write your lantern** once a game day.
  * - `pick`: straight into the picker, from Whiscash's offer after a festival
  *   scene; closing it writes nothing.
@@ -14,7 +14,7 @@ export interface LanternDialogData {
 
 /**
  * The lantern wall's panel and picker (`features/story`,
- * `LanternDialogComponent`), opened by the square's wall and the Landing's
+ * `LanternDialogComponent`), opened by the Landing: at the wall, and at the
  * festival offer (`features/town`). Closes with the word the player wrote,
  * or null when they wrote nothing.
  */

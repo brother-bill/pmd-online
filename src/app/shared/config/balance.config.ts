@@ -2050,27 +2050,30 @@ export const BALANCE = {
      * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
      * no answer at all. `writeTimeoutMs` bounds the queued
      * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
-     * `dayGlow` is how strongly the square's wall lanterns glow in full
-     * daylight, as a share of their night strength: the town's own night
-     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
-     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
      * Give-up bounds and a look, not balance.
      */
     lanternWall: {
         readTimeoutMs: 10_000,
         writeTimeoutMs: 10_000,
-        dayGlow: 0.1,
         /**
-         * The wall's light (`LanternWallScenery`), at full night. The
-         * halo is added over the night, map px across. `pool` is the wall's
-         * one wide light in the square's light map (the frame and the ground
-         * in front of it), `moon` the light the lanterns throw on the crescent
-         * they hang from, and `core` each lantern's small one, near white so its
-         * paper keeps its own colors.
+         * The wall's light (`LanternWallScenery`), at full night; by day
+         * there is none. The halo is added over the night, map px across.
+         * `pool` is the wall's light over the Landing (the frame, the grass
+         * and the shore) and `spill` the last of it, wide and faint, so it
+         * runs out into the night with no edge. `moon` is the light the
+         * lanterns throw on the crescent they hang from, and `core` each
+         * lantern's small one.
+         * `glimmer` is each lantern's reflection on the water, `dy` under the
+         * wall's feet line, breathing by `ripple` of itself every `rippleMs`.
          */
         halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
-        pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
-        moon: { radius: 36, strength: 0.7, colour: 0xffe6b4 },
+        glimmer: { dy: 24, width: 10, height: 34, alpha: 0.2, ripple: 0.25, rippleMs: 2600 },
+        spill: { dy: -10, radius: 108, strength: 0.34, colour: 0xe89a58 },
+        pool: { dy: -12, radius: 64, strength: 0.6, colour: 0xf4ac5c },
+        /** `staged…`: the frame as a festival's own night shows it, over the scene's tint. */
+        moon: { radius: 36, strength: 0.7, colour: 0xffe6b4, stagedTint: 0xf0c08c, stagedAlpha: 0.7 },
+        /** The lit ribbon on the player's own: the lamplight's color over its blue. */
+        ribbonTint: 0xd8b48c,
         core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,

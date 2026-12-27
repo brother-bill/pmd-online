@@ -10,10 +10,6 @@ import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
 import {
-    LANTERN_WALL_ART, LANTERN_WALL_DRAWN_POINT, LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallPromptPoint,
-} from './square-lantern-wall';
-import { LANTERN_WALL_SHEET, lanternWallFrameAt } from './square-lantern-wall-crescent';
-import {
     GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, SQUARE_V5_GUILD_BANNER, SQUARE_V5_GUILD_HOLE, SQUARE_V5_GUILD_STAIRS, SQUARE_V5_GUILD_STEP,
     v5GuildStairsColliders, v5GuildStairsDrawn,
 } from './square-guild-stairs';
@@ -427,95 +423,5 @@ describe('square v5 (the live contract): the Old Well keeps every road and stati
     it('a walker can stand beside it, on the plaza, west and north of the rim', () => {
         expect(WELL_REACH.standable({ x: rim.x - 12, y: rim.y + 2 })).toBe(true);
         expect(WELL_REACH.standable({ x: OLD_WELL_POINT.x, y: rim.y - 24 })).toBe(true);
-    });
-});
-
-/**
- * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1): the crescent on
- * the south road, and the wall drawn in code in the plaza, which stands while
- * the crescent's sheet is not here. Its foot is a collider the scene adds at
- * runtime, as the well's rim is, so these walks add both and walk again.
- */
-describe('square v5 (the live contract): where the lantern wall is', () => {
-    it('the crescent: on the grass east of the south road, between the end of the hedge and the last street lamp', () => {
-        const { moon, feet } = LANTERN_WALL_SHEET;
-        const at = lanternWallFrameAt();
-        const foot = lanternWallFootprint();
-        /** The south road's last sand column on base.png. */
-        const road = 522;
-        expect(at.x + moon.x0).toBeGreaterThan(road);
-        const hedge = CONTRACT.plants.filter(plant => plant.id.startsWith('bush-536-')).map(plant => plant.y + plant.pivot.y);
-        expect(at.y).toBeGreaterThan(Math.max(...hedge));
-        const lamp = CONTRACT.objects.find(object => object.id.startsWith('lamp-s-forest-e'))!;
-        expect(LANTERN_WALL_POINT.y).toBeLessThan(lamp.y);
-        // Its stone foot is inside the collider the walks below meet.
-        expect(at.x + feet.x0).toBeGreaterThanOrEqual(foot.x);
-        expect(at.x + feet.x1 + 1).toBeLessThanOrEqual(foot.x + foot.w);
-    });
-
-    it("the drawn wall: in the plaza's south-west quarter, below the east-west road and west of the south road", () => {
-        /** base.png's plaza square, sand only: its west edge and its south one. */
-        const plaza = { x0: 437, y1: 379 } as const;
-        const at = LANTERN_WALL_DRAWN_POINT;
-        expect(at.x - LANTERN_WALL_ART.w / 2).toBeGreaterThanOrEqual(plaza.x0);
-        expect(at.x + LANTERN_WALL_ART.w / 2).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
-        expect(at.y).toBeLessThanOrEqual(plaza.y1);
-        expect(lanternWallFootprint(at).y).toBeGreaterThan(Math.max(...EW_ROWS) + DEFAULT_BODY.dy + DEFAULT_BODY.halfHeight);
-    });
-});
-
-describe.each([
-    ['the crescent', LANTERN_WALL_POINT],
-    ['the drawn wall', LANTERN_WALL_DRAWN_POINT],
-] as const)('square v5 (the live contract): %s keeps every road and station open', (_wall, at) => {
-    const WELL = { w: 42, h: 52 } as const;
-    const foot = lanternWallFootprint(at);
-    const prompt = lanternWallPromptPoint(at);
-    const WITH_WALL: ObstacleFixture = {
-        ...FIXTURE,
-        colliders: [...FIXTURE.colliders, { kind: 'rect' as const, ...oldWellFootprint(WELL.h) }, { kind: 'rect' as const, ...foot }],
-    };
-    const WALL_REACH = mapReach(WITH_WALL, LAYOUT.descriptor.spawnDefault);
-    const WITH_WALL_TARGETS: PromptTarget[] = [...ALL_STATIONS, { key: LANTERN_WALL_KEY, ...prompt }];
-
-    it('stands on open ground: no painted collider under its foot', () => {
-        const overlaps = (a: { x: number; y: number; w: number; h: number }) =>
-            a.x < foot.x + foot.w && foot.x < a.x + a.w && a.y < foot.y + foot.h && foot.y < a.y + a.h;
-        expect(GROUND.colliders.filter(overlaps)).toEqual([]);
-    });
-
-    it('takes no station ground: every station is further than a prompt radius from its prompt', () => {
-        for (const station of ALL_STATIONS) {
-            expect(Math.hypot(station.x - prompt.x, station.y - prompt.y), station.key).toBeGreaterThan(STATION_RADIUS);
-        }
-        expect(Math.hypot(LAYOUT.jirachiStone.x - prompt.x, LAYOUT.jirachiStone.y - prompt.y)).toBeGreaterThan(STATION_RADIUS);
-    });
-
-    it('is offered by the walk-up prompt from ground a player can walk to', () => {
-        const { octants, closest } = WALL_REACH.approach(prompt);
-        expect(octants.length).toBeGreaterThan(0);
-        expect(closest).toBeLessThan(STATION_RADIUS);
-        expect(WALL_REACH.promptSpot(LANTERN_WALL_KEY, WITH_WALL_TARGETS)).not.toBeNull();
-        // Right in front of the lanterns, or right behind them: somewhere a player looks at them from.
-        expect([foot.y - 20, foot.y + 14].some(y => WALL_REACH.standable({ x: prompt.x, y }))).toBe(true);
-    });
-
-    it.each(ALL_STATIONS.map(station => [station.key, station] as const))('%s can still be walked up to, and keeps its prompt', (_key, station) => {
-        const { octants, closest } = WALL_REACH.approach(station);
-        expect(octants.length, station.key).toBeGreaterThan(0);
-        expect(closest, station.key).toBeLessThan(STATION_RADIUS);
-        expect(WALL_REACH.promptSpot(station.key, WITH_WALL_TARGETS), station.key).not.toBeNull();
-    });
-
-    it('every row of the east-west road and every column of the north-south road still walks edge to edge', () => {
-        for (const y of EW_ROWS) {
-            expect(WALL_REACH.walk({ x: 12, y }, { x: CONTRACT.size.width - 12, y }).arrived, `east along y ${y}`).toBe(true);
-            expect(WALL_REACH.walk({ x: CONTRACT.size.width - 12, y }, { x: 12, y }).arrived, `west along y ${y}`).toBe(true);
-        }
-        const bottom = CONTRACT.size.height - 20;
-        for (const x of NS_COLS) {
-            expect(WALL_REACH.walk({ x, y: 4 }, { x, y: bottom }).arrived, `south along x ${x}`).toBe(true);
-            expect(WALL_REACH.walk({ x, y: bottom }, { x, y: 4 }).arrived, `north along x ${x}`).toBe(true);
-        }
     });
 });

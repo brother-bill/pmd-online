@@ -1,22 +1,26 @@
-# The lantern wall in the square
+# The lantern wall on the Landing
 
-## The crescent moon (2026-12-27), waiting on the upload
+## The crescent moon (2026-12-27), waiting on the owner's look and then the upload
 
 The owner turned the ring below down on 2026-12-22 ("doesn't look like a moon
 at all. Something more like a ramadan moon, and lanterns hanging off its
-crescent?") and was not sure of the place. The square's code now draws a
-crescent on the south road (the owner's pick of three places, 2026-12-27),
-`feature/lantern-wall/crescent.png`, once that sheet is on the CDN
-([`upload-allowlist.json`](upload-allowlist.json)); until then the first wall,
-drawn in code, stands in the plaza as before.
+crescent?"), said the crescent as drawn is right on 2026-12-27, and moved the
+wall out of the square: it stands on the Landing's west shore, at the water's
+edge. It is held out of the release until it looks right there. The code
+draws `feature/lantern-wall/crescent.png` once that sheet is on the CDN
+([`upload-allowlist.json`](upload-allowlist.json)); until then a wall drawn in
+code stands on the same spot, lit the same way.
 
-- [The pictures and the three places](../../design/previews/lantern-moon/README.md).
-- `scripts/lantern-wall/build-crescent.cjs` draws the sheet pixel by pixel.
-- `scripts/capture-lantern-crescent.cjs` shoots it in the game, and checks the
-  prompt and the panel.
-- The code is `square-lantern-wall-crescent.ts` (the numbers) and
-  `square-lantern-wall-art.ts` (the drawing); its place is
-  `LANTERN_WALL_POINT`.
+- [The pictures](../../design/previews/lantern-moon/README.md).
+- `scripts/lantern-wall/build-crescent.cjs` draws the sheet pixel by pixel, in
+  colors read off the Landing's own painting: no black lines, the pier's
+  timber, the rocks' stone, the sand's yellows for the gold. Under the moon,
+  as a piece of its own, is the ground it stands on: grass worn short and the
+  shadow the stone throws.
+- `scripts/capture-lantern-wall.cjs` shoots it in the game, and checks the
+  prompt and the panel by key, click, tap and pad.
+- The code is `src/app/features/town/scenes/district/landing-lantern-wall*.ts`:
+  the place, the two looks, the drawing and its light, and when it stands.
 
 The rest of this page is the record of the ring, which no code draws now.
 
@@ -76,8 +80,5 @@ Under reduced motion the lanterns neither sway nor flicker. The numbers are
 
 ## Making it again
 
-- `scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three looks'
-  frames were PixelLab's; this ring is drawn by hand after the one picked.
-- `scripts/capture-lantern-wall.cjs` shoots it in the game (`moon`, and
-  `drawn` for the wall drawn in code), and `scripts/lantern-wall/build-previews.cjs` lays
-  the shots out.
+`scripts/lantern-wall/build-sheet.cjs` draws the sheet pixel by pixel. The three
+looks' frames were PixelLab's; this ring is drawn by hand after the one picked.

@@ -45,6 +45,7 @@ describe("LandingScene: Whiscash's lantern offer", () => {
         const openDialog = vi.fn(() => ({ closed }));
         const said: unknown[][] = [];
         const launched: unknown[] = [];
+        const refresh = vi.fn(async () => {});
         const canWrite = options.canWrite ?? true;
         const scene = Object.assign(Object.create(LandingScene.prototype) as object, {
             scene: { isActive: options.active ?? (() => true) },
@@ -55,6 +56,7 @@ describe("LandingScene: Whiscash's lantern offer", () => {
             sayStory: async (lines: unknown[]) => {
                 said.push(lines);
             },
+            lanternStand: { refresh },
             stationAt: (key: string) => (key === 'pond' ? POND : null),
             afterglow: { launch: async (lanterns: unknown[]) => void launched.push(...lanterns) },
         }) as Record<string, unknown>;
@@ -67,6 +69,7 @@ describe("LandingScene: Whiscash's lantern offer", () => {
             openDialog,
             said,
             launched,
+            refresh,
             crashReports,
             offer: () => call(scene, 'offerFestivalLantern', script) as Promise<void>,
         };
@@ -89,6 +92,8 @@ describe("LandingScene: Whiscash's lantern offer", () => {
         h.closed.complete();
         await offered;
         expect(h.launched).toEqual([ownFestivalLantern(POND, true)]);
+        // …and up on the wall on the shore.
+        expect(h.refresh).toHaveBeenCalledOnce();
     });
 
     it('closing the picker writes nothing and puts nothing on the pond', async () => {
