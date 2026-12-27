@@ -136,7 +136,7 @@ describe('ground item actions', () => {
         const list = view.rows()[0].closest('[role="list"]')!;
         expect(list.querySelectorAll('.pmd-cursor-placeholder')).toHaveLength(4);
         const last = view.rows().find(row => row.matches('.selected, .active'));
-        expect(last?.getAttribute('aria-label')).toBe('Oran Berry, 1');
+        expect(last?.getAttribute('aria-label')).toBe('Oran Berry, 1, story.bag.limit.stack');
         expect(last?.parentElement?.getAttribute('aria-posinset')).toBe('8');
 
         // Confirming the lower-list entry still opens the ordinary action

@@ -190,7 +190,7 @@ describe('TradeLedgerService — escrow (requester, doc 54 §4.2)', () => {
 
         expect(bag(h)).toEqual({ apple: 2, oran_berry: 1 });
         expect(stored(h)?.phase).toBe('refunded');
-        expect(grantRows(h)).toEqual([]);
+        expect(grantRows(h).filter(row => row.status !== 'settled')).toEqual([]);
         expect(h.ledger.pending()).toEqual([]);
     });
 
@@ -237,7 +237,7 @@ describe('TradeLedgerService — commit (partner, doc 54 §4.2)', () => {
 
         expect(bag(h)).toEqual({ apple: 1 });
         expect(stored(h)).toMatchObject({ phase: 'void', settledAt: NOW });
-        expect(grantRows(h)).toEqual([]);
+        expect(grantRows(h).filter(row => row.status !== 'settled')).toEqual([]);
         // …and every later commit for that id answers the same way.
         await expect(h.ledger.commit(partnerDraft([['apple', 1]]))).resolves.toBe('commitRefused');
         expect(bag(h)).toEqual({ apple: 1 });

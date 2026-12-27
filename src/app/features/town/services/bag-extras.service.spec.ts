@@ -78,9 +78,13 @@ describe('BagExtrasService', () => {
         });
     });
 
-    it('with bag limits off, setting out moves nothing', async () => {
-        const { setOut, leave } = setup(MOVED);
-        await leave();
-        expect(setOut).not.toHaveBeenCalled();
+    describe('bag limits off', () => {
+        useBagLimits(false);
+
+        it('setting out moves nothing', async () => {
+            const { setOut, leave } = setup(MOVED);
+            await leave();
+            expect(setOut).not.toHaveBeenCalled();
+        });
     });
 });

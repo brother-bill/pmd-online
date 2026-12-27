@@ -3616,10 +3616,10 @@ export const BALANCE = {
      * The bag's own stack size for each item (doc 104 §8). Off, the bag stacks
      * 99 to a slot. On, a slot holds `bagLimitFor` copies (`bag-limits.config.ts`,
      * the one table of numbers) and the next copy opens another slot, and a team
-     * sets out with one stack of each item (`setOutExtras`). Off until the last
-     * ticket of doc 104 §10.
+     * sets out with one stack of each item (`setOutExtras`). On since 2026-12-26
+     * (owner); it stays as the way back.
      */
-    bagLimits: { enabled: false as boolean },
+    bagLimits: { enabled: true as boolean },
     /**
      * How far one PageUp/PageDown or trigger press moves Kangaskhan's
      * quantity picker (owner playtest 2026-09-27, "a lot of button presses

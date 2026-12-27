@@ -3817,9 +3817,13 @@ export class SaveService {
         if (!debit) return false;
         const done = await this.getStoryFlag(completed);
         const goods = new Map<string, number>();
-        for (const item of frozen.inventory) {
-            const qty = Math.floor(item.count * (1 - BALANCE.collapseItemLossPct));
-            if (qty > 0) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + qty);
+        // The cut is an item's, not a stack's, as in a live collapse: with bag
+        // limits a stack holds few copies, and each would round down alone.
+        for (const item of frozen.inventory) goods.set(item.itemKey, (goods.get(item.itemKey) ?? 0) + item.count);
+        for (const [itemId, held] of goods) {
+            const kept = Math.floor(held * (1 - BALANCE.collapseItemLossPct));
+            if (kept > 0) goods.set(itemId, kept);
+            else goods.delete(itemId);
         }
         if (frozen.rescueRewardItem) goods.set(frozen.rescueRewardItem, (goods.get(frozen.rescueRewardItem) ?? 0) + 1);
         if (!done) {

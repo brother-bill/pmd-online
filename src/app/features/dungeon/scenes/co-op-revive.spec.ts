@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -284,17 +285,21 @@ describe('co-op revive — spending and refunding the seed', () => {
         expect(store.messages()).toEqual([]);
     });
 
-    it('says the bag was too full instead of dropping the seed into nothing', () => {
-        store.setBagCap(1);
-        store.addToInventory('apple', 1);
-        const { scene } = makeScene();
-        call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
-        call(scene, 'refundRevive', FRIEND);
+    describe('bag limits off, when a full bag takes nothing back', () => {
+        useBagLimits(false);
 
-        expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
-        expect(store.messages().map(m => m.key)).toEqual([
-            'dungeon.log.party.revive-refund-full',
-        ]);
+        it('says the bag was too full instead of dropping the seed into nothing', () => {
+            store.setBagCap(1);
+            store.addToInventory('apple', 1);
+            const { scene } = makeScene();
+            call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
+            call(scene, 'refundRevive', FRIEND);
+
+            expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
+            expect(store.messages().map(m => m.key)).toEqual([
+                'dungeon.log.party.revive-refund-full',
+            ]);
+        });
     });
 
     it('still revives by stepping onto the tile, and records that spend too', () => {
@@ -366,15 +371,19 @@ describe('co-op revive — spending and refunding the seed', () => {
         expect(store.messages()).toEqual([]);
     });
 
-    it('an unanswered refund into a full bag says the seed could not come back', () => {
-        store.setBagCap(1);
-        store.addToInventory('apple', 1);
-        const { scene } = makeScene();
-        call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
-        call(scene, 'refundRevive', FRIEND, 'unanswered');
+    describe('bag limits off, when a full bag takes nothing back', () => {
+        useBagLimits(false);
 
-        expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
-        expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered-full']);
+        it('an unanswered refund into a full bag says the seed could not come back', () => {
+            store.setBagCap(1);
+            store.addToInventory('apple', 1);
+            const { scene } = makeScene();
+            call(scene, 'sendTeammateRevive', FRIEND, 'reviver_seed');
+            call(scene, 'refundRevive', FRIEND, 'unanswered');
+
+            expect(store.inventory()).toEqual([{ itemKey: 'apple', count: 1 }]);
+            expect(store.messages().map(m => m.key)).toEqual(['story.party.log.revive-unanswered-full']);
+        });
     });
 });
 

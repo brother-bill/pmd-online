@@ -313,7 +313,7 @@ describe('CraftingService.craft — spend and deliver', () => {
             storage: [{ itemId: Object.keys(FURNITURE_REGISTRY)[0], qty: BALANCE.homeStorageStacksByTier[0] }],
         });
         expect(await h.crafting.craft('hammer')).toMatchObject({ ok: true, delivery: 'bag' });
-        expect(bagOf(h.collections)).toEqual([{ itemId: 'hammer', qty: 1 }]);
+        expect(bagOf(h.collections)).toMatchObject([{ itemId: 'hammer', qty: 1 }]);
         expect(qtyIn(storageOf(h.collections), 'hammer')).toBe(0);
         expect(ledgerOf(h.collections)[0]).toMatchObject({ status: 'settled', outcome: 'bag' });
     });

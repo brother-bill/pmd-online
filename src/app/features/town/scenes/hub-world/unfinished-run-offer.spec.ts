@@ -42,6 +42,7 @@ function gateHub(states: PmdRunState[], answer: boolean | undefined) {
     const asked: ConfirmData[] = [];
     const cleared: string[] = [];
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         db: {
             listRunStates: async () => states,
             clearRunState: async (id: string) => { cleared.push(id); },

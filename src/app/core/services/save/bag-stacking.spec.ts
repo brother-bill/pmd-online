@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
@@ -5,6 +6,9 @@ import { fakeDatabaseService } from '../database/database.testing';
 import { pmdBagMigrations, pmdBagSchema } from '../database/database.schema';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { splitIntoStacks } from '../../../shared/lib/items/item-stacking';
+
+// The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+useBagLimits(false);
 
 /**
  * The saved bag under the stacking rules (doc 30 §1.4).

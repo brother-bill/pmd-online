@@ -120,7 +120,7 @@ function setup(
     return build();
 }
 
-const bagOf = (h: Harness) => (h.collections.pmdBag.rows as { itemId: string; qty: number }[]);
+const bagOf = (h: Harness) => (h.collections.pmdBag.rows as { itemId: string; qty: number }[]).map(({ itemId, qty }) => ({ itemId, qty }));
 const ledger = (h: Harness) => (h.collections.pmdPendingGrants.rows as unknown as PmdPendingGrant[]);
 
 describe('ItemGrantService — a grant that fits', () => {
@@ -479,13 +479,13 @@ describe('ItemGrantService — a reset mid-delivery', () => {
         });
     }
 
-    it('writes nothing into the replacement save when the reset lands after the row was claimed', async () => {
+    it('writes nothing into the replacement save when the reset lands after the ledger row was written', async () => {
         const h = setup();
-        const claim = h.store.markDelivering.bind(h.store);
-        vi.spyOn(h.store, 'markDelivering').mockImplementation(async (...args) => {
-            const claimed = await claim(...args);
+        const owe = h.store.enqueue.bind(h.store);
+        vi.spyOn(h.store, 'enqueue').mockImplementation(async (...args) => {
+            const queued = await owe(...args);
             await wipe(h);
-            return claimed;
+            return queued;
         });
 
         await expect(h.grants.grant({ id: 'haul:tiny-woods:7:shell', itemId: 'oran_berry', qty: 2, source: 'haul' })).resolves.toBe('pending');
@@ -659,7 +659,7 @@ describe('SaveService.returnLootToBag — a haul coming home', () => {
         // dozens of items with no repercussion (owner, 2026-09-12).
         expect(await h.save.getStorageUsage()).toMatchObject({ kangaskhan: { locked: 0 }, home: { locked: 0 } });
         expect(ledger(h)).toMatchObject([
-            { id: 'loot:tiny_woods:99:joy_ribbon', status: 'queued', source: 'loot' },
+            { id: expect.stringMatching(/^loot:tiny_woods:99:\w+:joy_ribbon$/), status: 'queued', source: 'loot' },
         ]);
     });
 

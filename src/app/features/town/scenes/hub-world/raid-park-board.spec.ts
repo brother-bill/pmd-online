@@ -54,6 +54,7 @@ function boardHub(states: PmdRunState[]) {
     const returned: PmdRunState['inventory'] = [];
     let answer: unknown;
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         hubVisitId: 1,
         auth: { accountVersion: 1 },
         scene: { isActive: () => true },
@@ -150,6 +151,7 @@ describe("a parked raid from a past week (the week gate's stale case)", () => {
         const earned: number[] = [];
         const said: string[][] = [];
         const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            bagExtras: { moveOnSetOut: async () => undefined },
             raidSchedule: { resolve: async () => WEEK },
             run: { startRaidRun: vi.fn(() => true), setResume: vi.fn(), rerollFloorContents: vi.fn(), contentsSalt: () => null },
             settleFloorBoosts: vi.fn(async () => undefined),

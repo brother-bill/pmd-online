@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import {
     addStacked,
     collapseStacks,
@@ -11,6 +12,9 @@ import {
 } from './item-stacking';
 import { BALANCE } from '../../config/balance.config';
 import { ITEM_REGISTRY } from '../../config/item-registry';
+
+// The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+useBagLimits(false);
 
 /**
  * Bag stacking (doc 30 §1.4). Before this, `addToInventory` merged every

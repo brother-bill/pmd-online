@@ -9,6 +9,7 @@ import { TownRecordsService } from '../../../core/services/town-ledger/town-reco
 import { DailyCycleService } from '../../../core/services/daily-cycle/daily-cycle.service';
 import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { PendingGrantStore } from '../../../core/services/grant/pending-grant.store';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
@@ -82,6 +83,15 @@ describe('GardenService daily watering and save recovery', () => {
                 addToBag: async (_id: string, qty: number) => {
                     revivers += qty;
                     return true;
+                },
+                // The save places a grant and settles its row (doc 104 §7)
+                deliverGrant: async (id: string) => {
+                    const store = TestBed.inject(PendingGrantStore);
+                    const row = await store.get(id);
+                    if (row?.status !== 'queued') return null;
+                    revivers += row.qty;
+                    await store.settle(id, 'bag');
+                    return { toBag: row.qty, toStorage: 0, owed: 0 };
                 },
                 mutateTownRecords: async <T>(fn: (current: {
                     home: Record<string, unknown>; yard: { tickets: number };

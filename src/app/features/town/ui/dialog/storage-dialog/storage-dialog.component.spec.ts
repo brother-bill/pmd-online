@@ -276,7 +276,7 @@ describe('StorageDialogComponent', () => {
         ]);
         const el = await render();
         const [apple, iron] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
-        expect(apple.getAttribute('aria-label')).toContain('story.storage.stacks');
+        expect(apple.getAttribute('aria-label')).toContain('story.bag.limit.stack');
         expect(apple.getAttribute('aria-label')).not.toContain('story.storage.no-stack');
         expect(iron.getAttribute('aria-label')).toContain('story.storage.no-stack');
         // Three Irons are three slots, and the label says why.
@@ -284,7 +284,7 @@ describe('StorageDialogComponent', () => {
         for (const tile of [apple, iron]) {
             expect(tile.querySelector('.detail')?.textContent ?? '').not.toMatch(/story\.storage\.(stacks|no-stack)/);
         }
-        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.storage.stacks');
+        expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
     });
 
     /**
@@ -1176,7 +1176,7 @@ describe('StorageDialogComponent', () => {
         }
 
         it('counts the bag in slots against its cap on "Your bag"', async () => {
-            // 120 berries are two slots and a stool is one: three, not 121.
+            // 120 berries are six slots of 20 and a stool is one: seven, not 121.
             vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
                 { itemId: 'oran_berry', qty: 120, stickyQty: 0 },
                 { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
@@ -1184,10 +1184,10 @@ describe('StorageDialogComponent', () => {
             const el = await render();
             const head = el.querySelector('h3.section')!;
             expect(head.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe(
-                logText('capacity.bag', { used: 3, max: 40 }),
+                logText('capacity.bag', { used: 7, max: 40 }),
             );
             expect(head.querySelector('.sr-only')!.textContent!.trim()).toBe(
-                logText('capacity.aria.bag', { used: 3, max: 40 }),
+                logText('capacity.aria.bag', { used: 7, max: 40 }),
             );
             // The storage limits are the other tab's.
             expect(counters(el)).toEqual([]);

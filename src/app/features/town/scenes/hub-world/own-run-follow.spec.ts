@@ -93,6 +93,7 @@ function standIn(parked: PmdRunState[]) {
     };
     const save = { creditParkedRunMoney: vi.fn(async () => true) };
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         run,
         db,
         save,

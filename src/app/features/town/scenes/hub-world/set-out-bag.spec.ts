@@ -125,9 +125,13 @@ describe('setting out packs the bag, bag limits on', () => {
     });
 });
 
-it('with bag limits off nothing is packed', async () => {
-    const s = square();
-    await s.call('launchRun', DUNGEON);
-    expect(s.moveOnSetOut).not.toHaveBeenCalled();
-    expect(s.order).toEqual(['started', 'party told', 'left']);
+describe('bag limits off', () => {
+    useBagLimits(false);
+
+    it('nothing is packed', async () => {
+        const s = square();
+        await s.call('launchRun', DUNGEON);
+        expect(s.moveOnSetOut).not.toHaveBeenCalled();
+        expect(s.order).toEqual(['started', 'party told', 'left']);
+    });
 });

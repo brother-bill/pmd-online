@@ -27,6 +27,7 @@ import { DatabaseService } from '../../../core/services/database/database.servic
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
 import {
     pmdBagSchema,
+    pmdHomeSchema,
     pmdLocalSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
@@ -65,6 +66,7 @@ async function openSave(): Promise<RxDatabase> {
     await database.addCollections({
         pmdProfile: collection(pmdProfileSchema),
         pmdBag: collection(pmdBagSchema),
+        pmdHome: collection(pmdHomeSchema),
         pmdStorage: collection(pmdStorageSchema),
         pmdLocal: collection(pmdLocalSchema),
         pmdRunState: collection(pmdRunStateSchema),

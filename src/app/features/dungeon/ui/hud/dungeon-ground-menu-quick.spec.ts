@@ -627,9 +627,9 @@ describe('the bag marks every item that is in a quick slot (owner playtest 2026-
         expect(thorn.querySelector('.quick-mark')!.getAttribute('aria-hidden')).toBe('true');
         // On the bag row (doc 85 §4), after the row's own markers, before the count
         expect(thorn.querySelector('app-bag-row .marks .quick-mark')).not.toBeNull();
-        expect(thorn.getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5');
+        expect(thorn.getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5, 99 a stack');
         expect(mark(oran)).toBeNull();
-        expect(oran.getAttribute('aria-label')).toBe('Oran Berry, 2');
+        expect(oran.getAttribute('aria-label')).toBe('Oran Berry, 2, 20 a stack');
         expect(mark(pecha)).toBeNull();
         // Bag again closes it
         view.act(() => view.menu.openFromHud('items'));
@@ -639,7 +639,7 @@ describe('the bag marks every item that is in a quick slot (owner playtest 2026-
         await view.settle();
         expect(view.title()).toContain('Choose for quick slot 1');
         expect(mark(view.bagRows()[1])).toBe('Slot 5');
-        expect(view.bagRows()[1].getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5');
+        expect(view.bagRows()[1].getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5, 99 a stack');
         // Moving it to slot 1 moves the mark
         view.bagRows()[1].click();
         await view.settle();

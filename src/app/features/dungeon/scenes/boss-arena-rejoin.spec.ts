@@ -110,6 +110,7 @@ const wire = (told: RunStartPayload): RunStartPayload => parseRunStart(JSON.pars
 async function rejoin(told: RunStartPayload, parked: PmdRunState[] = []): Promise<DungeonRunService> {
     const run = newRun();
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         run,
         session: { isActive: () => true },
         db: { listRunStates: async () => parked },
@@ -271,6 +272,7 @@ describe.each([PIT_BOSS_INTERVAL, PIT_BOSS_INTERVAL * 2])('a Pit run parked on t
             addToRoster: async (species: string, _level: number, o: { shiny?: boolean }) => void roster.push({ species, shiny: o.shiny }),
         };
         const hubOf = (run: DungeonRunService, session: object) => Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            bagExtras: { moveOnSetOut: async () => undefined },
             run, session, db, save: saveService,
             pitPartyReady: async () => true,
             gatheringLine: { during: (work: Promise<unknown>) => work },

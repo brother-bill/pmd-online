@@ -1,5 +1,9 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { RUN_LOADOUT_LIMITS, RunLoadoutSchema } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from './run-item-rows';
+
+// The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+useBagLimits(false);
 
 /** A run bag on the wire (#6247): the loadout a run grant carries, and a Rest and leave's bag and loot. */
 describe('runItemRows', () => {

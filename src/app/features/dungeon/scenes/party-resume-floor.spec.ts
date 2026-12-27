@@ -96,6 +96,7 @@ function member(parked: PmdRunState[] = []) {
         shortcutRank: async () => (BALANCE.rescueShortcuts.enabled ? 7 : null),
     };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         run,
         session,
         db: { listRunStates: async () => parked },

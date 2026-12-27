@@ -134,6 +134,7 @@ describe('KecleonShopDialogComponent', () => {
                         canAddToBag: async () => true,
                         spendMoney: async () => true,
                         addToBag: async () => true,
+                        deliverToBag: async (_itemId: string, qty: number) => ({ toBag: qty, toStorage: 0, locked: 0 }),
                         removeFromBag: async () => true,
                         earnMoney: async () => undefined,
                         getTownRecords: async () => ({}),
@@ -810,6 +811,10 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1018,6 +1023,10 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
         getStorage = async () => [];
         getHome = async () => ({ id: 'main' });
         addToBag = vi.fn(async () => true);
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1167,6 +1176,10 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
             else this.bag.push({ itemId, qty });
             return true;
         });
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1415,6 +1428,10 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
             else this.bag.push({ itemId, qty, stickyQty: 0 });
             return true;
         });
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = vi.fn(async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;
@@ -1576,6 +1593,10 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         getHome = async (): Promise<{ id: string; rooms: Record<string, unknown>[] }> => ({ id: 'main', rooms: [] });
         canAddToBag = async () => true;
         addToBag = vi.fn(async () => true);
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         removeFromBag = vi.fn(async () => true);
         earnMoney = vi.fn(async () => undefined);
         spendMoney = vi.fn(async (amount: number) => {
@@ -2522,6 +2543,10 @@ describe('KecleonShopDialogComponent — the planting guide after a watering can
                             bag.push({ itemId, qty, stickyQty: 0 });
                             return true;
                         }),
+                        deliverToBag: async (itemId: string, qty: number) => {
+                            bag.push({ itemId, qty, stickyQty: 0 });
+                            return { toBag: qty, toStorage: 0, locked: 0 };
+                        },
                         getTownRecords: async () => town,
                         mutateTownRecords: async <T>(
                             mutate: (current: PmdTownRecords) => TownRecordsMutation<T>,

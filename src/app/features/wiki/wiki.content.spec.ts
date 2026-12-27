@@ -750,7 +750,7 @@ describe('player wiki derived tables', () => {
 
     it('tells each lookalike’s truth in one table, and in no category table (doc 06 §3.12)', () => {
         const lookalikes = Object.values(ITEM_REGISTRY).filter(item => item.lookalike);
-        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for']);
+        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for', 'Per bag slot']);
         expect(LOOKALIKE_TABLE.rows.map(row => row[0])).toEqual(lookalikes.map(item => item.name).sort((a, b) => a.localeCompare(b)));
         for (const item of lookalikes) {
             const row = LOOKALIKE_TABLE.rows.find(r => r[0] === item.name)!;
@@ -808,8 +808,7 @@ describe('player wiki derived tables', () => {
             expect(table.headings).toEqual(['Item', 'What it does', 'Per bag slot']);
             const limits = new Map(table.rows.map(row => [row[0], row[2]]));
             expect([limits.get('Reviver Seed'), limits.get('Escape Orb'), limits.get('Cleanse Orb')]).toEqual(['10', '3', '1']);
-            // Rows and columns of the table before stay where they were
-            expect(table.rows.map(row => row.slice(0, 2))).toEqual(SEED_ORB_TABLE.rows);
+            expect(table).toEqual(SEED_ORB_TABLE);
             expect(itemTable('Held items', i => i.category === 'held').headings).toEqual(['Item', 'What it does']);
         });
 
@@ -845,15 +844,16 @@ describe('player wiki derived tables', () => {
         });
     });
 
-    it('says a slot takes 99 while bag limits are off, and shows no limits', () => {
-        expect(BALANCE.bagLimits.enabled).toBe(false);
-        expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
-        expect(prose('items')).toContain(bagSlotSentence());
-        expect(setOutStackBullets()).toEqual([]);
-        expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
-        expect(prose('items')).toContain(`${storageStackSentence()}, and an item that does not stack takes one per copy.`);
-        expect(SEED_ORB_TABLE.headings).toEqual(['Item', 'What it does']);
-        expect(pitRestockBullets()).toEqual([]);
+    describe('with bag limits off (doc 104 §8)', () => {
+        useBagLimits(false);
+
+        it('says a slot takes 99 and shows no limits', () => {
+            expect(bagSlotSentence()).toBe(`A stackable item fills a slot up to ${BALANCE.itemStackCap}.`);
+            expect(setOutStackBullets()).toEqual([]);
+            expect(storageStackSentence()).toBe('She counts the way the bag does: a stack of up to 99 takes one space');
+            expect(itemTable('Seeds and orbs', i => i.category === 'seed' || i.category === 'orb').headings).toEqual(['Item', 'What it does']);
+            expect(pitRestockBullets()).toEqual([]);
+        });
     });
 
     it('finds the Specs by the flags the engine gates on, not by id', () => {

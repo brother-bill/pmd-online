@@ -48,6 +48,10 @@ describe('KecleonShopDialogComponent — the delivery after a clear', () => {
         getBag = async () => [];
         canAddToBag = async () => true;
         addToBag = async () => true;
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         spendMoney = async (amount: number) => {
             if (amount > this.money) return false;
             this.money -= amount;

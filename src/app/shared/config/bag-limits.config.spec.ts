@@ -39,7 +39,7 @@ describe('the bag limits table', () => {
         }
     });
 
-    it('ships switched off', () => {
-        expect(BALANCE.bagLimits.enabled).toBe(false);
+    it('ships switched on (owner 2026-12-26)', () => {
+        expect(BALANCE.bagLimits.enabled).toBe(true);
     });
 });
