@@ -5,6 +5,8 @@ import type { LoopPoint } from '../../../shared/config/music-registry';
 export interface LoopJoinHost {
     /** A fresh element on the same track, not yet loading. */
     element(): HTMLAudioElement;
+    /** Start an element (`AudioGraphService.play`: never on a page held in the background). */
+    play(el: HTMLAudioElement): Promise<void>;
     /** Take an element's level to nothing. False when this device will not (iOS off the audio graph). */
     mute(el: HTMLAudioElement): boolean;
     /** The lined-up pass is at the joining point: it plays from here on. */
@@ -109,7 +111,7 @@ export class LoopJoin {
         // A correction resamples rather than stretches: exact, and nobody hears its pitch.
         next.preservesPitch = false;
         next.addEventListener('timeupdate', this.onTime);
-        next.play().then(
+        this.host.play(next).then(
             () => {
                 if (this.next === next) this.running = true;
             },

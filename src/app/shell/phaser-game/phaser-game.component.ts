@@ -50,6 +50,7 @@ import { MainMenuScene } from '../scenes/main-menu/main-menu.scene';
 import { InjectableService } from '../../core/services/injectable/injectable.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
+import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { TouchDeckService } from '../../core/services/touch-device/touch-deck.service';
@@ -213,6 +214,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
+    private readonly audioGraph = inject(AudioGraphService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
@@ -918,6 +920,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // plays live (owner report 2026-10-27; see background-sfx.ts)
         this.releaseSfxGuard = guardBackgroundSfx(this.game.sound, {
             gain: () => this.audioSettings.sfxGain(),
+            onHold: listener => this.audioGraph.onHold(listener),
         });
         setCanvasTextScale(this.game, this.uiSettings.scale());
         // …and a loop that stopped for good (a throw inside Phaser's frame

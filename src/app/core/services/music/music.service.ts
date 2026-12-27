@@ -45,6 +45,11 @@ import { LoopJoin } from './loop-join';
  * fallback: a timer that fires late (a throttled background tab) finds the
  * pass already wrapped and leaves it alone, so neither is ever worse than a
  * plain loop. Numbers: `BALANCE.musicLoop`.
+ *
+ * In the background (`AudioGraphService.held`) every element here is paused
+ * and none starts, so elements are started and stopped through the graph
+ * only. A track asked for or stopped meanwhile wins over the one that was
+ * playing; a synchronized one is left for the Stadium to seek and start.
  */
 /**
  * Every BGM's level before the player's master × music gain. Exported because
@@ -192,7 +197,7 @@ export class MusicService {
      * and its own gesture retry do not both fire on the same keypress.
      */
     play(track: string, opts: PlayOptions = {}): Promise<MusicPlayResult> {
-        if (this.currentTrack === track && this.audio && !this.audio.paused) {
+        if (this.currentTrack === track && this.audio && (!this.audio.paused || this.graph.holds(this.audio))) {
             return Promise.resolve('playing');
         }
         this.supersedeSynced();
@@ -241,7 +246,7 @@ export class MusicService {
      * undecodable file.
      */
     private start(el: HTMLAudioElement, track: string, opts: PlayOptions): Promise<MusicPlayResult> {
-        return el.play().then(
+        return this.sound(el).then(
             () => {
                 if (this.audio !== el) return 'playing' as const;
                 this.unpark();
@@ -262,6 +267,22 @@ export class MusicService {
                 return blocked ? ('blocked' as const) : ('failed' as const);
             },
         );
+    }
+
+    /**
+     * Start an element. When the player comes back from the background and the
+     * browser will not let the current one go on, it is parked for the next
+     * gesture as a refused start is.
+     */
+    private sound(el: HTMLAudioElement): Promise<void> {
+        return this.graph.play(el, {
+            resume: () => this.syncedElement() !== el,
+            refused: error => {
+                const track = this.currentTrack;
+                if (this.audio !== el || track === null || !isAutoplayBlocked(error)) return;
+                this.park({ el, track, opts: {}, trying: false });
+            },
+        });
     }
 
     /** Fade the current track out and stop. Resolves when silent. */
@@ -443,16 +464,23 @@ export class MusicService {
         const meta = await this.whenMetadata(el);
         if (op !== this.syncOp || this.audio !== el) return 'superseded';
         if (!meta) return 'failed';
+        if (this.graph.held()) {
+            // Nobody is listening: start when they are back, at the position of that moment.
+            await this.graph.released();
+            return this.seekAndPlay(el, op, positionMs);
+        }
         const duration = Number.isFinite(el.duration) ? el.duration : Number.POSITIVE_INFINITY;
         el.currentTime = Math.max(0, Math.min(duration, positionMs() / 1000));
         if (!el.paused) return 'playing';
         let started: boolean;
         try {
-            started = await settleWithin(el.play().then(() => true), BALANCE.stadiumSync.audioPlayTimeoutMs, false, {
+            started = await settleWithin(this.sound(el).then(() => true), BALANCE.stadiumSync.audioPlayTimeoutMs, false, {
                 rejections: 'throw',
             });
         } catch (error: unknown) {
             if (op !== this.syncOp) return 'superseded';
+            // The page went away before it sounded.
+            if (this.graph.held()) return this.seekAndPlay(el, op, positionMs);
             return isAutoplayBlocked(error) ? 'blocked' : 'failed';
         }
         const ours = op === this.syncOp && this.audio === el;
@@ -463,7 +491,7 @@ export class MusicService {
         // the run goes on without sound. An element somebody newer holds is
         // theirs to leave alone.
         if (!ours) return 'superseded';
-        el.pause();
+        this.graph.pause(el);
         return 'failed';
     }
 
@@ -507,6 +535,7 @@ export class MusicService {
         if (point) {
             this.join = new LoopJoin(el, point, {
                 element: () => this.element(track),
+                play: next => this.sound(next),
                 mute: next => {
                     const level = this.levelOf(next);
                     level.set(0);
@@ -604,7 +633,7 @@ export class MusicService {
         const level = this.levelOf(next);
         level.set(fadeInMs > 0 ? 0 : this.volume);
         this.audio = next;
-        next.play().then(
+        this.sound(next).then(
             () => {
                 if (this.audio !== next) return;
                 if (fadeInMs > 0) this.fadeIn(next, fadeInMs);
@@ -644,7 +673,7 @@ export class MusicService {
 
     /** Done with this element: stop it and hand its nodes back to the graph. */
     private silence(el: HTMLAudioElement): void {
-        el.pause();
+        this.graph.pause(el);
         el.src = '';
         this.graph.release(el);
     }
@@ -665,8 +694,9 @@ export class MusicService {
     }
 
     private fadeOutAndStop(el: HTMLAudioElement, ms: number): Promise<void> {
+        // In the background it is already silent, and must not sound again for the rest of a fade.
         return this.levelOf(el)
-            .fadeTo(0, ms)
+            .fadeTo(0, this.graph.held() ? 0 : ms)
             .then(() => this.silence(el));
     }
 

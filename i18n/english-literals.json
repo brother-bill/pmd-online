@@ -50,6 +50,10 @@
             "count": 1,
             "reason": "internal 1: browser label for the app-update diagnostics report (Sentry), never rendered"
         },
+        "src/app/core/services/audio-graph/playback-hold.ts": {
+            "count": 1,
+            "reason": "internal 1: message of the AbortError an interrupted play() rejects with, worded as Chrome words its own; caught, never rendered"
+        },
         "src/app/core/services/battle-sfx/battle-sfx.service.ts": {
             "count": 1,
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
