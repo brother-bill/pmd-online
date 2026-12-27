@@ -663,7 +663,7 @@ one, so the start date is the marker's, not the crash's.
 
 | Reports | Browser | `navigation` | Scene | What they are |
 |---|---|---|---|---|
-| 10 | Safari 26.4, iPhone, upright | `navigate` | dungeon 9, plot 1 | Real by every sign there is. All ten share one language and time zone, so they may be one phone; from 12:59 UTC they came 20 to 32 minutes apart |
+| 10 | Safari 26.4, iPhone, upright | `navigate` | dungeon 9, plot 1 | Most likely real: always play, never the menu. Not proven: `navigate` is not what WebKit's own reload says, so the player may have opened the game again by hand. All ten share one language and time zone, so they may be one phone; from 12:59 UTC they came 20 to 32 minutes apart |
 | 1 | Safari 27.2, iPhone, upright | `back_forward` | dungeon | Probably real: see below |
 | 1 | Safari 27.0, Mac | `navigate` | square | Unknown |
 | 9 | Chrome 5, Firefox 4, desktop | `back_forward` | none 4, square 3, dungeon 2 | False: a closed browser that brought its tabs back |
