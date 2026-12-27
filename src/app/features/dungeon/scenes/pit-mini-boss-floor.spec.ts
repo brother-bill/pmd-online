@@ -37,6 +37,8 @@ const method = (name: string): Call =>
     (DungeonScene.prototype as unknown as Record<string, Call>)[name];
 
 const RUN_SEED = 7;
+/** Only a run in the order of a day has mini bosses. */
+const ORDER = { pitDay: '2027-01-04', pitRule: 1 };
 
 describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
@@ -64,7 +66,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     /** Floor `floor` of a Pit run, built as the scene builds it and stopped once its foes stand. */
     async function arrive(floor: number, opts: { down?: boolean; seed?: number; order?: PitRunOrder; whole?: { freshEntry: boolean } } = {}) {
         store.startDungeon();
-        run.startPitRun(opts.seed ?? RUN_SEED, opts.order);
+        run.startPitRun(opts.seed ?? RUN_SEED, opts.order ?? ORDER);
         run.pitAdvanceTo(floor);
         while (store.floorNumber() < floor) store.advanceFloor();
         if (opts.down) run.noteBossTaken(floor);
@@ -242,30 +244,31 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
     });
 
     describe('in the order of the day (doc 106 §3)', () => {
-        const order = { pitDay: '2027-01-04', pitRule: 1 };
-
         it('an ordinary floor hands its strength to everything that spawns on it', async () => {
-            const { spawnOptions } = await arrive(9, { order });
+            const { spawnOptions } = await arrive(9);
             expect(spawnOptions?.strength).toEqual(run.foeStrengthOn(9, await run.buildEnemyPool(9)));
             expect(spawnOptions!.strength!.stats).not.toBe(1);
         });
 
         it('and to its mini boss', async () => {
-            const { boss } = await arrive(10, { order });
+            const { boss } = await arrive(10);
             expect(boss!.stats.strength).toEqual(run.foeStrengthOn(10, await run.buildEnemyPool(10)));
         });
     });
 
-    it("gives nobody a strength in the main quest's order", async () => {
-        expect((await arrive(9)).spawnOptions?.strength).toBeUndefined();
-        expect((await arrive(10)).boss!.stats).not.toHaveProperty('strength');
+    it("gives nobody a strength in the main quest's order, and builds its tens as ordinary floors", async () => {
+        for (const floor of [9, 10]) {
+            const built = await arrive(floor, { order: {} });
+            expect(built.spawnOptions?.strength).toBeUndefined();
+            expect([built.boss, built.arena, built.generated, built.wild], `floor ${floor}`).toEqual([undefined, undefined, 1, 1]);
+        }
     });
 
     it('its fall is one save: the item and the Poké stay, the floor is marked, and a resume finds it down (§6)', async () => {
         const db = new FakeDatabaseService();
         const marked: unknown[] = [];
         store.startDungeon();
-        run.startPitRun(RUN_SEED);
+        run.startPitRun(RUN_SEED, ORDER);
         run.pitAdvanceTo(10);
         while (store.floorNumber() < 10) store.advanceFloor();
         store.addToInventory('oran_berry', 3);
@@ -296,7 +299,7 @@ describe('a mini boss\'s floor in the scene (doc 103 §2.1)', () => {
         expect(marked[0]).toEqual([{ dungeonId: PIT_ID, runSeed: run.runSeed(), coatSalt: run.coatSalt(), floor: 10 }, true]);
 
         const again = TestBed.runInInjectionContext(() => new DungeonRunService());
-        again.startPitRun(row.runSeed);
+        again.startPitRun(row.runSeed, ORDER);
         again.setResume(parkedRunResume(row, row.floorNumber));
         expect(again.miniBossDown(10)).toBe(true);
         // A bag with no room says so, and changes nothing

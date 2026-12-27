@@ -9,8 +9,7 @@ import { BALANCE } from '../../config/balance.config';
  * most that many tickets can be earned in a game day, which is six bouts at
  * `dojoTicketsPerWin` (a lost or drawn bout pays `dojoTicketsPerLoss` into
  * the same cap — `dojoTicketsFor`). Everything that costs a ticket —
- * sparring today, prizes when the wall lands — spends the balance those
- * bouts produced, so
+ * sparring and the dojo's prizes — spends the balance those bouts produced, so
  * "spending on one side is spending" is finally true: a player cannot farm
  * past the cap by alternating activities, because there is only one pot.
  *
@@ -93,6 +92,12 @@ export interface PmdDojoRecord {
      * malformed count as 0.
      */
     spar?: DojoSparTally;
+    /**
+     * Prizes paid for (`DOJO_PRIZES` ids), in the order they were bought.
+     * Optional because every save from before the prizes lacks it; read it
+     * through `dojoPrizesOwned`.
+     */
+    prizes?: string[];
 }
 
 /** A fresh (never-visited) dojo record. */
@@ -218,4 +223,22 @@ export function refundDojoTickets(record: PmdDojoRecord, count = 1): PmdDojoReco
 
 export function canSpendDojoTickets(record: PmdDojoRecord, count = 1): boolean {
     return count > 0 && record.tickets >= count;
+}
+
+/** The prizes this record paid for. A missing list, or one that is no list, is empty. */
+export function dojoPrizesOwned(record: PmdDojoRecord | null | undefined): readonly string[] {
+    const prizes: unknown = record?.prizes;
+    return Array.isArray(prizes) ? prizes.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/**
+ * Spend tickets on a prize. Null when it is owned already or the balance is
+ * short, so a refusal can charge nothing. A spend like any other:
+ * `ticketsToday` stays as it is.
+ */
+export function claimDojoPrize(record: PmdDojoRecord, prizeId: string, cost: number): PmdDojoRecord | null {
+    const owned = dojoPrizesOwned(record);
+    if (owned.includes(prizeId)) return null;
+    const { record: paid, spent } = spendDojoTickets(record, cost);
+    return spent ? { ...paid, prizes: [...owned, prizeId] } : null;
 }

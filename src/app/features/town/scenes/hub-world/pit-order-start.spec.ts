@@ -6,7 +6,8 @@ import { HubWorldScene } from './hub-world.scene';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { usePitOrder } from '../../../../../testing/pit-order-switch';
 import type { PmdPitPartyMember, PmdRunState } from '../../../../core/services/database/database.service';
-import { PIT_ID, pitSegmentDef } from '../../../../shared/config/pit-config';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { PIT_ID, isPitRestFloor, isPitRestockFloor, pitFoeScale, pitSegmentDef } from '../../../../shared/config/pit-config';
 import { pitOrderToPark } from '../../../../shared/lib/pit-order/pit-order';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import { parseRunStart } from '../../../multiplayer/lib/parse';
@@ -16,7 +17,8 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
  * Which order a Pit run takes its dungeons in, from the square (doc 106
  * §5.3): a new run the game day's while the switch is on, a parked one its
  * own, also one saved before its first floor stood, and a follower the
- * party's, whatever its own clock says.
+ * party's, whatever its own clock says. What is on the floors goes with it:
+ * only a run in the order of a day has mini bosses (doc 103).
  *
  * The real launches, the real `DungeonRunService`, and every run start
  * through `parseRunStart` as JSON, over a stand-in square.
@@ -36,7 +38,7 @@ const parked = (over: Partial<PmdRunState> = {}): PmdRunState => ({
 const savedOnTheWayIn = (run: DungeonRunService): PmdRunState =>
     parked({ runSeed: run.runSeed(), floorNumber: 1, pitParty: undefined, ...run.coatRecord(1), pitOrder: pitOrderToPark(run.pitOrder()) });
 
-function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; day?: string; packing?: () => void } = {}) {
+function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; older?: string[]; day?: string; packing?: () => void } = {}) {
     let day = opts.day ?? TODAY.pitDay;
     /** What the run's order was as its number was asked for. */
     const numbered: PitRunOrder[] = [];
@@ -50,7 +52,8 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         db: { listRunStates: async () => opts.rows ?? [] },
         session: {
             isActive: () => opts.party ?? false,
-            supportsPitOrder: () => opts.alike ?? true,
+            supportsPitOrder: () => opts.alike ?? !opts.older?.length,
+            namesOnOtherPitFloors: () => opts.older ?? [],
             broadcastRunStart: (dungeonId: string, runSeed: number, extras: object) => {
                 const heard = parseRunStart(JSON.parse(JSON.stringify({ dungeonId, runSeed, ...extras })));
                 expect(heard).not.toBeNull();
@@ -70,7 +73,7 @@ function member(opts: { rows?: PmdRunState[]; party?: boolean; alike?: boolean; 
         settleTrialPaid: async () => undefined,
         runDisplayName: () => 'the Pit',
         closeGateUi: () => undefined,
-        storyText: (key: string) => key,
+        storyText: (key: string, params?: { name?: string }) => (params?.name ? `${key} ${params.name}` : key),
         sayStory: async (lines: string[]) => void said.push(...lines),
         changeScene,
     });
@@ -171,11 +174,82 @@ describe('with the order of the day on', () => {
         expect(m.sent[0]).toMatchObject(TODAY);
     });
 
-    it('an older row of a run saved only on its way in, with neither order nor team, takes today\'s as a new one does', async () => {
+    it('an older row of a run saved only on its way in, with neither order nor team, is on the main quest\'s: there was no other', async () => {
         const m = member({ rows: [parked({ floorNumber: 1, pitParty: undefined })] });
         await m.launch();
-        expect(m.run.pitOrder()).toEqual(TODAY);
+        expect(m.run.pitOrder()).toEqual({});
         expect(m.run.runSeed()).toBe(7);
+    });
+});
+
+describe('with both switches as they ship', () => {
+    const PLACES = Array.from({ length: 200 }, (_, i) => i + 1);
+    /** Everything the floors of a run are laid from, floor by floor. */
+    const floorsOf = (run: DungeonRunService) => PLACES.map(floor => {
+        run.pitAdvanceTo(floor);
+        return [run.dungeon()!.id, run.isMiniBossFloor(floor), run.isRestFloor(floor), run.isRestockFloor(floor), run.foeScaleOn(floor)];
+    });
+    /** The same in the release before: the main quest's order, and no mini boss anywhere. */
+    const floorsBefore = (seed: number) => {
+        const none = { ...BALANCE.pitMiniBoss, enabled: false };
+        return PLACES.map(floor => [
+            pitSegmentDef(floor).id, false, isPitRestFloor(seed, floor, undefined, none),
+            BALANCE.bagLimits.enabled && isPitRestockFloor(seed, floor, undefined, undefined, none), pitFoeScale(seed, floor, undefined, none),
+        ]);
+    };
+
+    it('both are on', () => {
+        expect([BALANCE.pitOrder.enabled, BALANCE.pitMiniBoss.enabled]).toEqual([true, true]);
+    });
+
+    it('a new party lays the same floors for everybody, mini bosses and all', async () => {
+        const host = member({ party: true });
+        await host.launch();
+        const guest = member({ day: EARLIER.pitDay });
+        await guest.follow(host.sent[0]);
+        expect(floorsOf(guest.run)).toEqual(floorsOf(host.run));
+        expect(PLACES.filter(floor => host.run.isMiniBossFloor(floor))).toHaveLength(16);
+    });
+
+    it('with a member on the release before, a new run has that release\'s floors for everybody', async () => {
+        const host = member({ party: true, older: ['Riley'] });
+        await host.launch();
+        const guest = member();
+        await guest.follow(host.sent[0]);
+        for (const { run } of [host, guest]) expect(floorsOf(run)).toEqual(floorsBefore(host.run.runSeed()));
+        // Nothing to say: nobody stays behind
+        expect(host.said).toEqual([]);
+    });
+
+    it('a run that member starts has them too, for a follower on this one', async () => {
+        const guest = member();
+        await guest.follow(parseRunStart({ dungeonId: PIT_ID, runSeed: 9, runId: 'r' })!);
+        expect(floorsOf(guest.run)).toEqual(floorsBefore(9));
+    });
+
+    it('a run parked in the order of a day keeps its floors, and names who stays in town with an older game', async () => {
+        const rows = [parked({ pitParty: [{ ...copy, ...EARLIER }] })];
+        const m = member({ rows, party: true, older: ['Riley', 'Cynthia'] });
+        await m.launch();
+        expect(m.said).toEqual(['story.hub.parked.resume.1', 'story.hub.pit.older_member Riley', 'story.hub.pit.older_member Cynthia']);
+        expect(m.sent[0]).toMatchObject(EARLIER);
+        expect(m.run.isMiniBossFloor(40)).toBe(true);
+        const alike = member({ rows, party: true });
+        await alike.launch();
+        expect(alike.said).toEqual(['story.hub.parked.resume.1']);
+    });
+
+    it.each([
+        ['on floor 37', parked()],
+        ['by the release before, on its way in', parked({ floorNumber: 1, pitParty: undefined, pitOrder: { pitRule: 0 } })],
+        ['by one older still, on its way in', parked({ floorNumber: 1, pitParty: undefined })],
+    ])('a run parked %s goes on through the floors it set out on, whoever is there', async (_, row) => {
+        for (const older of [[], ['Riley']]) {
+            const m = member({ rows: [row], party: true, older });
+            await m.launch();
+            expect(m.said).toEqual(['story.hub.parked.resume.1']);
+            expect(floorsOf(m.run)).toEqual(floorsBefore(row.runSeed));
+        }
     });
 });
 
@@ -215,11 +289,17 @@ describe('whatever the switch says', () => {
         expect(m.sent).toEqual([]);
     });
 
-    it('a new run is on the main quest\'s with the switch off, as shipped', async () => {
+});
+
+describe('with the order of the day off', () => {
+    usePitOrder(false);
+
+    it('a new run is on the main quest\'s, with no mini bosses', async () => {
         const m = member({ party: true });
         await m.launch();
         expect(m.run.pitOrder()).toEqual({});
         expect(m.sent[0]).not.toHaveProperty('pitRule');
         expect(m.run.dungeon()).toBe(pitSegmentDef(1));
+        expect(m.run.isMiniBossFloor(10)).toBe(false);
     });
 });

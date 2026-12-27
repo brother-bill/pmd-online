@@ -85,14 +85,18 @@ export interface GridPos {
 }
 
 /**
- * Which orders of the Pit's dungeons this build lays, and how strong it makes
+ * Which orders of the Pit's dungeons this build lays, and what it puts on
  * their floors (doc 106 §5.3), as presence says it (`PeerPresence.pov`). Two
  * members whose numbers differ would stand on different floors, so it goes up
  * with every new rule and with every change to `BALANCE.pitOrder.floorStrength`,
- * `PIT_GUARDIAN_STRENGTH` or, once a release has had the order of the day, the
- * days pmd-contracts deals again (`PIT_RESHUFFLED_DAYS`).
+ * `PIT_GUARDIAN_STRENGTH`, the mini bosses (`BALANCE.pitMiniBoss`, its switch
+ * too) or the days pmd-contracts deals again (`PIT_RESHUFFLED_DAYS`).
+ *
+ * 2: mini bosses on the runs in the order of the day. The releases that say 1
+ * know the order and have none, so a party with one of them plays the main
+ * quest's order, where nobody has any (`DungeonRunService.miniBosses`).
  */
-export const PIT_ORDER_VERSION = 1;
+export const PIT_ORDER_VERSION = 2;
 
 /**
  * Shared-seed run start (doc 10 §2): the starter broadcasts it, every

@@ -3,6 +3,8 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DojoDialogComponent } from './dojo-dialog.component';
+import { DojoPrizeService } from '../../../services/dojo-prize.service';
+import { getDojoPrize } from '../../../../../shared/config/dojo/dojo.config';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
@@ -191,5 +193,72 @@ describe('DojoDialogComponent Spar tab', { timeout: 20_000 }, () => {
         const el = await renderSpar({ tickets: 0, clears: {}, belts: [] });
         expect(Object.values(tallies(el))).toEqual(['0', '0', '0']);
         expect(el.querySelector('.lede.empty')!.textContent).toContain(enText('story.dojo.spar.empty'));
+    });
+});
+
+/**
+ * Belts and Prizes are two tabs: Belts is a page with nothing to press, and
+ * Prizes is the wall the tickets are spent at (its own spec has the wall).
+ */
+describe('DojoDialogComponent Belts and Prizes tabs', { timeout: 20_000 }, () => {
+    async function render() {
+        const record = { tickets: 14, clears: {}, belts: [] };
+        const reconcile = vi.fn(async () => record);
+        const buy = vi.fn(async (id: string) => ({
+            ok: true, prize: getDojoPrize(id), record: { ...record, tickets: 2, prizes: [id] }, delivery: 'bag',
+        }));
+        await TestBed.configureTestingModule({
+            imports: [DojoDialogComponent],
+            providers: [
+                new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: false }).provider(),
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: TranslationService, useValue: transStub },
+                { provide: DialogService, useValue: { open: vi.fn(), drivesInput: () => false, inputPane: () => null } },
+                { provide: TownRecordsService, useValue: { dojo: async () => record, dojoTicketsRemainingToday: async () => 10 } },
+                { provide: DojoPrizeService, useValue: { reconcile, buy } },
+            ],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(DojoDialogComponent);
+        const el = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(el);
+        onTestFinished(() => el.remove());
+        const settle = async (): Promise<void> => {
+            fixture.detectChanges();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        };
+        await settle();
+        const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        const open = async (name: string): Promise<HTMLElement> => {
+            tabs.find(tab => tab.textContent!.trim() === name)!.click();
+            await settle();
+            return el.querySelector<HTMLElement>('[role="tabpanel"]')!;
+        };
+        return { el, tabs, open, settle, reconcile };
+    }
+
+    it('names four tabs, and Belts keeps the first-clear prizes with nothing to press', async () => {
+        const { tabs, open, reconcile } = await render();
+        expect(tabs.map(tab => tab.textContent!.trim())).toEqual(['Mazes', 'Spar', 'Belts', 'Prizes']);
+        const belts = await open('Belts');
+        expect(belts.textContent).toContain(enText('story.dojo.belts.prizes'));
+        expect(belts.querySelector('button')).toBeNull();
+        expect(reconcile).not.toHaveBeenCalled();
+    });
+
+    it('opens the wall on Prizes, and a purchase there is on the Mazes tab too', async () => {
+        const { el, open, settle, reconcile } = await render();
+        const prizes = await open('Prizes');
+        expect(reconcile).toHaveBeenCalledTimes(1);
+        expect(prizes.querySelector('.balance')!.textContent).toContain('Dojo tickets: 14');
+        expect(el.querySelector('app-pmd-dialog-frame')!.classList).toContain('scroll-none');
+
+        [...prizes.querySelectorAll<HTMLElement>('li.row')]
+            .find(row => row.textContent!.includes('Training Dummy'))!
+            .querySelector('button')!.click();
+        await settle();
+
+        const mazes = await open('Mazes');
+        expect(mazes.querySelector('.tickets')!.textContent).toContain('Tickets: 2 ');
     });
 });

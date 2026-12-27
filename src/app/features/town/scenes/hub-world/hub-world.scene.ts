@@ -5662,7 +5662,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /** Resume a parked pit run: the level-5 copies pick up where they rested. `fromGate`: the player set out for the Pit, so say it is the saved run. */
     private async launchFrozenPit(state: PmdRunState, fromGate = false): Promise<void> {
         const parkedOrder = parkedPitOrder(state);
-        if (parkedOrder && !pitOrderKnown(parkedOrder)) {
+        if (!pitOrderKnown(parkedOrder)) {
             // Parked by a newer build on a rule this one does not have: it
             // waits, bag and all, for a build that lays its floors.
             await this.sayStory([this.storyText('story.hub.pit.newer')]);
@@ -5670,8 +5670,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         if (!(await this.pitPartyReady())) return;
         if (fromGate) await this.sayBackToSavedRun(this.runDisplayName(PIT_ID));
-        this.run.startPitRun(state.runSeed, parkedOrder ?? this.newPitOrder());
+        this.run.startPitRun(state.runSeed, parkedOrder);
         if (await this.resumeWithParty('start')) return;
+        await this.sayWhoCannotFollow();
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
@@ -6468,6 +6469,18 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /** Setting out for a place with a saved run goes back into that run, and says so (owner 2026-12-27). */
     private async sayBackToSavedRun(dungeon: string): Promise<void> {
         await this.sayStory([this.storyText('story.hub.parked.resume.1', { dungeon })]);
+    }
+
+    /**
+     * A resumed Pit run keeps its order whoever is in the party, and a member
+     * whose game would lay other floors for it is not told of it
+     * (`broadcastRunStart`). Said here, or the party would lose them without a
+     * word: their own game, older than this one, cannot say it.
+     */
+    private async sayWhoCannotFollow(): Promise<void> {
+        if (!this.session.isActive() || this.run.pitOrder().pitRule === undefined) return;
+        const names = this.session.namesOnOtherPitFloors();
+        if (names.length > 0) await this.sayStory(names.map(name => this.storyText('story.hub.pit.older_member', { name })));
     }
 
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */

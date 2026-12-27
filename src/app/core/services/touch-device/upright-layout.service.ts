@@ -3,7 +3,6 @@ import { DestroyRef, Injectable, Injector, computed, effect, inject, signal } fr
 import { Scenes } from '../../../shared/enums/scenes';
 import { PORTRAIT_FILL_SCENES } from '../../components/phaser-game/game-aspect';
 import { SceneService } from '../scene/scene.service';
-import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { TouchDeckService } from './touch-deck.service';
 import { TouchDeviceService } from './touch-device.service';
 import { sidewaysView, uprightPlan, type UprightPlace, type UprightScreen } from './upright-layout';
@@ -13,7 +12,7 @@ export const UPRIGHT_ROW_ATTR = 'data-upright-row-low';
 
 /**
  * The upright phone layout's ONE answer (`upright-layout.ts`): the game host
- * sizes the picture by it, the chat its log, the dungeon scene its zoom. Null
+ * sizes the picture by it, the chat places its log, the dungeon scene its zoom. Null
  * on every other screen, and in the scenes it does not cover.
  */
 @Injectable({ providedIn: 'root' })
@@ -23,7 +22,6 @@ export class UprightLayoutService {
     private readonly injector = inject(Injector);
     private readonly touch = inject(TouchDeviceService);
     private readonly deck = inject(TouchDeckService);
-    private readonly settings = inject(UiSettingsService);
     private readonly scenes = inject(SceneService);
 
     private readonly screen = signal<UprightScreen | null>(null, {
@@ -39,7 +37,7 @@ export class UprightLayoutService {
     });
 
     readonly plan = computed(() =>
-        this.touch.isPortraitTouch() ? uprightPlan(this.place(), this.screen(), this.settings.chatUi() === 'hide') : null,
+        this.touch.isPortraitTouch() ? uprightPlan(this.place(), this.screen()) : null,
     );
 
     /** What this phone shows turned on its side; null while it is not upright. */
@@ -61,6 +59,12 @@ export class UprightLayoutService {
         probe.setAttribute('aria-hidden', 'true');
         probe.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
         const measure = () => this.screen.set({ width: probe.clientWidth, height: probe.clientHeight });
+        // The box itself is watched too: a browser may settle 100svh after the
+        // window's resize event, and the plan would keep the old screen.
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+            if (probe.isConnected) measure();
+        });
+        observer?.observe(probe);
         effect(() => {
             if (this.touch.isPortraitTouch()) {
                 if (!probe.isConnected) this.document.body.appendChild(probe);
@@ -76,6 +80,7 @@ export class UprightLayoutService {
         view.addEventListener('resize', measure);
         this.destroyRef.onDestroy(() => {
             view.removeEventListener('resize', measure);
+            observer?.disconnect();
             probe.remove();
             this.document.documentElement.removeAttribute(UPRIGHT_ROW_ATTR);
         });

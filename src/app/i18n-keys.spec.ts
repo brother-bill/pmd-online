@@ -63,7 +63,7 @@ import { BALANCE } from './shared/config/balance.config';
 import { KITCHEN_INGREDIENTS, RECIPES } from './shared/config/cafe/recipes.config';
 import { ITEM_REGISTRY } from './shared/config/item-registry';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/town/daily-visitor';
-import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo/dojo.config';
+import { DOJO_BELTS, DOJO_BOUTS, DOJO_PRIZES, DOJO_RULESETS } from './shared/config/dojo/dojo.config';
 import { AFFIX_ORDER } from './features/colosseum/ui/colosseum-hud.model';
 import { LOG_KINDS, LOG_TAGS } from './features/colosseum/ui/colosseum-log.model';
 import type { HopReach } from './features/colosseum/lib/colosseum-hop-in';
@@ -511,7 +511,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.dojo.bout.*.name': one(DOJO_BOUTS.map(bout => bout.id)),
     'story.dojo.ruleset.*': one(Object.values(DOJO_RULESETS).map(ruleset => ruleset.id)),
     // dojo-dialog's private DojoTab.
-    'story.dojo.tab.*': one(['mazes', 'spar', 'belts']),
+    'story.dojo.tab.*': one(['mazes', 'spar', 'belts', 'prizes']),
+    'story.dojo.prizes.about.*': one(DOJO_PRIZES.map(prize => prize.id)),
 
     // ── Colosseum (doc 64) ──
     'story.colosseum.affix.*': one(AFFIX_ORDER),

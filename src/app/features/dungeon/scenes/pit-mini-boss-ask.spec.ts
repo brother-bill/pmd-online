@@ -40,6 +40,8 @@ import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
  */
 
 const SEED = 7;
+/** Only a run in the order of a day has mini bosses. */
+const ORDER = { pitDay: '2027-01-04', pitRule: 1 };
 const FLOOR = 10;
 const POOL = ['Dwebble', 'Litleo', 'Deerling', 'Rattata'];
 const SPECIES = pitMiniBossSpecies(SEED, FLOOR, POOL)!;
@@ -66,7 +68,7 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const store = TestBed.runInInjectionContext(() => new DungeonTurnStore());
     store.startDungeon();
-    run.startPitRun(SEED);
+    run.startPitRun(SEED, ORDER);
     run.setCoatSalt(salt);
     if (resume) {
         const row = (await parked())!;

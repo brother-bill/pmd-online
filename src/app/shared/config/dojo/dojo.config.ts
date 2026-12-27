@@ -58,7 +58,7 @@ export const DOJO_TRAP_POOL = ['Trip', 'Spin', 'Poison'] as const;
 /**
  * A dojo ruleset: what the arena is allowed to contain and how far the
  * entrants are levelled down. Shown to the player as text (the dialog's
- * Belts & Prizes tab and every maze row) — a ruleset the player cannot
+ * Belts tab and every maze row) — a ruleset the player cannot
  * read is a rule they will feel cheated by.
  */
 export interface DojoRuleset {
@@ -240,6 +240,38 @@ export function getDojoBout(id: string): DojoBout | undefined {
 /** A bout is offered once the belt below it is on the wall. */
 export function dojoBoutUnlocked(bout: DojoBout, belts: readonly string[]): boolean {
     return bout.requiresBelt === null || belts.includes(bout.requiresBelt);
+}
+
+/**
+ * What dojo tickets buy (doc 25 §2.2), each once. Cosmetic only, like the
+ * Play Yard's wall. The id is a save key (`PmdDojoRecord.prizes`), never
+ * renamed.
+ * - `furniture`: the `FURNITURE_REGISTRY` row it hands over.
+ * - `accessory`: the `ACCESSORIES` row it puts in the wardrobe.
+ */
+export type DojoPrize = {
+    readonly id: string;
+    /** Dojo tickets. */
+    readonly cost: number;
+} & (
+    | { readonly kind: 'furniture'; readonly furnitureId: string }
+    | { readonly kind: 'accessory'; readonly accessoryId: string }
+);
+
+export const DOJO_PRIZES: readonly DojoPrize[] = [
+    { id: 'dojo-prize-headband', kind: 'accessory', accessoryId: 'dojo-headband', cost: 24 },
+    // Also crafted (`craft-recipes.config.ts`). In a home of the art packs it
+    // is their training dummy (`FURNITURE_SWAPS`).
+    { id: 'dojo-prize-dummy', kind: 'furniture', furnitureId: 'dojo_dummy', cost: 12 },
+];
+
+export function getDojoPrize(id: string): DojoPrize | undefined {
+    return DOJO_PRIZES.find(prize => prize.id === id);
+}
+
+/** The grant id a furniture prize is delivered under: fixed, so `ItemGrantService` hands it over once. */
+export function dojoPrizeGrantId(prizeId: string): string {
+    return `dojo:prize:${prizeId}`;
 }
 
 /**

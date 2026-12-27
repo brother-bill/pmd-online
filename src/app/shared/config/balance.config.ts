@@ -1550,9 +1550,14 @@ export const BALANCE = {
      * dungeon the Pit is wearing there, with the mini boss before the stairs,
      * which stay shut until it falls.
      *
-     * - `enabled`: the launch switch, off until the operator turns it on. Off,
-     *   every Pit floor is built as if there were none, and the rest floors
-     *   (`pitRest`) stand where they always did.
+     * - `enabled`: the switch, on since 2026-12-27. Only a run in the order of
+     *   the day (`pitOrder`) has them (`DungeonRunService.miniBosses`): one
+     *   parked before the switch, and a party with a game that has none, keep
+     *   the main quest's order and its floors as they were. Off, no run does,
+     *   and the rest floors (`pitRest`) stand where they stood without them.
+     *   Turning it, or changing which floors have one, who it is or how strong,
+     *   raises `PIT_ORDER_VERSION` (`protocol.ts`), or a mixed party's floors
+     *   differ.
      * - `intervalFloors`: every floor that is a multiple of this, except the
      *   trials (`isPitBossFloor`) and with no deepest one.
      * - `levelBonus`: its levels over the floor's wild Pokémon
@@ -1572,7 +1577,7 @@ export const BALANCE = {
      * without them (doc 103 §3): run it again before changing a number here.
      */
     pitMiniBoss: {
-        enabled: false as boolean,
+        enabled: true as boolean,
         intervalFloors: 10,
         levelBonus: 3,
         hpMultiplier: 1.5,
@@ -1597,10 +1602,11 @@ export const BALANCE = {
     /**
      * The Pit's dungeons in another order every day (doc 106).
      *
-     * - `enabled`: the launch switch, off until the operator turns it on. It
-     *   says which order a NEW run is on (`HubWorldScene.newPitOrder`): off,
-     *   the main quest's, whose floors hold the Pokémon they always did, as
-     *   strong as they always were. A run under way keeps its own.
+     * - `enabled`: the switch, on since 2026-12-27. It says which order a NEW
+     *   run is on (`HubWorldScene.newPitOrder`): off, the main quest's, whose
+     *   floors hold the Pokémon they always did, as strong as they always
+     *   were, and no mini bosses (`pitMiniBoss`). A run under way keeps its
+     *   own.
      * - `floorStrength`: what an average wild Pokémon of a floor has in base
      *   stats (`wild`) and is worth in base EXP (`exp`), straight lines
      *   between the rows (`pitFloorStrength`). It follows the main quest's
@@ -1616,7 +1622,7 @@ export const BALANCE = {
      * the same teams in both orders: run it before changing a row.
      */
     pitOrder: {
-        enabled: false as boolean,
+        enabled: true as boolean,
         floorStrength: [
             { floor: 1, wild: 295, exp: 42 },
             { floor: 15, wild: 316, exp: 45 },
@@ -6205,6 +6211,13 @@ export const BALANCE = {
     spawnSpriteHoldMs: 4000,
     spawnSpriteTries: 3,
     spawnSpriteRetryMs: 250,
+
+    /**
+     * Longest Mega Evolving waits for the Mega's sprite, ms. It is awaited
+     * inside the round, so past this the body transforms in the art it has
+     * and the new one is drawn when it comes (`drawLateMega`).
+     */
+    megaSpriteHoldMs: 4000,
 
     /**
      * A round still running this long after the leader's action, ms, lets the

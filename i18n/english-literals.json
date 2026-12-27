@@ -115,7 +115,7 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
-            "count": 25,
+            "count": 26,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
@@ -381,6 +381,10 @@
         "src/app/features/home/view-3d/rooms/pack-room-tags.ts": {
             "count": 1,
             "reason": "dev-only: set names in the Dev tools room preview"
+        },
+        "src/app/features/home/view-3d/rooms/piece-words.ts": {
+            "count": 7,
+            "reason": "stays-english 7: names of the packs' own pieces, which are English in every language as the rest of the pack's list is"
         },
         "src/app/features/multiplayer/lib/peer-link-upkeep.ts": {
             "count": 2,
@@ -651,7 +655,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
-            "count": 90,
+            "count": 95,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {

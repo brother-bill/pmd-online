@@ -10,7 +10,11 @@ import { IssueReportInputService } from '../../../../core/services/report-shortc
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
+import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
+import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { HUD_ICON_PATHS } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -321,7 +325,8 @@ describe('TouchControlsComponent floating stick', () => {
             expect(bar(), 'the HUD under the box keeps its place').toBe(band);
             expect(cover(null)).toEqual([]);
             screen(390, 844);
-            expect(cover(378), 'upright, the deck has a band of its own').toEqual([]);
+            // Upright only the open log is drawn over the deck: the thumbs keep theirs.
+            expect(cover(378)).toEqual(['.shoulder-l', '.shoulder-r', '.report', '.start']);
         });
 
         it('changes nothing upright, where the stick is still drawn', () => {
@@ -630,6 +635,59 @@ describe('TouchControlsComponent story band', () => {
         fixture.destroy();
         expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
         expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
+    });
+
+    it('measures a deck that moved and kept its size: the picture over it changed (2026-12-27)', async () => {
+        const html = document.documentElement;
+        let height = 664;
+        /** How far the window grew, once the layout has followed it. */
+        let moved = 0;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(390);
+        vi.spyOn(html, 'clientHeight', 'get').mockImplementation(() => height);
+        const watched = new Map<Element, () => void>();
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(private readonly callback: () => void) {}
+            observe(element: Element) { watched.set(element, this.callback); }
+            unobserve(element: Element) { watched.delete(element); }
+            disconnect() { return undefined; }
+        });
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        const picture = document.createElement('div');
+        picture.id = 'game-container';
+        host.parentElement!.prepend(picture);
+        // 390x664 with the log hidden: the row under the picture, the buttons at the foot.
+        const at: Record<string, [number, number, number, number]> = {
+            '.shoulder-l': [16, 387, 72, 44], '.report': [121, 387, 44, 44], '.start': [197, 387, 72, 44],
+            '.shoulder-r': [302, 387, 72, 44], '.stick-base': [16, 499, 133, 133], '.diamond': [194, 453, 180, 180],
+        };
+        for (const [selector, [x, y, width, tall]] of Object.entries(at)) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockImplementation(() => new DOMRect(x, y + moved, width, tall));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const dock = TestBed.inject(HudDockService);
+        const room = () => html.style.getPropertyValue('--pmd-touch-dock-room');
+        const thumbs = () => html.style.getPropertyValue('--pmd-touch-thumb-room');
+
+        // The window is 760 now, and says so before the deck has moved down with it.
+        height = 760;
+        window.dispatchEvent(new Event('resize'));
+        moved = 96;
+        dock.bounds.set({ left: 8, top: 311, right: 382, bottom: 475 });
+        TestBed.tick();
+        expect(room(), 'the 68px panel: 96 short').toBe('68px');
+
+        // The deck kept its size, so only the picture over it says anything.
+        expect(watched.has(picture)).toBe(true);
+        watched.get(picture)!();
+        TestBed.tick();
+        expect(room()).toBe('164px');
+        expect(thumbs()).toBe(`${760 - (453 + 96) + 8}px`);
+        fixture.destroy();
+        expect([room(), thumbs()]).toEqual(['', '']);
+        picture.remove();
+        vi.unstubAllGlobals();
     });
 
     it('gives the left side back while the stick and L are held aside, and takes it again after', async () => {
@@ -1327,5 +1385,76 @@ describe('stickNotch / snapStickToNotch', () => {
         const [x, y] = snapStickToNotch(0.5, 0.3);
         expect(x).toBeCloseTo(Math.SQRT1_2);
         expect(y).toBeCloseTo(Math.SQRT1_2);
+    });
+});
+
+describe('TouchControlsComponent: the log\'s button in the row (owner 2026-12-27)', () => {
+    const plan = signal<{ place: 'floor' | 'town' } | null>({ place: 'floor' });
+
+    function create() {
+        plan.set({ place: 'floor' });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: UprightLayoutService, useValue: { plan } },
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: signal(false) } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        const fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const log = TestBed.inject(PictureLogService);
+        const row = () => [...root.querySelectorAll('.top-row > button')].map(b => ['shoulder-l', 'report', 'log', 'start', 'shoulder-r'].find(c => b.classList.contains(c)));
+        return { fixture, root, log, row, button: () => root.querySelector<HTMLButtonElement>('.pill.log')! };
+    }
+
+    it('stands in the middle of the row on a floor, whatever the log is doing, and nowhere else', () => {
+        const { fixture, log, row } = create();
+        const five = ['shoulder-l', 'report', 'log', 'start', 'shoulder-r'];
+        expect(row()).toEqual(five);
+        log.live.set(true);
+        log.open.set(true);
+        fixture.detectChanges();
+        expect(row()).toEqual(five);
+        plan.set({ place: 'town' });
+        fixture.detectChanges();
+        expect(row()).toEqual(five.filter(name => name !== 'log'));
+        plan.set({ place: 'floor' });
+        TestBed.inject(UiSettingsService).setChatUi('hide');
+        fixture.detectChanges();
+        expect(row(), 'hidden in Settings').toEqual(five.filter(name => name !== 'log'));
+        fixture.destroy();
+    });
+
+    it('is the one toggle: named for the log, with its own icon and the unread lines in words', () => {
+        const { fixture, log, button } = create();
+        const icon = () => button().querySelector('app-hud-icon path')!.getAttribute('d');
+        expect(icon()).toBe(HUD_ICON_PATHS.log);
+        expect(HUD_ICON_PATHS.log).not.toBe(HUD_ICON_PATHS.chat);
+        expect(button().getAttribute('aria-disabled'), 'a scene has the screen').toBe('true');
+        log.live.set(true);
+        log.unread.set(3);
+        fixture.detectChanges();
+        expect(button().getAttribute('aria-disabled')).toBeNull();
+        expect(button().getAttribute('aria-label')).toBe('Battle log, 3 unread');
+        expect(button().querySelector('lib-game-count')?.textContent?.trim()).toBe('3');
+        button().click();
+        log.unread.set(0);
+        fixture.detectChanges();
+        expect([log.open(), button().getAttribute('aria-expanded'), button().getAttribute('aria-controls')]).toEqual([true, 'true', PICTURE_LOG_ID]);
+        expect(button().getAttribute('aria-label')).toBe('Battle log');
+        expect(icon()).toBe(HUD_ICON_PATHS['chevron-down']);
+        button().click();
+        fixture.detectChanges();
+        expect([log.open(), button().getAttribute('aria-expanded'), button().getAttribute('aria-controls')]).toEqual([false, 'false', null]);
+        fixture.destroy();
+    });
+
+    it('stays over the panel it opened, in its place, and is a finger wide', () => {
+        const css = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts'), 'utf8');
+        expect(css).toMatch(/\.pill\.log\.open \{\s*z-index: var\(--pmd-z-touch-deck\);/);
+        expect(css).toMatch(/\.pill\.log \{\s*position: relative;\s*width: 44px;/);
     });
 });

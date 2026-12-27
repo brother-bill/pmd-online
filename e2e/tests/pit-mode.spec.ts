@@ -1,3 +1,4 @@
+import { pitDungeonOn, type PitRunOrder } from '@singularity/pmd-contracts';
 import { test, expect } from '../helpers/fixtures';
 import { openApp, openGateMap } from '../helpers/boot';
 
@@ -6,7 +7,7 @@ import { openApp, openGateMap } from '../helpers/boot';
  * tiny-woods is cleared. Everyone descends as a LEVEL-5 COPY — the run
  * levels normally inside, but real roster progression must be completely
  * untouched afterward (the mode's core guarantee). Segments re-skin to
- * the next registry dungeon every 5 floors. The run itself is saved at
+ * the next dungeon of the day's order (doc 106) every 5 floors. The run itself is saved at
  * every floor like any other (Discord 2026-12-10: a reload on floor 8 took
  * two players' bags and put their copies back to level 5).
  */
@@ -74,8 +75,8 @@ test.describe('the pit (endless mode)', () => {
         await gate.locator('.place-list button.place[data-kind="pit"]').click();
         await gate.locator('[data-set-out-enter]').click();
 
-        // Floor 1: pit run live, wearing the FIRST registry dungeon, and
-        // the player is a level-5 copy — not the level-23 original.
+        // Floor 1: pit run live, wearing the FIRST dungeon of the day's
+        // order (the one the run is saved with), and the player is a level-5 copy — not the level-23 original.
         //
         // `playerPromptReady()` rather than the store's own flags: those go
         // true while the scene is still building the floor, and this spec
@@ -100,7 +101,14 @@ test.describe('the pit (endless mode)', () => {
                 species: api.dungeonState().player.speciesName,
             };
         });
-        expect(entry.dungeonId).toBe('tiny-woods'); // segment 1 skin
+        // The entry save is not awaited by the floor build
+        let order: PitRunOrder = {};
+        await expect(async () => {
+            const saved = await page.evaluate(() => (window as any).__pmdTestApi.getRunState('the-pit'));
+            expect(saved?.pitOrder).toMatchObject({ pitRule: 1, pitDay: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+            order = saved.pitOrder;
+        }).toPass({ timeout: 15_000 });
+        expect(entry.dungeonId).toBe(pitDungeonOn(order, 1)); // segment 1 skin
         expect(entry.level).toBe(5);
         expect(entry.species).toBe('Charmander');
 
@@ -134,10 +142,10 @@ test.describe('the pit (endless mode)', () => {
             );
         }
 
-        // Floor 6 wears the SECOND registry dungeon
+        // Floor 6 wears the SECOND dungeon of that order
         const segment2 = await page.evaluate(() => (window as any).__pmdTestApi.runState());
         expect(segment2.isPit).toBe(true);
-        expect(segment2.dungeonId).toBe('frosty-forest');
+        expect(segment2.dungeonId).toBe(pitDungeonOn(order, 6));
 
         // The floor's quicksave is not awaited by the floor build: wait for
         // it to name floor 6 before the reload. (toPass: an async

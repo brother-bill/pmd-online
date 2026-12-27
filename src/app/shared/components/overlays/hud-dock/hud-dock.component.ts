@@ -12,6 +12,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
@@ -199,6 +200,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
         </div>
         }
+        <!-- The floor's log on the picture of a phone held upright: out of
+             every row and never measured either. -->
+        @for (item of dock.pictureItems(); track item.id) {
+        <div class="hud-dock-picture"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        }
     `,
     styles: [
         `
@@ -305,6 +311,10 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 pointer-events: none;
             }
 
+            .hud-dock-picture {
+                display: contents;
+            }
+
             /* Same query as TOUCH_DEVICE_QUERY in touch-device.service.ts. */
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
                 :host {
@@ -318,6 +328,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     left: 8px;
                     flex-wrap: wrap;
                     align-items: start;
+                    /* From this box up to the top of the dungeon's bar: what
+                       rests on the picture stands on it. */
+                    --hud-dock-over-bar: calc(
+                        100% + var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 8px + var(--hud-bar-block-size, 0px)
+                    );
                 }
 
                 .hud-dock-start {
@@ -501,6 +516,7 @@ export class HudDockComponent {
     protected readonly dock = inject(HudDockService);
     /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
     protected readonly corners = inject(TouchDeckService).corners;
+    private readonly upright = inject(UprightLayoutService);
     private readonly trans = inject(TranslationService);
     protected readonly hasItems = computed(() => this.dock.items().some(item => item.side() !== 'view' && item.side() !== 'beside'));
 
@@ -549,6 +565,8 @@ export class HudDockComponent {
         afterRenderEffect(() => {
             this.dock.items();
             this.corners();
+            // Upright, the row moves from over the dock to under it.
+            this.upright.plan();
             watchLane();
             publish();
         });

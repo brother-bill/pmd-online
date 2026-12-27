@@ -20,6 +20,7 @@ import {
     publishStoryInsets,
     readStoryInsets,
     storyBandInsets,
+    thumbRoom,
 } from './touch-deck-band';
 
 /**
@@ -522,9 +523,25 @@ describe('coveredControls: what the open composer reaches steps aside', () => {
         expect(coveredControls(laidDeck(LAID['844x390']), [rect([12, 12, 400, 194])])).toEqual({ ...NONE, shoulders: true });
     });
 
-    it('leaves the upright deck alone, and one not measured yet', () => {
+    it('upright: the open log takes L, !, START and R, never the stick or the face buttons', () => {
         const upright = deckOf(MEASURED['390x844']);
-        expect(coveredControls(upright, [rect([0, 0, 390, 844])])).toEqual(NONE);
+        const row = { ...NONE, shoulders: true, foot: true };
+        expect(coveredControls(upright, [rect([4, 100, 386, 620])])).toEqual(row);
+        expect(coveredControls(upright, [rect([0, 0, 390, 844])])).toEqual(row);
+        expect(coveredControls(upright, [rect([4, 10, 386, 150])]), 'over the picture alone').toEqual(NONE);
         expect(coveredControls(null, [rect([0, 0, 390, 844])])).toEqual(NONE);
+    });
+});
+
+describe('thumbRoom: where the open log stops over an upright deck', () => {
+    it('is the screen under the higher of the stick and the face buttons, and the gap', () => {
+        const deck = deckOf(MEASURED['390x844']);
+        const top = Math.min(deck.stick!.top, deck.faces!.top);
+        expect(thumbRoom(deck)).toBeCloseTo(844 - top + TOUCH_DECK_BAND.gap);
+    });
+
+    it('is nothing sideways, or with neither drawn', () => {
+        expect(thumbRoom(deckOf(MEASURED['844x390']))).toBeNull();
+        expect(thumbRoom({ ...deckOf(MEASURED['390x844']), stick: null, faces: null })).toBeNull();
     });
 });

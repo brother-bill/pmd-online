@@ -195,7 +195,6 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         '[class.upright]': "upright()?.place === 'floor'",
         '[class.upright-row-low]': '!!upright()?.rowLow',
         '[class.upright-grows]': '!!upright()?.grows',
-        '[class.upright-log]': '!!upright()?.logFills',
         '[class.touch-deck-hidden]': 'touchDevice.isTouchDevice() && !touchDeck()',
     },
 })
