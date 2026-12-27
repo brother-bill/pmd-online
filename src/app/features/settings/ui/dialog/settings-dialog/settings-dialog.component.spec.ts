@@ -1980,6 +1980,12 @@ describe('Settings tabs', () => {
             ['Quick moves', 'L → tap a move'],
             ['Quick items', 'Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag'],
         ]);
+        // How to rest, on touch only (player report 2026-12-27): under Run,
+        // whose button it holds. The two lists above have no such row.
+        expect(rows().slice(8, 10)).toEqual([
+            ['Run', 'B'],
+            ['Wait / Rest', 'Hold B → tap A · keep holding both to rest turn after turn'],
+        ]);
     });
 });
 

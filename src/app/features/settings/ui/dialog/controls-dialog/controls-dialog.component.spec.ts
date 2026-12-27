@@ -25,6 +25,7 @@ import type { InputAction } from '../../../../../shared/config/input-bindings.co
 import { ControlsDialogComponent } from './controls-dialog.component';
 import { CONTROLS_DIALOG, openControlsDialog } from '../../../../../core/dialogs/controls.dialog';
 import { enText } from '../../../../../../testing/en-pack';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { padButtonName } from '../../../../../shared/lib/controls-labels/controls-labels';
 
 /**
@@ -935,6 +936,29 @@ describe('ControlsDialogComponent', () => {
             h = render();
             const intro = [...h.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
             expect(intro).toEqual(expect.arrayContaining([enText('story.controls.intro.dungeon')]));
+        });
+
+        it('says how to rest with the buttons in hand: the deck\'s on touch, Space and a pad\'s elsewhere (player report 2026-12-27)', () => {
+            h = render();
+            const device = TestBed.inject(InputDeviceService);
+            const intro = () => {
+                h!.fixture.detectChanges();
+                return [...h!.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
+            };
+            const elsewhere = enText('story.controls.intro.dungeonWait');
+            const onTouch = (sprint: string) =>
+                enText('story.controls.intro.dungeonWaitTouch').replace('{{sprint}}', sprint).replace('{{attack}}', 'Ⓐ');
+            for (const other of ['keyboard', 'gamepad'] as const) {
+                device.use(other);
+                expect(intro(), other).toContain(elsewhere);
+                expect(intro(), other).not.toContain(onTouch('Ⓑ'));
+            }
+            device.use('touch');
+            expect(intro()).toContain(onTouch('Ⓑ'));
+            expect(intro()).not.toContain(elsewhere);
+            // The deck plays as a pad, so a Sprint moved to Ⓨ is Ⓨ on the deck too.
+            h.bindings.setBinding(INPUT_ACTIONS.SPRINT, { buttons: [LibGamepadButton.Y] });
+            expect(intro()).toContain(onTouch('Ⓨ'));
         });
 
         it("lists the editor's own Controls action: ? and START, remappable", () => {
