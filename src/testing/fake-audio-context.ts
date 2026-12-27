@@ -102,6 +102,7 @@ export class FakeAudioContext {
     readonly gains: FakeGainNode[] = [];
     readonly sources: FakeMediaElementSource[] = [];
     resumeCalls = 0;
+    suspendCalls = 0;
     /** Set false to refuse `resume()` the way iOS does outside a gesture. */
     allowResume = true;
 
@@ -114,6 +115,12 @@ export class FakeAudioContext {
         this.resumeCalls++;
         if (!this.allowResume) return Promise.reject(new Error('not allowed'));
         this.moveTo('running');
+        return Promise.resolve();
+    }
+
+    suspend(): Promise<void> {
+        this.suspendCalls++;
+        this.moveTo('suspended');
         return Promise.resolve();
     }
 

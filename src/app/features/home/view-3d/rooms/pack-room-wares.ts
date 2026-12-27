@@ -85,6 +85,13 @@ export function sameRoom(catalog: readonly CatalogPiece[], file: number): Catalo
     return catalog.filter(piece => piece.file === file && !piece.repeat).sort((a, b) => bulk(b) - bulk(a));
 }
 
+/** A room's furniture, one of each kind, the biggest first, with how many of it stand there. */
+export function roomKinds(catalog: readonly CatalogPiece[], file: number): { readonly piece: CatalogPiece; readonly stands: number }[] {
+    const stands = new Map<string, number>();
+    for (const piece of catalog) if (piece.file === file) stands.set(wareId(piece), (stands.get(wareId(piece)) ?? 0) + 1);
+    return sameRoom(catalog, file).map(piece => ({ piece, stands: stands.get(wareId(piece))! }));
+}
+
 /** The same sort of thing from the other rooms, the nearest in size first. */
 export function alike(catalog: readonly CatalogPiece[], piece: CatalogPiece): CatalogPiece[] {
     const sort = sortOf(piece.name);

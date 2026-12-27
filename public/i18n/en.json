@@ -24176,7 +24176,8 @@
                 "full": "You own {{most}} kinds of furniture, the most a home can keep.",
                 "yardPrize": "A prize of the Play Yard. Sudowoodo does not sell it.",
                 "pondPrize": "A prize of Whiscash Pond. Sudowoodo does not sell it.",
-                "crafted": "This item needs to be crafted. Sudowoodo does not sell it."
+                "crafted": "This item needs to be crafted. Sudowoodo does not sell it.",
+                "unsold": "Not for sale today."
             },
             "trackInfo": "A tracked piece is marked in Sudowoodo's shop and listed under Tracked there, so it is easy to find when you want to buy it.",
             "buy": "Buy",
@@ -24220,7 +24221,20 @@
             "goIn": "Go in",
             "ready": "The shop is ready.",
             "plainInfo": "You can buy from this list meanwhile.",
-            "buyNamed": "Buy {{name}} for {{price}}"
+            "buyNamed": "Buy {{name}} for {{price}}",
+            "whole": {
+                "open": "Buy everything in this room",
+                "stands": "{{count}} in this room",
+                "each": "{{price}} Poké each",
+                "none": "None",
+                "amount": "How many: {{name}}",
+                "total": "Total: {{price}} Poké",
+                "left": "Left after this: {{money}} Poké",
+                "full": "No space for it. A home keeps {{most}} kinds of furniture.",
+                "tooMany": "Take off what has no space: {{count}}",
+                "bought": "Bought: {{count}}. It is all waiting at home.",
+                "failed": "Nothing was bought, and nothing was paid."
+            }
         },
         "panel": {
             "label": "The side panel",

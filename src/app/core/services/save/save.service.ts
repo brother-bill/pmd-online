@@ -50,7 +50,10 @@ import {
     decideDeedRepair,
     decideYardRepair,
     readDeedReceipt,
+    readWaresReceipt,
     readYardReceipt,
+    waresLanded,
+    type WaresPurchaseReceipt,
 } from '../../../shared/lib/save-repair/deed-recovery';
 import { EXTERIOR_ID, nextYardPlot, savedSize } from '../../../shared/lib/home-layout/placement';
 import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
@@ -887,8 +890,8 @@ export class SaveService {
     }
 
     /**
-     * The repair itself, for a receipt of either kind (a house deed or a
-     * yard upgrade, #4606: one field holds one purchase). Callers must
+     * The repair itself, for a receipt of any kind (a house deed, a yard
+     * upgrade, #4606, or a room's furniture: one field holds one purchase). Callers must
      * already hold the home lock.
      */
     private async settleDeedPurchase(): Promise<'completed' | 'refunded' | null> {
@@ -902,6 +905,12 @@ export class SaveService {
             return (await this.closeYardPurchase(plot, repair.action === 'refund'))
                 ? repair.outcome
                 : null;
+        }
+        const waresReceipt = readWaresReceipt(stored);
+        if (waresReceipt) {
+            const landed = waresLanded((await this.readHome()).placed, waresReceipt.mark);
+            if (!(await this.closeWaresPurchase(waresReceipt.mark, !landed))) return null;
+            return landed ? 'completed' : 'refunded';
         }
         const receipt = readDeedReceipt(stored);
         if (!receipt) return null;
@@ -946,6 +955,14 @@ export class SaveService {
         }, refund);
     }
 
+    /** The same for furniture bought as a list, which is paid from what the player carries. */
+    private closeWaresPurchase(mark: string, refund: boolean): Promise<boolean> {
+        return this.closeReceipt(stored => {
+            const receipt = readWaresReceipt(stored);
+            return receipt?.mark === mark ? receipt : undefined;
+        }, refund, 'money');
+    }
+
     /**
      * Tear up the receipt `match` finds, crediting its price back when
      * `refund` is set, in ONE profile write. No match, no write.
@@ -953,6 +970,7 @@ export class SaveService {
     private closeReceipt(
         match: (stored: unknown) => { price: number } | undefined,
         refund: boolean,
+        purse: 'bankMoney' | 'money' = 'bankMoney',
     ): Promise<boolean> {
         return this.mutateProfile(current => {
             const receipt = match(current.deedPurchase);
@@ -961,7 +979,7 @@ export class SaveService {
             // never remove one. Both readers take it as "nothing in flight".
             return {
                 patch: {
-                    ...(refund ? { bankMoney: (current.bankMoney ?? 0) + receipt.price } : {}),
+                    ...(refund ? { [purse]: (current[purse] ?? 0) + receipt.price } : {}),
                     deedPurchase: {},
                 },
                 result: true,
@@ -1035,6 +1053,57 @@ export class SaveService {
             }
             return 'bought';
         });
+    }
+
+    /**
+     * A list of furniture for the packs' home, paid from what the player
+     * carries: all of it and the money, or neither.
+     *
+     * Two documents again, and `buyHomeDeed`'s answer: the debit and its
+     * receipt are one profile write, `take` then puts the furniture and
+     * `mark` in the home in a second, a home write that fails is refunded at
+     * once, and what a killed process leaves between the two is settled by
+     * `recoverDeedPurchase()` or by the next purchase, whichever comes first.
+     *
+     * `take` is handed the home as it is stored at that moment, under the
+     * home lock, and answers what to write; null refuses, and nothing is
+     * paid. It writes `mark` as `bought` in a record of `placed`
+     * (`waresLanded`). Null when the save was replaced meanwhile.
+     */
+    buyHomeWares(
+        price: number,
+        take: (home: PmdHome, mark: string) => Partial<Omit<PmdHome, 'id'>> | null,
+    ): Promise<'bought' | 'refused' | 'short' | null> {
+        if (!Number.isInteger(price) || price < 0) return Promise.resolve('refused');
+        const owner = this.captureReturnOwnership(() => true);
+        // The home lock first and the save's inside it, as `placeHomeItem` takes them: the other way round the two could wait on each other.
+        return this.queueHomeWrite(() => this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+            await this.settleDeedPurchase();
+            const mark = mintId();
+            const patch = take(await this.readHome(), mark);
+            if (!patch) return 'refused' as const;
+            const paid = await this.mutateProfile(current => {
+                if (!owned()) return { patch: {}, result: null };
+                if (current.money < price) return { patch: {}, result: false };
+                const receipt: WaresPurchaseReceipt = { kind: 'wares', mark, price, startedAt: new Date().toISOString() };
+                return { patch: { money: current.money - price, deedPurchase: { ...receipt } }, result: true };
+            });
+            if (paid === null) return null;
+            if (!paid) return 'short' as const;
+            try {
+                await this.writeHome(patch);
+            } catch (error) {
+                // The home says whether it landed all the same.
+                if ((await this.settleDeedPurchase()) === 'completed') return 'bought' as const;
+                throw error;
+            }
+            try {
+                await this.closeWaresPurchase(mark, false);
+            } catch {
+                // Left over a home that has the mark, it reads as `completed` next time.
+            }
+            return 'bought' as const;
+        }));
     }
 
     /**

@@ -17,6 +17,14 @@ export function homeSave(start: { readonly money?: number; readonly placed?: rea
             state.placed = structuredClone(change({ placed: state.placed }).placed);
             return { placed: state.placed };
         },
+        buyHomeWares: async (price: number, take: (home: { placed: Record<string, unknown>[] }, mark: string) => { placed: Record<string, unknown>[] } | null) => {
+            const patch = take({ placed: state.placed }, 'mark-1');
+            if (!patch) return 'refused';
+            if (state.money < price) return 'short';
+            state.placed = structuredClone(patch.placed);
+            pay(-price);
+            return 'bought';
+        },
         spendMoney: async (amount: number) => {
             if (state.money < amount) return false;
             pay(-amount);
