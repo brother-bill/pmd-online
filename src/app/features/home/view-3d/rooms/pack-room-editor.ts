@@ -513,9 +513,9 @@ export class PackRoomEditor {
         return this.base ?? this.pieces;
     }
 
-    /** The room files anything here is from, or would be after an undo. */
-    filesInUse(): Set<number> {
-        return new Set([this.pieces, this.saved, this.base ?? [], this.host.pieces().first, ...this.undos].flatMap(list => list.map(({ file }) => file)));
+    /** Every piece here, and any an undo would bring back. */
+    inUse(): DecorPiece[] {
+        return [this.pieces, this.saved, this.base ?? [], this.host.pieces().first, ...this.undos].flat();
     }
 
     /** The home has another plan: everything known of it is put where `by` says, and what stands in it now is answered. */

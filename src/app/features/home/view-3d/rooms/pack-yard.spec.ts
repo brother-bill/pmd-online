@@ -40,10 +40,10 @@ describe('the yard, furnished as a room is', () => {
         expect(set.id).toBe(YARD_ID);
         const pack = new PackPieces([{ part: set.parts[0], root: yardGround(yard) }]);
         expect(pack.first).toEqual([]);
-        expect(pack.holds(FENCE)).toBe(false);
-        pack.addFile(NATURE_FILE, fence(), 'fence-1');
-        expect(pack.holds(FENCE)).toBe(true);
-        expect(pack.holds({ file: NATURE_FILE, name: 'fence-2' })).toBe(false);
+        expect(pack.has(FENCE.file, FENCE.name)).toBe(false);
+        pack.addModel('fence-1', fence());
+        expect(pack.has(FENCE.file, FENCE.name)).toBe(true);
+        expect(pack.has(NATURE_FILE, 'fence-2')).toBe(false);
         expect(pack.ways(FENCE).mount).toBe('stand');
         const shown = new PackSet(pack.build([FENCE]));
         const box = shown.boxOf('a');
@@ -55,7 +55,7 @@ describe('the yard, furnished as a room is', () => {
 
     it('refuses a piece whose foot is on taken ground, and takes it beside that', () => {
         const pack = new PackPieces([{ part: yardSet(yard).parts[0], root: yardGround(yard) }]);
-        pack.addFile(NATURE_FILE, fence(), 'fence-1');
+        pack.addModel('fence-1', fence());
         let set = new PackSet(pack.build([FENCE]));
         let state!: DecorState;
         const editor = new PackRoomEditor({
@@ -76,7 +76,7 @@ describe('the yard, furnished as a room is', () => {
     it('lets a piece reach into the house and stand in a bed, but not inside the one nor in the very place of the other', () => {
         const ground = { w: 7, d: 7, taken: [], stands: { bodies: [{ minX: -3, maxX: -1, minZ: -1, maxZ: 1 }], beds: [{ minX: 1, maxX: 3, minZ: -1, maxZ: 1 }] } };
         const pack = new PackPieces([{ part: yardSet(ground).parts[0], root: yardGround(ground) }]);
-        pack.addFile(NATURE_FILE, fence(), 'fence-1');
+        pack.addModel('fence-1', fence());
         let set = new PackSet(pack.build([FENCE]));
         let state!: DecorState;
         const editor = new PackRoomEditor({
@@ -104,8 +104,8 @@ describe('the yard, furnished as a room is', () => {
         expect(wareId(piece)).toBe('nature/fence-1');
         expect(natureOf(['410/Sign', 'nature/fence-1'])).toEqual(['fence-1']);
         expect(waresRoom(NATURE_FILE)).toBeUndefined();
-        expect(pieceUrl(NATURE_FILE, 'fence-1')).toMatch(/nature\/models\/fence-1\.gltf$/);
-        expect(pieceUrl(7, 'R7_Sofa_1')).toMatch(/rooms\/Room_7\.glb$/);
+        expect(pieceUrl(NATURE_FILE, 'fence-1')).toMatch(/pack\/piece\/nature\/fence-1\.glb$/);
+        expect(pieceUrl(7, 'R7_Sofa_1')).toMatch(/pack\/piece\/7\/R7_Sofa_1\.glb$/);
         expect(piecePicture(piece)).toMatch(/nature\/thumbs\/fence-1\.webp$/);
     });
 });

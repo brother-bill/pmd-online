@@ -1,5 +1,5 @@
 import { PACKS_URL } from '../../../../shared/config/pack-assets';
-import { PACK_ROOM_URL, type PackRoomSet } from './pack-room';
+import type { PackRoomSet } from './pack-room';
 import { PACK_ROOM_CATALOG_URL, pieceKind, type CatalogPiece } from './pack-room-decor';
 import type { YardBox, YardNeeds, YardPlot } from './pack-yard-plot';
 
@@ -15,6 +15,8 @@ export const YARD_ID = 'yard-1';
 /** The nature models are no room's: each is a file of its own, by its own name. No room has this number. */
 export const NATURE_FILE = 9999;
 const NATURE_URL = `${PACKS_URL}nature/`;
+/** The packs' pieces, each a small file of its own. */
+export const PACK_PIECE_URL = `${PACKS_URL}pack/piece/`;
 const NATURE_WARE = 'nature/';
 
 export function yardSet(yard: YardPlot): PackRoomSet {
@@ -61,7 +63,7 @@ const EDGE = 0.1;
 
 /** Where a piece's model is. */
 export function pieceUrl(file: number, name: string): string {
-    return file === NATURE_FILE ? `${NATURE_URL}models/${name}.gltf` : `${PACK_ROOM_URL}Room_${file}.glb`;
+    return `${PACK_PIECE_URL}${file === NATURE_FILE ? 'nature' : file}/${encodeURIComponent(name)}.glb`;
 }
 
 /** A piece's picture. */

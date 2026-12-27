@@ -50,6 +50,7 @@ import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
 import { NOT_MOVING, type MoveState, type YardBox, type YardPlot, type YardScenery } from './pack-yard-plot';
 import { BedMover } from './bed-mover';
+import { PACK_PIECE_URL } from './pack-yard';
 import { YardMover } from './yard-mover';
 import { sleepsOn } from './pack-room-parts';
 import { PackSet, type PackUse } from './pack-room-set';
@@ -461,7 +462,7 @@ class LivePackRoomStage implements PackRoomStage {
         const stale = (): boolean => this.disposed || pick !== this.pick;
         const loaded: { part: PackRoomPart; root: THREE.Object3D }[] = [];
         const free = (): void => loaded.forEach(entry => freeTree(entry.root));
-        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : part.yard ? yardGround(part.yard) : await this.files.ofPiece(part.file) })));
+        const results = await Promise.allSettled(set.parts.map(async part => loaded.push({ part, root: part.home ? (await this.homeKit()).build(part.home) : part.yard ? yardGround(part.yard) : await this.files.ofRoom(part.file) })));
         if (stale()) {
             free();
             return { kind: 'stale' };
@@ -475,10 +476,12 @@ class LivePackRoomStage implements PackRoomStage {
         const pack = new PackPieces(loaded);
         const kept = parseDecor(this.deps.kept.read(set.id));
         const [{ home, stock, keeper, placed, yard }] = set.parts;
-        const files = [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])].map(file => ({ file, name: '' }));
+        await this.files.know(pack, [...Object.values(stock ?? {}), ...(keeper ? [keeper.file] : [])]);
+        const counter = home && keeper ? counterOf(pack, home, keeper) : null;
+        const wanted = kept ?? placed ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : null);
         // A piece whose file does not answer is left out below.
         let landed = false;
-        const bringing = this.files.into(pack, [...(kept ?? placed ?? []), ...files]).then(() => { landed = true; });
+        const bringing = this.files.into(pack, wanted ?? []).then(() => { landed = true; });
         // A home is walked into once its walls stand; seen again after a change, it is changed whole.
         const alone = !!home && !stock && !this.decorating && this.shown !== set.id;
         await (alone ? Promise.race([bringing, pause(FILL.wait)]) : bringing);
@@ -486,9 +489,8 @@ class LivePackRoomStage implements PackRoomStage {
             pack.roots().forEach(freeTree);
             return { kind: 'stale' };
         }
-        const counter = home && keeper ? counterOf(pack, home, keeper) : null;
         const bare = !landed;
-        const pieces = bare ? [] : (kept ?? placed)?.filter(({ file, name }) => pack.has(file, name)) ?? (home && stock ? [...stocked(pack, home, stock), ...(counter?.pieces ?? [])] : pack.first);
+        const pieces = bare ? [] : wanted?.filter(({ file, name }) => pack.has(file, name)) ?? pack.first;
         const next = new PackSet(pack.build(pieces));
         const around = yard?.around?.() ?? null;
         next.surround(around);
@@ -856,7 +858,9 @@ class LivePackRoomStage implements PackRoomStage {
                 pieces.push(...(best ?? base.filter(piece => within(piece, room))));
             }
             if (!found) return false;
-            this.editor.tryOut(pieces);
+            await this.files.into(pack, pieces);
+            if (this.disposed || this.pack !== pack || !this.decorating) return false;
+            this.editor.tryOut(standing(pieces, pack));
             this.letGo(pack);
             return true;
         } finally {
@@ -891,15 +895,8 @@ class LivePackRoomStage implements PackRoomStage {
         let best: ReturnType<typeof arrangeRoom> | null = null;
         for (const file of left.slice(0, IDEA.tries)) {
             shown.add(file);
-            if (!pack.hasFile(file)) {
-                const root = await this.files.ofPiece(file).catch(() => null);
-                if (!root) continue;
-                if (this.disposed || this.pack !== pack) {
-                    freeTree(root);
-                    return null;
-                }
-                pack.addFile(file, root);
-            }
+            await this.files.know(pack, [file]);
+            if (this.disposed || this.pack !== pack) return null;
             const after = pack.furnished(file);
             if (!after) continue;
             const idea = arrange(after);
@@ -923,15 +920,8 @@ class LivePackRoomStage implements PackRoomStage {
         const out: DecorPiece[] = [];
         const taken: ReturnType<typeof boxOf>[] = [];
         for (const file of files.slice(0, IDEA.ownFiles)) {
-            if (!pack.hasFile(file)) {
-                const root = await this.files.ofPiece(file).catch(() => null);
-                if (!root) continue;
-                if (this.disposed || this.pack !== pack) {
-                    freeTree(root);
-                    return null;
-                }
-                pack.addFile(file, root);
-            }
+            await this.files.know(pack, [file]);
+            if (this.disposed || this.pack !== pack) return null;
             const after = pack.furnished(file);
             if (!after) continue;
             const mine = after.pieces.filter(piece => {
@@ -954,9 +944,9 @@ class LivePackRoomStage implements PackRoomStage {
         return out.length ? out : null;
     }
 
-    /** Free the room files nothing here is from any more, nor would be after an undo. */
+    /** Free the pieces nothing here is from any more, nor would be after an undo. */
     private letGo(pack: PackPieces): void {
-        for (const node of pack.letGo(this.editor.filesInUse())) {
+        for (const node of pack.letGo(this.editor.inUse())) {
             // Their paint is the other rooms' too.
             node.traverse(object => (object as THREE.Mesh).geometry?.dispose());
         }
@@ -1177,7 +1167,7 @@ class LivePackRoomStage implements PackRoomStage {
         if (!pack || !set) return false;
         if (!pack.has(file, name)) {
             try {
-                pack.addFile(file, await this.files.ofPiece(file, name), name);
+                await this.files.bring(pack, { file, name });
             } catch {
                 return false;
             }
@@ -1366,7 +1356,7 @@ class LivePackRoomStage implements PackRoomStage {
     private homeKit(): Promise<HomeKit> {
         return this.kit ??= (async () => {
             const request = this.deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
-            const [list, root] = await Promise.all([request(`${HOME_KIT_URL}shell.json`).then(response => response.json() as Promise<unknown>), this.files.load(`${HOME_KIT_URL}shell.glb`)]);
+            const [list, root] = await Promise.all([request(`${HOME_KIT_URL}shell.json`).then(response => response.json() as Promise<unknown>), this.files.packed(`${PACK_PIECE_URL}shell.glb`)]);
             return new HomeKit(root, new Map(readLooks(list).windows.map(window => [window.id, window])));
         })().catch((error: unknown) => {
             this.kit = null;
@@ -2415,6 +2405,12 @@ function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: N
             };
         }),
     };
+}
+
+/** Those that came, and stand on something that did. */
+function standing(pieces: readonly DecorPiece[], pack: PackPieces): DecorPiece[] {
+    const here = new Set(pieces.filter(({ file, name }) => pack.has(file, name)).map(({ id }) => id));
+    return pieces.filter(({ id, on }) => here.has(id) && (on === null || here.has(on)));
 }
 
 function within({ x, z }: FloorPoint, { minX, maxX, minZ, maxZ }: FloorRect): boolean {

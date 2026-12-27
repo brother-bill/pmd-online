@@ -6,6 +6,7 @@ import { ROOM_PLOT, ROOM_PLOT_D, ROOM_PLOT_W, type PackRoomPart } from './pack-r
 import type { ArrangedPiece, FloorRect } from './pack-room-arrange';
 import { LISTED_AS, isShell, namesFor, unringed, type DecorMount, type DecorPiece } from './pack-room-decor';
 import { NATURE_FILE } from './pack-yard';
+import type { RoomFacts } from './pack-room-facts';
 import type { YardPlot } from './pack-yard-plot';
 
 /** The pack is glazed a little, and the game's models are matte. */
@@ -78,15 +79,17 @@ export interface DecorMark {
 }
 
 /**
- * The pack's rooms taken apart, and put together again from a list of
- * pieces. The files stay as they were loaded: every room is built from
- * copies that share their shapes and pictures.
+ * The pack's pieces, put together into rooms from a list of them: each a file
+ * of its own with what its room knew of it (`pack-room-facts.ts`), or taken
+ * from a whole room that is on show. They stay as they were loaded: every
+ * room is built from copies that share their shapes and pictures.
  */
 export class PackPieces {
     /** The pack's own arrangement. */
     readonly first: readonly DecorPiece[];
     private rooms: readonly { readonly part: PackRoomPart; readonly from: FileOfPieces }[];
     private readonly library = new Map<number, FileOfPieces>();
+    private readonly facts = new Map<number, RoomFacts>();
     private readonly materials = new Map<string, THREE.Material>();
     private layout: ReturnType<typeof packLayout>;
 
@@ -112,13 +115,9 @@ export class PackPieces {
         this.first = first;
     }
 
-    hasFile(file: number): boolean {
-        return this.library.has(file);
-    }
-
-    /** Is the file a piece is in here? */
-    holds({ file, name }: Pick<DecorPiece, 'file' | 'name'>): boolean {
-        return file === NATURE_FILE ? this.has(file, name) : this.hasFile(file);
+    /** Is it known how a room's pieces stood, for `furnished`? */
+    knows(file: number): boolean {
+        return this.facts.has(file) || this.rooms.some(({ part }) => part.file === file);
     }
 
     /** Stand a home's furniture in its walls as they now are; what they were is freed by whoever built them. */
@@ -132,24 +131,57 @@ export class PackPieces {
         return spent;
     }
 
-    /** Let go of the files nothing is taken from any more; their trees, for their owner to free. */
-    letGo(needed: ReadonlySet<number>): THREE.Object3D[] {
-        const own = new Set(this.rooms.map(({ part }) => part.file));
-        return [...this.library].flatMap(([file, { shell, sources }]) => {
-            if (needed.has(file) || own.has(file)) return [];
-            this.library.delete(file);
-            return [...shell, ...[...sources.values()].map(({ node }) => node)];
-        });
+    /** Let go of the pieces nothing needs any more; their trees, for their owner to free. */
+    letGo(needed: Iterable<Pick<DecorPiece, 'file' | 'name'>>): THREE.Object3D[] {
+        const kept = new Set([...needed].map(({ file, name }) => this.source(file, name)));
+        const own = new Set(this.rooms.map(({ from }) => from));
+        const spent: THREE.Object3D[] = [];
+        for (const from of this.library.values()) {
+            if (own.has(from)) continue;
+            for (const [name, source] of from.sources) {
+                if (kept.has(source)) continue;
+                from.sources.delete(name);
+                spent.push(source.node);
+            }
+        }
+        return spent;
     }
 
-    /** Offer another room file's pieces, or the one nature model of that name. */
-    addFile(file: number, root: THREE.Object3D, name = ''): void {
-        if (file === NATURE_FILE) {
-            this.addModel(name, root);
-            return;
-        }
-        if (this.library.has(file)) return;
-        this.library.set(file, this.takeApart(root, file));
+    addFacts(facts: RoomFacts): void {
+        this.facts.set(facts.file, facts);
+    }
+
+    /** Offer one piece of a room whose facts are here. */
+    addPiece(file: number, name: string, root: THREE.Object3D): void {
+        const facts = this.facts.get(file);
+        const its = facts?.pieces.get(name);
+        if (!facts || !its || this.has(file, name)) return;
+        matteModel(root, GLAZE);
+        this.shareMaterials(root);
+        root.updateMatrixWorld(true);
+        const [node] = root.children;
+        node.name = name;
+        const from = this.library.get(file) ?? { file, floorY: facts.floorY, shell: [], sources: new Map<string, Source>() };
+        from.sources.set(name, { ...its, node, anchor: new THREE.Vector3(...its.anchor), size: new THREE.Vector3(...its.size) });
+        this.library.set(file, from);
+    }
+
+    /** Offer a nature model: whatever is in its file, it stands on the ground by its lowest point. */
+    addModel(name: string, root: THREE.Object3D): void {
+        if (this.has(NATURE_FILE, name)) return;
+        matteModel(root, GLAZE);
+        const node = new THREE.Group();
+        node.name = name;
+        node.add(root);
+        node.updateMatrixWorld(true);
+        // As it was before its crown was thinned, so it stands where it always did.
+        const whole = root.children[0]?.userData['box'] as readonly number[] | undefined;
+        const box = whole ? new THREE.Box3(new THREE.Vector3().fromArray(whole), new THREE.Vector3().fromArray(whole, 3)) : new THREE.Box3().setFromObject(node, true);
+        const middle = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const models = this.library.get(NATURE_FILE) ?? { file: NATURE_FILE, floorY: 0, shell: [], sources: new Map<string, Source>() };
+        models.sources.set(name, { node, anchor: new THREE.Vector3(middle.x, box.min.y, middle.z), mount: 'stand', faces: 0, standoff: size.z / 2, size, on: null });
+        this.library.set(NATURE_FILE, models);
     }
 
     has(file: number, name: string): boolean {
@@ -174,6 +206,13 @@ export class PackPieces {
 
     /** A file's furniture as the pack arranged it, in the file's own space, and the floor its walls leave it. */
     furnished(file: number): { readonly pieces: readonly ArrangedPiece[]; readonly room: FloorRect } | null {
+        const facts = this.facts.get(file);
+        if (facts) {
+            return {
+                room: facts.room,
+                pieces: [...facts.pieces].map(([name, { anchor: [x, y, z], mount, faces, standoff, size, on }]) => ({ id: name, file, name, turn: 0, x, y, z, on, mount, faces, standoff, size })),
+            };
+        }
         const from = this.library.get(file);
         if (!from) return null;
         const floor = new THREE.Box3();
@@ -277,29 +316,12 @@ export class PackPieces {
         ];
     }
 
-    /** A file that is one model, whatever is in it: it stands on the ground by its lowest point. */
-    private addModel(name: string, root: THREE.Object3D): void {
-        if (this.has(NATURE_FILE, name)) return;
-        matteModel(root, GLAZE);
-        const node = new THREE.Group();
-        node.name = name;
-        node.add(root);
-        node.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(node, true);
-        const middle = box.getCenter(new THREE.Vector3());
-        const size = box.getSize(new THREE.Vector3());
-        const models = this.library.get(NATURE_FILE) ?? { file: NATURE_FILE, floorY: 0, shell: [], sources: new Map<string, Source>() };
-        models.sources.set(name, { node, anchor: new THREE.Vector3(middle.x, box.min.y, middle.z), mount: 'stand', faces: 0, standoff: size.z / 2, size, on: null });
-        this.library.set(NATURE_FILE, models);
-    }
-
     private source(file: number, name: string): Source | undefined {
         const sources = this.library.get(file)?.sources;
-        for (const known of namesFor(name)) {
-            const source = sources?.get(known);
-            if (source) return source;
-        }
-        return undefined;
+        // Among all the room's pieces: another of its kind may be here before it is.
+        const all = this.facts.get(file)?.pieces ?? sources;
+        const known = namesFor(name).find(each => all?.has(each));
+        return known === undefined ? undefined : sources?.get(known);
     }
 
     private takeApart(root: THREE.Object3D, file: number): FileOfPieces {
