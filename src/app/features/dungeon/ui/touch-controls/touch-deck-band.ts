@@ -16,8 +16,9 @@
  *   resting at the bottom, where thumbs are. The box goes in the band
  *   between them, under the HUD dock (the chat bar) when there is room for
  *   it there, otherwise under the shoulder row alone, covering the chat.
- *   When the deck has no band at all (the café's portrait fill shrinks it
- *   to its controls) the box goes over the canvas, above the shoulder row.
+ *   When the deck has no band at all (the portrait fill, and a floor on a
+ *   tall phone, shrink it to its controls) the box goes over the canvas,
+ *   above the shoulder row and the chat's icon over it.
  * - **Landscape**: the controls float in the corners and along the bottom
  *   edge. The box keeps to the middle column, clear of the stick and L on
  *   the left and the diamond and R on the right (the same inset each side,
@@ -128,8 +129,12 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     for (const top of [underDock, underRow]) {
         if (floor - top >= minBandHeight) return { top, right: 0, bottom: height - floor, left: 0 };
     }
-    // No band in the deck: over the canvas, above the shoulder row.
-    return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor), left: 0 };
+    // No band in the deck: over the canvas, above the shoulder row. Above the
+    // chat's icon too, where that stands between the two (a tall phone held
+    // upright, upright-layout.ts): half of it was under the box. The floor's
+    // log there is a band of its own, and the box may stand on it.
+    const icons = present(above).filter(r => r.bottom <= rowTop + 1 && r.bottom - r.top < minBandHeight);
+    return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor, ...icons.map(r => r.top)), left: 0 };
 }
 
 /** Which of the landscape deck's controls step aside for what is drawn over them. */

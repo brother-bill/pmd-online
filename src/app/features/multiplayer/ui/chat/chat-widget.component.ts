@@ -84,6 +84,7 @@ import { HudDockItemDirective } from '../../../../shared/components/overlays/hud
 import { CHAT_SAID_ID, HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -347,6 +348,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.snug]="phoneLayout.snug()"
+            [class.fills-band]="inDock && upright.plan()?.logFills"
             [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
@@ -441,6 +443,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="move" />
                 </button>
                 }
+                @if (chat.panelOpen() || !upright.plan()?.logFills) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold" data-wheel-avoid
@@ -451,6 +454,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (click)="onCornerPress()">
                     <app-hud-icon [name]="cornerExpanded() ? 'chevron-down' : 'chevron-up'" />
                 </button>
+                }
                 @if (movable()) {
                 <!-- Resize (#6128 item 2): the grip on the top-right corner.
                      The panel keeps its left edge and its foot, so up or
@@ -668,6 +672,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 }
             </div>
             } @else if (soloLog()) {
+            @if (!upright.plan()?.logFills) {
             <!-- Where the chat's own button stands: a stray tap here used to
                  open the composer (player report, owner 2026-12-22), so
                  alone on a floor it opens the log, as the corner arrow does.
@@ -681,6 +686,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     {{ t(cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.open') }}
                 </button>
             </div>
+            }
             } @else {
             <!-- Log-only: no footer, but one line saying when there will be
                  one, since chat is hidden until the guild induction and
@@ -1420,7 +1426,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 .chat-panel, .chat-panel.with-keyboard {
                     top: calc(
                         100vw / var(--pmd-game-aspect, 1.78) +
-                            var(--pmd-touch-shoulder-h, 64px) + 8px
+                            var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 8px
                     );
                     left: 8px;
                     right: 8px;
@@ -1428,7 +1434,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     width: auto;
                     max-height: calc(
                         100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
-                            var(--pmd-touch-shoulder-h, 64px) - 16px -
+                            var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) - 16px -
                             env(safe-area-inset-bottom)
                     );
                 }
@@ -1533,6 +1539,19 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             @media (hover: none) and (pointer: coarse) {
                 .chat-panel.in-dock {
                     max-height: var(--pmd-touch-dock-room, 48dvh);
+                }
+
+                /* A floor on a tall phone held upright (upright-layout.ts):
+                   the short band between the picture and the L / START / R
+                   row is the log's own, so it fills it and does not fold. */
+                .chat-panel.in-dock.fills-band {
+                    --upright-band: calc(100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px - env(safe-area-inset-bottom, 0px));
+                    height: var(--pmd-touch-dock-room, var(--upright-band));
+                    max-height: var(--pmd-touch-dock-room, var(--upright-band));
+                }
+
+                .chat-panel.fills-band .chat-log {
+                    max-height: none;
                 }
 
                 /* Composing too: a friend's name and the 44px head over the
@@ -3595,6 +3614,8 @@ export class ChatWidgetComponent {
     protected readonly touch = inject(TouchDeviceService);
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
+    /** On a floor of a tall phone held upright the log has a band to fill (`logFills`). */
+    protected readonly upright = inject(UprightLayoutService);
     private readonly inputBindings = inject(InputBindingsService);
 
     /**
@@ -3633,6 +3654,7 @@ export class ChatWidgetComponent {
     protected readonly logFolded = computed(
         () =>
             !this.chat.panelOpen() &&
+            !this.upright.plan()?.logFills &&
             this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.snug()).log === 'collapsed',
     );
 

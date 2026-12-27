@@ -649,6 +649,8 @@ import type {
 import { devFlag } from '../../../shared/lib/util/debug-query';
 import type { DungeonDevAction, DungeonDevRefusal } from '../services/dungeon-dev-actions';
 import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
+import { uprightRestZoom } from '../../../core/services/touch-device/upright-layout';
+import { UprightLayoutService } from '../../../core/services/touch-device/upright-layout.service';
 import { StoryDevStateService } from '../../../core/services/dev-state/story-dev-state.service';
 import { PhoneLayoutService } from '../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost, type BossGroupMember } from './boss-floor';
@@ -914,6 +916,7 @@ export class DungeonScene extends BaseScene {
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DEV_TOOLS);
+    private readonly uprightLayout = inject(UprightLayoutService);
     /**
      * True from RETURN_TO_HUB until the settlement's results are up (or it
      * returned without any). The settlement awaits its save writes, and on a
@@ -2339,7 +2342,7 @@ export class DungeonScene extends BaseScene {
         // a `startFollow` of your own here (a raw one silently puts the
         // camera back on the world-pixel grid, which is the walk judder).
         this.followLeader();
-        this.cameras.main.setZoom(BALANCE.dungeonZoom.base);
+        this.cameras.main.setZoom(this.dungeonBaseZoom());
         this.zoomWasUnlocked = false;
 
         // Click or tap to walk, the right button held to face (#4540); bound
@@ -7275,15 +7278,21 @@ export class DungeonScene extends BaseScene {
         const arena = this.miniArena();
         if (arena) return this.arenaRestZoom(arena);
         const painted = this.bossBackdrop?.paintedRect();
-        if (!painted || this.secretRoom) return BALANCE.dungeonZoom.base;
+        if (!painted || this.secretRoom) return this.dungeonBaseZoom();
         const camera = this.cameras.main;
-        return arenaFillZoom(painted, { width: camera.width, height: camera.height });
+        return arenaFillZoom(painted, { width: camera.width, height: camera.height }, this.dungeonBaseZoom());
+    }
+
+    /** `dungeonZoom.base`, or for a picture taller than wide the one that shows no more of the floor than the phone does sideways. */
+    private dungeonBaseZoom(): number {
+        const { width, height } = this.cameras.main;
+        return uprightRestZoom({ width, height }, () => this.uprightLayout.sideways(), BALANCE.dungeonZoom.base, DungeonConfig.TILE.TILE_SIZE);
     }
 
     /** A mini boss's arena at rest: `arenaZoom` with its shout up, then without, eased between the two. */
     private arenaRestZoom(arena: PitMiniArena): number {
         const now = this.time?.now ?? 0;
-        const target = arenaZoom(arena, zoom => this.arenaOverhead(arena, zoom), this.cameras.main.height, this.arenaCovers());
+        const target = arenaZoom(arena, zoom => this.arenaOverhead(arena, zoom), this.cameras.main.height, this.arenaCovers(), this.dungeonBaseZoom());
         const view = (this.arenaView ??= { shoutUntil: 0 });
         const eased = (): number => {
             const { ease } = view;

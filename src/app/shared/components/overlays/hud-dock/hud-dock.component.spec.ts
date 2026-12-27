@@ -430,7 +430,7 @@ describe('HudDockComponent — the float lane takes no room (owner 2026-12-09)',
     it('goes into the canvas strip on a portrait phone, and under the row, clear of the deck, in landscape', () => {
         const css = styles();
         const portrait = css.slice(css.indexOf('(orientation: portrait) {'), css.indexOf('(orientation: landscape) {'));
-        expect(portrait).toMatch(/\.hud-dock-float \{\s*bottom: calc\(100% \+ var\(--pmd-touch-shoulder-h, 64px\) \+ 16px\);/);
+        expect(portrait).toMatch(/\.hud-dock-float \{\s*bottom: calc\(100% \+ var\(--pmd-touch-band-gap, var\(--pmd-touch-shoulder-h, 64px\)\) \+ 16px\);/);
         const landscape = css.slice(css.indexOf('(orientation: landscape) {'), css.indexOf('(max-height: 500px)'));
         expect(landscape).toMatch(/\.hud-dock-float \{\s*top: calc\(100% \+ 0\.5em\);/);
         expect(landscape).toContain('var(--pmd-touch-end-band, 0px)');

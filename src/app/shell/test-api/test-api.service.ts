@@ -83,6 +83,7 @@ import type { IDungeonAnimationDriver } from '../../shared/lib/pokemon-sprite/pm
 import { SceneService } from '../../core/services/scene/scene.service';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { Scenes } from '../../shared/enums/scenes';
+import { DungeonConfig } from '../../shared/lib/floor-generator/tile-config';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -1127,6 +1128,14 @@ export class TestApiService implements TestApiHookSink {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /** The floor the camera shows, in tiles, and its zoom (`scripts/capture-dungeon-upright.cjs`). */
+            dungeonView: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (scene?.scene.key !== Scenes.Dungeon) return null;
+                const { width, height, zoom } = scene.cameras.main;
+                const tile = zoom * DungeonConfig.TILE.TILE_SIZE;
+                return { across: width / tile, down: height / tile, zoom };
+            },
             /**
              * Is the floor LIVE — will `useMove`/`waitTurn` reach the round
              * loop, or be dropped on the floor?

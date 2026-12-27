@@ -398,6 +398,35 @@
     --ui-motion-shift: 1;
 }
 
+// A tall phone held upright, on a floor and in town (upright-layout.ts): the
+// L / START / R row stands low, just over the stick, and the log or the chat's
+// icon stands over it. What hangs under the canvas (the HUD dock, the open
+// chat) then starts right under it, not under the row. The town's bag keeps
+// the row and the icon over it live: 52px of dock, then the row. Unset, both
+// are the row's own height.
+:root[data-upright-row-low] {
+    --pmd-touch-band-gap: 0px;
+    --pmd-touch-sheet-gap: 0px;
+}
+
+:root[data-upright-row-low='town'] {
+    --pmd-touch-sheet-gap: 116px;
+}
+
+// The dungeon menu's sheets there. Under the tall picture they would have half
+// the room they had under the strip, so they go up over it instead, and leave
+// 240px of it in sight, more than the whole strip. The bag, whose list needs a
+// box of its own, always does; any other page only as far as its rows need.
+:root[data-upright-row-low='floor'] .pmd-band-sheet-pane .ground-menu.sheet {
+    &.bag-sheet {
+        top: min(240px, calc(100vw / var(--pmd-game-aspect, 1.78)));
+    }
+
+    &:not(.bag-sheet) {
+        max-height: calc(100% - 240px);
+    }
+}
+
 // WCAG 2.2.2 / 2.3.3: a player who has asked their OS for less motion gets
 // fades instead of movement everywhere the token is honoured.
 @media (prefers-reduced-motion: reduce) {
