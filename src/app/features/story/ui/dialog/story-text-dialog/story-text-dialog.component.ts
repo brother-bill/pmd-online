@@ -992,23 +992,19 @@ export type StoryTextResult = Record<string, string>;
                is what keeps the focus ring off the glyph. */
             .advance-hint {
                 position: absolute;
-                /* 6px in from where the bare glyph used to sit: the pane's
-                   --lib-game-ring-clearance floor gives this control 6px of
-                   padding (that is what the focus ring is drawn in), so the
-                   offsets come off to land the ▼ where it always was. */
                 right: 6px;
                 bottom: 0;
                 /* A 44px target on screen (2.5.8, and the thumb on a
                    phone): the glyph alone was 25x33. The pane is zoomed, so
-                   44 screen px is 44px times its inverse. The ▼ stays in the
-                   bottom-right corner it always sat in, and the box grows up
-                   and left from it. */
+                   44 screen px is 44px times its inverse. The ▼ stands in the
+                   middle, so the focus ring is drawn evenly around it (owner
+                   2026-12-27: in the corner it looked misaligned). */
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
                 min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
                 box-sizing: border-box;
                 display: flex;
-                align-items: flex-end;
-                justify-content: flex-end;
+                align-items: center;
+                justify-content: center;
                 background: none;
                 border: none;
                 color: inherit;
