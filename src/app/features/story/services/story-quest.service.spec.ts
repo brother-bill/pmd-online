@@ -22,6 +22,8 @@ describe('StoryQuestService', () => {
     let bag: { itemId: string; qty: number; stickyQty: number }[];
     let storage: { itemId: string; qty: number; lockedQty: number }[];
     let storyFlags: Record<string, boolean>;
+    /** What a saved run elsewhere holds in its bag. */
+    let parkedBag: string[];
 
     beforeEach(() => {
         acceptMission = vi.fn();
@@ -39,12 +41,16 @@ describe('StoryQuestService', () => {
         grant = vi.fn(async () => 'bag');
         bag = [];
         storage = [];
+        parkedBag = [];
         const getMissions = vi.fn(async () => [{ id: 'story-return-ribbon', acceptedAt: '2026-12-15T09:00:00.000Z' }]);
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: SaveService,
-                    useValue: { acceptMission, mutateProfile, getMissions, getBag: async () => bag, getStorage: async () => storage },
+                    useValue: {
+                        acceptMission, mutateProfile, getMissions, getBag: async () => bag, getStorage: async () => storage,
+                        inParkedBag: async (itemId: string) => parkedBag.includes(itemId),
+                    },
                 },
                 {
                     provide: StoryStateService,
@@ -140,6 +146,13 @@ describe('StoryQuestService', () => {
             bag = [];
             storage = [{ itemId: KEEPSAKE_ITEMS.ribbon, qty: 0, lockedQty: 1 }];
             await service.accept(ribbon);
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it('hands over nothing while a saved run elsewhere has it in its bag', async () => {
+            acceptMission.mockResolvedValue('accepted');
+            parkedBag = [KEEPSAKE_ITEMS.ribbon];
+            await TestBed.inject(StoryQuestService).accept(ribbon);
             expect(grant).not.toHaveBeenCalled();
         });
 

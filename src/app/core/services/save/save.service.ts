@@ -202,6 +202,7 @@ import {
     type BagWayHome,
 } from './suspended-runs';
 import { hasLiveHands, liveHands, ownHandItems, settledSave, withHand, withSettledHands } from './parked-hands';
+import { parkedRunBlocksJob } from './parked-job';
 import { sosWalletBackFlag, sosWalletHeldFlag, sosWalletIsAway } from './sos-wallet';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -4153,6 +4154,11 @@ export class SaveService {
         return (await this.db.listRunStates()).find(row => row.dungeonId === dungeonId) ?? null;
     }
 
+    /** Is `itemId` in a parked run's bag? A run takes the town bag in with it, so neither bag nor storage says. */
+    async inParkedBag(itemId: string): Promise<boolean> {
+        return (await this.db.listRunStates()).some(run => run.inventory.some(slot => slot.itemKey === itemId && slot.count > 0));
+    }
+
     /** The parked rows whose bag is on its way home (`bagWayHome`). */
     private async homewardRuns(dungeonId?: string): Promise<PmdRunState[]> {
         const rows = (await this.db.listRunStates()).filter(row => dungeonId === undefined || row.dungeonId === dungeonId);
@@ -4767,12 +4773,12 @@ export class SaveService {
      * player rescue counts toward neither (`holdsJobPlace`).
      */
     async acceptMission(mission: Mission): Promise<MissionAcceptance> {
-        // A parked expedition freezes the mission ledger (2026-07-15):
-        // a job accepted now would ride a run quicksaved BEFORE it existed
-        // — resuming could complete it retroactively against old floors.
-        // Finish or abandon the expedition first. Applies to EVERY board
-        // (daily/story/rescue all accept through here).
-        if ((await this.db.listRunStates()).length > 0) return 'expedition';
+        // A run parked in the job's OWN dungeon was saved before the job
+        // existed: resuming it could complete the job against old floors.
+        // Finish or abandon that run first. A run parked anywhere else has
+        // nothing to do with it (`parkedRunBlocksJob`). Applies to EVERY
+        // board (daily/story/rescue all accept through here).
+        if (parkedRunBlocksJob(await this.db.listRunStates(), mission.dungeonId)) return 'expedition';
         return this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
             const missions = await this.readMissions();

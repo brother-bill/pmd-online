@@ -36,6 +36,7 @@ import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { parkedRunBlocksJob } from '../../../../../core/services/save/parked-job';
 import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
@@ -2198,7 +2199,7 @@ export class BulletinBoardDialogComponent {
         if (this.guilds.myGuild() === null && this.rescueJobs().some(rescueFromGuildmate)) void this.guilds.loadMine();
     }
 
-    /** One shared notice for every job type blocked by a parked expedition. */
+    /** One shared notice for every job type blocked by a run parked in the job's own dungeon. */
     private expeditionNotice(): string {
         return this.t('story.board.notice.expedition');
     }
@@ -2216,7 +2217,7 @@ export class BulletinBoardDialogComponent {
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
-        if ((await this.db.listRunStates()).length > 0) {
+        if (parkedRunBlocksJob(await this.db.listRunStates(), job.dungeonId)) {
             this.notice.set(this.expeditionNotice());
             return;
         }

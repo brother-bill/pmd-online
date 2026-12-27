@@ -247,6 +247,17 @@ Rules added 2026-07-11 (implemented):
   parked doc RESUMES it instead of starting fresh (a fresh run's first
   quicksave shares the doc id and would clobber the parked loot), for the
   pit too, and party follows sit out when a parked doc exists.
+- **A saved run refuses only the jobs of its own dungeon** (owner
+  2026-12-27). Until then any saved run, the Pit's too, refused every job on
+  every board. The reason holds for one dungeon: a job taken after the save
+  could be finished on resume against floors laid before it. So a job is
+  refused while a run is saved in the job's dungeon, one waiting for a rescue
+  included (`parkedRunBlocksJob`, `core/services/save/parked-job.ts`), and
+  taken otherwise. A run stages its own dungeon's jobs alone, and the Pit, a
+  raid and a story run stage none, so a run resumed later neither pays nor
+  loses a job taken meanwhile (`saved-run-jobs.spec.ts`). A quest's keepsake
+  in a saved run's bag counts as held: taking the quest again hands over no
+  second one.
 - **A resume carries the home bag too** (player report 2026-12-03). The
   parked stacks come back exactly as the quicksave wrote them, and then the
   home bag is carried in on top, the same move a fresh run makes

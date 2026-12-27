@@ -2236,6 +2236,13 @@ export class DungeonScene extends BaseScene {
         this.peerMegaWatch.clear();
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
+        // The last visit's jobs too. A Save & leave ends a visit without
+        // settling them, and the Pit, a raid and a bout never load their own:
+        // a run resumed there went on paying the jobs of the dungeon before.
+        this.activeMissions = [];
+        this.sharedMissionsDone = new Set();
+        this.foundMissionItems = new Set();
+        this.settledMissionItemClaims = new Map();
     }
 
     override async onCreate() {

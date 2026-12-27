@@ -52,15 +52,18 @@ export class StoryQuestService {
      * to storage, or the make-room panel asks. One grant per ACCEPTANCE (the
      * id carries the doc's acceptance time), so a keepsake dropped on a floor
      * comes back with the job abandoned and taken again, and a save that
-     * still holds one is not handed a second.
+     * still holds one is not handed a second, one in the bag of a parked
+     * run included.
      */
     private async handOver(itemId: string, missionId: string): Promise<void> {
-        const [missions, bag, storage] = await Promise.all([
+        const [missions, bag, storage, parked] = await Promise.all([
             this.save.getMissions(),
             this.save.getBag(),
             this.save.getStorage(),
+            this.save.inParkedBag(itemId),
         ]);
         const held =
+            parked ||
             bag.some(row => row.itemId === itemId && row.qty > 0) ||
             storage.some(row => row.itemId === itemId && row.qty + row.lockedQty > 0);
         if (held) return;
