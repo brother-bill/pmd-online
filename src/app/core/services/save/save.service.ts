@@ -3272,15 +3272,22 @@ export class SaveService {
             docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0 })),
             caps,
         );
+        // Issued together, so the database writes them in a batch or two: the
+        // visit after a limit goes up can move hundreds of rows. Each write
+        // is one whole row, so one that fails or never lands leaves that row
+        // as it was. All are waited for before the save's lock is let go.
+        const writes: Promise<unknown>[] = [];
         for (const [i, doc] of docs.entries()) {
             const { qty, lockedQty } = balanced[i];
             if (qty <= 0 && lockedQty <= 0 && !Object.keys(doc.collapseReceipts ?? {}).length && !Object.keys(doc.tutorialSkipReceipts ?? {}).length) {
                 // Sweep fully-empty rows left behind by locked-side withdrawals
-                await doc.remove();
+                writes.push(doc.remove());
             } else if (qty !== doc.qty || lockedQty !== (doc.lockedQty ?? 0)) {
-                await doc.incrementalPatch({ qty, lockedQty });
+                writes.push(doc.incrementalPatch({ qty, lockedQty }));
             }
         }
+        const failed = (await Promise.allSettled(writes)).find(write => write.status === 'rejected');
+        if (failed) throw failed.reason;
     }
 
     /**

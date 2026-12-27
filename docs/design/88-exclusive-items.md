@@ -395,9 +395,10 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
   EoS's bag either). Bags are 28 to 56 slots by rank (`rank.config.ts`), so
   a full type family is 4 slots. A swap spends its inputs, so a Globe is 1
   slot where its three inputs were 3. That is EoS's trade, kept.
-- **Storage.** Kangaskhan, one space per copy (doc 57 §1). 910 kinds is four
-  times what doc 57 sized her top tier against (about 220). Nobody holds
-  them all, and the limit stays a choice for a hoarder.
+- **Storage.** Kangaskhan, one space per copy (doc 57 §1). Her ladder was
+  sized against about 220 kinds, so on 2026-12-27 the owner raised it to 200
+  at Normal and 1,000 at Guildmaster (doc 57 §2). That holds every exclusive
+  item, but not one of everything she takes.
 - **The bag row** (doc 85's `app-bag-row`) gets a "works from the bag"
   marker, in glyph and word. The item box names who it helps on the current
   team.

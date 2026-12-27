@@ -7763,6 +7763,12 @@ export const BALANCE = {
      */
     cursorListWindow: 6,
     /**
+     * Storage rows the make-room panel draws at once (doc 57 §2, 2026-12-27).
+     * A page of a column that scrolls, so it need not fit the screen: about a
+     * phone's height of rows, and three of a 1080p desktop's.
+     */
+    makeRoomStorageRows: 12,
+    /**
      * Left-stick deflection that counts as one step in the dungeon ground
      * menu (the d-pad's twin there — up/down walk, left/right page the bag).
      * The chat keyboard's number, for the same reason: a step per DELIBERATE

@@ -905,7 +905,9 @@ describe('player wiki derived tables', () => {
 
     it('states both storage limits', () => {
         const text = section('items').topics.find(t => t.title === 'Storage limits')!.bullets!.join(' ');
-        expect(text).toContain(`${RANK_TIERS[0].storageCap} to ${RANK_TIERS[RANK_TIERS.length - 1].storageCap} spaces`);
+        expect(text).toContain('Kangaskhan keeps 200 to 1,000 spaces of dungeon items, by team rank.');
+        expect(RANK_TABLE.rows.map(row => row[RANK_TABLE.headings.indexOf('Kangaskhan storage (spaces)')]))
+            .toEqual(['200', '250', '300', '350', '400', '500', '600', '700', '850', '1,000']);
         expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
         expect(text).toContain('an item that does not stack takes one per copy');
         expect(text).toMatch(/one per stack/);
