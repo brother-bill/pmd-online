@@ -81,7 +81,6 @@ function fixture(rounds: number, first: EntityAction = { type: 'wait' }) {
         } as never,
     );
     engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => true;
     engine.puppetEnemyPhase = () => true;
     // Scheduling is controlled by promises, independent of wall-clock speed.
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame')

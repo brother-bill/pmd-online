@@ -201,10 +201,10 @@ function bufferClient(net: FakeNet, id: string, partner: string): BufferClient {
     };
     engine.puppetEnemyPhase = () => !sync.isHosting();
     engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => sync.isSelfEngaged();
+    engine.mpStepAges = to => sync.ownStepAges(to, adapter.stats.travelSpeed ?? 1);
     sync.onReplayPending = () => { adapter.tickIdleWait(); };
-    sync.onRoundAdvanced = (round, engaged) =>
-        engine.requestExternalTick(round, engaged).catch(error => {
+    sync.onRoundAdvanced = (round, ages) =>
+        engine.requestExternalTick(round, ages).catch(error => {
             if (active) {
                 tickErrors.push(error);
                 throw error;
@@ -624,7 +624,7 @@ describe('Unstuck on a live co-op floor (ticket 2026-10-06)', () => {
         let release!: () => void;
         const held = new Promise<void>(resolve => { release = resolve; });
         const tick = guest.sync.onRoundAdvanced!;
-        guest.sync.onRoundAdvanced = (round, engaged) => held.then(() => tick(round, engaged));
+        guest.sync.onRoundAdvanced = (round, ages) => held.then(() => tick(round, ages));
         try {
             expect(host.walker.press({ type: 'wait' })).toBe(true);
             await settle(1);
