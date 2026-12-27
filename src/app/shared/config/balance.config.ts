@@ -6207,6 +6207,13 @@ export const BALANCE = {
     spawnSpriteRetryMs: 250,
 
     /**
+     * Longest Mega Evolving waits for the Mega's sprite, ms. It is awaited
+     * inside the round, so past this the body transforms in the art it has
+     * and the new one is drawn when it comes (`drawLateMega`).
+     */
+    megaSpriteHoldMs: 4000,
+
+    /**
      * A round still running this long after the leader's action, ms, lets the
      * ground menu open on it (`DungeonTurnStore.menuOpensInHold`): a round
      * that never ended used to leave the player no way to the menu either.
