@@ -36,16 +36,17 @@ export const environment = {
     /**
      * Where the purchased art packs' files are, with a slash at the end
      * (`shared/config/pack-assets.ts`); empty = the packs are off. Dev reads
-     * them from this computer's own pack server. Production stays empty until
-     * the owner has put the files on the CDN (`environment.spec.ts`).
+     * them from this computer's own pack server. The files must be on the CDN
+     * before a build with this address ships. A changed set of files gets a
+     * folder of its own (`v2`), so no cached copy is ever stale.
      */
-    packsUrl: '',
+    packsUrl: 'https://assets.tahatime.com/packs/v1/',
     /**
      * Turn the furniture players own into the packs' (`furniture-swaps.config.ts`; owner's yes, 2026-12-23).
      * It does nothing until `packsUrl` is set, for what players are given would have no art before.
      */
     furnitureConversion: true,
-    yardPieces: false,
+    yardPieces: true,
     // Always the published PMD_REGISTRY_PUBLIC_KEY: a production build never
     // reads this (registryPublicKeyFor), and environment.spec.ts keeps it empty.
     registryPublicKey: '',
