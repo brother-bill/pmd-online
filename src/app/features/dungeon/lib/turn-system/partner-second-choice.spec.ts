@@ -28,7 +28,7 @@ const SIZE = 7;
 const onFloor = (pos: GridPosition) => pos.x >= 0 && pos.x < SIZE && pos.y >= 0 && pos.y < SIZE;
 
 function body(id: string, at: GridPosition, over: Partial<DungeonEntity> = {}): DungeonEntity {
-    const self = {
+    const self: DungeonEntity = {
         id,
         speciesName: 'Bulbasaur',
         pokemonId: '0001',
@@ -41,7 +41,11 @@ function body(id: string, at: GridPosition, over: Partial<DungeonEntity> = {}): 
         statuses: [],
         waitForAction: (context: Parameters<DungeonEntity['waitForAction']>[0]) =>
             Promise.resolve(EnemyAI.decide(self, context)),
-        executeAction: vi.fn(() => Promise.resolve()),
+        // As `EnemyEntity` does: it turns to where the action is aimed
+        executeAction: vi.fn((action: EntityAction) => {
+            if (action.direction) self.direction = action.direction;
+            return Promise.resolve();
+        }),
         destroy: vi.fn(),
         ...over,
     } as unknown as DungeonEntity;

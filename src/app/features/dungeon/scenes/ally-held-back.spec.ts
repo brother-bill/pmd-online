@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { Mission } from '@singularity/pmd-contracts';
 
 import { DungeonScene } from './dungeon.scene';
@@ -325,7 +325,7 @@ describe('a floor torn down while the team is still walking in', () => {
     /** Pikachu's sprite waits for `finish`; everyone else's loads at once. */
     async function secondPartnerLoading(freshEntry: boolean) {
         const h = run();
-        const { loadPokemon } = (h.scene as unknown as { pokemonLoader: { loadPokemon: ReturnType<typeof vi.fn> } }).pokemonLoader;
+        const { loadPokemon } = (h.scene as unknown as { pokemonLoader: { loadPokemon: Mock<(scene: unknown, id: string, species: string) => Promise<unknown>> } }).pokemonLoader;
         if (!freshEntry) {
             h.arrive(OPEN, 1);
             await h.party(true);
@@ -363,6 +363,59 @@ describe('a floor torn down while the team is still walking in', () => {
         expect(h.body(PIKA.id)?.stats.hp).toBe(freshEntry ? createRosterStats(PIKA).maxHp : 7);
         // It never missed a floor, so nothing is said of it.
         expect(h.lines).toEqual([]);
+    });
+});
+
+describe('a leader switch asked for while another is under way', () => {
+    /** The scene's own guard over its own host; only the rebuild is a stand-in, held until `finish`. */
+    async function switching(promptOpen = true) {
+        const h = run();
+        h.arrive(OPEN, 1);
+        await h.party(true);
+        let finish: () => void = () => undefined;
+        const rebuildLeaderSprite = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+        Object.assign(h.scene, {
+            leaderEntry: member('r-lead', 0),
+            rebuildLeaderSprite,
+            refreshLeaderSwitchLock: () => undefined,
+            turnEngine: {
+                playerPromptOpen: () => promptOpen,
+                getPpSnapshot: () => [], getMoveLinks: () => undefined, regenerateOnLeaving: () => undefined,
+            },
+        });
+        const { dungeonTurnStore, saveService, session } = h.scene as unknown as Record<string, object>;
+        Object.assign(dungeonTurnStore, {
+            dungeonActive: () => true, isPlayerTurn: () => true, canSwitchLeader: () => true, leaderSwitchLocked: () => false,
+        });
+        Object.assign(saveService, { setLeader: async () => undefined, getLeader: async () => BULU });
+        Object.assign(session, { reannounceIdentity: async () => undefined });
+        const ask = (id: string) => call(h.scene, 'switchLeader', id) as Promise<string | null>;
+        return { h, ask, rebuildLeaderSprite, finish: () => finish() };
+    }
+
+    it('waits its turn, and is taken once the team stands', async () => {
+        const { h, ask, rebuildLeaderSprite, finish } = await switching();
+        const first = ask(BULU.id);
+        await vi.waitFor(() => expect(rebuildLeaderSprite).toHaveBeenCalledOnce());
+        const carried = [...h.state.allyCarry.keys()];
+        expect(carried).toEqual(expect.arrayContaining(['r-lead', PIKA.id]));
+
+        expect(await ask(PIKA.id)).toBe('not-your-turn');
+        expect([...h.state.allyCarry.keys()]).toEqual(carried);
+        expect(rebuildLeaderSprite).toHaveBeenCalledOnce();
+
+        finish();
+        expect(await first).toBeNull();
+        const second = ask(PIKA.id);
+        await vi.waitFor(() => expect(rebuildLeaderSprite).toHaveBeenCalledTimes(2));
+        finish();
+        expect(await second).toBeNull();
+    });
+
+    it('is refused while the floor is still being built, whatever the phase says', async () => {
+        const { ask, rebuildLeaderSprite } = await switching(false);
+        expect(await ask(BULU.id)).toBe('not-your-turn');
+        expect(rebuildLeaderSprite).not.toHaveBeenCalled();
     });
 });
 
