@@ -6212,6 +6212,19 @@ export const BALANCE = {
     spawnSpriteTries: 3,
     spawnSpriteRetryMs: 250,
 
+    /** How often a page on screen notes that it is still alive, ms (`TabCrashMarkerService`, the `ran` and `away` tags). */
+    tabCrashBeatMs: 10_000,
+
+    /**
+     * How many species of a floor's spawn pool a PHONE loads ahead of any
+     * reinforcement (`TurnEngine.prewarmSpawnPool`), the likeliest first. A
+     * desktop loads them all. A pool is up to 28 species at about 11 MiB of
+     * sheets each, and as much again in decoded images, and Safari ends a tab
+     * that holds too much (Sentry PMD-ONLINE-HA, 2026-12-27). One that was not
+     * loaded ahead is fetched as it arrives, within `spawnSpriteHoldMs`.
+     */
+    phoneSpawnPrewarm: 6,
+
     /**
      * Longest Mega Evolving waits for the Mega's sprite, ms. It is awaited
      * inside the round, so past this the body transforms in the art it has

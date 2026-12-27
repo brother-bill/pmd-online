@@ -643,6 +643,11 @@ export class CutsceneStage {
         return manager;
     }
 
+    /** Every manager this stage hands its actors from, for a sweep that must leave them (`PokemonLoaderService.sweepStretch`). */
+    heldManagers(): PokemonSpriteManager[] {
+        return [...this.managers.values()];
+    }
+
     /** The non-base-coat managers this stage holds for a species. */
     private coatsOf(species: string): PokemonSpriteManager[] {
         return [...this.managers.entries()]

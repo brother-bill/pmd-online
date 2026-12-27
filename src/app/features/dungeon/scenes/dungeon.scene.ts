@@ -15935,6 +15935,19 @@ export class DungeonScene extends BaseScene {
         ally.updateStatusIndicator(ally.statuses ?? []);
     }
 
+    /**
+     * Give back the sheets of Pokémon this floor did not ask for: the last
+     * floors' wild ones (`PokemonLoaderService.sweepStretch`). The leader's
+     * caches and the cutscene stage hold theirs across floors, so those stay.
+     */
+    private freeLeftSprites(): void {
+        this.pokemonLoader.sweepStretch(this, new Set([
+            ...(this.leaderManager ? [this.leaderManager] : []),
+            ...this.pokemonManagers.values(),
+            ...(this.cutsceneStage?.heldManagers() ?? []),
+        ]));
+    }
+
     /** Hold `manager` as the leader's sprite, drawn in `coat`. */
     private holdLeaderSprite(manager: PokemonSpriteManager | undefined, coat: SpriteVariant): void {
         this.leaderManager = manager;
@@ -18200,6 +18213,7 @@ export class DungeonScene extends BaseScene {
             ? BALANCE.floorEntryReducedFadeMs
             : BALANCE.floorEntryFadeOutMs);
         if (!faded || this.sceneVisit !== visit) return;
+        this.pokemonLoader.beginStretch();
 
         void this.persistLeader().catch(
             this.crashReports.reportRejection('dungeon/persist-leader'),
@@ -18277,6 +18291,8 @@ export class DungeonScene extends BaseScene {
 
         // Re-initialize turn system
         await this.initTurnSystem(spawnX, spawnY, false);
+        // The way out of a side room leads back to the same wild Pokémon.
+        if (!toSecretRoom && this.sceneVisit === visit) this.freeLeftSprites();
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
