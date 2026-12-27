@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -58,7 +60,8 @@ describe('DungeonHudOverlayComponent', () => {
         localStorage.removeItem('pmd:ui-settings');
     });
 
-    it('puts the bar away on a touch phone on its side until the player asks for the slim row (owner 2026-12-23)', () => {
+    it('keeps the bar in sight on a touch phone on its side, whatever was chosen before (owner 2026-12-27)', () => {
+        localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, dungeonHud: { slimBar: 'collapsed' } }));
         const touch = signal(true);
         TestBed.overrideProvider(TouchDeviceService, { useValue: { isTouchDevice: touch, isPortraitTouch: signal(false) } });
         const { media, store, host, render } = setup(true);
@@ -66,17 +69,19 @@ describe('DungeonHudOverlayComponent', () => {
         render();
         const bar = () => host.querySelector<HTMLElement>('.bottom-bar')!;
         expect(host.querySelector('.hud-frame')!.classList).toContain('sideways');
-        expect(bar().hidden).toBe(true);
-        // What keeps a player alive stays: HP, Belly and the floor, the map, the party, the warnings
+        expect(bar().hidden).toBe(false);
         expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-vitals', 'app-dungeon-floor-pill']);
         for (const region of ['.party-region', '.map-slot', '.banner-slot', '.requests-slot']) {
             expect(host.querySelector(region)!.classList.contains('folded'), region).toBe(false);
         }
-        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'expanded');
+        // The open log takes the requests' room, and gives it back.
+        const log = TestBed.inject(PictureLogService);
+        log.open.set(true);
         render();
-        expect(bar().hidden).toBe(false);
-        TestBed.inject(UiSettingsService).setDungeonHud('slimBar', 'collapsed');
-        // Upright, on a tablet or in a small window the bar is as it was
+        expect(host.querySelector('.requests-slot')!.classList).toContain('folded');
+        log.open.set(false);
+        render();
+        expect(host.querySelector('.requests-slot')!.classList).not.toContain('folded');
         media.set(PORTRAIT_QUERY, true);
         render();
         expect(bar().hidden).toBe(false);
@@ -84,6 +89,15 @@ describe('DungeonHudOverlayComponent', () => {
         touch.set(false);
         render();
         expect(bar().hidden).toBe(false);
+    });
+
+    it('keeps the HUD clear of a notch on a phone on its side', () => {
+        const css = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss'), 'utf8')
+            + readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts'), 'utf8');
+        for (const side of ['left', 'right']) {
+            expect(css).toMatch(new RegExp(`\\$safe-${side}: calc\\(env\\(safe-area-inset-${side}, 0px\\) / var\\(--ui-scale, 1\\)\\)`));
+            expect(css).toMatch(new RegExp(`\\n\\s+${side}: calc\\([^;]*safe-${side}`));
+        }
     });
 
     it('puts each piece in its region while a floor is up (doc 69 §3)', () => {

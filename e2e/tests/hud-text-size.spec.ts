@@ -385,8 +385,6 @@ test.describe('the bar on a phone', () => {
         await expectSettingMovesBar(page, '393x873', ['slot', 'arrow', 'bag', 'menu', 'move', 'move name']);
 
         await page.setViewportSize({ width: 844, height: 390 });
-        // The slim row is the player's to ask for there; until then there is no bar to size.
-        await page.evaluate(() => (window as any).__pmdTestApi.setDungeonHud('slimBar', 'expanded'));
         await expect(page.locator('.bottom-bar')).toBeVisible();
         await expectSettingMovesBar(page, '844x390', ['move', 'move name']);
     });

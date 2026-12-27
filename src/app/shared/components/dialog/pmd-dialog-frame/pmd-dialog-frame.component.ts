@@ -900,7 +900,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 padding: 0;
                 border: 0;
                 border-radius: 0;
-                box-shadow: none;
+                --pmd-frame-radius: var(--pmd-frame-edge);
+                /* Beside a notch and under the home bar the frame's color
+                   goes on, not the game (owner 2026-12-27). */
+                box-shadow: 0 0 0 100vmax rgb(22, 33, 68);
                 grid-template-columns: minmax(0, 1fr) auto;
                 grid-template-rows: minmax(0, 1fr);
                 grid-template-areas: none;
@@ -979,9 +982,10 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 box-sizing: border-box;
                 min-height: var(--pmd-frame-pin-min);
                 margin: 0 calc(-1 * var(--pmd-dialog-pad-x)) var(--ui-space-4, 8px);
-                padding-block: max(
-                    var(--pmd-frame-pad-y),
-                    calc(var(--pmd-frame-pad-y) + (var(--pmd-frame-close-size) - 1lh) / 2)
+                /* --pmd-frame-pin-pad: a pinned row as tall as the X by itself. */
+                padding-block: var(
+                    --pmd-frame-pin-pad,
+                    max(var(--pmd-frame-pad-y), calc(var(--pmd-frame-pad-y) + (var(--pmd-frame-close-size) - 1lh) / 2))
                 );
                 padding-inline: var(--pmd-dialog-pad-x)
                     calc(var(--pmd-frame-close-size) + var(--ui-space-4, 8px) + var(--pmd-dialog-pad-x));

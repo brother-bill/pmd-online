@@ -821,6 +821,34 @@ import {
                     font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
                 }
 
+                /* A floor of a phone on its side: !, the log's button and
+                   START, as in the upright row (owner 2026-12-27). */
+                .with-log .log {
+                    position: fixed;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    bottom: calc(8px + env(safe-area-inset-bottom));
+                    width: 44px;
+                    padding: 0;
+                    border-radius: 999px;
+                }
+
+                .with-log .log.open {
+                    border-color: var(--pmd-gold);
+                    background: var(--pmd-gold);
+                    color: #16161c;
+                    text-shadow: none;
+                }
+
+                .with-log .report {
+                    right: calc(50% + 30px);
+                }
+
+                .with-log .start {
+                    left: calc(50% + 30px);
+                    transform: none;
+                }
+
                 /* A sheet docked to the right edge holds R and the diamond
                    aside while it is up (TouchDeckYieldService: the 2D
                    decorate browser's side sheet, 2026-11-30), so they never

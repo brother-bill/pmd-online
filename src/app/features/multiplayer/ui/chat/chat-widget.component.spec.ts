@@ -1800,23 +1800,17 @@ describe('ChatWidgetComponent — alone on a floor, by touch', () => {
 
     const COMPOSER = ['.talk-input', '.talk-open', '.quick-btn', '.keyboard-toggle', '.send-btn', '.channel-btn'];
 
-    it('on its side: one icon, named for the log, and nothing to write with', async () => {
+    it('on its side: the newest two lines on the picture, as upright, and the field once opened', async () => {
         const ui = await soloFloor('touch', { touch: true, short: true });
         expect(ui.panel()).toBeNull();
-        expect(ui.root.querySelector('.log-rest')?.getAttribute('aria-label')).toBe('dungeon.hud.log.open');
+        const open = ui.root.querySelector<HTMLButtonElement>('.hud-dock-picture .log-strip button')!;
+        expect(open.getAttribute('aria-label')).toBe('dungeon.hud.log.open');
         for (const selector of COMPOSER) expect(ui.root.querySelector(selector), selector).toBeNull();
-    });
-
-    it('on its side in a party: the open log has the way into chat beside it', async () => {
-        const ui = await soloFloor('touch', { touch: true, short: true });
-        ui.session.join('QK7PW3');
+        open.click();
         ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.log-rest')!.click();
-        ui.detect();
-        ui.root.querySelector<HTMLButtonElement>('.compact-chat')!.click();
-        ui.detect();
-        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()?.classList.contains('over-picture')).toBe(true);
         expect(ui.input()).not.toBeNull();
+        expect(ui.chat.panelOpen(), 'the log, never the composer').toBe(false);
     });
 
     it('upright: the footer is one button, named for the log, and nothing to write with', async () => {
@@ -1994,11 +1988,11 @@ describe('ChatWidgetComponent — Settings → Chat on Hide', () => {
                 ui.store.addMessage('Pikachu used Thunder Shock!');
             }
             ui.detect();
-            expect(ui.panel() ?? ui.root.querySelector('.chat-icon, .log-rest'), `${scene}: shown first`).not.toBeNull();
+            expect(ui.panel() ?? ui.root.querySelector('.chat-icon, .log-strip'), `${scene}: shown first`).not.toBeNull();
 
             hide(ui);
             expect(ui.panel(), scene).toBeNull();
-            expect(ui.root.querySelector('.chat-icon, .log-rest'), scene).toBeNull();
+            expect(ui.root.querySelector('.chat-icon, .log-strip'), scene).toBeNull();
             expect(ui.root.querySelector('[role="log"]'), scene).toBeNull();
             hide(ui, 'show');
             TestBed.resetTestingModule();
@@ -3017,33 +3011,21 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
      * which the dock's touch landscape rule places top-left between the party
      * column and HP / Belly; upright it stays in the band under the canvas.
      */
-    it('on a touch screen on its side, rests a floor\'s log in the start lane, never the minimap\'s corner', async () => {
+    it('on a touch screen on its side, rests a floor\'s log on the picture, never the minimap\'s corner', async () => {
         const ui = await setup(Scenes.Dungeon, { touch: true, short: true });
-        const lane = () => ui.root.querySelector('app-hud-dock .hud-dock-start');
-        // Off a floor: the same lane, resting as its icon on a screen this short.
-        expect(lane()?.querySelector('.chat-icon')).not.toBeNull();
-        expect(ui.root.querySelector('.chat-panel.dock-left')).toBeNull();
-
         ui.store.startDungeon();
+        ui.store.addMessage('Pikachu used Thunder Shock!');
         ui.detect();
-        // Put away it is an icon there; opened, the panel takes its place.
-        const icon = ui.root.querySelector<HTMLButtonElement>('.log-rest')!;
-        expect(lane()?.contains(icon)).toBe(true);
-        icon.click();
-        ui.detect();
-        const panel = ui.panel()!;
-        expect(lane()?.contains(panel)).toBe(true);
-        expect(panel.classList).toContain('dock-left');
-        // Not the desktop's bottom-left corner and its bar-sized measure.
-        expect(panel.classList).not.toContain('dock-start');
-
-        // Composing still opens in screen space, and resting comes back to
-        // the lane.
+        const on = (selector: string) => ui.root.querySelector(`app-hud-dock .hud-dock-picture ${selector}`);
+        expect(on('.log-strip')).not.toBeNull();
+        expect(ui.root.querySelector('app-hud-dock .hud-dock-start .chat-icon')).toBeNull();
+        // Composing stays there too, and Escape puts the lines back.
         ui.press('t');
         ui.detect();
-        expect(inWidget(ui.panel())).toBe(true);
+        expect(on('.chat-panel')).toBe(ui.panel());
         ui.press('Escape');
-        expect(lane()?.contains(ui.panel()!)).toBe(true);
+        ui.detect();
+        expect([ui.panel(), on('.log-strip') !== null]).toEqual([null, true]);
     });
 
     it('on a touch screen held upright, keeps a floor\'s log under the canvas, in the end row', async () => {
@@ -3981,9 +3963,11 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then the panel 
         floor.store.startDungeon();
         floor.detect();
         expect(icon(floor)).toBeNull();
-        // The floor rests as the log's own icon, which opens the log.
+        // The floor rests as the log's newest lines, which open the log.
         expect(floor.panel()).toBeNull();
-        expect(floor.root.querySelector('.log-rest')).not.toBeNull();
+        floor.store.addMessage('Pikachu used Thunder Shock!');
+        floor.detect();
+        expect(floor.root.querySelector('.log-strip')).not.toBeNull();
     });
 
     it('stands beside L for what is taller than a few lines: Quick Chat and the on-screen keyboard', async () => {
@@ -4024,7 +4008,8 @@ describe('ChatWidgetComponent — a phone on its side: the icon, then the panel 
  * "the corner arrow does not collapse the log" on a touch screen held
  * sideways. The chevron flipped and the panel did not change, because the
  * fold drew the newest two lines and the deck's room had already capped the
- * panel at about that. Folded on its side the log is now the chat bar alone.
+ * panel at about that. On its side the log is on the picture now, and the
+ * touch row's button opens and closes it (owner 2026-12-27).
  *
  * jsdom lays nothing out, so this reads which of the widget's emitted rules
  * apply to each element on a given screen (its media blocks evaluated
@@ -4078,7 +4063,6 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
     /** How many transcript rows a player sees on `screen`. */
     function drawnRows(ui: Awaited<ReturnType<typeof setup>>, screen: Screen): number {
         const log = ui.panel()?.querySelector('.chat-log');
-        // Put away on its side, the panel is gone for its icon.
         if (!log || declared(log, 'display', screen) === 'none') return 0;
         return Array.from(log.children).filter(row => declared(row, 'display', screen) !== 'none').length;
     }
@@ -4105,30 +4089,27 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
     }
 
     const arrow = (ui: Awaited<ReturnType<typeof setup>>) =>
-        ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold, .log-rest')!;
+        ui.root.querySelector<HTMLButtonElement>('.log-head button.log-fold')!;
 
-    it('tells the touch deck where the open composer is, on its side on a floor, until it closes', async () => {
+    it('tells the touch deck where the open log is, on its side, until it closes', async () => {
         const BOX = { left: 12, top: 12, right: 832, bottom: 194 };
         const drawn = vi
             .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
             .mockImplementation(() => new DOMRect(BOX.left, BOX.top, BOX.right - BOX.left, BOX.bottom - BOX.top));
         try {
-            const { ui, turn } = await sidewaysOnAFloor();
+            const { ui } = await sidewaysOnAFloor();
             const deck = TestBed.inject(TouchDeckYieldService);
-            const compose = (open: boolean) => {
-                ui.chat.panelOpen.set(open);
+            expect(deck.covers(), 'the resting lines take no control\'s place').toEqual([]);
+            for (const open of [() => TestBed.inject(PictureLogService).toggle(), () => ui.press('t')]) {
+                open();
                 ui.detect();
-            };
-            expect(deck.covers(), 'the resting log keeps clear of the deck by itself').toEqual([]);
-            compose(true);
-            expect(deck.covers()).toEqual([BOX]);
-            turn(UPRIGHT);
-            expect(deck.covers(), 'upright it stands under the shoulder row').toEqual([]);
-            turn(SIDEWAYS);
-            expect(deck.covers()).toEqual([BOX]);
-            compose(false);
-            expect(deck.covers()).toEqual([]);
-            compose(true);
+                expect(deck.covers()).toEqual([BOX]);
+                ui.press('Escape');
+                ui.detect();
+                expect(deck.covers()).toEqual([]);
+            }
+            ui.press('t');
+            ui.detect();
             ui.fixture.destroy();
             expect(deck.covers(), 'nothing is left behind').toEqual([]);
         } finally {
@@ -4136,46 +4117,34 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
         }
     });
 
-    it('puts the log away to one icon on its side, and opens it with nothing round it (owner 2026-12-22)', async () => {
+    it('rests as two lines on its side, or one where there is no room for two and the leader', async () => {
         const { ui } = await sidewaysOnAFloor();
-        // A phone starts with the log folded: no panel, no chat bar, one named button.
-        expect(ui.panel()).toBeNull();
-        const icon = ui.root.querySelector<HTMLButtonElement>('.log-rest')!;
-        expect(icon.getAttribute('aria-label')).toBe('dungeon.hud.log.open');
-        expect(icon.getAttribute('aria-expanded')).toBe('false');
-        expect(icon.dataset['hudGroup'], 'F6 still lands on the log').toBe('log');
-
-        icon.click();
+        const lines = () => [...ui.root.querySelectorAll('.log-strip-lines > *')].map(line => line.textContent?.trim());
+        const layout = TestBed.inject(PhoneLayoutService);
+        expect(lines()).toEqual(['Four happened.', 'Five happened.']);
+        layout.setSideLogRoom(76);
         ui.detect();
-        expect(ui.chat.panelOpen(), 'the log, never the composer').toBe(false);
-        expect(ui.root.querySelector('.log-rest')).toBeNull();
-        expect(arrow(ui).getAttribute('aria-expanded')).toBe('true');
-        expect(drawnRows(ui, SIDEWAYS)).toBe(ui.panel()!.querySelector('.chat-log')!.children.length);
-        // The log beside one column of buttons: no title row and no footer
-        expect(ui.panel()!.classList.contains('compact-log')).toBe(true);
-        expect(ui.root.querySelector('.input-row')).toBeNull();
-
-        arrow(ui).click();
+        expect(lines()).toEqual(['Five happened.']);
+        layout.setSideLogRoom(170);
         ui.detect();
-        expect(ui.panel()).toBeNull();
-        expect(ui.root.querySelector('.log-rest')).not.toBeNull();
+        expect(lines()).toHaveLength(2);
+        layout.setSideLogRoom(76);
+        layout.setSideLogRoom(null);
+        ui.detect();
+        expect(lines(), 'turned upright').toHaveLength(2);
     });
 
-    it('a first run on its side opens with the log up and the locked-chat note in the scroller under it', async () => {
+    it('before chat unlocks the log opened on its side has the line saying when', async () => {
         const ui = await setup(Scenes.Dungeon, { touch: true, short: true, chatRemembered: false });
         ui.store.startDungeon();
         ui.store.addMessage('Pikachu used Thunder Shock!');
         ui.detect();
+        expect(ui.root.querySelector('.log-strip')).not.toBeNull();
+        TestBed.inject(PictureLogService).toggle();
         ui.detect();
-        const log = ui.panel()!.querySelector('.chat-log')!;
-        expect(log.querySelector('.message')).not.toBeNull();
-        expect(log.lastElementChild?.classList.contains('unlock-notice')).toBe(true);
+        expect(ui.panel()!.querySelector('.chat-log .message')).not.toBeNull();
         expect(ui.root.querySelectorAll('.unlock-notice')).toHaveLength(1);
-        // It can still be put away
-        arrow(ui).click();
-        ui.detect();
-        expect(ui.panel()).toBeNull();
-        expect(ui.root.querySelector('.log-rest')).not.toBeNull();
+        expect(ui.input()).toBeNull();
     });
 
     it('keeps the two-line fold upright, where the band under the canvas has room for it', async () => {
@@ -4190,36 +4159,22 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
         expect(drawnRows(ui, UPRIGHT)).toBe(total);
     });
 
-    it('collapses and expands on every press, turned either way any number of times, aria-expanded saying what is drawn', async () => {
+    it('collapses and expands on every press upright, however often the phone was turned', async () => {
         const { ui, turn } = await sidewaysOnAFloor();
-        turn(UPRIGHT);
-        const total = ui.panel()!.querySelector('.chat-log')!.children.length;
-        for (const screen of [SIDEWAYS, UPRIGHT, SIDEWAYS, UPRIGHT, SIDEWAYS]) {
-            turn(screen);
+        for (let round = 0; round < 3; round++) {
+            turn(SIDEWAYS);
+            expect(ui.root.querySelector('.log-strip'), 'on its side: the lines').not.toBeNull();
+            turn(UPRIGHT);
+            const total = ui.panel()!.querySelector('.chat-log')!.children.length;
             for (let press = 0; press < 2; press++) {
                 const was = arrow(ui).getAttribute('aria-expanded');
                 arrow(ui).click();
                 ui.detect();
                 const expanded = arrow(ui).getAttribute('aria-expanded');
-                const where = `${screen['orientation']}, press ${press + 1}`;
-                expect(expanded, where).not.toBe(was);
-                const drawn = drawnRows(ui, screen);
-                if (expanded === 'true') expect(drawn, where).toBe(total);
-                else expect(drawn, where).toBe(screen === SIDEWAYS ? 0 : 2);
+                expect(expanded, `round ${round}, press ${press}`).not.toBe(was);
+                expect(drawnRows(ui, UPRIGHT)).toBe(expanded === 'true' ? total : 2);
             }
         }
-    });
-
-    it('still closes the composer from the arrow on its side, the fold kept', async () => {
-        const { ui } = await sidewaysOnAFloor();
-        ui.press('t');
-        expect(ui.chat.panelOpen()).toBe(true);
-        expect(drawnRows(ui, SIDEWAYS)).toBe(ui.panel()!.querySelector('.chat-log')!.children.length);
-        arrow(ui).click();
-        ui.detect();
-        expect(ui.chat.panelOpen()).toBe(false);
-        expect(arrow(ui).getAttribute('aria-expanded')).toBe('false');
-        expect(drawnRows(ui, SIDEWAYS)).toBe(0);
     });
 });
 

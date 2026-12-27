@@ -281,7 +281,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
         <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
-        <div #system class="system" data-hud-group="system" [hidden]="slimSlots() !== null" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
+        <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
             @if (panel()) {
             <!-- Only where the bar has no room for the eight slots -->
             <button
@@ -314,6 +314,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <app-hud-icon class="glyph" name="bag" />
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.items.bag') }}</span>
             </button>
+            <!-- A phone on its side has START beside the row for the menu -->
+            @if (slimSlots() === null || !deckShown()) {
             <button
                 type="button"
                 libGameBtn
@@ -326,6 +328,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <app-hud-icon class="glyph" name="menu" />
                 <span class="label">{{ t('dungeon.hud.items.menu') }}</span>
             </button>
+            }
         </div>
     `,
     styles: [
@@ -762,6 +765,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 height: auto;
                 padding: 0;
 
+                gap: calc(3 * var(--ui-real-px, 1px));
+
                 .strip:not([hidden]) {
                     display: block;
                 }
@@ -772,8 +777,22 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                     gap: calc(3 * var(--ui-real-px, 1px));
                 }
 
+                /* Bag is first, beside the moves: the slots are what gives way. */
+                .system {
+                    order: -1;
+                    flex-direction: row;
+                    gap: calc(3 * var(--ui-real-px, 1px));
+                }
+
+                .sys {
+                    flex: none;
+                    width: var(--quick-slot-size);
+                    height: var(--quick-slot-size);
+                }
+
                 /* No panel behind it here: solid, for the numbers over snow */
-                .slot {
+                .slot,
+                .sys {
                     --lib-game-btn-bg: var(--dhud-panel-bg);
                 }
 
@@ -1029,9 +1048,14 @@ export class DungeonQuickItemsComponent {
         return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
     });
 
+    /** The touch deck is up. */
+    protected readonly deckShown = computed(() =>
+        touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden()),
+    );
+
     /** "R +4" while the touch deck and its R are up; hidden, or on a pad, the pad's own button. */
     protected slimMoreMark(): string {
-        const r = touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden())
+        const r = this.deckShown()
             ? 'R'
             : this.inputDevice.padGlyph(LibGamepadButton.RT);
         return `${r} +${this.slimMore()}`;

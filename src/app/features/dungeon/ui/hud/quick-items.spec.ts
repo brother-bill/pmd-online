@@ -412,12 +412,13 @@ describe('the Bag and Menu buttons', () => {
 });
 
 describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-23)', () => {
-    it('draws as many quick slots as fit beside four moves', () => {
-        // The moves keep room for a long name on two lines before a slot is drawn
+    it('draws as many quick slots as fit beside four moves and the bag', () => {
+        // The moves keep room for a long name on two lines, and Bag its place, before a slot is drawn
         const normal = slimBarControlPx(1.3 / 3);
-        expect(slimSlotCount(318, normal), '640x360').toBe(1);
-        expect(slimSlotCount(396, normal), 'a 812 px phone with a notch').toBe(2);
+        expect(slimSlotCount(318, normal), '640x360').toBe(0);
+        expect(slimSlotCount(396, normal), 'a 812 px phone with a notch').toBe(1);
         expect(slimSlotCount(522, normal), '844x390').toBe(4);
+        expect(slimSlotCount(522, normal, 2), 'with a Menu button too').toBe(3);
         expect(slimSlotCount(200, normal), 'no room').toBe(0);
         expect(slimSlotCount(2000, normal), 'never past the first four').toBe(4);
         expect(slimSlotCount(522, normal * 2), 'the largest HUD size: the moves come first').toBe(0);
@@ -431,7 +432,7 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         expect(slimRowShort(sideways[1])).toBe(false);
     });
 
-    it('is the first quick slots alone: no arrows, count, Bag or Menu, and a key still presses any slot', () => {
+    it('is the bag and the first quick slots: no arrows or count, Menu only without START, and a key still presses any slot', () => {
         const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, ORB));
         view.fixture.componentRef.setInput('slimSlots', 2);
         view.flush();
@@ -439,7 +440,8 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         expect(row.hidden).toBe(false);
         expect(Array.from(row.querySelectorAll('button'), b => (b as HTMLElement).dataset['quickSlot'])).toEqual(['1', '2']);
         expect(view.host.querySelector('.page-count')).toBeNull();
-        expect(view.host.querySelector<HTMLElement>('.system')!.hidden).toBe(true);
+        expect(view.host.querySelector<HTMLElement>('.system')!.hidden).toBe(false);
+        expect(view.host.querySelector('.system .bag')).not.toBeNull();
         expect(view.comp.pageCount()).toBe(1);
         view.comp.press(2);
         expect(view.used).toEqual([{ slot: 2, bagIndex: 2 }]);

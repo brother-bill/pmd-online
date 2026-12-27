@@ -249,37 +249,25 @@ test('at the largest text no name is cut short, and held sideways the dungeon me
     await out.tap();
     await largest(false);
 
-    // Sideways, with the log open: nothing of the menu is under it.
+    // Sideways, with the log open: the menu takes its place, and closed, the log's lines are back.
     await page.setViewportSize({ width: 844, height: 390 });
-    const log = page.locator('.chat-panel.compact-log');
-    const folded = page.locator('.log-rest');
-    await expect(log.or(folded).first()).toBeVisible();
-    if (await folded.isVisible()) await folded.tap();
+    const log = page.locator('.chat-panel.over-picture');
+    const lines = page.locator('.log-strip');
+    await expect(lines).toBeVisible();
+    await page.locator('app-touch-controls .pill.log').tap();
     await expect(log).toBeVisible();
     await start.tap();
     const menu = page.locator('app-dungeon-ground-menu .ground-menu');
     await expect(menu.locator('.menu-title')).toContainText('Actions');
-    /** Whose the points are where the log and the menu cross. */
-    const crossing = () => page.evaluate(() => {
-        const of = (selector: string) => document.querySelector(selector)!;
-        const [logBox, menuBox] = ['.chat-panel.compact-log', 'app-dungeon-ground-menu .ground-menu'].map(s => of(s).getBoundingClientRect());
-        const [left, right] = [Math.max(logBox.left, menuBox.left), Math.min(logBox.right, menuBox.right)];
-        const [top, bottom] = [Math.max(logBox.top, menuBox.top), Math.min(logBox.bottom, menuBox.bottom)];
-        const owners: string[] = [];
-        for (let x = left + 4; x < right - 2; x += 8) {
-            for (let y = top + 4; y < bottom - 2; y += 8) {
-                const hit = document.elementFromPoint(x, y);
-                owners.push(hit?.closest('.ground-menu') ? 'menu' : hit?.closest('.chat-panel') ? 'log' : `${hit?.tagName}`);
-            }
-        }
-        return [...new Set(owners)];
-    });
-    await expect.poll(crossing, { message: 'where the open log and the menu cross' }).toEqual(['menu']);
+    await expect(log).toHaveCount(0);
+    // Its resting lines stay, under the menu.
+    await expect.poll(() => lines.evaluate(el => {
+        const [log, over] = [el, document.querySelector('app-dungeon-ground-menu .ground-menu')!].map(e => e.getBoundingClientRect());
+        const x = (Math.max(log.left, over.left) + Math.min(log.right, over.right)) / 2;
+        const y = (Math.max(log.top, over.top) + Math.min(log.bottom, over.bottom)) / 2;
+        return !!document.elementFromPoint(x, y)?.closest('.ground-menu');
+    })).toBe(true);
     await start.tap();
     await expect(menu).toHaveCount(0);
-    // Closed, the log takes a tap again.
-    await expect.poll(() => log.evaluate(el => {
-        const box = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2));
-    })).toBe(true);
+    await expect(lines).toBeVisible();
 });

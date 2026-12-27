@@ -648,6 +648,11 @@ interface MoveCard {
                     line-height: 0.68;
                 }
 
+                /* Two lines over the type and PP, with air above and under */
+                .card.card:not(.short) {
+                    height: max(#{chrome.$slim-control}, calc(46 * var(--ui-real-px, 1px)));
+                }
+
                 .card.short .name {
                     -webkit-line-clamp: 1;
                 }

@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, input, output } 
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
- * The dungeon's log at rest on a phone held upright (owner 2026-12-27): its
- * newest two lines on a see-through strip at the picture's foot, right over
- * the dungeon's bar. The whole strip is one button, which opens the log; it
- * takes no other tap.
+ * The dungeon's log at rest on a phone (owner 2026-12-27): its newest two
+ * lines on a see-through strip. Upright it is at the picture's foot, right
+ * over the dungeon's bar; on its side it is under HP and Belly, from the party
+ * panel to the requests. The whole strip is one button, which opens the log;
+ * it takes no other tap.
  *
  * Only how the log RESTS there. How it looks open is
  * `chat-log-sheet.component.ts`'s, and the two are separate on purpose, so
@@ -67,6 +68,19 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 --lib-game-btn-bg: transparent;
                 --lib-game-btn-bg-hover: transparent;
                 --lib-game-btn-bg-active: rgba(255, 255, 255, 0.12);
+            }
+
+            @media (orientation: landscape) {
+                .log-strip {
+                    position: fixed;
+                    top: calc(var(--hud-pill-block-end, 30px) + 6px);
+                    right: auto;
+                    bottom: auto;
+                    left: calc(var(--hud-party-inline-end, 60px) + 8px);
+                    width: calc(100vw - var(--hud-party-inline-end, 60px) - var(--hud-side-log-end, 50vw) - 16px);
+                    min-width: 9em;
+                    max-width: 30em;
+                }
             }
 
             /* The quick wheels stand over the picture: nothing under them. */

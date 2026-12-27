@@ -37,8 +37,10 @@ $bar-start: max(0px, #{$log-inline} - #{$gutter} + 10px);
    :root in client px; the canvas box is the viewport there, so
    over --ui-scale it is design px from the box's edges, less the
    frame's own gutter). 0 with no deck drawn. */
-$deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
-$deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+$safe-left: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+$safe-right: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+$deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter} - #{$safe-left}));
+$deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter} - #{$safe-right}));
 $deck-bar-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
 /* The bar row: the bar and the Face strip over it. */
 $bar-row: calc(var(--dhud-bar-h, #{chrome.$bar-height}) + 56px);

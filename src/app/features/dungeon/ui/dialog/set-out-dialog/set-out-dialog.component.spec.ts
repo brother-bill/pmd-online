@@ -940,6 +940,8 @@ describe('SetOutDialogComponent', () => {
             expect(setOutLayoutFor(614)).toBe('wide');
             expect(setOutLayoutFor(560)).toBe('wide');
             expect(setOutLayoutFor(559)).toBe('narrow');
+            // A phone on its side has the width and not the height: three columns from 430.
+            expect([setOutLayoutFor(430, true), setOutLayoutFor(429, true)]).toEqual(['wide', 'narrow']);
         });
     });
 

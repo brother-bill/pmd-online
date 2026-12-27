@@ -1491,67 +1491,50 @@ after: `previews/hud-text-size/`.
 short side ≤ 500px):
 
 - **Desktop / tablet**: as §3.
-- **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is put away
-  unless the player asks for its slim row (below). A desktop window this
-  small has the bar its width has room for (above). Party cards and log
-  default collapsed. Minimap defaults small.
-  - **Decided (owner's yes, 2026-12-22, on the four-move pictures): the bar
-    is hidden by default.** The owner: "It just feels like it should
-    be opt in, otherwise hidden because all the functionality can be reached
-    through the joypad/gamepad buttons right?" The pictures:
-    [hidden](previews/landscape-3/1-hidden-by-default-844x390.png),
-    [in a fight](previews/landscape-3/3-in-a-fight-844x390.png),
-    [turned on, with four long-named moves](previews/landscape-4/1-four-moves-844x390.png),
-    [the same on the smallest phone](previews/landscape-4/2-four-moves-smallest-phone-640x360.png)
-    and [R with all eight slots](previews/landscape-4/3-R-opens-all-eight-844x390.png).
-    It is for a touch phone on its side alone
-    (`PhoneLayoutService.sideways`). Upright phones, tablets, desktops and
-    small desktop windows keep the bar they had.
-    - **What reaches each action with the bar hidden.**
-      `scripts/capture-phone-landscape.cjs` presses these on the on-screen
-      buttons of the real game, and fails if one does nothing:
-
-      | On the bar | By the on-screen buttons |
-      |---|---|
-      | Moves 1-4, and Restore on a move out of PP | L, then the move |
-      | Quick slots 1-8, and choosing an item for an empty one | R, then the slot |
-      | More | L |
-      | Menu | START, or X |
-      | Bag, and the later pages of the strip | START, then Items |
-      | Skip tutorial | its own button stays, on a tutorial floor; also START |
-      | Face in place, while held | hold Y and push the stick |
-      | Face in place, staying on | START, then Face in place; the Face button then shows, and a tap turns it off |
-
-    - **One thing only the row can do:** a tapped move is kept for your next
-      turn while the others are still acting. L, R and START open on your
-      turn only.
-    - **Turned on** in Settings, Controls, "Moves and items on screen"
-      (`DungeonHudPrefs.slimBar`), which the device remembers. It is off for
-      everybody until then.
-    - **On trial, off by default:** a Dev tools switch (`hudBarSide`) keeps the
-      four moves in sight there without the setting.
-    - **The slim row:** one row 42 CSS px high at the normal HUD size (31 at
-      the smallest, 83 at the largest), above START, with no panel.
-      First each known move, with its name, type and PP (or the word for why
-      it is shut), then the first quick slots. They are the bar's own
-      buttons drawn small, with the same names for a screen reader.
-      - **The moves come first.** A long name takes two lines at the HUD's
-        text floor ("Dynamic / Punch"), and a slot is left out before a name
-        is squeezed (`slimSlotCount`). Four moves are 66 CSS px each beside
-        one slot at 640×360, and 81 beside four at 844×390.
-      - **It never pages** and has no arrows. A mark on the last cell's edge,
-        "R +4", counts the slots it leaves out that hold an item and names
-        the button that opens all eight. It is not a control: a tap goes to
-        the cell. A screen reader hears it in words on the row. The whole bag
-        is START, then Items, a list that pages.
-    - **Always on screen:** HP, Belly, the floor and turn, the map, the party
-      column with its faces and HP, the wind warning, and the requests once
-      one is taken (left of the map).
-    - **L and R** stand level, 12 px over the face buttons, each centered
-      over its thumb's cluster.
-    - **The log** put away is one 44 px icon. Open, it scrolls, stops over L,
-      and on a first run starts open with the "Chat unlocks…" line last.
-    - **The menu and the bag** are centered over START.
+- **Phone, landscape (e.g. 844×390)**: on a touch phone the bar is one slim
+  row, always there (below). A desktop window this small has the bar its
+  width has room for (above). Party cards default collapsed. Minimap
+  defaults small.
+  - **Decided 2026-12-27 (owner): the bar is always there.** Players lost
+    their moves on turning the phone, and the owner: "the ability bar should
+    always be present even if we have some overlap". It had been hidden until
+    asked for in Settings since 2026-12-22, because the on-screen buttons
+    reach everything on it. They still do, and
+    `scripts/capture-phone-landscape.cjs` presses them: L for the moves, R for
+    all eight quick slots, START or X for the menu, hold Y to face in place.
+    The setting ("Moves and items on screen") and the Dev tools switch
+    `hudBarSide` are gone; a choice stored for them is dropped on reading.
+    It is for a touch phone on its side alone (`PhoneLayoutService.sideways`).
+  - **The slim row:** 42 CSS px high at the normal HUD size (31 at the
+    smallest, 83 at the largest; a name on two lines takes 46), above START.
+    First each known move, with its name, type and PP (or the word for why it
+    is shut), then the bag, then the first quick slots. They are the bar's
+    own buttons drawn small, with the same names for a screen reader.
+    - **The moves come first, then the bag.** A long name takes two lines at
+      the HUD's text floor ("Dynamic / Punch"), and a slot is left out before
+      a name is squeezed (`slimSlotCount`): none at 640×360, four at 844×390,
+      two there beside a notch. The Menu button is drawn only while the touch
+      buttons are hidden, since START is it.
+    - **It never pages** and has no arrows. A mark on the last cell's edge,
+      "R +4", counts the slots it leaves out that hold an item and names the
+      button that opens all eight. It is not a control: a tap goes to the
+      cell. A screen reader hears it in words on the row.
+  - **A notch and the home bar** (owner 2026-12-27: the party panel was under
+    the notch): every piece starts inside the screen's safe area
+    (`$safe-left`, `$safe-right`). `PMD_PROBE_NOTCH=1` on
+    `scripts/capture-hud-small-screens.cjs` draws it with an iPhone's.
+  - **The log** rests as its newest two lines under HP and Belly, from the
+    party panel to the requests (`chat-log-strip.component.ts`), or one line
+    where there is no room for two and the leader
+    (`PhoneLayoutService.setSideLogRoom`). The camera keeps the leader in the
+    middle of what the lines and the bar leave. The log button between ! and
+    START opens it, between the stick and the face buttons, with the chat
+    field; the requests step aside meanwhile, and the same button closes it.
+  - **Always on screen:** HP, Belly, the floor and turn, the map, the party
+    column with its faces and HP, the wind warning, and the requests once one
+    is taken (left of the map).
+  - **L and R** stand level, 12 px over the face buttons, each centered over
+    its thumb's cluster. **The menu and the bag** are centered over START.
 - **Phone, portrait**: the slim row (above). Party cards collapsed; the log
   in the band under the picture.
   - Shift+5 and R's wheel have all eight slots, whatever is in sight. An

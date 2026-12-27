@@ -858,7 +858,7 @@ app-chat-widget {
 // such a window too (owner 2026-12-26: "we can't really do that since its a
 // different color elsewhere"), docked or not, so the dock's items are named
 // one by one and the one that holds it is left out.
-[data-pmd-place] :is(#game-container > :not(app-hud-dock), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-screen-notice, app-story-text-dialog) {
+[data-pmd-place] :is(#game-container > :not(app-hud-dock), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)), app-screen-notice, app-story-text-dialog) {
     --pmd-panel-bg: #0a1024;
     --pmd-panel-top: #0a1024;
     --pmd-panel-surface: var(--pmd-place-card);
@@ -873,7 +873,7 @@ app-chat-widget {
     --pmd-dialog-frame-bg: var(--pmd-place-card);
 }
 
-[data-pmd-place] :is(:is(#game-container > :not(app-hud-dock), app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle)) {
+[data-pmd-place] :is(:is(#game-container > :not(app-hud-dock), app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon)) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle)) {
     --lib-game-btn-bg: #12182c;
     --lib-game-btn-bg-hover: #262f49;
     --lib-game-btn-bg-active: #323d5c;

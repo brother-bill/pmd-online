@@ -6460,10 +6460,6 @@
                 },
                 "referenceAria": "Referencia de controles",
                 "title": "Controles",
-                "slimBar": {
-                    "label": "Movimientos y objetos en pantalla",
-                    "hint": "Con el móvil en horizontal, dentro de una mazmorra. Sí: una fila pequeña muestra tus movimientos y los primeros objetos rápidos. En ambos casos, L abre los movimientos, R los ocho objetos rápidos y START y luego Objetos toda la bolsa."
-                },
                 "quickSlotsInstant": {
                     "label": "Usar al instante desde los accesos rápidos",
                     "hint": "No: un acceso rápido de objeto abre sus acciones (Usar, Dar, Lanzar), como la bolsa. Sí: pulsar un acceso usa el objeto al momento."
@@ -23492,9 +23488,7 @@
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
-            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor.",
-            "hudBarSide": "Barra con el móvil en horizontal: movimientos a la vista",
-            "hudBarSideHint": "Los cuatro movimientos están siempre en una fila fina entre la palanca y los botones."
+            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor."
         },
         "width": {
             "label": "Ancho del panel",

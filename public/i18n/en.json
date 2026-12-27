@@ -8453,10 +8453,6 @@
                     "nintendo": "Nintendo (X on top)",
                     "xbox": "Xbox (Y on top)"
                 },
-                "slimBar": {
-                    "label": "Moves and items on screen",
-                    "hint": "With your phone on its side in a dungeon. On: one small row shows your moves and first quick items. Either way, L opens your moves, R all eight quick items, and START then Items your whole bag."
-                },
                 "quickSlotsInstant": {
                     "label": "Quick slots use instantly",
                     "hint": "Off: a quick item slot opens the item's actions (Use, Give, Throw), as the bag does. On: pressing a slot uses the item at once."
@@ -23631,9 +23627,7 @@
             "classicCamp": "Old art",
             "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
             "convertFurniture": "Convert old furniture",
-            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save.",
-            "hudBarSide": "HUD bar, phone on its side: moves in sight",
-            "hudBarSideHint": "The four moves always stand in one slim row between the stick and the buttons."
+            "convertFurnitureHint": "Turns this save's old furniture into the art packs' when you walk into town, and pays the rest back. Reload the page first. The old pieces stay in the save."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",

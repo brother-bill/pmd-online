@@ -5,9 +5,11 @@ import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
-import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
+
+/** Two lines of log at the largest text and the leader under them. */
+const SIDE_LOG_TWO_LINES_PX = 110;
 
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on
@@ -35,9 +37,8 @@ export const PORTRAIT_QUERY = '(orientation: portrait)';
  *   (doc 69 §3 [F]).
  * - `under-canvas`: a touch screen held upright, in the band under the
  *   canvas strip and the deck's shoulder row, clear of the whole HUD.
- * - `picture`: a dungeon floor on a phone held upright (owner 2026-12-27): two
- *   lines on the picture's foot, over the bar, and open, a panel over the
- *   picture and the row of buttons (`PictureLogService`).
+ * - `picture`: a dungeon floor on a phone (owner 2026-12-27): two lines on the
+ *   picture, and open, a panel over it (`PictureLogService`).
  * - `left`: a touch screen on its side with its buttons up, whose stick
  *   stands bottom left. The top-left, held above L and the stick, on a floor
  *   (owner 2026-12-09, right of the party column and left of HP / Belly) and
@@ -116,7 +117,6 @@ export class PhoneLayoutService {
     /** The log is out of the item wheel's way: its eight cards need the width where the text is largest. */
     readonly logAway = computed(() => this.snug() && this.itemWheelUp());
 
-    private readonly devTools = inject(DEV_TOOLS);
     private readonly shortWindow = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_WINDOW_QUERY);
 
     /** The bottom bar's shape (`HudBarShape`), by the room there is; null on a touch phone on its side, which has its own. */
@@ -130,9 +130,6 @@ export class PhoneLayoutService {
             box: this.hudBox(),
         }) ? 'cards' : 'roomy';
     });
-
-    /** A touch phone on its side whose four moves are always in sight (Dev tools, off by default). */
-    readonly sidewaysMoves = computed(() => this.sideways() && this.devTools.isOn('hudBarSide'));
 
     /** On a floor low on space, the log rests as one line over the bar. A touch screen held upright has the band under the picture for it. */
     readonly logOverBar = computed(
@@ -152,7 +149,8 @@ export class PhoneLayoutService {
      * for a bottom-left log where it is not.
      */
     readonly chatLogPlacement = computed((): ChatLogPlacement => {
-        if (this.touch.isPortraitTouch()) return this.pictureLog.placed() ? 'picture' : 'under-canvas';
+        if (this.pictureLog.placed()) return 'picture';
+        if (this.touch.isPortraitTouch()) return 'under-canvas';
         return this.deck.corners() ? 'left' : 'corner';
     });
 
@@ -162,6 +160,14 @@ export class PhoneLayoutService {
      * leader clear of it.
      */
     readonly logOnPicture = signal<HTMLElement | null>(null);
+
+    /** How many lines the log rests as on the picture: one where a phone on its side has no room for two and the leader (`setSideLogRoom`). */
+    readonly logRestLines = signal<1 | 2>(2);
+
+    /** The room between HP and the bar on a phone on its side, in CSS px; null anywhere else. */
+    setSideLogRoom(room: number | null): void {
+        this.logRestLines.set(room !== null && room < SIDE_LOG_TWO_LINES_PX ? 1 : 2);
+    }
 
     /**
      * Whether the player may move or resize the log themselves (the drag and

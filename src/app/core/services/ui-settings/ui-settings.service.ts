@@ -168,7 +168,6 @@ export class UiSettingsService {
     private readonly _language = signal<GameLanguage | undefined>(undefined);
     private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _dungeonHudSnug = signal<Partial<SnugHudFolds>>({});
-    private readonly situationalHud = signal<Partial<DungeonHudPrefs>>({});
     private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
     private readonly _onScreenControls = signal<OnScreenControls>(ON_SCREEN_CONTROLS_DEFAULT);
     private readonly _touchButtonsHidden = signal(false);
@@ -460,17 +459,8 @@ export class UiSettingsService {
      * is a HUD short of room (`PhoneLayoutService.snug`): its folds are its own.
      */
     dungeonHudPrefs(phone: boolean, snug = false): DungeonHudPrefs {
-        const prefs = resolveDungeonHudPrefs({ ...this.situationalHud(), ...this._dungeonHud() }, phone);
+        const prefs = resolveDungeonHudPrefs(this._dungeonHud(), phone);
         return snug ? { ...prefs, ...SNUG_HUD_FOLDS, ...this._dungeonHudSnug() } : prefs;
-    }
-
-    /**
-     * Defaults for the moment the player is in (a first run on a phone opens
-     * the log), over the layout's and under the player's own choice. Never
-     * stored: `{}` puts the layout's back.
-     */
-    setSituationalDungeonHud(defaults: Partial<DungeonHudPrefs>): void {
-        this.situationalHud.set(defaults);
     }
 
     /** Record one dungeon HUD choice; it then overrides the layout default. */
