@@ -337,6 +337,12 @@ export class FakeSyncedMusic {
         this.rate = 1;
     }
 
+    /** The page went to the background: `AudioGraphService` paused the element, and leaves its start to the run. */
+    pausedByPage(): void {
+        this.setPosition(this.audioMs());
+        this.paused = true;
+    }
+
     /** The stream runs dry: position frozen until `resume()`. */
     stall(): void {
         this.setPosition(this.audioMs());

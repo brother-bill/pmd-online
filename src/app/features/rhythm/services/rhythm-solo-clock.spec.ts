@@ -6,6 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { RHYTHM } from '../config/rhythm.config';
 import { AudioGraphService } from '../../../core/services/audio-graph/audio-graph.service';
 import { MusicService } from '../../../core/services/music/music.service';
+import type { SyncedHealth, SyncedPlayResult } from '../../../core/services/music/music.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { RHYTHM_CLOCK } from './rhythm-transport';
 import { RhythmService } from './rhythm.service';
@@ -37,13 +38,15 @@ describe('RhythmService: the solo song clock', () => {
     let now = 0;
     let element: number | null = null;
     let current: string | null = null;
-    const seekSynced = vi.fn(async () => 'playing' as const);
+    let health: SyncedHealth = 'playing';
+    const seekSynced = vi.fn<(positionMs: () => number) => Promise<SyncedPlayResult>>(async () => 'playing');
 
     beforeEach(async () => {
         now = 10_000;
         element = null;
         current = null;
-        seekSynced.mockClear();
+        health = 'playing';
+        seekSynced.mockReset().mockResolvedValue('playing');
         vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => CHART }));
         TestBed.configureTestingModule({
             providers: [
@@ -62,6 +65,7 @@ describe('RhythmService: the solo song clock', () => {
                             return 'playing';
                         },
                         seekSynced,
+                        syncedHealth: () => health,
                     },
                 },
                 { provide: AudioGraphService, useValue: { outputLatencyMs: () => 0, contextTimeMs: () => null } },
@@ -128,5 +132,43 @@ describe('RhythmService: the solo song clock', () => {
         // The mock seek lands where the run is; the clock follows the element again.
         element = 1_200;
         expect(await frameAt(GRACE + 1_250)).toBeCloseTo(1_200, -1);
+    });
+
+    /** Into the song, then `awayMs` on a hidden page: the music paused under the run, and no frame ran. */
+    async function awayFor(awayMs: number): Promise<number> {
+        await frameAt(0);
+        element = 16;
+        await frameAt(16);
+        element = 2_000;
+        await frameAt(2_000);
+        health = 'paused';
+        element = null;
+        return frameAt(2_000 + awayMs);
+    }
+
+    it('goes on from where the clock says after a while in the background, and takes the music there', async () => {
+        expect(await awayFor(5_000)).toBeCloseTo(7_000, -1);
+
+        expect(seekSynced).toHaveBeenCalledTimes(1);
+        expect(seekSynced.mock.calls[0][0]()).toBeCloseTo(7_000, -1);
+        health = 'playing';
+        element = 7_050;
+        expect(await frameAt(7_050)).toBeCloseTo(7_050, -1);
+        element = 7_100;
+        expect(await frameAt(7_100)).toBeCloseTo(7_100, -1);
+        expect(seekSynced).toHaveBeenCalledTimes(1);
+    });
+
+    it('runs on in silence when the browser refuses the music, and asks again on the next press', async () => {
+        seekSynced.mockResolvedValue('blocked');
+        await awayFor(5_000);
+        expect(await frameAt(7_500)).toBeCloseTo(7_500, -1);
+        expect(await frameAt(8_000)).toBeCloseTo(8_000, -1);
+        // Not every frame: a refusal waits for a gesture.
+        expect(seekSynced).toHaveBeenCalledTimes(1);
+
+        seekSynced.mockResolvedValue('playing');
+        service.press('left');
+        expect(seekSynced).toHaveBeenCalledTimes(2);
     });
 });

@@ -1,6 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import type { OnDestroy } from '@angular/core';
 import { clamp01 } from '../../../shared/lib/util/clamp';
+import { AudioSettingsService } from '../audio-settings/audio-settings.service';
+import { PlaybackHold } from './playback-hold';
+import type { PlaybackOptions } from './playback-hold';
 
 /**
  * The app's one WebAudio graph, and the only place a media element's LEVEL
@@ -36,6 +39,15 @@ import { clamp01 } from '../../../shared/lib/util/clamp';
  *    element MUST set `crossOrigin = 'anonymous'` *before* its `src` (the
  *    attribute is read when resource selection starts — setting it after
  *    assigning `src` is too late, which is how `MusicService.play` had it).
+ *
+ * It is also the one owner of the game's silence in the background (owner's
+ * iPhone, 2026-12-27: the music started again with the screen off). While
+ * `AudioSettingsService.backgroundSilenced`, every media element is paused
+ * and this context and Phaser's (`onHold`) are suspended, inside the page's
+ * own event; on the way back the contexts resume first, then the elements,
+ * from where they stopped. So an element is started with `play()` and
+ * stopped with `pause()` HERE, never on the element (`playback-hold.ts`).
+ * With "Mute when the tab is in the background" off, none of it happens.
  */
 @Injectable({ providedIn: 'root' })
 export class AudioGraphService implements OnDestroy {
@@ -46,10 +58,89 @@ export class AudioGraphService implements OnDestroy {
     private readonly handles = new WeakMap<HTMLMediaElement, MediaVolume>();
     /** Handles still on `el.volume`, waiting for a running context. */
     private readonly waiting = new Set<MediaVolume>();
+    private readonly hold = new PlaybackHold();
+    private readonly holdListeners = new Set<(held: boolean) => void>();
+    /** The context has run, so the browser allows it to: a return may resume it with no gesture. */
+    private allowed = false;
+    /** A hold suspended the context, and it has not run again since. */
+    private parked = false;
+    private readonly releaseSettings: () => void;
 
     constructor() {
+        const settings = inject(AudioSettingsService);
+        this.releaseSettings = settings.onBackgroundSilence(silenced => this.setHeld(silenced));
+        if (settings.backgroundSilenced()) this.setHeld(true);
         this.hookGestures();
     }
+
+    // ─── what sounds, and the background ───
+
+    /**
+     * Start a media element, as its own `play()` does. While the page is held
+     * in the background the promise stays pending, and the element starts
+     * when the player comes back.
+     */
+    play(el: HTMLMediaElement, options?: PlaybackOptions): Promise<void> {
+        return this.hold.play(el, options);
+    }
+
+    /** Pause a media element, and see that no return from the background starts it again. */
+    pause(el: HTMLMediaElement): void {
+        this.hold.pause(el);
+    }
+
+    /** The game is being kept silent in the background: nothing may start. */
+    held(): boolean {
+        return this.hold.held;
+    }
+
+    /** True while the background keeps this element paused, to go on when the player is back. */
+    holds(el: HTMLMediaElement): boolean {
+        return this.hold.holds(el);
+    }
+
+    /** Resolves when nothing is held: at once in front of the player. */
+    released(): Promise<void> {
+        return this.hold.released();
+    }
+
+    /**
+     * Hear a hold begin and end, inside the page's own event: for a sound
+     * that is not a media element (Phaser's context). Returns the undo.
+     */
+    onHold(listener: (held: boolean) => void): () => void {
+        this.holdListeners.add(listener);
+        return () => this.holdListeners.delete(listener);
+    }
+
+    private setHeld(held: boolean): void {
+        if (held === this.hold.held) return;
+        const ctx = this.context;
+        if (held) {
+            this.hold.hold();
+            if (ctx && (this.allowed || ctx.state === 'running')) {
+                this.allowed = true;
+                this.parked = true;
+                this.suspend(ctx);
+            }
+            for (const listener of [...this.holdListeners]) listener(true);
+            return;
+        }
+        // The contexts first: an element routed into a suspended one plays to nobody.
+        if (ctx && this.parked) {
+            void ctx.resume().catch(() => undefined);
+            // Refused, or never answered (iOS): the next gesture tries again.
+            this.hookGestures();
+        }
+        for (const listener of [...this.holdListeners]) listener(false);
+        this.hold.release();
+    }
+
+    private suspend(ctx: AudioContext): void {
+        void ctx.suspend().catch(() => undefined);
+    }
+
+    // ─── levels ───
 
     /**
      * The handle that owns this element's level — always the same one for
@@ -71,8 +162,11 @@ export class AudioGraphService implements OnDestroy {
             handle.keepOnElement();
             return handle;
         }
-        const live = this.liveContext();
-        if (live) handle.route(live);
+        // A context we suspended ourselves will run again, so the element is
+        // routed now: left on `el.volume`, it would start at full level on an
+        // iPhone in the moment before the context is back.
+        const ctx = this.parked ? this.context : this.liveContext();
+        if (ctx) handle.route(ctx);
         else this.wait(handle);
         return handle;
     }
@@ -109,6 +203,9 @@ export class AudioGraphService implements OnDestroy {
      * below is the backstop for every load that never needs that gate.
      */
     async unlock(): Promise<boolean> {
+        // A resume asked for on a hidden page starts the audio device behind
+        // the player's back, or fails to.
+        if (this.held()) return false;
         const ctx = this.ensureContext();
         if (!ctx) return false;
         if (ctx.state !== 'running') {
@@ -118,8 +215,9 @@ export class AudioGraphService implements OnDestroy {
                 /* refused outside a gesture — the next one tries again */
             }
         }
-        if (ctx.state !== 'running') return false;
-        this.routeWaiting(ctx);
+        // Awaited: the page may have gone away meanwhile.
+        if (ctx.state !== 'running' || this.held()) return false;
+        this.running(ctx);
         return true;
     }
 
@@ -153,6 +251,7 @@ export class AudioGraphService implements OnDestroy {
     ngOnDestroy(): void {
         this.releaseGestureHook?.();
         this.releaseGestureHook = undefined;
+        this.releaseSettings();
         if (this.context) this.context.onstatechange = null;
     }
 
@@ -172,6 +271,13 @@ export class AudioGraphService implements OnDestroy {
     private wait(handle: MediaVolume): void {
         this.waiting.add(handle);
         this.hookGestures();
+    }
+
+    /** The context runs, in front of the player. */
+    private running(ctx: AudioContext): void {
+        this.allowed = true;
+        this.parked = false;
+        this.routeWaiting(ctx);
     }
 
     /** Route every waiting handle into the running context. */
@@ -199,7 +305,15 @@ export class AudioGraphService implements OnDestroy {
         try {
             const ctx = new ctor();
             ctx.onstatechange = () => {
-                if (ctx.state === 'running') this.routeWaiting(ctx);
+                if (ctx.state !== 'running') return;
+                // The system resumed it, or a resume asked for in front landed late.
+                if (this.held()) {
+                    this.allowed = true;
+                    this.parked = true;
+                    this.suspend(ctx);
+                } else {
+                    this.running(ctx);
+                }
             };
             this.context = ctx;
         } catch {

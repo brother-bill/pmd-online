@@ -222,7 +222,7 @@ export class TitleVideoService {
         video.muted = false;
         this.level()?.set(filmGain(this.settings.musicGain()));
         this.playing = true;
-        return video.play();
+        return this.graph.play(video);
     }
 
     /** Bring the film in front of the canvas. */
@@ -320,7 +320,7 @@ export class TitleVideoService {
     teardown(): void {
         const video = this.video;
         if (video) {
-            video.pause();
+            this.graph.pause(video);
             this.graph.release(video);
             video.removeAttribute('src');
             video.load();
