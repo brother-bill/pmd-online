@@ -160,6 +160,9 @@ describe('SaveService — roster cap (doc 28 §4)', () => {
             const { save } = setup(fullRoster().slice(1), hero);
             const riolu = await save.completeQuiz('Sassy', 'Riolu');
             expect(riolu.species).toBe('Riolu');
+            // It leads, from storage when the party was full.
+            expect(riolu.partySlot).toBe(0);
+            expect((await save.getLeader())?.id).toBe(riolu.id);
             expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
         });
     });

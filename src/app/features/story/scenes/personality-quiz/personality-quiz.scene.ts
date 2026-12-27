@@ -14,6 +14,7 @@ import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
@@ -55,6 +56,7 @@ export class PersonalityQuizScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly dialogService = inject(DialogService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly session = inject(PartySessionService);
     private readonly storyState = inject(StoryStateService);
     private readonly uiSfx = inject(UiSfxService);
 
@@ -252,6 +254,9 @@ export class PersonalityQuizScene extends BaseScene {
             return;
         }
         this.registerStarter(starter);
+        // A retake's starter leads now (`completeQuiz`), so a party or Zosma
+        // has to draw the player as it, as after a leader swap at Chansey.
+        if (!firstQuiz) void this.session.reannounceIdentity();
 
         // Who the player now is — BEFORE the partner pick, so they know who
         // they're choosing a partner FOR.
@@ -331,12 +336,12 @@ export class PersonalityQuizScene extends BaseScene {
      * Who the player is (owner 2026-12-02): the nature's two and its newcomer
      * (owner 2026-12-22) side by side, or after "None of these, let me choose"
      * any of the full list, then "Start as …?".
-     * A gender the player chose in the full list is kept wherever the species
-     * can have it (`keptStarterGender`, owner 2026-12-23). Any other is the
-     * nature's rule (`starterGender`), so a result that disagrees with the
-     * rule where the rule is fixed (a pair's column, the newcomer's row,
-     * a table leaning, a single-gender species) is put right here, and only a tie takes the
-     * dialog's roll. Always a starter; anything else (a dialog closed by
+     * The gender the player confirmed is kept wherever the species can have
+     * it (`keptStarterGender`): both ways to a result ask. A result with no
+     * answer of the player's takes the nature's rule (`starterGender`), so
+     * one that disagrees with the rule where the rule is fixed (a pair's
+     * column, the newcomer's row, a table leaning, a single-gender species)
+     * is put right here, and only a tie takes the dialog's roll. Always a starter; anything else (a dialog closed by
      * something other than its own Yes) is the pair's first, male.
      */
     private async chooseStarter(nature: string): Promise<StarterChoiceResult> {

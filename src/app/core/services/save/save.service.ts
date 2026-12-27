@@ -1237,10 +1237,15 @@ export class SaveService {
      * hero's nature, `profile.quizNature`. Retakes add starters but never
      * re-anchor the story, and never touch the hero's nature.
      *
-     * `gender` is the one the starter choice showed: the nature's
-     * (`starterGender`), or the player's own from the full list (owner
-     * 2026-12-23). Omitted, or one the species cannot
-     * have, it is rolled from the species' ratio as every other recruit's is.
+     * A retake's starter takes the lead (player report 2026-12-27: the town
+     * kept drawing the old starter after a new result). The old leader takes
+     * the slot it came from, as in any leader swap (`setLeader`), and a Town
+     * look is ended, because it would go on drawing another Pokémon whoever
+     * leads. Both can be changed back at Chansey.
+     *
+     * `gender` is the one the starter choice's confirm step had pressed.
+     * Omitted, or one the species cannot have, it is rolled from the
+     * species' ratio as every other recruit's is.
      *
      * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
      * writes anything (doc 93 §5.3): the starter would take the roster past
@@ -1276,7 +1281,10 @@ export class SaveService {
                       result: null,
                   },
         );
-        return entry;
+        if (entry.partySlot === 0) return entry;
+        await this.setLeader(entry.id);
+        await this.setTownLook(null);
+        return (await this.getRoster()).find(member => member.id === entry.id) ?? entry;
     }
 
     /**
