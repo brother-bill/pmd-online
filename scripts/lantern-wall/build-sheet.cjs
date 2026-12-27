@@ -1,13 +1,14 @@
 /**
- * Build the lantern wall's sheet: the moon ring, its star and feet, and the
- * paper lanterns, pixel by pixel.
+ * Build the moon ring's sheet (turned down on 2026-12-22; the wall's own is
+ * `build-crescent.cjs`): the ring, its star and feet, and the paper
+ * lanterns, pixel by pixel.
  *
  *   node scripts/lantern-wall/build-sheet.cjs
  *
  * The sheet is the frame at its top left (48 px wide) and, from x 50 down,
  * five 10 px cells 13 px apart: the red paper lantern unlit and lit, the
- * blank one unlit and lit, and the ribbon that marks the player's own. The
- * numbers here and in `square-lantern-wall-look.ts` are the same numbers.
+ * blank one unlit and lit, and the ribbon that marks the player's own. No
+ * code draws it now.
  */
 const fs = require('node:fs');
 const path = require('node:path');

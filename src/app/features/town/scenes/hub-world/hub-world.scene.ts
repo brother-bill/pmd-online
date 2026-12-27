@@ -277,15 +277,18 @@ import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown,
 import {
     LANTERN_WALL_KEY,
     LANTERN_WALL_ART,
+    LANTERN_WALL_PLACE,
+    LANTERN_WALL_PLACES,
     lanternWallFootprint,
     lanternWallGlow,
     lanternWallInteractable,
     lanternWallSlots,
     mountLanternWall,
     type LanternWallArt,
+    type LanternWallPlace,
 } from './square-lantern-wall';
 import { LanternWallScenery } from './square-lantern-wall-art';
-import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-ring';
+import { LANTERN_WALL_SHEET, hungLanterns } from './square-lantern-wall-crescent';
 import { loadStoryImage } from '../../../story/scenes/story-backdrops';
 import { LanternWallService } from '../../../story/services/lantern-wall.service';
 import { lanternWallRows, type LanternWallRow } from '../../../story/lib/lantern-wall';
@@ -695,6 +698,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private lanternWallDrawn?: string;
     /** The wall's art, when its sheet is here; `lanternWallArt` is the one drawn in code without it. */
     private lanternWallScenery?: LanternWallScenery;
+    /** The place the test API moved it to, for the owner's previews; else `LANTERN_WALL_PLACE`. */
+    private lanternWallPlace?: LanternWallPlace;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -4915,23 +4920,35 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const { texture, path } = LANTERN_WALL_SHEET;
             const art = await loadStoryImage(this, texture, path, BALANCE.lanternWall.readTimeoutMs);
             if (!current()) return;
-            const drawn = JSON.stringify([art, rows]);
+            const at = this.lanternWallPoint();
+            const drawn = JSON.stringify([art, rows, at]);
             if (this.lanternWallDrawn === drawn) return;
             this.takeDownLanternWall();
             if (art) this.standLanternWall(rows);
             else this.drawLanternWall(rows);
             // The frame's foot: the walker bumps into it rather than through it.
-            this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
-            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h));
+            this.lanternWallSolid = this.addSolidRect(lanternWallFootprint(at));
+            this.addInteractable(lanternWallInteractable(art ? LANTERN_WALL_SHEET.frame.h : LANTERN_WALL_ART.h, at));
             this.lanternWallDrawn = drawn;
         } catch (error) {
             this.crashReports.reportRejection('hub/lantern-wall')(error);
         }
     }
 
-    /** The wall as its art: the moon ring and its lanterns, lit by the town's dusk and lighting the square. */
+    private lanternWallPoint(): MapPoint {
+        return LANTERN_WALL_PLACES[this.lanternWallPlace ?? LANTERN_WALL_PLACE];
+    }
+
+    /** Stand the wall in another of its places (`__pmdTestApi.lanternWallPlace`). */
+    async moveLanternWall(place: LanternWallPlace): Promise<void> {
+        this.lanternWallPlace = place;
+        await this.refreshLanternWall();
+    }
+
+    /** The wall as its art: the crescent moon and its lanterns, lit by the town's dusk and lighting the square. */
     private standLanternWall(rows: readonly LanternWallRow[]): void {
         const scenery = new LanternWallScenery(this, {
+            at: this.lanternWallPoint(),
             lanterns: hungLanterns(rows),
             // With the street lamps' own glow: under the crowns, over every walker.
             haloDepth: DISTRICT_DEPTHS.above - 0.25,
@@ -4945,7 +4962,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** The wall drawn in code, while its sheet is not here. */
     private drawLanternWall(rows: readonly LanternWallRow[]): void {
-        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows));
+        this.lanternWallArt = mountLanternWall(this, lanternWallSlots(rows), this.lanternWallPoint());
         const day = BALANCE.lanternWall.dayGlow;
         const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
         light();

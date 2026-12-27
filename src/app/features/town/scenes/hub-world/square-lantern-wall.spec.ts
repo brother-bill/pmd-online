@@ -20,6 +20,8 @@ import {
     LANTERN_WALL_LABEL_KEY,
     LANTERN_WALL_LINES,
     LANTERN_WALL_LOOK,
+    LANTERN_WALL_PLACE,
+    LANTERN_WALL_PLACES,
     LANTERN_WALL_POINT,
     lanternWallFootprint,
     lanternWallGlow,
@@ -28,7 +30,7 @@ import {
     lanternWallSlots,
     mountLanternWall,
 } from './square-lantern-wall';
-import { LANTERN_WALL_SHEET } from './square-lantern-wall-ring';
+import { LANTERN_WALL_SHEET } from './square-lantern-wall-crescent';
 
 /**
  * The lantern wall in the square (doc 92 §2.1, §2.4, §2.5): its spot, its
@@ -89,6 +91,11 @@ describe('the lantern wall: where and what it says', () => {
         // In front: north of the frame's foot, on the plaza side.
         expect(def.y).toBeLessThan(lanternWallFootprint().y);
         expect(Math.abs(def.x - LANTERN_WALL_POINT.x)).toBeLessThan(LANTERN_WALL_ART.w / 2);
+    });
+
+    it("stands in today's place until the owner picks another", () => {
+        expect(LANTERN_WALL_PLACE).toBe('plaza');
+        expect(LANTERN_WALL_POINT).toEqual({ x: 461, y: 376 });
     });
 
     it('names itself and says what it is in all three packs', () => {
@@ -234,7 +241,7 @@ describe('HubWorldScene: the lantern wall', () => {
         expect(h.made).toHaveLength(2);
     });
 
-    it('stands as the moon ring once its sheet is here, its label clear over the star', async () => {
+    it('stands as the crescent moon once its sheet is here, its label clear over it', async () => {
         const h = makeScene({ stands: true, own: 'blue-step' });
         const images: { name: string }[] = [];
         const image = (_x: number, _y: number, _key: string, name: string) => {
@@ -254,10 +261,10 @@ describe('HubWorldScene: the lantern wall', () => {
             registerLightingArt: lit,
         });
         await h.refresh();
-        // Nothing drawn in code; the ring, five lanterns of a cap and two papers, one ribbon.
+        // Nothing drawn in code; the moon, three lanterns of a cord's two halves and two papers, one ribbon.
         expect(h.made).toEqual([]);
         expect(images.map(made => made.name).filter(name => name === 'ribbon')).toHaveLength(1);
-        expect(images).toHaveLength(1 + 5 * 3 + 1);
+        expect(images).toHaveLength(1 + 3 * 4 + 1);
         expect(lit).toHaveBeenCalledTimes(images.length);
         expect(h.solids).toHaveLength(1);
         const { frame } = LANTERN_WALL_SHEET;
@@ -265,7 +272,23 @@ describe('HubWorldScene: the lantern wall', () => {
         expect(target.y - target.labelLiftPx!).toBeLessThan(LANTERN_WALL_POINT.y - (frame.h - frame.shadow));
         // Nothing changed: a second read stands nothing more.
         await h.refresh();
-        expect(images).toHaveLength(17);
+        expect(images).toHaveLength(14);
+    });
+
+    it('stands in another of its places when it is moved, its foot and its prompt with it, and nothing left behind', async () => {
+        const h = makeScene({ stands: true });
+        const feet: unknown[] = [];
+        const addSolidRect = h.scene['addSolidRect'] as (rect: unknown) => unknown;
+        h.scene['addSolidRect'] = (rect: unknown) => (feet.push(rect), addSolidRect(rect));
+        await h.refresh();
+        for (const place of ['south-road', 'bank-corner'] as const) {
+            await call(h.scene, 'moveLanternWall', place);
+            const at = LANTERN_WALL_PLACES[place];
+            expect(h.made.at(-1)!.options).toEqual({ ...at });
+            expect(feet.at(-1)).toEqual(lanternWallFootprint(at));
+            expect(h.interactables.get(LANTERN_WALL_KEY)).toEqual(lanternWallInteractable(LANTERN_WALL_ART.h, at));
+            expect(h.solids.filter(solid => !solid.destroyed)).toHaveLength(1);
+        }
     });
 
     it('stands nowhere before it', async () => {

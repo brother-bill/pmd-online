@@ -16,16 +16,18 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * the wall's panel (`LANTERN_DIALOG`, `mode: 'wall'`), where every lantern
  * is read as text and the player writes theirs once a game day.
  *
- * **Where.** Against the plaza's south edge in its south-west quarter, across
+ * **Where.** One of `LANTERN_WALL_PLACES`, at `LANTERN_WALL_PLACE` until the
+ * owner has picked. Today's is against the plaza's south edge in its south-west quarter, across
  * the south road from the Old Well (`square-old-well.ts`), which has the
  * south-east quarter. The well's own corner has no room left: Pecharunt
  * stands east of the rim, with a street lamp and the dome's wall behind him
  * (`square-v5-reach.spec.ts` holds the road and the stations open with both
  * standing, and the wall's front standable).
  *
- * **What is drawn.** The moon ring (`square-lantern-wall-ring.ts`,
- * `LanternWallScenery`; the owner's pick, 2026-12-22). While its sheet is
- * not here (a failed load), this file's own drawing stands in at the same
+ * **What is drawn.** The crescent moon (`square-lantern-wall-crescent.ts`,
+ * `LanternWallScenery`; the owner, 2026-12-22: "something more like a ramadan
+ * moon, and lanterns hanging off its crescent"). While its sheet is
+ * not here (not uploaded yet, or a failed load), this file's own drawing stands in at the same
  * point on the same foot, in code: two posts, a beam and two strings, with up to `LANTERN_WALL_LOOK.slots` paper lanterns
  * hung on them. **No words on any lantern** (doc 92 §2.5): the panel reads
  * them. The player's own lantern is always the first and carries a tied
@@ -37,8 +39,27 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * daylight floor (`BALANCE.lanternWall.dayGlow`).
  */
 
-/** The frame's feet line, centered: map px. */
-export const LANTERN_WALL_POINT = { x: 461, y: 376 } as const;
+/**
+ * Where the wall can stand: its feet line, centered, map px. All three are
+ * kept until the owner has picked one (2026-12-22: "not sure I like the
+ * location"); `square-v5-reach.spec.ts` walks the square with each.
+ *
+ * - `plaza`: today's, on the sand of the plaza's south-west quarter.
+ * - `south-road`: on the grass at the east side of the road down to the
+ *   Landing, where the festival's pond is, past the end of the hedge.
+ * - `bank-corner`: on the strip of grass between the plaza's north-east
+ *   corner and the bank's path, at the edge of the east-west road.
+ */
+export const LANTERN_WALL_PLACES = {
+    plaza: { x: 461, y: 376 },
+    'south-road': { x: 552, y: 598 },
+    'bank-corner': { x: 583, y: 292 },
+} as const satisfies Record<string, MapPoint>;
+export type LanternWallPlace = keyof typeof LANTERN_WALL_PLACES;
+
+/** The one that stands. */
+export const LANTERN_WALL_PLACE: LanternWallPlace = 'plaza';
+export const LANTERN_WALL_POINT: MapPoint = LANTERN_WALL_PLACES[LANTERN_WALL_PLACE];
 
 /** The frame's box over its feet line, map px. */
 export const LANTERN_WALL_ART = { w: 40, h: 34 } as const;
@@ -70,13 +91,13 @@ export const LANTERN_WALL_LOOK = {
 } as const;
 
 /** The posts' feet: the walker bumps into the frame's foot rather than through it. */
-export function lanternWallFootprint(): { x: number; y: number; w: number; h: number } {
-    return { x: LANTERN_WALL_POINT.x - 18, y: LANTERN_WALL_POINT.y - 6, w: 36, h: 6 };
+export function lanternWallFootprint(at: MapPoint = LANTERN_WALL_POINT): { x: number; y: number; w: number; h: number } {
+    return { x: at.x - 18, y: at.y - 6, w: 36, h: 6 };
 }
 
-/** Where the prompt hangs: in front of the frame, on the plaza side. */
-export function lanternWallPromptPoint(): MapPoint {
-    return { x: LANTERN_WALL_POINT.x, y: LANTERN_WALL_POINT.y - 14 };
+/** Where the prompt hangs: at the frame, a little over its foot. */
+export function lanternWallPromptPoint(at: MapPoint = LANTERN_WALL_POINT): MapPoint {
+    return { x: at.x, y: at.y - 14 };
 }
 
 /**
@@ -84,9 +105,9 @@ export function lanternWallPromptPoint(): MapPoint {
  * (`HubWorldScene.interactWith`). Its label hangs clear over a frame `height`
  * map px tall.
  */
-export function lanternWallInteractable(height: number = LANTERN_WALL_ART.h): DistrictInteractable {
-    const point = lanternWallPromptPoint();
-    const overFrame = height - (LANTERN_WALL_POINT.y - point.y);
+export function lanternWallInteractable(height: number = LANTERN_WALL_ART.h, at: MapPoint = LANTERN_WALL_POINT): DistrictInteractable {
+    const point = lanternWallPromptPoint(at);
+    const overFrame = height - (at.y - point.y);
     return {
         key: LANTERN_WALL_KEY,
         x: point.x,
@@ -157,10 +178,10 @@ export interface LanternWallArt {
     readonly glow: Phaser.GameObjects.Graphics;
 }
 
-/** Draw the frame and `slots` at `LANTERN_WALL_POINT`. */
-export function mountLanternWall(scene: Phaser.Scene, slots: readonly LanternWallSlot[]): LanternWallArt {
+/** Draw the frame and `slots` standing at `at`. */
+export function mountLanternWall(scene: Phaser.Scene, slots: readonly LanternWallSlot[], at: MapPoint = LANTERN_WALL_POINT): LanternWallArt {
     const look = LANTERN_WALL_LOOK;
-    const { x, y } = LANTERN_WALL_POINT;
+    const { x, y } = at;
     const half = LANTERN_WALL_ART.w / 2;
     const top = -LANTERN_WALL_ART.h;
     const frame = scene.add.graphics({ x, y });

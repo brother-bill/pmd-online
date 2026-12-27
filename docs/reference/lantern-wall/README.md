@@ -1,4 +1,25 @@
-# The lantern wall in the square: the moon ring (2026-12-22)
+# The lantern wall in the square
+
+## The crescent moon (2026-12-27), waiting on the owner
+
+The owner turned the ring below down on 2026-12-22 ("doesn't look like a moon
+at all. Something more like a ramadan moon, and lanterns hanging off its
+crescent?") and was not sure of the place. The square's code now draws a
+crescent, `feature/lantern-wall/crescent.png`, once that sheet is on the CDN
+([`upload-allowlist.json`](upload-allowlist.json)); until then the first wall,
+drawn in code, stands as before.
+
+- [The pictures and the three places](../../design/previews/lantern-moon/README.md).
+- `scripts/lantern-wall/build-crescent.cjs` draws the sheet pixel by pixel.
+- `scripts/capture-lantern-crescent.cjs` shoots it in the game, and checks the
+  prompt and the panel in every place.
+- The code is `square-lantern-wall-crescent.ts` (the numbers) and
+  `square-lantern-wall-art.ts` (the drawing); the places are
+  `LANTERN_WALL_PLACES`.
+
+The rest of this page is the record of the ring, which no code draws now.
+
+# The moon ring (2026-12-22), turned down
 
 The owner, 2026-12-22: "the lantern wall is really ugly looking in the hub,
 the lanterns dont even lightup that well, and it just looks really bad." Three
@@ -7,10 +28,8 @@ a moon ring), and the owner picked the ring: "a moon ring is nice", with one
 fix. The first drawing ran off its canvas, so it "abruptly flattens" at the
 left and right by the grass edge.
 
-**Status: built, waiting on the owner seeing the pictures below and then on
-the upload** of [`feature/lantern-wall/moon.png`](staging/feature/lantern-wall/moon.png)
-([`upload-allowlist.json`](upload-allowlist.json)). Until that key answers,
-the square draws the first wall in code, as before.
+**Status: turned down, never uploaded.** Its sheet stays here as
+[`moon.png`](staging/feature/lantern-wall/moon.png).
 
 ## The pictures
 
@@ -29,8 +48,7 @@ moon ring on the right.
 - **A full circle.** 44 px across, every pixel whose center lies between two
   radii. Its edge runs 8 px straight at the left, right, top and bottom
   alike, and the outline is whole. `build-sheet.cjs` refuses to write a ring
-  whose sides run flatter than its top, and `square-lantern-wall-ring.spec.ts`
-  holds the committed sheet to it.
+  whose sides run flatter than its top.
 - **Ground beside it.** The ring starts 3 px in from where the sand does.
 - **The same walkable space.** Both feet stand inside the first wall's
   collider, which has not changed (`square-v5-reach.spec.ts`).

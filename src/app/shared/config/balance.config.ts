@@ -2064,11 +2064,13 @@ export const BALANCE = {
          * The wall's light (`LanternWallScenery`), at full night. The
          * halo is added over the night, map px across. `pool` is the wall's
          * one wide light in the square's light map (the frame and the ground
-         * in front of it), `core` each lantern's small one, near white so its
+         * in front of it), `moon` the light the lanterns throw on the crescent
+         * they hang from, and `core` each lantern's small one, near white so its
          * paper keeps its own colors.
          */
         halo: { size: 30, alpha: 0.2, colour: 0xff9a3c, blankColour: 0xffd8a0 },
         pool: { dy: -10, radius: 74, strength: 0.72, colour: 0xf0a458 },
+        moon: { radius: 36, strength: 0.7, colour: 0xffe6b4 },
         core: { radius: 9, strength: 0.9, colour: 0xffe8c4 },
         /** How long one swing of a lantern on its hook takes (`lanternSway`). None under reduced motion. */
         swayPeriodMs: 4200,

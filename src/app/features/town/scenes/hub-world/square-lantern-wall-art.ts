@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { LampSchedule } from '../../../../shared/lib/lighting/lamp-lights';
@@ -7,19 +8,22 @@ import { BLEND_ADD } from '../../../story/scenes/story-lanterns';
 import { lanternGlowTexture } from '../../../story/scenes/story-lantern-art';
 import { LANTERN_WALL_POINT } from './square-lantern-wall';
 import {
-    LANTERN_WALL_CAP_ROWS,
     LANTERN_WALL_CELL,
     LANTERN_WALL_CELLS,
+    LANTERN_WALL_CORD,
     LANTERN_WALL_HOOKS,
     LANTERN_WALL_RIBBON,
     LANTERN_WALL_SHEET,
     lanternSway,
     lanternWallFrameAt,
+    swingingRows,
     type HungLantern,
     type LanternWallCell,
-} from './square-lantern-wall-ring';
+} from './square-lantern-wall-crescent';
 
 export interface LanternWallSceneryOptions {
+    /** Its feet line, centered; `LANTERN_WALL_POINT` when not given. */
+    readonly at?: MapPoint;
     readonly lanterns: readonly HungLantern[];
     /** The depth of the halos: over the light map, with the street lamps' own. */
     readonly haloDepth: number;
@@ -29,12 +33,12 @@ export interface LanternWallSceneryOptions {
 }
 
 interface MountedLantern {
-    /** Its hook, which it hangs from. */
-    readonly hook: { readonly x: number; readonly y: number };
+    /** The middle of its paper at rest: where its light comes from. */
+    readonly rest: MapPoint;
     readonly dx: number;
     readonly lit: Phaser.GameObjects.Image;
-    /** Everything that sways with it: the papers and the ribbon. */
-    readonly swaying: readonly Phaser.GameObjects.Image[];
+    /** Everything that sways with it (the lower cord, the papers, the ribbon), each with its own left edge at rest. */
+    readonly swaying: readonly { readonly image: Phaser.GameObjects.Image; readonly x: number }[];
     readonly halo: Phaser.GameObjects.Image | null;
 }
 
@@ -50,7 +54,7 @@ interface MountedLantern {
  * night over everything under it, which is what turned the first wall's glow
  * into gray-blue discs.
  *
- * Each lantern also sways a pixel on its hook, day and night, and hangs
+ * Each lantern also sways a pixel on its cord, day and night, and hangs
  * still under reduced motion.
  */
 export class LanternWallScenery {
@@ -58,11 +62,13 @@ export class LanternWallScenery {
     private readonly mounted: MountedLantern[] = [];
     private readonly schedule: LampSchedule;
     private levels: readonly number[] = [];
+    private readonly at: MapPoint;
 
     constructor(scene: Phaser.Scene, private readonly opts: LanternWallSceneryOptions) {
         const { frame, texture } = LANTERN_WALL_SHEET;
-        const at = lanternWallFrameAt();
-        const depth = districtPropDepth(LANTERN_WALL_POINT.y);
+        this.at = opts.at ?? LANTERN_WALL_POINT;
+        const at = lanternWallFrameAt(this.at);
+        const depth = districtPropDepth(this.at.y);
         const sheet = scene.textures.get(texture);
         const cut = (name: string, x: number, y: number, w: number, h: number): string => {
             if (!sheet.has(name)) sheet.add(name, 0, x, y, w, h);
@@ -78,32 +84,38 @@ export class LanternWallScenery {
         const glow = lanternGlowTexture(scene);
         const { halo } = BALANCE.lanternWall;
         opts.lanterns.forEach((lantern, index) => {
-            const { dx, y } = LANTERN_WALL_HOOKS[index];
-            const hook = { x: LANTERN_WALL_POINT.x + dx, y: at.y + y };
-            // `h` rows of a cell from its row `from`, hung `below` rows under the hook.
-            const hang = (name: LanternWallCell, part: string, from: number, h: number, below: number, lift: number) => {
-                const top = LANTERN_WALL_CELLS.indexOf(name) * LANTERN_WALL_CELL.step + from;
-                return place(
-                    cut(`${name}${part}`, LANTERN_WALL_CELL.x, top, LANTERN_WALL_CELL.w, h),
-                    hook.x - LANTERN_WALL_CELL.w / 2,
-                    hook.y + below,
-                    lift,
-                );
-            };
-            const cap = LANTERN_WALL_CAP_ROWS;
+            const { dx, y, cord } = LANTERN_WALL_HOOKS[index];
+            const x = this.at.x + dx;
+            const top = at.y + y + cord;
+            const { mid, h } = LANTERN_WALL_CELL;
+            // The cord: its upper half stays on the moon, its lower half swings with the lantern.
+            const swing = swingingRows(cord);
+            const string = (part: string, rows: number, from: number) =>
+                place(cut(`cord:${rows}${part}`, LANTERN_WALL_CORD.x, 0, 1, rows), x, from, 0.00002);
+            string('', cord - swing, at.y + y);
+            // A cell, `below` rows under the end of the cord.
+            const hang = (name: LanternWallCell, rows: number, below: number, lift: number) => place(
+                cut(name, LANTERN_WALL_CELL.x, LANTERN_WALL_CELLS.indexOf(name) * LANTERN_WALL_CELL.step, LANTERN_WALL_CELL.w, rows),
+                x - mid,
+                top + below,
+                lift,
+            );
             const paper = lantern.blank ? 'blank' : 'red';
-            hang(paper, ':cap', 0, cap, 0, 0.00002);
-            const unlit = hang(paper, '', cap, LANTERN_WALL_CELL.h - cap, cap, 0.00002);
-            const lit = hang(`${paper}-lit`, '', cap, LANTERN_WALL_CELL.h - cap, cap, 0.00004).setAlpha(0);
-            const ribbon = lantern.own ? [hang('ribbon', '', 0, LANTERN_WALL_RIBBON.h, LANTERN_WALL_RIBBON.dy, 0.00006)] : [];
+            const unlit = hang(paper, h, 0, 0.00002);
+            const lit = hang(`${paper}-lit`, h, 0, 0.00004).setAlpha(0);
+            const ribbon = lantern.own ? [hang('ribbon', LANTERN_WALL_RIBBON.h, LANTERN_WALL_RIBBON.dy, 0.00006)] : [];
+            const rest = { x: x + 0.5, y: top + h / 2 };
             this.mounted.push({
-                hook,
+                rest,
                 dx,
                 lit,
-                swaying: [unlit, lit, ...ribbon],
+                swaying: [
+                    { image: string(':swing', swing, top - swing), x },
+                    ...[unlit, lit, ...ribbon].map(image => ({ image, x: x - mid })),
+                ],
                 halo: glow
                     ? scene.add
-                          .image(hook.x, hook.y + LANTERN_WALL_CELL.h / 2, glow)
+                          .image(rest.x, rest.y, glow)
                           .setDisplaySize(halo.size, halo.size)
                           .setTint(lantern.blank ? halo.blankColour : halo.colour)
                           .setBlendMode(BLEND_ADD)
@@ -126,10 +138,10 @@ export class LanternWallScenery {
         const shown = nightGlowPresence(dusk);
         const still = this.opts.reducedMotion();
         this.levels = this.schedule.update(dusk, time, still).map(state => state.level);
-        this.mounted.forEach(({ lit, halo, swaying, hook, dx }, index) => {
-            const x = hook.x + (still ? 0 : lanternSway(time, dx, BALANCE.lanternWall.swayPeriodMs));
-            for (const image of swaying) image.setX(x - LANTERN_WALL_CELL.w / 2);
-            halo?.setX(x);
+        this.mounted.forEach(({ lit, halo, swaying, rest, dx }, index) => {
+            const lean = still ? 0 : lanternSway(time, dx, BALANCE.lanternWall.swayPeriodMs);
+            for (const { image, x } of swaying) image.setX(x + lean);
+            halo?.setX(rest.x + lean);
             const level = this.levels[index] ?? 0;
             // The paper is lit through as soon as its candle is; what it throws waits for the dark.
             lit.setAlpha(Math.min(1, level));
@@ -137,17 +149,20 @@ export class LanternWallScenery {
         });
     }
 
-    /** The wall's lights for the square's light map: one pool for the wall and its ground, and each lantern's own. */
+    /** The wall's lights for the square's light map: one pool for the wall and its ground, one on the crescent, and each lantern's own. */
     lights(): LightSource[] {
-        const { pool, core } = BALANCE.lanternWall;
+        const { pool, moon, core } = BALANCE.lanternWall;
         const level = this.levels.length ? this.levels.reduce((sum, value) => sum + value, 0) / this.levels.length : 0;
-        const { x, y } = LANTERN_WALL_POINT;
+        const { x, y } = this.at;
+        const frame = lanternWallFrameAt(this.at);
+        const { hollow } = LANTERN_WALL_SHEET;
         return [
             { id: 'lantern-wall:pool', x, y: y + pool.dy, radius: pool.radius, colour: pool.colour, level, strength: pool.strength },
+            { id: 'lantern-wall:moon', x: frame.x + hollow.x, y: frame.y + hollow.y, radius: moon.radius, colour: moon.colour, level, strength: moon.strength },
             ...this.mounted.map((lantern, index) => ({
                 id: `lantern-wall:${index}`,
-                x: lantern.hook.x,
-                y: lantern.hook.y + LANTERN_WALL_CELL.h / 2,
+                x: lantern.rest.x,
+                y: lantern.rest.y,
                 radius: core.radius,
                 colour: core.colour,
                 level: this.levels[index] ?? 0,

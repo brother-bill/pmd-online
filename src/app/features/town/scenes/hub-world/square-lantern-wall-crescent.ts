@@ -1,47 +1,58 @@
+import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import type { LanternWallRow } from '../../../story/lib/lantern-wall';
 import { LANTERN_WALL_POINT } from './square-lantern-wall';
 
 /**
- * The lantern wall's art (the owner's pick, 2026-12-22: "a moon ring is
- * nice"): a round timber ring with a wishing star on top, two paper lanterns
- * over three, as data. `LanternWallScenery` draws it. The numbers are the
- * sheet's (`scripts/lantern-wall/build-sheet.cjs`).
+ * The lantern wall's art (the owner, 2026-12-22: "something more like a
+ * ramadan moon, and lanterns hanging off its crescent"): a gilded crescent
+ * standing on a stone foot, opening up and to the right, with three paper
+ * lanterns on cords from its upper horn, as data. `LanternWallScenery` draws
+ * it. The numbers are the sheet's (`scripts/lantern-wall/build-crescent.cjs`).
  *
  * Phaser-free: the reach spec reads it.
  */
 export const LANTERN_WALL_SHEET = {
-    path: 'feature/lantern-wall/moon.png',
-    texture: 'lantern-wall:moon',
+    path: 'feature/lantern-wall/crescent.png',
+    texture: 'lantern-wall:crescent',
     /** The frame, from the sheet's top left. Its last `shadow` rows are the shadow under the feet line. */
-    frame: { w: 48, h: 58, shadow: 2 },
-    /** The ring's first and last columns on the frame: off its middle, clear of the grass on its left. */
-    ring: { x0: 3, x1: 46 },
-    /** Its feet's first and last columns: inside `lanternWallFootprint`, so the ring takes no ground the first wall did not. */
-    feet: { x0: 8, x1: 41 },
+    frame: { w: 48, h: 54, shadow: 2 },
+    /** The moon's first and last columns on the frame, its outline in: clear of the grass on its left in the plaza. */
+    moon: { x0: 3, x1: 45 },
+    /** The middle of its hollow, where the lanterns' light gathers on it. */
+    hollow: { x: 25, y: 23 },
+    /** The stone foot's first and last columns: inside `lanternWallFootprint`. */
+    feet: { x0: 11, x1: 39 },
 } as const;
 
-/** Each lantern's middle column from the frame's center, and its hook's row from the frame's top. The player's own is the first. */
+/**
+ * Where each lantern hangs: its column from the frame's center, the row its
+ * cord leaves the moon at, and the cord's length in rows. The player's own
+ * is the first, highest and nearest the thick of the moon.
+ */
 export const LANTERN_WALL_HOOKS = [
-    { dx: -5, y: 11 },
-    { dx: 7, y: 11 },
-    { dx: -10, y: 25 },
-    { dx: 1, y: 25 },
-    { dx: 12, y: 25 },
+    { dx: -7, y: 7, cord: 3 },
+    { dx: 1, y: 4, cord: 18 },
+    { dx: 7, y: 3, cord: 7 },
 ] as const;
 
-/** A lantern's cell on the sheet, right of the frame, one under another in `LANTERN_WALL_CELLS`' order. */
-export const LANTERN_WALL_CELL = { x: 50, w: 10, h: 12, step: 13 } as const;
-/** The rows of a lantern that stay on its hook while the rest sways: the cord and the top of its cap. */
-export const LANTERN_WALL_CAP_ROWS = 2;
+/** A lantern's cell on the sheet, right of the frame, one under another in `LANTERN_WALL_CELLS`' order. Its middle column is `mid`. */
+export const LANTERN_WALL_CELL = { x: 50, w: 9, h: 12, step: 13, mid: 4 } as const;
+/** The cord's column on the sheet, as long as the longest hook needs. */
+export const LANTERN_WALL_CORD = { x: 60, h: 24 } as const;
 export const LANTERN_WALL_CELLS = ['red', 'red-lit', 'blank', 'blank-lit', 'ribbon'] as const;
 export type LanternWallCell = (typeof LANTERN_WALL_CELLS)[number];
 /** The ribbon's cell is shorter, and it hangs over the lantern's base from this row of it. */
 export const LANTERN_WALL_RIBBON = { h: 6, dy: 10 } as const;
 
-/** The frame's top left on the map. */
-export function lanternWallFrameAt(): { x: number; y: number } {
+/** The rows of a cord that swing with its lantern: the lower half, so the cord bends rather than breaks. */
+export function swingingRows(cord: number): number {
+    return Math.floor(cord / 2);
+}
+
+/** The frame's top left on the map, standing at `at`. */
+export function lanternWallFrameAt(at: MapPoint = LANTERN_WALL_POINT): MapPoint {
     const { w, h, shadow } = LANTERN_WALL_SHEET.frame;
-    return { x: LANTERN_WALL_POINT.x - w / 2, y: LANTERN_WALL_POINT.y - h + shadow };
+    return { x: at.x - w / 2, y: at.y - h + shadow };
 }
 
 export interface HungLantern {
@@ -52,7 +63,7 @@ export interface HungLantern {
 const isBlank = (entry: LanternWallRow) => entry.text.kind === 'word' && entry.text.word === 'blank';
 
 /**
- * The lanterns the ring has hooks for, in the panel's order (yours first).
+ * The lanterns the moon has hooks for, in the panel's order (yours first).
  * When the ones that fit are all written, the list's first blank one takes
  * the last hook: Jirachi's white lantern is always on the wall.
  */
@@ -69,7 +80,7 @@ export function hungLanterns(rows: readonly LanternWallRow[], hooks: number = LA
  * pixel art moves: a sprite this small turned by a few degrees tears.
  *
  * Two slow sines on beats that do not divide, each hook a little behind the
- * one on its left, so a light air passes along the ring.
+ * one on its left, so a light air passes along the moon.
  */
 export function lanternSway(timeMs: number, dx: number, periodMs: number): -1 | 0 | 1 {
     const turn = (timeMs / periodMs) * Math.PI * 2;

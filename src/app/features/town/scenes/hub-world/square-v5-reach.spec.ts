@@ -9,8 +9,11 @@ import { squareV5Layout } from './square-layout';
 import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
-import { LANTERN_WALL_ART, LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallPromptPoint } from './square-lantern-wall';
-import { LANTERN_WALL_SHEET, lanternWallFrameAt } from './square-lantern-wall-ring';
+import {
+    LANTERN_WALL_ART, LANTERN_WALL_KEY, LANTERN_WALL_PLACES, lanternWallFootprint, lanternWallPromptPoint,
+    type LanternWallPlace,
+} from './square-lantern-wall';
+import { LANTERN_WALL_SHEET, lanternWallFrameAt } from './square-lantern-wall-crescent';
 import {
     GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, SQUARE_V5_GUILD_BANNER, SQUARE_V5_GUILD_HOLE, SQUARE_V5_GUILD_STAIRS, SQUARE_V5_GUILD_STEP,
     v5GuildStairsColliders, v5GuildStairsDrawn,
@@ -429,45 +432,73 @@ describe('square v5 (the live contract): the Old Well keeps every road and stati
 });
 
 /**
- * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1) stands against
- * the plaza's south edge in its south-west quarter, across the south road
- * from the Old Well. Its foot is a collider the scene adds at runtime, as the
- * well's rim is, so these walks add both and walk again.
+ * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1) in each of the
+ * places it can stand (`LANTERN_WALL_PLACES`) until the owner has picked one.
+ * Its foot is a collider the scene adds at runtime, as the well's rim is, so
+ * these walks add both and walk again.
  */
-describe('square v5 (the live contract): the lantern wall keeps every road and station open', () => {
+/** base.png's plaza square, sand only: x 437..568, its south edge on row 379. */
+const PLAZA = { x0: 437, x1: 568, y0: 249, y1: 379 } as const;
+
+describe('square v5 (the live contract): where each place of the lantern wall is', () => {
+    const { moon } = LANTERN_WALL_SHEET;
+    /** The crescent's own columns and rows on the map. */
+    const artAt = (place: LanternWallPlace) => {
+        const at = lanternWallFrameAt(LANTERN_WALL_PLACES[place]);
+        return { x0: at.x + moon.x0, x1: at.x + moon.x1, y0: at.y, y1: LANTERN_WALL_PLACES[place].y };
+    };
+
+    it("plaza: in the plaza's south-west quarter, below the east-west road, west of the south road, sand showing beside the grass", () => {
+        const at = LANTERN_WALL_PLACES.plaza;
+        expect(at.x - LANTERN_WALL_ART.w / 2).toBeGreaterThanOrEqual(PLAZA.x0);
+        expect(at.x + LANTERN_WALL_ART.w / 2).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
+        expect(at.y).toBeLessThanOrEqual(PLAZA.y1);
+        expect(lanternWallFootprint(at).y).toBeGreaterThan(Math.max(...EW_ROWS) + DEFAULT_BODY.dy + DEFAULT_BODY.halfHeight);
+        expect(artAt('plaza').x0 - PLAZA.x0).toBeGreaterThanOrEqual(3);
+        expect(artAt('plaza').x1).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
+    });
+
+    it('south-road: on the grass east of the south road, between the end of the hedge and the last street lamp', () => {
+        const art = artAt('south-road');
+        const road = 522;
+        expect(art.x0).toBeGreaterThan(road);
+        const hedge = CONTRACT.plants.filter(plant => plant.id.startsWith('bush-536-')).map(plant => plant.y + plant.pivot.y);
+        expect(art.y0).toBeGreaterThan(Math.max(...hedge));
+        const lamp = CONTRACT.objects.find(object => object.id.startsWith('lamp-s-forest-e'))!;
+        expect(art.y1).toBeLessThan(lamp.y);
+    });
+
+    it("bank-corner: at the edge of the east-west road, clear of the street lamp and of the bank's wall", () => {
+        const at = LANTERN_WALL_PLACES['bank-corner'];
+        const art = artAt('bank-corner');
+        const foot = lanternWallFootprint(at);
+        expect(foot.y + foot.h).toBeLessThanOrEqual(Math.min(...EW_ROWS));
+        const lamp = CONTRACT.lamps.find(row => row.id === 'n-plaza-e')!;
+        expect(art.x0).toBeGreaterThan(lamp.x + 12);
+        const bank = CONTRACT.colliders.filter(rect => rect.x >= 592 && rect.x < 690 && rect.y > 200 && rect.y < 290);
+        expect(bank.length).toBeGreaterThan(0);
+        for (const rect of bank) expect(foot.x + foot.w <= rect.x || foot.y >= rect.y + rect.h).toBe(true);
+    });
+});
+
+describe.each(Object.entries(LANTERN_WALL_PLACES))('square v5 (the live contract): the lantern wall at %s keeps every road and station open', (_place, at) => {
     const WELL = { w: 42, h: 52 } as const;
-    const foot = lanternWallFootprint();
-    const prompt = lanternWallPromptPoint();
+    const foot = lanternWallFootprint(at);
+    const prompt = lanternWallPromptPoint(at);
     const WITH_WALL: ObstacleFixture = {
         ...FIXTURE,
         colliders: [...FIXTURE.colliders, { kind: 'rect' as const, ...oldWellFootprint(WELL.h) }, { kind: 'rect' as const, ...foot }],
     };
     const WALL_REACH = mapReach(WITH_WALL, LAYOUT.descriptor.spawnDefault);
-    /** base.png's plaza square, sand only: x 437..568, its south edge on row 379; the south road's columns west of it. */
-    const PLAZA = { x0: 437, x1: 568, y1: 379 } as const;
     const WITH_WALL_TARGETS: PromptTarget[] = [...ALL_STATIONS, { key: LANTERN_WALL_KEY, ...prompt }];
 
-    it("stands in the plaza square's south-west quarter, below the east-west road and west of the south road", () => {
-        const art = { x0: LANTERN_WALL_POINT.x - LANTERN_WALL_ART.w / 2, x1: LANTERN_WALL_POINT.x + LANTERN_WALL_ART.w / 2 };
-        expect(art.x0).toBeGreaterThanOrEqual(PLAZA.x0);
-        expect(art.x1).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
-        expect(LANTERN_WALL_POINT.y).toBeLessThanOrEqual(PLAZA.y1);
-        expect(foot.y).toBeGreaterThan(Math.max(...EW_ROWS) + DEFAULT_BODY.dy + DEFAULT_BODY.halfHeight);
-        // On open ground: no painted collider under its foot.
+    it('stands on open ground: no painted collider under its foot, and the stone foot inside it', () => {
         const overlaps = (a: { x: number; y: number; w: number; h: number }) =>
             a.x < foot.x + foot.w && foot.x < a.x + a.w && a.y < foot.y + foot.h && foot.y < a.y + a.h;
         expect(GROUND.colliders.filter(overlaps)).toEqual([]);
-    });
-
-    it('stands as the moon ring on the same foot: open ground between the ring and the grass, and off the road', () => {
-        const left = lanternWallFrameAt().x;
-        const { ring, feet } = LANTERN_WALL_SHEET;
-        // The sand begins at the plaza's west edge; the ring leaves some of it showing.
-        expect(left + ring.x0 - PLAZA.x0).toBeGreaterThanOrEqual(3);
-        expect(left + ring.x1).toBeLessThan(Math.min(...NS_COLS) - DEFAULT_BODY.halfWidth);
-        // The collider every walk below meets is the first wall's, and it holds both of the ring's feet.
-        expect(left + feet.x0).toBeGreaterThanOrEqual(foot.x);
-        expect(left + feet.x1 + 1).toBeLessThanOrEqual(foot.x + foot.w);
+        const left = lanternWallFrameAt(at).x;
+        expect(left + LANTERN_WALL_SHEET.feet.x0).toBeGreaterThanOrEqual(foot.x);
+        expect(left + LANTERN_WALL_SHEET.feet.x1 + 1).toBeLessThanOrEqual(foot.x + foot.w);
     });
 
     it('takes no station ground: every station is further than a prompt radius from its prompt', () => {
@@ -482,7 +513,8 @@ describe('square v5 (the live contract): the lantern wall keeps every road and s
         expect(octants.length).toBeGreaterThan(0);
         expect(closest).toBeLessThan(STATION_RADIUS);
         expect(WALL_REACH.promptSpot(LANTERN_WALL_KEY, WITH_WALL_TARGETS)).not.toBeNull();
-        expect(WALL_REACH.standable({ x: prompt.x, y: foot.y - 20 })).toBe(true);
+        // Right in front of the lanterns, or right behind them: somewhere a player looks at them from.
+        expect([foot.y - 20, foot.y + 14].some(y => WALL_REACH.standable({ x: prompt.x, y }))).toBe(true);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))('%s can still be walked up to, and keeps its prompt', (_key, station) => {

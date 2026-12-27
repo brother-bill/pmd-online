@@ -8,16 +8,17 @@ import { LANTERN_WALL_POINT } from './square-lantern-wall';
 import { LanternWallScenery } from './square-lantern-wall-art';
 import {
     LANTERN_WALL_CELL,
+    LANTERN_WALL_CORD,
     LANTERN_WALL_HOOKS,
     LANTERN_WALL_SHEET,
     hungLanterns,
     lanternSway,
-} from './square-lantern-wall-ring';
+} from './square-lantern-wall-crescent';
 
-/** The lantern wall's moon ring (the owner's pick, 2026-12-22): what hangs where, how it is lit, and how it moves. */
+/** The lantern wall's crescent moon (owner, 2026-12-22): what hangs where, how it is lit, and how it moves. */
 
 const SHEET = decodePng(
-    new Uint8Array(readFileSync('docs/reference/lantern-wall/staging/feature/lantern-wall/moon.png')),
+    new Uint8Array(readFileSync('docs/reference/lantern-wall/staging/feature/lantern-wall/crescent.png')),
     buffer => new Uint8Array(inflateSync(buffer)),
 );
 const solid = (x: number, y: number) => SHEET.data[(y * SHEET.width + x) * 4 + 3] === 255;
@@ -25,37 +26,67 @@ const solid = (x: number, y: number) => SHEET.data[(y * SHEET.width + x) * 4 + 3
 const other = (word: string): LanternWallRow => ({ kind: 'other', text: { kind: 'word', word: word as never } });
 const own = (word: string): LanternWallRow => ({ kind: 'own', text: { kind: 'word', word: word as never } });
 
-describe('the lantern wall ring: the sheet', () => {
-    it('is a full circle, as round at its sides as at its foot, with nothing cut off by the frame (owner, 2026-12-22)', () => {
-        const { ring, frame } = LANTERN_WALL_SHEET;
-        const width = ring.x1 - ring.x0 + 1;
-        const rows = Array.from({ length: frame.h }, (_, y) => y);
-        const columns = Array.from({ length: frame.w }, (_, x) => x);
-        // Clear of the canvas on both sides, so no edge is a cut.
-        expect(rows.some(y => solid(ring.x0 - 1, y) || solid(ring.x1 + 1, y))).toBe(false);
-        const left = rows.filter(y => solid(ring.x0, y));
-        const right = rows.filter(y => solid(ring.x1, y));
-        expect(left).toEqual(right);
-        expect(left.length).toBeLessThanOrEqual(8);
-        // As tall as it is wide, about the row its sides are widest on.
-        const middle = (left[0] + left[left.length - 1] + 1) / 2;
-        const foot = middle + width / 2 - 1;
-        expect(columns.filter(x => x > 16 && x < 34 && solid(x, foot))).toHaveLength(left.length);
-        expect(columns.filter(x => x > 16 && x < 34 && solid(x, foot + 1))).toEqual([]);
+describe('the lantern wall crescent: the sheet', () => {
+    /** The moon's solid columns on a row of the frame, as runs. */
+    const runs = (y: number) => {
+        const found: { x0: number; x1: number }[] = [];
+        for (let x = 0; x < LANTERN_WALL_SHEET.frame.w; x++) {
+            if (!solid(x, y)) continue;
+            const last = found.at(-1);
+            if (last && last.x1 === x - 1) last.x1 = x;
+            else found.push({ x0: x, x1: x });
+        }
+        return found;
+    };
+
+    it('is a crescent: thick at its lower left, open to the upper right, both horns run out thin (owner, 2026-12-22)', () => {
+        const { moon } = LANTERN_WALL_SHEET;
+        // Halfway up only the left limb stands: the moon is open on its right.
+        const middle = runs(23);
+        expect(middle).toHaveLength(1);
+        expect(middle[0].x0).toBe(moon.x0);
+        expect(middle[0].x1).toBeLessThan(16);
+        // The lower horn's point, outline and all, on the far right, and well under the top.
+        const lower = runs(31).at(-1)!;
+        expect(lower.x0).toBeGreaterThan(38);
+        expect(lower.x1 - lower.x0).toBeLessThanOrEqual(4);
+        // The upper one's, past the middle of the frame.
+        const upper = runs(3).at(-1)!;
+        expect(upper.x1).toBeGreaterThan(28);
+        // Thinner at either end than at its thickest.
+        expect(middle[0].x1 - middle[0].x0).toBeGreaterThan(lower.x1 - lower.x0);
     });
 
-    it('hangs five lanterns inside its frame, none over another', () => {
-        const { frame } = LANTERN_WALL_SHEET;
-        const { w, h } = LANTERN_WALL_CELL;
-        const boxes = LANTERN_WALL_HOOKS.map(({ dx, y }) => ({ x: frame.w / 2 + dx - w / 2, y }));
-        expect(boxes).toHaveLength(5);
+    it('is whole on its canvas: clear columns on both sides and nothing on the first row', () => {
+        const { moon, frame } = LANTERN_WALL_SHEET;
+        const rows = Array.from({ length: frame.h }, (_, y) => y);
+        expect(rows.some(y => solid(moon.x0 - 1, y) || solid(moon.x1 + 1, y))).toBe(false);
+        expect(rows.some(y => solid(moon.x0, y))).toBe(true);
+        expect(rows.some(y => solid(moon.x1, y))).toBe(true);
+        expect(runs(0)).toEqual([]);
+    });
+
+    it('hangs three lanterns on cords from its upper horn, none over another and none cut off', () => {
+        const { frame, moon } = LANTERN_WALL_SHEET;
+        const { w, h, mid } = LANTERN_WALL_CELL;
+        const boxes = LANTERN_WALL_HOOKS.map(({ dx, y, cord }) => {
+            const x = frame.w / 2 + dx;
+            // The cord leaves a pixel of the moon, and hangs under it in the open.
+            expect(solid(x, y) || solid(x, y - 1), `hook ${dx}`).toBe(true);
+            expect(cord).toBeLessThanOrEqual(LANTERN_WALL_CORD.h);
+            return { x: x - mid, y: y + cord };
+        });
+        expect(boxes).toHaveLength(3);
         for (const box of boxes) {
-            expect(box.x).toBeGreaterThan(LANTERN_WALL_SHEET.ring.x0);
-            expect(box.x + w - 1).toBeLessThan(LANTERN_WALL_SHEET.ring.x1);
+            expect(box.x).toBeGreaterThan(moon.x0);
+            expect(box.x + w - 1).toBeLessThan(moon.x1);
         }
         boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => {
             expect(Math.abs(a.x - b.x) >= w || Math.abs(a.y - b.y) >= h).toBe(true);
         }));
+        // The lowest hangs clear of the bowl of the moon.
+        const lowest = boxes.reduce((low, box) => (box.y > low.y ? box : low));
+        for (let x = lowest.x; x < lowest.x + w; x++) expect(solid(x, lowest.y + h), `under ${x}`).toBe(false);
     });
 
     it("hangs yours first, and keeps the last hook for the list's blank lantern when it would not fit", () => {
@@ -100,13 +131,16 @@ function mount(reducedMotion: boolean) {
     return { wall, images, lit: () => images.filter(entry => entry.frame?.endsWith('-lit')).map(entry => entry.alpha), dusk: (value: number) => (dusk = value) };
 }
 
-describe('the lantern wall ring: the light', () => {
+describe('the lantern wall crescent: the light', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('hangs plain unlit paper by day, one ribbon on yours, the blank one white', () => {
         const { images, lit, wall } = mount(false);
         expect(images.map(entry => entry.frame)).toEqual([
-            'frame', 'red:cap', 'red', 'red-lit', 'ribbon', 'red:cap', 'red', 'red-lit', 'blank:cap', 'blank', 'blank-lit',
+            'frame',
+            'cord:2', 'red', 'red-lit', 'ribbon', 'cord:1:swing',
+            'cord:9', 'red', 'red-lit', 'cord:9:swing',
+            'cord:4', 'blank', 'blank-lit', 'cord:3:swing',
         ]);
         expect(lit()).toEqual([0, 0, 0]);
         expect(wall.lights().every(light => light.level === 0)).toBe(true);
@@ -117,7 +151,9 @@ describe('the lantern wall ring: the light', () => {
         dusk(BALANCE.lanternWall.candles.onDusk.to);
         wall.update(1_000);
         expect(lit()).toEqual([1, 1, 1]);
-        const [pool, ...cores] = wall.lights();
+        const [pool, moon, ...cores] = wall.lights();
+        expect(moon).toMatchObject({ id: 'lantern-wall:moon', level: 1 });
+        expect(moon.radius).toBeLessThan(pool.radius);
         expect(pool).toMatchObject({ id: 'lantern-wall:pool', x: LANTERN_WALL_POINT.x, level: 1 });
         expect(cores).toHaveLength(3);
         expect(cores.every(light => light.level === 1 && light.radius < pool.radius)).toBe(true);
@@ -130,7 +166,7 @@ describe('the lantern wall ring: the light', () => {
             wall.update(1_000); // Lit here; sampled long after they have all caught.
             return Array.from({ length: 40 }, (_, i) => {
                 wall.update(10_000 + i * 250);
-                return wall.lights()[1].level;
+                return wall.lights()[2].level;
             });
         };
         expect(new Set(levels(true))).toEqual(new Set([1]));
@@ -140,27 +176,27 @@ describe('the lantern wall ring: the light', () => {
         for (const level of moving) expect(Math.abs(level - 1)).toBeLessThanOrEqual(amount + 1e-9);
     });
 
-    it('sways each lantern a whole pixel on its hook, its ribbon with it, and neither the frame nor its cap', () => {
+    it('sways each lantern a whole pixel on its cord, its ribbon and the lower half of the cord with it, and neither the moon nor the upper half', () => {
         const { wall, images } = mount(false);
         const rest = images.map(entry => entry.x);
         const seen = new Set<number>();
         for (let time = 0; time < 20_000; time += 100) {
             wall.update(time);
-            const [frame, cap, red, lit, ribbon] = images.map((entry, index) => entry.x - rest[index]);
-            expect([frame, cap]).toEqual([0, 0]);
-            expect([lit, ribbon]).toEqual([red, red]);
-            seen.add(images[2].x + LANTERN_WALL_CELL.w / 2 - LANTERN_WALL_POINT.x - LANTERN_WALL_HOOKS[0].dx);
+            const [frame, cord, red, lit, ribbon, swing] = images.map((entry, index) => entry.x - rest[index]);
+            expect([frame, cord]).toEqual([0, 0]);
+            expect([lit, ribbon, swing]).toEqual([red, red, red]);
+            seen.add(images[2].x + LANTERN_WALL_CELL.mid - LANTERN_WALL_POINT.x - LANTERN_WALL_HOOKS[0].dx);
         }
         expect([...seen].sort((a, b) => a - b)).toEqual([-1, 0, 1]);
     });
 
     it('never swings one lantern over its neighbor', () => {
-        const rows = [LANTERN_WALL_HOOKS.slice(0, 2), LANTERN_WALL_HOOKS.slice(2)];
+        const { w, h } = LANTERN_WALL_CELL;
         for (let time = 0; time < 120_000; time += 50) {
-            for (const row of rows) {
-                const xs = row.map(({ dx }) => dx + lanternSway(time, dx, BALANCE.lanternWall.swayPeriodMs));
-                for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(LANTERN_WALL_CELL.w);
-            }
+            const hung = LANTERN_WALL_HOOKS.map(({ dx, y, cord }) => ({ x: dx + lanternSway(time, dx, BALANCE.lanternWall.swayPeriodMs), y: y + cord }));
+            hung.forEach((a, i) => hung.slice(i + 1).forEach(b => {
+                expect(Math.abs(a.x - b.x) >= w || Math.abs(a.y - b.y) >= h).toBe(true);
+            }));
         }
     });
 
