@@ -2,8 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import type { OnDestroy } from '@angular/core';
 import { Subject } from 'rxjs';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { RescueService, rescueRewardWon } from './rescue.service';
+import { RESCUE_CLAIM_LAPSED, rescueClaimLapsed } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
+import { RescueService, rescueMissionId, rescueRewardWon } from './rescue.service';
 import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
 /**
@@ -41,6 +44,14 @@ export function rescueConfirmBackoffMs(tries: number): number {
  * carries the same `rewardWon`, so a cached answer and a fresh one name the
  * same reward (`reward: 'full' | 'points-only'`).
  *
+ * A `claim-expired` is written on the job's own save row
+ * (`RESCUE_CLAIM_LAPSED`), so it outlives a reload: the same completion can
+ * only be refused again until there is a new claim, and the square, which
+ * asks on every visit, reads the row and does not send it (2026-12-27: one
+ * client had sent four such completions every few minutes for hours). An
+ * answer that proves a live claim, or a job claimed again (`reclaimed`),
+ * takes it off.
+ *
  * Root-provided on purpose: the retry has to outlive the dungeon scene that
  * started it. It is per account: a sign-in as somebody else drops every
  * cached answer and pending retry.
@@ -49,6 +60,8 @@ export function rescueConfirmBackoffMs(tries: number): number {
 export class RescueConfirmService implements OnDestroy {
     private readonly rescue = inject(RescueService);
     private readonly auth = inject(PmdAuthService);
+    private readonly save = inject(SaveService);
+    private readonly crashReports = inject(CrashReportService);
 
     private account = this.auth.accountVersion;
     /** Jobs the server has confirmed rescued, with its copy of each. */
@@ -77,6 +90,16 @@ export class RescueConfirmService implements OnDestroy {
         return this.attempt(jobId, 0);
     }
 
+    /**
+     * The rescuer holds the job again after a `claim-expired`: its completion
+     * may be sent once more. The new claim is too new to confirm, so this
+     * first ask starts the background retry that turns it in.
+     */
+    async reclaimed(jobId: number): Promise<RescueCompletionResult> {
+        await this.writeClaimLapsed(jobId, false);
+        return this.confirm(jobId);
+    }
+
     /** Whether a background retry is still waiting on this job. */
     retrying(jobId: number): boolean {
         this.checkAccount();
@@ -90,7 +113,8 @@ export class RescueConfirmService implements OnDestroy {
 
     private attempt(jobId: number, tries: number): Promise<RescueCompletionResult> {
         const account = this.account;
-        const run = this.rescue.complete(jobId).then(result => {
+        const run = this.rescue.complete(jobId).then(async result => {
+            if (account === this.auth.accountVersion && account === this.account) await this.recordClaim(jobId, result);
             if (this.inFlight.get(jobId) === run) this.inFlight.delete(jobId);
             if (account !== this.auth.accountVersion || account !== this.account) return result;
             if (result.kind === 'success') {
@@ -123,6 +147,25 @@ export class RescueConfirmService implements OnDestroy {
         });
         this.inFlight.set(jobId, run);
         return run;
+    }
+
+    /** Write what an answer says about the claim; one that says nothing of it changes nothing. */
+    private async recordClaim(jobId: number, result: RescueCompletionResult): Promise<void> {
+        if (result.kind === 'unavailable') return;
+        if (result.kind === 'refused' && result.code === 'rescue-withdrawn') return;
+        await this.writeClaimLapsed(jobId, result.kind === 'refused' && result.code === 'claim-expired');
+    }
+
+    /** A write that fails is reported and costs one more refused request, never the answer. */
+    private async writeClaimLapsed(jobId: number, lapsed: boolean): Promise<void> {
+        const id = rescueMissionId(jobId);
+        try {
+            const doc = (await this.save.getMissions()).find(mission => mission.id === id);
+            if (!doc || rescueClaimLapsed(doc) === lapsed) return;
+            await this.save.updateMissionProgress(id, { [RESCUE_CLAIM_LAPSED]: lapsed });
+        } catch (error) {
+            this.crashReports.reportRejection('rescue/claim-lapsed')(error);
+        }
     }
 
     private scheduleRetry(jobId: number, tries: number, delayMs: number): void {

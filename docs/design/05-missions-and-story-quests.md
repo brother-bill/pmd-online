@@ -174,8 +174,8 @@ taking another.
   which pays once across a reload (doc 82 §6).
 - **The board afterwards** keeps Claim for whatever the arrival leaves: an
   Egg whose spawn table could not be read, a turn-in that failed, a rescue
-  the guild has not confirmed or refused, and a lapsed rescue claim with its
-  reclaim prompt. A rescue claimed again there is confirmed in the background
+  the guild has not confirmed or refused, and a lapsed rescue claim on an SOS
+  still open, with its reclaim prompt (doc 82 §4). A rescue claimed again there is confirmed in the background
   and turned in by the square, since the new claim lapses in 20 minutes. Each claimed doc carries a claim record of what it paid
   (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
   section lists today's and yesterday's turned-in jobs with what each paid
