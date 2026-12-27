@@ -332,7 +332,6 @@ describe('the outdoor plot and the camp 3D view', () => {
 
     describe('taps in 3D walk mode (doc 77 §6, W2; click to walk, owner 2026-11-21)', () => {
         interface CampSource { tap?(at: { point: { x: number; y: number }; piece: string | null } | null): void; pointsAt?(at: { point: { x: number; y: number }; piece: string | null } | null): boolean; face?(at: { x: number; y: number }): void }
-        interface RoomSource { tap?(at: { cell: { x: number; y: number }; point: { x: number; y: number }; piece: string | null } | null): void; face?(point: { x: number; y: number }): void }
         const CELL = 16;
         /** A room with a chair at (3, 2); the door is the bottom edge's middle, (3, 5). */
         const room = { id: 'main', w: 8, h: 6, placed: [{ instanceId: 'chair-1', furnitureId: 'chair_wood', x: 3, y: 2, rot: 0 as const }] };
