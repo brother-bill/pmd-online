@@ -91,6 +91,16 @@ describe('FurnitureConversionService', () => {
         expect(base.state.money).toBe(950);
     });
 
+    it('converts what a dungeon floor of generator 22 still drops, each into one new piece', async () => {
+        const { rows, service, homes } = setup();
+        await service.run();
+        const before = await homes.load();
+        rows.bag.push(...['crate', 'cushion', 'candle'].map(itemId => ({ itemId, qty: 1 })));
+        await service.run();
+        const { owned } = await homes.load();
+        expect(['110/R110_Storage_box_3', '112/R112_Pillow_2', '261/R261_Candle_1'].map(ware => (owned[ware] ?? 0) - (before.owned[ware] ?? 0))).toEqual([1, 1, 1]);
+    });
+
     it('pays each learned recipe back once, and one learned on another device when it arrives', async () => {
         const { base, town, open, service } = setup();
         await service.run();

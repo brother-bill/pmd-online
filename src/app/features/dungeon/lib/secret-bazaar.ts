@@ -36,6 +36,7 @@ import {
     bazaarWares,
 } from '../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
+import { isConvertedFurniture } from '../../../shared/config/furniture-old.config';
 import { getItemDef, isExclusiveItem } from '../../../shared/config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
@@ -127,7 +128,9 @@ function needsKirlia(member: BazaarMember, pp: BazaarPartyPp): boolean {
 
 /** Swalot never gets it: the Egg, a client's box (`staysInBag`) or an exclusive item (doc 88 §3). */
 function keptFromTrade(store: DungeonTurnStore, itemKey: string): boolean {
-    return staysInBag(itemKey, store.inventory(), store.clientBoxes?.()) || isExclusiveItem(itemKey);
+    return staysInBag(itemKey, store.inventory(), store.clientBoxes?.()) || isExclusiveItem(itemKey)
+        // An old piece of furniture is a new one at home, and worth nothing here
+        || isConvertedFurniture(itemKey);
 }
 
 /**

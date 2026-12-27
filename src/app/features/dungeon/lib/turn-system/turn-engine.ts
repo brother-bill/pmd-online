@@ -235,6 +235,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { isConvertedFurniture } from '../../../../shared/config/furniture-old.config';
 import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
@@ -1763,7 +1764,8 @@ export class TurnEngine implements TurnEngineContext {
         // An Egg is never sold (doc 91 §8), nor a client's box, nor an
         // exclusive item (doc 88 §3): it stays in the bag, asked about before the offer so no price
         // is ever named for it.
-        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey)) {
+        // Nor an old piece of furniture, worth nothing here and a new piece at home.
+        if (this.staysInBag(itemKey) || isExclusiveItem(itemKey) || isConvertedFurniture(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }

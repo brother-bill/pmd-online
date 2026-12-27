@@ -1,3 +1,5 @@
+import { convertFurniture } from '../../../shared/config/furniture-switch';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { vi } from 'vitest';
 
 // EventBus wraps a Phaser EventEmitter and the real bundle can't boot under
@@ -903,6 +905,24 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.runMoney()).toBe(0);
         expect(store.looseCount('grass_silk')).toBe(1);
         expect(store.messages).toContain('dungeon.log.shop.wont-buy');
+    });
+
+    it('never buys an old piece of furniture: it is a new one at home (doc 22)', async () => {
+        usePacks();
+        convertFurniture();
+        try {
+            const { store, sell, offers } = sellHarness();
+            store.addToInventory('crate', 1);
+
+            await sell('crate');
+
+            expect(offers).toEqual([]);
+            expect(store.looseCount('crate')).toBe(1);
+            expect(store.messages).toContain('dungeon.log.shop.wont-buy');
+        } finally {
+            convertFurniture(false);
+            usePacks(false);
+        }
     });
 
     it('clears that ware only: another held one is still owed', async () => {
