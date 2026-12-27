@@ -1,5 +1,7 @@
 import { HOME_LIMITS, type HomePack, type HomeSpots, type HomeYard } from '@singularity/pmd-contracts';
 
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { clampHomeTier } from '../../../../shared/config/home.config';
 import type { CampSpots } from '../../lib/camp-spots';
 import { readPlan, type HomePlan } from './home-plan';
 import { readPackHome, startPlan, type KeptRoom } from './pack-home';
@@ -56,17 +58,18 @@ function readPieces(pieces: HomePack['pieces']): readonly DecorPiece[] | null {
 }
 
 /**
- * A home as a visitor is given it, or null for one nobody has furnished yet:
- * its player still shows the old rooms. What is too much for `HOME_LIMITS`
- * is left out from the end of the list.
+ * A home as a visitor is given it, or null for one nobody has built or
+ * furnished yet: its visitors are shown the rooms it starts with
+ * (`homeToVisit`). What is too much for `HOME_LIMITS` is left out from the end
+ * of the list.
  */
 export function packForVisitors({ plan, pieces }: KeptRoom, start: HomePlan): HomePack | null {
-    if (!pieces?.length) return null;
+    if (!plan && !pieces?.length) return null;
     const { rooms, ways } = readPlan(plan, start);
     return fit({
         rooms: rooms.map(({ id, x, z, w, d, kind, floor, looks }) => ({ id, x, z, w, d, kind, floor, looks: { ...looks } })),
         ways: Object.fromEntries(Object.entries(ways).slice(0, HOME_LIMITS.packWays)),
-        pieces: sendPieces(pieces, HOME_LIMITS.packPieces),
+        pieces: sendPieces(pieces ?? [], HOME_LIMITS.packPieces),
     }, HOME_LIMITS.packBytes);
 }
 
@@ -88,8 +91,25 @@ export function savedHomeForVisitors(placed: Parameters<typeof readPackHome>[0],
     return { pack: packForVisitors(kept[BIG_HOME.id] ?? {}, startPlan(rooms)), yard: yardForVisitors(kept[YARD_ID] ?? {}), spots: spotsForVisitors(spots, camp) };
 }
 
+/** The rooms a visitor walks through, and what stands in them. */
+export interface VisitedHome {
+    readonly plan: HomePlan;
+    readonly pieces: readonly DecorPiece[];
+}
+
+/**
+ * The home behind a host's door, whatever they sent: never the old rooms
+ * (owner 2026-12-27). One with no home of the packs in it (published before
+ * there were any, or by a player who has built nothing yet), or with one that
+ * cannot be read, is the bare home its level starts with, as its owner sees
+ * it. A tent has one room, as its owner finds behind the flap.
+ */
+export function homeToVisit({ tier, pack }: { readonly tier: number; readonly pack?: HomePack }): VisitedHome {
+    return (pack && visitedHome(pack)) ?? { plan: startPlan(BALANCE.packHomeRoomsByTier[clampHomeTier(tier)]), pieces: [] };
+}
+
 /** The home a visitor was given, or null for one whose rooms do not fit together or whose pieces are not told apart. */
-export function visitedHome({ rooms, ways, pieces }: HomePack): { readonly plan: HomePlan; readonly pieces: readonly DecorPiece[] } | null {
+export function visitedHome({ rooms, ways, pieces }: HomePack): VisitedHome | null {
     const none: HomePlan = { rooms: [], ways: {} };
     const plan = readPlan({ rooms, ways }, none);
     if (plan === none) return null;

@@ -97,6 +97,37 @@ describe('the view of a furnished home', () => {
     });
 });
 
+describe('who lives in a home', () => {
+    function lived(talk: boolean) {
+        const { stage, inside } = start();
+        const onSpot = vi.fn();
+        const deps = (stage as unknown as { deps: Record<string, unknown> & PackRoomStageDeps }).deps;
+        Object.assign(deps, { onSpot });
+        inside.set = { ...inside.set, inReach: () => null, homeRoomAt: x => (x < 4 ? 1 : 2), group: new THREE.Group(), things: () => [], doorways: () => [], raised: new Map(), seated: new Map() } as Partial<PackSet>;
+        const inner = stage as unknown as { home: object; aim(): boolean; places(): FloorPoint[]; moveIn(): void; residents: { bodies: { x: number; z: number; idle: boolean }[] } };
+        Object.assign(inner, { home: {}, aim: () => true, places: () => [{ x: 3, z: 1 }, { x: -4, z: -3 }], moveIn: () => undefined });
+        stage.setBodies({ species: 'Eevee', variant: {} }, [{ species: 'Bidoof', variant: {} }, { species: 'Marill', variant: {} }], talk);
+        return { stage, inside, onSpot, bodies: inner.residents.bodies };
+    }
+
+    it('is talked to with the Use key by whoever stands near, and by nobody through a wall or from afar', () => {
+        const { stage, inside, onSpot } = lived(true);
+        stage.use();
+        expect(onSpot).toHaveBeenCalledExactlyOnceWith({ kind: 'resident', index: 0 }, expect.anything(), false);
+        inside.leader = { x: 0, z: 1 };
+        stage.use();
+        inside.leader = { x: 4.2, z: 1 };
+        stage.use();
+        expect(onSpot).toHaveBeenCalledOnce();
+    });
+
+    it('is not talked to where that was not asked for', () => {
+        const { stage, onSpot } = lived(false);
+        stage.use();
+        expect(onSpot).not.toHaveBeenCalled();
+    });
+});
+
 describe('choosing several pieces in the view', () => {
     function decorating() {
         const { stage, inside } = start();
