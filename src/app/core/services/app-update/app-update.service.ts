@@ -367,7 +367,8 @@ export class AppUpdateService {
      * The same build served means a reload would change nothing.
      */
     async offerIfStale(): Promise<void> {
-        if ((await this.compareServedBuild()).verdict === 'other') this.offer();
+        const { served, verdict } = await this.compareServedBuild();
+        if (verdict === 'other') this.offer(served);
     }
 
     /**
