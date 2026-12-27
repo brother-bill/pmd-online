@@ -180,7 +180,8 @@ reached, against no mini bosses:
 | Arena, 2 items, never rests | +2.6 ± 2.7 | +1.8 ± 4.7 | 46% |
 | Arena, 3 items | +10.6 ± 3.8 | +10.6 ± 5.1 | 55% |
 
-The same with the bag limits of doc 104, 60 runs for each number:
+The same with the first bag limits of doc 104 (some stacks are bigger since
+2026-12-27, doc 104 §1), 60 runs for each number:
 
 | | Bag at its limits | At its limits, with a restock every 100 floors |
 |---|---|---|

@@ -18,6 +18,7 @@ import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { enNode } from '../../../../../testing/en-pack';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 
 /**
  * The Items page lists what the team is holding, before the bag's stacks,
@@ -25,6 +26,9 @@ import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
  * `DungeonTurnStore`, as `dungeon-ground-menu-take.spec.ts` is; the engine's
  * half of Take is `turn-system/take-held-item.spec.ts`.
  */
+
+/** How many Oran Berries one bag slot holds. */
+const ORAN_STACK = bagLimitFor('oran_berry')!;
 
 const translations = {
     instant(key: string, params?: Record<string, unknown>) {
@@ -148,8 +152,8 @@ describe('ground menu — the bag lists what the team is holding', () => {
             fill: withBerries,
         });
         openItems(view);
-        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', 'Pecha Scarf, Held by Ember', 'Oran Berry, 3, 20 a stack']);
-        expect(cursorRow(view)).toBe('Oran Berry, 3, 20 a stack');
+        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', 'Pecha Scarf, Held by Ember', `Oran Berry, 3, ${ORAN_STACK} a stack`]);
+        expect(cursorRow(view)).toBe(`Oran Berry, 3, ${ORAN_STACK} a stack`);
         expect((view.fixture.nativeElement as HTMLElement).querySelectorAll('app-bag-holder')).toHaveLength(2);
     });
 
@@ -217,7 +221,7 @@ describe('ground menu — the bag lists what the team is holding', () => {
         view.key('Enter');
         expect(view.rowLabels()[0]).toBe('Use');
         view.key('Backspace');
-        expect(cursorRow(view)).toBe('Oran Berry, 3, 20 a stack');
+        expect(cursorRow(view)).toBe(`Oran Berry, 3, ${ORAN_STACK} a stack`);
     });
 
     it('a mouse at rest where the page opens leaves the cursor on the first own item; a moved one takes it', () => {
@@ -230,11 +234,11 @@ describe('ground menu — the bag lists what the team is holding', () => {
         };
         // Not heard from on this floor (the player came in by keyboard)…
         enter(80);
-        expect(cursorRow(view)).toBe('Oran Berry, 3, 20 a stack');
+        expect(cursorRow(view)).toBe(`Oran Berry, 3, ${ORAN_STACK} a stack`);
         // …and heard from, but still since.
         document.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 80 }));
         enter(80);
-        expect(cursorRow(view)).toBe('Oran Berry, 3, 20 a stack');
+        expect(cursorRow(view)).toBe(`Oran Berry, 3, ${ORAN_STACK} a stack`);
         enter(70);
         expect(cursorRow(view)).toBe('Power Band, Held by Squirtle');
     });
@@ -252,7 +256,7 @@ describe('ground menu — the bag lists what the team is holding', () => {
         openItems(view);
         view.key('ArrowDown');
         view.key('ArrowDown');
-        expect(cursorRow(view)).toBe('Oran Berry, 2, 20 a stack');
+        expect(cursorRow(view)).toBe(`Oran Berry, 2, ${ORAN_STACK} a stack`);
         view.key('Enter');
         view.click('Place');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'placeItem', itemKey: 'oran_berry', bagIndex: 2 });
@@ -270,7 +274,7 @@ describe('ground menu — the bag lists what the team is holding', () => {
         expect(cursorRow(view)).toBe('Iron Thorn, 5, 99 a stack');
         view.fixture.componentInstance.sortBag();
         view.fixture.detectChanges();
-        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', 'Oran Berry, 2, 20 a stack', 'Iron Thorn, 5, 99 a stack']);
+        expect(bagLabels(view)).toEqual(['Power Band, Held by Squirtle', `Oran Berry, 2, ${ORAN_STACK} a stack`, 'Iron Thorn, 5, 99 a stack']);
         expect(cursorRow(view)).toBe('Iron Thorn, 5, 99 a stack');
     });
 
@@ -282,14 +286,14 @@ describe('ground menu — the bag lists what the team is holding', () => {
         menu.openFromHud('main');
         menu.openThrow();
         view.fixture.detectChanges();
-        expect(bagLabels(view)).toEqual(['Oran Berry, 3, 20 a stack', 'Iron Thorn, 5, 99 a stack']);
-        expect(cursorRow(view)).toBe('Oran Berry, 3, 20 a stack');
+        expect(bagLabels(view)).toEqual([`Oran Berry, 3, ${ORAN_STACK} a stack`, 'Iron Thorn, 5, 99 a stack']);
+        expect(cursorRow(view)).toBe(`Oran Berry, 3, ${ORAN_STACK} a stack`);
     });
 
     it('choosing for a quick slot lists the bag alone', () => {
         const view = render({ ally: { heldItem: 'power_band' }, fill: withBerries });
         view.fixture.componentInstance.chooseForQuickSlot(0);
         view.fixture.detectChanges();
-        expect(bagLabels(view)).toEqual(['Oran Berry, 3, 20 a stack']);
+        expect(bagLabels(view)).toEqual([`Oran Berry, 3, ${ORAN_STACK} a stack`]);
     });
 });
