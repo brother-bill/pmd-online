@@ -6238,8 +6238,18 @@ export const BALANCE = {
      * that never ended used to leave the player no way to the menu either.
      */
     roundHoldMenuMs: 1500,
-    /** …and this long in, ms, it is reported with what it is waiting on (`TurnEngine.onRoundHeld`), and again each time it passes. */
+    /**
+     * …and this long in, ms, it is reported with where the time went
+     * (`TurnEngine.onRoundHeld`), and again each time it passes. The time the
+     * player took over a question inside the round is not counted.
+     */
     roundHoldReportMs: 10_000,
+    /**
+     * A reported round in which no step has begun or ended for this long, ms,
+     * is a freeze; any other is only long. Above every bounded wait inside a
+     * round (`megaSpriteHoldMs`, the engine's 2s on an animation).
+     */
+    roundStillMs: 5000,
 
     /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
