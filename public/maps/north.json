@@ -2209,7 +2209,7 @@
     {
      "id": 5,
      "name": "Locator_Owner",
-     "x": 224,
+     "x": 328,
      "y": 176,
      "point": true,
      "rotation": 0,
@@ -2235,7 +2235,7 @@
     {
      "id": 6,
      "name": "Music_Owner",
-     "x": 256,
+     "x": 304,
      "y": 176,
      "point": true,
      "rotation": 0,

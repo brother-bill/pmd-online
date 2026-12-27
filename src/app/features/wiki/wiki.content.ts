@@ -2722,6 +2722,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The Charter records what the town has opened for you. Each place has a usual route and a slower one, so an unfinished story thread never locks you out.',
             ], table: TOWN_FEATURE_TABLE, more: { paragraphs: [
                 'Smeargle’s Look Studio is on the Guild Grounds’ stall row, between the move tutor and Voltorb’s dome. Talk to Smeargle across the counter to open your own card in Edit look and change what your leader wears. It is free.',
+                'Croagunk’s Swap Shop is at the Guild Grounds’ north-west stall, beside the post office. He trades exclusive items from your bag and storage for a rarer one: a named set for the item it makes, or any five for one that helps a Pokémon on your team. He takes only the items, no Poké.',
             ] } },
         ],
     },

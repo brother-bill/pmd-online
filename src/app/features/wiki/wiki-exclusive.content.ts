@@ -202,7 +202,7 @@ export const EXCLUSIVE_SECTION: WikiSection = {
     summary: 'Items that help one type or one line of Pokémon just by being in your bag: what they do, where each kind comes from, and who has which.',
     inShort: [
         'Keep an exclusive item in your bag and it helps the Pokémon it was made for. Different items add up, but a second copy does nothing.',
-        'You find the 1★ items in dungeons and on daily jobs, and Croagunk in the square swaps them for rarer ones.',
+        'You find the 1★ items in dungeons and on daily jobs, and Croagunk on the Guild Grounds swaps them for rarer ones.',
     ],
     sources: [
         'src/app/shared/config/exclusive-items/exclusive-item-additions.ts',
@@ -234,7 +234,7 @@ export const EXCLUSIVE_SECTION: WikiSection = {
             `Sealed chambers. Each of the ${TYPE_ITEMS.filter(row => CHAMBER_PLACES.has(row.name)).length} Silks lies in a sealed chamber on one floor, which never changes. On an expedition it is there on every visit, and each visit takes a Key. Some chambers hold an item for one legendary Pokémon in the same way.`,
             `Daily jobs. Some daily jobs of ${DUST_STARS} stars or more also pay a Dust: about ${percent(EXCLUSIVE.boardDustChance)} of the ones that can.`,
             `Treasure Boxes. On an expedition, a foe your team knocks out leaves a ${TREASURE_BOX.name} ${percent(EXCLUSIVE.treasureBoxDropChance)} of the time. A boss never does. Xatu in the square opens it for free, and inside is one of ${TREASURE_BOX_PRIZES.length} species items. ${percent(EXCLUSIVE.treasureBoxTeamShare)} of the time he finds one that helps a Pokémon on your team, if there is any. Otherwise it can be any of them.`,
-            `Croagunk’s Swap Shop in the square. Two 1★ items of a set buy its 2★ item, and all three buy its 3★ item. Any ${ANY_COUNT} exclusive items buy a single 3★ item, if it helps a Pokémon on your team. He takes them from your bag or your storage, keeps them, and asks for no Poké.`,
+            `Croagunk’s Swap Shop on the Guild Grounds. Two 1★ items of a set buy its 2★ item, and all three buy its 3★ item. Any ${ANY_COUNT} exclusive items buy a single 3★ item, if it helps a Pokémon on your team. He takes them from your bag or your storage, keeps them, and asks for no Poké.`,
             `Eggs. Some Pokémon can hatch with an item of their own, about ${percent(BALANCE.eggs.itemChance)} of the time.`,
         ], links: [
             wikiSection('treasure', 'Keys, sealed chambers & deposit boxes: how to open a sealed chamber'),
@@ -246,7 +246,7 @@ export const EXCLUSIVE_SECTION: WikiSection = {
         ], bullets: [
             'A Silk lies in a sealed chamber, on the one floor the table names. On an expedition that floor always has a sealed staircase, so bring a Key.',
             `A Dust is an extra on some daily jobs of ${DUST_STARS} stars or more, and the notice shows it before you take the job. Jobs that already bring an Egg, a treasure or a new teammate never have one, and neither do jobs from a Pokémon that has Treasure Box items of its own. About ${percent(EXCLUSIVE.boardDustChance)} of the rest do, and it can be the Dust of any type.`,
-            'Croagunk’s Swap Shop in the square gives a Gem for two items, the Silk and the Dust of its type. It gives a Globe for three, the Silk, the Dust and the Gem. He keeps what you hand over and asks for no Poké.',
+            'Croagunk’s Swap Shop on the Guild Grounds gives a Gem for two items, the Silk and the Dust of its type. It gives a Globe for three, the Silk, the Dust and the Gem. He keeps what you hand over and asks for no Poké.',
         ], table: TYPE_ITEM_TABLE },
         { title: 'Species items, line by line', paragraphs: [
             `${BOX_LINES.length} lines of Pokémon have two 1★ items, which come out of Treasure Boxes. Croagunk swaps those two for the line’s 2★ item, and all three for a 3★ item.`,

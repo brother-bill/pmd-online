@@ -259,6 +259,11 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // relearner's twin 112px east on the same frontage: the same
         // straight lane in from the north gate.
         studio: ['N'],
+        // Croagunk's Swap Shop (doc 88 §5, 2026-12-21) is the music stall on
+        // the north road: the paddock fence below that road and the fence
+        // behind the stall stop every straight walk-in, so it is reached
+        // along the road.
+        swapshop: [],
         quiz: ['S'],
         dojo: ['S'],
         yard: ['S'],

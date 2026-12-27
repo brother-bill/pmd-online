@@ -349,7 +349,7 @@ Four of these needed more than a hook:
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Built (§8, EX-3b and EX-5): each lies in the sealed chamber (doc 30 §1.3.3) of one fixed floor, and that floor always has a sealed staircase on an expedition. None of the ten EoS dungeons can hold its items here, so the floor is §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts, the Fairy Dust | Built (§8, EX-3c): half of the 5★ daily notices that can carry one also pay a Dust, `boardDust`. Client-side like `boardTreasure`, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
 | Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c). Half of the exclusive items inside fit the foe that left the box, and 2 boxes in 10 hold an ordinary item (built, §8 EX-4d) |
-| Croagunk's Swap Shop, named inputs | 264 | Built (§8, EX-2): a Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4). The Fairy Gem's and Pixie Globe's swaps make 266 |
+| Croagunk's Swap Shop, named inputs | 264 | Built (§8, EX-2): Croagunk's counter on the Guild Grounds, behind the music stall, with EoS's recipes, inputs only (§9 Q4). The Fairy Gem's and Pixie Globe's swaps make 266 |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | Built: a hatchling can bring its item (EX-8, [doc 91](91-eggs.md) §6) |
 | Special Episode | 1 (Sun Scarf, also any-five) | No Special Episodes; the swap is enough |
@@ -1770,7 +1770,7 @@ keeper, built in three parts the way EX-1 was:
   source table. A swap spends from the bag and storage in one write, and the
   item is owed before the inputs leave, as at the crafting bench.
 - **EX-2b: the counter dialog.**
-- **EX-2c: Croagunk's station in the square.**
+- **EX-2c: Croagunk's station.**
 
 Planning turned up three things EoS does that this doc did not say. The
 sources are Bulbapedia's Swap Shop page, read through search excerpts, and
@@ -1783,10 +1783,12 @@ all three on 2026-12-21, each from what this doc already said:
   current team** (§5). EoS instead offers a few "specials" each day, more
   often for the Pokémon on the previous day's expedition, and no source we
   can read gives the count or the weights.
-- **Where: in the square** (§5). EoS keeps its Swap Shop on the guild's lowest
-  floor. The owner asked for one spot on each square painting, clear of
-  doors, paths, spawn points and the stands already there, with a preview
-  picture of each before merge.
+- **Where: behind a stall on the Guild Grounds.** The first answer was the
+  square, and the shop was built there. On seeing it, the owner moved him the
+  same day: "We should place croagunk behind one of the stalls in the guild
+  grounds. aren't there pokemon there that don't do anything like voltorb? or
+  maybe behind the stall where kricketune was?" EoS keeps its Swap Shop on the
+  guild's lowest floor.
 
 ### As built (EX-2a, 2026-12-21, #7092)
 
@@ -1824,7 +1826,7 @@ all three on 2026-12-21, each from what this doc already said:
   Box's 1★ items (EX-4a). The ratchet does not move: a status counts a
   registry row and a wired kind, and EX-2 adds neither.
 
-### As built (EX-2b and EX-2c, 2026-12-21, #7092)
+### As built (EX-2b and EX-2c, 2026-12-22, #7092)
 
 - **The counter** (`SwapShopDialogComponent`,
   `features/town/ui/dialog/swap-shop-dialog/`) has two tabs:
@@ -1845,30 +1847,31 @@ all three on 2026-12-21, each from what this doc already said:
     never `disabled`.
   - The pane is the dialog's one scroll region beside its windowed list, and
     Swap stays below it.
-  - Its words are `story.square.swapshop.*` in all three packs. The square
-    opens it lazily, as it does the Team Register: it is nothing the title
-    screen needs.
-- **Croagunk** (`square-swap-shop.ts`, station `swapshop`) stands on open grass
-  on both paintings. He is walked into (`swappable`), approachable from every
-  side, and his prompt reads "Swap Shop":
-  - **v5** (every player's square): (564, 450), the grass at the top of the
-    south road's east hedge, under the plaza's south-east lamp, west of
-    Xatu's dome. He is placed from code (`v5Stations`), as the guild's
-    stairs are, because the contract is authored outside this repository.
-  - **5327** (the fallback): (476, 176), the north road's west verge. That
-    painting draws the v5 strip as a narrow sand lane to Xatu's counter, and
-    its only open grass is the two verges of the north road.
-  - **His prompt reach is 38 px** (`BALANCE.squarePromptReachPx.swapshop`),
-    so his zone and Xatu's 56 px one, 98 px away, do not overlap
-    (`square-prompt-zones.spec.ts`).
-  - **The lamp beside him on v5 reaches 80 px** (`SQUARE_V5_LAMP_REACH`) so he
-    is lit at night like every keeper. At its 54 px he read a third of his
-    day art.
-  - **No presence anchor.** His two points are on opposite sides of the
-    plaza, and pairing them dragged the field: Starly and Pecharunt left
-    their v5 spots. The anchors around him place a peer standing at him.
-- **The previews** are the owner's (`scripts/capture-swap-shop.cjs`): one
-  still per square by day and the counter open, in the records
+  - Its words are `story.swapshop.*` in all three packs. The Guild Grounds
+    open it lazily, as they do the move relearner's: a player who never
+    trades never loads it.
+- **Croagunk** (`guild-grounds-stations.ts`, station `swapshop`) stands behind
+  PMDO's music stall on the north road, west of the post office, on the map's
+  own `music` marker (248, 152). The counter stood empty. Kricketune, whose
+  stall it was, only talked on the road in front of it, so Voltorb's counter
+  was not needed and Voltorb is untouched.
+  - It is the relearner's and Smeargle's counter on another road, so he is
+    drawn the same way (`behindCounter`): the counter over his feet, the
+    player served from the road, no trading places (`swappable` absent).
+    His prompt reads "Swap Shop".
+  - **Kricketune and Nosepass step aside together**, to the verge east of the
+    stall at (304, 176) and (328, 176). The road is the only way to this
+    counter. From where the two stood it kept 17% of the ground its prompt
+    is offered from, and `townsfolk-reach.spec.ts` asks for 65%. Nosepass came
+    along because he took half of it by himself, and because the two talk
+    about each other as neighbors.
+  - Kricketune keeps his three lines. Nosepass's third said "The music stall
+    beside me plays in the wrong key", which is Croagunk's stall now, so it
+    says "The musician next door" in all three packs.
+  - **Nothing of him is left in the square**: no station, light, prompt zone or
+    map mark on either painting.
+- **The previews** are the owner's (`scripts/capture-swap-shop.cjs`): the stall
+  by day and by night, and the counter open, in the records
   (`records/review/swap-shop/`).
 
 ## §9 The first plan's questions, answered by the rule
@@ -1974,6 +1977,9 @@ built.
   swap and lists only a few any-five "specials" a day. This game charges the
   inputs only (§9 Q4) and lists every any-five item that helps the team
   (§5).
+
+- #7092 done: **when the Swap Shop opens.** No gate: he is there from a
+  player's first visit to the Guild Grounds.
 
 ### 11.3 Co-op
 
