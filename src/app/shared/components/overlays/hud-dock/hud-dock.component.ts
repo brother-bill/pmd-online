@@ -274,6 +274,18 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 max-width: none;
             }
 
+            /* The floor's log in a bar layout on trial: the lane is the log's
+               floor, so the bar keeps clear of no more than that. Over the
+               bar, it is what the Face button leaves. */
+            .hud-dock-start:has(.chat-panel.lean) {
+                width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+                max-width: none;
+            }
+
+            .hud-dock-start:has(.chat-panel.over-bar) {
+                width: max(calc(140px + 4.5em), 48%);
+            }
+
             /* The float lane (owner 2026-12-09), out of the flow like the
                start lane, and left out of every reach publish() writes. On
                a desktop it stands over the end row, at the box's right

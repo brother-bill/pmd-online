@@ -23445,7 +23445,13 @@
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
-            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor."
+            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor.",
+            "hudBarA": "Barra A: una sola fila",
+            "hudBarAHint": "Con poco espacio: los cuatro movimientos y los accesos rápidos en una fila, y el registro al lado de la barra o en una línea encima. A manda sobre B y C.",
+            "hudBarB": "Barra B: movimientos primero",
+            "hudBarBHint": "Con poco espacio: los movimientos con todos sus datos y un botón que abre los ocho accesos rápidos. B manda sobre C.",
+            "hudBarC": "Barra C: movimientos y bloque de ocho",
+            "hudBarCHint": "Con poco espacio: los movimientos en una fila junto a los ocho accesos rápidos en dos filas de cuatro. Sin barra en un móvil en vertical."
         },
         "width": {
             "label": "Ancho del panel",

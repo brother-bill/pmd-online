@@ -172,6 +172,19 @@ function ariaKeyName(token: string): string {
                 min-height: chrome.$slim-control;
             }
 
+            /* Low on space, a layout on trial (hud-fit.ts): less padding and
+               a smaller key, and still 24 CSS px or more, 44 by touch. */
+            :host-context(.hud-frame.low) .tool {
+                min-height: max(34px, var(--dhud-target, 24px));
+                padding: 1px 8px;
+                gap: 6px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            :host-context(.hud-frame.low) .key {
+                --lib-game-glyph-font-size: calc(7px * var(--ui-font-scale, 1));
+            }
+
             .key {
                 /* 0.85 of 12px, the toolbar's word size (styles.scss's 0.85em). */
                 --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
@@ -193,7 +206,7 @@ export class DungeonHudToolbarComponent {
      * stay-on toggle on from the START menu (doc 69 §7). Face is here only
      * while it is on: it says so, and a tap turns it off.
      */
-    protected readonly faceShown = computed(() => !this.layout.sideways() || this.store.faceInPlaceToggled());
+    protected readonly faceShown = computed(() => !this.layout.faceInMenu() || this.store.faceInPlaceToggled());
 
     protected readonly glyphKeys = FACE_GLYPH_KEYS;
     protected readonly glyphButtons = FACE_GLYPH_BUTTONS;

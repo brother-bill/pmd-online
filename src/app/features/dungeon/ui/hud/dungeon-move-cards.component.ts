@@ -37,6 +37,7 @@ import {
     type MoveCastOutcome,
     type MoveCastRefusal,
 } from './move-cast';
+import type { HudBarPlan } from './hud-fit';
 
 /** The card's short range word, by range (the long one is the details panel's). */
 export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
@@ -128,7 +129,7 @@ interface MoveCard {
         HudIconComponent,
         MoveRankMeterComponent,
     ],
-    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()' },
+    host: { '[class.slim]': 'slim()', '[class.paired]': 'paired()', '[class.lean]': "row() === 'lean'", '[class.tall]': "row() === 'tall'" },
     template: `
         <div class="cards" data-hud-obstacle data-screen-notice-avoid libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -476,7 +477,8 @@ interface MoveCard {
                the key, the type's badge and the PP on the second. What a
                press would refuse or warn of takes the PP's place, as on the
                slim row. The rest is in the card's name, as ever. */
-            :host(.paired) {
+            :host(.paired),
+            :host(.lean) {
                 .cards {
                     display: grid;
                     grid-template-columns: repeat(2, minmax(0, 236px));
@@ -559,6 +561,213 @@ interface MoveCard {
 
                 .card.empty .name {
                     grid-area: 1 / 2 / -1 / -1;
+                }
+            }
+
+            /* The layouts on trial (HudBarPlan): four in one row, the name
+               always a line of its own. Lean is the paired card, with its
+               type and range words where it is wide enough for them. */
+            :host(.lean),
+            :host(.tall) {
+                .cards.cards {
+                    display: grid;
+                    grid-template-columns: repeat(4, minmax(0, 236px));
+                    grid-template-rows: minmax(0, 1fr);
+                    gap: 6px;
+                    padding: 6px;
+                }
+
+                .card.card {
+                    container-type: inline-size;
+                    flex: none;
+                    width: auto;
+                    min-width: 0;
+                    height: auto;
+                    min-height: var(--ui-target-min, 24px);
+                }
+
+                .name {
+                    text-overflow: clip;
+                }
+            }
+
+            :host(.lean) {
+                .card.card {
+                    grid-template-rows: auto auto;
+                    padding: 2px 5px 2px 9px;
+                }
+
+                /* Two lines before a name is cut, at the largest text only */
+                .name {
+                    display: -webkit-box;
+                    -webkit-box-orient: vertical;
+                    -webkit-line-clamp: 2;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    font-size: calc(min(10px, 0.0085 * var(--ui-box-w, 1920px)) * var(--ui-font-scale, 1));
+                }
+
+                .pp,
+                .state {
+                    grid-column: 4;
+                }
+
+                .card.card {
+                    grid-template-columns: auto auto minmax(0, 1fr) auto;
+                }
+
+                .card.empty .name {
+                    grid-area: 1 / 2 / -1 / -1;
+                }
+
+                @container (max-width: 128px) {
+                    .key {
+                        margin-right: -4px;
+                    }
+
+                    .pp {
+                        margin-left: -8px;
+                    }
+
+                    .key,
+                    .pp,
+                    .state {
+                        font-size: calc(7.5px * var(--ui-font-scale, 1));
+                    }
+
+                    .type-badge {
+                        --type-icon-size: calc(8px * var(--ui-font-scale, 1));
+                    }
+                }
+
+                @container (min-width: 165px) {
+                    .power {
+                        display: inline;
+                        grid-area: 2 / 3;
+                        color: var(--dhud-text-dim);
+                    }
+                }
+            }
+
+            :host(.tall) {
+                .card.card {
+                    grid-template-columns: auto auto minmax(0, 1fr) auto;
+                    grid-template-rows: auto auto auto minmax(0, 1fr);
+                    align-items: center;
+                    gap: 2px 6px;
+                    padding: 5px 6px 5px 11px;
+                }
+
+                .row {
+                    display: contents;
+                }
+
+                .name {
+                    grid-area: 1 / 1 / 2 / -1;
+                    font-size: calc(10px * var(--ui-font-scale, 1));
+                    line-height: 1;
+                }
+
+                .key {
+                    grid-area: 2 / 1;
+                }
+
+                .type-badge {
+                    --type-icon-size: calc(11px * var(--ui-font-scale, 1));
+                    grid-area: 2 / 2;
+                    margin-left: 0;
+                }
+
+                .words {
+                    grid-area: 2 / 3;
+                    font-size: calc(9px * var(--ui-font-scale, 1));
+                    color: var(--dhud-text-dim);
+                }
+
+                .card:has(.state) .words,
+                .flag-word {
+                    display: none;
+                }
+
+                .state {
+                    grid-area: 2 / 3 / 3 / -1;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    font-size: calc(9px * var(--ui-font-scale, 1));
+                }
+
+                .category {
+                    display: none;
+                }
+
+                .power {
+                    grid-area: 3 / 1 / 4 / 3;
+                }
+
+                .pp {
+                    justify-self: end;
+                }
+
+                .pips {
+                    grid-area: 4 / 1 / 5 / -1;
+                    align-self: end;
+                }
+
+                .rank {
+                    display: none;
+                }
+
+                /* The rank ends the name's line where a card is wide enough
+                   for the two; the card's name says it at any width. */
+                @container (min-width: 205px) {
+                    .rank {
+                        display: inline-flex;
+                        grid-area: 1 / 4;
+                        margin: 0;
+                    }
+
+                    .card:not(.empty) .name {
+                        grid-area: 1 / 1 / 2 / 4;
+                    }
+                }
+
+                .pp {
+                    grid-area: 3 / 4;
+                }
+
+                .words {
+                    grid-area: 2 / 3 / 3 / -1;
+                }
+
+                .flag {
+                    grid-area: 3 / 3;
+                }
+
+                @container (max-width: 195px) {
+                    .pp-key {
+                        display: none;
+                    }
+
+                    .power {
+                        grid-area: 3 / 1;
+                    }
+
+                    .pp {
+                        grid-area: 3 / 2 / 4 / -1;
+                    }
+                }
+
+                @container (max-width: 150px) {
+                    .words {
+                        display: none;
+                    }
+                }
+
+                @container (max-width: 118px) {
+                    .name {
+                        font-size: calc(8.5px * var(--ui-font-scale, 1));
+                    }
                 }
             }
 
@@ -722,8 +931,11 @@ export class DungeonMoveCardsComponent {
     /** A bar short of room (`hudBarStep`): the four cards two by two. */
     readonly paired = input(false);
 
+    /** A layout on trial (`HudBarPlan.cards`): all four in one row. */
+    readonly row = input<HudBarPlan['cards']>(null);
+
     /** A phone's bar: two cards and a More card (doc 69 §7). */
-    protected readonly compact = computed(() => this.layout.phone() && !this.slim());
+    protected readonly compact = computed(() => this.layout.phone() && !this.slim() && this.row() === null);
 
     /** The cards drawn: all four, a phone's first two, or on the slim row the moves there are. */
     protected readonly shownCards = computed(() => {

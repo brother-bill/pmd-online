@@ -517,6 +517,18 @@ interface WallLayer {
                 max-height: min(#{$max-height}, calc(var(--ui-box-h, 1080px) - 330px));
             }
 
+            /* A bar layout on trial (hud-fit.ts): a phone's map leaves the
+               floor counter the middle at every HUD size. */
+            :host-context(app-dungeon-hud-overlay.on-trial.phone) .minimap-plate .minimap-canvas {
+                width: auto;
+                height: auto;
+                max-width: min(#{$max-width}, var(--dhud-map-room, #{$max-width}));
+            }
+
+            :host-context(app-dungeon-hud-overlay.on-trial.phone) .minimap-plate.small .minimap-canvas {
+                max-width: min(360px, var(--dhud-map-room, 360px));
+            }
+
             :host-context(app-dungeon-hud-overlay:not(.phone)) .minimap-plate.small .minimap-canvas {
                 max-width: min(360px, 0.25 * var(--ui-box-w, 1920px), var(--dhud-map-room, 360px));
                 max-height: min(240px, 0.28 * var(--ui-box-h, 1080px));

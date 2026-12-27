@@ -347,6 +347,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.snug]="phoneLayout.snug()"
+            [class.lean]="phoneLayout.barPlan() !== null && store.dungeonActive()"
+            [class.over-bar]="phoneLayout.logOverBar()"
             [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
@@ -1806,6 +1808,74 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                which is what lets the bar stand beside the log. */
             .chat-panel.dock-start.snug {
                 min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+            }
+
+            /* A bar layout on trial (PhoneLayoutService.barPlan): the floor's
+               log starts as narrow as its footer allows and never grows
+               into the bar's room by itself. The Resize grip widens it. */
+            .chat-panel.dock-start.lean {
+                width: calc(100% - (#{design-em(16px)} - 12px));
+                min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+            }
+
+            /* No room beside the bar: the log stands on it. Put away it is
+               one line, the newest, level with the Face button; open it is
+               the whole log. */
+            .chat-panel.dock-start.over-bar {
+                margin-bottom: calc(var(--hud-bar-block-size, 0px) - 12px + #{design-em(8px)});
+                /* Open, it stops under HP and Belly, which may stand over it. */
+                --chat-over-room: calc(
+                    var(--chat-box-h) - var(--hud-bar-block-size, 0px) - var(--hud-pill-block-end, 0px) - #{design-em(34px)}
+                );
+            }
+
+            .chat-panel.dock-start.over-bar.resting {
+                min-height: min(var(--chat-dock-floor), var(--chat-over-room));
+                max-height: min(var(--chat-dock-h), var(--chat-over-room));
+            }
+
+            .chat-panel.dock-start.over-bar.resting.log-folded {
+                flex-direction: row;
+                align-items: center;
+                gap: 6px;
+                min-height: 0;
+                height: max(26px, #{design-em(42px)});
+                padding: 0 6px 0 design-em(10px);
+
+                .input-row,
+                .log-title,
+                .log-handle,
+                .channel-btn {
+                    display: none;
+                }
+
+                .log-head {
+                    position: static;
+                    order: 1;
+                }
+
+                .log-fold {
+                    position: static;
+                }
+
+                .chat-log {
+                    flex: 1 1 0;
+                    min-width: 0;
+                    max-height: 100%;
+                    overflow: hidden;
+                    padding: 0;
+                    scrollbar-gutter: auto;
+                }
+
+                .chat-log > :not(:last-child) {
+                    display: none;
+                }
+
+                .chat-log > * {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
             }
 
             .chat-panel.under-wheel {
@@ -3633,7 +3703,7 @@ export class ChatWidgetComponent {
     protected readonly logFolded = computed(
         () =>
             !this.chat.panelOpen() &&
-            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.snug()).log === 'collapsed',
+            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.logSnug()).log === 'collapsed',
     );
 
     /**
@@ -3935,7 +4005,7 @@ export class ChatWidgetComponent {
     }
 
     protected toggleLogFold(): void {
-        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone(), this.phoneLayout.snug());
+        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone(), this.phoneLayout.logSnug());
     }
 
     // ─── the corner arrow, in every state (owner playtest 2026-11-14) ───

@@ -8,6 +8,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonHudOverlayComponent } from '../../ui/hud/dungeon-hud-overlay.component';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { PORTRAIT_QUERY, PhoneLayoutService } from './phone-layout.service';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -43,6 +44,32 @@ describe('PhoneLayoutService', () => {
         expect(at(true, true, true), 'upright').toBe(false);
         expect(at(false, false, true), 'tablet').toBe(false);
         expect(at(true, false, false), 'small window').toBe(false);
+    });
+
+    it('draws a bar layout on trial only with its developer switch on, and never on a touch phone on its side', () => {
+        const at = (on: string | null, queries: Record<string, boolean> = {}, touch = false) => {
+            TestBed.resetTestingModule();
+            const media = new FakeMediaMatcher(queries);
+            const portrait = queries[PORTRAIT_QUERY] ?? false;
+            TestBed.configureTestingModule({
+                providers: [
+                    media.provider(),
+                    { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch), isPortraitTouch: signal(touch && portrait) } },
+                    { provide: DEV_TOOLS, useValue: { isOn: (id: string) => id === on } },
+                ],
+            });
+            const layout = TestBed.inject(PhoneLayoutService);
+            layout.setHudBox({ width: 960, height: 540 });
+            return layout;
+        };
+        expect(at(null).barPlan()).toBeNull();
+        expect(at(null).faceInMenu()).toBe(false);
+        expect(at('hudBarA').barPlan()).toMatchObject({ option: 'a', low: true, slots: 'row' });
+        expect(at('hudBarB').barPlan()).toMatchObject({ option: 'b', slots: 'button' });
+        expect(at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true }, true).barPlan(), 'sideways').toBeNull();
+        const upright = at('hudBarC', { [UI_PHONE_LAYOUT_QUERY]: true, [PORTRAIT_QUERY]: true }, true);
+        expect(upright.barPlan()?.away).toBe(true);
+        expect(upright.faceInMenu()).toBe(true);
     });
 
     it('folds the HUD on a phone, on a floor, while a scene is scripted — and only then', () => {

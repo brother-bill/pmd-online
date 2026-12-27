@@ -54,6 +54,7 @@ import {
     type StripCell,
     type StripPage,
 } from './quick-items';
+import type { HudBarPlan } from './hud-fit';
 
 /**
  * The bottom bar's right end (doc 69 §3 [I] and [J], ticket H4): the quick
@@ -132,7 +133,15 @@ import {
         '[class.slim]': 'slimSlots() !== null',
         '[class.half]': 'half()',
         '[class.icons]': 'icons()',
-        '[style.--phone-row-slots]': 'phoneRowShown() ? perPage() : null',
+        '[style.--phone-row-slots]': 'phoneRowColumns()',
+        '[class.low]': 'low()',
+        '[class.in-row]': "arrange() === 'row'",
+        '[class.in-block]': "arrange() === 'block'",
+        '[class.in-button]': "arrange() === 'button'",
+        '[class.upright]': 'upright()',
+        '[class.fly-open]': 'flyOpen()',
+        '(document:pointerdown)': 'onAnyPointer($event)',
+        '(focusout)': 'onFlyFocusOut($event)',
     },
     template: `
         <div
@@ -143,9 +152,10 @@ import {
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
-            [hidden]="slimSlots() === 0"
+            [hidden]="slimSlots() === 0 || (arrange() === 'button' && !flyOpen()) || (upright() && shownCells().length === 0)"
+            id="dhud-quick-strip"
             (wheel)="onWheel($event)">
-            @if (slimSlots() === null) {
+            @if (arrowsShown()) {
             <button
                 type="button"
                 libGameBtn
@@ -203,6 +213,12 @@ import {
                 <span class="choose" aria-hidden="true">+</span>
                 }
                 } @else {
+                @if (low()) {
+                <!-- Low on space there is no page count: the numbers go on
+                     past the eight slots and say where in the strip this is.
+                     No key presses one (the name gives none). -->
+                <span class="slot-no past" aria-hidden="true">{{ bagCellNumber(cell.stack.bagIndex) }}</span>
+                }
                 <app-item-icon class="icon" [itemId]="cell.stack.itemKey" />
                 <span class="count" aria-hidden="true">{{ cell.stack.count }}</span>
                 }
@@ -219,7 +235,7 @@ import {
             <span id="dhud-more-slots" class="sr-only">{{ t('dungeon.hud.items.more_slots', { count: slimMore() }) }}</span>
             }
             </div>
-            @if (slimSlots() === null) {
+            @if (arrowsShown()) {
             <button
                 type="button"
                 libGameBtn
@@ -233,13 +249,34 @@ import {
                 (click)="pageBy(1)">
                 <app-hud-icon class="chevron" name="chevron-right" />
             </button>
+            @if (!low()) {
             <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
+            }
             }
         </div>
         <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
         <div #system class="system" data-hud-group="system" [hidden]="slimSlots() !== null" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
+            @if (arrange() === 'button') {
+            <!-- The eight slots behind one button (a layout on trial): the
+                 same strip, over the button while it is open. -->
+            <button
+                #flyButton
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="sys quick"
+                libRovingToolbarItem
+                aria-controls="dhud-quick-strip"
+                [attr.aria-expanded]="flyOpen()"
+                [attr.aria-label]="t('dungeon.hud.items.aria')"
+                [libTooltip]="t('dungeon.hud.items.aria')" libTooltipPosition="above" libTooltipPassEscape
+                (mousedown)="$event.preventDefault()"
+                (click)="toggleFly()">
+                <app-item-icon class="glyph" itemId="oran_berry" />
+            </button>
+            }
             <button
                 type="button"
                 libGameBtn
@@ -517,6 +554,168 @@ import {
                 white-space: nowrap;
             }
 
+            /* Low on space (HudBarPlan): every control of the bar is one
+               size, on one line, so nothing in it stands taller than the
+               slots. The overlay sets --quick-slot-size. */
+            :host(.low) {
+                gap: 6px;
+                padding: 6px;
+
+                .strip {
+                    column-gap: 3px;
+                    grid-template-areas: 'prev slots next';
+                }
+
+                .pager {
+                    width: max(var(--dhud-target, 24px), 20px);
+                    height: var(--quick-slot-size);
+                    font-size: inherit;
+                }
+
+                .slot {
+                    padding: 2px;
+                    border-radius: 8px;
+                }
+
+                .count,
+                .slot-no {
+                    padding: 0 2px;
+                    font-size: calc(min(8px, 0.18 * var(--quick-slot-size)) * var(--ui-font-scale, 1));
+                    line-height: 1;
+                }
+
+                .slot-no.past {
+                    color: var(--dhud-text-dim);
+                }
+
+                .choose {
+                    font-size: calc(11px * var(--ui-font-scale, 1));
+                }
+
+                .sys.sys.sys {
+                    width: var(--quick-slot-size);
+                    min-width: 0;
+                    height: var(--quick-slot-size);
+                    min-height: 0;
+                    padding: 0;
+                    justify-content: center;
+                }
+
+                .sys .glyph {
+                    --hud-icon-size: calc(var(--quick-slot-size) * 0.55);
+                }
+
+                .system {
+                    align-self: center;
+                    gap: 4px;
+                }
+            }
+
+            :host(.in-row) {
+                .slots {
+                    grid-template-columns: none;
+                    grid-auto-flow: column;
+                    grid-auto-columns: var(--quick-slot-size);
+                    gap: 3px;
+                }
+
+                .system {
+                    flex-direction: row;
+                    gap: 3px;
+                }
+            }
+
+            :host(.in-block) .slots {
+                gap: 4px;
+            }
+
+            :host(.in-block) .pager {
+                height: calc(2 * var(--quick-slot-size) + 4px);
+            }
+
+            /* Over the phone's own display rules */
+            :host(.low) .strip[hidden][hidden][hidden] {
+                display: none;
+            }
+
+            :host(.low) .bag-count.bag-count.bag-count {
+                display: none;
+            }
+
+            :host(.low) .strip:not([hidden]) {
+                display: grid;
+            }
+
+            :host(.low):not(.upright) .system.system {
+                flex-direction: column;
+            }
+
+            :host(.low.in-row):not(.upright) .system.system {
+                flex-direction: row;
+            }
+
+            /* Upright, each control is its own solid button with no panel
+               round them, as on the slim row: the floor shows between. */
+            :host(.upright) {
+                padding: 0;
+                gap: 6px;
+
+                .slots,
+                .system {
+                    gap: 6px;
+                }
+
+                .slots {
+                    grid-template-rows: var(--quick-slot-size);
+                }
+
+                .system {
+                    flex-direction: row;
+                }
+
+                .slot,
+                .sys {
+                    --lib-game-btn-bg: var(--dhud-panel-bg);
+                }
+
+                .count,
+                .slot-no {
+                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                }
+            }
+
+            :host(.in-button) {
+                position: relative;
+
+                .strip {
+                    @include chrome.panel-frame;
+                    position: absolute;
+                    right: 0;
+                    bottom: calc(100% + 8px);
+                    z-index: 2;
+                    padding: 8px;
+                }
+
+                .strip:not([hidden]) {
+                    display: grid;
+                }
+
+                .slots {
+                    grid-template-columns: repeat(4, var(--quick-slot-size));
+                    grid-template-rows: none;
+                }
+
+                .pager {
+                    height: calc(2 * var(--quick-slot-size) + 6px);
+                    width: max(var(--dhud-target, 24px), 20px);
+                }
+
+                .sys.quick .glyph {
+                    width: calc(var(--quick-slot-size) * 0.7);
+                    height: calc(var(--quick-slot-size) * 0.7);
+                }
+            }
+
             /* Nothing to open (owner 2026-11-03: "it should be greyed out
                or not clickable"): disabled, and the word dims to the text
                floor rather than an opacity a bright floor could wash out */
@@ -638,6 +837,28 @@ import {
                quick slots beside the moves, the phone bar's one size, with
                no arrows, count, Bag or Menu. R has all eight slots, and
                START the bag. */
+            .slots:has(.more-slots) {
+                position: relative;
+            }
+
+            /* Half over the last cell's top edge, clear of its number and
+               its count */
+            .more-slots {
+                position: absolute;
+                right: calc(-2 * var(--ui-real-px, 1px));
+                top: calc(-14 * var(--ui-real-px, 1px));
+                padding: calc(2 * var(--ui-real-px, 1px)) calc(4 * var(--ui-real-px, 1px));
+                border: 1px solid var(--dhud-frame);
+                border-radius: 999px;
+                background: var(--dhud-panel-bg);
+                color: var(--pmd-gold);
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
+                line-height: chrome.$line-height;
+                white-space: nowrap;
+                pointer-events: none;
+            }
+
             :host(.slim) {
                 --quick-slot-size: #{chrome.$slim-control};
                 height: auto;
@@ -651,24 +872,6 @@ import {
                     position: relative;
                     display: flex;
                     gap: calc(3 * var(--ui-real-px, 1px));
-                }
-
-                /* Half over the last cell's top edge, clear of its number
-                   and its count */
-                .more-slots {
-                    position: absolute;
-                    right: calc(-2 * var(--ui-real-px, 1px));
-                    top: calc(-14 * var(--ui-real-px, 1px));
-                    padding: calc(2 * var(--ui-real-px, 1px)) calc(4 * var(--ui-real-px, 1px));
-                    border: 1px solid var(--dhud-frame);
-                    border-radius: 999px;
-                    background: var(--dhud-panel-bg);
-                    color: var(--pmd-gold);
-                    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                    font-size: calc(var(--pmd-hud-text-floor, 12px) / var(--ui-scale, 1));
-                    line-height: chrome.$line-height;
-                    white-space: nowrap;
-                    pointer-events: none;
                 }
 
                 /* No panel behind it here: solid, for the numbers over snow */
@@ -730,7 +933,12 @@ export class DungeonQuickItemsComponent {
         // arrow off a page's end turns the page first (onStripKeydownCapture).
         this.host.addEventListener('keydown', this.onStripKeydownCapture, true);
         const destroyRef = inject(DestroyRef);
-        destroyRef.onDestroy(() => this.host.removeEventListener('keydown', this.onStripKeydownCapture, true));
+        const document = this.host.ownerDocument;
+        document.addEventListener('keydown', this.onFlyEscape, true);
+        destroyRef.onDestroy(() => {
+            this.host.removeEventListener('keydown', this.onStripKeydownCapture, true);
+            document.removeEventListener('keydown', this.onFlyEscape, true);
+        });
         // The sideways swipe (doc 86 §4, doc 29 R2): on the strip alone, as
         // the wheel is, so a finger dragged off the Bag or Menu pages nothing.
         // The strip follows the finger, flipped for right to left.
@@ -761,7 +969,7 @@ export class DungeonQuickItemsComponent {
         const menu = box.querySelector<HTMLButtonElement>('.sys.menu');
         if (!bag?.disabled || !menu) return;
         bag.tabIndex = -1;
-        menu.tabIndex = 0;
+        if (this.arrange() !== 'button') menu.tabIndex = 0;
     }
 
     protected t(key: string, params?: object): string {
@@ -787,13 +995,81 @@ export class DungeonQuickItemsComponent {
     readonly half = input(false);
     /** A bar shorter still: Bag and Menu are their icons. */
     readonly icons = input(false);
-    /** How many cells an upright phone's row has room for (`phoneRowSlots`); four until measured. */
+    /** How many cells one row has room for (`phoneRowSlots`, `slotRow`); four on an upright phone until measured. */
     readonly rowSlots = input<number | null>(null);
+
+    // ─── the layouts on trial (HudBarPlan) ───
+
+    /** Low on space: one size of button, no page count, Bag and Menu as icons. */
+    readonly low = input(false);
+    /** One row, two rows of four, or behind one button; null the usual strip. */
+    readonly arrange = input<HudBarPlan['slots']>(null);
+
+    /** A row on an upright phone: only the slots that hold an item, with no arrows (a swipe turns the page, R opens all eight). */
+    protected readonly upright = computed(() => this.phoneRowShown() && this.arrange() !== null);
+
+    protected readonly arrowsShown = computed(
+        () => this.slimSlots() === null && !(this.upright() && this.arrange() === 'row'),
+    );
+
     /** How many cells a page has. */
     protected readonly perPage = computed(() => {
+        if (this.arrange() === 'row') return this.rowSlots() ?? QUICK_SLOT_COUNT;
+        if (this.arrange() !== null) return QUICK_SLOT_COUNT;
         if (this.phoneRowShown()) return this.rowSlots() ?? HALF_PAGE;
         return this.half() ? HALF_PAGE : QUICK_SLOT_COUNT;
     });
+
+    /** The columns of an upright phone's row. */
+    protected readonly phoneRowColumns = computed(() => {
+        if (!this.phoneRowShown()) return null;
+        if (this.arrange() === 'button') return QUICK_SLOT_COLUMNS;
+        return this.upright() ? Math.max(1, this.shownCells().length) : this.perPage();
+    });
+
+    private readonly flyAsked = signal(false);
+    /** The eight slots are open over their button. */
+    readonly flyOpen = computed(() => this.arrange() === 'button' && this.flyAsked());
+    private readonly flyButton = viewChild<ElementRef<HTMLButtonElement>>('flyButton');
+
+    /** Opened from the keyboard or a pad (the button holds focus), focus goes on to the first cell. */
+    protected toggleFly(): void {
+        const open = !this.flyOpen();
+        const held = this.host.ownerDocument.activeElement === this.flyButton()?.nativeElement;
+        this.flyAsked.set(open);
+        if (!open || !held) return;
+        this.cdr.detectChanges();
+        this.cellNear(0)?.focus();
+    }
+
+    /** Close the eight slots; focus inside them goes back to their button. */
+    private closeFly(): void {
+        const held = this.cellIndexOf(this.host.ownerDocument.activeElement) !== null;
+        this.flyAsked.set(false);
+        if (held) this.flyButton()?.nativeElement.focus();
+    }
+
+    protected onAnyPointer(event: Event): void {
+        if (this.flyOpen() && !event.composedPath().includes(this.host)) this.flyAsked.set(false);
+    }
+
+    protected onFlyFocusOut(event: FocusEvent): void {
+        const to = event.relatedTarget;
+        if (this.flyOpen() && !(to instanceof Node && this.host.contains(to))) this.flyAsked.set(false);
+    }
+
+    /** Escape closes the open slots before it means the menu or the end of HUD focus mode. */
+    private readonly onFlyEscape = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || !this.flyOpen()) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.closeFly();
+    };
+
+    /** The place of the stack at `bagIndex` in the whole strip, counted on from the eight slots. */
+    protected bagCellNumber(bagIndex: number): number {
+        return QUICK_SLOT_COUNT + 1 + this.rest().findIndex(stack => stack.bagIndex === bagIndex);
+    }
 
     /**
      * The slim row of a touch phone on its side (doc 69 §7): how many quick
@@ -804,6 +1080,9 @@ export class DungeonQuickItemsComponent {
 
     /** How many quick slots that hold an item the slim row leaves out. */
     protected readonly slimMore = computed(() => {
+        if (this.upright() && this.arrange() === 'row') {
+            return this.cells().filter(cell => cell.kind !== 'empty').length - this.shownCells().length;
+        }
         const slim = this.slimSlots();
         return slim ? this.cells().slice(slim).filter(cell => cell.kind !== 'empty').length : 0;
     });
@@ -820,6 +1099,9 @@ export class DungeonQuickItemsComponent {
     readonly pages = computed((): StripPage[] => {
         const slim = this.slimSlots();
         if (slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
+        if (this.upright() && this.arrange() === 'row') {
+            return stripPages(this.cells().filter(cell => cell.kind !== 'empty'), [], this.perPage());
+        }
         return stripPages(this.cells(), this.rest(), this.perPage());
     });
 
@@ -919,12 +1201,15 @@ export class DungeonQuickItemsComponent {
     pressCell(at: number): void {
         const cell = this.shownCells()[at];
         if (!cell) return;
+        this.flyAsked.set(false);
         if (cell.kind === 'quick') this.press(cell.cell.slot);
         else this.useStack.emit({ cell: at, bagIndex: cell.stack.bagIndex });
     }
 
     /** Quick slot `slot`'s (0-based) button, when the page on show draws it. */
     quickSlotButton(slot: number): HTMLElement | null {
+        // Behind their button, the button is what a closed menu hands focus back to.
+        if (this.arrange() === 'button' && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
         return this.host.querySelector<HTMLElement>(`button[data-quick-slot="${slot + 1}"]`);
     }
 
@@ -935,6 +1220,7 @@ export class DungeonQuickItemsComponent {
      */
     cellNear(at: number): HTMLElement | null {
         const spots = focusablePositions(this.pages()[this.page()]);
+        if (this.arrange() === 'button' && !this.flyOpen()) return this.flyButton()?.nativeElement ?? null;
         const to = [...spots].reverse().find(spot => spot <= at) ?? spots[0];
         return to === undefined ? null : this.cellButton(to);
     }
@@ -997,7 +1283,7 @@ export class DungeonQuickItemsComponent {
         const move = stripMove(event.key, { page: this.page(), at }, this.pages().map(focusablePositions), {
             forward: rtl ? 'ArrowLeft' : 'ArrowRight',
             backward: rtl ? 'ArrowRight' : 'ArrowLeft',
-        }, this.phoneRowShown() ? this.perPage() : this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
+        }, this.arrange() === 'row' || (this.phoneRowShown() && this.arrange() === null) ? this.perPage() : this.half() ? HALF_COLUMNS : QUICK_SLOT_COLUMNS);
         if (move === null) return;
         event.preventDefault();
         if (move === 'stay') return;

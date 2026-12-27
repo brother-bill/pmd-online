@@ -414,3 +414,91 @@ describe('a bar short of room: four slots to a page, two by two (#7763)', () => 
         expect(tooltipText(menu())).toBe('Menu');
     });
 });
+
+describe('the strip low on space (the layouts on trial)', () => {
+    const renderLow = (n: number, arrange: 'row' | 'block' | 'button', rowSlots = QUICK_SLOT_COUNT) => {
+        const view = render(n);
+        view.fixture.componentRef.setInput('low', true);
+        view.fixture.componentRef.setInput('icons', true);
+        view.fixture.componentRef.setInput('arrange', arrange);
+        view.fixture.componentRef.setInput('rowSlots', rowSlots);
+        view.flush();
+        return view;
+    };
+
+    it('draws no page count; the page stays in the name, and the numbers go on past the eight slots', () => {
+        const view = renderLow(17, 'row');
+        expect(view.host.querySelector('.page-count')).toBeNull();
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 1 to 8, page 1 of 3');
+        view.next().click();
+        view.flush();
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Rest of the bag, page 2 of 3');
+        expect(view.cell(1).querySelector('.slot-no')!.textContent).toBe('9');
+        expect(view.cell(8).querySelector('.slot-no')!.textContent).toBe('16');
+        // The number is a place, not a key: the name gives none.
+        expect(view.cell(1).getAttribute('aria-label')).toBe(`${nameOf(2)}, 1`);
+    });
+
+    it('shows as many slots as the row has room for, each with its own number', () => {
+        const view = renderLow(2, 'row', 5);
+        expect(view.host.querySelectorAll('button[data-quick-slot]')).toHaveLength(5);
+        view.next().click();
+        view.flush();
+        expect(Array.from(view.host.querySelectorAll('.slot-no'), el => el.textContent)).toEqual(['6', '7', '8']);
+    });
+
+    it('Bag and Menu are icons that keep their names and say them to a mouse', () => {
+        const view = renderLow(17, 'block');
+        const bag = view.host.querySelector<HTMLElement>('.sys.bag')!;
+        expect(bag.getAttribute('aria-label')).toContain('17 items');
+        expect(tooltipText(bag)).toContain('Bag');
+        const menu = view.host.querySelector<HTMLElement>('.sys.menu')!;
+        expect(menu.textContent!.trim()).toBe('Menu');
+        expect(tooltipText(menu)).toBe('Menu');
+    });
+
+    it('one button opens all eight slots, takes focus into them, and Escape closes them and nothing else', () => {
+        const view = renderLow(17, 'button');
+        const button = view.host.querySelector<HTMLElement>('.sys.quick')!;
+        const strip = view.host.querySelector<HTMLElement>('.strip')!;
+        expect(button.getAttribute('aria-label')).toBe('Quick items');
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(strip.hidden).toBe(true);
+
+        button.focus();
+        button.click();
+        view.flush();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(strip.hidden).toBe(false);
+        expect(view.host.querySelectorAll('button[data-quick-slot]')).toHaveLength(8);
+        expect(document.activeElement).toBe(view.cell(1));
+
+        let heard = 0;
+        const listen = (event: KeyboardEvent) => { if (event.key === 'Escape') heard++; };
+        document.addEventListener('keydown', listen);
+        view.key('Escape');
+        document.removeEventListener('keydown', listen);
+        expect(heard, 'the menu must not open on it').toBe(0);
+        expect(strip.hidden).toBe(true);
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('a pressed slot, or a press elsewhere, closes the eight slots', () => {
+        const view = renderLow(17, 'button');
+        const button = view.host.querySelector<HTMLElement>('.sys.quick')!;
+        const strip = view.host.querySelector<HTMLElement>('.strip')!;
+        const used: number[] = [];
+        view.comp.use.subscribe(u => used.push(u.slot));
+        button.click();
+        view.flush();
+        view.cell(2).click();
+        view.flush();
+        expect(used).toEqual([1]);
+        expect(strip.hidden).toBe(true);
+        button.click();
+        view.flush();
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+        view.flush();
+        expect(strip.hidden).toBe(true);
+    });
+});

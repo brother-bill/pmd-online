@@ -23584,7 +23584,13 @@
             "yardPieces": "Yard decorating",
             "yardPiecesHint": "Furnish the yard with the art packs' pieces. Visitors do not see them yet. Reload the page to see it.",
             "classicCamp": "Old art",
-            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it."
+            "classicCampHint": "Turns the art packs off: the old camp, flowers, house and shop. Reload the page to see it.",
+            "hudBarA": "HUD bar A: one flat row",
+            "hudBarAHint": "Low on space: the four moves and the quick slots in one row, the log beside the bar or one line over it. A wins over B and C.",
+            "hudBarB": "HUD bar B: moves first",
+            "hudBarBHint": "Low on space: the moves with every fact, and one button that opens all eight quick slots. B wins over C.",
+            "hudBarC": "HUD bar C: moves and a block of eight",
+            "hudBarCHint": "Low on space: the moves in one row beside the eight quick slots in two rows of four. No bar on an upright phone."
         },
         "network": {
             "meterOn": "Sprite load meter: on. Read it with __pmdTestApi.spriteLoadStats().",

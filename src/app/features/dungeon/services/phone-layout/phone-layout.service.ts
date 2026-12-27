@@ -1,11 +1,12 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
-import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../../../shared/config/ui-scale.config';
+import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY, UI_SHORT_WINDOW_QUERY } from '../../../../shared/config/ui-scale.config';
 import { trackMediaQuery } from '../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { hudBoxSnug, hudBoxTight, hudTopNarrow, type HudBox } from '../../ui/hud/hud-fit';
+import { hudBarPlan, hudBoxSnug, hudBoxTight, hudLowOnSpace, hudTopNarrow, type HudBarOption, type HudBarPlan, type HudBox } from '../../ui/hud/hud-fit';
 
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on
@@ -81,6 +82,9 @@ export class PhoneLayoutService {
         this.hudBox.set(box);
     }
 
+    /** That box's width, 0 until measured. */
+    readonly boxWidth = computed(() => this.hudBox()?.width ?? 0);
+
     /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
 
@@ -96,6 +100,38 @@ export class PhoneLayoutService {
 
     /** A computer's HUD box smaller than any the normal text size has (`hudBoxTight`). */
     readonly tight = computed(() => !this.phone() && hudBoxTight(this.hudBox()));
+
+    private readonly devTools = inject(DEV_TOOLS);
+    private readonly shortWindow = trackMediaQuery(this.media, this.destroyRef, UI_SHORT_WINDOW_QUERY);
+
+    /** The bar layout on trial (Dev tools, off by default; the first switch that is on). */
+    readonly barOption = computed((): HudBarOption | null =>
+        this.devTools.isOn('hudBarA') ? 'a' : this.devTools.isOn('hudBarB') ? 'b' : this.devTools.isOn('hudBarC') ? 'c' : null,
+    );
+
+    /** The HUD is low on space (`hudLowOnSpace`). */
+    readonly lowOnSpace = computed(() => hudLowOnSpace({ phone: this.phone(), shortWindow: this.shortWindow(), box: this.hudBox() }));
+
+    /** How the layout on trial draws the bar here; null with none on, and on a touch phone on its side, which keeps its own. */
+    readonly barPlan = computed((): HudBarPlan | null => {
+        const option = this.barOption();
+        if (option === null || this.sideways()) return null;
+        return hudBarPlan(option, {
+            low: this.lowOnSpace(),
+            width: this.boxWidth(),
+            upright: this.phone() && this.portrait(),
+            uprightTouch: this.phone() && this.touch.isPortraitTouch(),
+        });
+    });
+
+    /** On a floor, the log rests as one line over the bar (`HudBarPlan.logOver`). */
+    readonly logOverBar = computed(() => this.store.dungeonActive() && !this.phone() && (this.barPlan()?.logOver ?? false));
+
+    /** The log starts folded, and keeps a fold of its own: a snug HUD, or the log over the bar. */
+    readonly logSnug = computed(() => this.snug() || this.logOverBar());
+
+    /** No Face button on the HUD: Y holds it and the START menu turns it on. A touch phone on its side, or with no bar. */
+    readonly faceInMenu = computed(() => this.sideways() || (this.phone() && this.touch.isPortraitTouch() && this.barPlan() !== null));
 
     /** The same, too narrow for HP and Belly side by side (`hudTopNarrow`). */
     readonly topNarrow = computed(() => !this.phone() && hudTopNarrow(this.hudBox()));
