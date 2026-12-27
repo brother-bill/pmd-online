@@ -119,6 +119,8 @@ describe('with the order of the day on', () => {
     it('a run parked before there was another order plays on in the main quest\'s, its foes as they are', async () => {
         const m = member({ rows: [parked()], party: true });
         await m.launch();
+        // Said to be the saved run, not a new one (owner 2026-12-27)
+        expect(m.said).toEqual(['story.hub.parked.resume.1']);
         expect(m.run.dungeon()).toBe(pitSegmentDef(37));
         expect(m.sent[0]).not.toHaveProperty('pitRule');
         m.wears(50);

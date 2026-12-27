@@ -5659,8 +5659,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return 'expired';
     }
 
-    /** Resume a parked pit run: the level-5 copies pick up where they rested. */
-    private async launchFrozenPit(state: PmdRunState): Promise<void> {
+    /** Resume a parked pit run: the level-5 copies pick up where they rested. `fromGate`: the player set out for the Pit, so say it is the saved run. */
+    private async launchFrozenPit(state: PmdRunState, fromGate = false): Promise<void> {
         const parkedOrder = parkedPitOrder(state);
         if (parkedOrder && !pitOrderKnown(parkedOrder)) {
             // Parked by a newer build on a rule this one does not have: it
@@ -5669,6 +5669,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             return;
         }
         if (!(await this.pitPartyReady())) return;
+        if (fromGate) await this.sayBackToSavedRun(this.runDisplayName(PIT_ID));
         this.run.startPitRun(state.runSeed, parkedOrder ?? this.newPitOrder());
         if (await this.resumeWithParty('start')) return;
         this.run.pitAdvanceTo(state.floorNumber);
@@ -6465,8 +6466,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /** Setting out for a place with a saved run goes back into that run, and says so (owner 2026-12-27). */
-    private sayBackToSavedRun(dungeon: string): Promise<void> {
-        return this.sayStory([this.storyText('story.hub.parked.resume.1', { dungeon })]);
+    private async sayBackToSavedRun(dungeon: string): Promise<void> {
+        await this.sayStory([this.storyText('story.hub.parked.resume.1', { dungeon })]);
     }
 
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
@@ -6475,8 +6476,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
-            await this.sayBackToSavedRun(this.runDisplayName(PIT_ID));
-            await this.launchFrozenPit(parked);
+            await this.launchFrozenPit(parked, true);
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
@@ -6516,7 +6516,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === RAID_ID);
         if (parked) {
-            await this.sayBackToSavedRun(this.runDisplayName(RAID_ID));
             await this.launchFrozenRaid(parked);
             return;
         }
