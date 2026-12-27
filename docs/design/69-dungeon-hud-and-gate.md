@@ -396,6 +396,8 @@ it says "No requests taken. The square's board has some." **Round 2:** it
 moved from the right edge above the bar to right under the minimap (320px
 wide, `.requests-slot`), because a scene's story box floats the speaker's
 portrait up its right side, where the bottom-anchored card sat under it.
+The chevron is its only arrow (owner 2026-12-27): a long list scrolls by the
+wheel, a finger, its bar, or the keys from the chevron.
 
 ### [E] HUD toolbar: Face only (2026-11-03 pass)
 
@@ -598,8 +600,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **Low on space** (owner 2026-12-27, §7): the eight are in the bar, or where
 they do not fit behind one button, never both. In small room, a phone held
 upright included, the slots that hold an item scroll in one slim row. On its
-side (2026-12-23) the whole bar is put away unless the player asks
-for its slim row, which has the first one to four slots (§7).
+side the slim row has the first slots that fit, up to four, and always the
+button that opens all eight (§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1508,31 +1510,34 @@ short side ≤ 500px):
   - **The slim row:** 42 CSS px high at the normal HUD size (31 at the
     smallest, 83 at the largest; a name on two lines takes 46), above START.
     First each known move, with its name, type and PP (or the word for why it
-    is shut), then the bag, then the first quick slots. They are the bar's
-    own buttons drawn small, with the same names for a screen reader.
-    - **The moves come first, then the bag.** A long name takes two lines at
+    is shut), then the items button on top of Bag, both as icons at half the
+    height (24 CSS px at the least), then the first quick slots. They are the
+    bar's own buttons drawn small, with the same names for a screen reader.
+    - **The items button is always there** (owner 2026-12-27: "the quickslot
+      can't be hidden"). It opens all eight slots over the row until one is
+      picked, Escape or B, or a press beside them.
+    - **The moves come first, then those two.** A long name takes two lines at
       the HUD's text floor ("Dynamic / Punch"), and a slot is left out before
       a name is squeezed (`slimSlotCount`): none at 640×360, four at 844×390,
       two there beside a notch. The Menu button is drawn only while the touch
       buttons are hidden, since START is it.
-    - **It never pages** and has no arrows. A mark on the last cell's edge,
-      "R +4", counts the slots it leaves out that hold an item and names the
-      button that opens all eight. It is not a control: a tap goes to the
-      cell. A screen reader hears it in words on the row.
+    - **It never pages** and has no arrows.
   - **A notch and the home bar** (owner 2026-12-27: the party panel was under
     the notch): every piece starts inside the screen's safe area
     (`$safe-left`, `$safe-right`). `PMD_PROBE_NOTCH=1` on
     `scripts/capture-hud-small-screens.cjs` draws it with an iPhone's.
-  - **The log** rests as its newest two lines under HP and Belly, from the
-    party panel to the requests (`chat-log-strip.component.ts`), or one line
-    where there is no room for two and the leader
-    (`PhoneLayoutService.setSideLogRoom`). The camera keeps the leader in the
-    middle of what the lines and the bar leave. The log button between ! and
-    START opens it, between the stick and the face buttons, with the chat
-    field; the requests step aside meanwhile, and the same button closes it.
+  - **The log** rests as its newest line under HP and Belly, from the party
+    panel to the map (`chat-log-strip.component.ts`; one line, owner
+    2026-12-27). The camera keeps the leader in the middle of what the line
+    and the bar leave. The log button between ! and START opens it, between
+    the stick and the face buttons, with the chat field; the requests step
+    aside meanwhile, and the same button closes it.
+  - **The requests** are under the map, folded until they are opened
+    (`PhoneLayoutService.requestsSnug`; this layout keeps its own fold).
+    Opened, they run down behind the touch buttons.
   - **Always on screen:** HP, Belly, the floor and turn, the map, the party
     column with its faces and HP, the wind warning, and the requests once one
-    is taken (left of the map).
+    is taken.
   - **L and R** stand level, 12 px over the face buttons, each centered over
     its thumb's cluster. **The menu and the bag** are centered over START.
 - **Phone, portrait**: the slim row (above). Party cards collapsed; the log

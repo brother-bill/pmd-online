@@ -957,20 +957,18 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     gap: 4px;
                 }
 
-                /* The requests stand LEFT of the map, under HP and Belly:
-                   under the map there is one line of room before R at
-                   640x360, and four rescues ran on over R and X. */
+                /* Under the map, folded until it is asked for; opened, it
+                   runs down behind the touch buttons (owner 2026-12-27). */
                 .hud-frame.sideways .requests-slot {
                     /* Out of the flow, so a long list moves neither HP and
                        Belly nor the map. */
                     position: absolute;
-                    grid-area: 1 / 1 / -1 / -1;
-                    $under-pill: calc(var(--hud-pill-block-end, 30px) / var(--ui-scale, 1) - #{$phone-gutter} + 6px);
-                    top: $under-pill;
-                    right: calc(var(--dhud-map-inline, 0px) + 6px);
+                    top: 0;
+                    right: 0;
                     width: max-content;
                     max-width: 380px;
-                    max-height: calc(#{$shoulder-room} - #{$under-pill});
+                    /* Never less than the title */
+                    max-height: max(100%, calc(48 * var(--ui-real-px, 1px)));
                 }
 
                 .hud-frame.sideways .banner-slot {
@@ -1143,6 +1141,7 @@ export class DungeonHudOverlayComponent {
             if (!this.store.dungeonActive()) untracked(() => this.announcer.clear());
         });
         // Another surface over the floor: the open quick slots are not there behind it.
+        effect(() => this.layout.itemsPanelOpen.set(this.quickItems()?.panelOpen() ?? false));
         effect(() => {
             if (this.store.groundMenuOpen() || this.store.moveWheelOpen()) untracked(() => this.quickItems()?.shutPanel());
         });
@@ -1228,7 +1227,7 @@ export class DungeonHudOverlayComponent {
         // Where the requests, or the map under them, start: the log's lines
         // on a phone on its side stop short of them.
         const ends = this.layout.sideways() && live
-            ? Array.from(this.host.querySelectorAll('.requests-slot, .map-slot'), el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+            ? Array.from(this.host.querySelectorAll('.map-slot'), el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
             : [];
         if (ends.length) box.style.setProperty(HUD_SIDE_LOG_END_VAR, `${Math.floor(boxRect.right - Math.min(...ends.map(r => r.left)))}px`);
         else box.style.removeProperty(HUD_SIDE_LOG_END_VAR);
@@ -1416,10 +1415,6 @@ export class DungeonHudOverlayComponent {
             this.fitParty();
             this.publishPartyEnd();
             this.publishTopLane();
-            const pill = this.host.querySelector('.pill-slot');
-            this.layout.setSideLogRoom(this.layout.sideways() && cover > 0 && bar && pill
-                ? bar.getBoundingClientRect().top - pill.getBoundingClientRect().bottom
-                : null);
             // CSS px to a design px, which the HUD size setting is part of.
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
             if (bar && this.layout.sideways()) {
@@ -1595,7 +1590,7 @@ export class DungeonHudOverlayComponent {
                 else this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS:
-                this.ui.toggleDungeonHudFold('requests', phone, this.layout.snug());
+                this.ui.toggleDungeonHudFold('requests', phone, this.layout.requestsSnug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_HUD_FOCUS:
                 this.stepFocusMode();

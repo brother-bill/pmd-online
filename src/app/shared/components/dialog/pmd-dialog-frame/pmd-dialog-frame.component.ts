@@ -901,13 +901,29 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 border: 0;
                 border-radius: 0;
                 --pmd-frame-radius: var(--pmd-frame-edge);
-                /* Beside a notch and under the home bar the frame's color
-                   goes on, not the game (owner 2026-12-27). */
+                /* Beside a notch and under the home bar the frame goes on,
+                   not the game, in one color, so no edge shows where the
+                   safe area ends (owner 2026-12-27). */
+                background: rgb(22, 33, 68);
                 box-shadow: 0 0 0 100vmax rgb(22, 33, 68);
+                position: relative;
                 grid-template-columns: minmax(0, 1fr) auto;
                 grid-template-rows: minmax(0, 1fr);
                 grid-template-areas: none;
                 column-gap: 0;
+            }
+
+            /* The title row's band, on past the safe area to both edges. */
+            :host(.pmd-frame-fill:not(.size-place, .size-panel))::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: -100px;
+                right: -100px;
+                height: var(--pmd-frame-pin-h);
+                box-sizing: border-box;
+                background: var(--pmd-dialog-frame-pin-bg, rgb(36, 50, 92));
+                border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
             }
 
             /* The column is the ONE scroller: the header's extras (a money
@@ -1012,6 +1028,11 @@ import { UI_DIALOG_FILL_QUERY } from '../../../config/ui-scale.config';
                 flex: 0 0 auto;
                 max-height: none;
                 overflow: visible;
+            }
+
+            /* No tint: it would end at the safe area, short of the screen's edge. */
+            :host(.pmd-frame-fill) .frame-foot:not(:empty) {
+                background: none;
             }
 
             :host(.pmd-frame-fill) .frame-body-shell {

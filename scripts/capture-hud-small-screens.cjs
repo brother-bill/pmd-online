@@ -508,8 +508,12 @@ async function floor(browser) {
                 await toggle.tap();
                 await page.mouse.move(385, 3);
             }
+            // Open for `+items`, shut again after the last one's.
+            await page.evaluate(want => {
+                const quick = document.querySelector('.sys.quick');
+                if (quick && (quick.getAttribute('aria-expanded') === 'true') !== want) quick.click();
+            }, open === '+items');
             if (open === '+items') {
-                await page.evaluate(() => document.querySelector('.sys.quick').click());
                 await settled(page);
             } else if (open === '+log') {
                 if (!(await toggle.count())) await page.keyboard.press('l');

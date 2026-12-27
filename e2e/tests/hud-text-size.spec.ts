@@ -299,7 +299,9 @@ async function expectSettingMovesBar(page: Page, screen: string, kinds: string[]
         if (a > 24.5) expect(a, `${screen}: ${kind} at the smallest setting`).toBeLessThan(b);
         else expect(a, `${screen}: ${kind} at the smallest setting`).toBeLessThanOrEqual(b + 0.1);
     }
-    expect(small.height, `${screen}: the bar at the smallest setting`).toBeLessThan(normal.height);
+    // A phone on its side has two buttons on top of each other there, each at the floor.
+    if (small.height > 2 * 24 + 2.5) expect(small.height, `${screen}: the bar at the smallest setting`).toBeLessThan(normal.height);
+    else expect(small.height, `${screen}: the bar at the smallest setting`).toBeLessThanOrEqual(normal.height + 0.1);
     expect(normal.height, `${screen}: the bar at the normal setting`).toBeLessThan(large.height);
 }
 

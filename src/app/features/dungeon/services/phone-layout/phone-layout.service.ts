@@ -8,9 +8,6 @@ import { TouchDeckService } from '../../../../core/services/touch-device/touch-d
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { hudBoxSnug, hudLowOnSpace, hudRoomSmall, type HudBarShape, type HudBox } from '../../ui/hud/hud-fit';
 
-/** Two lines of log at the largest text and the leader under them. */
-const SIDE_LOG_TWO_LINES_PX = 110;
-
 /**
  * Is this screen a phone (`UI_PHONE_LAYOUT_QUERY`), and what folds away on
  * one while a dungeon scene is scripted?
@@ -105,6 +102,12 @@ export class PhoneLayoutService {
     /** On a floor of a computer whose text size leaves the HUD short of room (`hudBoxSnug`): its panels start folded. */
     readonly snug = computed(() => this.store.dungeonActive() && !this.phone() && hudBoxSnug(this.hudBox()));
 
+    /** The requests start folded, and keep that fold for this layout alone. */
+    readonly requestsSnug = computed(() => this.snug() || this.sideways());
+
+    /** The quick items' panel is open over the bar: the resting log is out of its way. */
+    readonly itemsPanelOpen = signal(false);
+
     private readonly itemWheelUp = signal(false);
     /** The quick item wheel is up. */
     readonly itemWheelOpen = this.itemWheelUp.asReadonly();
@@ -161,13 +164,8 @@ export class PhoneLayoutService {
      */
     readonly logOnPicture = signal<HTMLElement | null>(null);
 
-    /** How many lines the log rests as on the picture: one where a phone on its side has no room for two and the leader (`setSideLogRoom`). */
-    readonly logRestLines = signal<1 | 2>(2);
-
-    /** The room between HP and the bar on a phone on its side, in CSS px; null anywhere else. */
-    setSideLogRoom(room: number | null): void {
-        this.logRestLines.set(room !== null && room < SIDE_LOG_TWO_LINES_PX ? 1 : 2);
-    }
+    /** How many lines the log rests as on the picture: one on a phone on its side (owner 2026-12-27). */
+    readonly logRestLines = computed(() => (this.sideways() ? 1 : 2));
 
     /**
      * Whether the player may move or resize the log themselves (the drag and

@@ -450,32 +450,45 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         expect(row.hidden).toBe(true);
     });
 
-    it('marks how many filled slots it leaves out on the last cell, and says R opens them; no button (owner 2026-12-23)', () => {
+    it('always has the items button over Bag, which opens all eight and gives the row back when it shuts (owner 2026-12-27)', () => {
         const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, null, null, null, null, null, ORB));
-        TestBed.inject(InputDeviceService).use('touch');
-        view.fixture.componentRef.setInput('slimSlots', 1);
-        view.flush();
-        const mark = () => view.host.querySelector('.more-slots');
-        expect(mark()?.textContent).toBe('R +2');
-        // The touch buttons hidden by their shortcut, through a touch: there is no R to point at
-        TestBed.inject(UiSettingsService).setTouchButtonsHidden(true);
-        view.flush();
-        expect(mark()?.textContent).toBe('RT +2');
-        TestBed.inject(UiSettingsService).setTouchButtonsHidden(false);
-        view.flush();
-        expect(mark()?.textContent).toBe('R +2');
-        expect(mark()?.closest('button')).toBeNull();
-        expect(view.host.querySelectorAll('.strip button')).toHaveLength(1);
-        const described = view.host.querySelector('.slots')!.getAttribute('aria-describedby')!;
-        expect(view.host.querySelector(`#${described}`)?.textContent).toBe(logText('dungeon.hud.items.more_slots', { count: 2 }));
-        // Every filled slot drawn: nothing left to point at
-        view.assigned.set(slotsOf(BERRY));
-        view.flush();
-        expect(mark()).toBeNull();
-        // Nor anywhere but the slim row
-        view.assigned.set(slotsOf(BERRY, SEED));
+        const strip = view.host.querySelector<HTMLElement>('.strip')!;
+        const drawn = () => (strip.hidden ? 0 : strip.querySelectorAll('button[data-quick-slot]').length);
+        for (const slots of [0, 2]) {
+            view.fixture.componentRef.setInput('slimSlots', slots);
+            view.flush();
+            const button = view.host.querySelector<HTMLButtonElement>('.system .quick')!;
+            expect(button.nextElementSibling?.classList.contains('bag')).toBe(true);
+            expect(button.getAttribute('aria-expanded')).toBe('false');
+            expect(drawn(), `${slots} beside the moves`).toBe(slots);
+            // A slot the row has no room for hands focus to the button
+            expect(view.comp.quickSlotButton(7)).toBe(button);
+            button.focus();
+            button.click();
+            view.flush();
+            expect(button.getAttribute('aria-expanded')).toBe('true');
+            expect(drawn()).toBe(8);
+            expect(document.activeElement?.getAttribute('data-quick-slot')).toBe('1');
+            strip.querySelector<HTMLButtonElement>('button[data-quick-slot="8"]')!.click();
+            view.flush();
+            expect(view.used.at(-1)).toEqual({ slot: 7, bagIndex: 2 });
+            expect(drawn()).toBe(slots);
+            expect(document.activeElement).toBe(button);
+        }
+        // Beside eight slots in the bar there is no such button
         view.fixture.componentRef.setInput('slimSlots', null);
         view.flush();
-        expect(mark()).toBeNull();
+        expect(view.host.querySelector('.system .quick')).toBeNull();
+    });
+
+    it('leaves Tab one stop on the pair when the bag runs out', () => {
+        const view = render([stack(BERRY)], slotsOf(BERRY));
+        view.fixture.componentRef.setInput('slimSlots', 0);
+        view.flush();
+        view.host.querySelector<HTMLButtonElement>('.system .bag')!.focus();
+        view.inventory.set([]);
+        view.flush();
+        const stops = Array.from(view.host.querySelectorAll<HTMLButtonElement>('.system button')).filter(b => b.tabIndex === 0);
+        expect(stops.map(b => b.classList.contains('quick'))).toEqual([true]);
     });
 });

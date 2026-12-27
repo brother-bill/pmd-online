@@ -4117,21 +4117,16 @@ describe('ChatWidgetComponent — the corner arrow on a touch screen turned eith
         }
     });
 
-    it('rests as two lines on its side, or one where there is no room for two and the leader', async () => {
+    it('rests as one line on its side, and steps aside for the open quick items', async () => {
         const { ui } = await sidewaysOnAFloor();
         const lines = () => [...ui.root.querySelectorAll('.log-strip-lines > *')].map(line => line.textContent?.trim());
         const layout = TestBed.inject(PhoneLayoutService);
-        expect(lines()).toEqual(['Four happened.', 'Five happened.']);
-        layout.setSideLogRoom(76);
-        ui.detect();
         expect(lines()).toEqual(['Five happened.']);
-        layout.setSideLogRoom(170);
+        const under = () => ui.root.querySelector('.under-wheel') !== null;
+        expect(under()).toBe(false);
+        layout.itemsPanelOpen.set(true);
         ui.detect();
-        expect(lines()).toHaveLength(2);
-        layout.setSideLogRoom(76);
-        layout.setSideLogRoom(null);
-        ui.detect();
-        expect(lines(), 'turned upright').toHaveLength(2);
+        expect(under()).toBe(true);
     });
 
     it('before chat unlocks the log opened on its side has the line saying when', async () => {

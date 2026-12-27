@@ -1375,8 +1375,8 @@ async function expectPhoneQuickSlots(page: Page, where: string, pieces: readonly
     await rowIs([1, 2, 3], `${where}: back to the first`);
 }
 
-/** Every button of the slim row (doc 69 §7): the moves, the bag, then the first quick slots. */
-const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items :is(button[data-quick-slot], .sys.bag)';
+/** Every button of the slim row (doc 69 §7): the moves, the items button over the bag, then the first quick slots. */
+const SLIM_ROW_TARGETS = 'app-dungeon-move-cards button, app-dungeon-quick-items :is(button[data-quick-slot], .sys)';
 
 /**
  * A phone on its side (doc 69 §7, owner 2026-12-27). The bar is always there:
@@ -1390,6 +1390,16 @@ async function expectSlimRow(page: Page, where: string): Promise<void> {
     await expect(page.locator('app-dungeon-floor-pill'), `${where}: the floor`).toBeVisible();
     await expect(bar, `${where}: the slim row`).toBeVisible();
     await expect(page.locator('app-dungeon-quick-items .sys.bag'), `${where}: the bag`).toBeVisible();
+    const quick = page.locator('app-dungeon-quick-items .sys.quick');
+    const slots = page.locator('app-dungeon-quick-items button[data-quick-slot]:visible');
+    await expect(quick, `${where}: the items button`).toBeVisible();
+    const before = await slots.count();
+    await quick.tap();
+    await expect(slots, `${where}: all eight slots`).toHaveCount(8);
+    await expect(slots.first(), `${where}: on the screen`).toBeInViewport({ ratio: 0.99 });
+    await expect(slots.last(), `${where}: on the screen`).toBeInViewport({ ratio: 0.99 });
+    await quick.tap();
+    await expect(slots, `${where}: the row as it was`).toHaveCount(before);
     await expect
         .poll(
             () =>

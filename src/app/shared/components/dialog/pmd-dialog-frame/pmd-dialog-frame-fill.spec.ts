@@ -322,13 +322,18 @@ describe('PmdDialogFrameComponent — filling a phone screen', () => {
 
         it('styles.scss drops the gutter for the safe area alone, keyed on the mode', () => {
             const styles = read('src/styles.scss');
-            expect(styles).toMatch(/--pmd-dialog-fill-w:\s*calc\(100dvw - env\(safe-area-inset-left, 0px\) - env\(safe-area-inset-right, 0px\)\);/);
+            expect(styles).toMatch(/--pmd-dialog-fill-w:\s*calc\(100dvw - var\(--pmd-fill-safe-left\) - var\(--pmd-fill-safe-right\)\);/);
+            // Each side its own inset; the side with no notch only a round corner's.
+            for (const [free, notch] of [['right', 'left'], ['left', 'right']]) {
+                expect(styles).toContain(`--pmd-fill-safe-${free}: env(safe-area-inset-${free}, 0px);`);
+                expect(styles).toMatch(new RegExp(`:root\\[data-notch='${notch}'\\] \\{\\s*--pmd-fill-safe-${free}: min\\(env\\(safe-area-inset-${free}, 0px\\), 14px\\);`));
+            }
             expect(styles).toMatch(/--pmd-dialog-fill-h:\s*calc\(100dvh - env\(safe-area-inset-top, 0px\) - env\(safe-area-inset-bottom, 0px\)\);/);
             const wrapper = /\.cdk-global-overlay-wrapper:has\(> \.cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame\.pmd-frame-fill\) \{([\s\S]*?)\n\}/.exec(
                 styles,
             )?.[1];
             expect(wrapper).toBeDefined();
-            expect(wrapper).toMatch(/padding:\s*env\(safe-area-inset-top, 0px\) env\(safe-area-inset-right, 0px\) env\(safe-area-inset-bottom, 0px\)/);
+            expect(wrapper).toMatch(/padding:\s*env\(safe-area-inset-top, 0px\) var\(--pmd-fill-safe-right\) env\(safe-area-inset-bottom, 0px\)\s*var\(--pmd-fill-safe-left\);/);
         });
     });
 });

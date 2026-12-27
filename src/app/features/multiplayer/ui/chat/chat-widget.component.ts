@@ -3651,10 +3651,10 @@ export class ChatWidgetComponent {
      */
     protected readonly onPicture = computed(() => this.logPlacement() === 'picture');
 
-    /** A quick wheel stands where the log is. */
+    /** A quick wheel, or the quick items' panel, stands where the log is. */
     protected readonly underWheel = computed(() =>
         this.onPicture()
-            ? this.store.moveWheelOpen() || this.phoneLayout.itemWheelOpen()
+            ? this.store.moveWheelOpen() || this.phoneLayout.itemWheelOpen() || this.phoneLayout.itemsPanelOpen()
             : this.phoneLayout.logAway() && !this.chat.panelOpen(),
     );
 

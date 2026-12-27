@@ -247,7 +247,9 @@ const SLIM_ROW = { move: 64, oneLineMove: 78, moves: 4, gap: 3, maxSlots: 4 } as
  * wide: the column the touch deck leaves, 318 at 640x360 and 522 at 844x390.
  * `slotPx` is a slot's side there (`slimBarControlPx`), which the HUD size sets.
  * The moves and Bag come first: a slot is left out before a name is squeezed
- * (R has all eight). `buttons`: Bag, and Menu where the deck's START is hidden. Always counted for four moves, so learning one moves no slot.
+ * (the items button has all eight). `buttons`: the items button over Bag, and Menu
+ * where the deck's START is hidden. Always counted for four moves, so learning
+ * one moves no slot.
  */
 export function slimSlotCount(widthPx: number, slotPx: number, buttons = 1): number {
     const moves = SLIM_ROW.moves * Math.max(slimRowShort(slotPx) ? SLIM_ROW.oneLineMove : SLIM_ROW.move, 1.5 * slotPx) + (SLIM_ROW.moves - 1) * SLIM_ROW.gap;
