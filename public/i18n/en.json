@@ -705,7 +705,13 @@
             "shops": "Kecleon shops and Secret Bazaar keepers inside dungeons take it as payment. Poké you pick up on the way is spent first.",
             "snooze": "Don't show again for 24 hours",
             "go": "Set out",
-            "back": "Not yet"
+            "back": "Not yet",
+            "saved": {
+                "title": "Go back to your saved run?",
+                "body": "Your run in {{place}} is saved on B{{floor}}F with the {{money}} Poké you left in it. If your team is defeated, you lose that Poké.",
+                "purse": "The {{purse}} Poké you carry now goes to the Persian Bank first.",
+                "go": "Resume"
+            }
         },
         "seeded": {
             "time_left_days": "{{days}} d {{hours}} h left",

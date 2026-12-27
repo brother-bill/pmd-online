@@ -6464,12 +6464,18 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return { pitDay: this.storyClock.gameDay(), pitRule: PIT_ORDER_DAILY };
     }
 
+    /** Setting out for a place with a saved run goes back into that run, and says so (owner 2026-12-27). */
+    private sayBackToSavedRun(dungeon: string): Promise<void> {
+        return this.sayStory([this.storyText('story.hub.parked.resume.1', { dungeon })]);
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
         // A parked pit run would be clobbered by a fresh run's first
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
+            await this.sayBackToSavedRun(this.runDisplayName(PIT_ID));
             await this.launchFrozenPit(parked);
             return;
         }
@@ -6510,6 +6516,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === RAID_ID);
         if (parked) {
+            await this.sayBackToSavedRun(this.runDisplayName(RAID_ID));
             await this.launchFrozenRaid(parked);
             return;
         }
@@ -6548,11 +6555,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // first quicksave (same doc id) — resume it instead.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);
         if (parked) {
-            await this.sayStory([
-                this.storyText('story.hub.parked.resume.1', {
-                    dungeon: dungeonName(key => String(this.trans.instant(key)), def),
-                }),
-            ]);
+            await this.sayBackToSavedRun(dungeonName(key => String(this.trans.instant(key)), def));
             void this.launchFrozenRun(def, parked);
             return;
         }

@@ -22977,7 +22977,13 @@
             "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
             "snooze": "No volver a mostrar en 24 horas",
             "go": "Partir",
-            "back": "Todavía no"
+            "back": "Todavía no",
+            "saved": {
+                "title": "¿Volver a tu expedición guardada?",
+                "body": "Tu expedición en {{place}} está guardada en el B{{floor}}F con los {{money}} Poké que dejaste en ella. Si tu equipo cae, los pierdes.",
+                "purse": "Los {{purse}} Poké que llevas ahora van antes al Banco de Persian.",
+                "go": "Reanudar"
+            }
         },
         "seeded": {
             "time_left_days": "Quedan {{days}} d {{hours}} h",

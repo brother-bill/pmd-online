@@ -2383,6 +2383,21 @@ describe('SetOutDialogComponent', () => {
                 expect(warning()!.textContent).toContain(enInstant('set_out.carried_money.body', { money: 3000 }));
                 service.closeAll();
 
+                // The saved run is named as one, with its floor (owner 2026-12-27).
+                parkedRun.mockResolvedValue({ floorNumber: 7 });
+                for (wallet of [5000, 0]) {
+                    const closed = await chooseAndEnter();
+                    const said = warning()!.textContent!;
+                    expect(said).toContain(enText('set_out.carried_money.saved.title'));
+                    expect(said).toContain(enInstant('set_out.carried_money.saved.body', { place: 'Tiny Woods', floor: 7, money: 3000 }));
+                    expect(said.includes(enInstant('set_out.carried_money.saved.purse', { purse: 5000 }))).toBe(wallet > 0);
+                    expect(said).not.toContain(enInstant('set_out.carried_money.body', { money: 3000 }));
+                    warningButton('set_out.carried_money.saved.go').click();
+                    await settle();
+                    expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+                    service.closeAll();
+                }
+
                 heldWallet = BALANCE.dungeonMoneyWarnThreshold;
                 const closed = await chooseAndEnter();
                 expect(warning()).toBeNull();
