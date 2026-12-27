@@ -46,6 +46,7 @@ import { isTradeable } from '../../../../../shared/lib/items/item-trade';
 import { tradeRowMost, wareOfRow, wareRow } from '../../../../../shared/lib/items/ware-trade';
 import { clampQty, pickerMax, stepQty } from '../../../../../shared/lib/items/storage-quantity';
 import { mintId } from '../../../../../shared/lib/util/mint-id';
+import { searchText } from '../../../../../shared/lib/util/search-text';
 import { TRADE_FURNITURE } from '../../../services/trade-furniture';
 import type { TradeRow } from '../../../lib/trade-protocol';
 import type { TradeChange, TradePhase, TradeView } from '../../../lib/trade/trade-machine';
@@ -774,8 +775,8 @@ export class TradeDialogComponent {
         const cells = free.map(({ ware, name, free: count }) => cell(wareRow(ware), name, count));
         const listed = new Set(cells.map(({ itemId }) => itemId));
         for (const [itemId] of this.view().mine) if (wareOfRow(itemId) !== null && !listed.has(itemId)) cells.push(cell(itemId, this.itemName(itemId), 0));
-        const wanted = this.query().trim().toLowerCase();
-        return wanted ? cells.filter(({ name }) => name.toLowerCase().includes(wanted)) : cells;
+        const wanted = searchText(this.query()).trim();
+        return wanted ? cells.filter(({ name }) => searchText(name).includes(wanted)) : cells;
     });
 
     /** Why the shelf is bare. */

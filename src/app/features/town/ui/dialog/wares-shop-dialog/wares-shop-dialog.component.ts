@@ -36,7 +36,7 @@ import { INPUT_ACTIONS } from '../../../../../shared/config/input-bindings.confi
 import { NO_LOOKS, type HomeLooks } from '../../../../home/view-3d/rooms/home-looks';
 import { changeRoom, homePart, paint } from '../../../../home/view-3d/rooms/home-plan';
 import { BIG_HOME, DESIGN_ROOMS, PACK_ROOM_LOCAL_GAME, planOf, type Keeper, type PackRoomSet } from '../../../../home/view-3d/rooms/pack-room';
-import { DECOR_IDLE, catalogEntry, pieceLabel, type CatalogPiece, type DecorState } from '../../../../home/view-3d/rooms/pack-room-decor';
+import { DECOR_IDLE, catalogEntry, numberedLabel, type CatalogPiece, type DecorState } from '../../../../home/view-3d/rooms/pack-room-decor';
 import type { PackRoomStageDeps } from '../../../../home/view-3d/rooms/pack-room-stage';
 import { WARES_ROOMS, alike, sameRoom, shopFloor, wareId, warePrice, waresRoom } from '../../../../home/view-3d/rooms/pack-room-wares';
 import { packsOn } from '../../../../../shared/config/pack-assets';
@@ -1016,11 +1016,6 @@ export class WaresShopDialogComponent {
         if (!this.slow() && !this.entered()) this.goIn();
         return true;
     }
-}
-
-/** A piece's name as the pack's own list has it: `R10_Coffee_Bag_2` is "Coffee Bag 2". */
-function numberedLabel(name: string): string {
-    return `${pieceLabel(name)} ${/_(\d+)$/.exec(name)?.[1] ?? ''}`.trim();
 }
 
 /** How the shop is opened, wherever from: it says itself when it may be closed. */

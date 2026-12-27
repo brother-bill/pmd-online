@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject,
 import { LibGameButtonDirective, LibGameScrollStripComponent, LibGameSearchComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { searchText } from '../../../../../shared/lib/util/search-text';
 import type { CatalogPiece } from '../../../view-3d/rooms/pack-room-decor';
 import { departments, waresRoom } from '../../../view-3d/rooms/pack-room-wares';
 import type { WaresDepartment } from '../../../view-3d/rooms/wares-departments';
@@ -91,13 +92,13 @@ export class WareAislesComponent {
     private readonly every = computed(() => [...this.stock().values()].flat());
     /** What to list. */
     protected readonly found = computed(() => {
-        const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const words = searchText(this.query()).trim().split(/\s+/).filter(Boolean);
         const open = this.open();
         if (open === 'here') return this.here() ?? [];
         const pieces = open && open !== 'looks' ? this.stock().get(open)! : this.every();
         if (!words.length) return pieces;
         return pieces.filter(({ label, file }) => {
-            const all = `${label} ${this.setOf(file)}`.toLowerCase();
+            const all = searchText(`${label} ${this.setOf(file)}`);
             return words.every(word => all.includes(word));
         });
     });
