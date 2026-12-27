@@ -20,6 +20,11 @@
  * touch tablet with the stick and the buttons on screen, `PMD_PROBE_EMPTY=1` leaves
  * the quick slots empty, `PMD_PROBE_TURNS=5` fills the log.
  * `PMD_PROBE_SWITCHES="hudBarSide"` turns developer switches on.
+ * On a phone held upright the log is two lines on the picture, and `+log` taps
+ * its button in the touch row; what covers the leader's tile or one beside it is
+ * printed as `log>LEADER`, and `lines=` counts the whole lines of the open log.
+ * `PMD_PROBE_CHANNELS=2` gives chat a second channel (Town beside Team), and
+ * `PMD_PROBE_DUNGEON=dark-crater` another floor than Frosty Forest's snow.
  * `PMD_PROBE_LANG=es` draws the HUD's words from that pack.
  */
 const fs = require('node:fs');
@@ -40,18 +45,30 @@ const PEERS = [['Mika', 'Eevee', 31, 44], ['Jo', 'Squirtle', 9, 40], ['Ren', 'Ri
 const PIECES = {
     party: '.side-wrap', vitals: '.vitals', pill: 'app-dungeon-floor-pill .pill', map: '.minimap-plate',
     requests: '.tracker', toolbar: '.toolbar', moves: 'app-dungeon-move-cards .cards', items: 'app-dungeon-quick-items .strip',
-    system: 'app-dungeon-quick-items .system', bar: '.bottom-bar', log: '.chat-panel',
+    system: 'app-dungeon-quick-items .system', bar: '.bottom-bar', log: '.chat-panel, .log-strip',
 };
 
 /** The layout at rest: the HUD measures itself and lays out again, so wait until four frames agree. */
 const settled = page => page.evaluate(async () => {
-    const at = () => [...document.querySelectorAll('app-dungeon-hud-overlay *, .chat-panel')].map(el => {
+    const at = () => [...document.querySelectorAll('app-dungeon-hud-overlay *, .chat-panel, .log-strip')].map(el => {
         const r = el.getBoundingClientRect();
         return `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0}`;
     }).join(';');
     for (let last = '', same = 0, i = 0; same < 4 && i < 120; i++) {
         await new Promise(r => requestAnimationFrame(() => r(null)));
         const now = at();
+        same = now === last ? same + 1 : 0;
+        last = now;
+    }
+});
+
+/** The leader still on the screen: the camera eases to where the bar and the log leave room. */
+const cameraAtRest = page => page.evaluate(async () => {
+    const api = window.__pmdTestApi;
+    const { x, y } = api.dungeonState().player.position;
+    for (let last = NaN, same = 0, i = 0; same < 4 && i < 180; i++) {
+        await new Promise(r => requestAnimationFrame(() => r(null)));
+        const now = Math.round((api.dungeonTileClientPoint(x, y)?.y ?? 0) * 10);
         same = now === last ? same + 1 : 0;
         last = now;
     }
@@ -71,9 +88,9 @@ const read = page => page.evaluate(pieces => {
     const overlay = document.querySelector('app-dungeon-hud-overlay');
     // The slim row's items that show whole, no arrow over them.
     const strip = document.querySelector('app-dungeon-quick-items.row .slots');
-    const over = [...document.querySelectorAll('app-dungeon-quick-items .edge')].map(el => el.getBoundingClientRect());
+    const arrows = [...document.querySelectorAll('app-dungeon-quick-items .edge')].map(el => el.getBoundingClientRect());
     const view = strip?.getBoundingClientRect();
-    const inSight = view ? [...strip.querySelectorAll('.slot')].map(el => el.getBoundingClientRect()).filter(r => r.left >= view.left - 1 && r.right <= view.right + 1 && !over.some(o => r.left < o.right - 1 && r.right > o.left + 1)).length : 0;
+    const inSight = view ? [...strip.querySelectorAll('.slot')].map(el => el.getBoundingClientRect()).filter(r => r.left >= view.left - 1 && r.right <= view.right + 1 && !arrows.some(o => r.left < o.right - 1 && r.right > o.left + 1)).length : 0;
     if (document.querySelector('app-dungeon-quick-items.panel') && hud.items) { hud.panel = hud.items; delete hud.items; }
     const pad = [...document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)')].filter(seen).map(el => {
         const r = el.getBoundingClientRect();
@@ -82,8 +99,23 @@ const read = page => page.evaluate(pieces => {
     const targets = [...document.querySelectorAll('.bottom-bar button')].filter(el => seen(el) && !el.closest('.slots')).map(el => el.getBoundingClientRect());
     const bar = document.querySelector('.bottom-bar')?.getBoundingClientRect();
     const picture = document.querySelector('#game-container')?.getBoundingClientRect();
+    // The leader's tile and those round it, against the log on the picture.
+    const api = window.__pmdTestApi;
+    const at = api.dungeonState().player.position;
+    const leader = api.dungeonTileClientPoint(at.x, at.y);
+    const tile = picture && api.dungeonView() ? picture.width / api.dungeonView().across : 0;
+    const onPicture = document.querySelector('.log-strip, .over-picture')?.getBoundingClientRect();
+    const over = leader && onPicture ? Math.round(leader.y + 1.5 * tile - onPicture.top) : 0;
+    const [field, toggle] = ['.over-picture .input-row', '.pill.log.open'].map(name => document.querySelector(name)?.getBoundingClientRect());
+    const onField = field && toggle ? Math.round(field.bottom - toggle.top) : 0;
+    const log = document.querySelector('.over-picture .chat-log');
+    const inLog = log?.getBoundingClientRect();
+    const lines = log ? [...log.children].map(el => el.getBoundingClientRect()).filter(r => r.top >= inLog.top - 1 && r.bottom <= inLog.bottom + 1).length : null;
     return {
         hud,
+        over,
+        onField,
+        lines,
         pad,
         foot: picture ? picture.bottom : innerHeight,
         box: [overlay.clientWidth, overlay.clientHeight],
@@ -433,7 +465,7 @@ async function floor(browser) {
         await api.acceptMission({ ...job, id: 'probe-rescue-2', type: 'rescue', client: 'Swinub', target: 'Swinub', targetFloor: 4 });
         await api.acceptMission({ ...job, id: 'probe-find-2', type: 'find-item', client: 'Teddiursa', targetFloor: 5, target: 'pecha_berry' });
     }, { moves: MOVES, full: FULL });
-    await enterDungeon(page, 'frosty-forest', { seed: 3114 });
+    await enterDungeon(page, process.env.PMD_PROBE_DUNGEON || 'frosty-forest', { seed: 3114 });
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
     await page.evaluate(peers => {
         const api = window.__pmdTestApi;
@@ -443,6 +475,7 @@ async function floor(browser) {
             name, species, hp, maxHp, floor: 1, rankTier: 2 + i, location: 'dungeon', level: 9 + i, x: (p.position.x + 2 + i) * 24, y: p.position.y * 24,
         }));
     }, PEERS.slice(0, FULL ? 6 : 2));
+    if (process.env.PMD_PROBE_CHANNELS === '2') await page.evaluate(() => window.__pmdTestApi.stageWorldPeer({ name: 'Brave Charizard #4821', species: 'Charizard', x: 24, y: 24 }));
     if (!process.env.PMD_PROBE_EMPTY) await fillSlots(page);
     for (let i = 0; i < Number(process.env.PMD_PROBE_TURNS || 1); i++) {
         await takeTurn(page, () => page.keyboard.press(i % 2 ? '2' : 'Space')).catch(e => console.warn('[turn]', e.message));
@@ -464,11 +497,17 @@ async function floor(browser) {
         const page = await floor(browser);
         const say = async (label, width, height, open) => {
             await settled(page);
+            // On a phone held upright the button in the touch row opens it, and closes the last one's.
+            const toggle = page.locator('app-touch-controls .pill.log');
+            if ((await toggle.count()) && ((await toggle.getAttribute('aria-expanded')) === 'true') !== (open === '+log')) {
+                await toggle.tap();
+                await page.mouse.move(385, 3);
+            }
             if (open === '+items') {
                 await page.evaluate(() => document.querySelector('.sys.quick').click());
                 await settled(page);
             } else if (open === '+log') {
-                await page.keyboard.press('l');
+                if (!(await toggle.count())) await page.keyboard.press('l');
                 await settled(page);
             } else if (open) {
                 await page.evaluate(() => {
@@ -476,6 +515,7 @@ async function floor(browser) {
                 });
                 await settled(page);
             }
+            await cameraAtRest(page);
             const at = await read(page);
             const { hud } = at;
             const off = hud.pill ? Math.round((hud.pill.l + hud.pill.r) / 2 - width / 2) : '-';
@@ -483,7 +523,7 @@ async function floor(browser) {
                 label.padEnd(22), `box=${at.box.join('x')}`.padEnd(14), `room=${at.room}`.padEnd(10),
                 at.shape.padEnd(6), `sight=${at.inSight}`, `slots=${at.slots}`, `least=${at.smallest}px`.padEnd(11),
                 `log=${hud.log ? hud.log.r - hud.log.l : 0}`.padEnd(8), `pill=${off > 0 ? '+' : ''}${off}`.padEnd(9), at.vitals.padEnd(11),
-                wrong(hud, width, height).join(' ') || 'fits', hud.bar && hud.bar.b > at.foot + 1 ? `bar>PICTURE:${Math.round(hud.bar.b - at.foot)}px` : '', at.outside ? `outside=${at.outside}` : '', underPad(at), at.cut.length ? `cut=${at.cut}` : '',
+                wrong(hud, width, height).join(' ') || 'fits', hud.bar && hud.bar.b > at.foot + 1 ? `bar>PICTURE:${Math.round(hud.bar.b - at.foot)}px` : '', at.outside ? `outside=${at.outside}` : '', underPad(at), at.over > 0 ? `log>LEADER:${at.over}px` : '', at.onField > 0 ? `button>FIELD:${at.onField}px` : '', at.lines === null ? '' : `lines=${at.lines}`, at.cut.length ? `cut=${at.cut}` : '',
             ].join(' '));
         };
         for (const item of LIST.split(' ')) {

@@ -10,6 +10,8 @@ import { By } from '@angular/platform-browser';
 import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
 import { PORTRAIT_QUERY, PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
@@ -149,6 +151,24 @@ describe('DungeonHudOverlayComponent', () => {
         expect(rows.map(row => row.earnsExp)).toEqual([false, false]);
     });
 
+    it('the log key opens and closes the log on an upright phone, and folds it anywhere else', () => {
+        const { store, render, fixture } = setup(true);
+        const plan = signal<{ place: string } | null>(null);
+        Object.defineProperty(TestBed.inject(UprightLayoutService), 'plan', { value: plan });
+        store.startDungeon();
+        render();
+        const log = TestBed.inject(PictureLogService);
+        log.live.set(true);
+        const fold = vi.spyOn(TestBed.inject(UiSettingsService), 'toggleDungeonHudFold');
+        fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_LOG);
+        expect([log.open(), fold.mock.calls.length]).toEqual([false, 1]);
+        plan.set({ place: 'floor' });
+        fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_LOG);
+        expect([log.open(), fold.mock.calls.length]).toEqual([true, 1]);
+        fixture.componentInstance.runAction(INPUT_ACTIONS.DUNGEON_FOLD_LOG);
+        expect(log.open()).toBe(false);
+    });
+
     it('renders no region when no floor is up, only the loading title', () => {
         const { host, render } = setup();
         render();
@@ -221,7 +241,10 @@ describe('DungeonHudOverlayComponent', () => {
             expect(body, region.source).toMatch(
                 region.source.includes('party')
                     ? /max-height:\s*calc\(100% - max\(0px,[^;]*--hud-dock-start-block-size[^;]*--hud-bar-inline-start/
-                    : /max-height:\s*100%/,
+                    : region.source.includes('requests')
+                      ? // and to the log's two lines on an upright phone's picture
+                        /max-height:\s*calc\(100% - var\(--dhud-log-strip, 0px\)\)/
+                      : /max-height:\s*100%/,
             );
             if (region.source.includes('party')) expect(body).toMatch(/grid-row:\s*1\s*\/\s*-1/);
             expect(body, region.source).toMatch(/overflow:\s*hidden/);

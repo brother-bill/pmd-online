@@ -6,6 +6,7 @@ import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../../shared/config/ui-scale.config';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import { DungeonHudOverlayComponent } from '../../ui/hud/dungeon-hud-overlay.component';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
@@ -207,6 +208,16 @@ describe('PhoneLayoutService', () => {
             store.startDungeon();
             expect(layout.chatLogPlacement()).toBe('under-canvas');
             expect(layout.chatLogMovable()).toBe(false);
+        });
+
+        it('rests on the picture on a floor of a phone held upright, never moved, and under the canvas in town (owner 2026-12-27)', () => {
+            const plan = signal<{ place: string } | null>({ place: 'floor' });
+            TestBed.overrideProvider(UprightLayoutService, { useValue: { plan } });
+            const { layout } = placementSetup({ phone: true, touch: true, portrait: true });
+            expect(layout.chatLogPlacement()).toBe('picture');
+            expect(layout.chatLogMovable()).toBe(false);
+            plan.set({ place: 'town' });
+            expect(layout.chatLogPlacement()).toBe('under-canvas');
         });
 
         it('takes the top left on a phone on its side with its buttons up, in town and on a floor (owner 2026-12-23)', () => {

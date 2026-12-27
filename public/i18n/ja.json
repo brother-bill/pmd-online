@@ -21646,6 +21646,7 @@
                 "empty": "この フロアでは まだ なにも おきていない。",
                 "expand": "ログを ひろげる",
                 "fold": "バトルログ",
+                "fold_unread": "バトルログ（みどく {{unread}}けん）",
                 "fold_hint": "{{label}}（{{key}}）",
                 "input": "{{key}}で チャット",
                 "input_touch": "タップで チャット",

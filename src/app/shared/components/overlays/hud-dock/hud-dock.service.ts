@@ -19,8 +19,12 @@ import type { Signal, TemplateRef } from '@angular/core';
  * deck's right-hand column, and on a portrait phone in the canvas strip's
  * bottom-right corner, since the dock itself is under the strip there. Only
  * for something small that comes and goes.
+ *
+ * `picture` is out of every row and never measured too: a dungeon floor's log
+ * on a phone held upright, on the picture's foot over the dungeon's bar, the
+ * width of the picture (owner 2026-12-27).
  */
-export type HudDockSide = 'end' | 'start' | 'float' | 'view' | 'beside';
+export type HudDockSide = 'end' | 'start' | 'float' | 'picture' | 'view' | 'beside';
 
 /**
  * A full view (`FullViewComponent`) that keeps the chat usable while it
@@ -289,6 +293,9 @@ export class HudDockService {
 
     /** The items out of every row (`float`), lowest order nearest the corner. */
     readonly floatItems = computed(() => this.items().filter(item => item.side() === 'float'));
+
+    /** The floor's log on the picture of a phone held upright (`picture`). */
+    readonly pictureItems = computed(() => this.items().filter(item => item.side() === 'picture'));
 
     private readonly openedView = signal<HudDockView | null>(null);
 

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
 
 /**
  * How the floor's log looks beside the dungeon's bar, and as one line over it
- * (`PhoneLayoutService.logOverBar`), or in its band on a tall phone held upright.
+ * (`PhoneLayoutService.logOverBar`).
  *
  * It draws nothing: it is these rules, on the chat panel's own classes. They
  * are a component of their own so that the widget's stylesheet stays under
@@ -26,21 +26,6 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
             .chat-panel.chat-panel.dock-start.lean {
                 width: calc(100% - (#{design-em(16px)} - 12px));
                 min-width: min(calc(140px + 4.5em), calc(100dvw - 24px));
-            }
-
-            @media (hover: none) and (pointer: coarse) {
-                /* A floor on a tall phone held upright (upright-layout.ts):
-                   the short band between the picture and the L / START / R
-                   row is the log's own, so it fills it and does not fold. */
-                .chat-panel.chat-panel.in-dock.fills-band {
-                    --upright-band: calc(100dvh - 100vw / var(--pmd-game-aspect, 1.78) - 16px - env(safe-area-inset-bottom, 0px));
-                    height: var(--pmd-touch-dock-room, var(--upright-band));
-                    max-height: var(--pmd-touch-dock-room, var(--upright-band));
-                }
-
-                .chat-panel.chat-panel.fills-band .chat-log {
-                    max-height: none;
-                }
             }
 
             /* No room beside the bar: the log stands on it. Put away it is

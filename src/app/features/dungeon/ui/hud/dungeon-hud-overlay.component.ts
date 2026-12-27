@@ -88,6 +88,7 @@ import { HudDividerComponent } from './hud-divider.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
 import { LevelUpPanelComponent } from '../level-up-panel/level-up-panel.component';
+import { PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
@@ -617,7 +618,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 justify-self: end;
                 width: $requests-width;
                 min-height: 0;
-                max-height: 100%;
+                max-height: calc(100% - var(--dhud-log-strip, 0px));
                 overflow: hidden;
                 /* The card shrinks to the slot and scrolls its own list */
                 display: flex;
@@ -672,7 +673,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                goes to the bar's left end: under the map alone there was no
                room for one of them. */
             .hud-frame.requests-open .requests-slot {
-                max-height: calc(100% + 56px);
+                max-height: calc(100% + 56px - var(--dhud-log-strip, 0px));
             }
 
             .hud-frame.requests-open .toolbar-row {
@@ -1003,6 +1004,7 @@ export class DungeonHudOverlayComponent {
     protected readonly layout = inject(PhoneLayoutService);
     /** The touch buttons are up over the bottom corners: the dock and the log are along the top. */
     protected readonly corners = inject(TouchDeckService).corners;
+    private readonly pictureLog = inject(PictureLogService);
     private readonly ui = inject(UiSettingsService);
     private readonly run = inject(DungeonRunService);
     private readonly bindings = inject(InputBindingsService);
@@ -1170,7 +1172,14 @@ export class DungeonHudOverlayComponent {
         const start = panelRect ? hudBarInlineStart(panelRect, boxRect) : null;
         if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
         else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
-        const reach = panelRect && start !== null ? hudBarBlockSize(panelRect, boxRect) : null;
+        // The log on the picture stands clear of what rides the bar's top edge
+        // too (Skip tutorial).
+        const tools = this.pictureLog.placed()
+            ? Array.from(this.host.querySelectorAll('.toolbar-row button'), el => el.getBoundingClientRect()).filter(r => r.height > 0)
+            : [];
+        const edge = panelRect && { bottom: panelRect.bottom, top: Math.min(panelRect.top, ...tools.map(r => r.top)) };
+        const reach =
+            edge && start !== null ? hudBarBlockSize({ ...edge, height: edge.bottom - edge.top }, boxRect) : null;
         if (reach === null) box.style.removeProperty(HUD_BAR_BLOCK_SIZE_VAR);
         else box.style.setProperty(HUD_BAR_BLOCK_SIZE_VAR, `${reach}px`);
     }
@@ -1290,6 +1299,17 @@ export class DungeonHudOverlayComponent {
         return ++this.partyRefits <= 4;
     }
 
+    /**
+     * How much of the picture the log on it covers, from the foot up to its
+     * top, for the camera (`hudLogCover`). After the bar's own reach is
+     * published: the log stands on the bar.
+     */
+    private publishLogCover(): void {
+        const log = this.layout.logOnPicture()?.getBoundingClientRect();
+        const cover = log && log.height > 0 ? hudBarCover(log.top, this.host.getBoundingClientRect(), 1) : 0;
+        if (Math.abs(cover - this.store.hudLogCover()) > 0.002) this.store.setHudLogCover(cover);
+    }
+
     /** On a phone, where the party column starts and stops (`partyColumnSpan`), design px from the frame's top. */
     private publishPartySpan(): void {
         const frame = this.layout.phone() || this.layout.barShape() ? this.host.querySelector<HTMLElement>('.hud-frame') : null;
@@ -1298,17 +1318,22 @@ export class DungeonHudOverlayComponent {
         if (!frame || !column || frame.offsetWidth === 0) {
             style.removeProperty('--dhud-party-top');
             style.removeProperty('--dhud-party-bottom');
+            style.removeProperty('--dhud-log-strip');
             return;
         }
         const boxes = (selector: string) =>
             Array.from(frame.querySelectorAll<HTMLElement>(selector), el => el.getBoundingClientRect());
         const edges = frame.getBoundingClientRect();
         const scale = edges.width / frame.offsetWidth;
+        // The log's two lines on the picture: the column and the requests stop
+        // over them. Open, the log is drawn over whatever is there.
+        const strip = this.pictureLog.open() ? undefined : this.layout.logOnPicture()?.getBoundingClientRect();
+        style.setProperty('--dhud-log-strip', strip && strip.height > 0 ? `${Math.ceil(strip.height / scale) + 8}px` : '0px');
         const { top, bottom } = partyColumnSpan(
             column.getBoundingClientRect(),
             edges,
             boxes('.pill-slot > *'),
-            this.barFolded() ? [] : boxes('.bottom-bar, .toolbar-row button'),
+            [...(this.barFolded() ? [] : boxes('.bottom-bar, .toolbar-row button')), ...(strip ? [strip] : [])],
         );
         const gap = 6;
         style.setProperty('--dhud-party-top', top > 0 ? `${Math.ceil(top / scale) + gap}px` : '0px');
@@ -1361,11 +1386,18 @@ export class DungeonHudOverlayComponent {
             this.realPx.set(real || 1);
             this.finger.set(this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches ?? false);
             this.fitTopRow();
+            const bar = this.host.querySelector<HTMLElement>('.bar-slot');
+            const cover =
+                !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()
+                    ? 0
+                    : hudBarCover(bar.getBoundingClientRect().top, this.host.getBoundingClientRect());
+            // First: the log on the picture stands on the bar, and the party
+            // column and the camera are kept clear of where it stands then.
+            this.publishBarStart(cover > 0 ? bar : null);
             this.publishPartySpan();
             this.fitParty();
             this.publishPartyEnd();
             this.publishTopLane();
-            const bar = this.host.querySelector<HTMLElement>('.bar-slot');
             // CSS px to a design px, which the HUD size setting is part of.
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
             if (bar && this.layout.sideways()) {
@@ -1373,16 +1405,12 @@ export class DungeonHudOverlayComponent {
                 this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             }
             if (bar) this.barRoom.set(bar.clientWidth);
-            const cover =
-                !bar || this.barFolded() || this.barAway() || !this.store.dungeonActive()
-                    ? 0
-                    : hudBarCover(bar.getBoundingClientRect().top, this.host.getBoundingClientRect());
             const was = this.store.hudBarCover();
             if (Math.abs(cover - was) > 0.002 || (cover === 0 && was !== 0)) {
                 this.store.setHudBarCover(cover);
             }
             this.publishTop(cover > 0);
-            this.publishBarStart(cover > 0 ? bar : null);
+            this.publishLogCover();
         };
         afterNextRender(() => {
             if (typeof ResizeObserver === 'undefined') return;
@@ -1410,6 +1438,7 @@ export class DungeonHudOverlayComponent {
                 this.rowFit();
                 this.rowHigh();
                 this.slotsInPanel();
+                const log = this.layout.logOnPicture();
                 untracked(() => {
                     const bar = this.host.querySelector('.bar-slot');
                     if (bar && bar !== observed) {
@@ -1430,6 +1459,7 @@ export class DungeonHudOverlayComponent {
                         ...(map ? [map] : []),
                         // The slot is the bar's room, whatever the bar draws.
                         ...Array.from(this.host.querySelectorAll('.bottom-bar, app-dungeon-quick-items')),
+                        ...(log ? [log] : []),
                     ];
                     if (parts.length !== partyParts.length || parts.some((part, i) => part !== partyParts[i])) {
                         for (const part of partyParts) observer.unobserve(part);
@@ -1443,6 +1473,7 @@ export class DungeonHudOverlayComponent {
                 observer.disconnect();
                 track.destroy();
                 this.store.setHudBarCover(0);
+                this.store.setHudLogCover(0);
                 this.store.setHudTop(0, 0);
                 this.publishBarStart(null);
                 const box = this.host.closest<HTMLElement>('#game-container');
@@ -1537,7 +1568,8 @@ export class DungeonHudOverlayComponent {
                 this.ui.toggleDungeonHudFold('partyCards', phone, this.layout.snug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_LOG:
-                this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
+                if (this.pictureLog.offered()) this.pictureLog.toggle();
+                else this.ui.toggleDungeonHudFold('log', phone, this.layout.logSnug());
                 return true;
             case INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS:
                 this.ui.toggleDungeonHudFold('requests', phone, this.layout.snug());

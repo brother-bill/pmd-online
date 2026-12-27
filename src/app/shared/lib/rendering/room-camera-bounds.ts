@@ -32,15 +32,20 @@ export interface CameraView {
  *
  * The start is snapped to the screen-pixel grid (`camera-pixel-grid.ts`),
  * so a scroll clamped at a bound needs no snap of its own.
+ *
+ * `foot`, world px, is how much of the view's foot something is drawn over (the
+ * dungeon's log on a phone held upright): the follow may run on past the room by
+ * that, so a leader at the bottom wall stands clear of it. What shows past the
+ * wall is under what is drawn there.
  */
-export function roomCameraBounds(room: WorldRect, view: CameraView): WorldRect {
+export function roomCameraBounds(room: WorldRect, view: CameraView, foot = 0): WorldRect {
     const axis = (start: number, size: number, viewSize: number) => {
         const span = Math.max(size, viewSize / view.zoom);
         return { start: snapToScreenPixel(start + (size - span) / 2, view.zoom), span };
     };
     const x = axis(room.x, room.width, view.width);
     const y = axis(room.y, room.height, view.height);
-    return { x: x.start, y: y.start, width: x.span, height: y.span };
+    return { x: x.start, y: y.start, width: x.span, height: y.span + foot };
 }
 
 /** Do two rects match, an absent one matching nothing? */

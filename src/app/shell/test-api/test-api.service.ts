@@ -5454,6 +5454,8 @@ export class TestApiService implements TestApiHookSink {
                 if (next !== undefined) this.uiSettings.setScale(next);
                 return this.uiSettings.scale();
             },
+            /** Settings, Chat: `'hide'` takes the chat and the dungeon's log away, `'show'` brings them back. */
+            chatUi: (choice: 'show' | 'hide') => this.uiSettings.setChatUi(choice),
             /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
             setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 

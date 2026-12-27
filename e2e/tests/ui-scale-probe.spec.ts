@@ -158,7 +158,8 @@ import EN from '../../public/i18n/en.json';
  *   again with the key caps a touch player never sees (Sort's S, the list's
  *   PgUp/PgDn cue), which drew at 11.9 and 11.6px before the sheet floored
  *   them.
- *   On the floor it holds the tall phone's order (`expectTallPhoneFloor`,
+ *   On the floor it holds the upright phone's order (`expectUprightFloor`),
+ *   and the log's button opens and closes it (`expectLogToggles`;
  *   docs/reference/dungeon-upright-phone), then the bar (doc 69 §7):
  *   upright, one slim row of the moves, the quick slots, which scroll by an
  *   arrow on each side with more, Bag and Menu, each 24 CSS px or more; on
@@ -437,12 +438,11 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                     };
                     // The way into chat is the log panel's own footer, the
                     // chat input, in every scene (2026-11-03 on a floor,
-                    // 2026-11-06 everywhere). Upright on a tall phone the log
-                    // may have no footer (alone, by touch), so there it is the
-                    // whole panel.
+                    // 2026-11-06 everywhere). On a phone held upright the log
+                    // rests as two lines on the picture, one button.
                     const chat = box(
                         document.querySelector(
-                            'app-hud-dock .chat-panel.fills-band, app-hud-dock .chat-panel.over-bar.log-folded .compact-chat, app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
+                            'app-hud-dock .log-strip, app-hud-dock .chat-panel.over-bar.log-folded .compact-chat, app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
                         ),
                     );
                     if (!chat) return 'no chat button on the floor';
@@ -1470,34 +1470,78 @@ const shoulderRowTop = (page: Page): Promise<number> =>
     page.evaluate(() => document.querySelector('app-touch-controls .shoulder-l')!.getBoundingClientRect().top);
 
 /**
- * A dungeon floor on a tall phone held upright (owner 2026-12-27; upright-layout.ts,
- * whose spec holds the arithmetic): the picture, the log, the L / START / R
- * row, the stick and the face buttons, from the top, with no band of empty
- * deck between them and the row where the square has it. The picture shows no
- * more tiles than the 19.5 by 9 the same phone does on its side.
+ * A dungeon floor on a phone held upright (owner 2026-12-27; upright-layout.ts,
+ * whose spec holds the arithmetic): the picture, the L / ! / log / START / R
+ * row, the stick and the face buttons, from the top, with no band between
+ * them. The log's two lines rest on the picture over the bar, clear of the
+ * leader and the tiles round it. The row's five buttons stand evenly, 44 CSS
+ * px or more each. The picture shows no more tiles than `sideways`, what the
+ * same phone shows on its side; left out where Farsight Specs have unlocked the
+ * zoom.
  */
-async function expectTallPhoneFloor(page: Page, townRow: number): Promise<void> {
+async function expectUprightFloor(page: Page, where: string, sideways = Infinity): Promise<void> {
     await expect
-        .poll(() => page.evaluate(() => {
+        .poll(() => page.evaluate(({ sideways, target }) => {
             const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
             const picture = box('#game-container > canvas');
-            const log = box('app-hud-dock .chat-panel.in-dungeon');
-            const row = box('app-touch-controls .shoulder-l');
+            const strip = box('app-hud-dock .log-strip');
+            // Skip tutorial rides the bar's top edge, and the log stands over it.
+            const bar = box('app-dungeon-hud-overlay .toolbar-row button') ?? box('app-dungeon-hud-overlay .bottom-bar');
+            const row = ['.shoulder-l', '.report', '.log', '.start', '.shoulder-r'].map(name => box(`app-touch-controls ${name}`));
             const faces = box('app-touch-controls .diamond');
-            if (!picture || !log || !row || !faces) return ['not all drawn'];
+            if (!picture || !strip || !bar || !faces || row.some(button => !button)) return ['not all drawn'];
             const out: string[] = [];
             const gap = (name: string, from: number, to: number) => {
                 if (to - from < -0.5 || to - from > 25) out.push(`${name}: ${(to - from).toFixed(1)}px`);
             };
-            gap('the picture to the log', picture.bottom, log.top);
-            gap('the log to the row', log.bottom, row.top);
-            gap('the row to the face buttons', row.bottom, faces.top);
-            const view = (window as any).__pmdTestApi.dungeonView();
-            if (view.across * view.down > 19.5 * 9) out.push(`${view.across} by ${view.down} tiles`);
+            const buttons = row as DOMRect[];
+            gap('the picture to the row', picture.bottom, buttons[0].top);
+            gap('the row to the face buttons', buttons[0].bottom, faces.top);
+            gap('the log to the bar', strip.bottom, bar.top);
+            const between = buttons.slice(1).map((button, i) => button.left - buttons[i].right);
+            if (Math.min(...between) < 4 || Math.max(...between) - Math.min(...between) > 1.5) out.push(`uneven row: ${between.map(n => n.toFixed(1)).join(' ')}`);
+            for (const button of buttons) if (Math.min(button.width, button.height) < target - 0.1) out.push(`a ${button.width}x${button.height} button`);
+            const api = (window as any).__pmdTestApi;
+            const view = api.dungeonView();
+            if (view.across * view.down > sideways + 1e-6) out.push(`${view.across} by ${view.down} tiles`);
+            const at = api.dungeonState().player.position;
+            const leader = api.dungeonTileClientPoint(at.x, at.y);
+            const under = leader && leader.y + 1.5 * (picture.width / view.across);
+            if (!leader || under > strip.top) out.push(`the log over the leader: ${under} past ${strip.top}`);
             return out;
-        }), { message: 'portrait phone, a dungeon floor: picture, log, row, buttons', timeout: 15_000 })
+        }, { sideways, target: UI_TOUCH_TARGET_PX }), { message: `${where}: picture, log, row, buttons`, timeout: 15_000 })
         .toEqual([]);
-    expect(Math.abs((await shoulderRowTop(page)) - townRow), 'the row stands where the square has it').toBeLessThanOrEqual(1);
+}
+
+/** The row's button opens the log over the picture and the row, in reach of nothing it needs, and closes it from the same place. */
+async function expectLogToggles(page: Page, where: string): Promise<void> {
+    const button = page.locator('app-touch-controls .pill.log');
+    const sheet = page.locator('app-hud-dock .chat-panel.over-picture');
+    const before = await button.boundingBox();
+    await button.tap();
+    await expect(sheet, `${where}: the open log`).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(await button.boundingBox(), `${where}: the same button, in the same place`).toEqual(before);
+    const open = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const log = document.querySelector('.over-picture .chat-log')!.getBoundingClientRect();
+        const line = parseFloat(getComputedStyle(document.querySelector('.over-picture .chat-log')!).lineHeight);
+        const thumbs = Math.min(box('app-touch-controls .stick-base').top, box('app-touch-controls .diamond').top);
+        return { foot: box('.over-picture').bottom, thumbs, lines: log.height / line, field: box('.over-picture .talk-input').bottom, button: box('app-touch-controls .pill.log').top };
+    });
+    expect(open.foot, `${where}: the stick and the face buttons stay free`).toBeLessThanOrEqual(open.thumbs);
+    expect(open.lines, `${where}: lines of the log`).toBeGreaterThanOrEqual(6);
+    expect(open.field, `${where}: the chat field stands over the button`).toBeLessThanOrEqual(open.button);
+    // What the panel covers takes no press and no focus until it closes.
+    const covered = await page.evaluate(() => ['.shoulder-l', '.report', '.start', '.shoulder-r'].filter(name => {
+        const control = document.querySelector<HTMLElement>(`app-touch-controls ${name}`)!;
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        control.focus();
+        return document.activeElement === control || control.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    }));
+    expect(covered, `${where}: under the panel, and still in reach`).toEqual([]);
+    await button.tap();
+    await expect(sheet, `${where}: the same button puts it away`).toHaveCount(0);
 }
 
 /** A phone on its side, then upright, as many turns as a player makes. */
@@ -1512,17 +1556,12 @@ const LOG_ARROW_TURNS = [
 /**
  * The floor log's corner arrow, by touch, on a phone turned each way (player
  * feedback 2026-12-04, an Ayn Thor and an iPhone 16e: "the corner arrow does
- * not collapse the log" in landscape). The chevron flipped and the panel
- * kept its height, because on its side the deck's room capped the panel at
- * about the two lines the fold kept. Folded on its side it is one icon now
+ * not collapse the log" in landscape). Folded on its side it is one icon now
  * (owner 2026-12-23): the transcript and its panel gone, every time, however
- * often the phone turns. Upright, at the height a browser's bars leave (a
- * taller phone's log fills a band of its own and has no arrow,
- * `expectTallPhoneFloor`), the fold still draws the newest two lines,
- * so there the panel is only held to never grow on a collapse (the floor's
- * log may hold two lines or fewer). Each turn ends unfolded, and the fold the
- * player had is put back at the end. Which rows a fold draws on each screen
- * is `chat-widget.component.spec.ts`'s.
+ * often the phone turns. Upright, at the height a browser's bars leave, the
+ * log has no arrow: it is two lines on the picture, and the row's button opens
+ * and closes it (`expectLogToggles`). Each turn ends unfolded, and the fold
+ * the player had is put back at the end.
  */
 async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
     // On its side the log put away is one icon in the panel's place.
@@ -1538,13 +1577,18 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
         await arrow.tap();
         await expect(arrow, `${where}: aria-expanded after the press`).toHaveAttribute('aria-expanded', String(expanded));
     };
-    await expect(arrow, 'a tall phone held upright: the log fills its band and has no arrow').toHaveCount(0);
+    await expect(arrow, 'a phone held upright: the log has no arrow').toHaveCount(0);
     await page.setViewportSize(LOG_ARROW_TURNS[0]);
     await expect(arrow, 'the floor log\'s corner arrow').toBeVisible();
     const startedExpanded = (await read()).expanded;
     for (const { width, height, sideways } of LOG_ARROW_TURNS) {
         const where = `${width}x${height}`;
         await page.setViewportSize({ width, height });
+        if (!sideways) {
+            await expectUprightFloor(page, where);
+            await expectLogToggles(page, where);
+            continue;
+        }
         await expect(arrow, `${where}: the corner arrow`).toBeVisible();
         if (!(await read()).expanded) await press(where, true);
         await expect(panel.locator('.chat-log'), `${where}: the expanded log`).toBeVisible();
@@ -1559,19 +1603,15 @@ async function expectLogArrowFoldsByTouch(page: Page): Promise<void> {
             }, { message: `${where}: the expanded panel settles` })
             .toBe(true);
         await press(where, false);
-        if (sideways) {
-            await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
-            // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
-            // open log of one line is 58px tall, and gives back its width.
-            await expect
-                .poll(async () => {
-                    const { w, h } = await read();
-                    return Math.max(w, h);
-                }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
-                .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
-        } else {
-            expect((await read()).h, `${where}: a collapse never grows the panel`).toBeLessThanOrEqual(expandedH + 1);
-        }
+        await expect(panel.locator('.chat-log'), `${where}: the collapsed log`).toBeHidden();
+        // One icon, a finger's 44 CSS px either way. Not "20px shorter": an
+        // open log of one line is 58px tall, and gives back its width.
+        await expect
+            .poll(async () => {
+                const { w, h } = await read();
+                return Math.max(w, h);
+            }, { message: `${where}: the collapsed log is one icon (open, it was ${expandedH.toFixed(0)} px tall)` })
+            .toBeLessThanOrEqual(UI_TOUCH_TARGET_PX + 1);
         await press(where, true);
         await expect(panel.locator('.chat-log'), `${where}: the log back`).toBeVisible();
     }
@@ -2008,10 +2048,11 @@ test.describe('portrait phone, 390x844', () => {
             // What the bottom must keep clear is the chat's corner, below.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
-        await expectTallPhoneFloor(page, townRow);
+        await expectUprightFloor(page, 'portrait phone, a dungeon floor', 19.5 * 9);
+        expect(Math.abs((await shoulderRowTop(page)) - townRow), 'the row stands where the square has it').toBeLessThanOrEqual(1);
+        await expectLogToggles(page, 'portrait phone, a dungeon floor');
         await offerTutorialSkip(page);
         await expectHudClearOfChat(page, 'portrait phone', [...DUNGEON_HUD_PIECES, SKIP_TOOL]);
-        await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
         // Upright, one slim row: the moves, the items that scroll, Bag and Menu
         await expectPhoneQuickSlots(page, 'portrait phone', DUNGEON_HUD_PIECES);
 

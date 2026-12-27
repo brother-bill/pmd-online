@@ -1,23 +1,22 @@
-import { MIN_GAME_ASPECT, gameWidthForViewport } from '../../components/phaser-game/game-aspect';
+import { GAME_HEIGHT, MIN_GAME_ASPECT, gameWidthForViewport } from '../../components/phaser-game/game-aspect';
 
 /**
  * How a dungeon floor uses a phone held upright (owner 2026-12-27; pictures
  * and tile counts in docs/reference/dungeon-upright-phone). It was the
  * sideways picture as a strip across the top, over an empty band.
  *
- * On a TALL phone the order is: the picture, a short log, the row of L / ! /
- * START / R, then the stick and the face buttons. The picture takes all the
- * room the rest leaves, the log's too while the chat is hidden, and the
- * town's maps stand their row in the same place. A shorter phone keeps the
- * strip, the row under it and the log under that.
+ * On a floor the order is: the picture, the row of L / ! / log / START / R,
+ * then the stick and the face buttons. The log has no band of its own on any
+ * of these phones: it rests on the picture's foot and opens over it, so the
+ * picture takes all the room the buttons leave. The town's maps stand their
+ * row in the same place on a tall phone, and under the picture on a shorter one.
  *
  * The heights themselves are the stylesheet's (phaser-game.component.scss).
  */
 export const UPRIGHT = {
     /**
-     * The SMALL viewport height (100svh) a phone is tall from. The row's
-     * controls take about 300, the log 160, and under 720 what is left for
-     * the picture is hardly more than the strip.
+     * In town: the SMALL viewport height (100svh) a phone is tall from, where
+     * the row stands low. A floor asks whether the row fits (`rowFits`).
      */
     tallFromPx: 720,
     /** A tablet has the room as it is, and keeps the strip. */
@@ -39,24 +38,31 @@ export type UprightPlace = 'floor' | 'town';
 
 export interface UprightPlan {
     readonly place: UprightPlace;
-    /** The L / ! / START / R row stands just over the stick, the log above it. */
+    /** The L / ! / START / R row stands just over the stick, right under the picture. */
     readonly rowLow: boolean;
     /** The picture is taller than the strip, so the game is sized to its box. */
     readonly grows: boolean;
-    /** The resting log is as tall as its band, and does not fold. */
-    readonly logFills: boolean;
 }
 
-export function uprightPlan(
-    place: UprightPlace | null,
-    screen: UprightScreen | null,
-    logHidden: boolean,
-): UprightPlan | null {
+/**
+ * What the touch buttons take of an upright screen this wide, px: the deck's
+ * padding, the row, and three face buttons with their gaps. The stylesheet's
+ * `--pmd-upright-deck` is the same sum (upright-layout.spec.ts holds the two).
+ */
+export function uprightDeckPx(width: number): number {
+    return 122 + 3 * Math.min(Math.max(48, width * 0.15), 72);
+}
+
+/** The row fits over the stick: what the buttons leave the picture is at least the strip it was. */
+function rowFits({ width, height }: UprightScreen): boolean {
+    return height - uprightDeckPx(width) >= (width * GAME_HEIGHT) / gameWidthForViewport(width, height, true);
+}
+
+export function uprightPlan(place: UprightPlace | null, screen: UprightScreen | null): UprightPlan | null {
     if (!place || !screen || !(screen.width > 0) || screen.width > UPRIGHT.maxWidthPx) return null;
-    const rowLow = screen.height >= UPRIGHT.tallFromPx;
-    if (place === 'town') return { place, rowLow, grows: false, logFills: false };
-    // A short phone has room to give only while the log is hidden.
-    return { place, rowLow, grows: rowLow || logHidden, logFills: rowLow && !logHidden };
+    if (place === 'town') return { place, rowLow: screen.height >= UPRIGHT.tallFromPx, grows: false };
+    const rowLow = rowFits(screen);
+    return { place, rowLow, grows: rowLow };
 }
 
 /** A tile in game px at the dungeon's base zoom of 5, and the rows a 1080 px tall game shows of them. */

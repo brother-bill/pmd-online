@@ -557,6 +557,7 @@
         "dungeon.hud.log.expand": ["fe1e53e945426677","fe1e53e945426677"],
         "dungeon.hud.log.fold": ["f618f95afb5b37ad","f618f95afb5b37ad"],
         "dungeon.hud.log.fold_hint": ["c20024c17d4c903a","c20024c17d4c903a"],
+        "dungeon.hud.log.fold_unread": ["51c3e3e405e7fc09","51c3e3e405e7fc09"],
         "dungeon.hud.log.input": ["5177b13a78a012ee","5177b13a78a012ee"],
         "dungeon.hud.log.input_touch": ["0db62226a01a8583","0db62226a01a8583"],
         "dungeon.hud.log.open": ["c5bab66d984f9031","c5bab66d984f9031"],
