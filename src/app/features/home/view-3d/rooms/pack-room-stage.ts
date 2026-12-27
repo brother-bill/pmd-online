@@ -46,6 +46,7 @@ import { PackRoomEditor } from './pack-room-editor';
 import { PackRoomGizmo, gizmoSize, handleDrag, handleSpot, isAxis, type GizmoHandle, type GizmoPoint } from './pack-room-gizmo';
 import { RoomGuests } from './pack-room-guests';
 import { PieceInspect, overRoom } from './pack-room-inspect';
+import { clearedShop, counterOf, stocked } from './pack-room-shop-stock';
 import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackFiles } from './pack-files';
 import type { RoomFacts } from './pack-room-facts';
@@ -491,7 +492,9 @@ class LivePackRoomStage implements PackRoomStage {
             return { kind: 'stale' };
         }
         const bare = !landed;
-        const pieces = bare ? [] : wanted?.filter(({ file, name }) => pack.has(file, name)) ?? pack.first;
+        const here = bare ? [] : wanted?.filter(({ file, name }) => pack.has(file, name)) ?? pack.first;
+        // As its own rooms have the furniture, half the shop's doorways had something before them.
+        const pieces = home && stock ? clearedShop(pack, home, stock, here) : here;
         const next = new PackSet(pack.build(pieces));
         const around = yard?.around?.() ?? null;
         next.surround(around);
@@ -2373,39 +2376,6 @@ function keyMeaning(event: KeyboardEvent): Held | undefined {
 
 function lightAt(time: StageTime): LightingFrame {
     return lightingAtTime(new Date(2026, 5, 15, HOURS[time]));
-}
-
-/** A shop's rooms, each furnished as a room of the pack is. */
-function stocked(pack: PackPieces, home: HomePlan, stock: Readonly<Record<number, number>>): DecorPiece[] {
-    const openings = pack.openings(pack.parts[0]);
-    return Object.entries(stock).flatMap(([id, file]) => {
-        const after = pack.furnished(file);
-        const room = roomById(home, Number(id));
-        return after && room ? arrangeRoom({ id: `stock${id}`, room: floorOf(home, room), own: [], openings, after, open: true }).pieces : [];
-    });
-}
-
-/** The shop's counter with all that is on it, in the back left of its room, and the place behind it. */
-function counterOf(pack: PackPieces, home: HomePlan, { room, file, register }: NonNullable<PackRoomPart['keeper']>): { readonly pieces: DecorPiece[]; readonly keepers: readonly { readonly who: Keeper; readonly at: FloorPoint }[] } | null {
-    const its = pack.furnished(file)?.pieces ?? [];
-    const till = its.find(({ name }) => name === register);
-    const under = its.find(({ id }) => id === till?.on) ?? till;
-    if (!under) return null;
-    const { counter: { x, z }, keeper, helper } = shopSpots(floorOf(home, roomById(home, room)!));
-    // Its front, which the pack has away from its wall, to whoever comes in.
-    const turn = under.faces === 90 ? -90 : 0;
-    const angle = THREE.MathUtils.degToRad(turn);
-    const family = its.filter(({ id, on }) => id === under.id || on === under.id);
-    return {
-        keepers: [{ who: 'keeper', at: keeper }, { who: 'helper', at: helper }],
-        pieces: family.map(piece => {
-            const [dx, dz] = [piece.x - under.x, piece.z - under.z];
-            return {
-                id: `till/${piece.id}`, file, name: piece.name, turn, on: piece === under ? null : `till/${under.id}`, y: piece.y,
-                x: x + dx * Math.cos(angle) + dz * Math.sin(angle), z: z - dx * Math.sin(angle) + dz * Math.cos(angle),
-            };
-        }),
-    };
 }
 
 /** Those that came, and stand on something that did. */

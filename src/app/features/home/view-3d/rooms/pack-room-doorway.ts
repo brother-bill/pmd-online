@@ -12,7 +12,7 @@ import type { MeshBox } from './pack-room';
 /** No doorway is narrower than this, frame included, meters. */
 const NARROWEST = 1.4;
 /** The frame's own width, and how far it stands out of the wall on each side. */
-const FRAME = 0.1;
+export const FRAME = 0.1;
 const PROUD = 0.03;
 const SILL = 0.012;
 

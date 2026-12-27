@@ -8,7 +8,10 @@ import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { isOutlineMesh } from '../../../../shared/lib/three/object-outline';
 import type { Home3dDressing, Home3dLights } from '../home/home-3d-scene';
 import {
+    BODY,
+    IN_THE_WAY,
     PackRoomFloor,
+    STEPPED_OVER,
     packRoomWall,
     type FloorPoint,
     type PackRoomAction,
@@ -32,12 +35,6 @@ import type { HomeThing } from './pack-room-residents';
 export const ACTOR_SCALE = 2;
 /** How thick the lines round a chosen wall are, meters. */
 const BAR = 0.03;
-/** How far a body keeps off furniture. Its picture sorts almost this much nearer the lens, so a chair's arm beside it never cuts it. */
-const BODY = 0.35;
-/** Furniture between these heights is in a body's way. */
-const IN_THE_WAY = { from: 0.12, to: 1.4 } as const;
-/** Smaller than this, a thing on the floor is stepped over. */
-const STEPPED_OVER = 0.25;
 /** How finely the furniture's surfaces are read, for the walk and the light. */
 const SAMPLE = 0.07;
 /** What a window shows of outside: the files have nothing behind the glass. */
@@ -350,7 +347,7 @@ export class PackSet implements Home3dDressing {
             this.group.add(this.front, this.front.target);
         }
         this.turnSun();
-        this.floor = new PackRoomFloor(-this.width / 2, -this.depth / 2, this.width, this.depth, (x, z) => stood[spot(x, z)] === 1 || !this.isIndoors(x, z), BODY);
+        this.floor = new PackRoomFloor(-this.width / 2, -this.depth / 2, this.width, this.depth, (x, z) => stood[spot(x, z)] === 1 || !this.isIndoors(x, z), BODY, !!parts[0].part.keeper);
         this.relight();
         this.before = null;
     }
