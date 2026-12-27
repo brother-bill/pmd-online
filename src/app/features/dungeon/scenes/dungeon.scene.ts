@@ -7948,7 +7948,7 @@ export class DungeonScene extends BaseScene {
             // The parked bag holds what never reached the floor host (#6482);
             // `cleanupTurnSystem` below would refund it after the park.
             this.refundUnsentItems();
-            const parked = await this.quicksaveRun();
+            const parked = await this.quicksaveRun(undefined, true);
             // From here on the roster says what the team holds, in the copy
             // of the run sent up below too (`parked-hands.ts`).
             await this.saveService.settleParkedHands()
@@ -15219,12 +15219,15 @@ export class DungeonScene extends BaseScene {
      * square offers it first on the expedition board and resumes it through
      * `launchStoryRun`. Nothing else attaches to it: a story run carries no
      * mission, posts no SOS (`endRun`'s defeat) and records no clear.
+     *
+     * `leaving`: the player chose Save & leave, so the wallet stays with the
+     * run (`saveLeftRun`). Every other save leaves the wallet alone.
      */
     private async quicksaveRun(entry?: {
         party: PmdRunPartyMember[];
         turnsOnFloor: number;
         storyGuest: PmdRunStoryGuest | null;
-    }): Promise<boolean> {
+    }, leaving = false): Promise<boolean> {
         // A seeded run parks nothing (doc 87 §4.1): its def is a borrowed
         // segment skin, so a row saved under it would sit on that dungeon's
         // own parked run.
@@ -15233,7 +15236,7 @@ export class DungeonScene extends BaseScene {
         if (!def) return false;
         const isPit = this.run.isPit();
         const raidWeek = this.run.raidWeekKey();
-        await this.db.saveRunState({
+        const row: Omit<PmdRunState, 'id' | 'updatedAt'> = {
             ...DungeonScene.parkedRow(this, def, entry),
             // What the team holds goes with this bag (`parked-hands.ts`); the Pit says it on its copies
             ...(isPit ? {} : { party: entry ? vitalsWithoutHands(entry.party) : DungeonScene.handsToSave(this) }),
@@ -15255,11 +15258,29 @@ export class DungeonScene extends BaseScene {
             // Stamped so a resume can tell a stale raid from a live one — the
             // schedule rotates weekly and the parked boss may no longer exist.
             ...(raidWeek ? { raidWeekKey: raidWeek } : {}),
-        });
+        };
+        await (leaving ? DungeonScene.saveLeftRun(this, row) : this.db.saveRunState(row));
         if (DungeonScene.treasures(this).carrying) await DungeonScene.treasures(this).parked();
         // A saved run holds the bag now, the carried rows included
         this.carriedBagCustody?.release();
         return true;
+    }
+
+    /**
+     * Save & leave's own save (owner 2026-12-27): the whole wallet stays with
+     * the run, as with an SOS (`save/sos-wallet.ts`). What an earlier step
+     * left halfway is finished first, so this leave gets receipts of its own.
+     * A wallet that could not follow is moved by the hub's next look at the
+     * run, so a failure there is reported and never undoes the save. Static,
+     * as `parkedRow` is.
+     */
+    private static async saveLeftRun(scene: DungeonScene, row: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        const account = scene.auth.accountVersion;
+        const hold = () => scene.saveService.holdSosWallets(() => scene.auth.accountVersion === account)
+            .catch(scene.crashReports.reportRejection('dungeon/left-wallet'));
+        await hold();
+        await scene.db.saveRunState(row, true);
+        await hold();
     }
 
     /**
@@ -15282,6 +15303,10 @@ export class DungeonScene extends BaseScene {
      *   handed back. The run is not armed and must not be entered; null would
      *   start it afresh, and its entry save would write over the row.
      *
+     * A run armed to be resumed gets the wallet it holds back here, unless the
+     * square already did it: every kind comes through this door, the Pit, the
+     * raid and a story run too.
+     *
      * A run that was already played out, with its bag still on the way home
      * when the page closed, is finished first (`finishBagReturns`). One armed
      * to be resumed is over, so it is `'refused'`, and so is any entry while
@@ -15300,16 +15325,16 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/finish-bag-return')(error);
             return 'refused';
         }
-        if (this.run.hasResume()) return null;
         try {
             const saved = await this.db.getRunState(id);
             if (!saved) return null;
+            if (this.run.hasResume()) return (await this.walletHandedBack(saved)) ? null : 'refused';
             const decision = entryOverParked(saved, this.run.runSeed());
             if (decision === 'none') return null;
             if (decision === 'adopt' && !this.run.isFollowingParty()) {
                 // A way back in like the board's, so the wallet it holds
                 // comes out the same way (`save/sos-wallet.ts`).
-                if (saved.walletAtCollapse && !(await this.sosWallet.handBack(saved))) return 'refused';
+                if (!(await this.walletHandedBack(saved))) return 'refused';
                 this.run.resumeSaved(saved);
                 return null;
             }
@@ -15323,6 +15348,15 @@ export class DungeonScene extends BaseScene {
             this.crashReports.reportRejection('dungeon/saved-run-guard')(error);
             return null;
         }
+    }
+
+    /** The wallet a saved run holds is the player's again (`SosWalletReturnService`). False: the run must not be entered. */
+    private async walletHandedBack(saved: PmdRunState): Promise<boolean> {
+        if (!saved.walletAtCollapse) return true;
+        return this.sosWallet.handBack(saved).catch((error: unknown) => {
+            this.crashReports.reportRejection('dungeon/wallet-back')(error);
+            return false;
+        });
     }
 
     /**

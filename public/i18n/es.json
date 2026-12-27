@@ -484,7 +484,7 @@
             "withdraw": "Retirar SOS",
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
-            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
+            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Los {{held}} Poké que llevaba tu equipo vuelven a estar en tu monedero.",
             "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda y el juego seguirá preguntando.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
@@ -21561,6 +21561,7 @@
             "rest": {
                 "title": "¿Guardar y salir?",
                 "body": "Tu equipo vuelve a casa y la expedición espera en el tablón. Lo que recojas, compres o robes en este piso se queda aquí, y los Poké gastados no se devuelven. Baja las escaleras antes para conservarlo.",
+                "poke": "Los {{money}} Poké que trajiste se quedan con la expedición hasta que vuelvas.",
                 "left": "Se queda aquí: {{items}}.",
                 "yes": "Guardar y salir",
                 "no": "Seguir explorando"

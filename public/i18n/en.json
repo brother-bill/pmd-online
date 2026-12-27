@@ -22165,6 +22165,7 @@
             "rest": {
                 "title": "Save & leave?",
                 "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "poke": "The {{money}} Poké you brought in stays with the expedition until you come back.",
                 "left": "Left behind: {{items}}.",
                 "yes": "Save & leave",
                 "no": "Keep exploring"

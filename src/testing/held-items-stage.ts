@@ -69,6 +69,8 @@ const member = (id: string, species: string, dexNo: number, partySlot: number, h
 interface HeldItemsStage {
     hands?: Hands;
     bag?: Record<string, number>;
+    /** Save & leave's upload is built now. */
+    uploading?: () => void;
 }
 
 /** The Pit, mid-run, on the arrival of floor 8 with `hands` held and `bag` carried. */
@@ -76,7 +78,7 @@ export const pit = (stage: HeldItemsStage = {}) => heldItemsStage(null, stage);
 /** The same on the second floor of an ordinary dungeon, whose bodies are the roster's own. */
 export const dungeonRun = (stage: HeldItemsStage = {}) => heldItemsStage(DUNGEON_REGISTRY[0], stage);
 
-async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {} }: HeldItemsStage) {
+async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}, uploading }: HeldItemsStage) {
     const FLOOR = dungeon ? 2 : PIT_FLOOR;
     const activityId = dungeon?.id ?? PIT_ID;
     const fake = fakeDatabaseService({
@@ -127,7 +129,8 @@ async function heldItemsStage(dungeon: DungeonDef | null, { hands = {}, bag = {}
                 teardown.push(() => EventBus.off(event, fn));
             },
             session: { isActive: () => false, peers: () => [] },
-            syncService: { pushSuspendedRun: async () => true, pushSnapshot: async () => undefined },
+            auth: { accountVersion: 1 },
+            syncService: { pushSuspendedRun: async () => { uploading?.(); return true; }, pushSnapshot: async () => undefined },
             // The end of a run (`RETURN_TO_HUB`), as far as it is not the held items'
             activeMissions: [], missionClientSprites: new Map(), collectPartySummary: () => [], nameText: (key: string) => key,
             progress: { isCleared: () => true }, progression: { recordClear: async () => undefined },
