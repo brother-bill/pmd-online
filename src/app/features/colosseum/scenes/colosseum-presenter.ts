@@ -205,6 +205,12 @@ export interface PresenterDeps {
     pokemonLoader: PokemonLoaderService;
     /** Whether the scene visit that owns this presenter is still current. */
     isActive: () => boolean;
+    /**
+     * A staging has asked for every sheet its fighters wear, and the last
+     * bout's fighters are gone: free what neither needs, before the new
+     * sheets arrive.
+     */
+    freeLeftSheets: () => void;
 }
 
 export interface PresenterOptions {
@@ -501,7 +507,7 @@ export class ColosseumPresenter {
             coats.set(key, coat);
         }
         const managers = new Map<string, Awaited<ReturnType<PokemonLoaderService['loadPokemon']>>>();
-        await Promise.all(
+        const loads = Promise.all(
             [...coats].map(async ([key, coat]) => {
                 const info = getPMDSpriteInfo(coat.species);
                 try {
@@ -517,6 +523,9 @@ export class ColosseumPresenter {
                 }
             }),
         );
+        // Every load above is asked for by now (each runs up to its own await).
+        this.deps.freeLeftSheets();
+        await loads;
         if (!this.deps.isActive() || this.destroyed) return;
 
         const walkMs = this.speed === 3 ? 700 : this.speed === 2 ? 900 : 1300;

@@ -231,6 +231,9 @@ export interface CrowdPlan {
     sheets: CrowdSheetNeed[];
 }
 
+/** Whether a sheet is one every bout's stands wear (`CROWD_SPECIES` in their usual coat); any other is a guest's. */
+export const isCommonSheet = (need: CrowdSheetNeed): boolean => !need.shiny && (CROWD_SPECIES as readonly string[]).includes(need.species);
+
 export const crowdSheetKey = (need: CrowdSheetNeed): string => `${need.species}${need.shiny ? ':shiny' : ''}`;
 
 /**

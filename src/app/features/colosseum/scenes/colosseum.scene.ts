@@ -199,9 +199,13 @@ export class ColosseumScene extends BaseScene {
     private propObjects: Phaser.GameObjects.GameObject[] = [];
     private gong: Phaser.GameObjects.Image | null = null;
     private paint: Phaser.GameObjects.Image | null = null;
+    /** The painted ground's texture, freed with it (`dropGround`). */
+    private groundKey: string | null = null;
     private startLines: Phaser.GameObjects.Image[] = [];
-    /** Every crowd sheet loaded this visit, by `crowdSheetKey` (a species in a coat). */
-    private readonly crowdSheets = new Map<string, CrowdSheet>();
+    /** The crowd sheets in hand, by `crowdSheetKey` (a species in a coat), and the manager that holds each. */
+    private readonly crowdSheets = new Map<string, CrowdSheet & { manager: PokemonSpriteManager }>();
+    /** The sheets the latest cast wears, by `crowdSheetKey`: the ones `freeLeftSheets` keeps. */
+    private crowdWanted: ReadonlySet<string> = new Set();
     /** Sheets that failed to load this visit: never asked for again. */
     private readonly crowdSheetsFailed = new Set<string>();
     /** The bout the stands are cast for (null: none staged yet, cast from the pit). */
@@ -213,6 +217,8 @@ export class ColosseumScene extends BaseScene {
     /** The stands, one image per body (`ColosseumCrowd`). */
     private crowd: ColosseumCrowd | null = null;
     private hosts: HostBody[] = [];
+    /** The hosts' sheets, from their arrival: `hosts` waits for both. */
+    private readonly hostSheets = new Set<PokemonSpriteManager>();
     /** The action camera's current zoom step and when it last changed. */
     private actionZoom = 0;
     private actionZoomAt = 0;
@@ -437,9 +443,11 @@ export class ColosseumScene extends BaseScene {
         this.presenter?.destroy();
         this.presenter = null;
         this.propObjects = [];
-        this.paint = null;
+        this.dropGround();
         this.startLines = [];
         this.crowdSheets.clear();
+        this.crowdWanted = new Set();
+        this.hostSheets.clear();
         this.crowdSheetsFailed.clear();
         this.crowdBout = { id: null, finale: false };
         this.crowdFans = null;
@@ -475,11 +483,20 @@ export class ColosseumScene extends BaseScene {
         this.frameCamera(false);
     }
 
-    /** The painted ground, one texture per pit size, cached for the session. */
-    private paintGround(layout: ArenaLayout): void {
+    /** Take the painted ground down and free its texture (2.7 to 4.2 MiB a pit size, and as much again in its canvas). */
+    private dropGround(): void {
         this.paint?.destroy();
+        this.paint = null;
+        if (this.groundKey && this.textures.exists(this.groundKey)) this.textures.remove(this.groundKey);
+        this.groundKey = null;
+    }
+
+    /** The painted ground of the pit on show, painted when the pit changes. */
+    private paintGround(layout: ArenaLayout): void {
+        this.dropGround();
         for (const line of this.startLines) line.destroy();
         const key = `colosseum-ground-${layout.pit.w}x${layout.pit.h}`;
+        this.groundKey = key;
         if (!this.textures.exists(key)) {
             const art = paintArena(layout);
             const canvas = this.textures.createCanvas(key, art.width, art.height)!;
@@ -603,7 +620,13 @@ export class ColosseumScene extends BaseScene {
 
     /** Load the hosts' sheets once a visit (the stands load their own: `castCrowd`). */
     private async spawnCrowd(visit: number): Promise<void> {
-        const hosts = await Promise.all(HOSTS.map(species => this.loadCrowdSheet(species)));
+        const hosts = await Promise.all(
+            HOSTS.map(async species => {
+                const manager = await this.loadCrowdSheet(species);
+                if (manager && this.visitActive(visit)) this.hostSheets.add(manager);
+                return manager;
+            }),
+        );
         if (!this.visitActive(visit)) return;
         this.hosts = [];
         for (const manager of hosts) {
@@ -632,10 +655,31 @@ export class ColosseumScene extends BaseScene {
             missing.map(async need => {
                 const manager = await this.loadCrowdSheet(need.species, need.shiny);
                 const atlas = manager?.getAnimTextureKey('Idle');
-                if (atlas && this.textures.exists(atlas)) this.crowdSheets.set(crowdSheetKey(need), { atlas, shadow: shadowSizeOf(manager!.getPokemonId(), manager!.getCurrentVariantId()) });
+                if (manager && atlas && this.textures.exists(atlas)) this.crowdSheets.set(crowdSheetKey(need), { atlas, manager, shadow: shadowSizeOf(manager.getPokemonId(), manager.getCurrentVariantId()) });
                 else this.crowdSheetsFailed.add(crowdSheetKey(need));
             }),
         );
+    }
+
+    /**
+     * Give back the sheets the arena is done with: the last bout's fighters
+     * and the guests who left the stands. Called as each staging asks for
+     * its own (`PresenterDeps.freeLeftSheets`), after `beginStretch`. The
+     * hosts' and the seated crowd's are loaded once and not asked for again,
+     * so they are named here.
+     *
+     * `unloadAllExcept` never touches a running scene, so a visit kept every
+     * fighter it ever staged: 230 MiB on entry and 1,986 after nine bouts
+     * (Sentry PMD-ONLINE-HA, Safari ending the tab;
+     * `e2e/perf/colosseum-memory.spec.ts`).
+     */
+    private freeLeftSheets(): void {
+        const keep = new Set(this.hostSheets);
+        for (const [key, sheet] of this.crowdSheets) {
+            if (this.crowdWanted.has(key)) keep.add(sheet.manager);
+            else this.crowdSheets.delete(key);
+        }
+        this.pokemonLoader.sweepStretch(this, keep);
     }
 
     /**
@@ -676,6 +720,7 @@ export class ColosseumScene extends BaseScene {
         const fans = this.starterFans();
         this.crowdFans = fans && crowdSheetKey(fans);
         const plan = crowdCast(crowdSeats(layout, P.crowdSpacingPx), crowdSeed(this.crowdBout.id, layout.pit), { finale: this.crowdBout.finale, fans });
+        this.crowdWanted = new Set(plan.sheets.map(crowdSheetKey));
         const missing = plan.sheets.some(n => !this.crowdSheets.has(crowdSheetKey(n)) && !this.crowdSheetsFailed.has(crowdSheetKey(n)));
         // A new pit seats at once with what is loaded (a guest still loading
         // wears a fallback coat) rather than leave the old pit's seats
@@ -958,7 +1003,7 @@ export class ColosseumScene extends BaseScene {
         const visit = this.visitId;
         return new ColosseumPresenter(
             this,
-            { pokemonLoader: this.pokemonLoader, isActive: () => this.visitActive(visit) },
+            { pokemonLoader: this.pokemonLoader, isActive: () => this.visitActive(visit), freeLeftSheets: () => this.freeLeftSheets() },
             {
                 offset: { x: layout.pit.x, y: layout.pit.y },
                 speed: this.speed,
@@ -1008,6 +1053,7 @@ export class ColosseumScene extends BaseScene {
 
     /** The army and the next opponent walk out to their gates for the scouting look. */
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
+        this.pokemonLoader.beginStretch();
         this.castCrowdFor(matchup);
         this.ensurePit(matchup.pit);
         this.frameCamera(true);
@@ -1712,6 +1758,7 @@ export class ColosseumScene extends BaseScene {
         this.boutRunning = true;
         try {
             const bodies = staging.opening.length;
+            this.pokemonLoader.beginStretch();
             this.castCrowdFor(staging.matchup);
             this.ensurePit(staging.matchup.pit);
             this.hud.setStage('watching');
