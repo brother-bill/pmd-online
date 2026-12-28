@@ -5,7 +5,7 @@ import { DOCUMENT } from '@angular/common';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';

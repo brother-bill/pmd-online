@@ -26,6 +26,7 @@ import { ROSTER_ROWS_FULL_NOTICES, RosterRowsService } from './roster-rows/roste
 import { FakeRosterServer, closeRosterSaves, fastRosterRows, openRosterSave } from './roster-rows/roster-rows.testing';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { readLastSynced } from './last-synced';
+import { loadedFileUnsent, noteLoadedFile } from './loaded-file';
 import { progressHash, saveContentHash } from './save-content';
 import { readParkedSave, writeSaveOwner } from './save-owner';
 import { SyncService } from './sync.service';
@@ -61,6 +62,7 @@ describe('SyncService: the roster as rows', () => {
     let keepsRows: boolean;
     let cloud: PmdSaveBlob | null;
     let puts: Put[];
+    let putUrls: string[];
     let gets: string[];
     let restore: () => void;
     let putStatus: number;
@@ -84,6 +86,7 @@ describe('SyncService: the roster as rows', () => {
             return { body: { blob: cloud && keepsRows ? { ...cloud, roster } : cloud, accountId: auth.user?.id, ...said() } };
         }
         puts.push(body as Put);
+        putUrls.push(url);
         if (putStatus !== 200) return { status: putStatus, body: {} };
         const refusal = refusePuts.shift();
         if (refusal) return refusal(body as Put);
@@ -101,6 +104,7 @@ describe('SyncService: the roster as rows', () => {
         keepsRows = true;
         cloud = null;
         puts = [];
+        putUrls = [];
         gets = [];
         putStatus = 200;
         putExtra = () => ({});
@@ -217,6 +221,22 @@ describe('SyncService: the roster as rows', () => {
         expect(await sync.keepLocalSave()).toBe(true);
         expect(puts.at(-1)).not.toHaveProperty('rosterRows');
         expect(puts.at(-1)!.roster).toHaveLength(1);
+    });
+
+    it('sends a save loaded from a file whole, as the fork it is, and leaves the roster out again after it', async () => {
+        const sync = await boot();
+        await started();
+        noteLoadedFile(A.id);
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(putUrls.at(-1)).toContain('fork=true');
+        expect(puts.at(-1)).not.toHaveProperty('rosterRows');
+        expect(puts.at(-1)!.roster).toHaveLength(1);
+        expect(loadedFileUnsent(A.id)).toBe(false);
+
+        await started();
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(putUrls.at(-1)).not.toContain('fork');
+        expect(puts.at(-1)).toMatchObject({ rosterRows: 'held', roster: [] });
     });
 
     it.each([

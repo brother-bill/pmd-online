@@ -323,7 +323,9 @@ describe('rank caps and the storage limits', () => {
         expect(storageCost('gravelerock', 22)).toBe(1);
         expect(storageCost('gravelerock', 100)).toBe(2);
         expect(storageCost('oran_berry', 22)).toBe(1);
-        expect(storageCost('iron', 3)).toBe(3);
+        expect(storageCost('power_band', 3)).toBe(3);
+        // A vitamin stacks in storage alone (owner 2026-12-27)
+        expect(storageCost('iron', 3)).toBe(1);
         expect(storageCost('wood', 100)).toBe(2);
     });
 

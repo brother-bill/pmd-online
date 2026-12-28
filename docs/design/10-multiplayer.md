@@ -574,9 +574,29 @@ Solo play runs the world phase once a turn. In a party it is two clocks
   (host only; a puppet takes enemy HP from `enemyHpSet`), floor conditions,
   the floor's turn limit, reinforcements.
 
-An engaged player takes both from the round tick. A free-roamer already ran
-its personal half on its own steps, so the round brings it the shared half
-only (`worldScopeForRoundTick`), or it would age twice.
+One turn of a member runs its personal half once, as it does alone
+(`OwnUpkeep`, `multiplayer/lib/own-upkeep.ts`):
+
+- An action the floor charges to a round (any action but a step, and a step
+  taken in combat range) is aged by that round's tick. A round that took no
+  turn of ours brings only the shared half: a teammate's rounds, and the one
+  a teammate's KO closes before we have acted.
+- A free step is aged as it is taken (`TurnEngine.mpStepAges`). A member with
+  two actions a round takes two free steps a turn.
+
+Which of the two an action is gets settled BEFORE it is reported. Until
+2026-12-27 the engine asked "am I in combat?" after reporting it. An action
+that closed its own round out of combat (a wait, an item, the KO that ends a
+fight, the step out of range) had already been reset by then, so it was aged
+on the spot and again by the round: Belly, poison, burn, weather, recovery
+and every status timer ran at double speed, and Perish Song fell from 3 to 1
+in one action. A guest judges a step on its own copy of the floor; when the
+host's order differs, the next round evens the count out.
+
+None of this is on the wire. Each client ages only its own member and
+presence carries the HP, so builds from before and after the change play
+together: the older client still ages its own member twice, and nobody
+else's. Spec: `coop-own-upkeep.spec.ts` (two clients).
 
 Until 2026-12-04 (#5509) the leader's weather chip was on the shared clock
 while its regen was on the personal one, and regen paused in damaging

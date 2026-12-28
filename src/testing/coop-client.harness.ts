@@ -33,6 +33,8 @@ export interface CoopClient {
     /** World ticks this client's engine finished. */
     ticks: () => number;
     prompting: () => boolean;
+    /** Answer the stand-in leader's open prompt, as a key press does. False when none is open. */
+    press: (action: EntityAction) => boolean;
     /** Actions this client's engine committed onto the wire. */
     committed: EntityAction[];
     /** Unhandled tick rejections, the way the scene's `.catch` rethrows them. */
@@ -50,7 +52,12 @@ export interface CoopClient {
     /** Every ordered `enemyDefeated` FloorSync handed this client to settle, as it was handed over. */
     defeats: { enemyId: string; byPeerId: string; participants: readonly string[] }[];
     /** The engine's store stand-in, for a spec that sets the weather. */
-    store: { tickWeather: ReturnType<typeof vi.fn>; turnNumber: () => number };
+    store: {
+        tickWeather: ReturnType<typeof vi.fn>;
+        currentWeather: () => string | null;
+        depleteBelly: ReturnType<typeof vi.fn>;
+        turnNumber: () => number;
+    };
     /** The combat log, as the engine wrote it. */
     log: ReturnType<typeof vi.fn>;
     stop: () => Promise<void>;
@@ -105,7 +112,7 @@ export function coopClient(
         advanceTurn: () => void turns++,
         belly: () => 100,
         depleteBelly: vi.fn(),
-        currentWeather: () => null,
+        currentWeather: (): string | null => null,
         tickWeather: vi.fn(() => null),
         floorNumber: () => 1,
         inventory: () => [],
@@ -144,7 +151,7 @@ export function coopClient(
     const engine = new TurnEngine(
         store as never, grid, { getTileAt: () => null } as never,
         player as never,
-        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
+        { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined, monsterHouseArmed: () => false, isShopTileAt: () => false } as never,
     );
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     const enemy = opts.enemy ? enemyCopy(floor.fight) : undefined;
@@ -163,14 +170,15 @@ export function coopClient(
         committed.push(action);
         const spd = player.stats.travelSpeed ?? 1;
         if (action.type === 'wait') sync.submitIntent({ kind: 'wait', spd });
+        else if (action.type === 'move' && action.targetPosition) sync.reportMove({ ...action.targetPosition }, 0, spd);
     };
     engine.puppetEnemyPhase = () => !sync.isHosting();
     engine.replayFarBehind = () => sync.isFarBehind();
     engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => sync.isSelfEngaged();
+    engine.mpStepAges = to => sync.ownStepAges(to, player.stats.travelSpeed ?? 1);
     sync.onReplayPending = () => { player.tickIdleWait(); };
-    sync.onRoundAdvanced = (round, engaged) =>
-        engine.requestExternalTick(round, engaged).catch(error => {
+    sync.onRoundAdvanced = (round, ages) =>
+        engine.requestExternalTick(round, ages).catch(error => {
             if (active) {
                 tickErrors.push(error);
                 throw error;
@@ -221,6 +229,12 @@ export function coopClient(
         rejoinOffered: () => rejoinOffered,
         ticks: () => turns,
         prompting: () => opts.leader?.promptOpen ?? prompt !== undefined,
+        press: action => {
+            const open = prompt;
+            prompt = undefined;
+            open?.(action);
+            return open !== undefined;
+        },
         stop: async () => {
             active = false;
             sync.stopFloor();
