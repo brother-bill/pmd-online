@@ -59,6 +59,13 @@ export const BROWSER_HOST: LoopWatchHost = {
  *   next.
  *
  * Each of those starts the count again. Returns the way to stop watching.
+ *
+ * It only reports: it does not start the loop again. The throw that stopped
+ * the loop is its own report, `loopStoppedAfterMs` or more before this one.
+ * Stepping on is not safe after every throw: one out of a scene handoff
+ * leaves the new scene half built and `SceneManager._queue` whole, and the
+ * next step runs that queue again from its first entry. So guard the throw
+ * at its source.
  */
 export function watchGameLoop(
     game: WatchedGame,
