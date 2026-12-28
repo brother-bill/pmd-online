@@ -247,7 +247,6 @@ export function roundEngine() {
         { getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [], getBuriedItemLocations: () => [], getTileStateAt: () => undefined } as never,
     );
     engine.mpRoundMode = () => true;
-    engine.mpSelfEngaged = () => true;
     engine.puppetEnemyPhase = () => true;
     vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
     const run = engine.run();
