@@ -2305,20 +2305,31 @@ export class StorageDialogComponent {
      * The one case that loses focus while the pile stays is a pile falling
      * to a single movable copy, which takes the picker (and the −/+ that may
      * have held focus) away, so focus is put back on the pane's move
-     * whenever it has left the pane.
+     * whenever it was lost with them.
+     *
+     * A player who stepped out of the pane while the move was being saved
+     * (B or Escape, a tab, the search) keeps the focus where they put it:
+     * pulled back into the pane, their next B stepped out of it again
+     * instead of closing the window (nightly 2026-12-28).
      */
     private settlePane(before: StorageCell): void {
         const now = this.selected();
-        if (!now || cellKey(now) !== cellKey(before) || this.movableOf(now) <= 0) {
-            this.returnToShelf();
-            return;
-        }
+        const toShelf = !now || cellKey(now) !== cellKey(before) || this.movableOf(now) <= 0;
+        const index = this.cursor();
         afterNextRender(
             () => {
-                if (!this.paneHoldsFocus()) this.focusMoves();
+                if (this.focusLeftPane()) return;
+                if (toShelf) this.grid()?.restoreCursor(index);
+                else if (!this.paneHoldsFocus()) this.focusMoves();
             },
             { injector: this.injector },
         );
+    }
+
+    /** Focus is on another control of this window: not in the pane, and not lost with a control that went. */
+    private focusLeftPane(): boolean {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        return !!active && this.host.nativeElement.contains(active) && !this.paneHoldsFocus();
     }
 
     /**

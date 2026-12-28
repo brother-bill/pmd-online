@@ -284,12 +284,16 @@ test.describe('Enter and Space press every button-like control', () => {
         const pane = page.locator('.pmd-dialog-pane');
         const item = pane.locator('.grid [role="gridcell"] button').nth(1);
         await installVirtualPad(page);
+        // Held for one frame, a tap. The pad repeats a button held 250ms, and
+        // at the runner's ~100ms a frame three frames were a hold: the A that
+        // opens the pane pressed its Deposit too (nightly 2026-12-28).
+        const tapPad = (button: number) => pressPadButton(page, button, 1);
         try {
-            for (const back of [() => pressPadButton(page, 1), () => page.keyboard.press('Escape')]) {
+            for (const back of [() => tapPad(1), () => page.keyboard.press('Escape')]) {
                 await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
                 await item.focus();
                 const name = await item.locator('.name').innerText();
-                await pressPadButton(page, 0);
+                await tapPad(0);
                 await expect(pane.locator('.panel-actions button.action').first()).toBeFocused();
                 await back();
                 await expect(item).toBeFocused();

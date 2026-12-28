@@ -1077,6 +1077,38 @@ describe('StorageDialogComponent', () => {
             });
         }
 
+        /** The save can take a second in a busy town, and the player does not wait for it. */
+        it('leaves focus on the item when the player steps back before the move is saved (nightly 2026-12-28)', async () => {
+            let saved!: (moved: boolean) => void;
+            vi.spyOn(TestBed.inject(SaveService), 'depositToStorage').mockReturnValue(
+                new Promise<boolean>(resolve => { saved = resolve; }),
+            );
+            const dialogs = wirePad();
+            const ref = dialogs.open(StorageDialogComponent);
+            onTestFinished(() => dialogs.closeAll());
+            const closed = vi.fn();
+            ref.closed.subscribe(closed);
+            const el = ref.overlayRef.overlayElement;
+            fixture = { detectChanges: () => TestBed.inject(ApplicationRef).tick() } as typeof fixture;
+            await settle();
+            widget(el, 0).focus();
+            tick();
+            press('pmdDialogConfirm');
+            await vi.waitFor(() => expect(document.activeElement).toBe(actions(el)[0]));
+            press('pmdDialogConfirm');
+            press('pmdDialogCancel');
+            await settle();
+            expect(document.activeElement).toBe(widget(el, 0));
+
+            saved(true);
+            await settle();
+            expect(el.textContent).toContain('story.storage.notice.stored');
+            expect(document.activeElement).toBe(widget(el, 0));
+            press('pmdDialogCancel');
+            await settle();
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
+
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
         }
