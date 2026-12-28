@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import { PmdSpriteSheets } from '../../../shared/lib/three/pmd-sprite-sheets';
@@ -88,7 +89,7 @@ it('leaving frees the sun\'s shadow map and the overlay, and gives the WebGL con
         disposed: false, canvas: document.createElement('canvas'), overlayCanvas, cards: new Map(), crowd: [], crowdContacts: null, guestSheets: null,
         rings: part(), glows: part(), shadows: part(), lines: part(), placementMesh: null, flames: [], glowTexture: part(), arena: null,
         textures: part(), sheets: part(), tinted: new Map(),
-        sun: { dispose: () => order.push('sun') },
+        scene: new THREE.Scene(), sun: { dispose: () => order.push('sun') },
         renderer: { setAnimationLoop: () => undefined, dispose: () => order.push('renderer'), forceContextLoss: () => order.push('context') },
     });
     call(scene, 'dispose');

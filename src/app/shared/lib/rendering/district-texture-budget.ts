@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
 import { UI_PHONE_LAYOUT_QUERY } from '../../config/ui-scale.config';
 import { detectGraphicsDevice, type GraphicsNavigator } from '../graphics/graphics-settings';
+import { removeAnimation } from './remove-animation';
 
 /**
  * A texture budget for town-map art, with least-recently-used eviction
@@ -289,7 +290,7 @@ export function removeTexture(scene: Phaser.Scene, key: string): void {
         remove?: (key: string) => unknown;
     } | undefined;
     for (const animation of anims?.anims?.getArray?.() ?? []) {
-        if (animation.frames?.some(frame => frame.textureKey === key)) anims?.remove?.(animation.key);
+        if (anims?.remove && animation.frames?.some(frame => frame.textureKey === key)) removeAnimation(anims as { remove(key: string): unknown }, animation.key);
     }
     if (scene.textures.exists(key)) scene.textures.remove(key);
 }

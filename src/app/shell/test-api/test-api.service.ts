@@ -74,7 +74,7 @@ import { AmbienceService } from '../../core/services/ambience/ambience.service';
 import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { QuickSlotsService } from '../../features/dungeon/services/quick-slots/quick-slots.service';
-import { districtTextureLedger, pokemonSheetsHeld, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
+import { districtTextureLedger, pokemonSheetsHeld, textureBudgetReport, textureRows } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
 import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
 import { ACCESSORIES, parseAccessoryIds } from '../../shared/config/accessories.config';
@@ -5485,6 +5485,15 @@ export class TestApiService implements TestApiHookSink {
                 const frontDoorMb = Math.round((frontDoorResidentBytes(scene.textures) / (1024 * 1024)) * 100) / 100;
                 return { ...textureBudgetReport(scene.textures), frontDoorMb, pokemon: pokemonSheetsHeld(scene.textures) };
             },
+
+            /** Every texture the game holds, by key and RGBA bytes: what a memory probe diffs between two visits (`e2e/perf/town-home-memory.spec.ts`). */
+            textureList: () => {
+                const scene = this.scenes.getCurrentScene();
+                return scene ? textureRows(scene.textures) : [];
+            },
+            /** Back to the square from a district, a zone or a room, as a reset goes (`BaseScene.returnToDebugHub`). */
+            returnToSquare: (): boolean =>
+                (this.scenes.getCurrentScene() as unknown as { returnToDebugHub?: () => boolean } | undefined)?.returnToDebugHub?.() ?? false,
 
             /**
              * Display-list census of the active scene: texture keys of all

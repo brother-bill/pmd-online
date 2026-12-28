@@ -1,7 +1,7 @@
 import { chromium, test, type Page } from '@playwright/test';
 import { assetsReachable, bootToHub, enterNorth } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
-import { installMemoryMeter, type MemoryReading } from '../helpers/memory-meter';
+import { installMemoryMeter, skipDraws, type MemoryReading } from '../helpers/memory-meter';
 
 /**
  * What one visit to the Colosseum holds in memory, bout by bout, on an
@@ -46,18 +46,6 @@ const MIB = 2 ** 20;
 
 interface Row extends MemoryReading { readonly at: string; readonly heap: number; readonly layerBytes: number;
     readonly sheetMb: number; readonly speciesHeld: number }
-
-/** In the page: WebGL draw calls do nothing while `__skipDraws` is set. */
-function skipDraws(): void {
-    for (const type of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
-        const proto = type?.prototype as any;
-        for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
-            const draw = proto?.[name];
-            if (typeof draw !== 'function') continue;
-            proto[name] = function (this: unknown, ...args: unknown[]) { if (!(window as any).__skipDraws) draw.apply(this, args); };
-        }
-    }
-}
 
 const inScene = (page: Page, key: string) =>
     page.waitForFunction(want => (window as any).__pmdTestApi.currentScene() === want, key, { timeout: 60_000 });

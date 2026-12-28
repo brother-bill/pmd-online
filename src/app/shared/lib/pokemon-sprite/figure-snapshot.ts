@@ -4,6 +4,7 @@ import { HUB_NPC_ANIMATIONS } from '../../config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../pokemon-data';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { Direction8 } from '../../types/grid';
+import { withoutStrayTexture } from '../rendering/stray-texture';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import type { PokemonLoaderService } from './pokemon-loader.service';
 
@@ -180,7 +181,7 @@ export async function snapshotFigurePicture(
         const height = drawn.height + 2 * PAD_PX;
         if (!(width > 0 && height > 0)) return null;
 
-        texture = scene.textures.addDynamicTexture(`pmd-figure-snapshot-${++snapshotSerial}`, width, height, false);
+        texture = withoutStrayTexture(scene, () => scene.textures.addDynamicTexture(`pmd-figure-snapshot-${++snapshotSerial}`, width, height, false));
         if (!texture) return null;
         texture.draw(parts, -left, -top).render();
         const target = texture;
