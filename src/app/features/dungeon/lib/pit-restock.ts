@@ -51,14 +51,20 @@ export interface LaidRestock {
  * slots already may still be lightened, so only taking counts as over.
  */
 export function layRestock({ bag, slotCap, stored, caps }: PitRestockSheet, moves: RestockMoves): LaidRestock {
-    let stacks = bag.map(stack => ({ ...stack }));
-    for (const { itemId, qty } of moves.store) stacks = spendStacks(stacks, itemId, qty).stacks;
-    for (const { itemId, qty } of moves.take) stacks = addStacked(stacks, itemId, qty, Infinity).stacks;
+    const stacks = layBag(bag, moves);
     return {
         stacks,
         slotsOver: moves.take.length > 0 ? Math.max(0, slotsUsed(stacks) - slotCap) : 0,
         full: storageOverfilled(stored, caps, moves),
     };
+}
+
+/** The bag's half of `layRestock`. The dialog asks it for every item in storage, so it never counts storage. */
+function layBag(bag: readonly ItemStack[], moves: RestockMoves): ItemStack[] {
+    let stacks = bag.map(stack => ({ ...stack }));
+    for (const { itemId, qty } of moves.store) stacks = spendStacks(stacks, itemId, qty).stacks;
+    for (const { itemId, qty } of moves.take) stacks = addStacked(stacks, itemId, qty, Infinity).stacks;
+    return stacks;
 }
 
 /**
@@ -85,8 +91,7 @@ export function restockFits(sheet: PitRestockSheet, moves: RestockMoves): boolea
 
 /** The most of `itemId` the bag takes beside the other moves: up to one stack of it, and the slots left. */
 export function takeRoom(sheet: PitRestockSheet, moves: RestockMoves, itemId: string): number {
-    const { stacks } = layRestock(sheet, without(moves, itemId));
-    return addStacked(stacks, itemId, refillRoom(sheet.bag, itemId, countOf(sheet.stored, itemId)), sheet.slotCap).added;
+    return addStacked(layBag(sheet.bag, without(moves, itemId)), itemId, refillRoom(sheet.bag, itemId, countOf(sheet.stored, itemId)), sheet.slotCap).added;
 }
 
 /** The most of `itemId` storage takes beside the other moves: the loose copies, and its limit. */

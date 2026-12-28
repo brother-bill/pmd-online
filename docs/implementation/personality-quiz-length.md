@@ -28,11 +28,16 @@ the data, `quiz-sitting.ts` the rules, and the scene asks the questions.
 - **Starter.** The nature offers three Pokémon, both of its pair and then its
   newcomer ("Generation 5 to 9 starters" below), and the player picks which one
   they are, or opens the full list with "None of these, let me choose".
-- **Gender.** There is no gender question. On the three suggested cards it
-  comes from the nature (`starter-gender.ts`): the pair's first Pokémon is
-  male, its second female, and the newcomer what its row says. In the full list
-  the player chooses it (owner, 2026-12-23; "Male or female in the full list"
-  below).
+- **Gender.** There is no gender question. The nature gives each Pokémon one
+  to start on (`starter-gender.ts`): the pair's first is male, its second
+  female, and the newcomer what its row says. The player can change it on
+  "Start as …?" ("Male or female" below).
+- **A retake's result leads the team** (2026-12-27, a player's report that the
+  town kept drawing the old starter). `completeQuiz` makes the new starter the
+  leader, the old leader takes the slot it came from, and a Town look is
+  ended, so the town draws the result at once and after a reload. The story's
+  hero is still the first quiz's starter. Leader and Town look can both be
+  changed back at Chansey.
 
 ## Against the original games
 
@@ -48,7 +53,7 @@ questions and its own table.
 | Asked | eight drawn at random (nine in some write-ups), then the gender question | 10 in a balanced random draw, no gender question |
 | Threshold or early finish | none described in the sources below | none |
 | Tie-break | not described in the sources below | one of the tied natures, at random |
-| Starter | nature x gender, a two-column table | nature; the player picks either column, and the column gives the gender (in the full list the player chooses it) |
+| Starter | nature x gender, a two-column table | nature; the player picks either column, and the column gives the gender the choice starts on |
 
 - **Starter table.** It is Explorers of Sky's, row for row. 12 of the 16
   rows match Time/Darkness's table exactly. Four differ: Jolly's second column is Eevee (Munchlax there), Hasty's first
@@ -67,7 +72,7 @@ Sources: Mystery Dungeon Franchise Wiki, "Explorers TD: Personality Test";
 Bulbapedia, "Personality Quiz (Mystery Dungeon)" (search summary; the page
 itself refused automated reads).
 
-## Male or female in the full list
+## Male or female
 
 The owner, 2026-12-23, for a player who wanted a female Shinx: "Yes, let's add
 an option for neither, let me choose". Until then every gender came from the
@@ -77,15 +82,17 @@ nature (owner, 2026-12-02), so a Shinx was always male.
 |---|---|---|
 | Confirm step | ![Male and Female beside Yes on a computer](personality-quiz-gender-computer.png) | ![Male and Female beside the question on a phone](personality-quiz-gender-phone.png) |
 
-- **Where.** On "Start as …?" after "None of these, let me choose", for every
-  species that can be either gender. All 35 can today, the nature's own three
-  included. A species with one gender, or none, would show no choice.
+- **Where.** On "Start as …?", for every species that can be either gender:
+  after "None of these, let me choose" since 2026-12-23, and on the nature's
+  three cards since 2026-12-27 (a player's report that the quiz never asked).
+  The first quiz, a reload on the choice and a retake all open the same
+  dialog. All 35 can be either today. A species with one gender, or none,
+  would show no choice.
 - **What is preselected.** The gender the tile shows: the nature's own for its
   three, else the gender most of the species' rows give it, else one roll from
   the species' ratio. Yes alone keeps it.
-- **What a change does.** It shows beside the question, and on the tile after
-  Choose again. It never reaches a suggested card: those offer no choice and
-  keep the table's gender.
+- **What a change does.** It shows beside the question, and on the card and
+  the tile after Choose again.
 - **The list stays put.** The confirm step is as tall as the hint and Back it
   replaces, so choosing never changes how many tiles a page holds.
 - **How it is saved.** The dialog's result carries `genderChosen` when the

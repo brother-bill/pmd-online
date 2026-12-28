@@ -75,7 +75,7 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
      * pair index the player picks, or a species named outright (one taken
      * from the full list after "None of these, let me choose"); `gender` is the one
      * the dialog's card showed, omitted for a result that carries none, and
-     * `genderChosen` says the player chose it in the full list.
+     * `genderChosen` says the confirm step asked the player.
      */
     const scene = (opts: {
         /** How each partner pick ends, in order: answered, still open at a reload, or closed with no pick. */
@@ -93,7 +93,8 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
         const data = new Map<unknown, unknown>();
         const stand = Object.assign(Object.create(PersonalityQuizScene.prototype), {
             trans: { instant: (key: string) =>
-                opts.questions === 'pack' ? packText(key) : key === 'personality_quiz.questions' ? { q1: {} } : key },
+                opts.questions === 'pack' ? packText(key) : key === 'personality_quiz.questions'
+                    ? { q1: { title: 'q1', options: { 0: { text: 'a' } } } } : key },
             logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
             menuController: { openMenu: vi.fn(), clear: vi.fn() },
             uiSfx: { play: vi.fn() },
@@ -101,6 +102,7 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
             databaseService: TestBed.inject(DatabaseService),
             saveService: save, storyState,
             guildRegistry: { register: vi.fn(async () => undefined) },
+            session: { reannounceIdentity: vi.fn(async () => undefined) },
             dialogService: {
                 open: vi.fn((component: unknown, config?: { data?: unknown }) => {
                     opened.push(component);
@@ -349,6 +351,42 @@ describe('the starter is the one the player chose of the nature\'s two', () => {
         expect(s.stand.guildRegistry.register).toHaveBeenCalledWith(
             expect.objectContaining({ species: 'Eevee' }), 'quiz', { nature: 'Jolly' });
     });
+
+    /** What the town draws after a page load: the same save, read by a new `SaveService`. */
+    async function townAfterReload() {
+        const db = TestBed.inject(DatabaseService);
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
+        return TestBed.inject(SaveService).getTownLook();
+    }
+
+    it.each([['no Town look', false], ['the old starter as the Town look', true]] as const)(
+        'the town draws a retake\'s starter, after a reload too, and a leader swap by hand still works (%s)',
+        async (_label, townLook) => {
+            const f = fixture();
+            const old = await f.save.completeQuiz(NATURE, STARTER);
+            const partner = await f.save.recruitPartner(PARTNER);
+            if (townLook) await f.save.setTownLook(old.id);
+            const s = f.scene({ choose: 1, gender: 'M', genderChosen: true });
+            await s.init({ returnTo: { scene: Scenes.DistrictNorth, spawn: Scenes.PersonalityQuiz } });
+            s.stand['natureScores'] = { Jolly: 4 };
+            await s.stand['processQuizResults']();
+
+            const town = await f.save.getTownLook();
+            expect(town.leader).toEqual(expect.objectContaining({ species: 'Eevee', gender: 'M', partySlot: 0 }));
+            expect(town.look?.id).toBe(town.leader?.id);
+            // The old leader keeps a place on the team, and a party hears of the new one.
+            expect((await f.save.getParty()).map(r => r.id)).toEqual([town.leader!.id, partner.id, old.id]);
+            expect(s.stand.session.reannounceIdentity).toHaveBeenCalledTimes(1);
+
+            const reloaded = await townAfterReload();
+            expect(reloaded.look?.species).toBe('Eevee');
+
+            const save = TestBed.inject(SaveService);
+            await save.setLeader(old.id);
+            expect((await save.getTownLook()).look?.id).toBe(old.id);
+            expect((await townAfterReload()).look?.id).toBe(old.id);
+        });
 
     it('a tent retake on a full roster says the remedy and goes back, with no choice and no starter (doc 93 §5.3)', async () => {
         const f = fixture();

@@ -222,6 +222,14 @@ describe('HomeResidentsService (doc 22 §7)', () => {
         );
     });
 
+    it('speaks the species\' own line where there is one, and the plain one where there is none', () => {
+        const { service } = setup();
+        const mime = { id: 'guest-0-Mr. Mime', species: 'Mr. Mime' };
+        const plain = service.lineKey(mime, '2026-12-27');
+        expect(service.spokenKey(mime, '2026-12-27', key => key)).toBe(plain);
+        expect(service.spokenKey(mime, '2026-12-27', () => 'Mime!')).toBe(`${plain}.species_mr-mime`);
+    });
+
     it('gives every refusal an announceable key', () => {
         expect(residentRefusalKey('house-full')).toBe('story.home.residents.refused.house-full');
     });

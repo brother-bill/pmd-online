@@ -2,11 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
-import { rescueCodeMissionId, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import { rescueClaimLapsed } from '../../../../shared/lib/mission-ledger/rescue-mission-ids';
+import { RescueConfirmService, rescueConfirmBackoffMs } from '../../../dungeon/services/rescue-confirm.service';
+import { RescueService, rescueCodeMissionId, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { esInstant } from '../../../../../testing/es-pack';
@@ -58,6 +60,7 @@ describe('RescueTurnInService', () => {
             providers: [
                 { provide: SaveService, useValue: { getMissions: async () => missions } },
                 { provide: RescueConfirmService, useValue: { confirm } },
+                { provide: RescueService, useValue: {} },
                 { provide: MissionPayoutService, useValue: { pay, showRankUps } },
                 { provide: ItemGrantService, useValue: { drain } },
                 goods.provider(),
@@ -317,5 +320,162 @@ describe('RescueTurnInService', () => {
         });
         await Promise.all([turnIn.turnInCompleted(() => true), turnIn.turnInCompleted(() => true)]);
         expect(pay).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * A completion whose claim is gone (2026-12-27: one client had sent the same
+ * four every few minutes for hours, each answered 400 `claim-expired`). The
+ * real confirmer over one save, and `boot()` is a reload: every service is
+ * new and only the save is left.
+ */
+describe('a finished rescue whose claim is gone', () => {
+    let missions: PmdMissionDoc[];
+    const complete = vi.fn<RescueService['complete']>();
+    const lapsedClaimState = vi.fn<RescueService['lapsedClaimState']>();
+    const claimOutcome = vi.fn<RescueService['claimOutcome']>();
+    const abandonMission = vi.fn<SaveService['abandonMission']>();
+    const pay = vi.fn<MissionPayoutService['pay']>();
+    const play = vi.fn();
+    const lapsed: RescueCompletionResult = { kind: 'refused', code: 'claim-expired' };
+    const said = () => play.mock.calls.flatMap(([spec]) => (spec as { narration?: string[] }).narration ?? []);
+
+    function boot(): RescueTurnInService {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: SaveService, useValue: {
+                    getMissions: async () => missions,
+                    updateMissionProgress: async (id: string, patch: Record<string, boolean>) => {
+                        missions = missions.map(m => m.id === id ? { ...m, progress: { ...m.progress, ...patch } } : m);
+                    },
+                    abandonMission,
+                } },
+                { provide: PmdAuthService, useValue: { accountVersion: 1 } },
+                { provide: RescueService, useValue: { complete, lapsedClaimState, claimOutcome } },
+                { provide: MissionPayoutService, useValue: { pay, showRankUps: async () => undefined } },
+                { provide: ItemGrantService, useValue: { drain: async () => undefined } },
+                new FakePartyGoods().provider(),
+                { provide: RewardSceneService, useValue: { play } },
+                { provide: TranslationService, useValue: { instant: esInstant } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            ],
+        });
+        return TestBed.inject(RescueTurnInService);
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        missions = [doc(rescueJobToMission(job(1)))];
+        complete.mockReset().mockResolvedValue(lapsed);
+        lapsedClaimState.mockReset().mockResolvedValue('claimable');
+        claimOutcome.mockReset().mockResolvedValue({ kind: 'gone' });
+        abandonMission.mockReset().mockImplementation(async id => { missions = missions.filter(m => m.id !== id); });
+        pay.mockReset().mockImplementation(async d => {
+            missions = missions.map(m => m.id === d.id ? { ...m, status: 'claimed' } : m);
+            return { itemIds: [], itemNames: [], crossed: [], egg: null };
+        });
+        play.mockReset().mockResolvedValue({ granted: true, accepted: [] });
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+    });
+
+    it('still open: keeps it for the board, which asks, and never sends the completion again', async () => {
+        for (let visit = 0; visit < 3; visit++) await boot().turnInCompleted(() => true);
+        expect(complete).toHaveBeenCalledExactlyOnceWith(1);
+        expect(claimOutcome).not.toHaveBeenCalled();
+        expect(missions.map(m => [m.status, rescueClaimLapsed(m)])).toEqual([['completed', true]]);
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('no longer open: says so, lets it go, and never sends the completion again', async () => {
+        lapsedClaimState.mockResolvedValue('gone');
+        play.mockImplementation(async () => {
+            // Told before it goes.
+            expect(missions).toHaveLength(1);
+            return { granted: true, accepted: [] };
+        });
+        await boot().turnInCompleted(() => true);
+        expect(said()).toEqual([esInstant('story.rescue.claim-taken')]);
+        expect(missions).toEqual([]);
+        await boot().turnInCompleted(() => true);
+        expect(complete).toHaveBeenCalledTimes(1);
+    });
+
+    it('unreachable: keeps it, says so once, and later visits look it up without the completion', async () => {
+        lapsedClaimState.mockResolvedValue('unreachable');
+        await boot().turnInCompleted(() => true);
+        await boot().turnInCompleted(() => true);
+        expect(said()).toEqual([esInstant('story.rescue.reclaim-unavailable')]);
+        expect(missions).toHaveLength(1);
+        expect(claimOutcome).not.toHaveBeenCalled();
+
+        lapsedClaimState.mockResolvedValue('gone');
+        await boot().turnInCompleted(() => true);
+        expect(missions).toEqual([]);
+        expect(complete).toHaveBeenCalledTimes(1);
+    });
+
+    // The board leaves out SOSes that can still be claimed, so its list alone never lets one go.
+    it('claims one the board does not list, and turns it in once that claim is confirmed', async () => {
+        lapsedClaimState.mockResolvedValue('gone');
+        claimOutcome.mockResolvedValue({ kind: 'claimed', job: job(1) });
+        complete.mockResolvedValueOnce(lapsed).mockResolvedValueOnce({ kind: 'refused', code: 'rescue-too-soon' })
+            .mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued' }), reward: 'full' });
+        const turnIn = boot();
+        const again: Promise<unknown>[] = [];
+        TestBed.inject(RescueConfirmService).confirmed$.subscribe(() => again.push(turnIn.turnInCompleted(() => true)));
+        await turnIn.turnInCompleted(() => true);
+        expect(abandonMission).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(1));
+        await Promise.all(again);
+        expect(again).toHaveLength(1);
+        expect(missions.map(m => m.status)).toEqual(['claimed']);
+    });
+
+    it('keeps one whose new claim got no answer, and claims it on the next visit', async () => {
+        lapsedClaimState.mockResolvedValue('gone');
+        claimOutcome.mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValue({ kind: 'claimed', job: job(1) });
+        await boot().turnInCompleted(() => true);
+        expect(missions).toHaveLength(1);
+        expect(complete).toHaveBeenCalledTimes(1);
+        await boot().turnInCompleted(() => true);
+        expect(claimOutcome).toHaveBeenCalledTimes(2);
+        expect(abandonMission).not.toHaveBeenCalled();
+    });
+
+    it('keeps a lost one whose box a visit that ended may not have shown', async () => {
+        lapsedClaimState.mockResolvedValue('gone');
+        let alive = true;
+        play.mockImplementation(async () => { alive = false; return { granted: true, accepted: [] }; });
+        await boot().turnInCompleted(() => alive);
+        expect(missions).toHaveLength(1);
+    });
+
+    it('settles each lapsed rescue and still pays the others', async () => {
+        missions = [1, 2, 3].map(id => doc(rescueJobToMission(job(id))));
+        lapsedClaimState.mockResolvedValue('gone');
+        complete.mockImplementation(async id =>
+            id === 2 ? { kind: 'success', job: job(2, { status: 'rescued' }), reward: 'full' } : lapsed);
+        const done = await boot().turnInCompleted(() => true);
+        expect(done.map(entry => entry.missionId)).toEqual(['player-rescue-2']);
+        expect(said()).toEqual([esInstant('story.rescue.claim-taken'), esInstant('story.rescue.claim-taken')]);
+        expect(missions.map(m => [m.id, m.status])).toEqual([['player-rescue-2', 'claimed']]);
+    });
+
+    it.each<[string, RescueCompletionResult]>([
+        ['a network failure or server error', { kind: 'unavailable' }],
+        ['a too-soon', { kind: 'refused', code: 'rescue-too-soon' }],
+    ])('asks again after %s, in the background and on the next boot', async (_case, answer) => {
+        complete.mockResolvedValue(answer);
+        await boot().turnInCompleted(() => true);
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(1));
+        expect(complete).toHaveBeenCalledTimes(2);
+        await boot().turnInCompleted(() => true);
+        expect(complete).toHaveBeenCalledTimes(3);
+        expect(lapsedClaimState).not.toHaveBeenCalled();
+        expect(missions).toHaveLength(1);
     });
 });

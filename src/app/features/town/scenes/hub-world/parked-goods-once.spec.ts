@@ -12,6 +12,7 @@ vi.mock('phaser', async () =>
 );
 
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 import {
     pmdBagSchema,
     pmdHomeSchema,
@@ -392,15 +393,16 @@ describe("a parked run's bag comes home once", () => {
         it('a grant, a purchase and a haul divide the same way on the real schemas', async () => {
             const h = await harness();
             const taken = await fillBag(h);
+            const berries = bagLimitFor('oran_berry')!;
             const grants = TestBed.inject(ItemGrantService);
             expect(await grants.grant({ id: 'g', itemId: 'reviver_seed', qty: 15 })).toBe('storage');
             await h.save.removeFromBag('power_band', 1);
-            expect(await h.save.deliverToBag('oran_berry', 25)).toEqual({ toBag: 20, toStorage: 5, locked: 0 });
+            expect(await h.save.deliverToBag('oran_berry', berries + 5)).toEqual({ toBag: berries, toStorage: 5, locked: 0 });
             await h.save.removeFromBag('power_band', 1);
             await h.save.returnLootToBag([{ itemId: 'escape_orb', qty: 4, stickyQty: 1 }], 'tiny-woods:7');
             expect(await h.goods()).toEqual({
                 // The stuck Orb took the one slot that was free
-                bag: { power_band: taken - 2, reviver_seed: 10, oran_berry: 20, escape_orb: 1 },
+                bag: { power_band: taken - 2, reviver_seed: 10, oran_berry: berries, escape_orb: 1 },
                 storage: { reviver_seed: 5, oran_berry: 5, escape_orb: 3 },
             });
             expect(await h.receipts()).toEqual([]);

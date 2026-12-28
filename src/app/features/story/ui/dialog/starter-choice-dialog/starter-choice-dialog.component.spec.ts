@@ -16,9 +16,9 @@ import { enText } from '../../../../../../testing/en-pack';
 /**
  * The quiz's starter choice (owner 2026-12-02): both Pokémon of the nature
  * and its newcomer (owner 2026-12-22) side by side, each with the gender the
- * nature gives it as an icon, then "Start as …?" with no gender choice; "None
- * of these, let me choose" opens every starter, every tile with its icon too,
- * and there the confirm step offers Male and Female (owner 2026-12-23). Opened through the REAL `DialogService`
+ * nature gives it as an icon; "None of these, let me choose" opens every
+ * starter, every tile with its icon too. "Start as …?" offers Male and Female
+ * either way (owner 2026-12-23; the cards since 2026-12-27). Opened through the REAL `DialogService`
  * and a real `LibGamepadService`, as the partner pick's spec does, so the
  * keyboard, the pad and a pointer each reach it through the dialog layer.
  * Rendered against the real en.json.
@@ -207,7 +207,7 @@ describe('StarterChoiceDialogComponent', () => {
 
         pressEnter();
         pressEnter();
-        expect(closed).toEqual({ species: 'Skitty', gender: 'F' });
+        expect(closed).toEqual({ species: 'Skitty', gender: 'F', genderChosen: true });
     });
 
     it('chooses with the d-pad and A', () => {
@@ -251,7 +251,7 @@ describe('StarterChoiceDialogComponent', () => {
         expect(active()).toBe(cards()[2]);
         pressEnter();
         pressEnter();
-        expect(closed).toEqual({ species: 'Grookey', gender: 'F' });
+        expect(closed).toEqual({ species: 'Grookey', gender: 'F', genderChosen: true });
     });
 
     it('reaches the newcomer\'s card with the d-pad and A', () => {
@@ -263,7 +263,7 @@ describe('StarterChoiceDialogComponent', () => {
         tap(LibGamepadButton.A);
         expect(active()).toBe(yes());
         tap(LibGamepadButton.A);
-        expect(closed).toEqual({ species: 'Grookey', gender: 'F' });
+        expect(closed).toEqual({ species: 'Grookey', gender: 'F', genderChosen: true });
     });
 
     it('chooses the newcomer with a pointer', () => {
@@ -272,7 +272,7 @@ describe('StarterChoiceDialogComponent', () => {
         tick();
         yes()!.click();
         tick();
-        expect(closed).toEqual({ species: 'Grookey', gender: 'F' });
+        expect(closed).toEqual({ species: 'Grookey', gender: 'F', genderChosen: true });
     });
 
     it.each(QUIZ_NATURES.map(nature => [nature]))('%s: the third card is its newcomer, with the table\'s gender', nature => {
@@ -286,7 +286,7 @@ describe('StarterChoiceDialogComponent', () => {
         tick();
         yes()!.click();
         tick();
-        expect(closed).toEqual(QUIZ_NEWCOMERS[nature]);
+        expect(closed).toEqual({ ...QUIZ_NEWCOMERS[nature], genderChosen: true });
     });
 
     it('has no way out but a choice', () => {
@@ -376,7 +376,7 @@ describe('StarterChoiceDialogComponent', () => {
     });
 
     describe('the gender comes from the nature, shown as an icon (owner 2026-12-02)', () => {
-        it('marks the pair\'s first male and its second female, and their confirm step offers no choice', () => {
+        it('marks the pair\'s first male and its second female, and their confirm step has that one pressed', () => {
             open();
             expect(cards().map(card => card.dataset['gender'])).toEqual(['M', 'F', NEWCOMER.gender]);
             expect(mark(cards()[0])).toEqual(MALE);
@@ -387,14 +387,13 @@ describe('StarterChoiceDialogComponent', () => {
 
             cards()[1].click();
             tick();
-            expect(genderButtons()).toHaveLength(0);
-            expect(pane().querySelector('.genders')).toBeNull();
+            expect(pressedGender()).toEqual(['F']);
             // The question says it again, inside the live region.
             expect(mark(pane().querySelector('.question'))).toEqual(FEMALE);
             expect(pane().querySelector('.question')?.closest('[aria-live]')).not.toBeNull();
             yes()!.click();
             tick();
-            expect(closed).toEqual({ species: 'Skitty', gender: 'F' });
+            expect(closed).toEqual({ species: 'Skitty', gender: 'F', genderChosen: true });
         });
 
         it('shows the owner\'s example: Bold is a male Turtwig and a female Squirtle', () => {
@@ -408,7 +407,7 @@ describe('StarterChoiceDialogComponent', () => {
             tick();
             yes()!.click();
             tick();
-            expect(closed).toEqual({ species: 'Turtwig', gender: 'M' });
+            expect(closed).toEqual({ species: 'Turtwig', gender: 'M', genderChosen: true });
         });
 
         it('marks every tile in the grid: the nature\'s three keep their genders, the rest their leaning or one roll', () => {
@@ -473,13 +472,14 @@ describe('StarterChoiceDialogComponent', () => {
             cards()[1].click();
             tick();
             expect(pane().textContent).toContain('Start as Magnemite?');
+            expect(pane().querySelector('.genders')).toBeNull();
             yes()!.click();
             tick();
             expect(closed).toEqual({ species: 'Magnemite' });
         });
     });
 
-    describe('Male or Female in the full list (owner 2026-12-23)', () => {
+    describe('Male or Female on the confirm step (the list, owner 2026-12-23; the cards, 2026-12-27)', () => {
         const HASTY = [QUIZ_STARTERS['Hasty'], QUIZ_NEWCOMERS['Hasty']] as const;
 
         it('preselects the tile\'s gender, in symbols and words, and Yes alone keeps it', () => {
@@ -567,7 +567,39 @@ describe('StarterChoiceDialogComponent', () => {
             expect(pressedGender()).toEqual(['F']);
         });
 
-        it('never reaches a suggested card: Hasty\'s Shinx is still male after a female one in the list', () => {
+        it.each(QUIZ_NATURES.map(nature => [nature]))('%s: each suggested card can be the other gender', nature => {
+            const trio = [...QUIZ_STARTERS[nature], QUIZ_NEWCOMERS[nature].species];
+            for (const [index, species] of trio.entries()) {
+                open(QUIZ_STARTERS[nature], QUIZ_NEWCOMERS[nature]);
+                const shown = cards()[index].dataset['gender'];
+                cards()[index].click();
+                tick();
+                expect(active(), species).toBe(yes());
+                expect(pressedGender(), species).toEqual([shown]);
+                const other = shown === 'M' ? 'F' : 'M';
+                pressGender(other);
+                expect(mark(pane().querySelector('.question')), species).toEqual(other === 'M' ? MALE : FEMALE);
+                yes()!.click();
+                tick();
+                expect(closed).toEqual({ species, gender: other, genderChosen: true });
+            }
+        });
+
+        it('a suggested card\'s gender is changed with the keyboard, and the card shows it after Choose again', () => {
+            open(...HASTY);
+            cards()[0].click();
+            tick();
+            press('ArrowLeft');
+            expect(active()?.dataset['gender']).toBe('F');
+            pressEnter();
+            expect(pressedGender()).toEqual(['F']);
+            back()!.click();
+            tick();
+            expect(active()).toBe(cards()[0]);
+            expect(mark(cards()[0])).toEqual(FEMALE);
+        });
+
+        it('one answer for a species: a female Shinx in the list is female on Hasty\'s card too', () => {
             open(...HASTY);
             expect(cards()[0].dataset).toEqual(expect.objectContaining({ species: 'Shinx', gender: 'M' }));
             chooseFromList('Shinx');
@@ -576,15 +608,15 @@ describe('StarterChoiceDialogComponent', () => {
             tick();
             gridBack()!.click();
             tick();
-            expect(cards()[0].dataset['gender']).toBe('M');
-            expect(mark(cards()[0])).toEqual(MALE);
+            expect(cards()[0].dataset['gender']).toBe('F');
+            expect(mark(cards()[0])).toEqual(FEMALE);
             cards()[0].click();
             tick();
-            expect(genderButtons()).toHaveLength(0);
-            expect(mark(pane().querySelector('.question'))).toEqual(MALE);
+            expect(pressedGender()).toEqual(['F']);
+            expect(mark(pane().querySelector('.question'))).toEqual(FEMALE);
             yes()!.click();
             tick();
-            expect(closed).toEqual({ species: 'Shinx', gender: 'M' });
+            expect(closed).toEqual({ species: 'Shinx', gender: 'F', genderChosen: true });
         });
 
         it.each([

@@ -183,7 +183,10 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
      *
      * Available height is the default. A numeric count is an explicit opt-out
      * for an independently bounded surface; it must not be used as a guess
-     * at how many rows a dialog can show.
+     * at how many rows a dialog can show. One use of it is a long list in a
+     * column that scrolls (the make-room panel's storage): its page may be
+     * taller than the column shows, so the wheel is left to the column, and
+     * the rail, the page keys and a sideways swipe turn the pages.
      *
      * Two things the consumer owes it. Rows must be pixel-uniform — that is
      * what makes one measured stride speak for all of them. And the
@@ -431,7 +434,7 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         const unwheel = new WheelPage({
             pageBy: step => this.pageBy(step),
             gapMs: BALANCE.listWheelGapMs,
-            paged: () => this.pageCount() > 1,
+            paged: () => this.pageCount() > 1 && !this.inScrollingColumn(),
         }).attach(this.element);
 
         this.destroyRef.onDestroy(() => {
@@ -696,7 +699,12 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
         this.element.focus();
     }
 
-    /** The scroll region a `pageSize="all"` list stands in. */
+    /** A list with a declared count, in a column that scrolls it: the wheel is the column's. */
+    private inScrollingColumn(): boolean {
+        return typeof this.pageSize() === 'number' && this.scroller() !== null;
+    }
+
+    /** The scroll region the list stands in. */
     private scroller(): HTMLElement | null {
         return this.element.closest<HTMLElement>('[data-pmd-scroll-region]');
     }

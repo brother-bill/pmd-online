@@ -141,6 +141,17 @@ export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, reado
     dungeon: ['story.controls.intro.dungeon', 'story.controls.intro.dungeonWait', 'story.controls.intro.dungeonMap'],
 };
 
+/**
+ * An intro line that reads differently while the player is on touch, by the
+ * line it stands in for. Wait's names Space and a pad's Ⓐ, and a phone has
+ * neither (player report 2026-12-27: nobody could find how to rest), so on
+ * touch the same line names the deck's buttons: `{{sprint}}` and
+ * `{{attack}}`, as the tutorial's wait tip has them.
+ */
+export const TOUCH_INTRO_KEYS: Readonly<Record<string, string>> = {
+    'story.controls.intro.dungeonWait': 'story.controls.intro.dungeonWaitTouch',
+};
+
 /** Keys whose `keyToken` is not already readable as written. */
 const KEY_NAME_KEYS: Readonly<Record<string, string>> = {
     arrowup: 'story.controls.key.arrowUp',

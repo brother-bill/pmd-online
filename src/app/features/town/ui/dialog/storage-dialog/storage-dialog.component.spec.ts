@@ -18,6 +18,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { PlotLoansService } from '../../../../home/services/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -1076,6 +1077,38 @@ describe('StorageDialogComponent', () => {
             });
         }
 
+        /** The save can take a second in a busy town, and the player does not wait for it. */
+        it('leaves focus on the item when the player steps back before the move is saved (nightly 2026-12-28)', async () => {
+            let saved!: (moved: boolean) => void;
+            vi.spyOn(TestBed.inject(SaveService), 'depositToStorage').mockReturnValue(
+                new Promise<boolean>(resolve => { saved = resolve; }),
+            );
+            const dialogs = wirePad();
+            const ref = dialogs.open(StorageDialogComponent);
+            onTestFinished(() => dialogs.closeAll());
+            const closed = vi.fn();
+            ref.closed.subscribe(closed);
+            const el = ref.overlayRef.overlayElement;
+            fixture = { detectChanges: () => TestBed.inject(ApplicationRef).tick() } as typeof fixture;
+            await settle();
+            widget(el, 0).focus();
+            tick();
+            press('pmdDialogConfirm');
+            await vi.waitFor(() => expect(document.activeElement).toBe(actions(el)[0]));
+            press('pmdDialogConfirm');
+            press('pmdDialogCancel');
+            await settle();
+            expect(document.activeElement).toBe(widget(el, 0));
+
+            saved(true);
+            await settle();
+            expect(el.textContent).toContain('story.storage.notice.stored');
+            expect(document.activeElement).toBe(widget(el, 0));
+            press('pmdDialogCancel');
+            await settle();
+            expect(closed).toHaveBeenCalledTimes(1);
+        });
+
         function widget(el: HTMLElement, at: number): HTMLButtonElement {
             return cells(el)[at].querySelector<HTMLButtonElement>('button')!;
         }
@@ -1176,18 +1209,18 @@ describe('StorageDialogComponent', () => {
         }
 
         it('counts the bag in slots against its cap on "Your bag"', async () => {
-            // 120 berries are six slots of 20 and a stool is one: seven, not 121.
+            // Four full stacks of berries are four slots and a stool is one: five, not one a copy.
             vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
-                { itemId: 'oran_berry', qty: 120, stickyQty: 0 },
+                { itemId: 'oran_berry', qty: 4 * bagLimitFor('oran_berry')!, stickyQty: 0 },
                 { itemId: 'stump_chair', qty: 1, stickyQty: 0 },
             ]);
             const el = await render();
             const head = el.querySelector('h3.section')!;
             expect(head.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe(
-                logText('capacity.bag', { used: 7, max: 40 }),
+                logText('capacity.bag', { used: 5, max: 40 }),
             );
             expect(head.querySelector('.sr-only')!.textContent!.trim()).toBe(
-                logText('capacity.aria.bag', { used: 7, max: 40 }),
+                logText('capacity.aria.bag', { used: 5, max: 40 }),
             );
             // The storage limits are the other tab's.
             expect(counters(el)).toEqual([]);

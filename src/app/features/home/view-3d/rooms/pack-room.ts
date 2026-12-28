@@ -213,7 +213,9 @@ export type RoomSpot =
     /** `room` and `side` are the face that was met; `key` its stretch. */
     | { readonly kind: 'wall'; readonly key: string; readonly room: number; readonly side: HomeSide }
     | { readonly kind: 'floor'; readonly room: number }
-    | { readonly kind: 'keeper'; readonly who: Keeper };
+    | { readonly kind: 'keeper'; readonly who: Keeper }
+    /** Who lives in the home, by their place among those `setBodies` was given. */
+    | { readonly kind: 'resident'; readonly index: number };
 
 /** Who is of the shop: Sudowoodo at the counter, and Bonsly, who walks about it (owner 2026-12-26). */
 export type Keeper = 'keeper' | 'helper';
@@ -238,8 +240,8 @@ export interface PackRoomStage extends SharedRoomStage {
     show(set: PackRoomSet): Promise<PackRoomResult>;
     setTime(time: StageTime): void;
     setSpecies(species: PackRoomSpecies): void;
-    /** Who walks the room, and who else lives in it. */
-    setBodies(leader: RoomBody, others: readonly RoomBody[]): void;
+    /** Who walks the room, and who else lives in it; `talk` when those can be talked to (`RoomSpot`'s `resident`). */
+    setBodies(leader: RoomBody, others: readonly RoomBody[], talk?: boolean): void;
     /** What the player has to furnish with: `suggest` then uses nothing else. Null for everything there is. */
     setStock(stock: RoomStock | null): void;
     /** Whether everyone who is here can be seen yet: their pictures come after the room. */
@@ -272,8 +274,8 @@ export interface PackRoomStage extends SharedRoomStage {
     reshape(set: PackRoomSet, refit: (pieces: readonly DecorPiece[]) => readonly DecorPiece[], exactly?: readonly DecorPiece[]): Promise<boolean>;
     /** Say what each piece costs, on a tag over it, or take the tags off; `keepers` are the tags of who is of the shop. */
     setPrices(priceOf: ((file: number, name: string) => string | null) | null, keepers?: Readonly<Partial<Record<Keeper, string>>>): void;
-    /** Bonsly stops and looks at the player while they talk, and walks on after. */
-    talkWith(on: boolean): void;
+    /** Bonsly, or a resident, stops and looks at the player while they talk, and goes on after. */
+    talkWith(on: boolean, resident?: number): void;
     /** What stands where, now. */
     pieces(): readonly DecorPiece[];
     /** The same with whatever is in hand where it is held: only a look, it puts nothing down. */

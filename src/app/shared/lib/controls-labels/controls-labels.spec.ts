@@ -2,7 +2,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { enInstant } from '../../../../testing/en-pack';
 import { PAD_FAMILIES } from '../../../core/services/input/pad-glyphs';
 import { DUNGEON_FLOOR_PAD_BUTTONS, PAD_STICK } from '../../config/input-bindings.config';
-import { BINDABLE_PAD_BUTTONS, FLOOR_USE_KEYS, GROUP_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
+import { BINDABLE_PAD_BUTTONS, FLOOR_USE_KEYS, GROUP_INTRO_KEYS, TOUCH_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
 
 const B = LibGamepadButton;
 const t = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
@@ -75,6 +75,16 @@ describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
         expect(line).toMatch(/Space/);
         expect(line).toMatch(/Ⓐ/);
         expect(line).toMatch(/HP is full/);
+    });
+
+    it('a touch line stands in for a line that is there, and has the same stops (player report 2026-12-27)', () => {
+        const lines = Object.values(GROUP_INTRO_KEYS).flat();
+        for (const [key, touchKey] of Object.entries(TOUCH_INTRO_KEYS)) {
+            expect(lines).toContain(key);
+            expect(t(touchKey)).not.toBe(touchKey);
+        }
+        const rest = (key: string) => t(key).split('Keep both held')[1];
+        expect(rest('story.controls.intro.dungeonWaitTouch')).toBe(rest('story.controls.intro.dungeonWait'));
     });
 
     it('every intro key has an English line', () => {

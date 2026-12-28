@@ -31,6 +31,7 @@ import '../../../../../shared/config/model-registry';
 import { HOME_LOOKS_LOADER, PACK_ROOM_CATALOG_LOADER, PACK_ROOM_STAGE_LOADER } from '../../../../home/ui/rooms/room-view/room-view.component';
 import { StorySayService } from '../../../../story/services/story-say.service';
 import { WaresStockService, type WaresCheckResult } from '../../../services/wares-stock.service';
+import { WaresRoomListDialogComponent, type WaresRoomListData } from './wares-room-list-dialog.component';
 import { WARES_COUNTER_LOADER, WaresShopDialogComponent } from './wares-shop-dialog.component';
 
 /** The server's word on a sale. */
@@ -63,6 +64,10 @@ const attach = vi.fn((_stage: unknown) => () => undefined);
 const say = vi.fn();
 const pad = new Subject<{ action: string; type: 'down' | 'up' }>();
 
+/** What opens over the shop. */
+const listClosed = new Subject<void>();
+const open = vi.fn((_component: unknown, _config: { data: WaresRoomListData }) => ({ closed: listClosed }));
+
 type Show = () => Promise<{ kind: string }>;
 
 async function mount(allowed = true, save = homeSave(), show: Show = async () => ({ kind: 'shown' })) {
@@ -78,7 +83,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: PACK_ROOM_STAGE_LOADER, useValue: load },
             { provide: WARES_COUNTER_LOADER, useValue: loadCounter },
             { provide: PACK_ROOM_CATALOG_LOADER, useValue: async () => [SOFA, COUCH, BUOY] },
-            { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: 4, kind: 'paint' }], floors: [{ file: 7, kind: 'wood' }], windows: [] }) },
+            { provide: HOME_LOOKS_LOADER, useValue: async () => ({ walls: [{ file: 4, kind: 'paint' }, { file: 368, kind: 'paint' }], floors: [{ file: 7, kind: 'wood' }, { file: 369, kind: 'wood' }], windows: [] }) },
             { provide: ServerClock, useValue: { gameDay: () => DAY, now: () => new Date(`${DAY}T12:00:00Z`), ensureSynced: async () => undefined } },
             { provide: SaveService, useValue: save },
             { provide: WaresStockService, useValue: { check } },
@@ -89,7 +94,7 @@ async function mount(allowed = true, save = homeSave(), show: Show = async () =>
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: GraphicsSettingsService, useValue: { device: vi.fn(), settings: vi.fn(), limits: vi.fn(), cover: () => () => undefined } },
             { provide: UiSettingsService, useValue: { reduceMotion: () => true, touchButtonsHidden: () => false, scale: () => 1 } },
-            { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined } },
+            { provide: DialogService, useValue: { walkFocus: vi.fn(), claimInput: () => () => undefined, open } },
             { provide: StorySayService, useValue: { say } },
             { provide: LibGamepadService, useValue: { deviceFamily: signal('xbox'), registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad } },
             { provide: TranslationService, useValue: enTranslation() },
@@ -554,6 +559,53 @@ describe('the Sudowoodo Wares preview', () => {
         await click('[data-testid="piece-track"]');
         expect(count('Tracked')).toBe('');
         expect(root.textContent).toContain('Nothing tracked yet');
+    });
+
+    it('lists the whole room the buyer is in, and has no such button in the hall or beside a card', async () => {
+        open.mockClear();
+        const { root, create, settle, click } = await mount();
+        const button = () => root.querySelector<HTMLElement>('[data-testid="wares-whole-room"]');
+        expect(button()).toBeNull();
+        create.mock.calls[0][0].onRoom!(2);
+        await settle();
+        expect(button()!.textContent).toContain('Buy everything in this room');
+        await click('[data-testid="wares-whole-room"]');
+        const [component, { data }] = open.mock.lastCall!;
+        expect(component).toBe(WaresRoomListDialogComponent);
+        // The pack has no wall of this room's own: the one that stands in for it is on show.
+        expect(data).toMatchObject({ room: waresRoom(FIRST), looks: [{ kind: 'Wall', id: 368 }, { kind: 'Floor', id: 369 }] });
+        // From the room the button that opened it is gone from, the keys go back to the picture.
+        create.mock.calls[0][0].onRoom!(1);
+        await settle();
+        listClosed.next();
+        await settle();
+        expect(document.activeElement).toBe(root.querySelector('app-room-view .keys'));
+        create.mock.calls[0][0].onRoom!(2);
+        choose(create);
+        await settle();
+        expect(button()).toBeNull();
+    });
+
+    it('lists the wall and the floor the buyer tried on the room', async () => {
+        open.mockClear();
+        const { create, settle, click, talk } = await mount();
+        await talk('keeper');
+        create.mock.calls[0][0].onRoom!(3);
+        await settle();
+        await click('[data-aisle="looks"]');
+        await click('app-look-picker [data-look="4"]');
+        await click('app-look-picker [data-look="7"]');
+        await click('[data-testid="wares-whole-room"]');
+        expect(open.mock.lastCall![1].data.looks).toEqual([{ kind: 'Wall', id: 4, name: 'Wall look 1' }, { kind: 'Floor', id: 7, name: 'Floor 1' }]);
+    });
+
+    it('lists a showroom, whatever of it is for sale', async () => {
+        open.mockClear();
+        const { click } = await mount();
+        await click('[data-entry="rooms"]');
+        await click('[data-testid="wares-whole-room"]');
+        // Its walls are the pack's own, which are not sold: no stand-in is on show.
+        expect(open.mock.lastCall![1].data).toMatchObject({ room: WARES_ROOMS[0], looks: [] });
     });
 
     it('tracks a whole room, and says how much of it is for sale today', async () => {

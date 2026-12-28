@@ -391,6 +391,21 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         expect(ui.drawn().right - ui.drawn().left).toBeCloseTo(start.right - start.left + BALANCE.chatFloat.stepPx, 1);
     });
 
+    it('counts every arrow press that comes before the last one is drawn (nightly 2026-12-28)', async () => {
+        const { largeStepPx } = BALANCE.chatFloat;
+        const ui = await setup({ layout: { x: 0.5, y: 0.5, widthEm: 30, heightEm: 15 } });
+        const start = ui.drawn();
+        for (let i = 0; i < 3; i++) ui.key(ui.move()!, 'ArrowLeft', { shiftKey: true });
+        ui.key(ui.resize()!, 'ArrowRight', { shiftKey: true });
+        ui.key(ui.resize()!, 'ArrowUp', { shiftKey: true });
+        await ui.detect();
+        const drawn = ui.drawn();
+        expect(drawn.left).toBeCloseTo(start.left - 3 * largeStepPx, 0);
+        expect(drawn.right - drawn.left).toBeCloseTo(start.right - start.left + largeStepPx, 0);
+        expect(drawn.bottom).toBeCloseTo(start.bottom, 0);
+        expect(drawn.bottom - drawn.top).toBeCloseTo(start.bottom - start.top + largeStepPx, 0);
+    });
+
     it('never makes it smaller than the BALANCE minimum, and saves the drop clamped', async () => {
         const ui = await setup({ layout: { x: 0.5, y: 0.5, widthEm: 30, heightEm: 15 } });
         const handle = ui.resize()!;

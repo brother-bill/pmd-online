@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext } from '../../../../testing/fake-audio-context';
 import type { GuardedSoundManager } from './background-sfx';
-import { PHASER_GAME_VISIBLE, VISIBLE_NUDGE_DELAY_MS, guardBackgroundSfx } from './background-sfx';
+import { PHASER_GAME_VISIBLE, VISIBLE_NUDGE_DELAY_MS, WAKE_EVERY_MS, guardBackgroundSfx } from './background-sfx';
 
 /**
  * Phaser's WebAudioSoundManager as far as this bug goes: `play()` starts a
@@ -276,5 +276,99 @@ describe('guardBackgroundSfx: the return-to-tab nudge', () => {
         guardBackgroundSfx(manager, { gain: () => 1 })();
 
         expect(events.listeners).toEqual([{ event: PHASER_GAME_VISIBLE, fn: manager.onGameVisible, context: manager }]);
+    });
+});
+
+/**
+ * Sentry PMD-ONLINE-Z, 44 of 48 events on iOS: Phaser's `update` calls
+ * `onFocus`, a bare `context.resume()`, on every step while the context is
+ * suspended or interrupted, and an iPhone that will not start its audio
+ * device rejects each one.
+ */
+describe("guardBackgroundSfx: Phaser's per-step resume, and the background", () => {
+    function steppedManager(locked = false) {
+        const context = {
+            state: 'interrupted',
+            suspend: vi.fn(() => Promise.resolve()),
+            resume: vi.fn(() => Promise.reject(new DOMException('Failed to start the audio device', 'InvalidStateError'))),
+        };
+        const manager = {
+            pauseOnBlur: true,
+            locked,
+            volume: 1,
+            context,
+            play: () => true,
+            // Phaser's own: uncaught on purpose, so a leak fails the spec run.
+            onFocus() {
+                void context.resume();
+            },
+        };
+        let tell: (held: boolean) => void = () => undefined;
+        const undo = vi.fn();
+        const release = guardBackgroundSfx(manager, {
+            gain: () => 1,
+            onHold: listener => {
+                tell = listener;
+                return undo;
+            },
+        });
+        return { manager, context, release, undo, hold: (held: boolean) => tell(held) };
+    }
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setVisibility('visible');
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    it('catches a refused resume, and asks a few times a second rather than every frame', async () => {
+        const { manager, context, release } = steppedManager();
+        for (let ms = 0; ms < WAKE_EVERY_MS * 2; ms += 10) {
+            manager.onFocus();
+            await vi.advanceTimersByTimeAsync(10);
+        }
+        expect(context.resume).toHaveBeenCalledTimes(2);
+        release();
+    });
+
+    it('never asks on a hidden page', () => {
+        const { manager, context, release } = steppedManager();
+        setVisibility('hidden');
+        manager.onFocus();
+        expect(context.resume).not.toHaveBeenCalled();
+        release();
+    });
+
+    it('suspends the context with the hold, asks for nothing under it, and resumes it after', () => {
+        const { manager, context, release, hold } = steppedManager();
+        hold(true);
+        expect(context.suspend).toHaveBeenCalledOnce();
+        // The page may still say it is visible (`pagehide` alone).
+        manager.onFocus();
+        expect(manager.play()).toBe(false);
+        expect(context.resume).not.toHaveBeenCalled();
+        hold(false);
+        expect(context.resume).toHaveBeenCalledOnce();
+        release();
+    });
+
+    it('leaves a context no gesture has started yet alone', () => {
+        const { context, release, hold } = steppedManager(true);
+        hold(true);
+        hold(false);
+        expect(context.suspend).not.toHaveBeenCalled();
+        expect(context.resume).not.toHaveBeenCalled();
+        release();
+    });
+
+    it("puts Phaser's resume back on release", () => {
+        const { manager, release, undo } = steppedManager();
+        const ours = manager.onFocus;
+        release();
+        expect(manager.onFocus).not.toBe(ours);
+        expect(undo).toHaveBeenCalledOnce();
     });
 });

@@ -1540,7 +1540,7 @@ export class HubMenuComponent {
 
     /**
      * The bag row's accessible name: "Oran Berry, 3", "works from the bag"
-     * for an exclusive item (doc 88 §6), a TM's type, "20 a stack" (doc 104 §8),
+     * for an exclusive item (doc 88 §6), a TM's type, "10 a stack" (doc 104 §8),
      * then "usable in town".
      */
     protected bagRowLabel(entry: MenuEntry): string {

@@ -13,16 +13,16 @@ PMD-canon ladder, 10 tiers. Points are cumulative rank points (RP).
 
 | Tier | Name | RP needed | Bag slots | Storage cap² | Recruit bonus | Tier reward |
 |---|---|---|---|---|---|---|
-| 1 | Normal | 0 | 28 | 64 | +0% | — |
-| 2 | Bronze | 100 | 32 | 80 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
-| 3 | Silver | 300 | 36 | 96 | +1% | Silver badge + 1,000 Poké + Power Band |
-| 4 | Gold | 800 | 40 | 128 | +1.5% | Gold badge + 2,000 Poké + a quest that pays a Friend Bow¹ |
-| 5 | Diamond | 2,000 | 42 | 160 | +2% | Diamond badge + 4,000 Poké + rare orb bundle |
-| 6 | Super | 4,000 | 44 | 192 | +2.5% | Super badge + 6,000 Poké |
-| 7 | Ultra | 7,500 | 46 | 224 | +3% | Ultra badge + 10,000 Poké + rare held item |
-| 8 | Hyper | 12,000 | 48 | 256 | +4% | Hyper badge + 15,000 Poké |
-| 9 | Master | 20,000 | 52 | 288 | +5% | Master badge + 25,000 Poké |
-| 10 | Guildmaster | 35,000 | 56 | 320 | +5% | Guildmaster badge + cosmetic team flair (MP-visible) |
+| 1 | Normal | 0 | 28 | 200 | +0% | — |
+| 2 | Bronze | 100 | 32 | 250 | +0.5% | Bronze badge + 500 Poké + 2 Reviver Seeds |
+| 3 | Silver | 300 | 36 | 300 | +1% | Silver badge + 1,000 Poké + Power Band |
+| 4 | Gold | 800 | 40 | 350 | +1.5% | Gold badge + 2,000 Poké + a quest that pays a Friend Bow¹ |
+| 5 | Diamond | 2,000 | 42 | 400 | +2% | Diamond badge + 4,000 Poké + rare orb bundle |
+| 6 | Super | 4,000 | 44 | 500 | +2.5% | Super badge + 6,000 Poké |
+| 7 | Ultra | 7,500 | 46 | 600 | +3% | Ultra badge + 10,000 Poké + rare held item |
+| 8 | Hyper | 12,000 | 48 | 700 | +4% | Hyper badge + 15,000 Poké |
+| 9 | Master | 20,000 | 52 | 850 | +5% | Master badge + 25,000 Poké |
+| 10 | Guildmaster | 35,000 | 56 | 1,000 | +5% | Guildmaster badge + cosmetic team flair (MP-visible) |
 
 ¹ Friend Bow (+10% recruit) intentionally arrives at Gold, when revisit-
 recruiting bosses becomes a core loop. Until 2026-12-23 the tier gave the bow
@@ -30,9 +30,9 @@ outright; now the first climb to Gold opens `skitty-first-day`, and that quest
 pays it (see "Gold's quest" below). Every other source of the bow is unchanged.
 
 ² Kangaskhan's limit in spaces, a stack of up to 99 counting as one, the
-way the bag counts slots (doc 57 §2, 2026-12-09). Until 2026-12-06 it was
-counted per copy (80 to 999), and from then until 2026-12-09 it ran 48 to
-256.
+way the bag counts slots (doc 57 §2, 2026-12-27). Until 2026-12-06 it was
+counted per copy (80 to 999), from then until 2026-12-09 it ran 48 to 256,
+and from then until 2026-12-27 64 to 320.
 
 The ladder lives in `shared/config/rank.config.ts` (`RANK_TIER_ROWS`) —
 tuning must be data-only — EXCEPT the RP column, which is the server's:

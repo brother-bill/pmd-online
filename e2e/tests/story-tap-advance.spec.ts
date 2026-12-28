@@ -193,13 +193,16 @@ test.describe('a tap anywhere on the page reads a story line on', () => {
         try {
             await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
             // The square is a portrait fill scene: once the page hears the
-            // touch screen, the canvas grows down to the deck. Wait for that
+            // touch screen, the canvas grows down to the chat icon's 52px
+            // band, and the deck starts under it: "In town the chat's icon
+            // stands over the row" on a phone this tall
+            // (docs/reference/dungeon-upright-phone/index.md). Wait for that
             // in the page, so the box opens over the layout a player holds
             // and not the 16:9 strip it replaces.
             await page.waitForFunction(() => {
                 const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
                 const deck = document.querySelector('app-touch-controls')?.getBoundingClientRect();
-                return !!canvas && !!deck && Math.abs(deck.top - canvas.bottom) <= 1;
+                return !!canvas && !!deck && Math.abs(deck.top - 52 - canvas.bottom) <= 1;
             }, undefined, { timeout: LINE_ANSWER_MS });
             await sayStory(page);
 

@@ -318,7 +318,18 @@ no prompt:
 | confirmed, full reward | Paid; its reward scene | Claimed |
 | confirmed, `points-only` | Rank points only; the scene says the reward went to the rescuer who got there first | Claimed |
 | too soon to confirm | Not paid; the confirmer keeps asking in the background and the square turns it in once `confirmed$` fires | Still finished |
-| a final refusal (withdrawn SOS, lapsed claim) or no answer | Not paid; left for the board | Still finished; the board's Claim says what happened in words: a lapsed claim offers the reclaim (`offerRescueReclaim`), a withdrawn SOS is dropped, no answer can be tried again |
+| a lapsed claim (`claim-expired`), the SOS still listed open | Not paid; left for the board, and that completion is not sent again | Still finished; the board's Claim offers the reclaim (`offerRescueReclaim`) |
+| a lapsed claim, the SOS not listed | Claimed again without a question, and turned in once confirmed; if the server refuses the claim, a box says so and the job is let go | Still finished, or gone |
+| a lapsed claim, the guild unreachable for the look-up | Not paid; a box says the rescue is kept; the look-up, not the completion, is repeated on the next visit | Still finished; the board's Claim tries the reclaim |
+| a withdrawn SOS or no answer | Not paid; left for the board | Still finished; the board's Claim says what happened in words: a withdrawn SOS is dropped, no answer can be tried again |
+
+**One `claim-expired` settles a completion** (2026-12-27: one client sent the
+same four refused completions every few minutes for hours, because every
+arrival asked again for each finished rescue). `RescueConfirmService` writes
+the refusal on the job (`progress.claimLapsed`), so a reload remembers it. A
+job claimed again, or an answer that shows a live claim, takes it off. The
+board's Claim still sends the completion first, because the player asked and
+because the server answers a rescue it already confirmed with its payment.
 
 **Behavior (decided): the arrival never asks the reclaim question.** It is a
 decision about another player's SOS, the board already asks it with the
@@ -433,8 +444,7 @@ plan does not make it worse.
   and waits when the roster is full, as `addToRoster` does for gifts; the
   claim must not flip before it is placed or owed.
 - **A lapsed claim:** a daily job past its window is expired with a row in
-  the summary; a rescue hold that ran out is left for the board's reclaim
-  (§4).
+  the summary; a rescue hold that ran out is settled as §4's table says.
 - **A sign-out or account switch mid-step:** the step stops at its next
   check of the visit (`alive()`), before each job's payout and before each
   scene, the summary and the rank-ups. Each job's payout is its own pay-once

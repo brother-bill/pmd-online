@@ -23,6 +23,7 @@ function sceneOn(floor: number, wearing: string) {
         sceneVisit: {},
         currentMapName: wearing,
         fadeToBlack: vi.fn(async () => true),
+        pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
         persistLeader: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         floorSync: { hostCarryEscorts: vi.fn() },

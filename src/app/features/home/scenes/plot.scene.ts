@@ -146,7 +146,6 @@ import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import type { ZoneSceneData } from '../../../core/scenes/district-kit/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import { visitedHome } from '../view-3d/rooms/pack-home-visit';
 import { residentLook, type HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
 import type { AccessoryLook } from '../../../shared/config/accessories.config';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
@@ -4827,15 +4826,23 @@ export class PlotScene extends DistrictScene {
         return packsOn() && !this.view2d.camp() && !this.visits.readOnly();
     }
 
-    /** The same of a host's door, when they sent such a home and it can be drawn. */
+    /** The same of a host's door, whatever home they sent (`homeToVisit`). */
     private visitsInPacks(): boolean {
-        const pack = this.visits.snapshot()?.pack;
-        return !!pack && packsOn() && !this.view2d.camp() && visitedHome(pack) !== null;
+        return packsOn() && !this.view2d.camp() && this.visits.readOnly();
+    }
+
+    /**
+     * Whether the room on screen can only be a host's plain 2D one: where the
+     * packs are, a visitor is in here because 3D cannot be drawn, and is
+     * never shown the host's old furniture (owner 2026-12-27).
+     */
+    private visitsPlainRoom(): boolean {
+        return packsOn() && this.visits.readOnly();
     }
 
     /** A host's home of the packs' furniture, to look at. */
     private async visitPackHome(): Promise<void> {
-        if (this.dialogBusy || this.dialogService.hasOpenDialogs()) return;
+        if (this.dialogBusy || this.dialogService.hasOpenDialogs() || !this.visits.snapshot()) return;
         this.dialogBusy = true;
         try {
             const visit = this.visits.operation();
@@ -5365,7 +5372,7 @@ export class PlotScene extends DistrictScene {
         const room = this.standingRoom();
         // 2D-only mode (`View2dOnlyService.room`): the default room, nothing
         // placed, ours or a host's. The save keeps every piece.
-        return room && this.view2d.room() ? plainRoom(room) : room;
+        return room && (this.view2d.room() || this.visitsPlainRoom()) ? plainRoom(room) : room;
     }
 
     /** The room on screen as saved (`viewRoom` before 2D-only mode). */
@@ -5578,7 +5585,7 @@ export class PlotScene extends DistrictScene {
                     // The same door `mountRoom` opened.
                     this.editor.setHouseDoor(this.roomDoor(), this);
                     const room = this.walkRoom();
-                    if (room && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
+                    if (room && !isOutdoorRoom(room) && !this.staysPlain2d()) this.home3dWalk.enterRoom();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
@@ -6911,16 +6918,12 @@ export class PlotScene extends DistrictScene {
         void (async () => {
             try {
                 const dayKey = this.serverClock.gameDay();
-                const base = this.residentsService.lineKey(
-                    { id: resident.id, species: resident.name } as never,
+                await this.sayLines([this.residentsService.spokenKey(
+                    { id: resident.id, species: resident.name },
                     dayKey,
+                    key => this.trans.instant(key) as unknown,
                     this.viewRoom(),
-                );
-                const variant = this.residentsService.speciesVariantKey(base, resident.name);
-                // The variant wins when it exists; a missing key renders AS
-                // the key (doc 14 §3), which is how we detect "no variant".
-                const text = this.trans.instant(variant);
-                await this.sayLines([typeof text === 'string' && text !== variant ? variant : base]);
+                )]);
             } finally {
                 this.residentTalkBusy = false;
             }
@@ -7178,8 +7181,18 @@ export class PlotScene extends DistrictScene {
 
     /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */
     private enterWalk(): void {
+        if (this.staysPlain2d()) return;
         this.home3dWalk.enterRoom();
         if (this.home3dWalk.willShow()) this.hold3dReveal(this.home3dWalk.whenDrawn());
+    }
+
+    /**
+     * A host's plain room has no 3D to walk or to try again, where only the
+     * camp's failed: that view is the old rooms'. A device that draws none
+     * at all goes in as ever, and is told so by the room's own notice.
+     */
+    private staysPlain2d(): boolean {
+        return this.visitsPlainRoom() && !this.view2d.cannotDraw();
     }
 
     /**

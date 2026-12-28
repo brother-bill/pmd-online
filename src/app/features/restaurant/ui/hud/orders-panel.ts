@@ -111,9 +111,20 @@ export class OrdersPanel {
     dragStart(kind: PanelDragKind): void {
         const panel = this.options.panel();
         if (!panel || this.drag) return;
-        const { left, top, right, bottom } = panel.getBoundingClientRect();
-        this.drag = new PanelDrag(kind, { left, top, right, bottom }, this.frame(panel));
+        this.drag = new PanelDrag(kind, this.startRect(panel), this.frame(panel));
         this.dragging.set(true);
+    }
+
+    /**
+     * Where it stands as a drag begins: its solved place, which the box on
+     * screen may not show yet when one arrow press follows another at once.
+     * Folded, its height is its head's, as drawn.
+     */
+    private startRect(panel: HTMLElement): NoticeRect {
+        const { left, top, right, bottom } = panel.getBoundingClientRect();
+        const at = this.placement.placed()?.rect;
+        if (!at) return { left, top, right, bottom };
+        return this.folded() ? { ...at, bottom: at.top + (bottom - top) } : at;
     }
 
     dragMove({ dx, dy }: LibGameDragDelta, byPointer: boolean): void {

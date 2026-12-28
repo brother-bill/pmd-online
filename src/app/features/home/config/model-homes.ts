@@ -19,6 +19,9 @@ import { RANK_TIERS } from '../../../shared/config/rank.config';
  * home exactly as it treats a peer's snapshot, which is what keeps visiting
  * one code path instead of two.
  *
+ * What stands indoors in 3D is `model-home-rooms.ts`; the `rooms` here are the
+ * yard and the plain 2D room's.
+ *
  * The cast is doc 20's (doc 22 §3.1): the Bidoof gang's "investment
  * property", Chansey's filed-and-labelled house, and one that is boarded up
  * and gray, for later.
