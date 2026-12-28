@@ -199,6 +199,17 @@ keeps the client and api-time consuming identical schema + seed logic.
     said after the reload, and nothing is pushed in between
     (`SyncService.reloadIfRestoredInPlay`). A guest's run is replaced whole
     by the account's save, never merged into it.
+  - **A save refused over a registered Pokémon is said** (owner-approved
+    text, 2026-12-28). api-time refuses the whole save, a fork included,
+    when a sealed Pokémon is not what the Guild Register says (400
+    `register.sync.species-mismatch`). The banner says so once
+    (`transfer.sync.registerMismatch`, naming the species), and the line
+    comes down when the save is backed up again
+    (`SyncService.refusedByRegister`, `register-refusal.ts`).
+  - **A loaded save file goes up as a fork.** Load save file is the player's
+    choice of that save, so its pushes carry `fork=true` until one is stored,
+    across the reload in between (`loaded-file.ts`). A cloud save that moved
+    on meanwhile is still asked about first.
 - Quiz is repeatable forever from the hub quiz tent (doc 08 §6) — retakes
   add a new starter to the roster as its leader and end a Town look, never
   reset `quizCompletedAt`.
