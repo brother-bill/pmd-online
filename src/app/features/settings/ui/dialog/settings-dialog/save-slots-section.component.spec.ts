@@ -52,6 +52,7 @@ describe('Settings → Save slots', () => {
             accountBackup?: boolean;
             account?: boolean;
             registeredLeftBehind?: number;
+            heldByOtherSlot?: readonly string[];
         } = {},
     ): Promise<HTMLElement> {
         stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block, ...options });
@@ -430,6 +431,57 @@ describe('Settings → Save slots', () => {
             await pick(host);
             expect(confirm).toHaveBeenCalled();
             expect(loadFile).not.toHaveBeenCalled();
+        });
+
+        describe('a file holding Pokémon the other slot already has (owner 2026-12-28)', () => {
+            const shared = {
+                ...BLOB,
+                profile: { ...BLOB.profile, heroRosterId: 'hero', storyFlags: {} },
+                roster: [{ id: 'hero', partySlot: 0 }, { id: 'a', partySlot: 1 }, { id: 'b', partySlot: -1 }],
+            } as unknown as PmdSaveBlob;
+            const body = () => (confirm.mock.calls[0]?.[0] as { body: string }).body;
+
+            async function picked(heldByOtherSlot: readonly string[]): Promise<HTMLElement> {
+                const host = await render(undefined, null, { heldByOtherSlot });
+                files.read.mockResolvedValue({ ok: true, blob: shared, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+                await pick(host);
+                return host;
+            }
+
+            it('warns before anything is loaded, and loads the file without them on a yes', async () => {
+                await picked(['a', 'b']);
+                expect(body()).toContain('2 Pokémon in this file are already in Slot 2. They stay there, and this save loads without them.');
+                expect(body()).not.toContain('hero');
+                expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ defaultTo: 'cancel' }));
+                expect(loadFile.mock.calls[0]![0].roster.map(entry => entry.id)).toEqual(['hero']);
+            });
+
+            it('has its own line for one, and says when that is the hero', async () => {
+                await picked(['hero']);
+                expect(body()).toContain('1 Pokémon in this file is already in Slot 2. It stays there, and this save loads without it.');
+                expect(body()).toContain("That includes the file's hero, so another Pokémon from the file becomes the hero.");
+                expect(loadFile.mock.calls[0]![0].roster).toMatchObject([{ id: 'a', partySlot: 0 }, { id: 'b' }]);
+            });
+
+            it('changes nothing on Cancel', async () => {
+                confirm.mockResolvedValue(false);
+                await picked(['a']);
+                expect(confirm).toHaveBeenCalledTimes(1);
+                expect(loadFile).not.toHaveBeenCalled();
+            });
+
+            it('refuses a file with nobody left to load, in words, and asks nothing', async () => {
+                const host = await picked(['hero', 'a', 'b']);
+                expect(status(host)).toContain('Every Pokémon in that file is already in Slot 2, so there is no team to load. Nothing changed.');
+                expect(confirm).not.toHaveBeenCalled();
+                expect(loadFile).not.toHaveBeenCalled();
+            });
+
+            it('loads the very file, with no warning, when they share none', async () => {
+                await picked([]);
+                expect(body()).not.toContain('already in Slot');
+                expect(loadFile.mock.calls[0]![0]).toBe(shared);
+            });
         });
 
         it('says nothing changed when the load is refused after the question', async () => {

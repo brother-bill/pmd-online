@@ -32,8 +32,10 @@ import {
     type ResetMigration,
 } from './open-save-database';
 import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-database';
+import { slotRosterIds } from './slot-roster-ids';
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
+import type { SaveSlotId } from '@singularity/pmd-contracts';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import { clearVerifiedBase } from '../sync/verified-base';
 import { withSkipMemberIds } from '../save/member-ids';
@@ -1296,6 +1298,15 @@ export class DatabaseService {
      */
     saveSettled(): Promise<void> {
         return (this.saveOperations ?? Promise.resolve()).then(() => undefined);
+    }
+
+    /**
+     * The roster ids in `slot`'s save on this device, a slot this page is not
+     * playing; null when there is none to read. Its database is only read
+     * (`slot-roster-ids.ts`), never opened as a save.
+     */
+    rosterIdsInSlot(slot: SaveSlotId): Promise<ReadonlySet<string> | null> {
+        return slotRosterIds(this.indexedDbSeam?.indexedDB ?? globalThis.indexedDB, saveDatabaseName(slot));
     }
 
     /**

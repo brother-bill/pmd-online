@@ -23095,6 +23095,9 @@
             "confirm": {
                 "title": "Load this save into Slot {{slot}}?",
                 "body": "{{team}} from the file (downloaded {{date}}) replaces {{current}}, the save in Slot {{slot}} on this device. The game then restarts.",
+                "heldOne": "1 Pokémon in this file is already in Slot {{other}}. It stays there, and this save loads without it.",
+                "heldMany": "{{count}} Pokémon in this file are already in Slot {{other}}. They stay there, and this save loads without them.",
+                "heldHero": "That includes the file's hero, so another Pokémon from the file becomes the hero.",
                 "note": "Slot {{other}} and your settings are not changed. Download the current save first if you may want it back.",
                 "noteAccount": "You are signed in, so Slot {{slot}} on your account becomes this save too. Slot {{other}} and your settings are not changed.",
                 "load": "Load into Slot {{slot}}"
@@ -23104,13 +23107,15 @@
                 "unreadable": "That file could not be read as a save. Nothing changed.",
                 "notSave": "That file is not a PMD Online save file. Nothing changed.",
                 "newer": "That save is from a newer version of the game. Reload the page to update, then try again. Nothing changed.",
-                "invalid": "That save file is damaged or incomplete, so it cannot be loaded. Nothing changed."
+                "invalid": "That save file is damaged or incomplete, so it cannot be loaded. Nothing changed.",
+                "allHeld": "Every Pokémon in that file is already in Slot {{other}}, so there is no team to load. Nothing changed."
             },
             "notice": {
                 "downloaded": "Your save was downloaded as {{name}}.",
                 "downloadedSigned": "Your save was downloaded as {{name}}, signed by the server as your account's save.",
                 "downloadedUnsigned": "Your save was downloaded as {{name}} from this device's copy. It is not signed by the server, and it loads just the same.",
                 "downloadFailed": "The save could not be downloaded right now. Try again in a moment.",
+                "checking": "Checking the file against Slot {{other}}.",
                 "loading": "Loading the save file, then restarting.",
                 "refused": "The save file could not be loaded right now. Nothing changed."
             },

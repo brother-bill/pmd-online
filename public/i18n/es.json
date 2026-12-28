@@ -24426,6 +24426,9 @@
             "confirm": {
                 "title": "¿Cargar esta partida en la Ranura {{slot}}?",
                 "body": "{{team}}, del archivo (descargado el {{date}}), sustituye a {{current}}, la partida de la Ranura {{slot}} en este dispositivo. Después el juego se reinicia.",
+                "heldOne": "1 Pokémon de este archivo ya está en la Ranura {{other}}. Se queda allí, y esta partida se carga sin él.",
+                "heldMany": "{{count}} Pokémon de este archivo ya están en la Ranura {{other}}. Se quedan allí, y esta partida se carga sin ellos.",
+                "heldHero": "Eso incluye al héroe del archivo, así que otro Pokémon del archivo pasa a ser el héroe.",
                 "note": "La Ranura {{other}} y tus ajustes no cambian. Descarga antes la partida actual si quizá quieras recuperarla.",
                 "noteAccount": "Has iniciado sesión, así que la Ranura {{slot}} de tu cuenta también pasa a ser esta partida. La Ranura {{other}} y tus ajustes no cambian.",
                 "load": "Cargar en la Ranura {{slot}}"
@@ -24435,13 +24438,15 @@
                 "unreadable": "Ese archivo no se ha podido leer como partida. No ha cambiado nada.",
                 "notSave": "Ese archivo no es un archivo de partida de PMD Online. No ha cambiado nada.",
                 "newer": "Esa partida es de una versión más nueva del juego. Recarga la página para actualizar e inténtalo de nuevo. No ha cambiado nada.",
-                "invalid": "Ese archivo de partida está dañado o incompleto, así que no se puede cargar. No ha cambiado nada."
+                "invalid": "Ese archivo de partida está dañado o incompleto, así que no se puede cargar. No ha cambiado nada.",
+                "allHeld": "Todos los Pokémon de ese archivo ya están en la Ranura {{other}}, así que no hay equipo que cargar. No ha cambiado nada."
             },
             "notice": {
                 "downloaded": "Tu partida se ha descargado como {{name}}.",
                 "downloadedSigned": "Tu partida se ha descargado como {{name}}, firmada por el servidor como la partida de tu cuenta.",
                 "downloadedUnsigned": "Tu partida se ha descargado como {{name}} a partir de la copia de este dispositivo. No está firmada por el servidor, y se carga igual.",
                 "downloadFailed": "Ahora mismo no se ha podido descargar la partida. Inténtalo de nuevo en un momento.",
+                "checking": "Comparando el archivo con la Ranura {{other}}.",
                 "loading": "Cargando el archivo de partida y reiniciando.",
                 "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."
             },

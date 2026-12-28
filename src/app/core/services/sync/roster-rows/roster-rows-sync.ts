@@ -80,6 +80,13 @@ export interface RosterRowsSync {
      * is nothing to ask, so a PUT without rows goes out exactly as before.
      */
     beforePut(account: number, whole: boolean): Promise<SaveRosterRowsMarker | undefined> | null;
+    /**
+     * The Pokémon here that the server keeps no row for though they were
+     * sent (another account's, another save slot's, over the cap). A PUT
+     * marked `push` leaves them out: a roster that is not the rows' is not
+     * stored as sent, and the save the client then names is not the stored one.
+     */
+    unbacked(): ReadonlySet<string>;
     /** The PUT `beforePut` was asked for is over; whatever it held back may go. */
     afterPut(end: PutEnd): void;
     /** Stop pushing: the session moved, or a question about the save is up. Nothing is forgotten. */
@@ -95,6 +102,7 @@ export const ROSTER_ROWS_SYNC = new InjectionToken<RosterRowsSync>('ROSTER_ROWS_
         serverSaid: () => undefined,
         agreed: () => undefined,
         beforePut: () => null,
+        unbacked: () => new Set(),
         afterPut: () => undefined,
         pause: () => undefined,
     }),

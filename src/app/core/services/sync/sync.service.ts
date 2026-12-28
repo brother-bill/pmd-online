@@ -1620,8 +1620,12 @@ export class SyncService {
             if (account === null) return 'failed';
             // Rest and leave's run state, until a PUT carrying it lands (#6247).
             const owed = await this.owedSuspendedRun(account);
+            // Marked, the save goes up with the Pokémon the server keeps a row
+            // for and no others: that is what it stores.
+            const unbacked = rosterRows ? this.rosterRows.unbacked() : null;
+            const pushed = unbacked?.size ? { ...blob, roster: blob.roster.filter(entry => !unbacked.has(entry.id)) } : blob;
             const payload = {
-                ...blob,
+                ...pushed,
                 basedOnRevision: this.adoptedRevision() ?? 0,
                 expectedAccountId: account,
                 ...(owed ? { suspendedRun: owed.state } : {}),
@@ -1717,15 +1721,17 @@ export class SyncService {
                 // The register signs its attestation's mirror from the save
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
-                this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
-                // The server's rows are this roster now. A clamped one is not
-                // what it stored: adopting that (below) says so itself.
+                this.storedSave = await storedSaveOf(pushed, body, account, this.slot, responseRevision(body));
+                // The server's rows are the roster it stored now, which can be
+                // without a Pokémon of this one: another save slot's, or
+                // another account's. A clamped one is not what it stored:
+                // adopting that (below) says so itself.
                 if (!rosterRows && !(isRecord(body) && body['adjusted'] !== undefined)) {
-                    this.rosterRows.agreed({ account, server: kept.roster, device: kept.roster, stored: true });
+                    this.rosterRows.agreed({ account, server: echoedRoster(body) ?? kept.roster, device: kept.roster, stored: true });
                 }
                 // Stored clamped: the server's copy is the save from now on.
                 // The clamps' paths index the save as pushed, before any drop.
-                await this.adoptAdjusted(blob, body, account);
+                await this.adoptAdjusted(pushed, body, account);
                 // Last: a line one of the steps above raised is said once,
                 // and this one comes back with the next push.
                 this.tellRegisteredElsewhere(body, account);
@@ -3814,6 +3820,28 @@ export class SyncService {
     }
 
     /**
+     * The roster ids the account's save in `slot` holds on the server, for a
+     * slot this page is not playing (Settings → Load save file). Only asks:
+     * nothing here is weighed, adopted or remembered. Null for a guest, for
+     * no answer, for one about another account or slot, and for a slot the
+     * server has no save of.
+     */
+    async storedRosterIds(slot: WorldTicketRequest['slot']): Promise<ReadonlySet<string> | null> {
+        const account = this.userId();
+        if (!this.auth.isSignedIn() || this._authPaused() || account === null) return null;
+        const res = await pmdRoute(
+            pmdSave.pmdGetSave,
+            { query: { slot: String(slot) as '1' | '2' } },
+            { http: this.http, schema: SAVE_ANSWER, timeoutMs: SAVE_SYNC.otherSlotTimeoutMs, session: this.auth },
+        );
+        if (!res.ok || isOtherAccount(res.data, account) || account !== this.userId()) return null;
+        // An api-time from before slots says no slot, and its save is slot 1's.
+        const answered = SaveResponseSchema.pick({ slot: true, blob: true }).safeParse(res.data);
+        if (!answered.success || !answered.data.blob || (answered.data.slot ?? DEFAULT_SAVE_SLOT) !== slot) return null;
+        return new Set(answered.data.blob.roster.map(entry => entry.id));
+    }
+
+    /**
      * Settings → Download save, signed (parent #5690): the slot in use as the
      * `pmd-online-save` file api-time signs (`POST /pmd/save/export`), as the
      * text to write, or null when there is none to be had, and the caller
@@ -4034,10 +4062,25 @@ function echoedSavedAt(body: unknown): string | null {
     return typeof savedAt === 'string' ? savedAt : null;
 }
 
+/** The save as stored, which a PUT's answer carries only when that is not the save it was sent. */
+function echoedBlob(body: unknown): Record<string, unknown> | null {
+    const blob = isRecord(body) ? body['blob'] : null;
+    return isRecord(blob) ? blob : null;
+}
+
+/** `echoedBlob`'s roster, or null when there is none this build can read. */
+function echoedRoster(body: unknown): PmdSaveBlob['roster'] | null {
+    const parsed = PmdSaveBlobSchema.shape.roster.safeParse(echoedBlob(body)?.['roster']);
+    return parsed.success ? parsed.data : null;
+}
+
 /**
  * What a PUT that landed stored, as a world ticket names it: the hash of the
- * blob sent, which api-time stores verbatim (the revision handshake's
- * `basedOnRevision` and `expectedAccountId` ride beside it, never in it). Null
+ * answer's `blob` when the server stored something else than it was sent (it
+ * left out a Pokémon another save slot, another account or another game
+ * holds), and of the blob sent otherwise, which api-time stores verbatim (the
+ * revision handshake's `basedOnRevision` and `expectedAccountId` ride beside
+ * it, never in it). Null
  * for a push the server stored clamped (`adjusted`): its copy is not this
  * device's save until the client adopts it, and a ticket must not vouch for a
  * save the player does not hold. Null as well where the page cannot hash (no
@@ -4052,7 +4095,7 @@ async function storedSaveOf(
 ): Promise<(WorldTicketRequest & { readonly userId: number }) | null> {
     if (isRecord(body) && body['adjusted'] !== undefined) return null;
     try {
-        return { userId, slot, revision, blobHash: await saveBlobHash(sent) };
+        return { userId, slot, revision, blobHash: await saveBlobHash(echoedBlob(body) ?? sent) };
     } catch {
         return null;
     }
