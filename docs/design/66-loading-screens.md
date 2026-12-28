@@ -64,6 +64,11 @@ overlay, so it covers the incoming scene's HUD too).
   again. The dungeon has no Try again: its create starts a run, and a second
   start is not a retry. Its way out is the main menu, where Play resumes the
   run.
+- **No language pack.** The quiz cannot be read without one, so it waits for
+  it under this card (`LanguagePackService.ready()`, PMD-ONLINE-HZ), and the
+  card offers Try again each time it does not come. Its words are then the
+  boot notice's, which `index.html` carries, in the player's language. There
+  is no such row for Main menu, so that button is left out.
 - **Main menu** sends whichever scene is live to the main menu, the same
   recovery the tutorial-skip failure uses.
 - **The time limit** is above `spriteRequestTimeoutMs` (20 s). One sprite that

@@ -10,12 +10,30 @@ import {
 } from '../../../../core/services/scene/scene-loading.service';
 import { RegionIconComponent } from '../../region-icon/region-icon.component';
 import { BALANCE } from '../../../config/balance.config';
+import { resolveStartLanguage } from '../../../config/language.config';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { pageBootText, type BootNoticeRow } from '../../../../core/boot/boot-notice-text';
 
 const PAD = {
     select: 'loadingCurtainSelect',
     left: 'loadingCurtainLeft',
     right: 'loadingCurtainRight',
 } as const;
+
+/**
+ * The card's lines when no language pack came: the boot notice's, which the
+ * page carries inline. Main menu has no such row, so that button is left out.
+ */
+const WITHOUT_PACK: Readonly<Record<string, BootNoticeRow>> = {
+    'story.loading.retry': 'retry',
+    'story.loading.reload': 'reload',
+    'story.loading.progress': 'step_download',
+    'story.loading.status.loading': 'step_download',
+    'story.loading.status.slow': 'slow',
+    'story.loading.status.offline': 'slow',
+    'story.loading.status.stalled': 'stuck',
+    'story.loading.status.stopped': 'stuck',
+};
 
 /**
  * The loading curtain (doc 66, concept A, owner 2026-10-28): black over
@@ -51,6 +69,9 @@ const PAD = {
  * 2026-11-06). On a lift they go first, in the opening share of the fade
  * (`BALANCE.sceneLoading.cardLiftShare`), so the place's name is gone before the scene shows
  * through rather than hanging over it and its HUD.
+ *
+ * With no language pack at all (the quiz waits under this card for one,
+ * PMD-ONLINE-HZ) its lines are the boot notice's (`WITHOUT_PACK`).
  */
 @Component({
     selector: 'app-scene-loading-curtain',
@@ -60,6 +81,7 @@ const PAD = {
     template: `
         @if (loading.curtain(); as curtain) {
             <div class="curtain" data-nosnippet
+                [attr.lang]="withoutPack() ? startLanguage : null"
                 [class.covering]="curtain.coverMs > 0"
                 [class.revealing]="curtain.revealing"
                 (animationend)="coverEnded($event, curtain.visit)"
@@ -103,7 +125,7 @@ const PAD = {
                                 <button type="button" libGameBtn variant="secondary"
                                     (click)="loading.retry()">{{ t('story.loading.retry') }}</button>
                             }
-                            @if (curtain.canExit) {
+                            @if (curtain.canExit && !(curtain.canRetry && withoutPack())) {
                                 <button type="button" libGameBtn variant="secondary"
                                     (click)="loading.exit()">{{ exitText() }}</button>
                             }
@@ -235,6 +257,11 @@ export class SceneLoadingCurtainComponent {
     private readonly document = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly cardLiftShare = BALANCE.sceneLoading.cardLiftShare;
+    protected readonly startLanguage = resolveStartLanguage(
+        inject(UiSettingsService).language(),
+        this.document.defaultView?.navigator.language,
+    );
+    private readonly bootText = pageBootText(this.document, this.startLanguage);
 
     /** The cover fade reached black on screen: a 3D view may go behind it now (`whenCoverPainted`). */
     protected coverEnded(event: AnimationEvent, visit: number): void {
@@ -305,7 +332,15 @@ export class SceneLoadingCurtainComponent {
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {
-        return String(this.trans.instant(key, params));
+        const text = String(this.trans.instant(key, params));
+        const row = WITHOUT_PACK[key];
+        return text === key && row ? this.bootText?.[row] ?? key : text;
+    }
+
+    /** No language pack to read, and the page's own words to use instead. */
+    protected withoutPack(): boolean {
+        const key = 'story.loading.retry';
+        return this.bootText !== null && this.trans.instant(key) === key;
     }
 
     private text(line: LoadingText): string {

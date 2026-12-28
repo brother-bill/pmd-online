@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { InteractivityChecker } from '@angular/cdk/a11y';
@@ -17,6 +18,8 @@ import {
     type BeginLoading,
 } from '../../../../core/services/scene/scene-loading.service';
 import { CONNECTION_HEALTH } from '../../../../core/services/scene/connection-health';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import ES from '../../../../../../public/i18n/es.json';
 import { BALANCE } from '../../../config/balance.config';
 import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
 
@@ -91,6 +94,41 @@ describe('SceneLoadingCurtainComponent', () => {
         expect(getComputedStyle(host.querySelector<HTMLElement>('.curtain')!).pointerEvents).toBe('none');
         expect(getComputedStyle(actions).pointerEvents).toBe('auto');
         expect(actions.querySelectorAll('button')).toHaveLength(2);
+    });
+
+    describe('with no language pack, on the real page (PMD-ONLINE-HZ)', () => {
+        const inline = /<script type="application\/json" id="pmd-boot-notice-text">[\s\S]*?<\/script>/
+            .exec(readFileSync('src/index.html', 'utf8'))![0];
+        const page = document.createElement('div');
+
+        beforeEach(() => {
+            page.innerHTML = inline;
+            document.body.append(page);
+        });
+        afterEach(() => page.remove());
+
+        it("says the boot notice's words in the player's language, and leaves out the button it has none for", () => {
+            TestBed.inject(UiSettingsService).setLanguage('es');
+            loading.begin('PersonalityQuizScene', { retry: vi.fn(), exit: vi.fn() });
+            loading.fail('PersonalityQuizScene');
+            const host = render();
+            expect(host.querySelector('.line')?.textContent?.trim()).toBe(ES.boot_notice.stuck);
+            expect([...host.querySelectorAll('.actions button')].map(button => button.textContent?.trim()))
+                .toEqual([ES.boot_notice.retry]);
+            expect(host.querySelector('.curtain')?.getAttribute('lang')).toBe('es');
+            expect(host.textContent).not.toContain('story.loading');
+        });
+
+        it('keeps its own words and both buttons once there is a pack', () => {
+            const words = TestBed.inject(TranslationService) as { instant: (key: string) => string };
+            words.instant = key => `[${key}]`;
+            loading.begin('PersonalityQuizScene', { retry: vi.fn(), exit: vi.fn() });
+            loading.fail('PersonalityQuizScene');
+            const host = render();
+            expect([...host.querySelectorAll('.actions button')].map(button => button.textContent?.trim()))
+                .toEqual(['[story.loading.retry]', '[story.loading.exit]']);
+            expect(host.querySelector('.curtain')?.hasAttribute('lang')).toBe(false);
+        });
     });
 
     it('renders nothing once the curtain is up', async () => {

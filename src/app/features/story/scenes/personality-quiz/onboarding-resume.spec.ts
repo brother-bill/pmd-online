@@ -93,7 +93,8 @@ function fixture(seed: { profile?: Partial<PmdProfile>; roster?: PmdRosterEntry[
         const data = new Map<unknown, unknown>();
         const stand = Object.assign(Object.create(PersonalityQuizScene.prototype), {
             trans: { instant: (key: string) =>
-                opts.questions === 'pack' ? packText(key) : key === 'personality_quiz.questions' ? { q1: {} } : key },
+                opts.questions === 'pack' ? packText(key) : key === 'personality_quiz.questions'
+                    ? { q1: { title: 'q1', options: { 0: { text: 'a' } } } } : key },
             logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn() },
             menuController: { openMenu: vi.fn(), clear: vi.fn() },
             uiSfx: { play: vi.fn() },
