@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { isRecord } from '../../../../shared/lib/util/is-record';
 import { QUIZ_CONFIG } from './game-config';
 
 /**
@@ -135,6 +136,27 @@ export function isQuizLength(value: unknown): value is QuizLength {
 /** How many questions a sitting of this length asks. */
 export function quizQuestionCount(length: QuizLength): number {
     return QUIZ_CONFIG.modes[length].questionCount;
+}
+
+/** One question as the language pack holds it. */
+export interface QuizQuestion {
+    title: string;
+    options: Readonly<Record<string, { text: string }>>;
+}
+
+/**
+ * `value` as a question that can be asked, or null for anything else. With
+ * no pack loaded `instant` answers with the key, a string, which is truthy
+ * and has indexes that look like question ids (PMD-ONLINE-HZ).
+ */
+export function askableQuestion(value: unknown): QuizQuestion | null {
+    if (!isRecord(value) || !isRecord(value['options']) || !Object.keys(value['options']).length) return null;
+    return value as unknown as QuizQuestion;
+}
+
+/** The ids of the questions `pool` (the pack's `personality_quiz.questions`) can ask. */
+export function askableQuestionIds(pool: unknown): string[] {
+    return isRecord(pool) ? Object.keys(pool).filter(id => askableQuestion(pool[id])) : [];
 }
 
 /** `offeredPoints` per scoring table, worked out once a question: the tables never change. */
