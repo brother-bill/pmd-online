@@ -17829,6 +17829,7 @@
         "transfer.sync.newForAccount": ["630e5f285ac7ec23","630e5f285ac7ec23"],
         "transfer.sync.otherAccount": ["c8a08330604c7f9f","c8a08330604c7f9f"],
         "transfer.sync.paused": ["478e35b06237f510","478e35b06237f510"],
+        "transfer.sync.registerMismatch": ["eb13b613be681225","eb13b613be681225"],
         "transfer.sync.registeredElsewhereMany": ["dd47edf64c785066","dd47edf64c785066"],
         "transfer.sync.registeredElsewhereOne": ["0fc6cb5518424816","0fc6cb5518424816"],
         "transfer.sync.restoredReload": ["017a1d45a96daca7","017a1d45a96daca7"],
