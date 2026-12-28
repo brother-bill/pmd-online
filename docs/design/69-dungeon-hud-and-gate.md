@@ -600,8 +600,8 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **Low on space** (owner 2026-12-27, §7): the eight are in the bar, or where
 they do not fit behind one button, never both. In small room, a phone held
 upright included, the slots that hold an item scroll in one slim row. On its
-side the slim row has the first slots that fit, up to four, and always the
-button that opens all eight (§7).
+side the slim row never has room for the eight, so it has the button alone
+(§7).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1511,15 +1511,15 @@ short side ≤ 500px):
     smallest, 83 at the largest; a name on two lines takes 46), above START.
     First each known move, with its name, type and PP (or the word for why it
     is shut), then the items button on top of Bag, both as icons at half the
-    height (24 CSS px at the least), then the first quick slots. They are the
+    height (24 CSS px at the least). They are the
     bar's own buttons drawn small, with the same names for a screen reader.
     - **The items button is always there** (owner 2026-12-27: "the quickslot
       can't be hidden"). It opens all eight slots over the row until one is
-      picked, Escape or B, or a press beside them.
+      picked, Escape or B, or a press beside them. No slot stands in the row as
+      well (owner 2026-12-28: "we shouldn't be showing quickslot items in two
+      places").
     - **The moves come first, then those two.** A long name takes two lines at
-      the HUD's text floor ("Dynamic / Punch"), and a slot is left out before
-      a name is squeezed (`slimSlotCount`): none at 640×360, four at 844×390,
-      two there beside a notch. The Menu button is drawn only while the touch
+      the HUD's text floor ("Dynamic / Punch") where the row is narrow. The Menu button is drawn only while the touch
       buttons are hidden, since START is it.
     - **It never pages** and has no arrows.
   - **A notch and the home bar** (owner 2026-12-27: the party panel was under

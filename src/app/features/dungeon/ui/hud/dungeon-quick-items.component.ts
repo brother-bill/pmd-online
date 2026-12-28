@@ -111,9 +111,8 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
  * - `row`: one slim row. The slots that hold an item scroll sideways (a
  *   swipe, the wheel, focus, and an arrow on a side with more), and Bag and
  *   Menu stand still at their right. Shift+n and R have all eight.
- * - A phone on its side (`slimSlots`): the first slots that fit beside the
- *   moves, which may be none, and always the button that opens all eight,
- *   on top of Bag at half its height (owner 2026-12-27).
+ * - A phone on its side (`slim`): that button too, on top of Bag at half its
+ *   height, and no slot in the row (owner 2026-12-28).
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -131,7 +130,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
         // After the roving toolbar's own keydown (it is a descendant): the
         // strip's cross-page moves land here (onStripKeydownCapture).
         '(keydown)': 'settleStripFocus()',
-        '[class.slim]': 'slimSlots() !== null',
+        '[class.slim]': 'slim()',
         '[class.low]': "shape() !== 'roomy'",
         '[class.row]': 'row()',
         '[class.panel]': 'panel() || panelOpen()',
@@ -150,10 +149,10 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
-            [hidden]="(slimSlots() === 0 && !panelOpen()) || (panel() && !panelOpen()) || (row() && shownCells().length === 0)"
+            [hidden]="(panel() && !panelOpen()) || (row() && shownCells().length === 0)"
             id="dhud-quick-strip"
             (wheel)="onWheel($event)">
-            @if (slimSlots() === null && !row()) {
+            @if (!slim() && !row()) {
             <button
                 type="button"
                 libGameBtn
@@ -223,7 +222,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
             }
             }
             </div>
-            @if (slimSlots() === null && !row()) {
+            @if (!slim() && !row()) {
             <button
                 type="button"
                 libGameBtn
@@ -269,10 +268,6 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
             </button>
             }
         </div>
-        @if (panelOpen() && slimSlots()) {
-        <!-- Holds the row's place while its slots are in the open panel -->
-        <span class="slots-room" [style.--slots]="slimSlots()" aria-hidden="true"></span>
-        }
         @if (panelOpen()) {
         <!-- A press beside the open panel shuts it and does nothing else: on
              the floor it would be a step, and a turn. -->
@@ -282,7 +277,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
              toolbar of two, Left and Right between them (settleSystemStop
              keeps the one stop when an emptied bag disables Bag). -->
         <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
-            @if (hasPanel()) {
+            @if (panel()) {
             <!-- Only where the bar has no room for the eight slots -->
             <button
                 #panelButton
@@ -315,7 +310,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.items.bag') }}</span>
             </button>
             <!-- A phone on its side has START beside the row for the menu -->
-            @if (slimSlots() === null || !deckShown()) {
+            @if (!slim() || !deckShown()) {
             <button
                 type="button"
                 libGameBtn
@@ -764,9 +759,7 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
                     gap: calc(3 * var(--ui-real-px, 1px));
                 }
 
-                /* Bag is first, beside the moves: the slots are what gives way. */
                 .system {
-                    order: -1;
                     display: grid;
                     grid-auto-flow: column;
                     grid-template-rows: auto auto;
@@ -799,10 +792,6 @@ import { inSight, rowPage, rowShow, type HudBarShape, type RowScroll } from './h
 
                 .label {
                     @include sr-label;
-                }
-
-                .slots-room {
-                    width: calc(var(--slots) * (var(--quick-slot-size) + 3 * var(--ui-real-px, 1px)) - 3 * var(--ui-real-px, 1px));
                 }
 
                 /* No panel behind it here: solid, for the numbers over snow */
@@ -885,7 +874,7 @@ export class DungeonQuickItemsComponent {
         afterNextRender(() => destroyRef.onDestroy(swipe.attach(this.strip().nativeElement)));
         afterRenderEffect(() => {
             this.bagEmpty();
-            this.hasPanel();
+            this.panel();
             this.settleSystemStop();
         });
         afterRenderEffect(() => {
@@ -907,9 +896,9 @@ export class DungeonQuickItemsComponent {
         const box = this.system().nativeElement;
         const bag = box.querySelector<HTMLButtonElement>('.sys.bag');
         // The panel's button is the stop where there is one.
-        const stop = this.hasPanel() ? this.panelButton()?.nativeElement : box.querySelector<HTMLButtonElement>('.sys.menu');
+        const stop = this.panel() ? this.panelButton()?.nativeElement : box.querySelector<HTMLButtonElement>('.sys.menu');
         if (!bag?.disabled || !stop) return;
-        if (!this.hasPanel() || bag.tabIndex === 0) stop.tabIndex = 0;
+        if (!this.panel() || bag.tabIndex === 0) stop.tabIndex = 0;
         bag.tabIndex = -1;
     }
 
@@ -938,14 +927,12 @@ export class DungeonQuickItemsComponent {
 
     protected readonly row = computed(() => this.shape() === 'row');
     /** The eight slots are behind one button, and only there. */
-    protected readonly panel = computed(() => this.shape() === 'cards' && this.inPanel());
-    /** One button opens all eight: on a phone on its side too, whatever slots it has room for. */
-    protected readonly hasPanel = computed(() => this.panel() || this.slimSlots() !== null);
+    protected readonly panel = computed(() => this.slim() || (this.shape() === 'cards' && this.inPanel()));
 
     // ─── the panel ───
 
     private readonly panelAsked = signal(false);
-    readonly panelOpen = computed(() => this.hasPanel() && this.panelAsked());
+    readonly panelOpen = computed(() => this.panel() && this.panelAsked());
     private readonly panelButton = viewChild<ElementRef<HTMLButtonElement>>('panelButton');
 
     /** Opened from the keyboard or a pad (the button holds focus), focus goes on to the first cell. */
@@ -1052,22 +1039,17 @@ export class DungeonQuickItemsComponent {
         return QUICK_SLOT_COUNT + 1 + this.rest().findIndex(stack => stack.bagIndex === bagIndex);
     }
 
-    /**
-     * The slim row of a touch phone on its side (doc 69 §7): how many quick
-     * slots, from the first, there is room for beside the moves. Null
-     * everywhere else: the strip and its pages.
-     */
-    readonly slimSlots = input<number | null>(null);
+    /** The slim row of a touch phone on its side (doc 69 §7): the slots are in the panel, and there is no second page. */
+    readonly slim = input(false);
 
     /** The touch deck is up. */
     protected readonly deckShown = computed(() =>
         touchDeckShown(this.uiSettings.onScreenControls(), this.inputDevice.isTouch(), this.uiSettings.touchButtonsHidden()),
     );
 
-    /** Every page: the quick slots, then the rest of the bag. The slim row is one page, of its slots. */
+    /** Every page: the quick slots, then the rest of the bag. A slim row is one page, of its slots. */
     readonly pages = computed((): StripPage[] => {
-        const slim = this.panelOpen() ? QUICK_SLOT_COUNT : this.slimSlots();
-        if (this.slimSlots() !== null && slim !== null) return [{ kind: 'quick', cells: stripPages(this.cells(), [], QUICK_SLOT_COUNT)[0].cells.slice(0, slim) }];
+        if (this.slim()) return stripPages(this.cells(), [], QUICK_SLOT_COUNT);
         if (this.row()) return stripPages(this.rowItems(), [], QUICK_SLOT_COUNT);
         return stripPages(this.cells(), this.rest(), QUICK_SLOT_COUNT);
     });

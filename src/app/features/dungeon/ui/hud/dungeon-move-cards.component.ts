@@ -626,7 +626,7 @@ interface MoveCard {
                     align-items: stretch;
                     justify-content: center;
                     flex: 0 1 auto;
-                    width: max(194px, calc(78 * var(--ui-real-px, 1px)));
+                    width: max(240px, calc(96 * var(--ui-real-px, 1px)));
                     min-width: chrome.$slim-control;
                     height: chrome.$slim-control;
                     padding: 0 calc(2 * var(--ui-real-px, 1px)) 0 calc(5 * var(--ui-real-px, 1px));

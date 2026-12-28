@@ -81,7 +81,7 @@ import { DungeonVitalsComponent } from './dungeon-vitals.component';
 import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { hudTopRow, itemRow, rowHeight, slotsFitBar, type TopRow } from './hud-fit';
-import { slimBarControlPx, slimRowShort, slimSlotCount } from './quick-items';
+import { slimBarControlPx, slimRowShort } from './quick-items';
 import { DungeonBarLayoutsComponent } from './dungeon-bar-layouts.component';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
@@ -315,7 +315,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                      divider between. The leader moved to the party panel. -->
                 <!-- On a touch phone on its side it is one slim row of the
                      same buttons, always there (owner 2026-12-27, doc 69
-                     §7): the four moves, Bag, then the quick slots that fit. -->
+                     §7): the four moves, then the items button over Bag. -->
                 <div class="bottom-bar" data-wheel-avoid>
                     <app-dungeon-move-cards
                         class="bar-cell"
@@ -329,7 +329,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
-                        [slimSlots]="layout.sideways() ? slimSlots() : null"
+                        [slim]="layout.sideways()"
                         [shape]="layout.barShape() ?? 'roomy'"
                         [inPanel]="slotsInPanel()"
                         [rowCells]="rowFit().cells"
@@ -1106,8 +1106,6 @@ export class DungeonHudOverlayComponent {
     /** The top row round the centered floor counter (`hudTopRow`), . */
     protected readonly topRow = signal<TopRow | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
 
-    /** How many quick slots fit beside the moves on the slim row (`slimSlotCount`). */
-    protected readonly slimSlots = signal(0);
     /** The slim row is too low for a move's name on two lines (`slimRowShort`). */
     protected readonly slimShort = signal(false);
 
@@ -1417,10 +1415,7 @@ export class DungeonHudOverlayComponent {
             this.publishTopLane();
             // CSS px to a design px, which the HUD size setting is part of.
             const scale = this.host.getBoundingClientRect().width / (this.host.clientWidth || 1);
-            if (bar && this.layout.sideways()) {
-                this.slimSlots.set(slimSlotCount(bar.getBoundingClientRect().width, slimBarControlPx(scale), this.corners() ? 1 : 2));
-                this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
-            }
+            if (this.layout.sideways()) this.slimShort.set(slimRowShort(slimBarControlPx(scale)));
             if (bar) this.barRoom.set(bar.clientWidth);
             const was = this.store.hudBarCover();
             const camera = Math.max(0, cover - this.sideLogCover());

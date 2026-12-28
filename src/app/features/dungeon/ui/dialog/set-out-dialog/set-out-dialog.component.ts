@@ -1148,10 +1148,19 @@ function specialRowIdOfNode(nodeId: string): string | null {
             :host([data-short]) app-pmd-dialog-frame.pmd-frame-fill {
                 --pmd-frame-pad-y: calc(3px * var(--ui-chrome, 1));
                 --pmd-frame-pin-pad: 0px;
+                --pmd-dialog-pad-x: calc(4px * var(--ui-chrome, 1));
             }
 
             :host([data-short][data-view='map'][data-layout='wide']) .gate {
                 grid-template-columns: minmax(96px, 108px) minmax(0, 1.35fr) minmax(0, 1fr);
+            }
+
+            /* A long phone: the map is as wide as its height lets it be drawn,
+               so it has no bars above and below (owner 2026-12-28). */
+            @media (min-aspect-ratio: 2/1) {
+                :host([data-short][data-view='map'][data-layout='wide']) .gate {
+                    grid-template-columns: minmax(84px, 96px) minmax(0, 2.1fr) minmax(0, 1fr);
+                }
             }
 
             :host([data-short]) .emblem {

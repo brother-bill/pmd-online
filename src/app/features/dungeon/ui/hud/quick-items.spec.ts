@@ -14,7 +14,6 @@ import {
     restOfBag,
     slimBarControlPx,
     slimRowShort,
-    slimSlotCount,
     stripMove,
     stripPages,
 } from './quick-items';
@@ -410,18 +409,6 @@ describe('the Bag and Menu buttons', () => {
 });
 
 describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-23)', () => {
-    it('draws as many quick slots as fit beside four moves and the bag', () => {
-        // The moves keep room for a long name on two lines, and Bag its place, before a slot is drawn
-        const normal = slimBarControlPx(1.3 / 3);
-        expect(slimSlotCount(318, normal), '640x360').toBe(0);
-        expect(slimSlotCount(396, normal), 'a 812 px phone with a notch').toBe(1);
-        expect(slimSlotCount(522, normal), '844x390').toBe(4);
-        expect(slimSlotCount(522, normal, 2), 'with a Menu button too').toBe(3);
-        expect(slimSlotCount(200, normal), 'no room').toBe(0);
-        expect(slimSlotCount(2000, normal), 'never past the first four').toBe(4);
-        expect(slimSlotCount(522, normal * 2), 'the largest HUD size: the moves come first').toBe(0);
-    });
-
     it("sizes its controls by the HUD size, down to 24 CSS px (owner 2026-12-26)", () => {
         const sideways = [0.75, 1, 2].map(size => slimBarControlPx((1.3 / 3) * size));
         expect(sideways.map(Math.round)).toEqual([31, 42, 83]);
@@ -430,58 +417,41 @@ describe('the slim row of a touch phone on its side (doc 69 §7, owner 2026-12-2
         expect(slimRowShort(sideways[1])).toBe(false);
     });
 
-    it('is the bag and the first quick slots: no arrows or count, Menu only without START, and a key still presses any slot', () => {
-        const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, ORB));
-        view.fixture.componentRef.setInput('slimSlots', 2);
-        view.flush();
-        const row = view.host.querySelector<HTMLElement>('.strip')!;
-        expect(row.hidden).toBe(false);
-        expect(Array.from(row.querySelectorAll('button'), b => (b as HTMLElement).dataset['quickSlot'])).toEqual(['1', '2']);
-        expect(view.host.querySelector('.page-count')).toBeNull();
-        expect(view.host.querySelector<HTMLElement>('.system')!.hidden).toBe(false);
-        expect(view.host.querySelector('.system .bag')).not.toBeNull();
-        expect(view.comp.pageCount()).toBe(1);
-        view.comp.press(2);
-        expect(view.used).toEqual([{ slot: 2, bagIndex: 2 }]);
-        view.fixture.componentRef.setInput('slimSlots', 0);
-        view.flush();
-        expect(row.hidden).toBe(true);
-    });
-
-    it('always has the items button over Bag, which opens all eight and gives the row back when it shuts (owner 2026-12-27)', () => {
+    it('has the slots behind the items button over Bag and nowhere else, and a key still presses any slot (owner 2026-12-28)', () => {
         const view = render([stack(BERRY), stack(SEED), stack(ORB)], slotsOf(BERRY, SEED, null, null, null, null, null, ORB));
+        view.fixture.componentRef.setInput('slim', true);
+        view.flush();
         const strip = view.host.querySelector<HTMLElement>('.strip')!;
-        const drawn = () => (strip.hidden ? 0 : strip.querySelectorAll('button[data-quick-slot]').length);
-        for (const slots of [0, 2]) {
-            view.fixture.componentRef.setInput('slimSlots', slots);
-            view.flush();
-            const button = view.host.querySelector<HTMLButtonElement>('.system .quick')!;
-            expect(button.nextElementSibling?.classList.contains('bag')).toBe(true);
-            expect(button.getAttribute('aria-expanded')).toBe('false');
-            expect(drawn(), `${slots} beside the moves`).toBe(slots);
-            // A slot the row has no room for hands focus to the button
-            expect(view.comp.quickSlotButton(7)).toBe(button);
-            button.focus();
-            button.click();
-            view.flush();
-            expect(button.getAttribute('aria-expanded')).toBe('true');
-            expect(drawn()).toBe(8);
-            expect(document.activeElement?.getAttribute('data-quick-slot')).toBe('1');
-            strip.querySelector<HTMLButtonElement>('button[data-quick-slot="8"]')!.click();
-            view.flush();
-            expect(view.used.at(-1)).toEqual({ slot: 7, bagIndex: 2 });
-            expect(drawn()).toBe(slots);
-            expect(document.activeElement).toBe(button);
-        }
+        const button = view.host.querySelector<HTMLButtonElement>('.system .quick')!;
+        expect(button.nextElementSibling?.classList.contains('bag')).toBe(true);
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(strip.hidden).toBe(true);
+        expect(view.comp.pageCount()).toBe(1);
+        view.comp.press(7);
+        expect(view.used).toEqual([{ slot: 7, bagIndex: 2 }]);
+        // A slot that is put away hands focus to the button
+        expect(view.comp.quickSlotButton(7)).toBe(button);
+        button.focus();
+        button.click();
+        view.flush();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(strip.hidden).toBe(false);
+        expect(strip.querySelectorAll('button')).toHaveLength(8);
+        expect(document.activeElement?.getAttribute('data-quick-slot')).toBe('1');
+        strip.querySelector<HTMLButtonElement>('button[data-quick-slot="2"]')!.click();
+        view.flush();
+        expect(view.used.at(-1)).toEqual({ slot: 1, bagIndex: 1 });
+        expect(strip.hidden).toBe(true);
+        expect(document.activeElement).toBe(button);
         // Beside eight slots in the bar there is no such button
-        view.fixture.componentRef.setInput('slimSlots', null);
+        view.fixture.componentRef.setInput('slim', false);
         view.flush();
         expect(view.host.querySelector('.system .quick')).toBeNull();
     });
 
     it('leaves Tab one stop on the pair when the bag runs out', () => {
         const view = render([stack(BERRY)], slotsOf(BERRY));
-        view.fixture.componentRef.setInput('slimSlots', 0);
+        view.fixture.componentRef.setInput('slim', true);
         view.flush();
         view.host.querySelector<HTMLButtonElement>('.system .bag')!.focus();
         view.inventory.set([]);
