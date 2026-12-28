@@ -9,6 +9,7 @@ import { FloorHost } from '../lib/floor-host';
 import { localItemKey, wireIntent } from '../lib/floor-item-wire';
 import { isPlayerGoods, liesOnFloor } from '../lib/party-goods';
 import { electHost } from '../lib/host-election';
+import { OwnUpkeep } from '../lib/own-upkeep';
 import {
     applyEvent,
     brokenWallLedger,
@@ -787,6 +788,7 @@ export class FloorSyncService {
             shopTransactionWatermark(snapshot, this.session.selfId),
         );
         this.pendingSpends = [];
+        this.ownUpkeep.reset();
         this.lastActions.clear();
         // The round counter jumped with the floor, and no world tick ran for
         // the rounds it skipped (or the rounds it went back over). The
@@ -1016,6 +1018,8 @@ export class FloorSyncService {
      * ordered delivery watermark. They never expire merely because lagged.
      */
     private pendingSpends: number[] = [];
+    /** Which of our own turns the rounds age, and which age at the step. */
+    private readonly ownUpkeep = new OwnUpkeep();
     /**
      * Optimistic pickups awaiting an `itemClaimed` confirmation, by "x,y".
      *
@@ -1454,9 +1458,10 @@ export class FloorSyncService {
     /**
      * The round completed — every client runs exactly ONE world tick
      * (enemy + world phases). The host's tick also simulates enemy AI and
-     * broadcasts the resulting enemyActed events.
+     * broadcasts the resulting enemyActed events. `ages`: this round took a
+     * turn of ours, so its tick runs our own upkeep (`OwnUpkeep`).
      */
-    onRoundAdvanced?: (round: number, engaged: boolean) => void | Promise<void>;
+    onRoundAdvanced?: (round: number, ages: boolean) => void | Promise<void>;
     /**
      * The floor's round counter was REPLACED rather than advanced: we
      * adopted a whole floor (a cold join, or the handover to a host that
@@ -1688,15 +1693,19 @@ export class FloorSyncService {
     }
 
     /**
-     * Is OUR player engaged — the same predicate the round gate uses
-     * (`engagedPeers`: in combat range, or already acted this round)?
-     * The turn engine reads it to decide whether our personal upkeep
-     * (belly/DoT/regen) rides the shared round or our own actions.
-     * No floor state yet = not engaged: exploring, not fighting.
+     * Our player is about to report a committed step: does its upkeep run
+     * now? Not when the floor will charge the step to a round, whose tick
+     * runs it (`OwnUpkeep`). Asked before the report, which can close that
+     * round on the spot.
      */
-    isSelfEngaged(): boolean {
+    ownStepAges(to: GridPos, spd?: number): boolean {
         if (!this.state) return false;
-        return engagedPeers(this.state).has(this.session.selfId);
+        const self = this.session.selfId;
+        return this.ownUpkeep.step(
+            to,
+            stepSpendsAction(this.state, self),
+            clampAllowance(spd, this.state.peers[self]?.allowance ?? 1),
+        );
     }
 
     /** Has the shared (host-ordered) state recorded this enemy as dead? */
@@ -2144,6 +2153,7 @@ export class FloorSyncService {
         this.lastActions.clear();
         this.sweepStrikes.clear();
         this.pendingSpends = [];
+        this.ownUpkeep.reset();
         this.reseating = false;
         this.cutsceneSince.clear();
         this.intentOutbox = createOutbox();
@@ -3923,6 +3933,17 @@ export class FloorSyncService {
         const selfBefore = before.peers[this.session.selfId]?.spent ?? 0;
         const selfAfter = this.state.peers[this.session.selfId]?.spent ?? 0;
         if (selfAfter > selfBefore) this.pendingSpends.shift();
+        if (event.body.kind === 'peerMoved' && event.body.peerId === this.session.selfId) {
+            // A step past the allowance (the host had timed the turn out)
+            // is the charged turn's, though it raises nothing.
+            const allowance = this.state.peers[this.session.selfId]?.allowance ?? 1;
+            this.ownUpkeep.landed(
+                event.body.to,
+                selfAfter > selfBefore || selfAfter >= allowance,
+                allowance,
+                event.body.swap === true,
+            );
+        }
 
         // HUD flavor: remember the last committed action per peer this round
         if (event.body.kind === 'peerMoved') {
@@ -4202,6 +4223,7 @@ export class FloorSyncService {
         if (event.body.kind === 'moveRejected' && event.body.peerId === this.session.selfId) {
             mplog('resync', `move rejected (${event.body.reason}) — rolling back to`, event.body.at);
             this.pendingSpends.shift();
+            this.ownUpkeep.refused();
             this.onMoveRejected?.(event.body.at, event.body.reason);
         }
 
@@ -4402,7 +4424,10 @@ export class FloorSyncService {
             const generation = this.floorGeneration;
             const tick = this.onRoundAdvanced?.(
                 event.body.round,
-                engagedPeers(before).has(this.session.selfId),
+                this.ownUpkeep.roundClosed(
+                    selfBefore,
+                    !isDowned(before, this.session.selfId) && !isAtStairs(before, this.session.selfId),
+                ),
             );
             if (tick) {
                 this.waitForEffect(tick.then(() => {

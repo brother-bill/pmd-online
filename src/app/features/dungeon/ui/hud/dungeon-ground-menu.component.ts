@@ -151,7 +151,7 @@ import { PmdCursorRailComponent } from '../../../../shared/components/cursor-lis
 import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
-import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import {
     defaultPpOfferIndex,
     emptiestMemberIndex,

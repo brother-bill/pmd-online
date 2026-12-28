@@ -964,7 +964,7 @@ export class SyncService {
                 this.save.getRoster(),
                 // All of it: what the upload leaves out is gone at the next restore.
                 this.save.getBag({ converted: true, moving: true }),
-                this.save.getStorage({ converted: true, restocks: true }),
+                this.save.getStorage({ converted: true, restocks: true, moving: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),

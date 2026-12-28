@@ -1,11 +1,12 @@
-import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
-import { getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
-import type { InventoryItem } from '../turn-system';
+import { DUNGEON_ITEM_ACTIONS } from '../../config/input-bindings.config';
+import { getItemDef, isThrowOnlyItem } from '../../config/item-registry';
+import type { ItemStack } from '../items/item-stacking';
 
 /**
  * The player's quick slots (#6105): eight slots the player fills from the
  * bag, one item each, never auto-filled. This file is the model; the store
- * is `QuickSlotsService` (`features/dungeon/services/quick-slots/`).
+ * is `QuickSlotsService` (`features/dungeon/services/quick-slots/`). In `shared/`
+ * because Kangaskhan's refill reads the slots too (`quick-slot-refill.ts`).
  *
  * One slot per item key, so the slot count IS the key count: deriving it
  * from `DUNGEON_ITEM_ACTIONS` means a ninth key cannot ship without a ninth
@@ -115,7 +116,7 @@ export interface ResolvedQuickSlot {
  */
 export function resolveQuickSlots(
     slots: QuickSlotAssignment,
-    inventory: readonly InventoryItem[],
+    inventory: readonly ItemStack[],
 ): (ResolvedQuickSlot | null)[] {
     return copyOf(slots).map((itemKey, slot) => {
         if (itemKey === null) return null;

@@ -7121,6 +7121,7 @@
             "back": "Atrás",
             "slots": "{{count}} huecos",
             "stacks": "Se apila hasta {{max}}",
+            "stacks-in-storage": "Solo se apila en el almacén, hasta {{max}}",
             "no-stack": "No se apila",
             "locked": "Bloqueado",
             "on-loan": "{{count}} prestado(s) en casa de {{team}}",
@@ -7177,6 +7178,15 @@
                 "stored": "Guardaste {{count}} objetos de tu bolsa.",
                 "leftover": "{{count}} no cupieron: el almacén está lleno.",
                 "stuck": "{{count}} pegados se quedaron en tu bolsa."
+            },
+            "refill": {
+                "button": "Rellenar ranuras rápidas",
+                "filled": "Del almacén a tu bolsa: {{items}}.",
+                "noStorage": "No queda más en el almacén: {{items}}.",
+                "noRoom": "Sin hueco libre en la bolsa: {{items}}.",
+                "full": "Todos los objetos de tus ranuras rápidas ya tienen la pila completa.",
+                "unset": "No tienes ranuras rápidas asignadas. Asígnalas desde la bolsa, en una mazmorra.",
+                "failed": "No se pudo guardar el relleno. Inténtalo de nuevo."
             },
             "lockedNote": "🔒 {{n}} por encima del límite",
             "home": {

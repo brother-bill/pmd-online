@@ -23,7 +23,7 @@ import { HudAnnouncerService } from './hud-announcer.service';
 import type { DungeonEntitySnapshot } from '../../lib/turn-system/entity-types';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { InventoryItem } from '../../lib/turn-system';
-import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { getItemDef, isThrowOnlyItem, ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';

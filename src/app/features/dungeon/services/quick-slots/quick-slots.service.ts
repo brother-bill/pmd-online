@@ -11,7 +11,7 @@ import {
     parseQuickSlots,
     serializeQuickSlots,
     type QuickSlotAssignment,
-} from '../../lib/quick-slots/quick-slots';
+} from '../../../../shared/lib/quick-slots/quick-slots';
 
 /** The crash report's `where` for a quick-slot write that failed. */
 export const QUICK_SLOTS_WHERE = 'quick-slots';
@@ -21,7 +21,7 @@ export const QUICK_SLOTS_WHERE = 'quick-slots';
  * one string in the profile's settings bag (`QUICK_SLOTS_SETTING`), as the
  * wardrobe (`AppearanceService`) and the Town look keep theirs. The rules
  * (one slot per item, an item with none left keeps its slot) are the
- * model's, `lib/quick-slots/quick-slots.ts`; this only holds and saves them.
+ * model's, `shared/lib/quick-slots/quick-slots.ts`; this only holds and saves them.
  *
  * Nothing is armed in the constructor: `load()` reads the save, and is cheap
  * and safe on every dungeon entry, which is also how a cloud restore since

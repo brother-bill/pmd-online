@@ -1277,28 +1277,24 @@ export class TurnEngine implements TurnEngineContext {
     mpRoundMode?: () => boolean;
 
     /**
-     * MP (doc 10 §3, 2026-07-27): is the local player ENGAGED — in combat
-     * range of an enemy, or having already acted this round? Engagement
-     * decides which clock drives our personal upkeep (belly/DoT/regen):
-     *
-     *  - engaged     → the shared round tick, so a fight stays in lockstep
-     *  - free-roam   → our OWN committed actions, so exploring costs belly
-     *                  but standing still costs nothing
-     *
-     * Before this split, EVERY client ran full upkeep on every completed
-     * round — so a player standing still in an empty corridor starved at the
-     * cadence of a teammate's fight across the floor, with no way to
-     * influence it. Absent (solo) reads as engaged: one clock, classic PMD.
+     * MP (doc 10 §3.2): the leader has committed a step that is about to be
+     * reported. Does its own upkeep (Belly, status clocks, weather, regen)
+     * run now? True for a free step (out of combat), which no round charges:
+     * exploring costs Belly and standing still costs nothing. False for a
+     * step the floor charges to a round: that round's tick runs the upkeep,
+     * as it does for every other action, so a turn is never aged twice.
+     * Asked before the report, which can close that round on the spot.
      */
-    mpSelfEngaged?: () => boolean;
+    mpStepAges?: (to: GridPosition) => boolean;
 
     /**
      * Keep every completed round, including its historical upkeep scope.
      * The returned barrier keeps FloorSync from applying later events until
      * this round has finished. A synthetic wait only wakes the input prompt;
-     * ownership of the tick always stays in this queue.
+     * ownership of the tick always stays in this queue. `ages`: the round
+     * took a turn of ours, so its tick runs our own upkeep too.
      */
-    requestExternalTick(round: number, engaged = this.isSelfEngaged()): Promise<void> {
+    requestExternalTick(round: number, ages = true): Promise<void> {
         if (this.halted) return Promise.reject(new Error('Turn engine has halted'));
         if (this.roundGap !== null) {
             return Promise.reject(new Error(`Turn engine is out of round step: ${this.roundGap}`));
@@ -1318,7 +1314,7 @@ export class TurnEngine implements TurnEngineContext {
         let resolve!: () => void;
         let reject!: (error: Error) => void;
         const done = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-        this.pendingExternalTicks.push({ round, scope: engaged ? 'all' : 'shared', resolve, reject, done });
+        this.pendingExternalTicks.push({ round, scope: ages ? 'all' : 'shared', resolve, reject, done });
         // Before run() (floor reveal / cinematic), retain the round too.
         if (this.running) this.playerAdapter.tickIdleWait();
         this.wakeTurnGate?.();
@@ -2357,9 +2353,6 @@ export class TurnEngine implements TurnEngineContext {
             let playerAction: EntityAction;
             /** The partner's half of a place-swap, walked with the round's batch. */
             let swapWalk: Promise<void> | undefined;
-            /** Set by the down/stairs-wait branch: this "action" is us idling
-             *  out of play, so it must never tick our personal upkeep. */
-            let idlingOutOfPlay = false;
             if (this.pendingExternalTicks.length > 0) {
                 playerAction = { type: 'wait', synthetic: true };
             } else if (this.playerAdapter.stats.hp <= 0 || this.mpFloorDone?.()) {
@@ -2368,7 +2361,6 @@ export class TurnEngine implements TurnEngineContext {
                 // the party unblocked; a revive or the floor advance restores
                 // real prompts
                 playerAction = { type: 'wait' };
-                idlingOutOfPlay = true;
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
             } else if (this.roundGap !== null || (this.externalTurnGate && !this.externalTurnGate())) {
                 // MP round lockstep: allowance spent, or a replay holds input
@@ -2689,6 +2681,9 @@ export class TurnEngine implements TurnEngineContext {
             const mirroredAtHit = this.itemOnWire || strikeOnWire || this.attackMirror?.sent === true;
             const castRefused = hostCastRefused || this.attackMirror?.refused === true;
             this.attackMirror = null;
+            const stepAges = !!this.mpRoundMode?.() && !playerAction.synthetic &&
+                playerAction.type === 'move' && !!playerAction.targetPosition &&
+                this.mpStepAges?.(playerAction.targetPosition) === true;
             if (!playerAction.synthetic && !mirroredAtHit) {
                 this.onPlayerActionCommitted?.(castRefused ? { ...playerAction, moveName: undefined } : playerAction);
             }
@@ -2706,13 +2701,11 @@ export class TurnEngine implements TurnEngineContext {
                         Promise.all([this.playerAdapter.executeAction(playerAction, this), swapWalk]),
                     );
                 }
-                // Free-roam personal clock (doc 10 §3): out of combat our own
-                // actions — and ONLY our own — age this body. The shared world
-                // still ticks on the round; we just stop borrowing a teammate's
-                // fight as our hunger timer.
-                if (!this.isSelfEngaged() && !idlingOutOfPlay) {
+                // Our own clock (doc 10 §3.2): a free step ages this body
+                // here, and every other action in the round it is charged to.
+                if (stepAges) {
                     this.store.setPhase('world');
-                    this.playerAttackedThisTurn = playerAction.type === 'attack';
+                    this.playerAttackedThisTurn = false;
                     await this.processWorldPhase('personal');
                 }
                 // A carried step goes straight on to its round: the yield is
@@ -2923,7 +2916,7 @@ export class TurnEngine implements TurnEngineContext {
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
             this.actedThisTurn.clear();
-            await this.tracked('world-phase', () => this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
+            await this.tracked('world-phase', () => this.processWorldPhase(this.activeExternalTick?.scope));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
             this.store.advanceTurn();
@@ -4087,23 +4080,10 @@ export class TurnEngine implements TurnEngineContext {
      *    Must stay round-locked so every client agrees.
      *
      * Solo runs both together ('all'), which is the classic PMD behaviour.
-     * In a party they split: see `worldScopeForRoundTick`.
+     * In a party they split: a round's tick runs `personal` only when the
+     * round took a turn of ours (`requestExternalTick`), and a free step runs
+     * it by itself (`mpStepAges`).
      */
-    /** Solo (or engaged) reads as engaged — one clock, classic PMD. */
-    private isSelfEngaged(): boolean {
-        if (!this.mpRoundMode?.()) return true;
-        return this.mpSelfEngaged?.() ?? true;
-    }
-
-    /**
-     * Scope for the round tick. Out of combat our upkeep already ran on our
-     * own actions, so the round only brings us the floor's clock — otherwise
-     * a free-roamer would be aged twice (once per step, once per round).
-     */
-    private worldScopeForRoundTick(): WorldPhaseScope {
-        return this.isSelfEngaged() ? 'all' : 'shared';
-    }
-
     private async processWorldPhase(scope: WorldPhaseScope = 'all'): Promise<void> {
         if (scope !== 'shared') {
             if (!(await this.processPersonalWorldPhase())) return;

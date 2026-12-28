@@ -17,7 +17,7 @@ import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGamepadButton, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibToolTipDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT, resolveQuickSlots } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QUICK_SLOTS_WHERE, QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';

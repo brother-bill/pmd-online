@@ -21,7 +21,7 @@ import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { QUICK_SLOTS_SETTING } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOTS_SETTING } from '../../../../shared/lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 
