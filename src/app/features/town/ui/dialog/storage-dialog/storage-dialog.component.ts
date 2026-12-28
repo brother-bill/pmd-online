@@ -31,8 +31,8 @@ import type {
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { EGG_ITEM_ID, describeItem, getItemDef, isEggItem } from '../../../../../shared/config/item-registry';
-import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
-import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
+import { rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
+import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
@@ -1823,9 +1823,10 @@ export class StorageDialogComponent {
      * Everything the icon cannot show, for the label and the panel. It ends
      * on whether the item stacks, because the bag and every storage limit
      * count a stack of up to 99 as one and each copy of anything else as one
-     * (doc 57 §1), and nothing else on screen says which is which: Iron
-     * and Calcium looked like Apples until they cost a space apiece
-     * (Discord, 2026-12-06). Not on the tile: it would say it on every one.
+     * (doc 57 §1), and nothing else on screen says which is which: a Power
+     * Band looks like an Apple until it costs a space apiece (Discord,
+     * 2026-12-06). A vitamin says it stacks in storage alone (owner
+     * 2026-12-27). Not on the tile: it would say it on every one.
      *
      * With bag limits on, a bag pile says its own number instead (doc 104 §8):
      * 99 is storage's.
@@ -1841,11 +1842,10 @@ export class StorageDialogComponent {
         return note ? this.t(note.key, note.params) : '';
     }
 
-    /** "Stacks up to 99" or "Does not stack", in the player's language. */
+    /** "Stacks up to 99", "Stacks only in storage, up to 99" or "Does not stack", in the player's language. */
     private stackNote(itemId: string): string {
-        return isStackable(itemId)
-            ? this.t('story.storage.stacks', { max: BALANCE.itemStackCap })
-            : this.t('story.storage.no-stack');
+        const note = stackNote(itemId);
+        return this.t(note.key, note.params);
     }
 
     /**

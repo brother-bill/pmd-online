@@ -9014,6 +9014,7 @@
             "back": "Back",
             "slots": "{{count}} slots",
             "stacks": "Stacks up to {{max}}",
+            "stacks-in-storage": "Stacks only in storage, up to {{max}}",
             "no-stack": "Does not stack",
             "locked": "Locked",
             "on-loan": "{{count}} on loan at {{team}}",

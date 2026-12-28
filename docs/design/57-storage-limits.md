@@ -17,7 +17,8 @@ one flat, high limit (owner: "it should have a cap, but a high cap"); the
 sections above it say where that changed them. **2026-12-06** (owner, dec7
 review): Kangaskhan counts the way the bag does, a stack of up to 99 as one
 space, and her rank ladder came down with the unit (§2). **2026-12-27**
-(owner): the ladder went up to 200 at Normal and 1,000 at Guildmaster (§2)._
+(owner): the ladder went up to 200 at Normal and 1,000 at Guildmaster (§2),
+and vitamins stack in storage, and only there (§9)._
 
 ---
 
@@ -33,7 +34,7 @@ migration.
 |---|---|---|---|
 | `home` | category `furniture` or `tool` | `slotsForQty`: a stack of up to 99 is 1, a non-stackable piece is 1 | `BALANCE.homeStorageStacksByTier[clampHomeTier(tier)]` |
 | `materials` | category `material` (§7) | `slotsForQty`, as home | `BALANCE.materialShelfStacks` (999), flat |
-| `kangaskhan` | everything else, deposit boxes and evolution items included | `slotsForQty`, as the bag: 18 Apples are 1, 100 Gravelerocks are 2, three Irons are 3 (Iron does not stack) | `rankForRp(rp).storageCap` (§2) |
+| `kangaskhan` | everything else, deposit boxes and evolution items included | `slotsForQty`, as the bag: 18 Apples are 1, 100 Gravelerocks are 2, three Power Bands are 3 (a Power Band does not stack), and 20 Irons are 1, though they are 20 bag slots (§9) | `rankForRp(rp).storageCap` (§2) |
 
 - **Only `qty` counts.** Locked copies (`lockedQty`) are by definition the
   ones over a limit, so they count toward neither, as they do today.
@@ -41,6 +42,9 @@ migration.
   `pmdTownRecords.wardrobe`, so they count toward neither limit.
 - **No home** (no `pmdHome` row, or tier -1) reads index 0, the campsite's
   number.
+- **The four vitamins stack here and nowhere else** (§9), so a row's cost is
+  `storageCost`, which is `slotsForQty` without the bag's limits for every
+  other item.
 - Stacks are laid out from an item's TOTAL stored qty, not row by row, the
   same rule as the bag (doc 30 §1.4).
 
@@ -137,10 +141,12 @@ not change.
   No limit moved.
 
 Which items stack is said where the player looks: the storage dialog ends
-each pile's label and its detail pane on "Stacks up to 99" or "Does not
-stack" (`story.storage.stacks`, `story.storage.no-stack`; not on the tile,
+each pile's label and its detail pane on "Stacks up to 99", "Does not
+stack" or, for a vitamin, "Stacks only in storage, up to 99"
+(`story.storage.stacks`, `story.storage.no-stack`,
+`story.storage.stacks-in-storage`, chosen by `stackNote`; not on the tile,
 where it would repeat on every one), and the wiki's item tables mark each
-item that does not stack.
+item that does not stack, and each that stacks only in storage.
 
 ## §3 The bag is unchanged
 
@@ -168,6 +174,8 @@ rules:
 - `countsByStack(itemId)` (every home item, and the stackable throwables;
   gone since 2026-12-06, when every limit came to count by the stack) and
   `storageCost(itemId, qty)`.
+- `storageStackCap(itemId)`, how many copies one storage space holds, and
+  `stacksOnlyInStorage(itemId)` (§9). Every count here goes through the first.
 - `poolUsage(rows, pool)`, where rows are `StorageRow` (`{itemId, qty, lockedQty?}`).
 - `homeStorageCap(tier | undefined)` and `materialShelfCap()`.
 - `storageRoomFor(rows, itemId, caps)`: the largest qty of that item that
@@ -327,8 +335,44 @@ gate (doc 69 §4).
 
 Pictures: `docs/design/previews/storage-favorites/`.
 
+## §9 Vitamins stack in storage, and only there (2026-12-27)
+
+**Owner:** Protein, Iron, Calcium and Zinc take one space per stack of up to
+99 in Kangaskhan's storage. In the bag, in shops, in trades, in gifts and at
+setting out each copy still counts as one.
+
+- **The rule** is one item field, `ItemDef.stacksInStorage`, and not
+  `stackable: true`, which the bag and trades read too. `storageStackCap` is
+  its only reader that counts, so cost, room, freeing and balancing all agree.
+  Another item joins by getting the field.
+- **What follows with no code of its own:** the counters, both pickers, the
+  make-room panel (throwing 20 Irons away frees one space), the grant
+  planner, the run results and the Pit restock all count through
+  `storage-pools.ts`.
+- **Taking them out** still needs a bag slot a copy: 20 Irons need 20. The
+  picker stops at the free slots, as before.
+- **The note** is the same on the bag's side and on storage's, in town and at
+  the Pit restock, so a pile that is one space here and 20 slots there says
+  why:
+
+  | | Before | Now |
+  |---|---|---|
+  | English | Does not stack | Stacks only in storage, up to 99 |
+  | Spanish | No se apila | Solo se apila en el almacén, hasta 99 |
+  | Japanese | まとめられない | 倉庫でだけ 99こまで まとめられる |
+
+- **Items waiting over the limit** come in by themselves on the next balance
+  (§5): the vitamins already stored shrink to one space per stack, and what
+  waits fills the room. `storage-pools.save.spec.ts` checks that no copy is
+  lost or doubled.
+- **The save** holds one row per item already, so there is no schema,
+  contract or migration change. api-time's admin count
+  (`kangaskhanSlotsUsed`) takes an item of category `drink` as stacking, so it
+  already counts these four this way.
+
 ## Open items
 
 - none (nothing left undone: #1580's rules, numbers, library, balancer and
   counters are built, and so are the materials shelf (§7) and the
-  2026-12-06, 2026-12-09 and 2026-12-27 Kangaskhan ladders (§2))
+  2026-12-06, 2026-12-09 and 2026-12-27 Kangaskhan ladders (§2) and the
+  vitamins' storage stacks (§9))

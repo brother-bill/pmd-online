@@ -256,7 +256,7 @@ describe('StorageDialogComponent', () => {
                 'story.bag.limit.stack', 'story.bag.limit.stack · story.storage.slots', null,
             ]);
             expect(tiles()[1].getAttribute('aria-label')).toMatch(/×11 · story\.storage\.slots · story\.bag\.limit\.stack$/);
-            expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.no-stack');
+            expect(tiles()[2].getAttribute('aria-label')).toContain('story.storage.stacks-in-storage');
             expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
 
             [...el.querySelectorAll<HTMLElement>('[role="tab"]')][1].click();
@@ -267,8 +267,8 @@ describe('StorageDialogComponent', () => {
     });
 
     /**
-     * Owner, 2026-12-06 (Discord: Iron and Calcium do not stack, 18 Apples
-     * are one bag slot): the bag and every storage limit count a stack of
+     * Owner, 2026-12-06 (Discord: 18 Apples are one bag slot, and what does
+     * not stack costs one apiece): the bag and every storage limit count a stack of
      * up to 99 as one and each copy of anything else as one, so the label
      * and the pane say which an item is. The tile does not: it would say it
      * on every one.
@@ -276,19 +276,36 @@ describe('StorageDialogComponent', () => {
     it('says whether a pile stacks, in its label and the pane, never on the tile', async () => {
         vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
             { itemId: 'apple_red', qty: 18, stickyQty: 0 },
-            { itemId: 'iron', qty: 3, stickyQty: 0 },
+            { itemId: 'power_band', qty: 3, stickyQty: 0 },
         ]);
         const el = await render();
-        const [apple, iron] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
+        const [apple, band] = cells(el).map(c => c.querySelector<HTMLButtonElement>('button')!);
         expect(apple.getAttribute('aria-label')).toContain('story.bag.limit.stack');
         expect(apple.getAttribute('aria-label')).not.toContain('story.storage.no-stack');
-        expect(iron.getAttribute('aria-label')).toContain('story.storage.no-stack');
-        // Three Irons are three slots, and the label says why.
-        expect(iron.getAttribute('aria-label')).toContain('story.storage.slots');
-        for (const tile of [apple, iron]) {
+        expect(band.getAttribute('aria-label')).toContain('story.storage.no-stack');
+        // Three Power Bands are three slots, and the label says why.
+        expect(band.getAttribute('aria-label')).toContain('story.storage.slots');
+        for (const tile of [apple, band]) {
             expect(tile.querySelector('.detail')?.textContent ?? '').not.toMatch(/story\.storage\.(stacks|no-stack)/);
         }
         expect(el.querySelector('.panel-sub')!.textContent).toContain('story.bag.limit.stack');
+    });
+
+    it('20 Irons are one space in storage and 20 slots in the bag, and the picker stops at the free slots (owner 2026-12-27)', async () => {
+        const save = TestBed.inject(SaveService);
+        // 25 of the bag's 40 slots are taken
+        vi.spyOn(save, 'getBag').mockResolvedValue([{ itemId: 'iron', qty: 25, stickyQty: 0 }]);
+        vi.spyOn(save, 'getStorage').mockResolvedValue([{ itemId: 'iron', qty: 20, lockedQty: 0 }]);
+        const el = await render();
+        const label = () => cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
+        const most = () => el.querySelector('.qty-picker [role="spinbutton"]')!.getAttribute('aria-valuemax');
+        expect(label()).toMatch(/×25 · story\.storage\.slots · story\.storage\.stacks-in-storage$/);
+        // Every one of them fits beside the 20 in storage
+        expect(most()).toBe('25');
+
+        await openSide(el, 'vault');
+        expect(label()).toMatch(/×20 · story\.storage\.stacks-in-storage$/);
+        expect(most()).toBe('15');
     });
 
     /**

@@ -107,6 +107,26 @@ describe('PitRestockDialogComponent', () => {
         expect(label('Sleep Seed')).toBe('Sleep Seed, 10 in your bag, Stuck ×3, 10 a stack');
     });
 
+    it('20 Irons are one space of hers and a slot each in the bag, and the item says where it stacks', async () => {
+        const irons = Array.from({ length: 3 }, () => ({ itemKey: 'iron', count: 1 }));
+        // Her storage is full, and Iron still goes onto its own stack
+        await open({
+            bag: irons, storable: storableItems(irons), slotCap: 5, caps: { kangaskhan: 2, home: 5, materials: 5 },
+            stored: [{ itemId: 'iron', qty: 20 }, { itemId: 'power_band', qty: 1 }],
+        });
+        expect(label('Iron')).toBe('Iron, 20 in storage, 3 in your bag, Stacks only in storage, up to 99');
+        // Two free slots take two
+        await fillOf('Iron');
+        expect(label('Iron')).toContain('Taking 2');
+        await fillOf('Iron');
+        await toStore();
+        expect(label('Iron')).toBe('Iron, 3 in your bag, 20 in storage, Stacks only in storage, up to 99');
+        await fillOf('Iron');
+        expect(label('Iron')).toContain('Storing 3');
+        expect(el().textContent).toContain(text('capacity.kangaskhan', { used: 2, max: 2 }));
+        expect(confirm().getAttribute('aria-disabled')).not.toBe('true');
+    });
+
     it('closes once, with everything picked on both sides, and a pick can be taken back first', async () => {
         await open();
         expect(confirm().disabled).toBe(true);

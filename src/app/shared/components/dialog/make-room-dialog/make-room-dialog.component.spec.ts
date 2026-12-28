@@ -399,6 +399,27 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
             ]);
         });
 
+        it('counts a pile of vitamins as one space, and throwing it away frees that one', async () => {
+            const { fixture } = render(ONE, {
+                storage: [
+                    { itemId: 'iron', qty: 20 },
+                    { itemId: 'rubble', qty: TIER1.storageCap - 1 },
+                ],
+            });
+            await flush(fixture);
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap, max: TIER1.storageCap }),
+            ]);
+            byText(fixture, transStub.instant('story.grant.throwAway', { n: 20 }))!.click();
+            await flush(fixture);
+            byText(fixture, enText('story.grant.confirmYes'))!.click();
+            await flush(fixture);
+            expect(counters(fixture)).toEqual([
+                transStub.instant('capacity.kangaskhan', { used: TIER1.storageCap - 1, max: TIER1.storageCap }),
+            ]);
+            expect(fixture.nativeElement.querySelector('.state')!.textContent).toContain(enText('story.grant.roomForAll'));
+        });
+
         it('throws away a whole stack from a pile counted by stack — what frees the room', async () => {
             // 150 Wood (two stacks) and the rest in full stacks of Stone
             // fill the materials shelf (doc 57 §7); one more Stone needs a stack.

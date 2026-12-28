@@ -479,6 +479,13 @@ export interface ItemDef {
     /** Passive stat/immunity/recruit hooks while held (category 'held'). */
     held?: HeldBonuses;
     stackable?: boolean;
+    /**
+     * Stacks in storage and only there (owner 2026-12-27): up to
+     * `BALANCE.itemStackCap` copies are one storage space (`storageStackCap`),
+     * while the bag, shops, trades, gifts and setting out still count each
+     * copy as one. Only for an item that is not `stackable`.
+     */
+    stacksInStorage?: true;
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
     /**
@@ -1612,10 +1619,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // ─── drinks ───
         def({ id: 'elixir', name: 'Elixir', category: 'drink', texture: 'Medicine_Green.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'restore-pp', amount: 10 }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'max_elixir', name: 'Max Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 350, sellPrice: 100, effect: { kind: 'restore-pp', amount: 'all' }, shopWeight: 2, floorLoot: true, stackable: true }),
-        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
-        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
-        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
-        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight }),
+        def({ id: 'protein', name: 'Protein', category: 'drink', texture: 'Medicine_Red.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'atk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight, stacksInStorage: true }),
+        def({ id: 'iron', name: 'Iron', category: 'drink', texture: 'Medicine_Yellow.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'def', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight, stacksInStorage: true }),
+        def({ id: 'calcium', name: 'Calcium', category: 'drink', texture: 'Medicine_Orange.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spAtk', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight, stacksInStorage: true }),
+        def({ id: 'zinc', name: 'Zinc', category: 'drink', texture: 'Bottle_Gray.None', buyPrice: 1500, sellPrice: 400, effect: { kind: 'permanent-stat', stat: 'spDef', amount: 1 }, shopWeight: 1, floorLoot: true, lootWeight: BALANCE.vitaminSupply.floorLootWeight, stacksInStorage: true }),
         // Dream Juice — the Stadium bar's only line (doc 26 §10.4b). NEW on
         // 2026-09-20: the owner asked for a bar "you can drink dream juice"
         // at, and nothing in the game had ever been called that. The closest
