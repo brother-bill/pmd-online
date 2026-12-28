@@ -1,4 +1,4 @@
-import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../../../shared/lib/quick-slots/quick-slots';
 import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-registry';
 import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';

@@ -9071,6 +9071,15 @@
                 "leftover": "{{count}} did not fit: the vault is full.",
                 "stuck": "{{count}} stuck stayed in your bag."
             },
+            "refill": {
+                "button": "Refill quick slots",
+                "filled": "Filled from storage: {{items}}.",
+                "noStorage": "No more in storage: {{items}}.",
+                "noRoom": "No free bag slot: {{items}}.",
+                "full": "Every quick slot item is already at a full stack.",
+                "unset": "No quick slots set. Set them from your bag in a dungeon.",
+                "failed": "The refill could not be saved. Please try again."
+            },
             "lockedNote": "🔒 {{n}} over cap",
             "home": {
                 "title": "Home Storage",
