@@ -247,6 +247,11 @@ breezy, an ellipsis and a "Hmm. I guess so." (R39), and the scene ends there:
 the Partner's "no sensible limits" reply was removed with its key (R40).
 Keys: `story.home.arrival.1–4`, en/es/ja.
 
+The two are the party as it stands (`cast().current`), like every scene played
+around the live leader: a player who put the Partner in the lead during the
+tutorial is welcomed by their starter. Cast from the recorded pair, a second
+copy of the leader walked beside them (in-game report, 2026-12-27).
+
 It plays once, in the sitting of the scene that first brings the team home:
 straight after the tutorial family's thanks on the plot (`PlotScene.playHomeStory`),
 or after Persian's grant on a save from before the tutorial handoff. The

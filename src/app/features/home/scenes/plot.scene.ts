@@ -1598,7 +1598,9 @@ export class PlotScene extends DistrictScene {
             if (!owned() || (welcomed && !pendingSkip)) return;
             if (!(await this.storyState.hasBeat('square.plot')) || !owned()) return;
             if (pendingSkip && (!(await this.storyState.hasBeat('act1.tutorial')) || !owned())) return;
-            const script = await this.buildStoryScript('original');
+            // Who leads now and who walks beside them: the live leader is on this
+            // stage, so the recorded pair doubled a Partner put in the lead.
+            const script = await this.buildStoryScript();
             if (!script || !owned()) return;
             // The skip core has already granted the actual plot; do not replay healing writes.
             if (!pendingSkip) await this.homeDeeds.healGrantedPlot();
