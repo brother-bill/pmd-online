@@ -32,6 +32,7 @@ import type { Colosseum3dSource } from '../services/colosseum-3d-view.service';
 import { buildArena, flamePoints, groundPoint, heightGrid, propPoint, sunVisibility, tierTop, type ArenaMesh, type HeightGrid } from './colosseum-3d-arena';
 import { frameRect, placeCamera, settle, standingBox, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
+import { releaseSharedThreeObjects } from '../../../shared/lib/three/shared-three-objects';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../../shared/lib/three/pmd-sprite-sheets';
 import { ownerOf, readMirror, shadowCenter, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
 import { Colosseum3dStands } from './colosseum-3d-stands';
@@ -1067,6 +1068,7 @@ export class Colosseum3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.renderer, this.scene);
         this.renderer.setAnimationLoop(null);
         this.canvas.removeEventListener('webglcontextlost', this.onLost);
         for (const card of this.cards.values()) card.dispose();

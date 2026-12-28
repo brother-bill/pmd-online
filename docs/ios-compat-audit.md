@@ -776,6 +776,93 @@ counted but composited layers, at its peak since the row above:
   confirm it. The two single reports of the same evening, from the square and a
   plot, are not explained by this.
 
+### The town and a home: visit by visit (2026-12-28)
+
+Sentry PMD-ONLINE-HA, up to 2026-12-28 14:16 UTC: four reports on iOS from
+`HubWorldScene` and two from `PlotScene`, on different devices. The scene is
+where the tab was last seen, not what filled it.
+
+Measured with `e2e/perf/town-home-memory.spec.ts`: 390×844 and 844×390, DPR 3,
+Chromium on software GL with an iPhone's user agent and GPU name, the 3D views
+at Low (an iPhone's start). MiB. "Counted" is everything but composited layers,
+the JS heap and typed arrays, at its peak since the row above.
+
+**Players passing through the square, twenty at a time, each another species:**
+
+| At | Counted, before | Now |
+|---|---|---|
+| Square, on arrival | 74 | 75 |
+| Twenty players | 401 | 386 |
+| The next twenty | 743 | 434 |
+| The next twenty | 1,074 | 434 |
+| The next twenty | 1,381 | 414 |
+| Everybody gone, held | 1,380 | 81 |
+
+On its side the same: 1,395 before, 448 now.
+
+**Twenty trips out of the square and back** (the plot in 3D, the Guild Grounds,
+a dungeon, the Landing, a zone, and around again), held in the square, before →
+now. On its side every figure from the first trip on is within 3 of these. The
+arrival differs only by whether the title's art had gone yet.
+
+| After | JS heap | Typed arrays | Textures |
+|---|---|---|---|
+| Arrival | 51 → 53 | 21 → 22 | 25 → 20 |
+| 1 trip | 61 → 61 | 32 → 26 | 32 → 27 |
+| 5 trips | 88 → 80 | 35 → 29 | 63 → 48 |
+| 10 trips | 100 → 84 | 42 → 29 | 89 → 60 |
+| 20 trips | 112 → 85 | 54 → 29 | 112 → 57 |
+
+**What grew, whose it was, and what frees it now:**
+
+- **Everybody who had stood in the square** (the square's ghosts and the other
+  town rooms', `PeerGhostLayer`). Their sheets stayed in the sprite loader's
+  cache until the player left the map. A ghost now gives its sheets back
+  (`PokemonLoaderService.giveBack`), and they go once nobody who asked for them
+  is left. This is the one that reaches a dungeon's old numbers on its own.
+- **Every closed 3D view** (camp, room, lake, Colosseum), whole: its geometry,
+  its renderer and its canvas. three.js shares two objects between all
+  renderers, and each renderer leaves a listener on both
+  (`releaseSharedThreeObjects`). About 6 MiB of typed arrays and 1 of heap a
+  trip home. Six trips home took typed arrays from 21 to 64; now 26.
+- **The light map of every town map entered** (`LightMapLayer`), 2.5 MiB in the
+  square each time: the unused texture Phaser makes beside a render texture,
+  as in the Colosseum's stands. The player card's picture left a small one too.
+- **Every animation removed with its sheets.** Phaser forgets the key and keeps
+  two listeners, and with them the frames (`removeAnimation`): about 1 MiB of
+  heap a trip, in dungeons and the Colosseum as well.
+
+**What is only large, and does not grow** (counted at its peak):
+
+| Where | Upright | Sideways | Mostly |
+|---|---|---|---|
+| Square, on arrival | 81 | 93 | its atlas, painting and water; the leader's attack sheets |
+| Plot in 3D | 125 | 166 | the camp's textures and shadow map; on its side, 42 of drawing buffers |
+| Plot in 3D, full yard (16 pieces) | 148 | not measured | 21 more of model textures than an empty yard |
+| Someone else's home | 112 | not measured | as our own, a little less |
+| Dungeon, floor 1 | 281 | 272 | Pokémon sheets and their images |
+| Square after 20 trips | 174 | 175 | below |
+
+- The square after 20 trips holds about 30 more of textures than after one: 12
+  are the last dungeon's tiles and Tiny Woods', kept on purpose so that a new
+  run on a slow link does not fetch them again; the rest is the art of maps
+  visited before, held to a budget (`BALANCE.districtTextureBudget`), and
+  their evening copies. It is level from the tenth trip.
+- **Twenty different players at once is still the town's peak**, 386 to 448.
+  Most of it is their sheets. Of those, 87% are `Attack`, `Shoot` and
+  `Charge` (20 species measured), loaded so that a stranger's move flourish
+  plays at once. Loading them on the first flourish would show it late the
+  first time, so it is a proposal and not done here.
+- **Typed arrays are in no other table in this section.** The Colosseum's and
+  the dungeon's were measured without them.
+- **A measuring fault, fixed:** the meter itself held a closed view's textures,
+  and through them the view. The Colosseum's JS heap figures above include
+  that.
+- **Not shown:** that memory is what ends the tab. Nothing here ran on an
+  iPhone. Players were staged in the page, standing still, with no relay.
+  Reports from `HubWorldScene` and `PlotScene` stopping after the release would
+  confirm it.
+
 ### Checking the killed-tab report on an iPhone
 
 An iPhone has no button that kills a tab, so a Shortcut fills the page's memory

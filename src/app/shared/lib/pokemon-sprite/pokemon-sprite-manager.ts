@@ -16,6 +16,7 @@ import { isLoopingAnimation } from './looping-animation';
 import { loadedAtlasFrames, sheetDirections } from './sheet-directions';
 import { isSpotSeed } from '../sprites/spot-seed';
 import { foldAtlasTexture } from '../rendering/fold-sheet';
+import { removeAnimation } from '../rendering/remove-animation';
 import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
@@ -822,7 +823,7 @@ export class PokemonSpriteManager {
                     });
 
                     if (this.scene.anims.exists(animKey) &&
-                        !hasLiveAnimationFrames(this.scene.anims.get(animKey))) this.scene.anims.remove(animKey);
+                        !hasLiveAnimationFrames(this.scene.anims.get(animKey))) removeAnimation(this.scene.anims, animKey);
                     if (!this.scene.anims.exists(animKey)) {
                         this.scene.anims.create({
                             key: animKey,
@@ -851,7 +852,7 @@ export class PokemonSpriteManager {
                     });
 
                     if (this.scene.anims.exists(shadowKey) &&
-                        !hasLiveAnimationFrames(this.scene.anims.get(shadowKey))) this.scene.anims.remove(shadowKey);
+                        !hasLiveAnimationFrames(this.scene.anims.get(shadowKey))) removeAnimation(this.scene.anims, shadowKey);
                     if (!this.scene.anims.exists(shadowKey)) {
                         this.scene.anims.create({
                             key: shadowKey,
@@ -1117,7 +1118,7 @@ export class PokemonSpriteManager {
             if (kind === 'tex') {
                 if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
             } else if (kind === 'anim') {
-                if (this.scene.anims.exists(key)) this.scene.anims.remove(key);
+                if (this.scene.anims.exists(key)) removeAnimation(this.scene.anims, key);
             } else if (kind === 'json') {
                 this.scene.cache.json.remove(key);
             } else {

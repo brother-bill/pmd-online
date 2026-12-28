@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/lib/graphics/graphics-settings';
 import { collectLights } from '../../../../shared/lib/three/card-lighting';
 import type { ObjectOutline } from '../../../../shared/lib/three/object-outline-rings';
+import { releaseSharedThreeObjects } from '../../../../shared/lib/three/shared-three-objects';
 import { canvasPointOf, visibleScreenBox, type ScreenBox } from '../../../../shared/lib/three/visible-bounds';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../../../shared/lib/three/pmd-actor-billboards';
@@ -1269,6 +1270,7 @@ export class Camp3dScene {
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        releaseSharedThreeObjects(this.renderer, this.scene);
         this.hover?.dispose();
         cancelAnimationFrame(this.raf);
         this.raf = 0;
