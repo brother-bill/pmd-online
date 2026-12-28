@@ -704,7 +704,7 @@ export class HomeEditorBagComponent {
     readonly docked = input(false);
     /** The 2D copy held upright, its panel the band sheet under the canvas (`HomeEditorComponent.bandSheet`). */
     readonly bandSheet = input(false);
-    /** The strip's tabs: no Wall & floor on a friend plot. */
+    /** The strip's tabs. */
     readonly tabs = input.required<readonly PmdTab<BagTab>[]>();
     /** The tab showing. The editor's, because its keys and pad switch it too. */
     readonly activeTab = input.required<BagTab>();

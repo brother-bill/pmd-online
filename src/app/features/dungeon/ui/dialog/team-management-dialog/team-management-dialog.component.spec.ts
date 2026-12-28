@@ -1370,6 +1370,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.box-grid')).toBeNull();
         expect(pane().querySelector('.panel-title')!.textContent).toContain("Eevee's IQ skills");
         const learned = unlockedIqSkills(100, 'C');
+        expect(pane().querySelector('.panel .empty-hint')).toBeNull();
         expect(iqToggles().map(b => b.firstChild!.textContent!.trim())).toEqual(learned.map(s => s.name));
         for (const button of iqToggles()) {
             expect(button.getAttribute('aria-pressed')).toBe('true');
@@ -1424,9 +1425,9 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(modifiers.map(el => el.textContent!.trim())).not.toContain('Brick Tough');
     });
 
-    it('says how to learn IQ skills on a Pokémon that has none, and Back returns to its cell', async () => {
+    it('says how to learn more IQ skills on a Pokémon at IQ 0, and Back returns to its cell', async () => {
         await chooseFromMenu(cell('mon-0012'), 'IQ skills');
-        expect(iqToggles()).toEqual([]);
+        expect(iqToggles().map(b => b.firstChild!.textContent!.trim())).toEqual(['Item Gatherer']);
         expect(pane().querySelector('.panel .empty-hint')!.textContent!.trim()).toBe(
             enText('story.register.iq.none'),
         );

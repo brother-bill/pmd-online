@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { fetchJson, loadImage } from './fetch-asset';
+
 interface AtlasFrame {
     frame: { x: number; y: number; w: number; h: number };
 }
@@ -114,10 +116,7 @@ export class PmdAssetTextures {
     private loadAtlas(base: string): Promise<AtlasJson> {
         let pending = this.atlases.get(base);
         if (!pending) {
-            pending = fetch(this.resolveUrl(`${base}.json`)).then(response => {
-                if (!response.ok) throw new Error(`${response.status} ${response.url}`);
-                return response.json() as Promise<AtlasJson>;
-            });
+            pending = fetchJson(this.resolveUrl(`${base}.json`)) as Promise<AtlasJson>;
             this.atlases.set(base, pending);
         }
         return pending;
@@ -126,13 +125,7 @@ export class PmdAssetTextures {
     private loadImage(relative: string): Promise<HTMLImageElement> {
         let pending = this.images.get(relative);
         if (!pending) {
-            pending = new Promise<HTMLImageElement>((resolve, reject) => {
-                const image = new Image();
-                image.crossOrigin = 'anonymous';
-                image.onload = () => resolve(image);
-                image.onerror = () => reject(new Error(`image did not load: ${relative}`));
-                image.src = this.resolveUrl(relative);
-            });
+            pending = loadImage(this.resolveUrl(relative));
             this.images.set(relative, pending);
         }
         return pending;

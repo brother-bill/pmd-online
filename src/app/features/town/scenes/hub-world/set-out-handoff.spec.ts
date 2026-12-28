@@ -51,7 +51,8 @@ function square(states: PmdRunState[] = []) {
         trans: { instant: (key: string) => key },
         runDisplayName: (id: string) => `<${id}>`,
         sayStory: vi.fn(async (lines: string[]) => { said.push(lines); }),
-        session: { isActive: () => false, hasCompany: () => false },
+        session: { isActive: () => false, hasCompany: () => false, supportsPitOrder: () => true },
+        storyClock: { gameDay: () => '2027-01-04' },
         launchFrozenRun: vi.fn(async () => undefined),
         launchFrozenPit: vi.fn(),
         pitPartyReady: async () => true,
@@ -77,7 +78,10 @@ function square(states: PmdRunState[] = []) {
         // The rest of the entry: what runs after a choice that sat out.
         homeDeeds: { healGrantedPlot: async () => undefined, recoverInterruptedPurchase: async () => 'none' },
         save: { ensureCampLedger: async () => undefined, pruneFreedPokemonRecords: async () => 0 },
-        // The first step after the repairs; the test ends the visit there.
+        awaitRejoinFollow: async () => undefined,
+        rescueTurnIn: { turnInCompleted: async () => [] },
+        arrivalTurnIn: { turnInFinished: async () => [] },
+        // The first step after the repairs and the turn-ins; the test ends the visit there.
         resolveFrozenRun: vi.fn(async () => { active = false; }),
     }) as Fake;
     const call = <A extends unknown[]>(name: string, ...args: A) =>

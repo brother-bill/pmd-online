@@ -4,7 +4,9 @@ import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { QUICK_CHAT_GROUPS, baseQuickChatIds, findQuickChatGroup } from '../../multiplayer/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
-import { YARD_PRIZES } from './yard-prizes';
+import { PACK_PRIZES } from '../../../shared/config/pack-prizes.config';
+import { FURNITURE_SWAPS } from '../../../shared/config/furniture-swaps.config';
+import { CONVERTED_ROWS, PACK_YARD_PRIZES, YARD_PRIZES } from './yard-prizes';
 import { YARD_GAMES } from '../../../shared/lib/minigames/yard-games';
 
 /**
@@ -44,6 +46,16 @@ describe('Play Yard prize wall (doc 26 §5)', () => {
         for (const id of ['bidoof_plaque', 'fish_mount', 'lantern_stone', 'punching_bag']) {
             expect(pieces.has(id), id).toBe(true);
         }
+    });
+
+    it('the packs\' prizes are the ones that have a ware, under ids of their own', () => {
+        const ids = PACK_YARD_PRIZES.map(prize => prize.id);
+        expect(ids.sort()).toEqual(Object.keys(PACK_PRIZES).filter(id => PACK_PRIZES[id].wall === 'yard').sort());
+        expect(YARD_PRIZES.filter(prize => ids.includes(prize.id))).toEqual([]);
+    });
+
+    it('an old piece is pictured as what the conversion makes of it', () => {
+        for (const [id, { ware }] of Object.entries(CONVERTED_ROWS)) expect(FURNITURE_SWAPS.find(([old]) => old === id)?.[1], id).toBe(ware);
     });
 
     it('no piece is sold twice, here or at the pond', () => {

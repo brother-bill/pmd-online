@@ -651,8 +651,130 @@ Composited layers, MiB, one buffer each:
   browser restores the tab. So does a tab opened with a copy of
   `sessionStorage` while the first is on screen: in Chromium that one says
   `navigation: navigate`, and a killed tab that was reloaded says `reload`.
+  Safari differs (the first reports, below).
 - **For a real iPhone:** take the quiz to the partner pick with the phone on
   its side, on a build before this and on one after.
+
+### The first reports: what was real, and what a dungeon holds (2026-12-27)
+
+Sentry PMD-ONLINE-HA, the 21 reports from 2026-12-27 02:39 to 15:50 UTC. The
+marker first shipped in the release of 02:38 UTC, 29 seconds before the first
+one, so the start date is the marker's, not the crash's.
+
+| Reports | Browser | `navigation` | Scene | What they are |
+|---|---|---|---|---|
+| 10 | Safari 26.4, iPhone, upright | `navigate` | dungeon 9, plot 1 | Most likely real: always play, never the menu. Not proven: `navigate` is not what WebKit's own reload says, so the player may have opened the game again by hand. All ten share one language and time zone, so they may be one phone; from 12:59 UTC they came 20 to 32 minutes apart |
+| 1 | Safari 27.2, iPhone, upright | `back_forward` | dungeon | Probably real: see below |
+| 1 | Safari 27.0, Mac | `navigate` | square | Unknown |
+| 9 | Chrome 5, Firefox 4, desktop | `back_forward` | none 4, square 3, dungeon 2 | False: a closed browser that brought its tabs back |
+
+- **The false ones, measured.** A small page with the same marker, the browser
+  closed the normal way and opened again: Chromium 148 never sent `pagehide`;
+  Firefox ESR sent it, and restored the `sessionStorage` it had saved before.
+  Both came back with the marker and said `back_forward`. These are no longer
+  reported.
+- **Safari is not filtered.** WebKit's source reloads a killed page as a
+  back/forward load (`WebPageProxy::launchProcessForReload`), so there a real
+  one may say `back_forward`. New tags sort them: `ran` (how long the page had
+  been up) and `away` (how long it was gone; a killed page is back in seconds).
+- **What a dungeon holds** (`e2e/perf/dungeon-floors-memory.spec.ts`, Temporal
+  Tower floors 1 to 16, 390×844, DPR 3, Chromium with an iPhone's user agent),
+  MiB:
+
+| Floor | Pokémon sheets, before | Now | All counted at its peak, before | Now |
+|---|---|---|---|---|
+| 1 | 63 | 67 | 185 | 193 |
+| 2 | 210 | 103 | 480 | 266 |
+| 11 | 257 | 118 | 577 | 351 |
+| 16 | 372 | 100 | 804 | 322 |
+
+- **Two causes.** Every floor loaded its whole spawn pool ahead of any
+  reinforcement, up to 28 species at about 11 MiB each, and nothing was freed
+  until the run ended (`unloadAllExcept` leaves a running scene alone). Each
+  sheet also has a decoded image beside it, which doubles it in this count.
+- **What changed.** A phone loads the 6 likeliest species ahead
+  (`BALANCE.phoneSpawnPrewarm`); another is fetched as it arrives, within the
+  4 seconds a turn already allowed. On every device, a floor gives back what
+  the floors before it loaded and it did not ask for
+  (`PokemonLoaderService.sweepStretch`).
+- **Flat from floor to floor, so not the cause:** the canvas's own buffers (22),
+  composited layers (128), sounds (1.5), GL buffers (5.5). The JS heap went
+  from 74 to 99 before and to 86 now. The 128 of layers is the largest thing
+  left that is not a Pokémon.
+- **Not shown:** that memory is what ends the tab. Nothing here ran on an
+  iPhone. The reports after the release say: fewer from dungeons, and `ran`
+  no longer bunched at 10 to 30 minutes, would confirm it.
+
+### The Colosseum: one visit, bout by bout (2026-12-28)
+
+Sentry PMD-ONLINE-HA again: three reports from `ColosseumScene` inside 15
+minutes on 2026-12-27, Safari 27.2, on its side, `navigation: back_forward`.
+They share a language and time zone, so they may be one phone.
+
+Measured with `e2e/perf/colosseum-memory.spec.ts`: 844×390, DPR 3, Chromium on
+software GL with an iPhone's user agent and GPU name. One visit, nine bouts (a
+whole card of six, then three of the next), then back to the square. A phone
+can reach both views, and one that never chose gets 3D. MiB, everything
+counted but composited layers, at its peak since the row above:
+
+| At | 3D, before | 3D, now | 2D, before | 2D, now |
+|---|---|---|---|---|
+| Arena, on entry | 230 | 215 | 136 | 122 |
+| Bout 1 | 319 | 281 | 209 | 180 |
+| Bout 2 | 475 | 395 | 347 | 232 |
+| Bout 3 | 658 | 433 | 515 | 313 |
+| Bout 4 | 993 | 620 | 850 | 477 |
+| Bout 5 | 1313 | 685 | 1179 | 463 |
+| Bout 6, the Final | 1625 | 630 | 1447 | 627 |
+| Bout 7, a new card | 1657 | 476 | 1492 | 344 |
+| Bout 8 | 1773 | 450 | 1603 | 300 |
+| Bout 9 | 1986 | 556 | 1828 | 391 |
+| Square, after | 363 | 184 | 247 | 133 |
+
+- **It grew bout by bout; the entry was not the problem.** The entry row did
+  not really change: this code read 215 in one 3D run and 242 in another. The
+  Pokémon sheets Phaser held went from 11 MiB on entry to 784 after nine
+  bouts, 86 species, with a decoded image beside each. They now follow the
+  bout on the sand: 167 at the most (bout 5), 45 on bout 7.
+- **What was never freed, and is now:**
+  - The fighters of every bout before, and the guests who had left the stands
+    (`ColosseumScene.freeLeftSheets`, on the dungeon's `sweepStretch`). It runs
+    as a line-up asks for its own sheets, when the last one is already off the
+    sand, so nothing on screen loses its picture. The hosts and the seated
+    crowd stay.
+  - The 3D view's own copies of both.
+  - One unused texture for every render texture made: Phaser 4.2.1 makes two
+    and forgets the first. The stands make eight a seating
+    (`withoutStrayTexture`).
+  - The painted ground of every pit size seen, 2.7 to 4.2 MiB each and as much
+    again in its canvas. A pit is painted again when it comes back.
+  - On leaving, the 3D view's WebGL context, with 45 MiB of drawing buffer and
+    32 of shadow map.
+- **The square afterwards.** Textures held: 24 before the visit; after it, 168
+  in 3D and 120 in 2D, now 56 and 38. Every fighter, host and spectator goes.
+  Still there: the move effects' sheets and the sounds (11 MiB), which the
+  whole game keeps once loaded, and the Guild Grounds' art, which has a budget
+  of its own.
+- **Flat from bout to bout:** composited layers (182 in 3D, 171 in 2D) and the
+  drawing buffers (79 and 34). The JS heap went from 65 to 149 in 3D before and
+  from 64 to 103 now.
+- **What is left is the bout itself.** The heaviest held row is bout 5 in 3D:
+  274 of textures and 199 of images. Half of every fighter's sheets are its
+  `Shadow` sheets (634 pairs measured, 400 MiB each way), loaded only to read
+  where the shadow stands in each frame. Keeping those positions and letting
+  the sheets go would save about 78 MiB of textures and as much of images
+  there, on every device, and change nothing on screen. Not done here: every
+  scene's bodies use them.
+- **The stands look the same.** 375 bodies, 8 shinies and the same two legends
+  in both builds, after three bouts, in 2D and in 3D.
+- **Not in the count:** the recruit and stall panels between bouts, and the
+  walk-out before each one. WebGL draw calls were skipped while a bout played,
+  because software GL draws a late one for over a minute; a draw call allocates
+  nothing.
+- **Not shown:** that memory is what ends the tab. Nothing here ran on an
+  iPhone. Reports from `ColosseumScene` stopping after the release would
+  confirm it. The two single reports of the same evening, from the square and a
+  plot, are not explained by this.
 
 ### Checking the killed-tab report on an iPhone
 

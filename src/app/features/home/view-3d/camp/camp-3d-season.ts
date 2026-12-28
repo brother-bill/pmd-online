@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import type { CampSeason } from '../../../../shared/config/pack-seasons.config';
 import type { ModelRow } from '../../../../shared/config/model-registry';
 import { CAMP_3D } from '../../config/camp-3d.config';
-import { campBiome, type CampBiome } from '../../config/camp-biome.config';
+import type { CampBiome } from '../../config/camp-biome.config';
 import { seasonBiome } from '../../config/camp-season.config';
-import { campRegistry, seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
+import { seasonRegistry, SEASON_FOLIAGE_MODEL } from '../../config/season-models.config';
 import { shapeOf, treeShapes, type CampFoliage, type FoliageDraws, type FoliagePart } from './camp-3d-foliage';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
+import type { CampHeightfield } from './camp-heightfield';
+import type { CampWorld } from './camp-world';
+import { standDecor, type SeasonModels } from './camp-3d-season-decor';
 
 /**
  * A camp's season, in a chunk of its own that a camp without one never
@@ -18,6 +21,8 @@ import { stylize, type FoliageUniforms } from './camp-3d-materials';
 export interface CampSeasonSet {
     readonly biome: CampBiome;
     readonly registry: Readonly<Record<string, ModelRow>>;
+    /** The ground the walkers' feet meet, where a layout reshaped it: its hills and its bridges' planks. */
+    readonly stepField?: (world: CampWorld) => CampHeightfield;
     /**
      * Dress the forest, hidden until it wears the season or its file turns
      * out missing, which leaves it its own look; `worn` before it shows.
@@ -25,14 +30,7 @@ export interface CampSeasonSet {
     dress(foliage: CampFoliage, models: SeasonModels, uniforms: FoliageUniforms, worn?: () => void): Promise<void>;
 }
 
-/** What `dress` asks of the model library. */
-export interface SeasonModels {
-    load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D>;
-}
-
-export function campSeasonSet(terrain: string, season: CampSeason | null, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
-    // The Canyon's desert never changes: its own ground and plants, with the pack's landmarks.
-    if (!season) return { biome: campBiome(terrain), registry: campRegistry(base), dress: async (_foliage, _models, _uniforms, worn) => worn?.() };
+export function campSeasonSet(terrain: string, season: CampSeason, base?: Readonly<Record<string, ModelRow>>): CampSeasonSet {
     return {
         biome: seasonBiome(terrain, season),
         registry: seasonRegistry(season, base),
@@ -42,7 +40,11 @@ export function campSeasonSet(terrain: string, season: CampSeason | null, base?:
             const model = await models.load(SEASON_FOLIAGE_MODEL, none).catch(() => none);
             // The camp was closed meanwhile.
             if (!foliage.group.parent) return;
-            if (model !== none) foliage.dress(draws => new SeasonDress(model, uniforms).wear(draws));
+            if (model !== none) foliage.dress(draws => {
+                const plants = new SeasonDress(model, uniforms).wear(draws);
+                const decor = standDecor(foliage, models, terrain, season, worn);
+                return { dispose: () => [plants, decor].forEach(part => part.dispose()) };
+            });
             foliage.group.visible = true;
             worn?.();
         },

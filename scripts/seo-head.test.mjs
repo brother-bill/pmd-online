@@ -179,7 +179,7 @@ test('the static block sits before app-root and the overlays, out of the flow, u
     );
 });
 
-test('robots.txt allows everything but the Discuss links, whose first visit creates a Discord post, and names the sitemap', () => {
+test('robots.txt allows everything but the Discuss buttons, whose first press creates a Discord post, and names the sitemap', () => {
     const robots = read('public/robots.txt');
     assert.match(robots, /^User-agent: \*$/m);
     assert.match(robots, /^Allow: \/$/m);

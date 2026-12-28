@@ -79,7 +79,7 @@ function fixture() {
         clearBazaarStalls: vi.fn(),
         stockKecleonShop: vi.fn(), placeSealedStairs: vi.fn(),
         placeStairSprites: vi.fn(), drawVisibleTraps: vi.fn(),
-        entityGrid: new EntityGrid(), pokemonLoader: {}, enemies: [],
+        entityGrid: new EntityGrid(), pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined, enemies: [],
         turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn(), refreshMinimap: vi.fn(), regenerateOnLeaving: vi.fn() },
         dungeonTurnStore: {
             turnNumber: () => turn, phase: () => phase,
@@ -310,6 +310,10 @@ describe('DungeonScene scripted tutorial floor', () => {
         const loop = {
             stage: { label: 'world-phase', ms: 10_000 },
             awaiting: [{ label: 'world-phase', ms: 10_000 }, { label: 'faint:wild-2', ms: 9_000 }],
+            round: {
+                ms: 10_000, playerMs: 0, stillMs: 9_000, mostlyIn: 'world-phase > faint',
+                steps: [{ path: 'world-phase', count: 1, ms: 10_000 }, { path: 'world-phase > faint', count: 2, ms: 9_250 }],
+            },
         };
         const engine = { loopDiagnostics: () => loop };
         const captureDegradation = vi.fn();
@@ -317,7 +321,12 @@ describe('DungeonScene scripted tutorial floor', () => {
         Object.assign(scene, {
             turnEngine: engine, crashReports: { captureDegradation }, cutsceneActive: false,
             dialogService: { hasOpenDialogs: () => dialog.open },
+            game: { loop: { actualFps: 0, delta: 16, inFocus: true } },
+            time: { now: 900, timeScale: 1 }, sys: { isPaused: () => false }, tweens: { paused: false },
         });
+        // The page's own clock (`pageVisibleForMs`): on screen long enough to report.
+        let now = performance.now() + BALANCE.roundHoldReportMs;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         call(scene, 'reportHeldRound', engine);
         expect(captureDegradation).not.toHaveBeenCalled();
@@ -327,11 +336,39 @@ describe('DungeonScene scripted tutorial floor', () => {
         call(scene, 'reportHeldRound', { loopDiagnostics: () => loop });
         expect(captureDegradation).not.toHaveBeenCalled();
 
+        // Back from another tab a moment ago: the round stood still because
+        // the page did, and the next pass reports it if it is really stuck.
+        document.dispatchEvent(new Event('visibilitychange'));
+        now += 500;
+        call(scene, 'reportHeldRound', engine);
+        expect(captureDegradation).not.toHaveBeenCalled();
+
+        now += BALANCE.roundHoldReportMs;
         call(scene, 'reportHeldRound', engine);
         expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), loop);
         expect(captureDegradation).toHaveBeenCalledExactlyOnceWith(
-            'dungeon/round-held', 'A dungeon round is held at world-phase > world-phase > faint', {}, 'warning', { loop },
+            'dungeon/round-held', 'A dungeon round is held at world-phase > world-phase > faint', {}, 'warning', {
+                loop, awaiting: 'world-phase 10000ms > faint:wild-2 9000ms',
+                steps: 'world-phase x1 10000ms; world-phase > faint x2 9250ms',
+                clock: expect.objectContaining({ sceneTimeMs: 900, actualFps: 0, scenePaused: false }),
+            },
         );
+
+        // A step began a moment ago: long, not stuck, and titled by what took the time.
+        captureDegradation.mockClear();
+        loop.round.stillMs = BALANCE.roundStillMs - 1;
+        call(scene, 'reportHeldRound', engine);
+        expect(captureDegradation).toHaveBeenCalledExactlyOnceWith(
+            'dungeon/round-long', 'A dungeon round is running long, mostly in world-phase > faint', {}, 'warning',
+            expect.objectContaining({ steps: 'world-phase x1 10000ms; world-phase > faint x2 9250ms' }),
+        );
+        // The page was hidden for part of it: that time is not the round's.
+        captureDegradation.mockClear();
+        loop.round.playerMs = 60_000;
+        call(scene, 'reportHeldRound', engine);
+        expect(captureDegradation).not.toHaveBeenCalled();
+        clock.mockRestore();
+        document.dispatchEvent(new Event('visibilitychange'));
         warn.mockRestore();
     });
 

@@ -52,7 +52,8 @@ function square(states: PmdRunState[] = []) {
         db: { listRunStates: async () => states },
         bagExtras: { moveOnSetOut },
         crashReports: { reportRejection },
-        session: { isActive: () => true, hasCompany: () => true, broadcastRunStart: () => { order.push('party told'); } },
+        session: { isActive: () => true, hasCompany: () => true, supportsPitOrder: () => true, broadcastRunStart: () => { order.push('party told'); } },
+        storyClock: { gameDay: () => '2027-01-04' },
         startPartyRun: log('party told'),
         guildRegistry: { requestRunNumber: async () => null },
         gatheringLine: { during: (work: Promise<unknown>) => work },
@@ -125,9 +126,13 @@ describe('setting out packs the bag, bag limits on', () => {
     });
 });
 
-it('with bag limits off nothing is packed', async () => {
-    const s = square();
-    await s.call('launchRun', DUNGEON);
-    expect(s.moveOnSetOut).not.toHaveBeenCalled();
-    expect(s.order).toEqual(['started', 'party told', 'left']);
+describe('bag limits off', () => {
+    useBagLimits(false);
+
+    it('nothing is packed', async () => {
+        const s = square();
+        await s.call('launchRun', DUNGEON);
+        expect(s.moveOnSetOut).not.toHaveBeenCalled();
+        expect(s.order).toEqual(['started', 'party told', 'left']);
+    });
 });

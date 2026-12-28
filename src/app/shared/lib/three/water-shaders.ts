@@ -72,12 +72,15 @@ vec3 skyGradient(vec3 d) {
  * waves, by forward differences, 3 noise taps per layer, 2 layers.
  */
 // (GLSL notes, kept out of the shipped string:)
+// `hash2` stays exact in whole numbers: a hash that scales up its rounding
+// gave the two sides of a cell different corners on some graphics cards, and
+// every cell's edge showed as a thin straight line on the water.
 // Ripple gradient by forward differences: 3 noise taps per layer, 2 layers.
 export const WATER_RIPPLES_GLSL = /* glsl */ `
 float hash2(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    p = mod(p, 289.0);
+    float h = mod((34.0 * p.x + 1.0) * p.x + p.y, 289.0);
+    return mod((34.0 * h + 10.0) * h, 289.0) / 289.0;
 }
 float vnoise(vec2 p) {
     vec2 i = floor(p);

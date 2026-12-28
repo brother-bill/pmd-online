@@ -15,6 +15,7 @@ import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
+import { AppUpdateService } from '../app-update/app-update.service';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
 import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
@@ -67,6 +68,8 @@ describe('SyncService: the roster as rows', () => {
     let putExtra: (put: Put) => Record<string, unknown>;
     /** Answers instead of the rules, one per PUT, while there are any. */
     let refusePuts: ((put: Put) => PmdApiAnswer)[];
+    /** Does the save GET get no answer? */
+    let getsOffline: boolean;
 
     const said = () => (keepsRows ? { rosterRows: api.said, slotRevision: api.generation } : {});
 
@@ -75,6 +78,7 @@ describe('SyncService: the roster as rows', () => {
         if (!url.includes('/pmd/save')) return { body: {} };
         if (method === 'GET') {
             gets.push(url);
+            if (getsOffline) return 'offline';
             const asRows = new URL(url, 'https://api.test').searchParams.has('rows');
             const roster = asRows ? [] : [...api.rows.values()].flatMap(row => (row.entry ? [row.entry] : []));
             return { body: { blob: cloud && keepsRows ? { ...cloud, roster } : cloud, accountId: auth.user?.id, ...said() } };
@@ -101,6 +105,7 @@ describe('SyncService: the roster as rows', () => {
         putStatus = 200;
         putExtra = () => ({});
         refusePuts = [];
+        getsOffline = false;
         const { db } = await openRosterSave();
         TestBed.configureTestingModule({
             providers: [
@@ -212,6 +217,28 @@ describe('SyncService: the roster as rows', () => {
         expect(await sync.keepLocalSave()).toBe(true);
         expect(puts.at(-1)).not.toHaveProperty('rosterRows');
         expect(puts.at(-1)!.roster).toHaveLength(1);
+    });
+
+    it.each([
+        ['gets no answer', () => { getsOffline = true; }],
+        ['finds a save from a newer build', () => { cloud = { ...cloud!, townRecords: [{ id: 'main', fromTheNextBuild: [] }] }; }],
+    ])('never pushes over the save it was refused for when the read of it %s', async (_what, arrange) => {
+        vi.spyOn(TestBed.inject(AppUpdateService), 'offerIfStale').mockResolvedValue();
+        const sync = await boot();
+        await started();
+        cloud = { ...cloud!, savedAt: '2027-01-01T00:00:00.000Z' };
+        arrange();
+        const theirs = cloud;
+        refusePuts.push(() => ({ status: 409, body: { code: 'save.sync.stale', blob: { ...theirs, roster: [] }, ...said() } }));
+        await save().updateProfile({ money: 9 });
+        expect(await sync.pushSnapshot()).toBe(false);
+        expect(sync.conflict()).toBeNull();
+        const [sentBefore, readBefore] = [puts.length, gets.length];
+        // The next checkpoint reads first, and sends nothing while it cannot.
+        expect(await sync.pushSnapshot()).toBe(false);
+        expect(gets.length).toBeGreaterThan(readBefore);
+        expect(puts).toHaveLength(sentBefore);
+        expect(cloud).toBe(theirs);
     });
 
     it('offers the cloud save with its team when a new game is refused over it', async () => {

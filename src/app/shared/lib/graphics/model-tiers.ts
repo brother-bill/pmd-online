@@ -74,6 +74,7 @@ export interface ModelFileCandidate {
  * on a desktop-only model never asks for anything and a desktop on a
  * phone-only one goes straight to the phone file. A model the manifest does
  * not mention (or no manifest at all) tries each tier down, HEAD first.
+ * A row that names its own `tiers` has those, whatever the manifest says.
  * Never a tier ABOVE the one asked for: that is more than the device was
  * judged to hold.
  */
@@ -81,6 +82,6 @@ export function modelFileCandidates(id: string, row: ModelRow, tier: ModelTier, 
     if (!row.tiered) return [{ path: row.path, tier: null, bytes: null }];
     const listed = manifest?.models[id];
     return modelTierFallbacks(tier)
-        .filter(candidate => !listed || listed[candidate] !== undefined)
+        .filter(candidate => (row.tiers ? row.tiers.includes(candidate) : !listed || listed[candidate] !== undefined))
         .map(candidate => ({ path: modelFilePath(row, candidate), tier: candidate, bytes: listed?.[candidate] ?? null }));
 }

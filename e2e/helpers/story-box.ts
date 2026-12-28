@@ -19,7 +19,7 @@ export interface StoryBoxOverDeck {
 /**
  * In the page: the open story box (its frame and its face, wherever the face
  * is placed) against every touch control (`app-touch-controls`' buttons and
- * the RESTING stick base). `covered` names each control a part of the box
+ * the RESTING stick base) and the chat's icon in the HUD dock. `covered` names each control a part of the box
  * overlaps; empty is the pass. Two boxes that only share an edge do not
  * overlap. Serialised into the page, so it closes over nothing.
  */
@@ -32,7 +32,7 @@ export function readStoryBoxOverDeck(): StoryBoxOverDeck {
     const box = Array.from(document.querySelectorAll('app-story-text-dialog app-pmd-dialog-frame, app-story-text-dialog .portrait-frame'))
         .map(el => painted(el, el.classList.contains('portrait-frame') ? 'face' : 'box'))
         .filter(b => b !== null);
-    const controls = Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted)'))
+    const controls = Array.from(document.querySelectorAll('app-touch-controls button, app-touch-controls .stick-base:not(.planted), app-hud-dock button.chat-icon'))
         .map(el => painted(el, el.getAttribute('aria-label') ?? el.className.toString()))
         .filter(b => b !== null);
     const covered = controls

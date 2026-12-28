@@ -150,12 +150,6 @@ export const MODEL_SCALE_FURNITURE_CLASS: Readonly<Partial<Record<string, ModelS
 };
 
 /**
- * The Canyon's leafless trees stand on the painting's one-cell map boxes, and a tree's trunk keeps inside its box
- * (`camp-3d-scenery.spec.ts`): the file's spread is half its height, so its trunk reaches the box's edge at 1.5 L.
- */
-const DEAD_TREE = 'a leafless tree on a one-cell map box: its trunk must keep inside the box, which holds the file (as wide as it is tall) under 1.5 L; a re-export a third as wide as tall stands it at two leaders on the same box';
-
-/**
  * The rows the scale audit lets stand outside their class's band, by audit
  * key (a furniture id, `scenery:<camp>/<piece>`, a model id), each with its
  * reason. A row here that stands inside its band fails the spec as stale,
@@ -172,7 +166,6 @@ export const MODEL_SCALE_EXCEPTIONS: Readonly<Partial<Record<string, string>>> =
     // Emberglow Parlor's chimney breast hangs on the wall at its picture's 2.5 cells, from the fireplace's
     // mantel to the ceiling (art-order/ember.json); the room hangs a wall model at its picture's height.
     ember_chimney_breast: 'a wall piece that rises from the fireplace to the ceiling: it hangs at its picture\'s 2.5 cells (1.33 L), over the leader\'s head by design, never standing on the floor',
-    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [`scenery:canyon/dead-tree-${n}`, DEAD_TREE])),
 };
 
 /** A furniture tent of a starter (`tent_<starter>`) is a tent. */
@@ -183,14 +176,12 @@ export const MODEL_SCALE_SCENERY_CLASS: Readonly<Record<SceneryKind, ModelScaleC
     conifer_a: 'tree',
     conifer_c: 'tree',
     pine_small: 'tree',
-    dead_tree: 'tree',
     bush_round: 'plant',
     bush_leafy: 'plant',
     flower_bush: 'plant',
     fern: 'plant',
     grass_clump: 'plant',
     mushroom_cluster: 'plant',
-    canyon_shrub: 'plant',
     torch_post: 'lampPost',
     rail_fence: 'fence',
     rock_mossy_a: 'landform',
@@ -201,16 +192,7 @@ export const MODEL_SCALE_SCENERY_CLASS: Readonly<Record<SceneryKind, ModelScaleC
     spring_ledge: 'landform',
     spring_boulder: 'landform',
     spring_crystal: 'landform',
-    ice_pillar: 'landform',
-    ice_arch: 'landform',
-    snowflake_dais: 'landform',
-    snow_rock: 'landform',
-    gracidea_stump: 'landform',
-    garden_boulder: 'landform',
     cliff_rocks: 'landform',
-    plank_bridge: 'landform',
-    red_rocks: 'landform',
-    mesa_wall: 'landform',
     cave_boulder: 'landform',
     cave_mouth: 'landform',
 };

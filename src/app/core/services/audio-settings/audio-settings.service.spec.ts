@@ -163,6 +163,61 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
         expect(settings.silenced()).toBe(true);
     });
 
+    describe('leaving and coming back, told inside the event', () => {
+        function listening(): boolean[] {
+            const told: boolean[] = [];
+            const settings = service();
+            settings.start();
+            settings.onBackgroundSilence(silenced => told.push(silenced));
+            return told;
+        }
+
+        it('tells a listener before the event is over, and once per change', () => {
+            const told = listening();
+            setVisibility('hidden');
+            expect(told).toEqual([true]);
+            window.dispatchEvent(new Event('pagehide'));
+            expect(told).toEqual([true]);
+            setVisibility('visible');
+            expect(told).toEqual([true, false]);
+        });
+
+        it.each([
+            ['pagehide', 'pageshow', () => window],
+            ['freeze', 'resume', () => document],
+        ] as const)('takes %s without a visibilitychange as leaving, and %s as coming back', (away, back, target) => {
+            const told = listening();
+            target().dispatchEvent(new Event(away));
+            expect(service().silenced()).toBe(true);
+            target().dispatchEvent(new Event(back));
+            expect(told).toEqual([true, false]);
+        });
+
+        it('stays away on a return event while the page is still hidden', () => {
+            const told = listening();
+            setVisibility('hidden');
+            window.dispatchEvent(new Event('pageshow'));
+            expect(told).toEqual([true]);
+        });
+
+        it.each(['focus', 'pointerdown', 'keydown'])('a %s in front of the player ends a silence whose return was missed', type => {
+            const told = listening();
+            window.dispatchEvent(new Event('pagehide'));
+            window.dispatchEvent(new Event(type));
+            expect(told).toEqual([true, false]);
+        });
+
+        it('says nothing with the setting off, and follows the setting on a hidden page', () => {
+            const told = listening();
+            service().setMuteInBackground(false);
+            setVisibility('hidden');
+            expect(told).toEqual([]);
+            service().setMuteInBackground(true);
+            service().setMuteInBackground(false);
+            expect(told).toEqual([true, false]);
+        });
+    });
+
     it('arms the listener once, and lets it go when the injector is destroyed', () => {
         const add = vi.spyOn(document, 'addEventListener');
         const remove = vi.spyOn(document, 'removeEventListener');

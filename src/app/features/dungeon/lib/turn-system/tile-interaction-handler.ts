@@ -9,7 +9,7 @@ import { chance } from '../../../../shared/lib/util/rng';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
-import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
+import { iqItemGatherer, iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne, traversalOf } from './terrain-traversal';
 import { liveTypes } from './live-types';
 import { TrapType, trapDef, trapDisplayName } from '../../../../shared/config/trap-table';
@@ -135,11 +135,13 @@ export class TileInteractionHandler {
 
         // Stairs, pickups and mission clients are the LEADER's business;
         // traps are everyone's (doc 30 §1.2 — enemies trip them too, which
-        // this handler used to make impossible by returning here). The one
-        // pickup an ally makes is an item buried in the wall it phased into
-        // (`allyTakesBuriedItem`); floor items stay the leader's.
+        // this handler used to make impossible by returning here). An ally
+        // makes two pickups: the floor item it steps on, by its Item Gatherer
+        // IQ skill (`allyTakesFloorItem`), and an item buried in the wall it
+        // phased into (`allyTakesBuriedItem`).
         if (!entity.isPlayer) {
             return (
+                this.allyTakesFloorItem(entity, pos, context) ??
                 this.allyTakesBuriedItem(entity, pos, context) ??
                 this.checkTrapTile(entity, pos, context)
             );
@@ -341,12 +343,16 @@ export class TileInteractionHandler {
     }
 
     /**
-     * Whether `entity` would take a buried item by finishing a step on
-     * `pos` (`allyTakesBuriedItem`). The engine asks before queueing an
-     * ally's step for the tile check, which it otherwise only queues onto a
-     * trap.
+     * Whether `entity` would take what lies on or is buried in `pos` by
+     * finishing a step there (`allyTakesFloorItem`, `allyTakesBuriedItem`).
+     * The engine asks before queueing an ally's step for the tile check,
+     * which it otherwise only queues onto a trap.
      */
-    allyPicksUpAt(entity: DungeonEntity, pos: GridPosition): boolean {
+    allyPicksUpAt(entity: DungeonEntity, pos: GridPosition, context: TurnEngineContext): boolean {
+        return this.allyWantsFloorItem(entity, pos, context) || this.allyReachesBuried(entity, pos);
+    }
+
+    private allyReachesBuried(entity: DungeonEntity, pos: GridPosition): boolean {
         return (
             isWalkingPartyAlly(entity) &&
             traversalOf(entity.stats).walls &&
@@ -355,11 +361,70 @@ export class TileInteractionHandler {
     }
 
     /**
+     * Is there a floor item on `pos` this ally picks up by its Item Gatherer
+     * IQ skill (owner 2026-12-26)? Only what the leader could take with no
+     * question asked. Left for the leader:
+     *
+     * - Kecleon's goods: a priced ware, hostile shop or not (taking it then
+     *   is a theft, and that is the player's to commit), and one still owed
+     *   for that lies off the carpet;
+     * - a job's item: tagged with its job, or a request's (`request`);
+     * - what the leader put down or threw (`putDown`, `own`);
+     * - what the party's rules refuse the leader (`floorItemRefusal`), and
+     *   what this floor keeps for them (`allyLeavesFloorItem`).
+     */
+    private allyWantsFloorItem(entity: DungeonEntity, pos: GridPosition, context: TurnEngineContext): boolean {
+        if (!isWalkingPartyAlly(entity)) return false;
+        const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        if (!item || item.pickedUp || !iqItemGatherer(entity)) return false;
+        if (item.shopPrice !== undefined || item.missionId !== undefined) return false;
+        if (item.request || item.putDown || item.own) return false;
+        if ((this.store.unpaidItems?.() ?? []).length > 0 && owedWareLiesAt(this.store, this.dungeonState, pos)) {
+            return false;
+        }
+        return !context.floorItemRefusal?.(pos) && !context.allyLeavesFloorItem?.(pos, item.itemKey);
+    }
+
+    /**
+     * An ally with Item Gatherer that ended its step on a floor item puts it
+     * in the team bag, or a Poké pile in the run's money: the leader's own
+     * pickup (`pickUpTileItem`), with a line that names the ally, and the
+     * same `ITEM_PICKED_UP`, so a party claims it the same way. A bag with
+     * no room leaves it lying and says nothing, and there is no swap prompt:
+     * the player did not walk there. Null when nothing was taken, so the
+     * tile's trap is checked as before. Draws nothing.
+     */
+    private allyTakesFloorItem(
+        entity: DungeonEntity,
+        pos: GridPosition,
+        context: TurnEngineContext,
+    ): TileInteractionResult | null {
+        if (!this.allyWantsFloorItem(entity, pos, context)) return null;
+        const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        if (!item) return null;
+        const { itemKey, count } = item;
+        if (itemKey === POKE_MONEY_ITEM_ID) {
+            this.store.earnRunMoney(count);
+            context.addMessage('dungeon.log.tile.ally-floor-poke-picked-up', { name: who(entity), amount: count });
+        } else if (this.store.addToInventory(itemKey, count)) {
+            context.addMessage('dungeon.log.tile.ally-floor-picked-up', {
+                name: who(entity),
+                item: indefiniteItem(itemKey),
+            });
+        } else {
+            return null;
+        }
+        this.dungeonState.pickUpItem(pos.x, pos.y);
+        EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: pos.x, y: pos.y, itemKey, count });
+        return { type: 'item', itemKey };
+    }
+
+    /**
      * A phasing ally standing in a wall with an item buried in it puts the
      * item in the team bag (Explorers of Sky: walk a Ghost partner through
-     * the rock and it comes out holding what was in there). The only pickup
-     * an ally makes: allies still walk past floor items. Same
-     * `ITEM_PICKED_UP` as the leader's, so a party claims it the same way.
+     * the rock and it comes out holding what was in there). Its body does
+     * this, not an IQ skill, so Item Gatherer switched off changes nothing
+     * here. Same `ITEM_PICKED_UP` as the leader's, so a party claims it the same way.
      * A full bag leaves it buried, and says nothing: the ally did not choose
      * to stand there, and the leader's own step-over line is for the leader.
      * Null when there is nothing to take, so the trap check runs instead.
@@ -369,7 +434,7 @@ export class TileInteractionHandler {
         pos: GridPosition,
         context: TurnEngineContext,
     ): TileInteractionResult | null {
-        if (!this.allyPicksUpAt(entity, pos)) return null;
+        if (!this.allyReachesBuried(entity, pos)) return null;
         const buried = this.dungeonState.getBuriedItemAt(pos.x, pos.y);
         if (!buried) return null;
         const { itemKey, count } = buried;

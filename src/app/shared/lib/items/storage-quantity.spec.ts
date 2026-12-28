@@ -1,6 +1,10 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { bagRoomFor, clampQty, pickerMax, stepQty } from './storage-quantity';
 import { rowsFit } from './item-stacking';
 import { BALANCE } from '../../config/balance.config';
+
+// The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+useBagLimits(false);
 
 /**
  * Kangaskhan's quantity picker and whole-bag deposit (owner playtest

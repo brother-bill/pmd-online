@@ -313,6 +313,11 @@ export interface DungeonTurnState {
      * camera follows the leader that much higher (`hud-bar-framing.ts`).
      */
     hudBarCover: number;
+    /**
+     * The same up to the top of the log on the picture, two lines or open
+     * (a phone held upright, `PictureLogService`): 0 anywhere else.
+     */
+    hudLogCover: number;
     /** The same for the HP bar at the top of the view, which a mini boss's arena is framed under (`arenaZoom`). */
     hudTopCover: number;
     /** Where the arena's fight is stood so the floor pill hides none of it, off the view's middle (`hudTopLane`). */
@@ -483,6 +488,7 @@ const initialState: DungeonTurnState = {
     moveWheelRequests: 0,
     mapWalkRequest: null as MapWalkRequest | null,
     hudBarCover: 0,
+    hudLogCover: 0,
     hudTopCover: 0,
     hudTopLane: 0,
     allyTactics: {} as Record<string, AllyTactic>,
@@ -923,6 +929,9 @@ export const DungeonTurnStore = signalStore(
         },
         setHudBarCover(cover: number) {
             patchState(store, { hudBarCover: cover });
+        },
+        setHudLogCover(hudLogCover: number) {
+            patchState(store, { hudLogCover });
         },
         setHudTop(hudTopCover: number, hudTopLane: number) {
             patchState(store, { hudTopCover, hudTopLane });

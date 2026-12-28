@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { campBiome } from '../../config/camp-biome.config';
+import { WINTER_BIOME } from '../../config/camp-biome.config';
 import { graphicsPreset } from '../../../../shared/lib/graphics/graphics-settings';
 import { STAGE_GRADE, STAGE_GRADE_NO_CURVE, STAGE_GRADE_UNIFORM } from '../../../../shared/lib/three/stage-grade';
 import { CampSnowfall, snowfallShare } from './camp-3d-snowfall';
 
 /** The Snow's falling snow (doc 67 §14.5): one draw, thinned by the setting, stilled by reduced motion. */
 describe('CampSnowfall', () => {
-    const config = campBiome('snow').snowfall!;
+    const config = WINTER_BIOME.snowfall!;
 
     it('draws none on the software row, a share on Low and all of it from Medium up', () => {
         const rows = ['software', 'low', 'medium', 'high', 'ultra'] as const;

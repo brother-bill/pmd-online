@@ -36,6 +36,9 @@ import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { ChatFriendPickerComponent } from './chat-friend-picker.component';
 import { ChatQuickLabelComponent } from './chat-quick-label.component';
+import { ChatLogLineComponent } from './chat-log-line.component';
+import { ChatLogSheetComponent } from './chat-log-sheet.component';
+import { ChatLogStripComponent } from './chat-log-strip.component';
 import { CHAT_CHANNEL_MENU_ID, ChatChannelMenuComponent, type ChatChannelRow } from './chat-channel-menu.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
@@ -84,6 +87,8 @@ import { HudDockItemDirective } from '../../../../shared/components/overlays/hud
 import { CHAT_SAID_ID, HudDockService, type HudDockSide } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { PICTURE_LOG_ID, PictureLogService } from '../../../../core/services/touch-device/picture-log.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -257,6 +262,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         LibGameMenuComponent,
         ChatKeyboardComponent,
         ChatChannelMenuComponent,
+        ChatLogLineComponent,
+        ChatLogSheetComponent,
+        ChatLogStripComponent,
         ChatLineActionsComponent,
         ChatFriendPickerComponent,
         ChatQuickLabelComponent,
@@ -273,6 +281,14 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
+        <!-- The floor's log beside or over the dungeon's bar: with the
+             dungeon's HUD, fetched once the browser is idle after boot. -->
+        @defer (when store.dungeonActive(); prefetch on idle) {
+        @if (store.dungeonActive()) {
+        <app-chat-log-line />
+        <app-chat-log-sheet />
+        }
+        }
         <!-- One chat line of the transcript. -->
         <ng-template #chatRow let-entry>
         <!-- Another player's row opens its actions menu while COMPOSING
@@ -347,7 +363,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
             [class.snug]="phoneLayout.snug()"
-            [class.under-wheel]="phoneLayout.logAway() && !chat.panelOpen()"
+            [attr.id]="onPicture() ? pictureLogId : null"
+            [class.over-picture]="onPicture()"
+            [class.lean]="phoneLayout.barShape() !== null && store.dungeonActive()"
+            [class.over-bar]="phoneLayout.logOverBar()"
+            [class.under-wheel]="underWheel()"
             [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.bar]="logPlacement() === 'left' && logFolded() && !resizeUnfolded()"
             [class.duo]="inDock && twoRows()"
@@ -441,6 +461,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="move" />
                 </button>
                 }
+                @if (!onPicture() || !deck.shown()) {
+                <!-- On the picture the log's button in the touch row is the one
+                     that puts it away; without that row, this one does. -->
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="log-fold" data-wheel-avoid
@@ -451,6 +474,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     (click)="onCornerPress()">
                     <app-hud-icon [name]="cornerExpanded() ? 'chevron-down' : 'chevron-up'" />
                 </button>
+                }
                 @if (movable()) {
                 <!-- Resize (#6128 item 2): the grip on the top-right corner.
                      The panel keeps its left edge and its foot, so up or
@@ -474,9 +498,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     <app-hud-icon name="resize" />
                 </button>
                 }
-                @if (compactRest() && !logOnly()) {
-                <!-- A phone on its side with somebody to talk to: the way
-                     into the composer, where the footer would be. -->
+                @if ((compactRest() || lineRest()) && !logOnly()) {
+                <!-- A phone on its side with somebody to talk to, or the
+                     log's one line over the bar: the way into the composer,
+                     where the footer would be. -->
                 <button type="button" libGameBtn variant="secondary" class="log-fold compact-chat"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
@@ -594,13 +619,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
+                    [attr.aria-label]="onPicture() ? t('story.chat.quick') : null"
                     [libTooltip]="t('story.chat.quick')" libTooltipPosition="above" libTooltipPassEscape
                     (click)="onQuickPress()">
-                    <app-hud-icon name="chat" />
+                    <app-hud-icon [name]="onPicture() ? 'quick-chat' : 'chat'" />
+                    @if (!onPicture()) {
                     <!-- Folds to the icon alone when the row is short, before
                          the field gives up any of its 120px (the label stays
                          the button's name; ChatQuickLabelComponent). -->
                     <app-chat-quick-label class="quick-label">{{ t('story.chat.quick') }}</app-chat-quick-label>
+                    }
                 </button>
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
@@ -627,7 +655,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.maxlength]="maxChars"
                     [value]="draft()"
                     (input)="draft.set(talkInput.value)"
-                    [readOnly]="keyboardOpen() || !chat.panelOpen()"
+                    [readOnly]="keyboardOpen() || (!chat.panelOpen() && !onPicture())"
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
                     (click)="onTalkFocus()"
@@ -707,7 +735,29 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         @if (visible()) {
         @if (docked()) {
         <ng-template appHudDockItem [dockOrder]="0" [dockSide]="dockSide()">
-            @if (iconOnly()) {
+            @if (onPicture()) {
+            <!-- A floor on a phone held upright: two lines on the picture's
+                 foot, and open, the one panel over it (PictureLogService).
+                 Neither while the run is being entered or left. -->
+            @if (!store.dungeonActive()) {
+            } @else if (pictureLog.open()) {
+            <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: false }" />
+            } @else if (transcript().length > 0) {
+            <app-chat-log-strip #strip [class.under-wheel]="underWheel()" [label]="t('dungeon.hud.log.open')" (opened)="openPictureLog($event)">
+                @for (line of transcript().slice(-2); track line.id) { @if (line.kind === 'dungeon') {
+                <p appDungeonLogLine [view]="logView(line.message, line.times)"></p>
+                } @else {
+                @let said = line.entry;
+                @let on = chat.channelOf(said);
+                <p>
+                    @if (on) {<span class="channel" [attr.data-channel]="on">{{ t(channelKeys[on]) }} </span>}
+                    <span class="name">{{ rowName(said) }}</span>
+                    {{ said.text || said.glyph }}
+                </p>
+                } }
+            </app-chat-log-strip>
+            }
+            } @else if (iconOnly()) {
             <!-- The café on a touch screen (#1341's review): the resting
                  panel covered the kitchen's counters on a phone on its side,
                  so it rests as its icon, and so does the town on a phone held
@@ -1420,7 +1470,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 .chat-panel, .chat-panel.with-keyboard {
                     top: calc(
                         100vw / var(--pmd-game-aspect, 1.78) +
-                            var(--pmd-touch-shoulder-h, 64px) + 8px
+                            var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 8px
                     );
                     left: 8px;
                     right: 8px;
@@ -1428,7 +1478,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     width: auto;
                     max-height: calc(
                         100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
-                            var(--pmd-touch-shoulder-h, 64px) - 16px -
+                            var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) - 16px -
                             env(safe-area-inset-bottom)
                     );
                 }
@@ -2091,6 +2141,7 @@ export class ChatWidgetComponent {
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
+    private readonly strip = viewChild('strip', { read: ElementRef<HTMLElement> });
     private readonly channelButton = viewChild<ElementRef<HTMLButtonElement>>('channelButton');
     private readonly channelMenu = viewChild(ChatChannelMenuComponent);
     protected readonly channelMenuId = CHAT_CHANNEL_MENU_ID;
@@ -2171,9 +2222,12 @@ export class ChatWidgetComponent {
      * A key or a pad button on the same device brings the footer back
      * (`InputDeviceService`), so those players keep T, Enter and SELECT. A
      * friend's or the town's line still lands in the log.
+     *
+     * Not on the picture of a phone held upright: there the log is opened on
+     * purpose, and the field comes with it.
      */
     protected readonly soloLog = computed(
-        () => this.soloTouchFloor() && this.inputDevice.isTouch() && !this.chat.panelOpen(),
+        () => !this.onPicture() && this.soloTouchFloor() && this.inputDevice.isTouch() && !this.chat.panelOpen(),
     );
 
     /**
@@ -2204,6 +2258,9 @@ export class ChatWidgetComponent {
             !this.tallContent(),
     );
 
+    /** Resting as one line over the dungeon's bar, with a chat button of its own. A line sent folds the log back to it. */
+    protected readonly lineRest = computed(() => this.phoneLayout.logOverBar() && this.logFolded());
+
     /** The docked panel is the bottom-left corner's own, with its tab and strip (`.dock-start`). */
     protected readonly cornerPanel = computed(() => this.logPlacement() === 'corner' && !this.compactRest());
 
@@ -2225,6 +2282,7 @@ export class ChatWidgetComponent {
     protected readonly docked = computed(() => {
         if (this.overView()) return true;
         if (this.floating()) return false;
+        if (this.onPicture()) return true;
         if (!this.chat.panelOpen() || this.logPlacement() === 'corner') return true;
         return this.logPlacement() === 'left' && !this.store.dungeonActive();
     });
@@ -2513,7 +2571,7 @@ export class ChatWidgetComponent {
      */
     protected readonly hintText = computed(() => {
         if (this.inputDevice.isTouch()) {
-            return this.t(this.soloTouchFloor() ? 'story.chat.hintTouchFloor' : 'story.chat.hintTouch');
+            return this.t(this.soloTouchFloor() && !this.onPicture() ? 'story.chat.hintTouchFloor' : 'story.chat.hintTouch');
         }
         const key = this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT');
         // Only where the key is actually ours — a hub that teaches "or
@@ -2530,6 +2588,8 @@ export class ChatWidgetComponent {
     /** The log element last rendered, and where it was scrolled to. */
     private logShown: HTMLElement | null = null;
     private logScrollTop = 0;
+    /** The first line in sight while the player reads older ones, and where it lay in the log. */
+    private logReading: { readonly line: HTMLElement; top: number } | null = null;
     /** Whether the log was folded the last time it was rendered. */
     private logFoldShown = false;
     /** Whether a growing resize had the fold lifted the last time it was rendered. */
@@ -2628,6 +2688,14 @@ export class ChatWidgetComponent {
                 // B at rest, with focus left in the panel by a click or a tap:
                 // back to the game, as Escape does (log-only floors included).
                 if (event.action === PAD_ACTIONS.CLOSE && !this.chat.panelOpen() && this.releaseRestingFocus(true)) return;
+                // The log over the picture: B puts it away, whatever is in it.
+                if (
+                    event.action === PAD_ACTIONS.CLOSE && this.pictureLog.open() &&
+                    !this.channelMenuOpen() && !this.quickOpen() && !this.actionsFor() && !this.picking()
+                ) {
+                    this.closePictureLog();
+                    return;
+                }
                 // Log-only: no composer to open or close (SELECT stays the report's).
                 if (this.logOnly()) return;
                 switch (event.action) {
@@ -2705,6 +2773,12 @@ export class ChatWidgetComponent {
             // unfolding grows the one box back, so a read position the
             // player scrolled to in the expanded log is carried across both.
             else if (box !== this.logShown || unfolded) box.scrollTop = this.logScrollTop;
+            // The log drops its oldest lines as new ones land: what is being
+            // read stays where it is.
+            else if (this.logReading?.line.isConnected) {
+                box.scrollTop += this.logReading.line.offsetTop - this.logReading.top;
+                this.logReading.top = this.logReading.line.offsetTop;
+            }
             this.logShown = box;
         });
 
@@ -2730,8 +2804,13 @@ export class ChatWidgetComponent {
         // Off a floor it is the dock's, in a lane already clear of the deck.
         afterRenderEffect(() => {
             const panel = this.panelBox()?.nativeElement ?? null;
-            const over = this.chat.panelOpen() && this.logPlacement() === 'left' && !this.docked();
-            untracked(() => this.deckCover.track(over ? panel : null));
+            const over =
+                this.pictureLog.open() || (this.chat.panelOpen() && this.logPlacement() === 'left' && !this.docked());
+            const strip = this.strip()?.nativeElement ?? null;
+            untracked(() => {
+                this.deckCover.track(over ? panel : null);
+                this.phoneLayout.logOnPicture.set(!this.onPicture() ? null : this.pictureLog.open() ? panel : strip);
+            });
         });
 
         // The floating panel's box (#6128): solved again on a scene change, a
@@ -2861,6 +2940,29 @@ export class ChatWidgetComponent {
             );
         });
 
+        // The log over the picture (PictureLogService): when it can open, what
+        // waits unread on its button, and the composer going when it goes.
+        effect(() => {
+            const live =
+                this.visible() && this.onPicture() && this.store.dungeonActive() && !this.covered() && !this.store.groundMenuOpen();
+            this.pictureLog.live.set(live);
+            // The menu, a dialog or a scene takes the screen: it comes back as two lines.
+            if (!live) this.pictureLog.open.set(false);
+        });
+        effect(() => this.pictureLog.unread.set(this.onPicture() ? this.chat.unread() : 0));
+        effect(() => {
+            if (this.pictureLog.open() && this.chat.unread() > 0) this.chat.markRead();
+        });
+        effect(() => {
+            // It opens at the newest line, and from there the player's
+            // scrolling is the player's (`followLatest`).
+            const open = this.pictureLog.open();
+            untracked(() => {
+                if (open) this.followLatest = true;
+                else if (this.onPicture() && this.chat.panelOpen()) this.closePanel();
+            });
+        });
+
         // Wheel arrows navigate phrases — mirror into the movement gate so
         // browsing the wheel never walks the player (doc 23 §4). The channel
         // menu's too: its focus is in an overlay pane, outside the panel.
@@ -2919,6 +3021,9 @@ export class ChatWidgetComponent {
         this.destroyRef.onDestroy(() => {
             this.composerSizer.destroy();
             this.deckCover.track(null);
+            this.phoneLayout.logOnPicture.set(null);
+            this.pictureLog.live.set(false);
+            this.pictureLog.open.set(false);
             this.placement.destroy();
             clearTimeout(this.announceTimer);
             window.removeEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
@@ -2961,7 +3066,7 @@ export class ChatWidgetComponent {
         const editable =
             !!target &&
             (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable);
-        if (event.key === 'Escape' && this.chat.panelOpen() && !editable) {
+        if (event.key === 'Escape' && (this.chat.panelOpen() || this.pictureLog.open()) && !editable) {
             event.preventDefault();
             event.stopPropagation();
             this.backOut();
@@ -3023,7 +3128,9 @@ export class ChatWidgetComponent {
         this.keyboardOpen.set((withKeyboard || byPad) && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
-        this.followLatest = true;
+        // Writing in the log already open leaves it where it is being read.
+        if (!this.pictureLog.open()) this.followLatest = true;
+        if (this.onPicture()) this.pictureLog.open.set(true);
         this.chat.markRead();
         this.focusTalkInput();
     }
@@ -3080,10 +3187,12 @@ export class ChatWidgetComponent {
             this.openChannelMenu(true);
             return;
         }
-        if (!this.chat.sendQuickChat(pick.id)) this.sayRefused();
+        const sent = this.chat.sendQuickChat(pick.id);
+        if (!sent) this.sayRefused();
         this.quickOpen.set(false);
         this.quickGroup.set(null);
-        this.focusTalkInput();
+        if (sent && this.phoneLayout.logOverBar()) this.closePanel();
+        else this.focusTalkInput();
     }
 
     protected onQuickBack(): void {
@@ -3105,6 +3214,10 @@ export class ChatWidgetComponent {
         this.logScrollTop = box.scrollTop;
         this.followLatest =
             box.scrollTop + box.clientHeight >= box.scrollHeight - LOG_STICK_EPSILON_PX;
+        const line = this.followLatest
+            ? undefined
+            : Array.from(box.children).find((row): row is HTMLElement => row instanceof HTMLElement && row.offsetTop + row.offsetHeight > box.scrollTop + (box.firstElementChild as HTMLElement).offsetTop);
+        this.logReading = line ? { line, top: line.offsetTop } : null;
     }
 
     /**
@@ -3283,6 +3396,7 @@ export class ChatWidgetComponent {
     private backOut(): void {
         if (this.actionsFor()) this.closeActions();
         else if (this.picking() && this.chat.friend()) this.closeFriendPicker();
+        else if (this.pictureLog.open()) this.closePictureLog();
         else this.closePanel();
     }
 
@@ -3351,7 +3465,8 @@ export class ChatWidgetComponent {
         this.draft.set('');
         const input = this.talkInput()?.nativeElement;
         if (input) input.value = '';
-        this.focusTalkInput();
+        if (this.phoneLayout.logOverBar()) this.closePanel();
+        else this.focusTalkInput();
     }
 
     protected isMutedEntry(entry: ChatEntry): boolean {
@@ -3595,6 +3710,11 @@ export class ChatWidgetComponent {
     protected readonly touch = inject(TouchDeviceService);
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly phoneLayout = inject(PhoneLayoutService);
+    protected readonly deck = inject(TouchDeckService);
+
+    /** The log over the picture of a phone held upright, and its panel's id, which the touch row's button names. */
+    protected readonly pictureLog = inject(PictureLogService);
+    protected readonly pictureLogId = PICTURE_LOG_ID;
     private readonly inputBindings = inject(InputBindingsService);
 
     /**
@@ -3622,8 +3742,40 @@ export class ChatWidgetComponent {
         const view = this.dock.view();
         if (view) return view.compact() && this.chat.panelOpen() ? 'beside' : 'view';
         const placement = this.logPlacement();
+        if (placement === 'picture') return 'picture';
         return placement === 'corner' || placement === 'left' ? 'start' : 'end';
     });
+
+    /**
+     * A floor on a phone held upright: the log rests as two lines on the
+     * picture (`ChatLogStripComponent`), and open it is this panel over the
+     * picture and the touch row, to read while walking and to write in.
+     * `PictureLogService.open` says which; a composer is always the open one.
+     */
+    protected readonly onPicture = computed(() => this.logPlacement() === 'picture');
+
+    /** A quick wheel stands where the log is. */
+    protected readonly underWheel = computed(() =>
+        this.onPicture()
+            ? this.store.moveWheelOpen() || this.phoneLayout.itemWheelOpen()
+            : this.phoneLayout.logAway() && !this.chat.panelOpen(),
+    );
+
+    /** The strip was pressed. Focus that was on it goes on into the log it opened. */
+    protected openPictureLog(focused: boolean): void {
+        this.pictureLog.toggle();
+        if (focused && this.pictureLog.open()) {
+            afterNextRender(() => this.logBox()?.nativeElement.focus(), { injector: this.injector });
+        }
+    }
+
+    /** The open log put away, a composer in it too. Focus in it goes back to the game. */
+    private closePictureLog(): void {
+        this.pictureLog.open.set(false);
+        if (this.chat.panelOpen()) return; // the effect closes the composer with it
+        this.chat.noteUiClose();
+        this.releaseRestingFocus(true);
+    }
 
     /**
      * Folded: the resting log shows its newest two lines. One fold for the
@@ -3633,7 +3785,8 @@ export class ChatWidgetComponent {
     protected readonly logFolded = computed(
         () =>
             !this.chat.panelOpen() &&
-            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.snug()).log === 'collapsed',
+            !this.onPicture() &&
+            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone(), this.phoneLayout.logSnug()).log === 'collapsed',
     );
 
     /**
@@ -3783,13 +3936,12 @@ export class ChatWidgetComponent {
         if (!panel || this.drag) return;
         const collapsed = !this.cornerExpanded();
         if (collapsed) this.wakeForGrab(panel);
-        const box = panel.getBoundingClientRect();
         const docked = !this.floating();
         const frame = this.panelFrame(panel);
         this.drag = {
             session: new PanelDrag(
                 kind,
-                { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                this.dragStartRect(panel, collapsed),
                 frame,
                 collapsed ? this.expandedHeight(panel, frame) : null,
             ),
@@ -3798,6 +3950,25 @@ export class ChatWidgetComponent {
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
         };
         this.layoutDragging.set(true);
+    }
+
+    /**
+     * Where the panel stands as a drag begins. Floating, that is its solved
+     * place (solved again as a drop is saved), not the box on screen: a
+     * second arrow press can come before the first is drawn, and measured
+     * there it started from the old box and saved that over the first
+     * (nightly 2026-12-28: a widened chat went back to its old width). Only
+     * a height the content decides (collapsed, or the composer grown past
+     * its box) is the drawn one.
+     */
+    private dragStartRect(panel: HTMLElement, collapsed: boolean): NoticeRect {
+        const { left, top, right, bottom } = panel.getBoundingClientRect();
+        const at = this.floating() ? this.placement.placed()?.rect : null;
+        if (!at) return { left, top, right, bottom };
+        const drawn = bottom - top;
+        const placed = at.bottom - at.top;
+        const height = collapsed ? drawn : this.chat.panelOpen() ? Math.max(drawn, placed) : placed;
+        return { left: at.left, top: at.bottom - height, right: at.right, bottom: at.bottom };
     }
 
     /**
@@ -3881,6 +4052,8 @@ export class ChatWidgetComponent {
         const handle = kind === 'move' ? this.moveHandle() : this.resizeHandle();
         const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
         this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(rect, frame), frame));
+        // Now, not after the next render: the next press may not wait for it.
+        this.placement.solve();
         if (expands && this.logFolded()) {
             // The collapsed panel grown by its grip ends expanded at the
             // size it was let go at (owner 2026-12-17), showing what the
@@ -3935,7 +4108,7 @@ export class ChatWidgetComponent {
     }
 
     protected toggleLogFold(): void {
-        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone(), this.phoneLayout.snug());
+        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone(), this.phoneLayout.logSnug());
     }
 
     // ─── the corner arrow, in every state (owner playtest 2026-11-14) ───
@@ -3966,6 +4139,10 @@ export class ChatWidgetComponent {
      * fold reachable by mouse and touch, not only by the floor's L key.
      */
     protected onCornerPress(): void {
+        if (this.onPicture()) {
+            this.closePictureLog();
+            return;
+        }
         if (this.chat.panelOpen()) {
             this.closePanel();
             return;

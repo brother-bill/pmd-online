@@ -6149,27 +6149,6 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
-      "key": "models/scenery_canyon_shrub.desktop.glb",
-      "bytes": 351120,
-      "sha256": "324cb7672e557c32001d084bf9341c4a56bb7f48a2458646faf3a02c6c6cd3c6",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task c7f75365-8c57-4c32-8969-89a60a77c66e), then image_to_3d v3.1 (master task 7b223b9d-8394-47ae-a484-0d746b217731; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Its phone tier keeps 2.6k triangles: the simplifier stops there on this leafy mesh. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_canyon_shrub.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_canyon_shrub.high.glb",
-      "bytes": 754444,
-      "sha256": "aceadddd63445f49ceb91b2168e8b30e6a73d950bf01d59828f32fb71cb622c4",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task c7f75365-8c57-4c32-8969-89a60a77c66e), then image_to_3d v3.1 (master task 7b223b9d-8394-47ae-a484-0d746b217731; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Its phone tier keeps 2.6k triangles: the simplifier stops there on this leafy mesh. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_canyon_shrub.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_canyon_shrub.phone.glb",
-      "bytes": 180364,
-      "sha256": "4dbecc91fbec007302ec7f54fd7e8fb94680e1609cfa9cfb80f040ecb63b62c3",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task c7f75365-8c57-4c32-8969-89a60a77c66e), then image_to_3d v3.1 (master task 7b223b9d-8394-47ae-a484-0d746b217731; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Its phone tier keeps 2.6k triangles: the simplifier stops there on this leafy mesh. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_canyon_shrub.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
       "key": "models/scenery_cave_boulder.desktop.glb",
       "bytes": 205824,
       "sha256": "382a9532aa9bf11281cd44dcc841f8b98c99493e5e5a004460b5c8f968845be7",
@@ -6275,27 +6254,6 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
-      "key": "models/scenery_dead_tree.desktop.glb",
-      "bytes": 313688,
-      "sha256": "2dc7b02be11dbd281e62fd3a0d8a303ef8126a76844cbeedf3d46be9aeca9247",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 3ea708cf-e285-44fe-ad86-da3e6bfd4b5f), then image_to_3d v3.1 (master task 3c2c6576-3c78-4163-bc4b-e1b017606daf; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_dead_tree.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_dead_tree.high.glb",
-      "bytes": 733408,
-      "sha256": "fd3eeb2313a5c9b1ebefa66a2641515d55b3cdbb3932e7e6511a40f5bcbc685f",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 3ea708cf-e285-44fe-ad86-da3e6bfd4b5f), then image_to_3d v3.1 (master task 3c2c6576-3c78-4163-bc4b-e1b017606daf; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_dead_tree.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_dead_tree.phone.glb",
-      "bytes": 94616,
-      "sha256": "f42904f80b4f24ec3f39dabd1f165ca47229e3bc4dd7476ef310c155e1573a94",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 3ea708cf-e285-44fe-ad86-da3e6bfd4b5f), then image_to_3d v3.1 (master task 3c2c6576-3c78-4163-bc4b-e1b017606daf; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_dead_tree.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
       "key": "models/scenery_fern.desktop.glb",
       "bytes": 172792,
       "sha256": "ff3d88a92eb6c5ba4eadd8b40a051e97beaeb3197c32941482af5cd16bd76116",
@@ -6338,48 +6296,6 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
-      "key": "models/scenery_garden_boulder.desktop.glb",
-      "bytes": 200164,
-      "sha256": "5013beb0f7705bad8a80d8d8b7b2986cf2b4572cc648e0838bd1c4dcacd9e74b",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 38c6f6da-550a-4a18-b769-8d1288248f9e), then image_to_3d v3.1 (master task f5a512f8-2bdc-4bdf-844e-2b70f644a994; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_garden_boulder.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_garden_boulder.high.glb",
-      "bytes": 505744,
-      "sha256": "1d77e9e4eb89f68827bfc42bdbea698281caffb4b6d6dc34b1e97c1a6cd898f8",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 38c6f6da-550a-4a18-b769-8d1288248f9e), then image_to_3d v3.1 (master task f5a512f8-2bdc-4bdf-844e-2b70f644a994; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_garden_boulder.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_garden_boulder.phone.glb",
-      "bytes": 70920,
-      "sha256": "2f5fe3feccf7b8c875c34dea64f4bcdb7ba08ea2a06aaf288e0649ac3f767e1a",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 38c6f6da-550a-4a18-b769-8d1288248f9e), then image_to_3d v3.1 (master task f5a512f8-2bdc-4bdf-844e-2b70f644a994; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_garden_boulder.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_gracidea_stump.desktop.glb",
-      "bytes": 270784,
-      "sha256": "5e7a753b8c2e9e22f3bb43aec1d3b19bb2dc71b3c151961e66f5e4e52deb5800",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 45de5c3e-a38d-4e6f-ac07-0e6bbeeadd46), then image_to_3d v3.1 (master task f09ce15f-fb71-47fe-b4e2-9450420d7620; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_gracidea_stump.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_gracidea_stump.high.glb",
-      "bytes": 627540,
-      "sha256": "cbf0626a65ca4aff049e1eb6118ab2e1bbab3bb2f8403a90ca0fe8f0887fb64f",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 45de5c3e-a38d-4e6f-ac07-0e6bbeeadd46), then image_to_3d v3.1 (master task f09ce15f-fb71-47fe-b4e2-9450420d7620; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_gracidea_stump.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_gracidea_stump.phone.glb",
-      "bytes": 104888,
-      "sha256": "9f5cf3764940b9b5bed3952d35f48cb2f935c9c2f34e59794d7b75a746d56092",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 45de5c3e-a38d-4e6f-ac07-0e6bbeeadd46), then image_to_3d v3.1 (master task f09ce15f-fb71-47fe-b4e2-9450420d7620; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_gracidea_stump.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
       "key": "models/scenery_grass_clump.desktop.glb",
       "bytes": 96752,
       "sha256": "3a58118118ca9a4eb2b6b83664ac2e63fc00894deb8e588b85c9530a7df678fb",
@@ -6401,48 +6317,6 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
-      "key": "models/scenery_ice_arch.desktop.glb",
-      "bytes": 203272,
-      "sha256": "02a78de6571306178c2a91c63254ceab5a663c9c7f733c6d5a69d512f567b188",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task f4b6c8a1-cff3-4a97-9a5a-912d885a1192), then image_to_3d v3.1 (master task 460cdd7a-96c2-4537-a166-154a8ab9e6c0; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_ice_arch.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_ice_arch.high.glb",
-      "bytes": 524636,
-      "sha256": "9bf842e3291dfc19de04d069afcf254573293647d40eee320e2b7869546073fd",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task f4b6c8a1-cff3-4a97-9a5a-912d885a1192), then image_to_3d v3.1 (master task 460cdd7a-96c2-4537-a166-154a8ab9e6c0; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_ice_arch.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_ice_arch.phone.glb",
-      "bytes": 69496,
-      "sha256": "49da907dc2919d7e978bd0c4b85d28c287f5c7788db39734b12d5db5eeee3f97",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task f4b6c8a1-cff3-4a97-9a5a-912d885a1192), then image_to_3d v3.1 (master task 460cdd7a-96c2-4537-a166-154a8ab9e6c0; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_ice_arch.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_ice_pillar.desktop.glb",
-      "bytes": 230676,
-      "sha256": "979bd0580651c9b03116139c0e926b45be42708dc14af6f68dba3d3780b24000",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 09aad98e-c838-4a90-939b-8638e4ea4834), then image_to_3d v3.1 (master task 288c8431-23d2-4db6-9236-1b720c0c6745; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_ice_pillar.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_ice_pillar.high.glb",
-      "bytes": 582028,
-      "sha256": "b525b403cb1fe91f6ffe3909d7bc6ad40073f6d4a9017a615d78262d1a6832f4",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 09aad98e-c838-4a90-939b-8638e4ea4834), then image_to_3d v3.1 (master task 288c8431-23d2-4db6-9236-1b720c0c6745; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_ice_pillar.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_ice_pillar.phone.glb",
-      "bytes": 76492,
-      "sha256": "82a9f42557474d466da36b3e5bdf4ae51995fb526141d5e4dac1af4aa175d36b",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 09aad98e-c838-4a90-939b-8638e4ea4834), then image_to_3d v3.1 (master task 288c8431-23d2-4db6-9236-1b720c0c6745; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_ice_pillar.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
       "key": "models/scenery_log_fallen.desktop.glb",
       "bytes": 181608,
       "sha256": "919ffc58774949c6e54cb0b2cc1d20c93826e0ce6d314bfda0621d4629772a31",
@@ -6461,27 +6335,6 @@
       "bytes": 75608,
       "sha256": "037ee05ec444646601e5c63253838adffca65f9387712920bc6fb9bcdef8dee3",
       "source": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a fallen hollow log with moss patches and a small mushroom) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b3842853-bfeb-4ae3-9b5f-1a20f3695bc2), then image_to_3d v3.1 (master task 6b6aa057-e14e-4876-81c7-ffe3d98030e0; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). The master has its yaw 90 baked in a yaw_fix root node. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,937 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_log_fallen.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_mesa_wall.desktop.glb",
-      "bytes": 211456,
-      "sha256": "42ccf296fe0edb03ef161383a5e098b04c82e6d7f5895b92d16e115f60988a2a",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 6d527626-e462-4372-b546-a605f9dbc3f9), then image_to_3d v3.1 (master task abe4fd26-df5c-4020-bc4d-89dfe461a579; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has a flatten_fix root node (y x 0.73), and its grass texels were hue-shifted +11 degrees (mustard to the painting's yellow-green) by the operator. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_mesa_wall.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_mesa_wall.high.glb",
-      "bytes": 570292,
-      "sha256": "e0ef46c1ff246cf93838fb7032107f060965d0c9917e8675cdce6cdd041bb872",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 6d527626-e462-4372-b546-a605f9dbc3f9), then image_to_3d v3.1 (master task abe4fd26-df5c-4020-bc4d-89dfe461a579; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has a flatten_fix root node (y x 0.73), and its grass texels were hue-shifted +11 degrees (mustard to the painting's yellow-green) by the operator. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_mesa_wall.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_mesa_wall.phone.glb",
-      "bytes": 65856,
-      "sha256": "8fc19be6e1b20de6a44caef019138055b80296bdc0f1c73a9360b32193fbf1cf",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 6d527626-e462-4372-b546-a605f9dbc3f9), then image_to_3d v3.1 (master task abe4fd26-df5c-4020-bc4d-89dfe461a579; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has a flatten_fix root node (y x 0.73), and its grass texels were hue-shifted +11 degrees (mustard to the painting's yellow-green) by the operator. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_mesa_wall.glb.",
       "license": "CC BY-NC-SA 4.0"
     },
     {
@@ -6527,27 +6380,6 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
-      "key": "models/scenery_plank_bridge.desktop.glb",
-      "bytes": 265816,
-      "sha256": "0fc1120b3406b8416b4477b78a03678ef6a7933e6c2b01de5c39c61008a74ff6",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 96434db6-bad2-4807-aeb6-7b3f89dc24df), then image_to_3d v3.1 (master task da7d9e23-430b-481c-b3e2-88b95f865ee3; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_plank_bridge.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_plank_bridge.high.glb",
-      "bytes": 627152,
-      "sha256": "6b49fab7cc5009eb36900a52c0b9fb6f7d891f783f3e2ffc1f94db9a635ccf41",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 96434db6-bad2-4807-aeb6-7b3f89dc24df), then image_to_3d v3.1 (master task da7d9e23-430b-481c-b3e2-88b95f865ee3; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_plank_bridge.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_plank_bridge.phone.glb",
-      "bytes": 93852,
-      "sha256": "e2eb490600c2f62f23ac042ce5f93a9d4ade379f305e273fd3809f236af4ab0c",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 96434db6-bad2-4807-aeb6-7b3f89dc24df), then image_to_3d v3.1 (master task da7d9e23-430b-481c-b3e2-88b95f865ee3; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_plank_bridge.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
       "key": "models/scenery_rail_fence.desktop.glb",
       "bytes": 270528,
       "sha256": "2843d7d5bfe31a37dc24f37fdcc65d36fef54016ff35301dd5ad7a0bf04fcbd8",
@@ -6566,27 +6398,6 @@
       "bytes": 83284,
       "sha256": "6220912fa88248c34b614cdde2012f88c01691d7791c5c03a1f700bed3fb2970",
       "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 2315ed2a-4a3a-4df4-b1ff-f6c888320dc9), then image_to_3d v3.1 (master task afbc3810-dcf4-46ec-9cde-b068e3caafcc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_rail_fence.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_red_rocks.desktop.glb",
-      "bytes": 212800,
-      "sha256": "eb9146777c48e8fd8f3b8cd14fad938d0796db1755f4bd6afa2aad02ef30c15c",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 8988cc93-8b05-485a-80f0-adf7b549f854), then image_to_3d v3.1 (master task cdb3996d-a04d-4138-99a9-fefe5621c43b; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_red_rocks.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_red_rocks.high.glb",
-      "bytes": 540044,
-      "sha256": "8eab91464f74241c5cbfb3b61dd4e8e85a50fe5617c738dfb0d54a7b68c5f101",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 8988cc93-8b05-485a-80f0-adf7b549f854), then image_to_3d v3.1 (master task cdb3996d-a04d-4138-99a9-fefe5621c43b; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_red_rocks.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_red_rocks.phone.glb",
-      "bytes": 73656,
-      "sha256": "6f993e8d6e77fb22676945b20362475a8c269f8473fd92d990eb4dbab188ec3f",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 8988cc93-8b05-485a-80f0-adf7b549f854), then image_to_3d v3.1 (master task cdb3996d-a04d-4138-99a9-fefe5621c43b; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_red_rocks.glb.",
       "license": "CC BY-NC-SA 4.0"
     },
     {
@@ -6629,48 +6440,6 @@
       "bytes": 80748,
       "sha256": "074412b0a093108e3b84a4cf51b518ac6218b047d61292b57e8b2b194667d825",
       "source": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a low flat light-gray stone slab with moss along its edges) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 05470963-703c-41a3-bd6b-52a95ac8c4e0), then image_to_3d v3.1 (master task ff02133e-1439-40dd-b867-080ae5ca5901; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,886 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_rock_mossy_b.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snow_rock.desktop.glb",
-      "bytes": 210844,
-      "sha256": "f7042d0a788aec748718caf3d1ca64401ffda7c9ec05301758fa9ae3b9df42cd",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 0a61e6c6-7aa3-425a-8627-f7f385efa444), then image_to_3d v3.1 (master task e29daf8a-2583-48ac-873e-eb25a91eafbc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight off, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_snow_rock.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snow_rock.high.glb",
-      "bytes": 537900,
-      "sha256": "abb553d820d5ac32ac6190fe64def6f9cf06ed27d541953d126d2d9f0af07b54",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 0a61e6c6-7aa3-425a-8627-f7f385efa444), then image_to_3d v3.1 (master task e29daf8a-2583-48ac-873e-eb25a91eafbc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight off, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_snow_rock.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snow_rock.phone.glb",
-      "bytes": 67060,
-      "sha256": "46234bb17689d88e861c098818e1d18ae712711211535c5f5df7cb4b69b72b4a",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 0a61e6c6-7aa3-425a-8627-f7f385efa444), then image_to_3d v3.1 (master task e29daf8a-2583-48ac-873e-eb25a91eafbc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight off, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_snow_rock.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snowflake_dais.desktop.glb",
-      "bytes": 214408,
-      "sha256": "7d0016fef55ab64d124484e1fdb81974562277745c80418b0880bfb4799b6a7d",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 60ee151b-2617-49ed-9d4e-8f0ee40e062f), then image_to_3d v3.1 (master task e51bc1af-762f-4915-a82d-76de7c330695; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its flattened to 0.4 height in a flatten_fix root node so it stays a ground decal. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the desktop tier of manual.json's models/scenery_snowflake_dais.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snowflake_dais.high.glb",
-      "bytes": 541704,
-      "sha256": "f50fd3d8e5a06680755c09b165d476874f29e7955db69b9fb4b7df40b8300dd0",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 60ee151b-2617-49ed-9d4e-8f0ee40e062f), then image_to_3d v3.1 (master task e51bc1af-762f-4915-a82d-76de7c330695; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its flattened to 0.4 height in a flatten_fix root node so it stays a ground decal. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the high tier of manual.json's models/scenery_snowflake_dais.glb.",
-      "license": "CC BY-NC-SA 4.0"
-    },
-    {
-      "key": "models/scenery_snowflake_dais.phone.glb",
-      "bytes": 75264,
-      "sha256": "efb33f94d6a1c67c01a02ba3be5f5aa4f6121d362710fbc68d0a10498fb21a6f",
-      "source": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 60ee151b-2617-49ed-9d4e-8f0ee40e062f), then image_to_3d v3.1 (master task e51bc1af-762f-4915-a82d-76de7c330695; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its flattened to 0.4 height in a flatten_fix root node so it stays a ground decal. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's. This file is the phone tier of manual.json's models/scenery_snowflake_dais.glb.",
       "license": "CC BY-NC-SA 4.0"
     },
     {

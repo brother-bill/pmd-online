@@ -122,6 +122,7 @@
     --pmd-z-performance: 902;
     --pmd-z-screen-notice: 903;
     --pmd-z-view-handover: 905;
+    --pmd-z-room-curtain: 906;
     --pmd-z-connection: 910;
     /* The Dev tools hub (F3): over every canvas sibling, the chat log included. */
     --pmd-z-dev-tools: 950;
@@ -231,6 +232,14 @@
     --pmd-panel-surface: linear-gradient(175deg, var(--pmd-panel-top) 0%, var(--pmd-panel-bg) 70%);
     --pmd-panel-frame: rgba(140, 176, 255, 0.45);
     --pmd-panel-header-bg: rgba(255, 255, 255, 0.08);
+    // THE near-black over a place: the home and the shop, and the camp around
+    // them (owner 2026-12-26: "the UI/hud outdoors needs to match the indoor
+    // design"). `-panel` lies over the 3D picture, `-card` is what is
+    // read. Each holds white and
+    // gold to AA over a white floor (ui-colours.config.spec.ts).
+    --pmd-place-panel: rgb(8 14 34 / 0.88);
+    --pmd-place-card: rgb(8 14 34 / 0.94);
+    --pmd-place-frame: rgb(255 255 255 / 0.22);
     --pmd-panel-header-text: var(--pmd-gold);
     --pmd-panel-text: #ffffff;
     // The 2px frame the main menu, the rhythm game and the notices wear: its
@@ -387,6 +396,35 @@
     // it `var(--ui-motion-shift, 1)`; the declaration here is what the
     // rules underneath override.
     --ui-motion-shift: 1;
+}
+
+// A tall phone held upright, on a floor and in town (upright-layout.ts): the
+// L / START / R row stands low, just over the stick, and the log or the chat's
+// icon stands over it. What hangs under the canvas (the HUD dock, the open
+// chat) then starts right under it, not under the row. The town's bag keeps
+// the row and the icon over it live: 52px of dock, then the row. Unset, both
+// are the row's own height.
+:root[data-upright-row-low] {
+    --pmd-touch-band-gap: 0px;
+    --pmd-touch-sheet-gap: 0px;
+}
+
+:root[data-upright-row-low='town'] {
+    --pmd-touch-sheet-gap: 116px;
+}
+
+// The dungeon menu's sheets there. Under the tall picture they would have half
+// the room they had under the strip, so they go up over it instead, and leave
+// 240px of it in sight, more than the whole strip. The bag, whose list needs a
+// box of its own, always does; any other page only as far as its rows need.
+:root[data-upright-row-low='floor'] .pmd-band-sheet-pane .ground-menu.sheet {
+    &.bag-sheet {
+        top: min(240px, calc(100vw / var(--pmd-game-aspect, 1.78)));
+    }
+
+    &:not(.bag-sheet) {
+        max-height: calc(100% - 240px);
+    }
 }
 
 // WCAG 2.2.2 / 2.3.3: a player who has asked their OS for less motion gets
@@ -730,7 +768,6 @@ app-colosseum-placement {
 // buttons did not match the game). Lengths are em off the wearer's own
 // font size, so it reads in screen space and inside a full view's zoom.
 .pmd-hud-panel {
-    background: #0b1633;
     background: linear-gradient(175deg, var(--dhud-panel-top, #18306b) 0%, var(--dhud-panel-bg, #0b1633) 70%);
     border: 1px solid var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     border-radius: 0.45em;
@@ -811,6 +848,60 @@ app-chat-widget {
     --lib-game-btn-border-color: var(--dhud-frame-soft, rgba(140, 176, 255, 0.45));
     --lib-game-btn-border-color-hover: var(--pmd-gold, #ffd76a);
     --lib-game-btn-color: #fff;
+}
+
+// The camp (`data-pmd-place`, set by its walk host): the same parts in the
+// near-black of the home and the shop. THE LINE: what stands on the camp's
+// picture, the notices and the story box over it. Town, dungeons, the pond and
+// the Colosseum keep the navy, and so do the windows opened from anywhere
+// (bag, map, settings), which are one window wherever they open. The chat is
+// such a window too (owner 2026-12-26: "we can't really do that since its a
+// different color elsewhere"), docked or not, so the dock's items are named
+// one by one and the one that holds it is left out.
+[data-pmd-place] :is(#game-container > :not(app-hud-dock), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-screen-notice, app-story-text-dialog) {
+    --pmd-panel-bg: #0a1024;
+    --pmd-panel-top: #0a1024;
+    --pmd-panel-surface: var(--pmd-place-card);
+    --pmd-panel-frame: var(--pmd-place-frame);
+    --dhud-panel-bg: var(--pmd-place-panel);
+    --dhud-panel-top: var(--pmd-place-panel);
+    --dhud-frame-soft: var(--pmd-place-frame);
+    --pmd-story-box: var(--pmd-place-card);
+}
+
+[data-pmd-place] app-story-text-dialog .story-box {
+    --pmd-dialog-frame-bg: var(--pmd-place-card);
+}
+
+[data-pmd-place] :is(:is(#game-container > :not(app-hud-dock), app-screen-notice) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)), app-hud-dock .hud-dock-item:not(:has(.chat-panel, .chat-icon, .log-rest)) :is(.pmd-hud-btn, .walk-toggle, .lib-game-drag-handle)) {
+    --lib-game-btn-bg: #12182c;
+    --lib-game-btn-bg-hover: #262f49;
+    --lib-game-btn-bg-active: #323d5c;
+    --lib-game-btn-bg-selected: #59513f;
+    --lib-game-btn-bg-selected-hover: #766846;
+}
+
+// A finger leaves no hover behind (owner 2026-12-26). A touch browser keeps
+// `:hover` on the last thing tapped until the next tap somewhere else, and
+// ngx-ui's button draws its hover fill for it, so a tapped button looked as if
+// it stayed pressed (the party panel's collapse tab). Where the pointer cannot
+// hover, hovered is drawn as at rest; pressed keeps its own fill. Tokens on
+// the button itself, so they win over the ones its panel hands down. The
+// states are ngx-ui's (_game-button.scss), which is where this belongs in the
+// end: its hover rules behind `@media (hover: hover)`.
+@media (hover: none) {
+    .lib-game-btn {
+        --lib-game-btn-bg-hover: var(--lib-game-btn-bg);
+        --lib-game-btn-border-color-hover: var(--lib-game-btn-border-color, currentColor);
+        --lib-game-btn-bg-primary-hover: var(--lib-game-btn-bg-primary);
+        --lib-game-btn-bg-selected-hover: var(--lib-game-btn-bg-selected);
+        --lib-game-selected-hover-stripe: 0px;
+    }
+
+    // At rest a ghost has no fill to go back to.
+    .lib-game-btn[data-variant='ghost'] {
+        --lib-game-btn-bg-hover: transparent;
+    }
 }
 
 // The dock's button GEOMETRY, for every docked button (owner 2026-12-10:
@@ -1019,6 +1110,8 @@ lib-info-tip {
     --lib-game-glyph-border: #8c97b8;
     flex: none;
     font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    // The words' own hard shadow, on a light cap, was a second letter: two E's (owner 2026-12-26).
+    text-shadow: none;
     box-shadow: 0 0.15em 0 #6c7799;
 }
 
@@ -1167,6 +1260,12 @@ lib-info-tip {
 
 .cdk-overlay-pane:has(app-story-text-dialog) {
     margin-bottom: 12px;
+}
+
+// Somewhere the player walks into (size="place") comes up out of its own
+// black, never as a window that pops in.
+.cdk-overlay-pane:has(app-pmd-dialog-frame.size-place) > cdk-dialog-container {
+    animation: none;
 }
 
 // Dialog entry: the CDK global position strategy (and the zoom reflow)
@@ -1574,4 +1673,12 @@ select option:disabled {
     clip: rect(0, 0, 0, 0) !important;
     white-space: nowrap !important;
     border: 0 !important;
+}
+
+// The black between the camp and a room (RoomCurtain).
+.pmd-room-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: var(--pmd-z-room-curtain);
+    background: #000;
 }

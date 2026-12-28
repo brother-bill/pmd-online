@@ -12,6 +12,7 @@ vi.mock('phaser', async () =>
 );
 
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
+import { bagLimitFor } from '../../../../shared/config/bag-limits.config';
 import {
     pmdBagSchema,
     pmdHomeSchema,
@@ -87,6 +88,7 @@ async function harness() {
     const confirm = vi.fn(async (_prompt: { note?: string }) => true);
     const partyRun: RunStartPayload = { dungeonId: DUNGEON.id, runSeed: 4242, runId: 'party-run' };
     const hub = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+        bagExtras: { moveOnSetOut: async () => undefined },
         db,
         save,
         run: TestBed.inject(DungeonRunService),
@@ -343,19 +345,23 @@ describe("a parked run's bag comes home once", () => {
         expect(await h.parked()).toBeNull();
     });
 
-    it('what neither the bag nor storage has room for is owed once', async () => {
-        const h = await harness();
-        const room = vi.spyOn(h.save, 'canAddToBag').mockResolvedValue(false);
-        const qty = await h.room('oran_berry') + 1;
-        const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: qty }]);
-        h.failNextDelete();
-        await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+    describe('bag limits off', () => {
+        useBagLimits(false);
 
-        // Room opens before the retry: the grant already owes these
-        room.mockResolvedValue(true);
-        await h.returnUnresumable(state);
-        expect(await h.goods()).toEqual({ bag: {}, storage: {} });
-        expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+        it('what neither the bag nor storage has room for is owed once', async () => {
+            const h = await harness();
+            const room = vi.spyOn(h.save, 'canAddToBag').mockResolvedValue(false);
+            const qty = await h.room('oran_berry') + 1;
+            const state = await h.park(7, 0, [{ itemKey: 'oran_berry', count: qty }]);
+            h.failNextDelete();
+            await expect(h.returnUnresumable(state)).rejects.toBe(DELETE_FAILED);
+
+            // Room opens before the retry: the grant already owes these
+            room.mockResolvedValue(true);
+            await h.returnUnresumable(state);
+            expect(await h.goods()).toEqual({ bag: {}, storage: {} });
+            expect((await h.grants.queued()).map(grant => [grant.itemId, grant.qty])).toEqual([['oran_berry', qty]]);
+        });
     });
 
     describe('with bag limits on (doc 104 §7)', () => {
@@ -387,15 +393,16 @@ describe("a parked run's bag comes home once", () => {
         it('a grant, a purchase and a haul divide the same way on the real schemas', async () => {
             const h = await harness();
             const taken = await fillBag(h);
+            const berries = bagLimitFor('oran_berry')!;
             const grants = TestBed.inject(ItemGrantService);
             expect(await grants.grant({ id: 'g', itemId: 'reviver_seed', qty: 15 })).toBe('storage');
             await h.save.removeFromBag('power_band', 1);
-            expect(await h.save.deliverToBag('oran_berry', 25)).toEqual({ toBag: 20, toStorage: 5, locked: 0 });
+            expect(await h.save.deliverToBag('oran_berry', berries + 5)).toEqual({ toBag: berries, toStorage: 5, locked: 0 });
             await h.save.removeFromBag('power_band', 1);
             await h.save.returnLootToBag([{ itemId: 'escape_orb', qty: 4, stickyQty: 1 }], 'tiny-woods:7');
             expect(await h.goods()).toEqual({
                 // The stuck Orb took the one slot that was free
-                bag: { power_band: taken - 2, reviver_seed: 10, oran_berry: 20, escape_orb: 1 },
+                bag: { power_band: taken - 2, reviver_seed: 10, oran_berry: berries, escape_orb: 1 },
                 storage: { reviver_seed: 5, oran_berry: 5, escape_orb: 3 },
             });
             expect(await h.receipts()).toEqual([]);

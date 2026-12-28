@@ -2,7 +2,7 @@ import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
-import { FriendPlotsService } from '../services/friend-plots.service';
+import { PlotRefundsService } from '../services/plot-refunds.service';
 import { HomeService } from '../services/home.service';
 import { HttpClient } from '@angular/common/http';
 import { HomeResidentsService } from '../services/home-residents.service';
@@ -77,7 +77,7 @@ async function visitWith(payload: unknown): Promise<HomeVisitStore> {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: { buildMine: vi.fn(async () => null), fetchVisitHome: vi.fn(async () => null) } },
-            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
+            { provide: PlotRefundsService, useValue: { refresh: async () => undefined } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
@@ -102,7 +102,7 @@ const methods = PlotScene.prototype as unknown as { viewStructure(): HouseDef; s
 /** The visitor's plot scene; `live` is what the visitor's CDN carries. */
 function visitorScene(store: HomeVisitStore, live: readonly string[]) {
     const terrains = {
-        def: () => terrainFor('garden'),
+        def: () => terrainFor('spring'),
         // The visitor's own hero is a Charmander: their house, never the host's.
         structureFor: vi.fn((tier: number) => homeStructureFor('house', tier, 'charmander')),
     };

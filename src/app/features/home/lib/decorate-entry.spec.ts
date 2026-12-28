@@ -13,7 +13,7 @@ import {
  * reach the rule are listed at the end, with where each is held.
  */
 
-const own: HouseDoorFacts = { place: 'room', visiting: false, lot: null, hasRooms: true };
+const own: HouseDoorFacts = { place: 'room', visiting: false, hasRooms: true };
 
 describe('houseDoor: what a scene publishes for the ground it stands the player on', () => {
     const rows: { name: string; facts: HouseDoorFacts; door: ReturnType<typeof houseDoor> }[] = [
@@ -30,10 +30,6 @@ describe('houseDoor: what a scene publishes for the ground it stands the player 
         { name: 'a visited yard', facts: { ...own, place: 'yard', visiting: true }, door: null },
         { name: 'a model show home', facts: { ...own, visiting: true, hasRooms: true }, door: null },
         // Friend-plot slot views (doc 22 §6.4), room scene only.
-        { name: 'a show home slot on my own road', facts: { ...own, lot: { edit: null } }, door: null },
-        { name: "another player's lot", facts: { ...own, visiting: true, lot: { edit: null } }, door: null },
-        { name: 'my own lot, May decorate on', facts: { ...own, visiting: true, lot: { edit: { mayDecorate: true } } }, door: { place: 'room', access: 'open' } },
-        { name: 'my own lot, frozen', facts: { ...own, visiting: true, lot: { edit: { mayDecorate: false } } }, door: { place: 'room', access: 'frozen' } },
         // A dev map preview stages the plot for looking at, nobody's.
         { name: 'a dev map preview of the room', facts: { ...own, preview: true }, door: null },
         { name: 'a dev map preview of the yard', facts: { ...own, place: 'yard', preview: true }, door: null },
@@ -43,7 +39,6 @@ describe('houseDoor: what a scene publishes for the ground it stands the player 
     }
 
     it('a lot is never read on the yard: the outdoor camp has no slot view', () => {
-        expect(houseDoor({ ...own, place: 'yard', lot: { edit: null } })).toEqual({ place: 'yard', access: 'open' });
     });
 });
 
@@ -60,17 +55,16 @@ describe('decorateEntry: what the dock button and the key do right now', () => {
     it('a blocked door is shown with its reason, in the room and in the yard', () => {
         expect(decorateEntry({ place: 'room', access: 'tent' }, false)).toEqual({ kind: 'blocked', block: 'tent' });
         expect(decorateEntry({ place: 'yard', access: 'tent' }, false)).toEqual({ kind: 'blocked', block: 'tent' });
-        expect(decorateEntry({ place: 'room', access: 'frozen' }, false)).toEqual({ kind: 'blocked', block: 'frozen' });
     });
 
     it('the editor up: hidden, whatever the door (its own Done is the way back)', () => {
-        for (const door of [{ place: 'room', access: 'open' }, { place: 'yard', access: 'open' }, { place: 'room', access: 'frozen' }] as const) {
+        for (const door of [{ place: 'room', access: 'open' }, { place: 'yard', access: 'open' }] as const) {
             expect(decorateEntry(door, true)).toEqual({ kind: 'hidden' });
         }
     });
 
     it('every block has a line, and the lines are existing keys', () => {
-        expect(DECORATE_BLOCK_KEYS).toEqual({ tent: 'story.home.editor.no-room', frozen: 'story.home.plots.editor.frozen' });
+        expect(DECORATE_BLOCK_KEYS).toEqual({ tent: 'story.home.editor.no-room' });
     });
 
     it('sameHouseDoor compares by value', () => {

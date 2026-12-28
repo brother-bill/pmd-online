@@ -108,7 +108,7 @@ function configureSettings(
             { provide: FriendMessagesService, useValue: new FakeFriendMessages() },
             { provide: GuildMessagesService, useValue: new FakeGuildMessages() },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
-            { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+            { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null, runningMain: () => null } },
             // The account section's player card fetches the pseudonym (its own spec covers it).
             { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
             // The save slots section reads the save and the run (its own spec covers it).
@@ -1979,6 +1979,12 @@ describe('Settings tabs', () => {
         expect(rows().slice(4, 6)).toEqual([
             ['Quick moves', 'L → tap a move'],
             ['Quick items', 'Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag'],
+        ]);
+        // How to rest, on touch only (player report 2026-12-27): under Run,
+        // whose button it holds. The two lists above have no such row.
+        expect(rows().slice(8, 10)).toEqual([
+            ['Run', 'B'],
+            ['Wait / Rest', 'Hold B → tap A · keep holding both to rest turn after turn'],
         ]);
     });
 });

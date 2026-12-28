@@ -595,7 +595,7 @@ test('decorating in 3D on a phone: no bar, Done in the sheet, the sheet whole or
  * horizontally blocks a lot of the top of the screen, maybe we should only
  * allow 2 at a time with scrolling/arrows to slide between"): two icons at
  * a time between two 44 px arrows, slid by a tap on an arrow and by the
- * focus walk, the focused icon always whole in view and ringed, and with reduced motion a
+ * focus walk (Tab), the focused icon always whole in view and ringed, and with reduced motion a
  * slide lands at once. The HUD around it is still clear of itself and the
  * notch. The numbers are `view-3d-camera-tools.component.spec.ts`'s.
  */
@@ -654,10 +654,11 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
             }, { message: `the arrow slides the row at ${shape.name}` }).toBe(true);
         }
         // The keyboard's way along the row, with real keys (ticket 5258).
-        // Tab is the browser's (the town menu is Esc / START), and F6 goes
-        // straight there: the first icon, then the arrows walk the rest as
-        // the pad's d-pad does (the row's input claim), each icon slid whole
-        // into view and ringed, the walk held while the row has focus.
+        // Tab is the browser's (the town menu is Esc / START) and the row is
+        // on its way like any control (F6 has no part in it since 2026-12-26):
+        // the first icon, then Tab again for each of the rest, slid whole into
+        // view and ringed. Each icon has a key and a pad button of its own as
+        // well (`CAMP_3D_CAMERA_COMMANDS`, and Decorate's F and Y).
         const count = (await readRow()).count;
         const focusAt = () => row.evaluate(host => {
             const el = document.activeElement as HTMLElement;
@@ -672,33 +673,20 @@ test('the 3D camp\'s icon row on a phone is a carousel of two, slid by touch and
             };
         });
         const start = await page.evaluate(() => (window as any).__pmdTestApi.playerPos());
-        await page.keyboard.press('F6');
+        for (let i = 0; i < 40 && !(await focusAt()).command; i++) await page.keyboard.press('Tab');
         const seen: string[] = [];
         for (let i = 0; i < count; i++) {
-            if (i > 0) await page.keyboard.press('ArrowRight');
+            if (i > 0) await page.keyboard.press('Tab');
             const at = await focusAt();
-            expect(at.inRow, `F6 then ${i} × → keeps focus in the row`).toBe(true);
+            expect(at.inRow, `Tab ${i} × past the first icon stays in the row`).toBe(true);
             expect(at.command, `focus ${i} is on an icon`).not.toBe('');
             expect(at.whole && at.ringed, `the focused "${at.command}" is whole in view and ringed`).toBe(true);
             seen.push(at.command);
         }
-        expect(new Set(seen).size, 'the arrows reached every icon in the row').toBe(count);
-        // The arrows walked the row, not the leader, and no menu opened.
+        expect(new Set(seen).size, 'Tab reached every icon in the row').toBe(count);
+        // The leader stood still, and no menu opened.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.playerPos())).toEqual(start);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open)).toBe(false);
-        // Escape hands focus back to the walk, and opens nothing on that press.
-        await page.keyboard.press('Escape');
-        expect((await focusAt()).inRow, 'Escape leaves the row').toBe(false);
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open)).toBe(false);
-        // Tab reaches the row as it reaches any control, and never opens the menu.
-        let tabbed = false;
-        for (let i = 0; i < 40 && !tabbed; i++) {
-            await page.keyboard.press('Tab');
-            tabbed = (await focusAt()).inRow;
-        }
-        expect(tabbed, 'Tab reaches the row').toBe(true);
-        expect((await focusAt()).ringed, 'ringed when Tab lands there').toBe(true);
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open), 'Tab opens no menu').toBe(false);
         // Escape is the menu's key: it opens the town menu, and closes it.
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         await page.keyboard.press('Escape');

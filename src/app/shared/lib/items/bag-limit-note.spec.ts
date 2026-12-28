@@ -1,5 +1,6 @@
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { enInstant } from '../../../../testing/en-pack';
+import { bagLimitFor } from '../../config/bag-limits.config';
 import { bagLimitNote } from './bag-limit-note';
 
 const words = (itemId: string): string | null => {
@@ -18,7 +19,7 @@ describe('bagLimitNote', () => {
 
         it("a lookalike says its original's number, so the number does not give it away", () => {
             expect(words('reviser_seed')).toBe(words('reviver_seed'));
-            expect(words('oren_berry')).toBe('20 a stack');
+            expect(words('oren_berry')).toBe(`${bagLimitFor('oran_berry')} a stack`);
         });
 
         it('an item that does not stack has none', () => {

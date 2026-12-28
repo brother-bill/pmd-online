@@ -50,9 +50,11 @@ import { MainMenuScene } from '../scenes/main-menu/main-menu.scene';
 import { InjectableService } from '../../core/services/injectable/injectable.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
+import { AudioGraphService } from '../../core/services/audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { TouchDeckService } from '../../core/services/touch-device/touch-deck.service';
+import { UprightLayoutService } from '../../core/services/touch-device/upright-layout.service';
 import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
 import {
     GAME_HEIGHT,
@@ -135,6 +137,7 @@ import {
     type RenderFailure,
     type ShaderFailure,
 } from './webgl-support';
+import { guardGamepadShape } from './gamepad-shape-guard';
 import { guardJsonFiles } from './json-file-guard';
 import { framebufferFailureReport, guardFramebuffers, type FramebufferFailure } from './webgl-framebuffer-guard';
 import {
@@ -191,6 +194,9 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.portrait-fill]': 'portraitFill()',
+        '[class.upright]': "upright()?.place === 'floor'",
+        '[class.upright-row-low]': '!!upright()?.rowLow',
+        '[class.upright-grows]': '!!upright()?.grows',
         '[class.touch-deck-hidden]': 'touchDevice.isTouchDevice() && !touchDeck()',
     },
 })
@@ -209,6 +215,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
     private readonly assetService = inject(AssetService);
     private readonly audioSettings = inject(AudioSettingsService);
+    private readonly audioGraph = inject(AudioGraphService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly titleVideo = inject(TitleVideoService);
     private readonly crashReports = inject(CrashReportService);
@@ -270,6 +277,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      */
     /** The touch deck is up (`TouchDeckService.shown`, which everything that makes room for it reads too). */
     protected readonly touchDeck = inject(TouchDeckService).shown;
+    private readonly uprightLayout = inject(UprightLayoutService);
+    /** How a floor and the town use a phone held upright; null on every other screen. */
+    protected readonly upright = this.uprightLayout.plan;
 
     protected readonly portraitFill = computed(() =>
         PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
@@ -280,7 +290,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly narrowPortrait = window.matchMedia(NARROW_PORTRAIT_QUERY);
     /** The portrait fill is on: a fill scene, on a screen whose CSS sizes the canvas box from what is left. */
     private fillsBox(): boolean {
-        return this.portraitFill() && (this.portraitTouch.matches || this.narrowPortrait.matches);
+        return (this.portraitFill() && (this.portraitTouch.matches || this.narrowPortrait.matches)) || !!this.upright()?.grows;
     }
     /** Watches the canvas box, which is what the portrait fill sizes the game from. */
     private boxObserver?: ResizeObserver;
@@ -344,6 +354,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     constructor() {
         inject(SparArenaEntryService).start();
         inject(TouchDeckService).start();
+        this.uprightLayout.start();
         // Started here, not by whoever asks first: its OTHER job is
         // answering a teammate's "where is the party?", and that question can
         // land at any moment — including before this client has ever opened
@@ -466,6 +477,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // host class, so re-fit once Angular has applied it.
         effect(() => {
             this.portraitFill();
+            this.upright();
             untracked(() => requestAnimationFrame(() => this.refit()));
         });
     }
@@ -481,9 +493,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!this.game) return;
         const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
         const fill = this.fillsBox() && !!box && box.clientHeight > 0;
+        // Upright on a phone, the picture does not move with the address bar
+        const stable = this.uprightLayout.stableScreen();
         const width = fill
             ? gameWidthForBox(box.clientWidth, box.clientHeight)
-            : gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+            : gameWidthForViewport(stable?.width ?? window.innerWidth, stable?.height ?? window.innerHeight, this.touchDevice.isTouchDevice());
         // Measure the box BEFORE resizing. Phaser lays the canvas out against
         // its cached parent size and re-measures only after that, with no
         // second layout, and its periodic check then finds nothing new: the
@@ -529,6 +543,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private releaseFramebufferGuard?: () => void;
     private releaseResourceGuards?: () => void;
     private releaseJsonGuard?: () => void;
+    private releaseGamepadGuard?: () => void;
     /** Shader failures already reported this page (`shaderFailureReport`). */
     private readonly shaderFailuresReported = new Set<string>();
     /** Framebuffer failures already reported this page (`framebufferFailureReport`). */
@@ -549,6 +564,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseFramebufferGuard?.();
         this.releaseResourceGuards?.();
         this.releaseJsonGuard?.();
+        this.releaseGamepadGuard?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -797,6 +813,11 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // component goes, and the last start's undone first.
         this.releaseJsonGuard?.();
         this.releaseJsonGuard = guardJsonFiles(Phaser.Loader?.FileTypes?.JSONFile?.prototype);
+        // …and a controller that starts reporting fewer buttons or axes reads
+        // them as let go of, instead of a throw that stops the loop
+        // (PMD-ONLINE-CR, gamepad-shape-guard.ts). Kept and undone the same.
+        this.releaseGamepadGuard?.();
+        this.releaseGamepadGuard = guardGamepadShape(Phaser.Input?.Gamepad?.Gamepad);
         const built = createGameOrFailure(() => new Phaser.Game({ ...this.config, type }));
         if ('failure' in built) {
             this.showRenderFailure(built.failure);
@@ -907,6 +928,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // plays live (owner report 2026-10-27; see background-sfx.ts)
         this.releaseSfxGuard = guardBackgroundSfx(this.game.sound, {
             gain: () => this.audioSettings.sfxGain(),
+            onHold: listener => this.audioGraph.onHold(listener),
         });
         setCanvasTextScale(this.game, this.uiSettings.scale());
         // …and a loop that stopped for good (a throw inside Phaser's frame

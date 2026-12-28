@@ -20,10 +20,28 @@ export interface IqSkill extends IqSkillRow {
     effect: string;
 }
 
-export const IQ_SKILLS: readonly IqSkill[] = IQ_SKILL_ROWS.map(row => ({
+/**
+ * This game's own skills, which Explorers of Sky does not have, so the
+ * generated table cannot carry them. Item Gatherer (owner 2026-12-26): every
+ * Pokémon of every group knows it from IQ 0, a recruit's first day included,
+ * and it is switched off per Pokémon like any other (`iqSkillsOff`).
+ */
+export const OWN_IQ_SKILL_ROWS: readonly IqSkillRow[] = [
+    { name: 'Item Gatherer', iqvReq: 0, groups: 'ABCDEFGHIJ' },
+];
+
+export const IQ_SKILLS: readonly IqSkill[] = [...OWN_IQ_SKILL_ROWS, ...IQ_SKILL_ROWS].map(row => ({
     ...row,
     effect: IQ_SKILL_EFFECTS[row.name] ?? '',
 }));
+
+/**
+ * Is a Pokémon's list of learned skills only what it knew from IQ 0? The
+ * screens that list them then also say how to learn more.
+ */
+export function knowsOnlyFirstIqSkills(skills: readonly { readonly name: string }[]): boolean {
+    return skills.every(({ name }) => OWN_IQ_SKILL_ROWS.some(row => row.iqvReq === 0 && row.name === name));
+}
 
 /** Egg group → IQ group, role-matched. Deterministic; used only for #494+. */
 const EGG_GROUP_TO_IQ: Record<string, string> = {

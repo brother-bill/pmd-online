@@ -69,7 +69,9 @@ import {
     type SetAsideReason,
 } from './save-owner';
 import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverProgress } from './save-progress';
-import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
+import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError, KEPT_SAVE_NEWER_NOTICE } from './cloud-save-unreadable';
+import { saveMisfit, type SaveMisfitError } from '../save/save-fit';
+import { AppUpdateService } from '../app-update/app-update.service';
 import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash, withRosterOf } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
@@ -494,6 +496,7 @@ export class SyncService {
     private readonly notices = inject(TransferNoticeService);
     private readonly pushed = inject(SavePushedEvents);
     private readonly crashReports = inject(CrashReportService);
+    private readonly updates = inject(AppUpdateService);
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
@@ -705,6 +708,8 @@ export class SyncService {
 
     /** Has this page already told the player its cloud save cannot be read? */
     private unreadableAnnounced = false;
+    /** The same for a save kept on this device that a newer build wrote (`keptSaveTooNew`). */
+    private keptNewerAnnounced = false;
 
     private readonly _authPaused = signal(false);
     /**
@@ -997,8 +1002,9 @@ export class SyncService {
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
-                this.save.getBag({ moving: true }),
-                this.save.getStorage({ restocks: true }),
+                // All of it: what the upload leaves out is gone at the next restore.
+                this.save.getBag({ converted: true, moving: true }),
+                this.save.getStorage({ converted: true, restocks: true }),
                 this.save.getMissions(),
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
@@ -2018,12 +2024,32 @@ export class SyncService {
      * The refusal of a PUT that left the roster out (`held`) leaves it out as
      * well, so that save is always read by the GET, rows and all: offered as
      * it came, "Use the cloud save" would bring back a save with no team.
+     * With no such save to offer, the session owes a reconcile before the
+     * next push.
      */
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob, held: boolean): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse(held ? null : (body as { blob?: unknown } | null)?.blob);
+        const misfit = parsed.success ? await this.tooNewHere(parsed.data) : null;
+        if (misfit) {
+            // Never a question: "keep this device's save" would replace a
+            // save from a newer build. And the next push, stamped later,
+            // would too, so the session owes a reconcile before one.
+            this.cloudSaveUnreadable(misfit);
+            this.reconciledSession = null;
+            this.pullOwedAfterRefusal = true;
+            return;
+        }
         const server = parsed.success ? this.withAnswerStamp(oneSlot(parsed.data), body, this.userId()) : await this.pullSnapshot();
         if (server && parsed.success) this.noteRosterRead(server, body);
-        if (server) this.raiseConflict(server, local, await this.suspendedRunNotes(server));
+        if (server) {
+            this.raiseConflict(server, local, await this.suspendedRunNotes(server));
+        } else if (held) {
+            // No answer, or a save from a newer build (`pullOnce` said so).
+            // There is a save there this device has not seen, and the next
+            // push, stamped later, would replace it.
+            this.reconciledSession = null;
+            this.pullOwedAfterRefusal = true;
+        }
     }
 
     /**
@@ -2041,18 +2067,21 @@ export class SyncService {
      * - no checkpoint pushes while it is asked (`offerOpen`).
      *
      * With no cloud save to offer (an unreadable body and no answer to the
-     * GET), this session owes a reconcile again: the next checkpoint pulls
-     * instead of pushing, and that reconcile restores over the new game
-     * (`freshOverMature`). Never a loop of refused PUTs.
+     * GET, or a save from a newer build), this session owes a reconcile
+     * again: the next checkpoint pulls instead of pushing, and that reconcile
+     * restores over the new game (`freshOverMature`). Never a loop of refused PUTs.
      */
     private async raiseFreshOverProgress(body: unknown, local: PmdSaveBlob, session: number, held: boolean): Promise<void> {
         const refusal = held ? null : readFreshOverProgress(body);
         const pulled = held ? await this.pullServerSave() : null;
-        const server = refusal?.blob
-            ? this.withAnswerStamp(oneSlot(refusal.blob), body, this.userId())
-            : held
-              ? (pulled?.blob ?? null)
-              : await this.pullSnapshot();
+        const misfit = refusal?.blob ? await this.tooNewHere(refusal.blob) : null;
+        const server = misfit
+            ? this.cloudSaveUnreadable(misfit)
+            : refusal?.blob
+              ? this.withAnswerStamp(oneSlot(refusal.blob), body, this.userId())
+              : held
+                ? (pulled?.blob ?? null)
+                : await this.pullSnapshot();
         if (session !== this.session) return;
         if (server && refusal?.blob) this.noteRosterRead(server, body);
         if (!server) {
@@ -2296,6 +2325,9 @@ export class SyncService {
                 } else {
                     this.noteRosterRead(blob, body);
                 }
+                // Before it is weighed, asked about or restored.
+                const misfit = await this.tooNewHere(blob);
+                if (misfit) return this.cloudSaveUnreadable(misfit);
             }
             return { blob, revision: responseRevision(body), perSlot: responseIsPerSlot(body) };
         } catch {
@@ -2355,16 +2387,55 @@ export class SyncService {
     }
 
     /**
-     * A blob this build cannot read: no answer (nothing is pushed over it),
-     * said to the player and reported, once a page.
+     * A blob this build cannot read or hold: no answer (nothing is pushed
+     * over it), said to the player and reported, once a page, with the
+     * update prompt when the server serves another build than this tab's.
+     * No roster row goes up either, until a reconcile agrees again.
      */
-    private cloudSaveUnreadable(error: CloudSaveUnreadableError): null {
+    private cloudSaveUnreadable(error: CloudSaveUnreadableError | SaveMisfitError): null {
+        this.rosterRows.pause();
         if (!this.unreadableAnnounced) {
             this.unreadableAnnounced = true;
             this.notices.show(CLOUD_SAVE_UNREADABLE_NOTICE);
             this.crashReports.reportRejection('sync/unreadable-cloud-save')(error);
+            void this.updates.offerIfStale();
         }
         return null;
+    }
+
+    /**
+     * Why this tab is too old for `blob`, or null. A field its collections do
+     * not know says so by itself. A value they refuse says so only on a tab
+     * the server has a newer build for: on the newest build the save is
+     * broken, not newer, and a good save on this device may go over it as
+     * before. It is never restored either way (`refuseMisfit`).
+     */
+    private async tooNewHere(blob: PmdSaveBlob): Promise<SaveMisfitError | null> {
+        const misfit = saveMisfit(blob);
+        if (!misfit || misfit.newer) return misfit;
+        return (await this.updates.compareServedBuild()).verdict === 'other' ? misfit : null;
+    }
+
+    /**
+     * Is `kept`, a save put by on this device, one a newer build wrote and
+     * this one cannot hold? Asked before anything is moved for it: then the
+     * save in play and the kept one both stay as they are, the player is told
+     * (once a page), and the update prompt goes up. False for a copy that
+     * is broken rather than newer, which its restore refuses and reports.
+     */
+    private async keptSaveTooNew(kept: unknown, where: 'sync/unpark' | 'sync/guest-save'): Promise<boolean> {
+        const parsed = PmdSaveBlobSchema.safeParse(kept);
+        const version = isRecord(kept) ? kept['schemaVersion'] : undefined;
+        const later = typeof version === 'number' && version > SAVE_SCHEMA_VERSION;
+        const misfit = parsed.success ? await this.tooNewHere(parsed.data) : later ? new CloudSaveUnreadableError(parsed.error, 'kept save') : null;
+        if (!misfit) return false;
+        if (!this.keptNewerAnnounced) {
+            this.keptNewerAnnounced = true;
+            this.notices.show(KEPT_SAVE_NEWER_NOTICE);
+            this.crashReports.reportRejection(where)(misfit);
+            void this.updates.offerIfStale();
+        }
+        return true;
     }
 
     /**
@@ -2572,6 +2643,11 @@ export class SyncService {
         if (!adjusted) return;
         if (!blob) {
             this.crashReports.reportRejection('sync/adjusted-without-blob')(new Error('adjusted answer without a blob'));
+            return;
+        }
+        const misfit = saveMisfit(blob);
+        if (misfit) {
+            this.crashReports.reportRejection('sync/adjusted-unreadable')(misfit);
             return;
         }
         this.addCorrections(correctionEntries(adjusted.clamps, sent), account);
@@ -3194,6 +3270,11 @@ export class SyncService {
     ): Promise<SyncOutcome | 'unparked' | 'new-install' | null> {
         const mine = readParkedSave(userId);
         const guestHere = owner === null && !fresh;
+        // The kept save this would bring back or offer is from a newer build:
+        // nothing moves until the page is on it.
+        if (mine && (await this.keptSaveTooNew(mine.blob, 'sync/unpark'))) return null;
+        const guestCopy = mine || guestHere || readGuestOffered() || (pulled.blob && hasRealProgress(pulled.blob)) ? null : readGuestSave();
+        if (guestCopy && (await this.keptSaveTooNew(guestCopy.blob, 'sync/guest-save'))) return null;
         const kept = owner !== null ? await this.parkLocalSave(owner) : guestHere ? await this.keepGuestSave() : true;
         // The keep awaited the save's reads. A session that moved meanwhile
         // is another account's, and this one's save must not be put into
@@ -3352,6 +3433,9 @@ export class SyncService {
      *   (`ForeignSaveOffer.interrupted`): the half-written database is never
      *   carried over to an account. `kept` says whether the save from before
      *   is still parked.
+     *
+     * Null, with the restore still pending, when the parked copy is from a
+     * newer build (`keptSaveTooNew`) or the session moved.
      */
     private async resumeRestore(
         pulled: ServerSave,
@@ -3360,6 +3444,7 @@ export class SyncService {
         session: number,
     ): Promise<SyncOutcome | 'unparked' | null> {
         const mine = readParkedSave(userId);
+        if (mine && (await this.keptSaveTooNew(mine.blob, 'sync/unpark'))) return null;
         if (mine && (await this.unpark(mine))) return 'unparked';
         this.adoptRevision(pulled.revision, userId);
         const previous = pending.from !== null && pending.from !== userId ? readParkedSave(pending.from) : null;
@@ -3416,6 +3501,12 @@ export class SyncService {
         const parsed = PmdSaveBlobSchema.safeParse(parked.blob);
         if (!parsed.success) {
             this.crashReports.reportRejection('sync/unpark')(new CloudSaveUnreadableError(parsed.error, 'parked save'));
+            return false;
+        }
+        if (await this.keptSaveTooNew(parked.blob, 'sync/unpark')) return false;
+        const misfit = saveMisfit(parsed.data);
+        if (misfit) {
+            this.crashReports.reportRejection('sync/unpark')(misfit);
             return false;
         }
         if (!this.beginRestore(parked.userId)) return false;
@@ -3559,6 +3650,10 @@ export class SyncService {
         const owner = pending ? null : this.localOwner();
         // The guest's save already (another tab moved it, or nobody signed in here).
         if (!pending && owner === null) return;
+        const guest = readGuestSave();
+        // From a newer build: the account's save stays until the page is on
+        // it, and the next boot finishes the move (`finishSignOutAtBoot`).
+        if (guest && (await this.keptSaveTooNew(guest.blob, 'sync/guest-save'))) return;
         // A restore cut short holds nobody's save, and nothing of it is kept:
         // what it was restoring from is still where it came from.
         if (!pending && owner !== null && !(await this.parkLocalSave(owner))) {
@@ -3567,7 +3662,6 @@ export class SyncService {
         }
         const importsBefore = this.imports;
         const noticeBefore = this.notices.notice();
-        const guest = readGuestSave();
         if (guest && (await this.bringBackGuest(guest, null))) {
             removeGuestSave();
             this.heldOwner = null;
@@ -3590,6 +3684,12 @@ export class SyncService {
         const parsed = PmdSaveBlobSchema.safeParse(guest.blob);
         if (!parsed.success) {
             this.crashReports.reportRejection('sync/guest-save')(new CloudSaveUnreadableError(parsed.error, 'guest save'));
+            return false;
+        }
+        if (await this.keptSaveTooNew(guest.blob, 'sync/guest-save')) return false;
+        const misfit = saveMisfit(parsed.data);
+        if (misfit) {
+            this.crashReports.reportRejection('sync/guest-save')(misfit);
             return false;
         }
         if (!this.beginRestore(userId)) return false;
@@ -3727,6 +3827,7 @@ export class SyncService {
     async restoreIntoRecreatedDatabase(blob: PmdSaveBlob): Promise<boolean> {
         return this.hold(
             (async () => {
+                this.refuseMisfit(blob);
                 if (!(await this.db.recreate())) return false;
                 await this.restoreFromServer(blob);
                 return true;
@@ -3772,6 +3873,11 @@ export class SyncService {
         userId: number | null = this.userId(),
         inRows: WireRoster | null = blob.roster,
     ): Promise<void> {
+        const misfit = saveMisfit(blob);
+        if (misfit) {
+            this.cloudSaveUnreadable(misfit);
+            throw misfit;
+        }
         const sameAccount = this.keepsLocalOnRestore(userId);
         if (userId !== null) this.beginRestore(userId);
         this.imports++;
@@ -3812,6 +3918,17 @@ export class SyncService {
     }
 
     /**
+     * Throws when this build cannot hold `blob` (`saveMisfit`), before the
+     * restore is marked pending: a refused save changed nothing, and a marker
+     * left behind would call the good local save half-written and nobody's.
+     * One from a newer build never gets this far (`tooNewHere`).
+     */
+    private refuseMisfit(blob: PmdSaveBlob): void {
+        const misfit = saveMisfit(blob);
+        if (misfit) throw misfit;
+    }
+
+    /**
      * Replace the local save with one the player loaded from a file
      * (Settings → Save slots → Load save file, ticket 5418). The caller
      * reloads the page after it.
@@ -3827,6 +3944,7 @@ export class SyncService {
      * on meanwhile (another device), the player is asked, as for any fork.
      */
     async importSaveFile(blob: PmdSaveBlob): Promise<void> {
+        this.refuseMisfit(blob);
         const userId = this.userId();
         if (userId !== null) this.beginRestore(userId);
         await this.save.importBlob(blob);

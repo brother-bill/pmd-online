@@ -8,6 +8,7 @@ import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } 
 import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { VoteResult } from '../lib/party-vote';
+import { PIT_ORDER_VERSION } from '../lib/protocol';
 import { TurnCredentialsService } from './turn-credentials.service';
 import { NO_TURN } from '../../../../testing/turn-credentials.fixture';
 import { mulberry32 } from '@singularity/pmd-contracts';
@@ -178,13 +179,16 @@ describe('PartyVoteService broadcast mesh', () => {
         const { bus } = await mesh(3);
         const alike = () => [sessions[0].supportsPitOrder(), sessions[0].peerLaysPitOrder('peer-2')];
         expect(alike(), 'this build says so, the switch off or on').toEqual([true, true]);
-        for (const pov of [undefined, 0, 2]) {
+        // 1 is the releases with the order and no mini bosses
+        for (const pov of [undefined, 0, 1, PIT_ORDER_VERSION + 1]) {
             announce(bus, 2, { pov });
             expect(alike(), String(pov)).toEqual([false, false]);
+            expect(sessions[0].namesOnOtherPitFloors(), String(pov)).toEqual([sessions[0].peers().find(peer => peer.peerId === 'peer-2')!.name]);
         }
         expect(sessions[0].peerLaysPitOrder('peer-1')).toBe(true);
-        announce(bus, 2, { pov: 1 });
+        announce(bus, 2, { pov: PIT_ORDER_VERSION });
         expect(alike()).toEqual([true, true]);
+        expect(sessions[0].namesOnOtherPitFloors()).toEqual([]);
         bus.rooms[0].connected.add('peer-new');
         expect(sessions[0].supportsPitOrder(), 'one whose presence has not come').toBe(false);
         expect(sessions[0].peerLaysPitOrder('peer-new')).toBe(false);

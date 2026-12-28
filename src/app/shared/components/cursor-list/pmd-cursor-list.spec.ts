@@ -582,6 +582,40 @@ describe('appPmdCursorList', () => {
     });
 });
 
+describe('appPmdCursorList — a declared count in a column that scrolls', () => {
+    @Component({
+        standalone: true,
+        imports: [PmdCursorListDirective, PmdCursorRowDirective],
+        template: `
+            <div data-pmd-scroll-region>
+                <ul [appPmdCursorList]="items" #list="appPmdCursorList" [pageSize]="2">
+                    @for (slot of list.window(); track slot.item) {
+                        <li [appPmdCursorRow]="slot"><button type="button">{{ slot.item }}</button></li>
+                    }
+                </ul>
+            </div>
+        `,
+    })
+    class ColumnHostComponent {
+        readonly items = ['Item 1', 'Item 2', 'Item 3'];
+    }
+
+    it('leaves the wheel to the column, and turns no page', () => {
+        TestBed.configureTestingModule({
+            imports: [ColumnHostComponent],
+            providers: [{ provide: TranslationService, useValue: transStub }],
+        });
+        const fixture = TestBed.createComponent(ColumnHostComponent);
+        fixture.detectChanges();
+        const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+        const event = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
+        button.dispatchEvent(event);
+        fixture.detectChanges();
+        expect(event.defaultPrevented).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('button')!.textContent).toBe('Item 1');
+    });
+});
+
 describe('appPmdCursorList — the wheel over a list of one page', () => {
     @Component({
         standalone: true,

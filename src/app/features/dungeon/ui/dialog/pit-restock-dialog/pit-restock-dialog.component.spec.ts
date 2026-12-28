@@ -11,6 +11,7 @@ import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.con
 import { ownNoteLine } from '../../../../multiplayer/lib/party-wait-lines';
 import { MoveWaitNoticeService } from '../../../../multiplayer/services/move-wait-notice.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { bagLimitFor } from '../../../../../shared/config/bag-limits.config';
 import { EGG_ITEM_ID } from '../../../../../shared/config/item-registry';
 import { storableItems, type PitRestockSheet } from '../../../lib/pit-restock';
 import { PitRestockDialogComponent } from './pit-restock-dialog.component';
@@ -153,9 +154,10 @@ describe('PitRestockDialogComponent', () => {
     });
 
     it('a stack that is full, or bigger from finds, gets no more and keeps what it has', async () => {
-        const bag = [{ itemKey: 'reviver_seed', count: 10 }, { itemKey: 'reviver_seed', count: 5 }, { itemKey: 'oran_berry', count: 20 }];
+        const berries = bagLimitFor('oran_berry')!;
+        const bag = [{ itemKey: 'reviver_seed', count: 10 }, { itemKey: 'reviver_seed', count: 5 }, { itemKey: 'oran_berry', count: berries }];
         await open({ bag, storable: storableItems(bag) });
-        for (const [name, held, max] of [['Reviver Seed', 15, 10], ['Oran Berry', 20, 20]] as const) {
+        for (const [name, held, max] of [['Reviver Seed', 15, 10], ['Oran Berry', berries, berries]] as const) {
             expect(label(name)).toContain(`${held} in your bag, Fills up to ${max}, You have a full stack`);
             await press(tile(name));
             expect([fill().disabled, plus().getAttribute('aria-disabled')]).toEqual([true, 'true']);

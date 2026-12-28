@@ -91,7 +91,7 @@ function render(n: number, slots: (string | null)[] = SLOTS) {
         cell: (n: number) => host.querySelector<HTMLElement>(`button[data-strip-cell="${n}"]`)!,
         prev: () => host.querySelector<HTMLButtonElement>('button.prev')!,
         next: () => host.querySelector<HTMLButtonElement>('button.next')!,
-        count: () => host.querySelector('.page-count')!.textContent!.trim(),
+        count: () => `${comp.page() + 1}/${comp.pageCount()}`,
         toolbar: () => host.querySelector<HTMLElement>('[role="toolbar"]')!,
         key: (key: string) => {
             const target = (document.activeElement as HTMLElement | null) ?? document.body;
@@ -145,7 +145,8 @@ describe('the quick strip: the slots first, then pages of the rest of the bag', 
         // No quick slot here: the bag's third stack is the first cell
         expect(view.host.querySelector('[data-quick-slot]')).toBeNull();
         expect(view.cell(1).getAttribute('data-bag-index')).toBe('2');
-        expect(view.cell(1).querySelector('.slot-no')).toBeNull();
+        // No page count: the numbers go on past the eight slots
+        expect(view.cell(1).querySelector('.slot-no')!.textContent).toBe('9');
         view.next().click();
         view.flush();
         expect(view.count()).toBe('3/3');
@@ -381,36 +382,196 @@ describe('the wheel and a swipe page the strip (doc 86 §4)', () => {
     });
 });
 
-describe('a bar short of room: four slots to a page, two by two (#7763)', () => {
-    it('pages the slots in fours, and Up and Down move a row of two', () => {
-        const view = render(17);
-        view.fixture.componentRef.setInput('half', true);
+describe('the strip low on space (HudBarShape cards)', () => {
+    const renderCards = (n: number, inPanel = false) => {
+        const view = render(n);
+        view.fixture.componentRef.setInput('shape', 'cards');
+        view.fixture.componentRef.setInput('inPanel', inPanel);
         view.flush();
-        expect(view.host.classList).toContain('half');
-        expect(view.host.querySelectorAll('button[data-quick-slot]')).toHaveLength(4);
-        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 1 to 4, page 1 of 6');
-        view.cell(1).focus();
-        view.key('ArrowDown');
-        expect(document.activeElement).toBe(view.cell(3));
-        view.key('ArrowDown');
-        expect(document.activeElement, 'the foot of the page').toBe(view.cell(3));
-        view.next().click();
-        view.flush();
-        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 5 to 8, page 2 of 6');
-        // Room again: a page is eight, and starts on the slots.
-        view.fixture.componentRef.setInput('half', false);
-        view.flush();
-        expect(view.count()).toBe('1/3');
+        return view;
+    };
+    const parts = (host: HTMLElement) => ({
+        button: host.querySelector<HTMLElement>('.sys.quick')!,
+        strip: host.querySelector<HTMLElement>('.strip')!,
     });
 
-    it('keeps Menu named, with a tooltip, where it is only its icon', () => {
-        const view = render(2);
-        const menu = () => view.host.querySelector<HTMLElement>('.sys.menu')!;
-        expect(tooltipText(menu())).toBeFalsy();
-        view.fixture.componentRef.setInput('icons', true);
+    it('draws no page count; the page stays in the name, and the numbers go on past the eight slots', () => {
+        const view = renderCards(17);
+        expect(view.host.querySelector('.page-count')).toBeNull();
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Quick slots 1 to 8, page 1 of 3');
+        view.next().click();
         view.flush();
-        expect(view.host.classList).toContain('icons');
-        expect(menu().textContent).toContain('Menu');
-        expect(tooltipText(menu())).toBe('Menu');
+        expect(view.toolbar().getAttribute('aria-label')).toBe('Rest of the bag, page 2 of 3');
+        expect(view.cell(1).querySelector('.slot-no')!.textContent).toBe('9');
+        expect(view.cell(8).querySelector('.slot-no')!.textContent).toBe('16');
+        // The number is a place, not a key: the name gives none.
+        expect(view.cell(1).getAttribute('aria-label')).toBe(`${nameOf(2)}, 1`);
+    });
+
+    it('Bag and Menu are icons that keep their names and say them to a mouse', () => {
+        const view = render(17);
+        const menu = view.host.querySelector<HTMLElement>('.sys.menu')!;
+        expect(tooltipText(menu), 'with its word beside it').toBeFalsy();
+        view.fixture.componentRef.setInput('shape', 'cards');
+        view.flush();
+        const bag = view.host.querySelector<HTMLElement>('.sys.bag')!;
+        expect(bag.getAttribute('aria-label')).toContain('17 items');
+        expect(tooltipText(bag)).toContain('Bag');
+        expect(menu.textContent!.trim()).toBe('Menu');
+        expect(tooltipText(menu)).toBe('Menu');
+    });
+
+    it('the eight slots are in the bar or behind one button, never both (owner 2026-12-27)', () => {
+        const view = renderCards(17);
+        expect(parts(view.host).strip.hidden).toBe(false);
+        expect(parts(view.host).button).toBeNull();
+        view.fixture.componentRef.setInput('inPanel', true);
+        view.flush();
+        expect(parts(view.host).strip.hidden).toBe(true);
+        expect(parts(view.host).button).not.toBeNull();
+        // The room is back: the slots are simply there, whatever was open
+        parts(view.host).button.click();
+        view.fixture.componentRef.setInput('inPanel', false);
+        view.flush();
+        expect(parts(view.host).button).toBeNull();
+        expect(parts(view.host).strip.hidden).toBe(false);
+        expect(view.host.querySelector('.shade')).toBeNull();
+    });
+
+    it('the button opens all eight, takes focus into them, and Escape closes them and nothing else', () => {
+        const view = renderCards(17, true);
+        const { button, strip } = parts(view.host);
+        expect(button.getAttribute('aria-label')).toBe('Quick items');
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+
+        button.focus();
+        button.click();
+        view.flush();
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(strip.hidden).toBe(false);
+        expect(view.host.querySelectorAll('button[data-quick-slot]')).toHaveLength(8);
+        expect(document.activeElement).toBe(view.cell(1));
+
+        let heard = 0;
+        const listen = (event: KeyboardEvent) => { if (event.key === 'Escape') heard++; };
+        document.addEventListener('keydown', listen);
+        view.key('Escape');
+        document.removeEventListener('keydown', listen);
+        expect(heard, 'the menu must not open on it').toBe(0);
+        expect(strip.hidden).toBe(true);
+        expect(document.activeElement).toBe(button);
+        // The pad's B: the same, and nothing to shut the second time
+        button.click();
+        view.flush();
+        expect(view.comp.shutPanel()).toBe(true);
+        expect(view.comp.shutPanel()).toBe(false);
+    });
+
+    it('a pressed slot closes them, and so does a press beside them, which goes no further', () => {
+        const view = renderCards(17, true);
+        const { button, strip } = parts(view.host);
+        const used: number[] = [];
+        view.comp.use.subscribe(u => used.push(u.slot));
+        button.click();
+        view.flush();
+        view.cell(2).click();
+        view.flush();
+        expect(used).toEqual([1]);
+        expect(strip.hidden).toBe(true);
+        // On the floor: the shade takes the whole press, down and click
+        button.click();
+        view.flush();
+        const shade = view.host.querySelector<HTMLElement>('.shade')!;
+        shade.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+        view.flush();
+        expect(strip.hidden, 'still there for the click').toBe(false);
+        shade.click();
+        view.flush();
+        expect(strip.hidden).toBe(true);
+        expect(view.host.querySelector('.shade')).toBeNull();
+        // Outside the HUD
+        button.click();
+        view.flush();
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+        view.flush();
+        expect(strip.hidden).toBe(true);
+    });
+});
+
+describe('the slim row (HudBarShape row, owner 2026-12-27)', () => {
+    /** jsdom has no layout: the slots' box is 40px a cell, four cells wide. */
+    const renderRow = (filled: number, cells = 4) => {
+        const view = render(filled + 3, OTHERS.slice(0, 8).map((id, i) => (i < filled ? id : null)));
+        const box = view.host.querySelector<HTMLElement>('.slots')!;
+        let left = 0;
+        Object.defineProperties(box, {
+            scrollWidth: { get: () => 40 * box.querySelectorAll('.slot').length },
+            clientWidth: { value: 40 * cells },
+            scrollLeft: { get: () => left, set: (to: number) => { left = Math.max(0, Math.min(to, box.scrollWidth - 40 * cells)); } },
+        });
+        view.fixture.componentRef.setInput('rowCells', cells);
+        view.fixture.componentRef.setInput('shape', 'row');
+        view.flush();
+        view.flush();
+        const arrow = (side: 'before' | 'after') => view.host.querySelector<HTMLButtonElement>(`.edge.${side}`);
+        return { ...view, arrow, first: () => left / 40, press: (side: 'before' | 'after') => { arrow(side)!.click(); view.flush(); } };
+    };
+
+    it('draws the slots that hold an item, then Bag and Menu, always there and never in what scrolls', () => {
+        const view = renderRow(6);
+        expect(Array.from(view.host.querySelectorAll('.slot-no'), el => el.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+        for (const name of ['bag', 'menu']) {
+            const button = view.host.querySelector<HTMLElement>(`.sys.${name}`)!;
+            expect(button.closest('.slots, .strip, [hidden]'), name).toBeNull();
+        }
+        expect(view.host.querySelector('.page-count, .pager, .sys.quick')).toBeNull();
+    });
+
+    it('an arrow stands only on a side with more, and goes on by the items in sight', () => {
+        const view = renderRow(8);
+        expect([view.arrow('before'), !!view.arrow('after')]).toEqual([null, true]);
+        expect(view.arrow('after')!.getAttribute('aria-label')).toBe('Next items');
+        expect(view.arrow('after')!.tabIndex, 'a stop of its own').toBe(0);
+        view.press('after');
+        expect(view.first()).toBe(2);
+        expect([!!view.arrow('before'), !!view.arrow('after')]).toEqual([true, true]);
+        view.press('after');
+        expect(view.first()).toBe(4);
+        expect([!!view.arrow('before'), view.arrow('after')]).toEqual([true, null]);
+        view.press('before');
+        view.press('before');
+        expect([view.first(), view.arrow('before')]).toEqual([0, null]);
+    });
+
+    it('has no arrows where every item is in sight, nor with none at all', () => {
+        for (const filled of [4, 1, 0]) {
+            const view = renderRow(filled);
+            expect(view.host.querySelectorAll('.edge'), `${filled} items`).toHaveLength(0);
+            expect(view.host.querySelector<HTMLElement>('.strip')!.hidden).toBe(filled === 0);
+            view.fixture.destroy();
+        }
+    });
+
+    it('focus scrolls its item clear of the arrows, and Page Down moves it on with the items', () => {
+        const view = renderRow(8);
+        view.cell(3).focus();
+        expect(view.first()).toBe(0);
+        view.key('ArrowRight');
+        expect(document.activeElement).toBe(view.cell(4));
+        expect(view.first(), 'cell 3 is under the left arrow, cell 6 under the right').toBe(2 - 1);
+        view.comp.pageBy(1);
+        view.flush();
+        expect(view.first()).toBe(3);
+        expect(document.activeElement).toBe(view.cell(5));
+        expect(view.key('ArrowDown').defaultPrevented, 'one row').toBe(true);
+        expect(document.activeElement).toBe(view.cell(5));
+    });
+
+    it('an arrow that goes away under focus hands it to the last item on that side', () => {
+        const view = renderRow(6);
+        view.arrow('after')!.focus();
+        view.press('after');
+        expect(view.arrow('after')).toBeNull();
+        expect(document.activeElement).toBe(view.cell(6));
     });
 });

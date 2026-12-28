@@ -8,12 +8,12 @@
  * money, and what pays: `SaveService.spendMoney` and `buyCamp` take the Poké
  * you carry, `buyHomeDeed` and `buyYardPlot` take banked Poké, the Import
  * stall and the Trade Post move the Post wallet on the server
- * (`MARKET_CONFIG`), and the two prize walls spend their own tickets
- * (`yard-tickets.ts`, `fishing-records.ts`). `wiki-shops.content.spec.ts`
+ * (`MARKET_CONFIG`), and the three prize walls spend their own tickets
+ * (`yard-tickets.ts`, `fishing-records.ts`, `dojo-tickets.ts`). `wiki-shops.content.spec.ts`
  * holds each row to that code, and every price here is read from the table
  * the game charges from.
  */
-import { FRIEND_PLOT_CONFIG, MARKET_CONFIG } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { PIT_NAME } from '../../shared/config/pit-config';
@@ -23,11 +23,13 @@ import { YARD_PLOTS, yardPlotPrice } from '../../shared/config/home/yard-plots.c
 import { EVOLUTION_STALL_DUNGEONS } from '../../shared/config/shops/evolution-stall.config';
 import { dailyShopStockSizes } from '../../shared/config/shops/shop.config';
 import { TM_TIERS, allTms, type TmTier } from '../../shared/config/shops/tm-stall.config';
-import { FISHING_PRIZES } from '../../shared/config/fishing/fishing.config';
+import { DOJO_PRIZES, type DojoPrize } from '../../shared/config/dojo/dojo.config';
+import { furnitureConverts } from '../../shared/config/pack-assets';
+import { fishingPrizesOffered } from '../../shared/config/fishing/fishing.config';
 import { BAZAAR_STALLS } from '../dungeon/config/secret-bazaar.config';
 import { CAFE_COSMETICS } from '../restaurant/config/restaurant-quests.config';
 import { CLUB_BAR } from '../rhythm/config/rhythm.config';
-import { YARD_PRIZES } from '../town/config/yard-prizes';
+import { yardPrizesOffered, type YardPrizeKind } from '../town/config/yard-prizes';
 import { commas, countOf, listAnd, percent, sentenceCase, wikiSection } from './lib/wiki-words';
 import { FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { EVOLUTION_SECTION_ID } from './wiki-treasure.content';
@@ -43,7 +45,7 @@ export const GUIDE_SETTINGS_URL = 'https://pmd-online.com/guide/#settings';
  * What pays. Three purses of Poké, and tickets, which come in kinds that
  * are each spent where they are earned.
  */
-export type Purse = 'carried' | 'bank' | 'post' | 'yard-tickets' | 'pond-tickets';
+export type Purse = 'carried' | 'bank' | 'post' | 'yard-tickets' | 'pond-tickets' | 'dojo-tickets';
 
 export const PURSE_NAMES: Readonly<Record<Purse, string>> = {
     carried: 'Poké you carry',
@@ -51,6 +53,7 @@ export const PURSE_NAMES: Readonly<Record<Purse, string>> = {
     post: 'The Post wallet',
     'yard-tickets': 'Play Yard tickets',
     'pond-tickets': 'Pond tickets',
+    'dojo-tickets': 'Dojo tickets',
 };
 
 /** One place that sells or buys. `id` is for the spec, never shown. */
@@ -75,17 +78,23 @@ const stallDungeons = Object.keys(EVOLUTION_STALL_DUNGEONS).length;
 const keeper = (key: (typeof BAZAAR_STALLS)[number]['key']): string => BAZAAR_STALLS.find(stall => stall.key === key)?.species ?? key;
 
 /** The pond prize kinds, as the pond's own table names them. */
-const POND_PRIZE_WORDS: Readonly<Record<(typeof FISHING_PRIZES)[number]['kind'], string>> = {
+const POND_PRIZE_WORDS: Readonly<Record<ReturnType<typeof fishingPrizesOffered>[number]['kind'], string>> = {
     'rod-skin': 'rod skins',
     furniture: 'furniture',
+    ware: 'furniture',
     emote: 'emotes',
 };
-const YARD_PRIZE_WORDS: Readonly<Record<(typeof YARD_PRIZES)[number]['kind'], string>> = {
-    furniture: 'home tables and furniture',
+const YARD_PRIZE_WORDS: Readonly<Record<YardPrizeKind, string>> = {
+    furniture: furnitureConverts() ? 'furniture' : 'home tables and furniture',
+    ware: 'furniture',
     phrase: 'Quick Chat phrases',
 };
+const DOJO_PRIZE_WORDS: Readonly<Record<DojoPrize['kind'], string>> = {
+    accessory: 'Wardrobe pieces',
+    furniture: 'furniture',
+};
 const kindsOf = <K extends string>(rows: readonly { kind: K }[], words: Readonly<Record<K, string>>): string =>
-    listAnd([...new Set(rows.map(row => row.kind))].map(kind => words[kind]));
+    listAnd([...new Set(rows.map(row => words[row.kind]))]);
 
 /**
  * TMs, and where a player gets one (parent #6397, Discord: "no Rain Dance
@@ -161,11 +170,6 @@ export const SHOP_ROWS: readonly ShopRow[] = [
         pays: 'carried',
     },
     {
-        id: 'friend-plot', who: 'A friend’s plot sign', where: 'Beside a friend’s home, on a visit',
-        what: `Sells the deed to a plot beside their home, ${commas(FRIEND_PLOT_CONFIG.deedPrice)} Poké. Signed in only.`,
-        pays: 'carried',
-    },
-    {
         id: 'move-tutor', who: 'Electivire, the move tutor', where: 'Guild Grounds',
         what: `Teaches a forgotten move back, ${commas(BALANCE.relearnCost)} Poké, or an egg move, ${commas(BALANCE.eggMoveCost)} Poké (${commas(BALANCE.eggMoveHatchedCost)} for a Pokémon you hatched from an Egg).${TM_TUTOR_WORDS}`,
         pays: 'carried',
@@ -232,13 +236,18 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'yard-prizes', who: 'Munchlax’s prize wall', where: 'The Play Yard, Guild Grounds',
-        what: `Trades tickets for ${kindsOf(YARD_PRIZES, YARD_PRIZE_WORDS)}.`,
+        what: `Trades tickets for ${kindsOf(yardPrizesOffered(), YARD_PRIZE_WORDS)}.`,
         pays: 'yard-tickets',
     },
     {
         id: 'pond-prizes', who: 'Rods & Prizes', where: 'Whiscash Pond, at the Landing',
-        what: `Trades tickets for ${kindsOf(FISHING_PRIZES, POND_PRIZE_WORDS)}.`,
+        what: `Trades tickets for ${kindsOf(fishingPrizesOffered(), POND_PRIZE_WORDS)}.`,
         pays: 'pond-tickets',
+    },
+    {
+        id: 'dojo-prizes', who: 'Marowak’s prize wall', where: 'The Marowak Dojo, Guild Grounds',
+        what: `Trades tickets for ${kindsOf(DOJO_PRIZES, DOJO_PRIZE_WORDS)}.`,
+        pays: 'dojo-tickets',
     },
 ];
 
@@ -278,7 +287,7 @@ export const SHOPS_SECTION: WikiSection = {
             'The Poké you carry fills from the Poké you find on floors, from jobs on the bulletin board, from selling to a shop, from café shifts, the Stadium and the Colosseum, and from what you take out of the bank.',
             'The bank fills only from what you deposit there, and from Poké you withdraw from the Post wallet, which can never go back.',
             'The Post wallet fills from what you sell at the Post and what the server pays you there. None of your own Poké can go into it.',
-            'Tickets are earned and spent in one place each: Play Yard tickets at the Play Yard (and from your garden’s first blooms), pond tickets at Whiscash Pond. Dojo tickets come from the dojo’s bouts and pay for spars.',
+            'Tickets are earned and spent in one place each: Play Yard tickets at the Play Yard (and from your garden’s first blooms), pond tickets at Whiscash Pond. Dojo tickets come from the dojo’s bouts and pay for spars and prizes.',
         ], links: [
             wikiSection('trading-rescues', 'Trading & the Trade Post: the Post wallet and Persian’s bank'),
             wikiSection('items', 'Items & effects: storage limits'),

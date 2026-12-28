@@ -251,14 +251,31 @@ describe('expedition held items', () => {
         h.fixture.destroy();
     });
 
-    // Owner 2026-12-24: a run that holds Poké says how much.
+    // Owner 2026-12-24: a run that holds Poké says how much; 2026-12-27: among its items, as the coin and the amount.
     it.each([
-        [{ money: 900 }, 'Holding 900 Poké'],
-        [{ money: 30, walletAtCollapse: 200 }, 'Holding 230 Poké'],
-        [{ money: 0, walletAtCollapse: 0 }, undefined],
-    ])('says the Poké a run holds: %o', (poke, line) => {
-        const h = render([], enInstant, poke);
-        expect(h.el.querySelector('.poke')?.textContent).toBe(line);
+        [{ money: 900 }, 'Holding 900 Poké', '900'],
+        [{ money: 1030, walletAtCollapse: 200 }, 'Holding 1230 Poké', '1,230'],
+    ])('shows the Poké a run holds before its items: %o', (poke, line, amount) => {
+        const h = render([{ itemKey: 'oran_berry', count: 2 }], enInstant, poke);
+        const [coin, oran] = items(h.el);
+        expect(coin.querySelector('app-item-icon')).not.toBeNull();
+        expect(coin.querySelector('.sr-only')!.textContent).toBe(line);
+        expect(coin.querySelector('.held-count')!.textContent).toBe(amount);
+        expect(oran.querySelector('.sr-only')!.textContent).toBe('Oran Berry ×2');
+        h.fixture.destroy();
+    });
+
+    it('shows the Poké of a run with an empty bag, and none for a run that holds none', () => {
+        expect(items(render([], enInstant, { money: 5 }).el)).toHaveLength(1);
+        TestBed.resetTestingModule();
+        expect(render([], enInstant, { money: 0, walletAtCollapse: 0 }).el.querySelector('.held')).toBeNull();
+    });
+
+    it('says the amount in words when the coin has no picture', () => {
+        const h = render([], enInstant, { money: 900 });
+        items(h.el)[0].querySelector('img')!.dispatchEvent(new Event('error'));
+        h.fixture.detectChanges();
+        expect(items(h.el)[0].textContent!.trim()).toBe('Holding 900 Poké');
         h.fixture.destroy();
     });
 

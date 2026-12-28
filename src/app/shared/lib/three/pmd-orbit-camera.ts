@@ -310,6 +310,11 @@ export class PmdOrbitCamera {
         return this.pose;
     }
 
+    /** Be where the goal is now, with no way there: for a view that opens. */
+    snap(): void {
+        Object.assign(this.pose, this.goal);
+    }
+
     // ─── internals ───
 
     private readPad(pad: Gamepad | null, dtSec: number): void {

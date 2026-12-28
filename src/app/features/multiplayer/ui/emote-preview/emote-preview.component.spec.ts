@@ -127,7 +127,10 @@ describe('EmotePreviewComponent', () => {
         expect(animate).toHaveBeenCalledTimes(1);
         const [frames, timing] = animate.mock.calls[0];
         expect(frames).toHaveLength(5);
-        expect(timing).toMatchObject({ iterations: Infinity, easing: 'steps(1, end)' });
+        expect(timing.iterations).toBe(Infinity);
+        // Stepped from frame to frame, and never as a whole: that held the first frame for good.
+        expect(timing.easing).toBeUndefined();
+        expect((frames as Keyframe[]).slice(0, -1).map(({ easing }) => easing)).toEqual(Array(4).fill('steps(1, end)'));
     });
 
     it('falls back to the glyph bubble when the body cannot be drawn', async () => {
@@ -174,6 +177,28 @@ describe('EmotePreviewComponent', () => {
         expect(animate).not.toHaveBeenCalled();
         expect(el.querySelector<SVGElement>('.particle image')!.style.transform).toBe('translate(-288px, 0px)');
         expect(el.querySelector<SVGElement>('.body image')!.style.transform).toMatch(/^translate\(-?0px, 0px\)$/);
+    });
+
+    it('plays under reduced motion once it is asked to', async () => {
+        reduceMotion.set(true);
+        const fixture = TestBed.createComponent(EmotePreviewComponent);
+        for (const [key, value] of Object.entries({ emoteId: 'emoji.exclaim', mode: 'stage', speaker: { species: 'Pikachu' } })) fixture.componentRef.setInput(key, value);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).classList).not.toContain('pops');
+        fixture.componentRef.setInput('play', true);
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).classList).toContain('pops');
+        expect(animate).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([['stage', true], ['icon', false]] as const)('shows the glyph bubble town would where the Pokémon has none of the animations (%s)', async (mode, body) => {
+        art.spriteStrip.mockResolvedValue(strip('Idle'));
+        const el = await render('anim.dance', mode);
+        expect(el.getAttribute('data-emote-art')).toBe('glyph');
+        expect(el.querySelector('.bubble .glyph')!.textContent).toBe(getEmoteDef('anim.dance')!.glyph);
+        expect(!!el.querySelector('.body')).toBe(body);
     });
 
     it('waits for the save to name a speaker, and draws nothing in its place', async () => {

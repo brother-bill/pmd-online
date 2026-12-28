@@ -7,7 +7,7 @@ import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-
 import { stageGradeDefines, stageGradeUniforms } from '../../../../shared/lib/three/stage-grade';
 
 /**
- * Falling snow over a camp (doc 67 §14.5, the Snow's): ONE draw, a
+ * Falling snow over a camp (doc 67 §14.5, winter's): ONE draw, a
  * `THREE.Points` of flakes in a box round the camera's pivot. Each flake's
  * spot is fixed in the world and wraps round the box as the pivot moves,
  * so walking never drags the snow along; the fall and a slow sway are the

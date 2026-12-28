@@ -53,6 +53,10 @@ describe("KecleonShopDialogComponent — item names in the player's language", (
         getBag = async () => this.bag.map(row => ({ ...row }));
         canAddToBag = async () => true;
         addToBag = async () => true;
+        deliverToBag = async (itemId: string, qty: number) => {
+            await (this.addToBag as (itemId: string, qty: number) => Promise<unknown>)(itemId, qty);
+            return { toBag: qty, toStorage: 0, locked: 0 };
+        };
         removeFromBag = async () => true;
         earnMoney = async () => undefined;
         spendMoney = async () => true;

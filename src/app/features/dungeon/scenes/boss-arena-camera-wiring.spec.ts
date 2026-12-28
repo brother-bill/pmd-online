@@ -36,18 +36,34 @@ function arenaScene(width: number, painted: typeof PAINTED | null = PAINTED) {
     const camera = new (loadCamera())(0, 0, width, 1080);
     camera.setZoom(BALANCE.dungeonZoom.base);
     const bossFloor = { bossScene: null as object | null };
+    /** What the log on the picture covers of the view (a phone held upright). */
+    const log = { cover: 0 };
     const scene = Object.create(DungeonScene.prototype) as object;
     Object.defineProperty(scene, 'bossFloor', { get: () => bossFloor });
     Object.assign(scene, {
         cameras: { main: camera },
         secretRoom: undefined,
         playerAdapter: undefined,
+        dungeonTurnStore: { cutsceneActive: () => false, hudLogCover: () => log.cover },
         bossBackdrop: { paintedRect: () => (painted ? { ...painted } : null) },
     });
-    return { scene, camera, bossFloor };
+    return { scene, camera, bossFloor, log };
 }
 
 describe('the dungeon camera on a painted boss arena', () => {
+    it('runs on under the log of a phone held upright, so a leader at the bottom wall stands clear of it (2026-12-27)', () => {
+        const { scene, camera, log } = arenaScene(1920);
+        call(scene, 'frameBoundedRoom');
+        const [zoom, { height }] = [camera.zoom, camera.getBounds()];
+        log.cover = 0.25;
+        call(scene, 'frameBoundedRoom');
+        expect(camera.zoom, 'the log moves no zoom').toBe(zoom);
+        expect(camera.getBounds().height - height).toBeCloseTo((0.25 * 1080) / zoom);
+        log.cover = 0;
+        call(scene, 'frameBoundedRoom');
+        expect(camera.getBounds().height).toBe(height);
+    });
+
     it('is bounded to the painting at 16:9, so a leader at the entrance sees nothing past the art', () => {
         const { scene, camera } = arenaScene(1920);
         call(scene, 'frameBoundedRoom');

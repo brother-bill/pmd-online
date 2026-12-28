@@ -8,8 +8,10 @@ import type { CraftResult } from '../../../../../core/services/craft-bench/craft
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
-import { CRAFT_RECIPES, getCraftRecipe, starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
+import { CRAFT_RECIPES, getCraftRecipe, offeredCraftRecipes, starterCraftRecipeIds } from '../../../../../shared/config/craft-recipes.config';
 import type { CraftRecipeDef, CraftTableLevel } from '../../../../../shared/config/craft-recipes.config';
+import { convertFurniture, usePacks } from '../../../../../shared/config/pack-assets';
+import { PACK_HOME_MOST } from '../../../../home/view-3d/rooms/pack-home';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { CraftingDialogComponent } from './crafting-dialog.component';
 import type { CraftingDialogData } from '../../../../../core/dialogs/crafting.dialog';
@@ -148,6 +150,53 @@ describe('CraftingDialogComponent', () => {
         expect(why()).toContain('Saw');
     });
 
+    describe('furniture of the art packs', () => {
+        beforeEach(() => {
+            usePacks();
+            convertFurniture();
+            known.set(new Set(starterCraftRecipeIds()));
+            bag = [{ itemId: 'plank', qty: 20 }, { itemId: 'twigs', qty: 16 }, { itemId: 'saw', qty: 1 }];
+            // Full: the piece takes no room here, it goes home.
+            bagCap = storageCap = 0;
+        });
+        afterEach(() => {
+            usePacks(false);
+            convertFurniture(false);
+        });
+        const choose = async (name: string) => {
+            // The list draws only the rows in view: walk down to it.
+            rows()[0].focus();
+            for (let i = 0; i < 80 && detailName() !== name; i++) {
+                key(document.activeElement, 'ArrowDown');
+                await settle();
+            }
+            expect(detailName()).toBe(name);
+        };
+
+        it('shows its own picture and name, and says it went home', async () => {
+            craftRecipe.mockImplementation(async (recipe: CraftRecipeDef, opts?: { count?: number }): Promise<CraftResult> => ({ ok: true, recipe, delivery: 'home', count: opts?.count ?? 1 }));
+            await open();
+            await choose('Low stool');
+            expect(detailName()).toBe('Low stool');
+            expect(document.querySelector<HTMLImageElement>('.recipe img.art[src*="R268_Stool_1"]')).not.toBeNull();
+            more().click();
+            await settle();
+            expect(amount()).toContain('2');
+            craftButton().click();
+            await settle();
+            expect(live().textContent?.trim()).toBe('Crafted 2 Low stool. It is at your home now.');
+        });
+
+        it('says why when the home keeps no more kinds', async () => {
+            craftRecipe.mockImplementation(async (recipe: CraftRecipeDef): Promise<CraftResult> => ({ ok: false, reason: 'home-full', recipe }));
+            await open();
+            await choose('Low stool');
+            craftButton().click();
+            await settle();
+            expect(live().textContent?.trim()).toBe(`You own ${PACK_HOME_MOST.wares} kinds of furniture, the most a home can keep.`);
+        });
+    });
+
     describe('layout', () => {
         it('opens on the trade asked for, with a tab per trade in order', async () => {
             await open({ station: 'anvil' });
@@ -167,8 +216,8 @@ describe('CraftingDialogComponent', () => {
         it('lists known recipes first, then focusable locked rows that say a scroll teaches them', async () => {
             await open();
             // Every recipe is a row: the starters first, in table order…
-            expect(rows()).toHaveLength(CRAFT_RECIPES.filter(recipe => recipe.station === 'table').length);
-            expect(rowNames().slice(0, 6)).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Rustic Stool', 'Fiber Mat']);
+            expect(rows()).toHaveLength(offeredCraftRecipes().filter(recipe => recipe.station === 'table').length);
+            expect(rowNames().slice(0, 6)).toEqual(['Plank', 'Nails x5', 'Hammer', 'Saw', 'Tongs', 'Axe']);
             expect(rows().slice(0, 6).some(row => row.classList.contains('locked'))).toBe(false);
             // …and locked rows follow, each one a row of the list like any other.
             const locked = rows().filter(row => row.classList.contains('locked'));
@@ -250,10 +299,10 @@ describe('CraftingDialogComponent', () => {
             expect(detailName()).toBe('Hammer');
             tabs()[1].click();
             await settle();
-            // Nothing at the anvil is a starter: its first row is its first
-            // recipe, as a silhouette until a scroll teaches it.
-            expect(rowNames()[0]).toBe('Undiscovered material');
-            expect(detailName()).toBe('Undiscovered material');
+            // The ingot other recipes need is known; the next is a silhouette until it is learned.
+            expect(rowNames()[0]).toBe('Iron Ingot');
+            expect(rowNames()[1]).toMatch(/^Undiscovered /);
+            expect(detailName()).toBe('Iron Ingot');
         });
 
         it('drives the same path from the pad: d-pad moves, A picks, A crafts', async () => {
@@ -488,9 +537,10 @@ describe('CraftingDialogComponent', () => {
             expect(locked.length).toBeGreaterThan(0);
             for (const row of locked) expect(row.querySelector('.recipe-name')!.textContent).toMatch(/^\s*Undiscovered /);
             expect(rowNames()).not.toContain('Escape Orb');
-            locked[0].focus();
+            rows()[0].focus();
+            key(rows()[0], 'End');
             await settle();
-            expect(document.querySelector('.thumb')!.classList.contains('silhouette')).toBe(true);
+            expect(document.querySelector('.output .thumb')!.classList.contains('silhouette')).toBe(true);
             expect(detailName()).toMatch(/^Undiscovered /);
             expect(document.querySelector('.source')!.textContent).toContain('dungeons can turn one up');
         });
@@ -531,7 +581,7 @@ describe('CraftingDialogComponent', () => {
             });
             await open({ station: 'anvil' });
             expect(learnTaught).toHaveBeenCalledTimes(1);
-            expect(rowNames()[0]).toBe('Bronze Trophy');
+            expect(rowNames().slice(0, 2)).toEqual(['Iron Ingot', 'Bronze Trophy']);
         });
 
         it('still opens the bench when that fails, and reports it', async () => {

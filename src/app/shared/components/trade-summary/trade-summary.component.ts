@@ -24,6 +24,8 @@ export type TradeSummaryLine =
           readonly level: number | null;
           readonly portrait: PortraitSubject;
       }
+    /** A piece of the packs' home, or a wall or a floor of it: the packs' own picture and "Chair ×2". */
+    | { readonly kind: 'piece'; readonly name: string; readonly picture: string | null; readonly qty: number }
     /** Money, with the shop header's coin: "💰 500 Poké". */
     | { readonly kind: 'poke'; readonly amount: number }
     /** A line the caller has already written, such as "3 more items". */
@@ -160,6 +162,16 @@ let nextId = 0;
                 </span>
                 <span class="label">{{ 'story.tradeSummary.line.item' | translate: { name: itemName(line.itemId), qty: line.qty } }}</span>
                 }
+                @case ('piece') {
+                <span class="art" aria-hidden="true">
+                    @if (line.picture && !brokenIcons().has(line.picture)) {
+                    <img class="picture" alt="" [src]="line.picture" (error)="iconFailed(line.picture)" />
+                    } @else {
+                    <span class="glyph">{{ itemGlyph }}</span>
+                    }
+                </span>
+                <span class="label">{{ 'story.tradeSummary.line.item' | translate: { name: line.name, qty: line.qty } }}</span>
+                }
                 @case ('pokemon') {
                 <span class="art" aria-hidden="true">
                     <app-pokemon-icon [portraitUrl]="art.url(line.portrait) ?? undefined" [shiny]="line.portrait.shiny" />
@@ -272,6 +284,14 @@ let nextId = 0;
                 height: 100%;
             }
 
+            /* A photograph of a model, not pixel art. */
+            .picture {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                image-rendering: auto;
+            }
+
             /* The item tile's stand-in: a glyph Pokemon-MD does not have,
                so the fallback face draws it, in a box of its own. */
             .glyph {
@@ -371,7 +391,7 @@ export class PmdTradeSummaryComponent {
     protected readonly toneGlyph = computed(() => TRADE_SUMMARY_TONE_GLYPH[this.status().tone]);
 
     /** Item ids whose every icon link failed: they draw the glyph instead. */
-    private readonly brokenIcons = signal(new Set<string>());
+    protected readonly brokenIcons = signal(new Set<string>());
 
     constructor() {
         effect(() => {

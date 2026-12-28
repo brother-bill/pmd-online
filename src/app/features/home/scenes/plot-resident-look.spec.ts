@@ -44,7 +44,6 @@ function residentScene(opts: {
     const residentSprites = new Map<string, unknown>();
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
         stagingGeneration: 1,
-        lotView: () => null,
         visits: {
             snapshot: () => (opts.visited ? { tier: 1, residents: opts.visited } : null),
         },

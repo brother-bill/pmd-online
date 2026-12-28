@@ -223,7 +223,7 @@ interface Frame {
 async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: Frame) => void, bout: { staging: BoutStaging; turns: ShownEvent[][] } = { staging: STAGING, turns: TURNS }) {
     const { scene, time, step } = fakeScene();
     const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
-    const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+    const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true, freeLeftSheets: () => undefined }, {
         offset: { x: 0, y: 0 },
         speed,
         reducedMotion: true,
@@ -540,7 +540,7 @@ describe('a hit in the Colosseum moves no camera', () => {
         );
         (scene.cameras as { main: unknown }).main = camera;
         const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
-        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true, freeLeftSheets: () => undefined }, {
             offset: { x: 0, y: 0 },
             speed: 1,
             reducedMotion: false,
@@ -647,7 +647,7 @@ describe('an area move lands a number and its particle on every body it reached'
         try {
             const { scene, step } = fakeScene();
             const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
-            const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+            const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true, freeLeftSheets: () => undefined }, {
                 offset: { x: 0, y: 0 },
                 speed: 1,
                 reducedMotion: false,
@@ -709,7 +709,7 @@ describe('the coat each fighter loads (doc 64 §15.3)', () => {
                 return Promise.reject(new Error('no sheets in a spec'));
             },
         } as unknown as PokemonLoaderService;
-        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true, freeLeftSheets: () => undefined }, {
             offset: { x: 0, y: 0 },
             speed: 1,
             reducedMotion: true,
@@ -747,5 +747,34 @@ describe('the coat each fighter loads (doc 64 §15.3)', () => {
 
     it('shares the plain sheet with an own Pokémon in its usual colors', async () => {
         expect(await loads([spec('Eevee', { looks: { id: 'a' } }), spec('Eevee')])).toStrictEqual([{ species: 'Eevee', opts: { animations: ANIMATIONS } }]);
+    });
+});
+
+describe('staging a bout', () => {
+    it('gives the last one\'s sheets back once it has asked for its own, before they arrive', async () => {
+        const { scene, step } = fakeScene();
+        const order: string[] = [];
+        let arrive = () => {};
+        const arrived = new Promise<void>(resolve => (arrive = resolve));
+        const loader = {
+            loadPokemon: async (_scene: unknown, _id: string, species: string) => {
+                order.push(species);
+                await arrived;
+                order.push('arrived');
+                throw new Error('no sheets in a spec');
+            },
+        } as unknown as PokemonLoaderService;
+        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true, freeLeftSheets: () => order.push('freed') }, {
+            offset: { x: 0, y: 0 },
+            speed: 1,
+            reducedMotion: true,
+            gates: { westX: 0, eastX: 7, midY: 2 },
+        });
+        const staged = presenter.stage(STAGING);
+        const asked = [...new Set(STAGING.opening.map(e => e.speciesName))];
+        expect(order).toEqual([...asked, 'freed']);
+        arrive();
+        while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
+        expect(order).toEqual([...asked, 'freed', ...asked.map(() => 'arrived')]);
     });
 });

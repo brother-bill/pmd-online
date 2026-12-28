@@ -24,6 +24,7 @@ import * as REGISTRY from './music-registry';
 import { BOSS_OUTRO_BGM, DUNGEON_BGM, DUNGEON_SECTION_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
 import type { BossSceneBgm } from './music-registry';
 import VIBES from './music-vibes.data.json';
+import { CAMPS } from './terrain-registry';
 
 /**
  * The music catalog (docs/design/music-catalog.md): the owner's listening
@@ -422,6 +423,17 @@ describe('the owner\'s original tracks (2026-11-29)', () => {
         expect(REGISTRY.RESTAURANT_RADIO_TRACKS).toContain('original/sacred-shrine');
         expect(REGISTRY.RESTAURANT_RADIO_TRACKS).not.toContain('original/night-town');
         expect(REGISTRY.RESTAURANT_RETIRED_RADIO_TRACKS).toContain('original/night-town');
+    });
+});
+
+describe('the base camp\'s song (owner 2026-12-26)', () => {
+    it('streams from its own key on every camp, starts over under its fade, and credits Olde World Melodies', () => {
+        expect(musicTrackPath(REGISTRY.CAMP_BGM)).toBe('sound/custom/wayfarers-rest.mp3');
+        for (const camp of CAMPS) expect(camp.descriptor.bgm, camp.id).toBe(REGISTRY.CAMP_BGM);
+        expect(REGISTRY.loopSeam(REGISTRY.CAMP_BGM)).toEqual({ leadMs: 4500, fadeInMs: 0 });
+        expect(REGISTRY.loopPoint(REGISTRY.CAMP_BGM)).toBeNull();
+        const credit = AUDIO.assets.find(asset => asset.path === musicTrackPath(REGISTRY.CAMP_BGM));
+        expect(credit?.contributors).toEqual([{ role: 'composer', credit: 'Olde World Melodies' }]);
     });
 });
 

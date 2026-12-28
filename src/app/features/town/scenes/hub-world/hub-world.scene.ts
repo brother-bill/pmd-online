@@ -1,3 +1,4 @@
+import { FurnitureConversionService } from '../../../home/services/furniture-conversion.service';
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
@@ -93,6 +94,7 @@ import { OpenReceiptsService } from '../../../../core/services/registry/open-rec
 import { RegisterListService } from '../../../dungeon/services/register-list/register-list.service';
 import { within } from '../../../../shared/lib/util/within';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
+import { ParkedRunParty } from './parked-run-party';
 import { classifyRejoinFollow, followedNumberKey, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { floorBoostExtra, floorTakenExtra, saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
@@ -346,7 +348,6 @@ import {
     GUILD_STAIRS_STATION,
     guildStairsLampHeld,
 } from './square-guild-stairs';
-import { SWAP_SHOP_STATION } from './square-swap-shop';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -554,6 +555,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly furnitureConversion = inject(FurnitureConversionService);
     private readonly bagExtras = inject(BagExtrasService);
     private readonly eggHatch = inject(EggHatchService);
     private readonly rosterCapNotice = inject(RosterCapNoticeService);
@@ -972,7 +974,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * other maps ask (`squareRunStartWay`), on the square's own follow path.
      */
     protected override onPartyRunStart(payload: RunStartPayload): void {
-        if (this.run.isActive()) return;
+        if (this.run.isActive()) {
+            this.parkedRunParty().hear(payload);
+            return;
+        }
         if (payload.floor === undefined) {
             void this.followPartyRun(payload);
             return;
@@ -1426,17 +1431,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case GUILD_STAIRS_STATION:
                 await this.useGuildStairs();
                 return;
-            // Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items in, a
-            // rarer one out. Lazily imported like the register: the dialog and
-            // the swap tables are nothing the title screen needs.
-            case SWAP_SHOP_STATION: {
-                this.dialogBusy = true;
-                const { SwapShopDialogComponent } = await import(
-                    '../../ui/dialog/swap-shop-dialog/swap-shop-dialog.component'
-                ).finally(() => (this.dialogBusy = false));
-                if (this.scene.isActive()) this.openSimpleDialog(SwapShopDialogComponent);
-                return;
-            }
         }
     }
 
@@ -3493,15 +3487,21 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     // ─── Story cutscenes (doc 13) ───
 
     /**
-     * Ordered hub-entry interactions: frozen-run resolution first (it can
-     * leave the hub entirely), then one-shot story beats — and only if we
-     * are actually staying in the square.
+     * Ordered hub-entry interactions: finished jobs are turned in, then
+     * frozen-run resolution (it can leave the hub entirely), then one-shot
+     * story beats — and only if we are actually staying in the square.
      */
     private runHubEntryFlow(): Promise<void> {
         this.hubEntryDone = false;
         const visit = this.hubVisitId;
+        let over: () => void = () => undefined;
+        const turnIns = { done: new Promise<void>(resolve => { over = resolve; }), over };
+        this.entryTurnIns = turnIns;
         return this.trackDebugLifecycle(
-            this.performHubEntryFlow().finally(() => { if (visit === this.hubVisitId) this.hubEntryDone = true; }),
+            this.performHubEntryFlow().finally(() => {
+                turnIns.over();
+                if (visit === this.hubVisitId) this.hubEntryDone = true;
+            }),
             false,
             'hub entry',
         );
@@ -3509,6 +3509,37 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /** The entry sequence has finished: a later turn-in may take the screen. */
     private hubEntryDone = false;
+
+    /**
+     * This entry's turn-ins. `done` resolves once they are over, or the entry
+     * ended without them. The expedition board waits for it: a review asked
+     * for at the bulletin board meanwhile must not open under a reward scene.
+     */
+    private entryTurnIns: { readonly done: Promise<void>; readonly over: () => void } | null = null;
+
+    /**
+     * What an arrival turns in before its expedition board opens (doc 82 §2):
+     * finished rescues, then finished daily jobs and story quests. On every
+     * quiet entry that gets this far, whatever the square was entered from.
+     *
+     * A reload's rejoin is waited out first: it may take us straight back
+     * underground instead (doc 52 §3.3 cause 1). And an SOS from before the
+     * wallet went down with the team settles first (`settlePurseSos`).
+     *
+     * What was paid is the save's before the player can choose Resume. An
+     * item with no room is owed, and a beat a quest records (`setsBeat`)
+     * waits: both for this visit's later steps, or the next visit's.
+     */
+    private async turnInBeforeExpeditions(alive: () => boolean): Promise<void> {
+        await this.awaitRejoinFollow();
+        const here = () => alive() && !this.run.isActive();
+        if (!here()) return;
+        await this.settlePurseSos(here).catch(this.crashReports.reportRejection('hub/purse-sos'));
+        if (!here()) return;
+        await this.turnInRescues(here);
+        if (!here()) return;
+        await this.turnInFinishedJobs(here);
+    }
 
     /** Is something holding the screen, so a rescue turn-in must wait? */
     private rescueTurnInBlocked(): boolean {
@@ -3544,8 +3575,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /**
      * Turn in every finished daily job and story quest (doc 82 §2–§8):
      * paid while the walker is held, each paid job's reward scene, ONE summary and the
-     * rank-ups (`ArrivalTurnInService`). The items are owed, for the drain
-     * that follows to place.
+     * rank-ups (`ArrivalTurnInService`). An item with no room is owed, for the
+     * drain that follows (or the next visit's) to place.
      */
     private async turnInFinishedJobs(alive: () => boolean): Promise<void> {
         try {
@@ -3660,8 +3691,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/deed-purchase-recovery')(error);
         }
         if (!alive()) return;
-        // `resolveFrozenRun` first waits out a reload's rejoin, which may take
-        // us straight back underground instead (doc 52 §3.3 cause 1).
+        // Finished jobs are turned in before the expedition board opens
+        // (owner 2026-12-27): a Resume there leaves the square, and used to
+        // leave them unpaid until the next visit.
+        await this.turnInBeforeExpeditions(alive).catch(this.crashReports.reportRejection('hub/turn-in'));
+        if (this.run.isActive() || !alive()) return;
+        this.entryTurnIns?.over();
         try {
             await this.resolveFrozenRun();
         } catch (error) {
@@ -3670,12 +3705,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !alive()) return;
-        // Finished rescues are turned in by themselves (owner 2026-12-06):
-        // nobody claims them at the board by hand. Before the thank-yous,
-        // which may be for the very rescues paid here.
-        await this.turnInRescues(alive);
-        if (!alive()) return;
-        // Rescue thank-yous (#2027), both directions, at the first quiet
+        // Rescue thank-yous (#2027), both directions, at the next quiet
         // moment back in town: a gift this save sent whose answer was lost is
         // settled, and gifts other players sent US for rescuing them are
         // added, collected and announced. Before the owed-grant drain, so an
@@ -3703,15 +3733,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/gift-arrivals')(error);
         }
         if (!alive()) return;
-        // Finished daily jobs and story quests are turned in by themselves
-        // too (doc 82 §2): on every quiet entry that gets this far, whatever
-        // the square was entered from. After the thank-yous and gifts, which
-        // are about someone else; before the drain, which places the jobs'
-        // items with everything else owed; before the story beat, so a
-        // quest's outro plays first and a beat a quest records (`setsBeat`)
-        // may play in this same visit.
-        await this.turnInFinishedJobs(alive);
-        if (!alive()) return;
         // The bag keeps as many stacks as it has slots and the rest goes to
         // storage (doc 104 §7). Every visit: a device on an older build can
         // sync a bag of 99s again. Before the drain, so what is owed is placed against a
@@ -3733,6 +3754,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.grants.drain({ interactive: true });
         } catch (error) {
             this.crashReports.reportRejection('hub/owed-grants')(error);
+        }
+        if (!alive()) return;
+        // The old furniture, whatever just arrived of it too, becomes the
+        // packs'. It tells the player once.
+        try {
+            await this.furnitureConversion.run(alive);
+        } catch (error) {
+            this.crashReports.reportRejection('hub/furniture-conversion')(error);
         }
         if (!alive()) return;
         // Eggs (doc 91 §2.3, §6): a hatched baby's egg item that had no
@@ -4756,11 +4785,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
+        if (state && (await this.resumeWithParty('start'))) return;
         const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
         if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
         await this.packForRun(state);
         if (this.session.isActive() && this.session.hasCompany()) {
             await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined, { parked: state });
+            if (state && (await this.resumeWithParty('announced'))) return;
         } else {
             await this.settleFloorBoosts({ parked: state });
         }
@@ -5294,6 +5325,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const account = this.auth.accountVersion;
         const alive = () => this.hubVisitId === visit && this.auth.accountVersion === account && this.scene.isActive();
         await this.awaitRejoinFollow();
+        await this.entryTurnIns?.done;
         if (this.run.isActive() || !alive()) return;
         // An SOS offer a closed tab left between its writes is finished
         // before anything here resumes or settles its run.
@@ -5463,8 +5495,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Three answers: Resume (the parked run, by its own path), Set out (the
      * new run; the parked one stays on the expedition board with its bag),
      * or the frame's close and Escape (neither: back in the square). Focus
-     * opens on Resume, the answer that spends nothing. True when the entry
-     * should not go ahead.
+     * opens on Set out, what the player had just chosen (owner 2026-12-27):
+     * the saved run waits either way. The buttons keep their order, and a
+     * press left over from the dialog before answers nothing
+     * (`ConfirmGrace`). A saved Pit run is asked about in its own words. True
+     * when the entry should not go ahead.
      */
     private async offerUnfinishedRunFirst(targetId: string): Promise<boolean> {
         const states = await this.db.listRunStates();
@@ -5477,7 +5512,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         const { ref } = this.dialogService.ask(
             {
                 title: this.storyText('story.hub.parked.unfinished.title'),
-                body: this.storyText('story.hub.parked.unfinished.body', {
+                body: this.storyText(parked.dungeonId === PIT_ID ? 'story.hub.parked.unfinished.body_pit' : 'story.hub.parked.unfinished.body', {
                     dungeon,
                     floor: String(parked.floorNumber),
                     count: String(parkedItemCount(parked)),
@@ -5485,6 +5520,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 note: this.storyText('story.hub.parked.unfinished.note', { target }),
                 confirmLabel: this.storyText('story.hub.parked.unfinished.resume', { dungeon }),
                 cancelLabel: this.storyText('story.hub.parked.unfinished.proceed', { target }),
+                defaultTo: 'cancel',
             },
             { disableClose: false },
         );
@@ -5498,7 +5534,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A parked run ended from town: its locked loot banks to STORAGE and its
-     * locked money is credited, with a wallet it holds from its SOS (each once per park, `returnParkedItems` and
+     * locked money is credited, with a wallet it holds from its SOS or its Save & leave (each once per park, `returnParkedItems` and
      * `creditParkedRunMoney`), THEN the park is cleared. The park holds the run's whole bag, so a clear
      * without this loses every item in it.
      */
@@ -5506,6 +5542,22 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.bankLootToStorage(state);
         await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
+    }
+
+    /**
+     * An SOS from before the wallet went down with the team holds none
+     * (`sos-wallet.ts`), so one that ran out takes its loss from the purse.
+     * It is settled before an arrival's jobs pay into that purse, or their
+     * Poké would be part of the loss. The board's review settles every other.
+     */
+    private async settlePurseSos(alive: () => boolean): Promise<void> {
+        const states = await this.db.listRunStates();
+        for (const state of states) {
+            if (state.status !== 'awaiting-rescue' || state.walletAtCollapse !== undefined) continue;
+            if (!alive()) return;
+            // One that cannot come back is the review's to retire.
+            if (!(await this.parkedRunUnresumable(state))) await this.resolveRescueStatus(state);
+        }
     }
 
     /** A parked raid's row name on the expedition board: "<boss> Raid". */
@@ -5607,17 +5659,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return 'expired';
     }
 
-    /** Resume a parked pit run: the level-5 copies pick up where they rested. */
-    private async launchFrozenPit(state: PmdRunState): Promise<void> {
+    /** Resume a parked pit run: the level-5 copies pick up where they rested. `fromGate`: the player set out for the Pit, so say it is the saved run. */
+    private async launchFrozenPit(state: PmdRunState, fromGate = false): Promise<void> {
         const parkedOrder = parkedPitOrder(state);
-        if (parkedOrder && !pitOrderKnown(parkedOrder)) {
+        if (!pitOrderKnown(parkedOrder)) {
             // Parked by a newer build on a rule this one does not have: it
             // waits, bag and all, for a build that lays its floors.
             await this.sayStory([this.storyText('story.hub.pit.newer')]);
             return;
         }
         if (!(await this.pitPartyReady())) return;
-        this.run.startPitRun(state.runSeed, parkedOrder ?? this.newPitOrder());
+        if (fromGate) await this.sayBackToSavedRun(this.runDisplayName(PIT_ID));
+        this.run.startPitRun(state.runSeed, parkedOrder);
+        if (await this.resumeWithParty('start')) return;
+        await this.sayWhoCannotFollow();
         this.run.pitAdvanceTo(state.floorNumber);
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
@@ -5626,7 +5681,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.settleTrialPaid(state.floorNumber);
         this.run.returnToTrial();
         await this.settleFloorBoosts({ parked: state });
-        if (this.session.isActive()) {
+        if (this.session.isActive() && !this.parkedRunParty().overtaken()) {
             this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 floor: state.floorNumber,
@@ -5637,6 +5692,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 ...(this.run.arrivesInArena() ? { arena: true as const } : {}),
             });
         }
+        if (await this.resumeWithParty('announced')) return;
         void this.changeScene();
     }
 
@@ -5670,7 +5726,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.retireParkedRun(stale),
         );
         if (outcome === 'stale-week') {
-            const carried = state.inventory.some(item => item.count > 0) || (state.money ?? 0) > 0;
+            const carried = state.inventory.some(item => item.count > 0) || parkedRunPoke(state) > 0;
             await this.sayStory([
                 this.storyText('story.hub.raid.stale.1'),
                 this.storyText('story.hub.raid.stale.2', { boss: week.raid.boss }),
@@ -5682,12 +5738,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
+        if (await this.resumeWithParty('start')) return;
         // Fresh items on the parked floors and the same coats, as any
         // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         await this.packForRun(state);
         await this.settleFloorBoosts({ parked: state });
-        if (this.session.isActive()) {
+        if (this.session.isActive() && !this.parkedRunParty().overtaken()) {
             // The floor we resume on: a raid parked in the arena comes back above it
             const floor = this.run.peekResumeFloor();
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -5698,6 +5755,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 ...floorTakenExtra(this.run, floor),
             });
         }
+        if (await this.resumeWithParty('announced')) return;
         void this.changeScene();
     }
 
@@ -5780,6 +5838,28 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    private resumeParty?: ParkedRunParty;
+
+    private parkedRunParty(): ParkedRunParty {
+        return (this.resumeParty ??= new ParkedRunParty(this.rejoin, this.run));
+    }
+
+    /**
+     * The run just taken up from its parked row, once as it starts and once as
+     * it is announced: is a teammate in it already (`ParkedRunParty`)? Then we
+     * go with them, the way a reload does, and this start is dropped. True
+     * when it was.
+     */
+    private async resumeWithParty(stage: 'start' | 'announced', rescued = false): Promise<boolean> {
+        if (!this.session.isActive()) return false;
+        const party = this.parkedRunParty();
+        const theirs = await this.gatheringLine.during(stage === 'start' ? party.alreadyIn() : party.announcedFirst());
+        if (!theirs) return false;
+        this.run.dropUnentered();
+        await this.followPartyRun(theirs, true, { rescued });
+        return true;
+    }
+
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState, rescued = false): Promise<void> {
         if (state.walletAtCollapse && !(await this.sosWallet.handBack(state))) return;
@@ -5789,6 +5869,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         rescued ||= thawedByAllClear(state);
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
+        if (await this.resumeWithParty('start', rescued)) return;
         // The parked floors keep their layout and their Pokémon and roll
         // fresh items (owner 2026-12-06): a rescued team does not find the
         // same box waiting. Looted tiles stay looted (`lootedTiles`), so
@@ -5817,6 +5898,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // carries it so every member walks the same floors (doc 71 §16.1).
         if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat }, { parked: state });
         else await this.settleFloorBoosts({ parked: state });
+        if (await this.resumeWithParty('announced', rescued)) return;
         this.signalCarriedRescues(def.id);
         void this.changeScene();
     }
@@ -6180,18 +6262,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
          * host (doc 10 §2 cold join).
          */
         inProgress = false,
+        /**
+         * The player resumed their own parked copy of this run and the party is
+         * in it (`resumeWithParty`). They asked to go, so a run they left and
+         * an SOS elsewhere hold nobody back, as on any Resume. `rescued`:
+         * another team answered its SOS, so the team comes back rested.
+         */
+        resuming?: { rescued: boolean },
     ): Promise<FollowBlock | null> {
         // A run this session walked out of (cleared, rested, gave up) is
         // never followed back into (owner report 2026-11-28: a guest who
         // left after Bidoof's outro was put back into a frozen copy of the
         // fight). Leaving takes a member to town, and the party's next run
         // is a new seed. Not a sit-out to explain: the player chose it.
-        if (this.run.leftThisSession(payload.dungeonId, payload.runSeed)) return 'left-run';
+        if (!resuming && this.run.leftThisSession(payload.dungeonId, payload.runSeed)) return 'left-run';
         const dungeonName = this.runDisplayName(payload.dungeonId);
 
         // Our team is down awaiting rescue: story follows are blocked, and
         // the pit follow is fine (copies never touch the collapsed team).
-        if (payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
+        if (!resuming && payload.dungeonId !== PIT_ID && (await this.pendingSosState())) {
             this.closeGateUi();
             await this.sayStory([
                 this.storyText('story.hub.party.sos.1', { dungeon: dungeonName }),
@@ -6289,7 +6378,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Our own run comes back through the resume instead, which carries
         // that same floor and wins over a join floor in the scene.
         if (ownRun) {
-            this.run.setResume(ownRun.resume);
+            this.run.setResume(resuming?.rescued ? { ...ownRun.resume, rescued: true } : ownRun.resume);
+            if (resuming) this.run.takeUpFrom(ownRun.parked);
         } else {
             if (payload.floor && payload.floor > 1) this.run.setJoinFloor(payload.floor);
             // No copy of our own: the floor is as short as the party's all the same.
@@ -6376,13 +6466,30 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return { pitDay: this.storyClock.gameDay(), pitRule: PIT_ORDER_DAILY };
     }
 
+    /** Setting out for a place with a saved run goes back into that run, and says so (owner 2026-12-27). */
+    private async sayBackToSavedRun(dungeon: string): Promise<void> {
+        await this.sayStory([this.storyText('story.hub.parked.resume.1', { dungeon })]);
+    }
+
+    /**
+     * A resumed Pit run keeps its order whoever is in the party, and a member
+     * whose game would lay other floors for it is not told of it
+     * (`broadcastRunStart`). Said here, or the party would lose them without a
+     * word: their own game, older than this one, cannot say it.
+     */
+    private async sayWhoCannotFollow(): Promise<void> {
+        if (!this.session.isActive() || this.run.pitOrder().pitRule === undefined) return;
+        const names = this.session.namesOnOtherPitFloors();
+        if (names.length > 0) await this.sayStory(names.map(name => this.storyText('story.hub.pit.older_member', { name })));
+    }
+
     /** Endless mode (pit-config): everyone descends as a level-5 copy. */
     private async launchPit(): Promise<void> {
         // A parked pit run would be clobbered by a fresh run's first
         // quicksave (same doc id) — resume it instead of losing its loot.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === PIT_ID);
         if (parked) {
-            await this.launchFrozenPit(parked);
+            await this.launchFrozenPit(parked, true);
             return;
         }
         if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
@@ -6460,11 +6567,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // first quicksave (same doc id) — resume it instead.
         const parked = (await this.db.listRunStates()).find(s => s.dungeonId === def.id);
         if (parked) {
-            await this.sayStory([
-                this.storyText('story.hub.parked.resume.1', {
-                    dungeon: dungeonName(key => String(this.trans.instant(key)), def),
-                }),
-            ]);
+            await this.sayBackToSavedRun(dungeonName(key => String(this.trans.instant(key)), def));
             void this.launchFrozenRun(def, parked);
             return;
         }
@@ -6547,6 +6650,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 session: this.session,
                 answer: this.missionPlanAnswer,
                 run: this.run,
+                overtaken: () => this.parkedRunParty().overtaken(),
                 story: this.storyDirector,
                 gathering: this.gatheringLine,
                 runNumber,

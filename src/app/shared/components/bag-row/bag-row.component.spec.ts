@@ -8,6 +8,7 @@ import { enInstant } from '../../../../testing/en-pack';
 import { switchablePack } from '../../../../testing/switchable-pack';
 import { AssetService } from '../../../core/services/asset.service';
 import { getItemDef, tmItemId } from '../../config/item-registry';
+import { bagLimitFor } from '../../config/bag-limits.config';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
@@ -75,7 +76,7 @@ describe('BagRowComponent (doc 85 §4)', () => {
             const { parts } = render(host => { host.inBag.set(true); host.townUse.set(true); }, pack);
             expect(parts()).toEqual(['art', 'named', 'mark', 'marks', 'count']);
             TestBed.resetTestingModule();
-            expect(limitOf(true)?.textContent).toBe('20 a stack');
+            expect(limitOf(true)?.textContent).toBe(`${bagLimitFor('oran_berry')} a stack`);
         });
 
         it('says nothing on a row that is not a stack in the bag, or of an item that does not stack', () => {

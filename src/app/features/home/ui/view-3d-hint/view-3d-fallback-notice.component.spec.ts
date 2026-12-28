@@ -129,6 +129,25 @@ describe('View3dFallbackNoticeComponent: the 2D-only notice (owner 2026-12-21)',
         expect(document.activeElement).toBe(before);
     });
 
+    // Each way out of the mode hands the walker back (owner 2026-12-26: "i get soft locked from this").
+    it.each([
+        ['a click on the game, which takes no focus', async () => { document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true })); }],
+        ['a tap on the notice beside its buttons', async (el: HTMLElement) => { el.querySelector('p')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true })); }],
+        ['the window losing focus', async () => { window.dispatchEvent(new Event('blur')); }],
+        ['focus going nowhere', async () => { (document.activeElement as HTMLElement).blur(); await new Promise(done => setTimeout(done)); }],
+        ['a dialog taking focus', async () => { const field = document.body.appendChild(document.createElement('input')); field.focus(); }],
+    ])('%s ends the mode', async (_way, leave) => {
+        const { fixture, el, walk, release, button } = await render();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true, cancelable: true }));
+        button('dismiss')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+        button('dismiss')!.focus();
+        expect(fixture.componentInstance.focusHeld(), 'a press on its own button does not').toBe(true);
+        await leave(el);
+        expect(fixture.componentInstance.focusHeld()).toBe(false);
+        expect(release).toHaveBeenCalledOnce();
+        expect(walk.setHudFocus).toHaveBeenLastCalledWith(false);
+    });
+
     it('the pad: the right stick up enters, the d-pad steps, A presses, B leaves', async () => {
         const frames: FrameRequestCallback[] = [];
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {

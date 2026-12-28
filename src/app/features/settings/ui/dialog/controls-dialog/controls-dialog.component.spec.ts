@@ -25,6 +25,7 @@ import type { InputAction } from '../../../../../shared/config/input-bindings.co
 import { ControlsDialogComponent } from './controls-dialog.component';
 import { CONTROLS_DIALOG, openControlsDialog } from '../../../../../core/dialogs/controls.dialog';
 import { enText } from '../../../../../../testing/en-pack';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { padButtonName } from '../../../../../shared/lib/controls-labels/controls-labels';
 
 /**
@@ -221,8 +222,8 @@ describe('ControlsDialogComponent', () => {
         h = render();
         const section = h.el.querySelector('section[data-group="camp3d"]')!;
         const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
-        // …and the way to the row's buttons, F6 / the right stick up (ticket 5258).
-        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right', '3D camp: go to the on-screen buttons']);
+        // …and the way to the 2D camp's notice, F6 / the right stick up.
+        expect(rows).toEqual(['3D camera: turn left', '3D camera: turn right', '2D camp or house: go to the buttons of the notice']);
         const camp = INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')!;
         for (const turn of [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, INPUT_ACTIONS.CAMP_HUD_FOCUS]) {
             const { keys, buttons } = DEFAULT_INPUT_BINDINGS[turn];
@@ -935,6 +936,29 @@ describe('ControlsDialogComponent', () => {
             h = render();
             const intro = [...h.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
             expect(intro).toEqual(expect.arrayContaining([enText('story.controls.intro.dungeon')]));
+        });
+
+        it('says how to rest with the buttons in hand: the deck\'s on touch, Space and a pad\'s elsewhere (player report 2026-12-27)', () => {
+            h = render();
+            const device = TestBed.inject(InputDeviceService);
+            const intro = () => {
+                h!.fixture.detectChanges();
+                return [...h!.el.querySelectorAll('section[data-group="dungeon"] > .hint')].map(p => p.textContent?.trim());
+            };
+            const elsewhere = enText('story.controls.intro.dungeonWait');
+            const onTouch = (sprint: string) =>
+                enText('story.controls.intro.dungeonWaitTouch').replace('{{sprint}}', sprint).replace('{{attack}}', 'Ⓐ');
+            for (const other of ['keyboard', 'gamepad'] as const) {
+                device.use(other);
+                expect(intro(), other).toContain(elsewhere);
+                expect(intro(), other).not.toContain(onTouch('Ⓑ'));
+            }
+            device.use('touch');
+            expect(intro()).toContain(onTouch('Ⓑ'));
+            expect(intro()).not.toContain(elsewhere);
+            // The deck plays as a pad, so a Sprint moved to Ⓨ is Ⓨ on the deck too.
+            h.bindings.setBinding(INPUT_ACTIONS.SPRINT, { buttons: [LibGamepadButton.Y] });
+            expect(intro()).toContain(onTouch('Ⓨ'));
         });
 
         it("lists the editor's own Controls action: ? and START, remappable", () => {

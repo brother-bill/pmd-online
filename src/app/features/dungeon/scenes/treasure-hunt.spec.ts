@@ -102,7 +102,7 @@ describe('the treasure hunt job', () => {
         const returnLoot = vi.spyOn(save, 'settleRunBag');
         const card = { up: false };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            run, saveService: save, dungeonTurnStore: store,
+            run, saveService: save, dungeonTurnStore: store, auth: { accountVersion: 1 },
             // Read as the run's jobs load, for its shortcuts (doc 105)
             storyDirector: { floorBeatsAt: async () => [] },
             trans: { instant: (key: string) => key },
@@ -111,6 +111,7 @@ describe('the treasure hunt job', () => {
             debugTools: { canUseDevTools: () => false, isOn: () => false },
             onBus: (event: string, handler: () => Promise<void>) => handlers.set(event, handler),
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+            pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
             persistLeader: async () => undefined,
             collectPartySummary: () => [],
             missionClientSprites: new Map(), missionClientTiles: new Map(), missionItemTiles: new Map(),

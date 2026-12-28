@@ -68,7 +68,7 @@ import type { PlacedItem } from '../../../shared/lib/home-layout/placement';
 import type { GardenEvent } from '../../../shared/types/records/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { EXTERIOR_ID, validatePlacement } from '../../../shared/lib/home-layout/placement';
-import type { Cell, PlacementReason, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import type { Cell, PlacementReason, PlacementResult, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { GardenSeedBag } from '../../../shared/types/records/garden';
 import { resetGardenRoom } from '../lib/garden-debug';
 import { freshSeed } from '../../../shared/lib/util/rng';
@@ -642,7 +642,7 @@ export class GardenService {
                 rooms, fromRoomId, instanceId, toRoomId, to: cell,
                 tier: this.editor.tier(),
                 bucketCount: bucketCount(rooms, toRoomId),
-                blockedGround: toRoomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
+                ...(toRoomId === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredSpots: this.editor.coveredSpots() }),
             });
             if (!moved.ok) return moved;
             await this.editor.applyRooms(moved.rooms);
@@ -747,6 +747,14 @@ export class GardenService {
         });
     }
 
+    /** Whether something new may stand there: the editor's rules. */
+    fits(room: RoomLayout, item: PlacedItem): PlacementResult {
+        return validatePlacement({
+            room, tier: this.editor.tier(), placedInBucket: bucketCount(this.editor.rooms(), room.id),
+            ...(room.id === EXTERIOR_ID && { blockedGround: this.editor.blockedGround(), coveredSpots: this.editor.coveredSpots() }),
+        }, item);
+    }
+
     /** Plant seed bag `index` at `cell` in `roomId`, as an unwatered mound born today and planted now (#4607). */
     plantSeedBag(index: number, roomId: string, cell: Cell): Promise<GardenToolResult> {
         return this.serial(async () => {
@@ -762,10 +770,7 @@ export class GardenService {
             const id = (): string => `${seedBagPlacement(bag, cell, report.dayKey, '').furnitureId}-bag-${report.dayKey}-${counter}`;
             while (taken.has(id())) counter++;
             const item = seedBagPlacement(bag, cell, report.dayKey, id(), this.growthNow() ?? undefined);
-            const checked = validatePlacement({
-                room, tier: this.editor.tier(), placedInBucket: bucketCount(rooms, roomId),
-                blockedGround: roomId === EXTERIOR_ID ? this.editor.blockedGround() : undefined,
-            }, item);
+            const checked = this.fits(room, item);
             if (!checked.ok) return { ok: false, reason: checked.reason };
             // Layout first, then the bag: a crash between them leaves the bag, never a lost line.
             await this.editor.applyRooms(rooms.map(r => (r.id === roomId ? { ...r, placed: [...r.placed, item] } : r)));
@@ -925,7 +930,7 @@ export class GardenService {
         for (const room of rooms) {
             const result = rollGarden({
                 room, tier, plotSeed, from, to,
-                blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
+                blockedGround: room.id === 'yard' ? this.editor.closedGround() : undefined,
                 rain: debugRainOverride(this.debugRain()),
                 // v2 (doc 31 §2.4): tend marks, residents, seasons, weeds and
                 // a Lucky Charm in the bag.

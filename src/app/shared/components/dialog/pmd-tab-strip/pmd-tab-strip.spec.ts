@@ -204,6 +204,18 @@ describe('PmdTabStripComponent', () => {
         expect(fixture.componentInstance.tab()).toBe('buy');
     });
 
+    it('leaves E to a room that says what E does there', async () => {
+        const room = root().querySelector<HTMLButtonElement>('.in-panel')!;
+        room.setAttribute('data-pmd-interact-owner', '');
+        room.focus();
+        const event = await type('e');
+        expect(event.defaultPrevented).toBe(false);
+        expect(fixture.componentInstance.tab()).toBe('buy');
+        // The other way is nobody else's.
+        await type('q');
+        expect(fixture.componentInstance.tab()).not.toBe('buy');
+    });
+
     it('leaves the letter alone in a text field', async () => {
         const field = root().querySelector<HTMLInputElement>('.name')!;
         field.focus();
@@ -473,7 +485,10 @@ describe('PmdTabStripComponent', () => {
             expect(root().querySelector('.rail-more')!.getAttribute('aria-hidden')).toBe('true');
             expect(list().querySelector('.rail-more')).toBeNull();
         } finally {
-            Element.prototype.scrollIntoView = original;
+            // jsdom has none: put back as undefined, it would still be `in` the
+            // prototype for the next spec file in this worker.
+            if (original as unknown) Element.prototype.scrollIntoView = original;
+            else delete (Element.prototype as Partial<Element>).scrollIntoView;
         }
     });
 

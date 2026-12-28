@@ -77,7 +77,7 @@ function ariaKeyName(token: string): string {
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
-                class="tool"
+                class="pmd-hud-btn tool"
                 data-hud-tool="skip"
                 [disabled]="skip.busy()"
                 [attr.aria-busy]="skip.busy() || null"
@@ -95,7 +95,7 @@ function ariaKeyName(token: string): string {
                 libGameBtn
                 variant="secondary"
                 libRovingToolbarItem
-                class="tool"
+                class="pmd-hud-btn tool"
                 [class.pmd-hud-btn]="layout.sideways()"
                 data-hud-tool="face"
                 [attr.aria-pressed]="store.faceInPlaceToggled()"
@@ -153,6 +153,8 @@ function ariaKeyName(token: string): string {
                transparent and really hard to see"). */
             .tool {
                 @include chrome.panel-frame;
+                /* As the party panel's tab: solid in every state */
+                --lib-game-btn-bg: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
                 pointer-events: auto;
                 display: inline-flex;
                 align-items: center;
@@ -165,9 +167,22 @@ function ariaKeyName(token: string): string {
                 --hud-icon-size: 1.3em;
             }
 
-            /* A touch phone on its side: a finger's 44 CSS px */
+            /* A touch phone on its side: as tall as the slim row */
             :host-context(.sideways) .tool {
-                min-height: chrome.$touch-floor;
+                min-height: chrome.$slim-control;
+            }
+
+            /* Low on space (hud-fit.ts): less padding and
+               a smaller key, and still 24 CSS px or more, 44 by touch. */
+            :host-context(.hud-frame.low) .tool {
+                min-height: max(34px, var(--dhud-target, 24px));
+                padding: 1px 8px;
+                gap: 6px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            :host-context(.hud-frame.low) .key {
+                --lib-game-glyph-font-size: calc(7px * var(--ui-font-scale, 1));
             }
 
             .key {
@@ -191,7 +206,7 @@ export class DungeonHudToolbarComponent {
      * stay-on toggle on from the START menu (doc 69 §7). Face is here only
      * while it is on: it says so, and a tap turns it off.
      */
-    protected readonly faceShown = computed(() => !this.layout.sideways() || this.store.faceInPlaceToggled());
+    protected readonly faceShown = computed(() => !this.layout.faceInMenu() || this.store.faceInPlaceToggled());
 
     protected readonly glyphKeys = FACE_GLYPH_KEYS;
     protected readonly glyphButtons = FACE_GLYPH_BUTTONS;

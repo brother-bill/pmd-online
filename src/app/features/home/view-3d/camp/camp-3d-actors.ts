@@ -37,7 +37,7 @@ export function camp3dActors(field: CampHeightfield, frame: PlotFrame | null): C
         return {
             ...actor, id, animations, visible, dir, animation, speed, seated,
             anchor: { x: feet.x, z: feet.z },
-            feetY: feet.y,
+            feetY: feet.y + (actor.lift ?? 0),
             facing: { x: direction.x, z: direction.y },
         };
     };

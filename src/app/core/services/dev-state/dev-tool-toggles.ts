@@ -19,7 +19,9 @@ export const DEV_TOOL_TOGGLES = [
     'colliderMarkers',
     'netcodeLog',
     'classicCamp',
+    'convertFurniture',
     'yardPieces',
+    'hudBarSide',
 ] as const;
 
 export type DevToolToggle = (typeof DEV_TOOL_TOGGLES)[number];

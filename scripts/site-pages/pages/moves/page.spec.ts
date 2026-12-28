@@ -25,7 +25,7 @@ import { builtSite } from '../../core/built-site.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
-import { discussLinks } from '../../core/spec-fixtures.ts';
+import { discussButtons } from '../../core/spec-fixtures.ts';
 import { pages as aboutPages } from '../about/page.ts';
 import { pages as contentsPages } from '../contents/page.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
@@ -173,10 +173,10 @@ test('the implemented and withheld split is the engine’s, with the wiki’s re
     assert.equal(inGameText({ implemented: true, withheldReason: undefined }), 'Works');
 });
 
-test('every row has the Discuss link to its own move, under what the move does and in no column of its own', () => {
+test('every row has the Discuss button to its own move, under what the move does and in no column of its own', () => {
     for (const [path, doc] of docs) {
         const shown = [...doc.querySelectorAll('main tbody tr')];
-        assert.deepEqual(discussLinks(doc), shown.map(row => ({ key: `move:${row.id}`, row: text(row.children[0]) })), path);
+        assert.deepEqual(discussButtons(doc), shown.map(row => ({ key: `move:${row.id}`, row: text(row.children[0]) })), path);
         for (const row of shown) assert.equal(text(row.children[6].lastElementChild), 'Discuss', row.id);
         // A ninth column makes the page scroll sideways at 1024px (page.ts).
         assert.equal(doc.querySelectorAll('main thead th').length, 8, path);

@@ -27,43 +27,46 @@ const FOREST = terrainFor('forest');
 const chansey = (): HomeSnapshot => getModelHome('chansey')!.snapshot;
 
 describe('visitGround: whose camp is on screen', () => {
-    it("puts a visitor on the host's camp: Chansey's model home is the garden", () => {
-        expect(visitGround(chansey(), FOREST).id).toBe('garden');
+    it("puts a visitor on the host's camp: Chansey's model home is the spring", () => {
+        expect(visitGround(chansey(), FOREST).id).toBe('spring');
     });
 
     it('is our own pick when nobody is being visited', () => {
         expect(visitGround(null, FOREST).id).toBe('forest');
-        expect(visitGround(null, terrainFor('snow')).id).toBe('snow');
+        expect(visitGround(null, terrainFor('cliff')).id).toBe('cliff');
     });
 
     it("clamps a host's unknown camp to the default, like the rest of a snapshot", () => {
         const odd = { terrain: 'moon' as BaseTerrainId };
-        expect(visitGround(odd, terrainFor('snow')).id).toBe(DEFAULT_TERRAIN);
+        expect(visitGround(odd, terrainFor('cliff')).id).toBe(DEFAULT_TERRAIN);
     });
 
     it.each([
         ['beau-plains', 'forest'],
         ['mt-cleft', 'cliff'],
-        ['frigid-cavern', 'snow'],
+        ['frigid-cavern', 'cliff'],
         ['peanut-swamp', 'spring'],
         ['boulder-cave', 'cavestop'],
-        ['scorched-plains', 'canyon'],
+        ['scorched-plains', 'cliff'],
+        ['garden', 'forest'],
+        ['snow', 'cliff'],
+        ['canyon', 'cliff'],
     ] as const)("stands a host whose save still says %s on the %s camp, never on the zone", (zone, camp) => {
         // An old save's ground, as a payload that skipped the sanitiser.
         const stale = { terrain: zone as string as BaseTerrainId };
-        expect(visitGround(stale, terrainFor('garden')).id).toBe(camp);
+        expect(visitGround(stale, terrainFor('spring')).id).toBe(camp);
     });
 
     it('gives each model home its own camp, so the e2e visit is a real move', () => {
         const camps = ['bidoof', 'chansey', 'boarded'].map(
             id => visitGround(getModelHome(id)!.snapshot, FOREST).id,
         );
-        expect(camps).toEqual(['cavestop', 'garden', 'forest']);
+        expect(camps).toEqual(['cavestop', 'spring', 'forest']);
     });
 });
 
 describe('groundMove: one restart, owned by the visit', () => {
-    const base = { onScreen: 'forest', wanted: 'garden', leaving: false, heldByVisit: false };
+    const base = { onScreen: 'forest', wanted: 'spring', leaving: false, heldByVisit: false };
 
     it('stays when the camp on screen is the one wanted', () => {
         expect(groundMove({ ...base, wanted: 'forest' })).toBe('stay');
@@ -157,7 +160,7 @@ describe('a visit to a base on another camp (the scene, modelled)', () => {
         plot.visitBusy = false;
         plot.step();
         expect(plot.restarts).toBe(1);
-        expect(plot.onScreen).toBe('garden');
+        expect(plot.onScreen).toBe('spring');
         expect(plot.snapshot).not.toBeNull();
     });
 
@@ -171,7 +174,7 @@ describe('a visit to a base on another camp (the scene, modelled)', () => {
         expect(plot.ask('watcher')).toBe(true);
         plot.step();
         expect(plot.restarts).toBe(1);
-        expect(plot.onScreen).toBe('garden');
+        expect(plot.onScreen).toBe('spring');
         expect(plot.snapshot).not.toBeNull();
     });
 
@@ -192,7 +195,7 @@ describe('a visit to a base on another camp (the scene, modelled)', () => {
         plot.snapshot = chansey();
         plot.ask('visit');
         plot.step();
-        expect(plot.onScreen).toBe('garden');
+        expect(plot.onScreen).toBe('spring');
 
         // returnToOwnPlot: busy, the store ends the visit, the watcher waits.
         plot.visitBusy = true;

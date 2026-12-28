@@ -895,6 +895,22 @@ const TRIAL_ACCESSORIES: readonly AccessoryDefinition[] = [
     ], { earnedBy: WEEKLY_TRIAL_CLEAR }),
 ];
 
+// ── The Marowak Dojo's prize (doc 25 §2.2) ──
+/** What earns the Dojo Headband: buying it with dojo tickets (`DOJO_PRIZES`). */
+export const DOJO_PRIZE = 'dojo-prize';
+
+const DOJO_ACCESSORIES: readonly AccessoryDefinition[] = [
+    // Black belt cloth with a white bone across the brow (owner's pick,
+    // design B, 2026-12-22).
+    waresHat('dojo-headband', [
+        '.000000000.',
+        '09889998890',
+        '0A9888889A0',
+        '09889998890',
+        '.000000000.',
+    ], { earnedBy: DOJO_PRIZE }),
+];
+
 // ── Colosseum Renown (doc 64 §17) ──
 /**
  * The two worn looks Renown opens, drawn in code like the café's: the medal
@@ -1136,6 +1152,7 @@ export const ACCESSORIES: readonly AccessoryDefinition[] = [
     ...WARES_ACCESSORIES,
     ...CRAFTED_ACCESSORIES,
     ...TRIAL_ACCESSORIES,
+    ...DOJO_ACCESSORIES,
     ...(BALANCE.colosseum.renownOpen ? RENOWN_ACCESSORIES : []),
 ];
 

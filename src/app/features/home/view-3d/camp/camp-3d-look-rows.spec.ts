@@ -122,8 +122,8 @@ describe('the camps\' look rows: models, ground and sprites as one place at ever
     /** How far a ratio may move from the day's, in ln: the Forest's own night (its sprites, -0.11). */
     const HOUR_BAND = 0.12;
 
-    it('measures all seven camps, the camera looking down on the set', () => {
-        expect(CAMPS.map(c => c.id).sort()).toEqual(['canyon', 'cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
+    it('measures all four camps, the camera looking down on the set', () => {
+        expect(CAMPS.map(c => c.id).sort()).toEqual(['cavestop', 'cliff', 'forest', 'spring']);
         expect(VIEW.y).toBeGreaterThan(0.3);
     });
 

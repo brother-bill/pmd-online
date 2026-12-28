@@ -44,6 +44,8 @@ function view(id: string, phase: TradePhase, extra: Partial<TradeView> = {}): Tr
         handingOver: false,
         readyDeadline: null,
         overLimit: null,
+        furniture: 'yes',
+        stop: null,
         lastChange: null,
         ...extra,
     };

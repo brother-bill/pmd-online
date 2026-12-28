@@ -41,12 +41,8 @@ interface Room { width: number; height: number; spawn: GridPosition; stairs: Gri
 describe('a Pit rest floor in the scene (doc 97 §2)', () => {
     let run: DungeonRunService;
     let store: DungeonTurnStore;
-    // The tens are a mini boss's with its switch on, and `EVERY_TEN` rests there
-    const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
-    const shippedMini = miniSwitch.enabled;
 
     beforeEach(() => {
-        miniSwitch.enabled = false;
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         store = TestBed.inject(DungeonTurnStore);
@@ -54,12 +50,15 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
         vi.spyOn(console, 'info').mockImplementation(() => undefined);
     });
     afterEach(() => {
-        miniSwitch.enabled = shippedMini;
         vi.restoreAllMocks();
         resetGameplayRng();
     });
 
-    /** A Pit run standing on `floor`, its rest floors by `rule` (none given: as shipped). */
+    /**
+     * A Pit run standing on `floor`, on the main quest's order: it has no mini
+     * bosses, whose tens `EVERY_TEN` rests on. Its rest floors by `rule` (none given: as
+     * shipped).
+     */
     function pitOn(floor: number, rule?: PitRestRule): void {
         run.startPitRun(RUN_SEED);
         run.pitAdvanceTo(floor);
@@ -99,6 +98,7 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
                 drawVisibleTraps: vi.fn(),
                 drawShopCarpet: vi.fn(),
                 fadeToBlack: vi.fn(async () => true),
+                pokemonLoader: { beginStretch: () => undefined, loadPokemon: async () => undefined }, freeLeftSprites: () => undefined,
                 persistLeader: vi.fn(async () => undefined),
                 recheckRescueReward: vi.fn(async () => undefined),
                 crashReports: { reportRejection: () => () => undefined },
@@ -162,8 +162,9 @@ describe('a Pit rest floor in the scene (doc 97 §2)', () => {
 
     describe('with a restock (doc 104 §6)', () => {
         useBagLimits(true);
-        const [restock] = Array.from({ length: 30 }, (_, i) => BALANCE.pitRest.restockEveryFloors + 1 + i).filter(floor => isPitRestockFloor(RUN_SEED, floor));
-        const [plain] = Array.from({ length: 30 }, (_, i) => 1 + i).filter(floor => isPitRestFloor(RUN_SEED, floor));
+        const NO_MINI = { ...BALANCE.pitMiniBoss, enabled: false };
+        const [restock] = Array.from({ length: 30 }, (_, i) => BALANCE.pitRest.restockEveryFloors + 1 + i).filter(floor => isPitRestockFloor(RUN_SEED, floor, undefined, undefined, NO_MINI));
+        const [plain] = Array.from({ length: 30 }, (_, i) => 1 + i).filter(floor => isPitRestFloor(RUN_SEED, floor, undefined, NO_MINI));
         const keepers = (scene: Record<string, unknown>) => (scene['bazaarStalls'] as BazaarStallPlacement[]).map(({ species }) => species);
 
         it('Kangaskhan stands beside Electivire, a tile and a sprite, on that floor and no other rest floor', async () => {

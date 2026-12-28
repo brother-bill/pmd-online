@@ -37,9 +37,9 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
  *     at its edge (`edge`: the wood field's range it thins over), no
  *     further than `offCamp` off the camp's edge. `lawn` is how likely a
  *     point in the open lawn takes it all the same (0 in the Forest: the
- *     Cliff's lichen and the Canyon's straw lie on the open ground), and
+ *     Cliff's lichen lies on the open ground), and
  *     `narrow` how much narrower than a leaf each piece lies (0 a leaf, the
- *     Forest's; toward 1 a straw, the Canyon's).
+ *     Forest's; toward 1 a straw).
  *   - `fern`: grass ground toward the wood's edge (`band`: the wood
  *     field's rise and fall it grows in).
  *   - `speck`: grass ground in the meadows (`lawnLush`), sparse, out of
@@ -179,21 +179,6 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
             speck: { share: 0 },
         },
     },
-    snow: { on: false },
-    // Dry bunchgrass under a hot sky: straw lying over the open ground and a few yellow specks; no clover, no ferns.
-    canyon: {
-        on: true,
-        look: {
-            draws: { low: 0.8, tall: 0.2 },
-            clover: { share: 0 },
-            litter: {
-                share: 0.05, lawn: 0.4, narrow: 0.62, size: { min: 0.06, spread: 0.07 },
-                colours: [0xd8c27a, 0xc9a85a, 0xe2d08e, 0xb89a50, 0xcdb06a], ground: 0.2, jitter: 0.2,
-            },
-            fern: { share: 0 },
-            speck: { share: 1, heads: [0xf2d24a, 0xe8b830, 0xf4dc6a] },
-        },
-    },
     // A cool green strip under the falls: clover in the lawn and white specks along the pool; no litter, no ferns.
     spring: {
         on: true,
@@ -202,17 +187,6 @@ export const CAMP_GROUND_COVER_ROWS: Readonly<Record<TerrainId, CampGroundCoverR
             litter: { share: 0 },
             fern: { share: 0 },
             speck: { share: 0, water: { share: 1, within: 2.5 }, heads: [0xf4f1e6, 0xf8f6f0, 0xeae6d8] },
-        },
-    },
-    // A tended lawn: clover all through it (not only in its short patches) and white daisy specks; no litter, no ferns.
-    garden: {
-        on: true,
-        look: {
-            draws: { low: 1, tall: 0.4 },
-            clover: { floor: 0.9, tint: [0.9, 1.08, 0.9] },
-            litter: { share: 0 },
-            fern: { share: 0 },
-            speck: { share: 1, heads: [0xf6f4ea, 0xfaf8f2, 0xf3ecc8], size: { min: 0.014, spread: 0.012 } },
         },
     },
 };

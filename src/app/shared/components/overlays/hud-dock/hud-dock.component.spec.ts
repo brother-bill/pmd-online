@@ -6,6 +6,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockFloorReach, hudDockReach } from './hud-dock.component';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import { HudDockItemDirective } from './hud-dock-item.directive';
 import { HudDockLaneComponent } from './hud-dock-lane.component';
 import {
@@ -430,7 +431,7 @@ describe('HudDockComponent — the float lane takes no room (owner 2026-12-09)',
     it('goes into the canvas strip on a portrait phone, and under the row, clear of the deck, in landscape', () => {
         const css = styles();
         const portrait = css.slice(css.indexOf('(orientation: portrait) {'), css.indexOf('(orientation: landscape) {'));
-        expect(portrait).toMatch(/\.hud-dock-float \{\s*bottom: calc\(100% \+ var\(--pmd-touch-shoulder-h, 64px\) \+ 16px\);/);
+        expect(portrait).toMatch(/\.hud-dock-float \{\s*bottom: calc\(100% \+ var\(--pmd-touch-band-gap, var\(--pmd-touch-shoulder-h, 64px\)\) \+ 16px\);/);
         const landscape = css.slice(css.indexOf('(orientation: landscape) {'), css.indexOf('(max-height: 500px)'));
         expect(landscape).toMatch(/\.hud-dock-float \{\s*top: calc\(100% \+ 0\.5em\);/);
         expect(landscape).toContain('var(--pmd-touch-end-band, 0px)');
@@ -704,6 +705,34 @@ describe('HudDockComponent — every docked button has the neighbors’ box (own
         } finally {
             style.remove();
         }
+    });
+});
+
+describe('HudDockComponent — a phone held upright (owner 2026-12-27)', () => {
+    it('draws the floor\'s log out of every row, and never measures it', () => {
+        const ui = setup();
+        ui.host.house.set(false);
+        ui.host.walk.set(false);
+        ui.host.chatSide.set('picture');
+        ui.detect();
+        expect(ui.dock.querySelector('.hud-dock-picture .chat')).not.toBeNull();
+        expect(ui.dock.querySelector(':scope > .hud-dock-item .chat, .hud-dock-start .chat')).toBeNull();
+        expect(ui.service.bounds()).toBeNull();
+        expect(ui.dock.getAttribute('role')).toBe('group');
+    });
+
+    it('measures itself again when the row of buttons moves from over it to under it, with nothing resized', () => {
+        const plan = signal<{ rowLow: boolean } | null>({ rowLow: false });
+        TestBed.overrideProvider(UprightLayoutService, { useValue: { plan } });
+        const ui = setup();
+        let top = 291;
+        vi.spyOn(ui.dock, 'getBoundingClientRect').mockImplementation(() => new DOMRect(8, top, 374, 128));
+        window.dispatchEvent(new Event('resize'));
+        expect(ui.service.bounds()?.top).toBe(291);
+        top = 227;
+        plan.set({ rowLow: true });
+        ui.detect();
+        expect(ui.service.bounds()?.top).toBe(227);
     });
 });
 

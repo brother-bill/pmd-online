@@ -24,6 +24,7 @@ import {
     cheerJitterMs,
     cheerScale,
     crowdSheetKey,
+    isCommonSheet,
     type CrowdBody as PlannedBody,
     type CrowdPlan,
 } from '../scenes/colosseum-crowd-plan';
@@ -57,6 +58,10 @@ const TORCH_LIGHT = 3;
 const SIN_PITCH = Math.sin(THREE.MathUtils.degToRad(COLOSSEUM_3D.camera.pitchDeg));
 const LIGHT = COLOSSEUM_3D.light;
 const CONTACT = COLOSSEUM_3D.contact;
+
+/** How often the mirrored sheets are looked over, and how long one may go undrawn, in frames. */
+const PRUNE_EVERY_FRAMES = 60;
+const UNUSED_FRAMES = 600;
 
 export type Colosseum3dStage = 'loading' | 'ready' | 'placing' | 'watching' | 'settled';
 
@@ -105,7 +110,10 @@ export class Colosseum3dScene {
     private readonly camera = new THREE.PerspectiveCamera(COLOSSEUM_3D.camera.fovDeg, 16 / 9, COLOSSEUM_3D.camera.near, COLOSSEUM_3D.camera.far);
     private readonly overlay: CanvasRenderingContext2D | null;
     private readonly textures = new MirrorTextures();
+    /** The common crowd's sheets, for as long as the view is up. */
     private readonly sheets: PmdSpriteSheets;
+    /** The seated plan's guests' (shinies, legends, fans), freed with its bodies. */
+    private guestSheets: PmdSpriteSheets | null = null;
     private readonly viewportPx = new THREE.Vector2(1, 1);
     private readonly cards = new Map<object, SpriteCard>();
     private readonly cardRoot = new THREE.Group();
@@ -379,7 +387,7 @@ export class Colosseum3dScene {
 
         this.renderer.render(this.scene, this.camera);
         this.drawOverlay(mirror, fighters);
-        if (this.frameNo % 600 === 0) this.textures.prune(this.frameNo - 600);
+        if (this.frameNo % PRUNE_EVERY_FRAMES === 0) this.textures.prune(this.frameNo - UNUSED_FRAMES);
 
         const cost = performance.now() - started;
         this.cpu.push(cost);
@@ -415,7 +423,7 @@ export class Colosseum3dScene {
         const image = f?.source?.image as (TexImageSource & object) | undefined;
         if (!f || !image || f.rotated || f.cutWidth <= 0 || f.cutHeight <= 0) return null;
         return {
-            texture: this.textures.get(image, now),
+            texture: this.textures.get(f.source, now),
             imageW: f.source.width,
             imageH: f.source.height,
             cutX: f.cutX,
@@ -571,18 +579,23 @@ export class Colosseum3dScene {
      */
     private async buildCrowd(plan: CrowdPlan): Promise<void> {
         const loaded = new Map<string, PmdSpriteSheet>();
+        const guests = new PmdSpriteSheets({ resolveUrl: this.deps.resolveUrl, renderer: this.renderer });
         await Promise.all(
             plan.sheets.map(async need => {
                 try {
-                    const sheet = await this.sheets.load(getPMDSpriteInfo(need.species).spriteId, ['Idle'], { shiny: need.shiny });
+                    const sheet = await (isCommonSheet(need) ? this.sheets : guests).load(getPMDSpriteInfo(need.species).spriteId, ['Idle'], { shiny: need.shiny });
                     if (sheet.animations.has('Idle')) loaded.set(crowdSheetKey(need), sheet);
                 } catch {
                     // Left out: its bodies wear a fallback.
                 }
             }),
         );
-        if (this.disposed || !this.stands.current(plan.key)) return;
+        if (this.disposed || !this.stands.current(plan.key)) {
+            guests.dispose();
+            return;
+        }
         this.clearCrowd();
+        this.guestSheets = guests;
         const commons = plan.sheets.filter(n => !n.shiny).map(n => crowdSheetKey(n)).filter(k => loaded.has(k));
         if (commons.length === 0) return;
         const sheetOf = (b: PlannedBody): string => {
@@ -651,6 +664,8 @@ export class Colosseum3dScene {
         this.crowdBodies = 0;
         this.crowdContacts?.dispose();
         this.crowdContacts = null;
+        this.guestSheets?.dispose();
+        this.guestSheets = null;
     }
 
     private updateCrowd(view: { viewportPx: THREE.Vector2; scale: number }): void {
@@ -1074,8 +1089,15 @@ export class Colosseum3dScene {
         this.textures.dispose();
         this.sheets.dispose();
         this.tinted.clear();
+        // The sun's shadow map is a render target of its own (32 MiB with its depth).
+        this.sun.dispose();
         LIVE_RENDERERS.delete(this.renderer);
         this.renderer.dispose();
+        // `dispose` leaves the context to the garbage collector, and it was
+        // still there in the square; iOS Safari also caps how many may live.
+        this.renderer.forceContextLoss();
+        // Its pixels go now, not when the element is collected.
+        this.overlayCanvas.width = this.overlayCanvas.height = 0;
     }
 }
 

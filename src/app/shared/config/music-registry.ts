@@ -45,6 +45,8 @@ const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
     'original/sacred-shrine': 'sound/original/sacred-shrine.mp3',
     // Not one of the two originals: kamikazeC300's song (`NIGHT_BGM`). Here for the same reason, a key the manifest does not list.
     'custom/realm-of-sovereign-grimoire': 'sound/custom/realm-of-sovereign-grimoire.mp3',
+    // Olde World Melodies' song (`CAMP_BGM`), for the same reason.
+    'custom/wayfarers-rest': 'sound/custom/wayfarers-rest.mp3',
 };
 
 /**
@@ -55,6 +57,14 @@ const ORIGINAL_TRACK_FILES: Readonly<Record<string, string>> = {
  * (`BALANCE.musicLoop.sovereignGrimoire`).
  */
 export const NIGHT_BGM = 'custom/realm-of-sovereign-grimoire';
+
+/**
+ * "Wayfarer's Rest" by Olde World Melodies, every base camp's music by day
+ * since 2026-12-26 (owner), whatever ground the camp stands on. After dark
+ * the camps play `NIGHT_BGM`. The song ends on a fade, so it starts over
+ * under its own tail (`BALANCE.musicLoop.wayfarersRest`).
+ */
+export const CAMP_BGM = 'custom/wayfarers-rest';
 
 /**
  * Night Town (original): a calm music-box night theme. The night's music from
@@ -85,6 +95,7 @@ export interface LoopSeam {
  */
 export function loopSeam(track: string): LoopSeam | null {
     if (track === NIGHT_TOWN_BGM) return BALANCE.musicLoop.nightTown;
+    if (track === CAMP_BGM) return BALANCE.musicLoop.wayfarersRest;
     if (track === SACRED_SHRINE_BGM) return BALANCE.musicLoop.sacredShrine;
     const row = MUSIC_SEAM_ROWS[track];
     return row ? { leadMs: row[0], fadeInMs: row[1] } : null;

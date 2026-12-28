@@ -113,7 +113,8 @@ table {
     margin: 0 0 1em;
 }
 
-a {
+a,
+button[formaction] {
     color: var(--site-gold);
     text-decoration: underline;
     text-underline-offset: 0.15em;
@@ -129,8 +130,25 @@ a:focus {
     border-radius: 2px;
 }
 
-a:hover {
+a:hover,
+button[formaction]:hover {
     text-decoration-thickness: 2px;
+}
+
+/*
+ * The Discuss button of a wiki row (core/discuss-button.ts), the only button
+ * with an address of its own: a link to look at, on paper too, and at least
+ * 24px each way to press.
+ */
+button[formaction] {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    font: inherit;
+    cursor: pointer;
 }
 
 .site-skip {

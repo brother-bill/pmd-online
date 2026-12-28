@@ -129,6 +129,13 @@ test('every link draws the gold focus ring on :focus', () => {
     assert.ok(!/:focus-visible/.test(withoutComments), ':focus, as the game draws it, so a pad focus paints it too');
 });
 
+test('the Discuss button looks like a link, is 24px to press, and draws the ring every button has', () => {
+    assert.match(withoutComments, /\n\s*a,\s*button\[formaction\]\s*\{[^}]*color:\s*var\(--site-gold\);[^}]*text-decoration:\s*underline;/);
+    const own = withoutComments.match(/\}\s*button\[formaction\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    for (const line of ['min-width: 24px', 'min-height: 24px', 'padding: 0', 'border: 0', 'background: none', 'font: inherit']) assert.ok(own.includes(`${line};`), line);
+    assert.ok(!/button\[formaction\]:focus/.test(withoutComments), 'the ring is button:focus, not one of its own');
+});
+
 test('one readable system face everywhere, and no page downloads a font', () => {
     assert.match(rootBlock, /--site-font:\s*system-ui,/);
     assert.match(withoutComments, /body\s*\{[^}]*font:\s*[\d.]+rem\/[\d.]+ var\(--site-font\)/);

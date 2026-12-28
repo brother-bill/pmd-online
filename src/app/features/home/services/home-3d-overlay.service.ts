@@ -157,18 +157,6 @@ export interface Home3dRoomFrame {
 }
 
 /**
- * A friend-plot slot's view (doc 22 §6.4, option A), as the 3D view names
- * its sign: which slot, whether it is sold, and the holder's card name once
- * the slot's read has answered — null while unsold, or not read yet. The
- * view is read-only for everyone (doc 58 §1.6): no editor, no residents.
- */
-export interface Home3dLotSign {
-    readonly slot: number;
-    readonly sold: boolean;
-    readonly holder: string | null;
-}
-
-/**
  * What a room scene registers (`attachScene`): the room it is drawing, the
  * facts read once when the view opens, and the frame read every animation
  * frame. `frame()` is null while the scene has no walker to report.
@@ -182,12 +170,6 @@ export interface Home3dSceneSource {
     room(): RoomLayout | undefined;
     facts(): Home3dSceneFacts;
     frame(): Home3dRoomFrame | null;
-    /**
-     * The slot whose view this room scene is showing, or null in a house
-     * room. Signals only, like `room()`: the holder's name lands after the
-     * view may already be up, and the sign follows it.
-     */
-    lot?(): Home3dLotSign | null;
     /**
      * A one-finger tap or a click on walk mode's canvas (doc 77 §6, W2),
      * which hides the Phaser canvas and so its pointer: a seated leader
@@ -300,9 +282,6 @@ export class Home3dOverlayService extends FullViewHost {
      * owner-only (MP-1), draws `HomeEditorStore.room()`.
      */
     readonly sceneRoom = computed(() => this.source()?.room());
-
-    /** The friend-plot slot the scene is showing, or null in a house room (or with no room scene up). */
-    readonly sceneLot = computed(() => this.source()?.lot?.() ?? null);
 
     /** Walk mode's tap at `at` (or off the room): the attached room scene stands a sitter up or walks there. Nothing without one. */
     sceneTap(at: RoomTap | null): void {

@@ -67,9 +67,20 @@ describe('environments', () => {
         expect(e2e.worldUrl).toBe('');
     });
 
-    it('only dev reads the art packs, from this computer, until the owner ships them', () => {
+    it('the shipped build reads the art packs from the CDN, dev from this computer, and no other build has them', () => {
+        expect(prod.packsUrl).toBe(`${prod.assetBaseUrl}/packs/v1/`);
         expect(dev.packsUrl).toBe('http://localhost:8098/');
-        for (const env of [e2e, prod, community, communityE2e]) expect(env.packsUrl).toBe('');
+        for (const env of [e2e, community, communityE2e]) expect(env.packsUrl).toBe('');
+    });
+
+    it('only the shipped build turns players\' old furniture into the packs\'', () => {
+        expect(prod.furnitureConversion).toBe(true);
+        for (const env of [dev, e2e, community, communityE2e]) expect(env.furnitureConversion).toBe(false);
+    });
+
+    it('the shipped build and dev furnish the yard with the packs\' pieces', () => {
+        for (const env of [prod, dev]) expect(env.yardPieces).toBe(true);
+        for (const env of [e2e, community, communityE2e]) expect(env.yardPieces).toBe(false);
     });
 
     it('only the shipped build registers the service worker', () => {

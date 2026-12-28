@@ -31,7 +31,7 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  *
  * The second test also holds the owner's other playtest note of that day
  * ("i thought we only did 7 maps for base camps … and the rest belong to
- * friend areas"): the kinds read Base camps (7) and Friend areas (57), and a
+ * friend areas"): the kinds read Base camps (4) and Friend areas (57), and a
  * Friend Area previews in the zone scene with no plot, so no house.
  *
  * `?dev` is added with `history.replaceState` rather than a reload:
@@ -53,7 +53,7 @@ import { waitForSceneRevealed } from '../helpers/scene-reveal';
  * between them, then Return.
  */
 const PREVIEWS: readonly { id: string; scene: string }[] = [
-    { id: 'camps:snow', scene: 'PlotScene' },
+    { id: 'camps:cliff', scene: 'PlotScene' },
     { id: 'cutscene:beach', scene: 'BeachIntroScene' },
     { id: 'boss:mt-thunder', scene: 'MapPreviewScene' },
 ];
@@ -105,7 +105,7 @@ async function openMapBrowser(page: Page): Promise<void> {
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }
 
-/** The banner's "Base camps 3 of 7", as the 1-based index. */
+/** The banner's "Base camps 2 of 4", as the 1-based index. */
 async function positionIndex(banner: Locator): Promise<number> {
     const text = (await banner.getByTestId('map-preview-position').textContent()) ?? '';
     const match = /(\d+) of \d+/.exec(text);
@@ -198,7 +198,7 @@ test.describe('the developer map browser', () => {
             await expect(hub).toBeVisible();
             await expect(page.getByTestId('dev-tools-tab')).toHaveCount(0);
 
-            // The kinds: seven base camps, where a player lives, and the
+            // The kinds: four base camps, where a player lives, and the
             // Friend Areas, where recruits do.
             await page.getByTestId('dev-hub-tabs').getByRole('tab', { name: 'Previews' }).click();
             await page.getByTestId('dev-preview-maps').click();
@@ -207,34 +207,34 @@ test.describe('the developer map browser', () => {
             await expect(dialog).toBeVisible();
             const camps = previewableInGroup('camps');
             const friends = previewableInGroup('friend');
-            await expect(dialog.getByTestId('map-browser-group-camps')).toHaveText('Base camps (7)');
+            await expect(dialog.getByTestId('map-browser-group-camps')).toHaveText('Base camps (4)');
             await expect(dialog.getByTestId('map-browser-group-friend')).toHaveText(`Friend areas (${friends.length})`);
-            expect(camps).toHaveLength(7);
+            expect(camps).toHaveLength(4);
             expect(friends).toHaveLength(57);
             await expect(dialog).not.toContainText(/native home/i);
 
             // Into a camp, then step by the buttons and the bracket keys.
-            await dialog.locator(`[data-map-id="${camps[2].id}"]`).click();
+            await dialog.locator(`[data-map-id="${camps[1].id}"]`).click();
             await expect(dialog).toHaveCount(0);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('PlotScene');
             const banner = page.getByTestId('map-preview-banner');
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[1].name);
+            await campReady(page, camps[1]);
+            expect(await positionIndex(banner)).toBe(2);
+
+            await banner.getByTestId('map-preview-next').click();
             await expect(banner.getByTestId('map-preview-where')).toContainText(camps[2].name);
             await campReady(page, camps[2]);
             expect(await positionIndex(banner)).toBe(3);
-
-            await banner.getByTestId('map-preview-next').click();
-            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[3].name);
-            await campReady(page, camps[3]);
-            expect(await positionIndex(banner)).toBe(4);
             await page.keyboard.press(']');
-            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[4].name);
-            await campReady(page, camps[4]);
-            await page.keyboard.press('[');
             await expect(banner.getByTestId('map-preview-where')).toContainText(camps[3].name);
             await campReady(page, camps[3]);
-            await banner.getByTestId('map-preview-previous').click();
+            await page.keyboard.press('[');
             await expect(banner.getByTestId('map-preview-where')).toContainText(camps[2].name);
             await campReady(page, camps[2]);
+            await banner.getByTestId('map-preview-previous').click();
+            await expect(banner.getByTestId('map-preview-where')).toContainText(camps[1].name);
+            await campReady(page, camps[1]);
 
             // Another category: the first Friend Area, a walkable zone. No
             // plot stands there, so no house: a camp's base reads back from

@@ -73,7 +73,8 @@ import { AudioSettingsService } from '../../core/services/audio-settings/audio-s
 import { AmbienceService } from '../../core/services/ambience/ambience.service';
 import { MUSIC_BASE_VOLUME, MusicService } from '../../core/services/music/music.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { districtTextureLedger, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
+import { QuickSlotsService } from '../../features/dungeon/services/quick-slots/quick-slots.service';
+import { districtTextureLedger, pokemonSheetsHeld, textureBudgetReport } from '../../shared/lib/rendering/district-texture-budget';
 import { frontDoorResidentBytes } from '../../core/boot/front-door-textures';
 import { spriteLoadMeter } from '../../shared/lib/sprites/sprite-load-meter';
 import { ACCESSORIES, parseAccessoryIds } from '../../shared/config/accessories.config';
@@ -83,6 +84,7 @@ import type { IDungeonAnimationDriver } from '../../shared/lib/pokemon-sprite/pm
 import { SceneService } from '../../core/services/scene/scene.service';
 import { TitleVideoService } from '../../core/services/title-video/title-video.service';
 import { Scenes } from '../../shared/enums/scenes';
+import { DungeonConfig } from '../../shared/lib/floor-generator/tile-config';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { HubMenuService } from '../../core/services/town-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
@@ -111,7 +113,7 @@ import { HomeService } from '../../features/home/services/home.service';
 import { HomeVisitStore } from '../../features/home/services/home-visit.store';
 import { GardenService } from '../../features/home/services/garden.service';
 import { HomeEditorStore } from '../../features/home/services/home-editor.store';
-import { HomeTerrainService } from '../../features/home/services/home-terrain.service';
+import { CAMP_PICKED_FLAG, HomeTerrainService } from '../../features/home/services/home-terrain.service';
 import { HomeDeedsService } from '../../features/home/services/home-deeds.service';
 import { isCampId } from '../../shared/config/terrain-registry';
 import { getHouse } from '../../shared/config/home/house-registry';
@@ -443,6 +445,7 @@ export class TestApiService implements TestApiHookSink {
     private readonly modelPrefetch = inject(ModelPrefetchService);
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly uiSettings = inject(UiSettingsService);
+    private readonly quickSlots = inject(QuickSlotsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly ambience = inject(AmbienceService);
     private readonly musicPlayer = inject(MusicService);
@@ -714,6 +717,9 @@ export class TestApiService implements TestApiHookSink {
         await this.progress.reset();
         await this.storyState.resetStory();
         for (const beat of opts?.beats ?? []) await this.storyState.markBeat(beat);
+        // Its camp is picked: the window that asks would cover every spec's
+        // first walk home. `oweCampPick` puts the question back.
+        await this.save.setStoryFlag(CAMP_PICKED_FLAG);
         // Learn what those beats teach now: the hub's "Learned: …" notice would
         // otherwise cover the next test's view and take its first Escape.
         await this.crafting.learnTaught();
@@ -1124,6 +1130,14 @@ export class TestApiService implements TestApiHookSink {
              * Null when no run is live.
              */
             turnPacing: () => this.turnEngine?.getPacingReport() ?? null,
+            /** The floor the camera shows, in tiles, and its zoom (`scripts/capture-dungeon-upright.cjs`). */
+            dungeonView: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (scene?.scene.key !== Scenes.Dungeon) return null;
+                const { width, height, zoom } = scene.cameras.main;
+                const tile = zoom * DungeonConfig.TILE.TILE_SIZE;
+                return { across: width / tile, down: height / tile, zoom };
+            },
             /**
              * Is the floor LIVE — will `useMove`/`waitTurn` reach the round
              * loop, or be dropped on the floor?
@@ -3958,7 +3972,7 @@ export class TestApiService implements TestApiHookSink {
              * need an old save.
              */
             pickTerrain: (id: string) => {
-                if (!isCampId(id)) throw new Error(`pickTerrain: ${id} is not one of the seven camps`);
+                if (!isCampId(id)) throw new Error(`pickTerrain: ${id} is not one of the four camps`);
                 return this.terrains.choose(id);
             },
 
@@ -3966,12 +3980,15 @@ export class TestApiService implements TestApiHookSink {
              * Write `pmdHome.terrain` raw, with no clamp — the way a build
              * from before 2026-11-05 left a save standing on a home zone
              * (or the plot grant left it on the partner's friend area). For
-             * the specs that prove such a save lands on a camp and is offered
-             * one free Change of Ground. The next `terrains.load()` reads it.
+             * the specs that prove such a save lands on a camp and is asked
+             * where it wants to live. The next `terrains.load()` reads it.
              */
             seedSavedTerrain: async (raw: string) => {
                 await this.save.updateHome({ terrain: raw });
             },
+
+            /** Make this a save that was never asked which camp it wants to live in: its next arrival home asks. */
+            oweCampPick: () => this.save.setStoryFlag(CAMP_PICKED_FLAG, false),
 
             /**
              * What the interact key would do where the player is pointing
@@ -5437,6 +5454,8 @@ export class TestApiService implements TestApiHookSink {
                 if (next !== undefined) this.uiSettings.setScale(next);
                 return this.uiSettings.scale();
             },
+            /** Settings, Chat: `'hide'` takes the chat and the dungeon's log away, `'show'` brings them back. */
+            chatUi: (choice: 'show' | 'hide') => this.uiSettings.setChatUi(choice),
             /** Record one dungeon HUD choice, as its setting or fold does (`DungeonHudPrefs`). */
             setDungeonHud: (...choice: Parameters<UiSettingsService['setDungeonHud']>) => this.uiSettings.setDungeonHud(...choice),
 
@@ -5449,7 +5468,8 @@ export class TestApiService implements TestApiHookSink {
              * `district-texture-budget.ts`): every texture's RGBA estimate,
              * the budget, the town art left after the last sweep, and the
              * recent evictions (the front door's release among them), and
-             * `frontDoorMb`, the boot and title art still resident.
+             * `frontDoorMb`, the boot and title art still resident, and
+             * `pokemon`, the species whose sheets are held and their size.
              *
              *   __pmdTestApi.textureBudget()
              *   __pmdTestApi.textureBudget({ mb: 16 })    // probe a phone's budget; { mb: null } for the device's
@@ -5463,7 +5483,7 @@ export class TestApiService implements TestApiHookSink {
                 }
                 // `frontDoorMb`: boot and title art still resident (front-door-textures.ts), 0 once released.
                 const frontDoorMb = Math.round((frontDoorResidentBytes(scene.textures) / (1024 * 1024)) * 100) / 100;
-                return { ...textureBudgetReport(scene.textures), frontDoorMb };
+                return { ...textureBudgetReport(scene.textures), frontDoorMb, pokemon: pokemonSheetsHeld(scene.textures) };
             },
 
             /**
@@ -5840,6 +5860,8 @@ export class TestApiService implements TestApiHookSink {
              */
             grantRunItems: (itemKey: string, qty = 1) =>
                 this.store.addToInventory(itemKey, qty),
+            /** Put an item in quick slot `slot` (0-based), as the bag's own "Quick slot" does. */
+            assignQuickSlot: (slot: number, itemKey: string) => this.quickSlots.assign(slot, itemKey),
             /** The run bag as SLOTS: `[{itemKey, count, sticky?}, …]`. */
             runBagStacks: () =>
                 this.store.inventory().map(i => ({

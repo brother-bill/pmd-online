@@ -333,7 +333,7 @@ const { berriesPerIq, berriesPerDay } = BALANCE.berryJuice;
             } @else {
             <!-- Step one: the piles. A press goes straight to step two;
                  nothing is spent until a Pokémon is given the juice. -->
-            <app-pmd-item-shelf class="shelf" [detail]="itemDetail()">
+            <app-pmd-item-shelf class="shelf" [detail]="itemDetail()" (back)="returnToItems()">
                 <ul
                     class="grid"
                     ngGrid
@@ -996,6 +996,12 @@ export class JuiceBarDialogComponent {
         }
         this.pile.set(null);
         this.returnToMix();
+    }
+
+    /** Escape or B in step one's pane (its long description scrolls): focus back on the pile's tile. */
+    protected returnToItems(): void {
+        const index = this.itemCursor();
+        afterNextRender(() => this.itemGrid()?.restoreCursor(index), { injector: this.injector });
     }
 
     /** Back to the item shelf, on the pile just fed from when it is still there. */

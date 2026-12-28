@@ -37,10 +37,10 @@
  * with no working ability) is `pokemon-<speciesSlug>`; the two lists cannot
  * share a body, since a collision's body holds two abilities that work.
  *
- * `openTopics()` is the list of what a row's "Discuss" link opens
- * (`discussLink`, the last cell): one topic per move or ability row,
+ * `openTopics()` is the list of what a row's "Discuss" button opens
+ * (`discussButton`, the last cell): one topic per move or ability row,
  * `move:<moveAnchor>` or `ability:<id>`, at most 64 characters (api-time's
- * `topicId` limit, `TOPIC_KEY_MAX`), and the spec holds the links drawn to
+ * `topicId` limit, `TOPIC_KEY_MAX`), and the spec holds the buttons drawn to
  * exactly that list. A Pokémon row has no topic of its own: what is open
  * there is its abilities, which do.
  *
@@ -74,7 +74,7 @@ import {
     type AbilityRow,
     type Holder,
 } from '../../../audit-ability-coverage.ts';
-import { DISCUSS_HEADING, discussLink } from '../../core/discuss-link.ts';
+import { DISCUSS_HEADING, discussButton, discussForm } from '../../core/discuss-button.ts';
 import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { speciesPath, speciesSlug, WIKI_CONTENTS_PATH, WIKI_TITLE_SUFFIX } from '../dungeons/wiki-data.ts';
@@ -363,11 +363,11 @@ function moveLink(name: string, site: SiteContext): Html {
 }
 
 function moveDiscuss(move: { name: string }): Html {
-    return discussLink('move', moveAnchor(move.name), move.name);
+    return discussButton('move', moveAnchor(move.name), move.name);
 }
 
 function abilityDiscuss(row: OpenAbility): Html {
-    return discussLink('ability', abilityId(row.name), row.name);
+    return discussButton('ability', abilityId(row.name), row.name);
 }
 
 function bulbapediaLink(name: string, url: string): Html {
@@ -390,7 +390,7 @@ function trackedCell(tracked: string): string {
 const MOVE_HEAD = html`<thead><tr><th scope="col">Move</th><th scope="col">What the game does today</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>`;
 
 function gapTable(caption: string, moves: readonly OpenMove[], site: SiteContext): Html {
-    return html`<table>
+    return discussForm(html`<table>
 <caption>${caption}</caption>
 ${MOVE_HEAD}
 <tbody>
@@ -404,12 +404,11 @@ ${moves.map(
 </tr>
 `,
 )}</tbody>
-</table>
-`;
+</table>`);
 }
 
 function uncheckedTable(moves: readonly OpenMove[], site: SiteContext): Html {
-    return html`<table>
+    return discussForm(html`<table>
 <caption>${UNCHECKED_HEADING}</caption>
 <thead><tr><th scope="col">Move</th><th scope="col">What the main series says it does</th><th scope="col">Tracking</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
@@ -423,13 +422,12 @@ ${moves.map(
 </tr>
 `,
 )}</tbody>
-</table>
-`;
+</table>`);
 }
 
 function withheldTable(group: WithheldGroup, site: SiteContext): Html {
     return html`<h3 id="${group.id}">${group.reason}</h3>
-<table>
+${discussForm(html`<table>
 <caption>Withheld moves: ${group.reason}</caption>
 <thead><tr><th scope="col">Move</th><th scope="col">What it does</th><th scope="col">Mystery Dungeon reference</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
@@ -442,8 +440,7 @@ ${group.moves.map(
 </tr>
 `,
 )}</tbody>
-</table>
-`;
+</table>`)}`;
 }
 
 function heldBy(row: OpenAbility): string {
@@ -452,7 +449,7 @@ function heldBy(row: OpenAbility): string {
 
 function abilityTable(caption: string, detailHeading: string | null, rows: readonly OpenAbility[]): Html {
     const tracked = rows.some(row => row.tracked !== undefined);
-    return html`<table>
+    return discussForm(html`<table>
 <caption>${caption}</caption>
 <thead><tr><th scope="col">Ability</th><th scope="col">Held by</th>${detailHeading && html`<th scope="col">${detailHeading}</th>`}<th scope="col">Main-series effect</th>${tracked && html`<th scope="col">Tracking</th>`}<th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
@@ -467,12 +464,11 @@ ${tracked && html`<td>${trackedCell(row.tracked ?? NOT_TRACKED)}</td>
 </tr>
 `,
 )}</tbody>
-</table>
-`;
+</table>`);
 }
 
 function declinedTable(rows: readonly OpenAbility[]): Html {
-    return html`<table>
+    return discussForm(html`<table>
 <caption>${DECLINED_HEADING}</caption>
 <thead><tr><th scope="col">Ability</th><th scope="col">Held by</th><th scope="col">Why it does nothing here</th><th scope="col">${DISCUSS_HEADING}</th></tr></thead>
 <tbody>
@@ -485,8 +481,7 @@ ${rows.map(
 </tr>
 `,
 )}</tbody>
-</table>
-`;
+</table>`);
 }
 
 function pokemonLink(body: OpenBody, site: SiteContext): Html {

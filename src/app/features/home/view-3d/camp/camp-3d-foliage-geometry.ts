@@ -2,9 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { CampBiomeClumps, CampBiomeHedge } from '../../config/camp-biome.config';
-import type { SceneryPlacement } from './camp-3d-scenery';
-import type { CampHeightfield } from './camp-heightfield';
+import type { CampBiomeClumps } from '../../config/camp-biome.config';
 import type { CampWorld } from './camp-world';
 import { lerp, noise3, smoothstep, valueNoise } from './camp-noise';
 
@@ -329,44 +327,8 @@ export function conifer(seed: number, pal: Palette, round = false): TreeGeometry
     return { kind: 'conifer', bark, leaves: soup.geometry() };
 }
 
-/**
- * The palette bushes' reach from their axis at scale 1: under the flowers'
- * keep-out (`HEDGE_BUSH_REACH`, 0.61, in `camp-3d-hedge.ts`).
- */
+/** The palette bushes' reach from their axis at scale 1. */
 export const BUSH_REACH = 0.6;
-
-/**
- * A palette bush's reach at scale 1, as a Garden hedge (`camp-3d-hedge.ts`)
- * and the flowers' keep-out measure it: `BUSH_REACH` and a margin.
- */
-export const HEDGE_BUSH_REACH = 0.61;
-
-/**
- * How far a hedge row's plants reach off its line at most, in the row's
- * scales (`hedgePlants`: the biggest, set farthest back, out to its own
- * reach). The flowers keep off that whole band (`campFlowerKeepOut`).
- */
-export const HEDGE_DEPTH = 1.53;
-
-/** One plant of a hedge: its foot (world), scale and height scale, palette bush and turn. */
-export interface HedgePlant {
-    readonly x: number;
-    readonly z: number;
-    readonly s: number;
-    readonly sy: number;
-    /** Which palette bush (`bush:<v>`), 0 to 2. */
-    readonly v: number;
-    readonly turn: number;
-}
-
-/** A specimen shrub in a meadow (`CampBiomeHedge.specimens`, `hedgeSpecimens` in `camp-3d-hedge.ts`): its foot (world), kind, scale and turn. */
-export interface HedgeSpecimen {
-    readonly x: number;
-    readonly z: number;
-    readonly kind: ShrubKind;
-    readonly s: number;
-    readonly turn: number;
-}
 
 /** The other shrubs (`cover.shrubs`): an upright privet, a low spreading mound, a shrub in flower. */
 export type ShrubKind = 'upright' | 'spreading' | 'flowering';
@@ -410,7 +372,7 @@ export interface CoverStand {
 /**
  * What `CampFoliage` hands `layoutClumps` (`camp-3d-clumps.ts`): the camp,
  * its seed and row, the palette bushes' reaches at scale 1 and the shrub
- * kinds, the hedge rows whose meadows hold specimens, every tree and kept
+ * kinds, every tree and kept
  * rock, and the two ground rules a plant's footprint is held to.
  */
 export interface ClumpLayout {
@@ -422,7 +384,6 @@ export interface ClumpLayout {
     readonly count: number;
     readonly bushReaches: readonly number[];
     readonly shrubKinds: readonly ShrubKind[];
-    readonly hedges: readonly CampBiomeHedge[];
     /** Every tree; those past `row.within` of the camp's edge are no anchor. */
     readonly trees: readonly ClumpAnchor[];
     readonly rocks: readonly ClumpAnchor[];
@@ -446,14 +407,9 @@ export interface ClumpsLaid {
 export interface CampCrowns {
     bush(seed: number, pal: Palette): THREE.BufferGeometry;
     shrub(kind: ShrubKind, seed: number, pal?: Palette): THREE.BufferGeometry;
-    solidBush(seed: number, pal: Palette): THREE.BufferGeometry;
     sprigTexture(size: number): THREE.DataTexture;
     /** The bushes and shrubs laid out as clumps (`layoutClumps`, `camp-3d-clumps.ts`), for a camp whose row has them. */
     clumps(layout: ClumpLayout): ClumpsLaid;
-    /** A Garden's hedge rows as natural hedges (`hedgePlants`, `camp-3d-hedge.ts`). */
-    hedges(hedges: readonly CampBiomeHedge[], worldPerPx: number): HedgePlant[];
-    /** The ground with its low rocks on it (`camp-3d-step-lift.ts`), riding this chunk for its room. */
-    stepField(placements: readonly SceneryPlacement[], world: Pick<CampWorld, 'heightAt' | 'field'>): CampHeightfield;
 }
 
 /**

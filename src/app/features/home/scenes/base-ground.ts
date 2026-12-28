@@ -135,7 +135,8 @@ export interface YardGroundOptions {
     size: { w: number; h: number };
     origin: MapPoint;
     door: MapPoint;
-    house: HouseDef;
+    /** Null: the ground as it is with no house on it. */
+    house: HouseDef | null;
     colliders: readonly ColliderSpec[];
     /** Map bounds; a cell hanging off the edge is not ground either. */
     mapWidthPx: number;
@@ -159,7 +160,7 @@ export interface YardGroundOptions {
  */
 export function blockedYardCells(options: YardGroundOptions): Set<string> {
     const { size, origin, door, house, colliders, mapWidthPx, mapHeightPx, limit } = options;
-    const solid = houseSolidBox(door, house);
+    const solid = house && houseSolidBox(door, house);
     const square = limit ? yardLimitSquare(size, limit) : null;
     const blocked = new Set<string>();
     for (let y = 0; y < size.h; y++) {
@@ -179,7 +180,7 @@ export function blockedYardCells(options: YardGroundOptions): Set<string> {
                 rect.y < 0 ||
                 rect.x + rect.w > mapWidthPx ||
                 rect.y + rect.h > mapHeightPx ||
-                rectsOverlap(rect, solid) ||
+                (solid && rectsOverlap(rect, solid)) ||
                 hitsColliders(rect, colliders)
             ) {
                 blocked.add(cellKey(x, y));

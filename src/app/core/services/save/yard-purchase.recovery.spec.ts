@@ -5,7 +5,7 @@ import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
-import { campYardLimit } from '../../../shared/config/home/yard-plots.config';
+import { campYardLimit, YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
 import { CAMP_IDS } from '../../../shared/config/terrain-registry';
 
 /**
@@ -142,18 +142,20 @@ describe('buying a yard upgrade (#4606)', () => {
         }
     });
 
-    it('charges nothing for a row past the camp\'s limit, on each camp whose ground stops at 15×15 (#6142)', async () => {
-        // Every camp whose limit is the 15×15 row (Garden today).
-        // A camp with a larger limit sells the row after 15×15, so it is not
-        // a case here (`yard-plots.config.spec.ts` holds each camp's limit).
-        const stopsAt15 = CAMP_IDS.filter(id => campYardLimit(id).w === 15);
-        expect(stopsAt15.length).toBeGreaterThan(0);
-        for (const terrain of stopsAt15) {
-            const { save, banked, receipt, yardSize } = setup({ rooms: roomsAt(1, { w: 15, h: 15 }), terrain, banked: 999_999 });
-            for (const plot of ['broad', 'grand'] as const) expect(await save.buyYardPlot(plot, 1), `${String(terrain)} ${plot}`).toBe('stale');
+    it('charges nothing for a row past the camp\'s limit, on each camp whose ground stops before the largest yard (#6142)', async () => {
+        // Spring today. A camp at the largest row has nothing past it to
+        // sell (`yard-plots.config.spec.ts` holds each camp's limit).
+        const largest = YARD_PLOTS[YARD_PLOTS.length - 1];
+        const stopsShort = CAMP_IDS.filter(id => campYardLimit(id).w < largest.w);
+        expect(stopsShort.length).toBeGreaterThan(0);
+        for (const terrain of stopsShort) {
+            const { w, h } = campYardLimit(terrain);
+            const past = YARD_PLOTS.filter(plot => plot.w > w);
+            const { save, banked, receipt, yardSize } = setup({ rooms: roomsAt(1, { w, h }), terrain, banked: 999_999 });
+            for (const plot of past) expect(await save.buyYardPlot(plot.id, 1), `${String(terrain)} ${plot.id}`).toBe('stale');
             expect(banked()).toBe(999_999);
             expect(receipt()).toBeUndefined();
-            expect(yardSize()).toEqual({ w: 15, h: 15 });
+            expect(yardSize()).toEqual({ w, h });
             TestBed.resetTestingModule();
         }
     });

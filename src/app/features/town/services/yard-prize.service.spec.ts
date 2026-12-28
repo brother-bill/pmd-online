@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -7,10 +7,12 @@ import type { PmdPendingGrant, PmdTownRecords } from '../../../core/services/dat
 import { fakeDatabaseService } from '../../../core/services/database/database.testing';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { ChatService } from '../../multiplayer/services/chat.service';
+import { PackHomeService } from '../../home/services/pack-home.service';
 import { YardPrizeService } from './yard-prize.service';
 import { emptyYardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
-import { getYardPrize, yardPrizeGrantId } from '../config/yard-prizes';
+import { convertFurniture, usePacks } from '../../../shared/config/pack-assets';
+import { getYardPrize, yardPrizeGrantId, yardPrizesOffered } from '../config/yard-prizes';
 import { FakeServerClock } from '../../../../testing/fake-server-clock';
 
 /**
@@ -175,5 +177,57 @@ describe('YardPrizeService — reconcile', () => {
         expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
         expect(h.town().quickChatUnlocked).toEqual(['social.good-game']);
         expect(getYardPrize(CHESS)?.furnitureId).toBe('chess_table');
+    });
+});
+
+describe('YardPrizeService — once the old furniture is converted', () => {
+    beforeEach(() => {
+        usePacks();
+        convertFurniture();
+    });
+    afterEach(() => {
+        usePacks(false);
+        convertFurniture(false);
+    });
+
+    it('offers no piece that would only be paid back, and takes no tickets for one', async () => {
+        const offered = yardPrizesOffered().map(({ id }) => id);
+        expect(offered).not.toContain(CHESS);
+        expect(offered).not.toContain(PLAQUE);
+        expect(offered).toContain('yard-piece-lantern-stone');
+        const h = setup({ tickets: 35 });
+        expect(await h.wall.buy(CHESS)).toMatchObject({ ok: false, reason: 'unknown' });
+        expect(h.town().yard?.tickets).toBe(35);
+    });
+
+    it('takes a prize of the packs home, once', async () => {
+        const h = setup({ tickets: 35 });
+        expect(await h.wall.buy('yard-pack-dance-machine')).toMatchObject({ ok: true, delivery: 'home' });
+        expect(h.town().yard).toMatchObject({ tickets: 5, prizes: ['yard-pack-dance-machine'] });
+        await h.wall.reconcile();
+        expect(await h.wall.buy('yard-pack-dance-machine')).toMatchObject({ ok: false, reason: 'owned' });
+        expect((await TestBed.inject(PackHomeService).load()).owned).toEqual({ '410/R410_Arcade_Dance_Game_1': 1 });
+        expect(h.storage()).toEqual([]);
+    });
+
+    it('hands over one that was paid for by a tab that died', async () => {
+        const h = setup({ prizes: ['yard-pack-robot'] });
+        await h.wall.reconcile();
+        expect((await TestBed.inject(PackHomeService).load()).owned).toEqual({ '368/R368_Robot_1': 1 });
+    });
+
+    it('takes an old piece home as what it became, with nothing left to tell', async () => {
+        const h = setup({ tickets: 15 });
+        expect(await h.wall.buy('yard-piece-fish-mount')).toMatchObject({ ok: true, delivery: 'home' });
+        const home = await TestBed.inject(PackHomeService).load();
+        expect(home.owned).toEqual({ '6/R6_Painting_11': 1 });
+        expect(home.converted.done).toEqual({ fish_mount: 1 });
+        expect(home.converted.due).toEqual([]);
+    });
+
+    it('still hands over one that was paid for before, for the conversion to pay back', async () => {
+        const h = setup({ prizes: [CHESS] });
+        await h.wall.reconcile();
+        expect(h.storage()).toEqual([{ itemId: 'chess_table', qty: 1 }]);
     });
 });

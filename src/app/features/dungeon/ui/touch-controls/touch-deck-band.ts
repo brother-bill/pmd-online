@@ -16,8 +16,9 @@
  *   resting at the bottom, where thumbs are. The box goes in the band
  *   between them, under the HUD dock (the chat bar) when there is room for
  *   it there, otherwise under the shoulder row alone, covering the chat.
- *   When the deck has no band at all (the café's portrait fill shrinks it
- *   to its controls) the box goes over the canvas, above the shoulder row.
+ *   When the deck has no band at all (the portrait fill, and a floor on a
+ *   tall phone, shrink it to its controls) the box goes over the canvas,
+ *   above the shoulder row and the chat's icon over it.
  * - **Landscape**: the controls float in the corners and along the bottom
  *   edge. The box keeps to the middle column, clear of the stick and L on
  *   the left and the diamond and R on the right (the same inset each side,
@@ -128,11 +129,15 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     for (const top of [underDock, underRow]) {
         if (floor - top >= minBandHeight) return { top, right: 0, bottom: height - floor, left: 0 };
     }
-    // No band in the deck: over the canvas, above the shoulder row.
-    return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor), left: 0 };
+    // No band in the deck: over the canvas, above the shoulder row. Above the
+    // chat's icon too, where that stands between the two (a tall phone held
+    // upright, upright-layout.ts): half of it was under the box. The floor's
+    // log there is a band of its own, and the box may stand on it.
+    const icons = present(above).filter(r => r.bottom <= rowTop + 1 && r.bottom - r.top < minBandHeight);
+    return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor, ...icons.map(r => r.top)), left: 0 };
 }
 
-/** Which of the landscape deck's controls step aside for what is drawn over them. */
+/** Which of the deck's controls step aside for what is drawn over them. */
 export interface CoveredControls {
     /** L and R, which stand level and go together. */
     readonly shoulders: boolean;
@@ -148,12 +153,13 @@ const CONTROL_HALO = 2;
 /**
  * The controls that `covers` (`TouchDeckYieldService.cover`) reach, halo
  * included. The deck is painted over the HUD, so a control left there would
- * sit on the panel's own buttons and take their taps. None upright, where the
- * deck has a band of its own.
+ * sit on the panel's own buttons and take their taps. Upright the deck has a
+ * band of its own, and the open log is the one thing drawn over it: it stops
+ * short of the stick and the face buttons, and L, !, START and R go together,
+ * level as they stand. The log's own button stays, over the panel it closes.
  */
 export function coveredControls(deck: TouchDeckControls | null, covers: readonly DeckRect[]): CoveredControls {
     const reached = (...rects: (DeckRect | null)[]): boolean =>
-        deck?.orientation === 'landscape' &&
         present(rects).some(r =>
             covers.some(
                 c =>
@@ -163,6 +169,10 @@ export function coveredControls(deck: TouchDeckControls | null, covers: readonly
                     c.bottom > r.top - CONTROL_HALO,
             ),
         );
+    if (deck?.orientation === 'portrait') {
+        const row = reached(deck.shoulderL, deck.report, deck.start, deck.shoulderR);
+        return { shoulders: row, stick: false, faces: false, foot: row };
+    }
     return {
         shoulders: reached(deck?.shoulderL ?? null, deck?.shoulderR ?? null),
         stick: reached(deck?.stick ?? null),
@@ -206,13 +216,28 @@ export const START_ROOM_VAR = '--pmd-touch-start-room';
 
 /**
  * Write `room` onto `root` as `name` (`DOCK_ROOM_VAR` by default, or
- * `START_ROOM_VAR`; null clears it), only when it changed.
+ * `START_ROOM_VAR` or `THUMB_ROOM_VAR`; null clears it), only when it changed.
  */
 export function publishDockRoom(root: HTMLElement, room: number | null, name: string = DOCK_ROOM_VAR): void {
     const value = room === null ? '' : `${Math.floor(room)}px`;
     if (root.style.getPropertyValue(name) === value) return;
     if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
+}
+
+/** The custom property `thumbRoom` is published as, on `:root`. */
+export const THUMB_ROOM_VAR = '--pmd-touch-thumb-room';
+
+/**
+ * How far up from the screen's foot a panel drawn over an upright deck must
+ * stop to leave the stick and the face buttons free, px; null sideways, or
+ * with neither drawn. The open log stands on it (chat-log-sheet.component.ts).
+ */
+export function thumbRoom(deck: TouchDeckControls): number | null {
+    if (deck.orientation !== 'portrait') return null;
+    const thumbs = present([deck.stick, deck.faces]);
+    if (thumbs.length === 0) return null;
+    return Math.max(0, deck.viewport.height - Math.min(...thumbs.map(r => r.top)) + TOUCH_DECK_BAND.gap);
 }
 
 /** The custom property `endBand` is published as, on `:root`. */

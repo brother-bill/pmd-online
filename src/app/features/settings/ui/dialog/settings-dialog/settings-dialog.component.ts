@@ -800,7 +800,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                             {{ t('story.settings.controls.warnFriendlyFire.hint') }}
                         </p>
                         <ul class="controls" [attr.aria-label]="t('story.settings.controls.referenceAria')">
-                            @for (row of controlReference; track row.label) {
+                            @for (row of controlReference(); track row.label) {
                                 <li><span class="ctrl">{{ t(row.label) }}</span><span class="desc">{{ controlBinding(row) }}</span></li>
                             }
                         </ul>
@@ -1429,7 +1429,9 @@ export class SettingsDialogComponent {
     }
 
     /** The Controls reference: what each action is, and its binding on the device in hand. */
-    protected readonly controlReference = CONTROL_REFERENCE;
+    protected readonly controlReference = computed(() =>
+        CONTROL_REFERENCE.filter(row => !row.touchOnly || this.inputDevice.isTouch()),
+    );
 
     protected controlBinding(row: ControlReferenceRow): string {
         const keyed = (key: string | null) => (key ? this.t(key) : '');
@@ -1754,11 +1756,13 @@ export function provideSettingsDialog(): Provider {
 /** One row of the Controls reference: the action's name, and a binding per device (null: none there). */
 interface ControlReferenceRow {
     label: string;
-    keyboard: string;
+    keyboard: string | null;
     gamepad: string | null;
     touch: string | null;
     /** The touch binding while the deck draws a D-pad, where it differs. */
     touchDpad?: string;
+    /** Listed only while the player is on touch. */
+    touchOnly?: true;
 }
 
 const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
@@ -1825,6 +1829,16 @@ const CONTROL_REFERENCE: readonly ControlReferenceRow[] = [
         keyboard: 'story.settings.controls.ref.run.keyboard',
         gamepad: 'story.settings.controls.ref.run.gamepad',
         touch: 'story.settings.controls.ref.run.touch',
+    },
+    // Rest (player report 2026-12-27, `rest-hold.ts`): on touch only, the
+    // owner's call. A keyboard and a pad read it in Change controls, under
+    // "In a dungeon".
+    {
+        label: 'story.settings.controls.ref.wait.label',
+        keyboard: null,
+        gamepad: null,
+        touch: 'story.settings.controls.ref.wait.touch',
+        touchOnly: true,
     },
     {
         label: 'story.settings.controls.ref.history.label',

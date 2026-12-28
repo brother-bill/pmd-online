@@ -107,6 +107,7 @@ import {
     moveRankKey,
     moveRankPointsOf,
     moveRankProgressFor,
+    knowsOnlyFirstIqSkills,
 } from '../../../../../shared/lib/pokemon-data';
 import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
@@ -705,7 +706,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </li>
                     }
                 </ul>
-                } @else {
+                }
+                @if (iqPanelTeaches()) {
                 <p class="empty-hint">{{ t('story.register.iq.none') }}</p>
                 }
                 <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
@@ -2235,6 +2237,9 @@ export class TeamManagementDialogComponent {
      * disagree about what this Pokémon has learned.
      */
     protected readonly iqPanelSkills = computed(() => this.panelReport()?.iqSkills ?? []);
+
+    /** Nothing learned from IQ yet: the panel says how, under what it knows anyway. */
+    protected readonly iqPanelTeaches = computed(() => knowsOnlyFirstIqSkills(this.iqPanelSkills()));
 
     // ─── the cursor (doc 29 §6c: the name is not hover) ───
 

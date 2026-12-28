@@ -9,7 +9,7 @@ import { parseYardSpot, readDecorateWalkIn, type YardSpot } from './decorate-ret
  * `decorate-door.scene.spec.ts`.
  */
 
-const SPOT: YardSpot = { x: 412.5, y: 268, facing: 'up-left', heading: 135, camera: { stop: 2, dist: 9.5 } };
+const SPOT: YardSpot = { x: 412.5, y: 268, facing: 'up-left', heading: 135, camera: { az: 2.4, dist: 9.5 } };
 
 describe('parseYardSpot', () => {
     it('reads a spot back as it was written, in 2D (no camera) and 3D', () => {
@@ -25,7 +25,7 @@ describe('parseYardSpot', () => {
 
     it('a facing or heading it cannot read faces down; a camera it cannot read is 2D', () => {
         expect(parseYardSpot({ x: 1, y: 2, facing: 'sideways', heading: 'north' })).toEqual({ x: 1, y: 2, facing: 'down', heading: 0, camera: null });
-        for (const camera of [{ stop: -1, dist: 8 }, { stop: 1.5, dist: 8 }, { stop: 1, dist: 0 }, { stop: 1 }, [1, 8], 'near']) {
+        for (const camera of [{ az: Number.NaN, dist: 8 }, { az: '1', dist: 8 }, { az: 1, dist: 0 }, { az: 1 }, [1, 8], 'near']) {
             expect(parseYardSpot({ ...SPOT, camera })?.camera).toBeNull();
         }
     });

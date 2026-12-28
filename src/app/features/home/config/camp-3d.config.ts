@@ -107,7 +107,7 @@ export const CAMP_3D = {
      * softer and its dead zone smaller, so the frame drifts after the
      * walker instead of snapping. Zoom is clamped so the tent never fills
      * the screen and the far side of the camp is never the whole picture.
-     * The stops are the stage set's, and so are J/L3 and the turn keys.
+     * The camera turns all the way round (`free`); the stops are a cutscene's.
      * `fitMaxDistance` is the yard editor's alone (`editor` below): its fit
      * may stand past the walk's 15 to hold a 19×19 yard (#6142), and the
      * walk's zoom, and the fades tuned to it, keep their 15.
@@ -125,6 +125,8 @@ export const CAMP_3D = {
         damping: 5,
         followDeadZone: 0.35,
         turnSec: 0.45,
+        // All the way round (owner 2026-12-25), an eighth of a turn to a button's press.
+        free: { step: Math.PI / 4, damping: 12 },
     },
     /**
      * A story's framing on the camp (B3D-12; player report 2026-12-07, the
@@ -692,12 +694,10 @@ export const CAMP_3D = {
      *   `stationClear` off every walk-up and arrival point, sign and slot
      *   sign (`campFlowerKeepOut`: a sign's half-width, a bloom's and a
      *   margin; operator review 2026-11-23, bellflowers on the plot-sale
-     *   signs and at the arrival). A camp's own row may keep its singles to
-     *   painted beds (`areas`, the Garden's) and set its own counts
+     *   signs and at the arrival). A camp's own row may set its own counts
      *   (`scatter`). The kinds go every kind once, then by weight
      *   (`singleKinds`), so a row with no more kinds than singles shows
-     *   every kind. No plant stands in a hedge row's bush: `hedgeClear`
-     *   past each bush's reach.
+     *   every kind.
      * - **Size.** A meadow bloom's top stands `height` (min and spread) over
      *   its foot, and at least `clearance` over the tallest blade the lawn
      *   grows where it stands (`lawnTopAt`: the blades' height range,
@@ -738,7 +738,6 @@ export const CAMP_3D = {
         depth: { min: 0.06, max: 0.4 },
         shoreSingles: 2,
         shoreWithin: 1.4,
-        hedgeClear: 0.2,
         height: { min: 0.44, spread: 0.14 },
         clearance: 0.08,
         floatWidth: { min: 0.32, spread: 0.12 },
@@ -1058,11 +1057,10 @@ export const CAMP_3D = {
     /**
      * The chips the view floats over the canvas, world units over the
      * ground: a chat line over a speaker's head (the room's
-     * `HOME_3D.chatHeadWorld`, 28 px of sprite), the walk-up prompt a
-     * little above the point it anchors to.
+     * `HOME_3D.chatHeadWorld`, 28 px of sprite). The walk-up prompt hangs
+     * where its frame says (`plotFrame`).
      */
     chatHeadWorld: 28 * (0.5 / 16),
-    promptLiftWorld: 0.25,
     /**
      * A way off the camp (`camp-3d-exits.ts`, owner playtest 2026-11-13: the
      * road home "in 3d and 2d" could not be found). Its trigger washed gold
@@ -1107,6 +1105,9 @@ export const CAMP_3D = {
         triggerDeadzone: 0.15,
         stickFlick: 0.6,
         stickRest: 0.3,
+        // The room's own turning speeds (`PackRoomStage`).
+        turnPerSec: 1.6,
+        dragRadPerPx: 0.006,
     },
     /**
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,

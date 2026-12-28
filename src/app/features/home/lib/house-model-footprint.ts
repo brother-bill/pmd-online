@@ -4,6 +4,7 @@ import { houseModelId, MODEL_REGISTRY, type ModelRow } from '../../../shared/con
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/district-map';
 import { HOUSE_MODEL_HALF_EXTENTS } from '../config/house-model-bounds.generated';
+import { PACK_HOUSES } from '../config/pack-houses.config';
 
 /**
  * Where a structure's 3D model stands on the ground (owner playtest
@@ -43,6 +44,8 @@ function halfExtentsWorld(
     id: string,
     registry: Readonly<Record<string, ModelRow>>,
 ): { readonly x: number; readonly z: number } | null {
+    const pack = PACK_HOUSES[id];
+    if (pack) return { x: pack.halfX, z: pack.halfZ };
     const row = registry[id];
     const extents = HOUSE_MODEL_HALF_EXTENTS[id];
     if (!row || !extents) return null;

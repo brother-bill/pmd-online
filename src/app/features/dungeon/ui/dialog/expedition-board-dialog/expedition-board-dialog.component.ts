@@ -17,6 +17,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { POKE_MONEY_ITEM_ID } from '../../../../../shared/config/item-registry';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 
 /** One parked expedition, decorated with its rescue-job status. */
@@ -84,18 +86,27 @@ export type ExpeditionBoardResult =
                     <span class="name">
                         {{ displayName(row) }}
                         <small class="detail">{{ detailText(row) }}</small>
-                        @if (pokeText(row); as poke) {
-                        <small class="detail poke">{{ poke }}</small>
-                        }
                         @if (offerText(row); as offer) {
                         <small class="detail offer">{{ offer }}</small>
                         }
                         @let held = heldItems(row);
-                        @if (held.length > 0) {
+                        @let poke = pokeText(row);
+                        @if (held.length > 0 || poke) {
                         <!-- What the run carries (#6130): a list named for the
-                             run, each item read as its name and count. Not
-                             interactive. -->
+                             run, its Poké first, each item read as its name
+                             and count. Not interactive. -->
                         <span class="held" role="list" [attr.aria-label]="t('story.expeditions.held', { name: displayName(row) })">
+                            @if (poke) {
+                            <span class="held-item poke" role="listitem">
+                                @if (showsIcon(pokeItemId)) {
+                                <app-item-icon class="held-art" [itemId]="pokeItemId" (failed)="iconFailed(pokeItemId)" />
+                                <span class="sr-only">{{ poke }}</span>
+                                <span class="held-count" aria-hidden="true">{{ pokeAmount(row) }}</span>
+                                } @else {
+                                <span class="held-count">{{ poke }}</span>
+                                }
+                            </span>
+                            }
                             @for (item of held; track item.key) {
                             <span class="held-item" role="listitem">
                                 @if (showsIcon(item.key)) {
@@ -265,6 +276,7 @@ export class ExpeditionBoardDialogComponent {
         return state.pitParty?.[0]?.level ?? 5;
     }
 
+    protected readonly pokeItemId = POKE_MONEY_ITEM_ID;
     private readonly dialogs = inject(DialogService);
     private readonly rescue = inject(RescueService);
     private readonly trans = inject(TranslationService);
@@ -347,6 +359,11 @@ export class ExpeditionBoardDialogComponent {
     protected pokeText(row: ExpeditionRow): string {
         const poke = parkedRunPoke(row.state);
         return poke > 0 ? this.t('story.expeditions.poke', { money: String(poke) }) : '';
+    }
+
+    /** The same amount beside the coin, its digits grouped as the page's language writes them. */
+    protected pokeAmount(row: ExpeditionRow): string {
+        return parkedRunPoke(row.state).toLocaleString(documentLocale());
     }
 
     private itemName(itemKey: string): string {

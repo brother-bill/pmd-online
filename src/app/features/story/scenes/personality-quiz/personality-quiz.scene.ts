@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
 import { BaseScene } from '../../../../core/scenes/base/base.scene';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../../core/scenes/base/scene-load-visit';
+import { LanguagePackService } from '../../../../core/services/i18n/language-pack.service';
 import { MenuControllerService } from '../../../../core/services/menu/menu-controller.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -14,6 +16,7 @@ import { getPMDSpecies } from '../../../../shared/lib/pokemon-data';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
+import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { PartnerSelectDialogComponent } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
 import type { PartnerSelectData } from '../../ui/dialog/partner-select-dialog/partner-select-dialog.component';
@@ -30,6 +33,8 @@ import {
     QUIZ_NATURES,
     QUIZ_SCORING,
     addAnswerPoints,
+    askableQuestion,
+    askableQuestionIds,
     leadingNature,
     emptyNatureScores,
     forgetQuizLength,
@@ -50,11 +55,13 @@ import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 export class PersonalityQuizScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly trans = inject(TranslationService);
+    private readonly languagePack = inject(LanguagePackService);
     private readonly databaseService = inject(DatabaseService);
     private readonly saveService = inject(SaveService);
     private readonly music = inject(MusicService);
     private readonly dialogService = inject(DialogService);
     private readonly guildRegistry = inject(RegistryService);
+    private readonly session = inject(PartySessionService);
     private readonly storyState = inject(StoryStateService);
     private readonly uiSfx = inject(UiSfxService);
 
@@ -65,6 +72,8 @@ export class PersonalityQuizScene extends BaseScene {
     private questionIds: string[] = [];
     /** Who opened the quiz, and where they want the player put back. */
     private returnTo: QuizReturn | null = null;
+    /** This visit's wait for a language pack, when there was none to read. The curtain stays down for it. */
+    private textWait?: Promise<void>;
 
     constructor() {
         super(Scenes.PersonalityQuiz);
@@ -76,25 +85,23 @@ export class PersonalityQuizScene extends BaseScene {
         // todo-bt can't do this in prod: Uncaught (in promise) Error: Cannot clear database in production
         // await this.databaseService.clearDatabase();
 
-        // Get nature translations and initialize scores
-        const natures = this.trans.instant('natures');
-        if (!natures) {
-            this.logger.error('Natures translations not found');
-            return;
-        }
-
         // Initialize scores for all possible natures
         this.natureScores = emptyNatureScores();
         this.selectedQuestionIds = [];
         this.currentQuestionIndex = 0;
 
-        // Get all available questions
-        const questions = this.trans.instant('personality_quiz.questions');
-        if (!questions) {
-            this.logger.error('Questions translations not found');
-            return;
+        // Get all available questions, once there is a pack to read them (and
+        // everything else the quiz says) from.
+        this.textWait = undefined;
+        if (!this.readQuestions()) {
+            this.textWait = this.waitForText();
+            try {
+                await this.textWait;
+            } catch (error) {
+                if (error instanceof SceneLoadCancelled) return;
+                throw error;
+            }
         }
-        this.questionIds = Object.keys(questions);
 
         // The first run past its result: a reload on the reveal or the
         // partner pick, or a save the old order left with no Partner, picks
@@ -120,6 +127,39 @@ export class PersonalityQuizScene extends BaseScene {
             return;
         }
         this.askLength();
+    }
+
+    /** Read the pool's ids from the pack; false when there is no question to ask in it. */
+    private readQuestions(): boolean {
+        this.questionIds = askableQuestionIds(this.trans.instant('personality_quiz.questions'));
+        return this.questionIds.length > 0;
+    }
+
+    /**
+     * No language pack came at boot (PMD-ONLINE-HZ): ask again, behind the
+     * loading curtain, and when it still does not come let the card offer
+     * Try again, for as long as the player stays.
+     */
+    private async waitForText(): Promise<void> {
+        // The main menu's rows are still up until the quiz opens its own menu.
+        this.menuController.clear();
+        // At its time limit the card offers Try again rather than lifting:
+        // there is no menu under it yet.
+        this.sceneLoading?.begin(this.scene.key, { onExpire: 'stall' });
+        // Past `init`: a scene started again (that Try again) has its loader
+        // still marked shut down there, which reads as a visit already over.
+        await Promise.resolve();
+        const visit = new SceneLoadVisit(this);
+        try {
+            for (;;) {
+                await visit.wait(this.languagePack.ready());
+                if (this.readQuestions()) return;
+                this.logger.error('Questions translations not found');
+                await visit.wait(new Promise<void>(retry => this.sceneLoading?.askRetry(this.scene.key, { retry })));
+            }
+        } finally {
+            visit.close();
+        }
     }
 
     /**
@@ -155,17 +195,19 @@ export class PersonalityQuizScene extends BaseScene {
         }
 
         const currentQuestionId = this.selectedQuestionIds[this.currentQuestionIndex];
-        const question = this.trans.instant(`personality_quiz.questions.${currentQuestionId}`);
+        const question = askableQuestion(this.trans.instant(`personality_quiz.questions.${currentQuestionId}`));
         const questionScores = QUIZ_SCORING[currentQuestionId];
 
         if (!question || !questionScores) {
             this.logger.error(`Question or scores not found for ${currentQuestionId}`);
+            // On to the next one: stopping here left a menu that did nothing.
+            this.currentQuestionIndex++;
+            this.updateMenuOptions();
             return;
         }
 
         const options: MenuOption[] = Object.entries(question.options).map(
             ([optionId, option]) => ({
-                // @ts-expect-error - option structure is dynamic
                 label: option.text,
                 description: question.title,
                 action: () =>
@@ -252,6 +294,9 @@ export class PersonalityQuizScene extends BaseScene {
             return;
         }
         this.registerStarter(starter);
+        // A retake's starter leads now (`completeQuiz`), so a party or Zosma
+        // has to draw the player as it, as after a leader swap at Chansey.
+        if (!firstQuiz) void this.session.reannounceIdentity();
 
         // Who the player now is — BEFORE the partner pick, so they know who
         // they're choosing a partner FOR.
@@ -331,12 +376,12 @@ export class PersonalityQuizScene extends BaseScene {
      * Who the player is (owner 2026-12-02): the nature's two and its newcomer
      * (owner 2026-12-22) side by side, or after "None of these, let me choose"
      * any of the full list, then "Start as …?".
-     * A gender the player chose in the full list is kept wherever the species
-     * can have it (`keptStarterGender`, owner 2026-12-23). Any other is the
-     * nature's rule (`starterGender`), so a result that disagrees with the
-     * rule where the rule is fixed (a pair's column, the newcomer's row,
-     * a table leaning, a single-gender species) is put right here, and only a tie takes the
-     * dialog's roll. Always a starter; anything else (a dialog closed by
+     * The gender the player confirmed is kept wherever the species can have
+     * it (`keptStarterGender`): both ways to a result ask. A result with no
+     * answer of the player's takes the nature's rule (`starterGender`), so
+     * one that disagrees with the rule where the rule is fixed (a pair's
+     * column, the newcomer's row, a table leaning, a single-gender species)
+     * is put right here, and only a tie takes the dialog's roll. Always a starter; anything else (a dialog closed by
      * something other than its own Yes) is the pair's first, male.
      */
     private async chooseStarter(nature: string): Promise<StarterChoiceResult> {
@@ -428,6 +473,7 @@ export class PersonalityQuizScene extends BaseScene {
         // MusicService, not Phaser sound: the quiz theme follows the master
         // sliders and crossfades from the menu theme
         this.music.play(QUIZ_BGM, { fadeInMs: 400, crossfadeMs: 300 });
+        return this.textWait;
     }
 
     override onShutdown(): void {

@@ -6,22 +6,31 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { HudIconComponent } from '../../../../../shared/components/hud-icon/hud-icon.component';
 import type { PackRoomSet } from '../../../view-3d/rooms/pack-room';
+import { RoomIconComponent } from '../room-icon/room-icon.component';
 import { roomLabel, roomPicture } from '../room-view/room-view.component';
 
 /**
  * Which room is on show, over the view: the one before and the one after,
  * each with its picture, and between them the name, which opens every room
  * at once as pictures to choose from.
+ *
+ * It is as wide as the view, which a list beside it or a small window leaves
+ * little of, and gives way in steps (owner 2026-12-26): first the two
+ * pictures go, then the name is cut short, then only icons are left, the name
+ * a picture of its room, and at the very narrowest in two rows. What is projected before them follows by the same
+ * container, `room-switcher`, to an icon.
  */
 @Component({
     selector: 'app-room-switcher',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '(keydown.escape)': 'close($event)' },
-    imports: [HudIconComponent, LibGameButtonDirective, LibGameSearchComponent, PmdDialogScrollDirective],
+    imports: [HudIconComponent, RoomIconComponent, LibGameButtonDirective, LibGameSearchComponent, PmdDialogScrollDirective],
     template: `
         @if (!titled()) {
         <div class="bar" role="group" [attr.aria-label]="t('packRooms.list')">
+            <!-- The way out of these rooms, where there is one. -->
+            <ng-content select="[roomSwitcherStart]" />
             <button type="button" libGameBtn variant="secondary" data-testid="room-back" [attr.aria-label]="t('packRooms.roomBack', { name: label(before()) })" (click)="go(before())">
                 <app-hud-icon name="chevron-left" />
                 @if (picture(before()); as picture) {
@@ -29,7 +38,12 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
                 }
             </button>
             <button #name type="button" libGameBtn variant="secondary" class="name" data-testid="room-all" [attr.aria-expanded]="open()" (click)="flip()">
-                {{ label(selected()) }}
+                <span class="word" data-testid="room-name">{{ label(selected()) }}</span>
+                @if (picture(selected()); as picture) {
+                    <img class="stands-in" [src]="picture" alt="" />
+                } @else {
+                    <app-room-icon class="stands-in" name="plan" />
+                }
                 <app-hud-icon [name]="open() ? 'chevron-up' : 'chevron-down'" />
             </button>
             <button type="button" libGameBtn variant="secondary" data-testid="room-on" [attr.aria-label]="t('packRooms.roomOn', { name: label(after()) })" (click)="go(after())">
@@ -66,11 +80,25 @@ import { roomLabel, roomPicture } from '../room-view/room-view.component';
     `,
     styles: [
         `
-            :host { position: absolute; inset: var(--ui-space-3); display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); pointer-events: none; z-index: 3; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; --lib-game-btn-padding: 2px 4px; --lib-game-btn-min-height: var(--ui-target-min); --hud-icon-size: var(--ui-icon-sm); }
+            :host { position: absolute; inset: var(--ui-space-3); display: flex; flex-direction: column; align-items: center; gap: var(--ui-space-2); pointer-events: none; z-index: 3; container: room-switcher / inline-size; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.3; --lib-game-btn-padding: 2px 4px; --lib-game-btn-min-height: var(--ui-target-min); --hud-icon-size: var(--ui-icon-sm); --room-icon-size: var(--ui-icon-sm); }
             button { font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
-            .bar { display: flex; gap: 3px; padding: 3px; max-width: calc(100% - 60px); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.88); pointer-events: auto; }
+            .bar { display: flex; gap: 3px; padding: 3px; box-sizing: border-box; max-width: 100%; border-radius: var(--ui-radius-md); background: var(--pmd-place-panel); pointer-events: auto; }
+            .bar > * { flex: none; }
+            .bar button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+            .bar .name { flex: 0 1 auto; min-width: 0; }
+            .word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .bar .stands-in { display: none; }
             .bar img { width: 30px; height: 21px; object-fit: cover; border-radius: 2px; }
-            .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: rgb(8 14 34 / 0.96); pointer-events: auto; }
+            @container room-switcher (max-width: 340px) { .bar button:not(.name) img { display: none; } }
+            @container room-switcher (max-width: 170px) {
+                /* Out of sight, and still what the button is called. */
+                .word { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+                .bar .stands-in { display: inline-flex; }
+            }
+            @container room-switcher (max-width: 150px) { .bar .name { flex: none; } .bar .name app-hud-icon { display: none; } .bar .stands-in { width: 20px; object-fit: cover; } }
+            /* The view dragged as narrow as it goes, at the largest size: two rows of two. */
+            @container room-switcher (max-width: 120px) { .bar { flex-wrap: wrap; justify-content: center; } }
+            .gallery { flex: 0 1 auto; min-height: 0; width: min(100%, 420px); display: flex; flex-direction: column; gap: var(--ui-space-2); box-sizing: border-box; padding: var(--ui-space-3); border-radius: var(--ui-radius-md); background: var(--pmd-place-card); pointer-events: auto; }
             .search { display: flex; }
             .note { margin: 0; }
             .kinds { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--ui-space-3); }

@@ -3,6 +3,7 @@ import type { Home3dYardHouse } from '../services/home-3d-overlay.service';
 import { flatModelAsk } from '../../../shared/config/flat-furniture-3d.config';
 import { flowerSpeciesOf } from '../../../shared/config/flower-genetics';
 import { getFurnitureDef, type FurnitureDef } from '../../../shared/config/furniture-registry';
+import { packsOn } from '../../../shared/config/pack-switch';
 import type { HouseId } from '../../../shared/config/home/house-registry';
 import {
     cropModelId,
@@ -38,11 +39,16 @@ export type CampFurnitureLookup = (furnitureId: string) => FurnitureDef | undefi
  * 2. the structure the plot draws (`structure`): the plain house's or
  *    tent's model, and the only one for a hero on no starter line.
  *
+ * With the art packs on, everyone lives in the packs' tent and house (owner
+ * 2026-12-24): the one of their home's level (`packModel`), then the second
+ * (`season-models.config.ts`).
+ *
  * Every slot a placeholder or a miss, the camp stands the drawn sheet on
  * its plane. Host and visitor read the same facts (a visitor's
  * `structure` is the host's snapshot), so they ask for the same house.
  */
-export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | 'intended'>): string[] {
+export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | 'intended' | 'packModel'>): string[] {
+    if (packsOn()) return [...(house.packModel ? [house.packModel] : []), houseModelId(house.structure)];
     const ids = [house.intended, house.structure].filter((id): id is HouseId => id !== undefined).map(houseModelId);
     return [...new Set(ids)];
 }
@@ -54,10 +60,11 @@ export function camp3dHouseModelIds(house: Pick<Home3dYardHouse, 'structure' | '
  * (`houseModelFootprintPx`), so the 2D body and the 3D walls agree.
  */
 export function camp3dHouseModelId(
-    house: Pick<Home3dYardHouse, 'structure' | 'intended'>,
+    house: Pick<Home3dYardHouse, 'structure' | 'intended' | 'packModel'>,
     registry: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY,
 ): string {
     const chain = camp3dHouseModelIds(house);
+    if (packsOn()) return chain[0];
     return chain.find(id => registry[id]?.status === 'shipped') ?? chain[0];
 }
 
@@ -90,7 +97,6 @@ export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, 
 /**
  * The model the camp's one signpost stands as: the road sign
  * (`PlotFacts.sign`), the crossroads signpost, its 2D art `PLOT_SIGN_ART`.
- * The friend-plot slots are rows of its menu (owner 2026-11-24), not signs.
  */
 export const CAMP_3D_LOT_SIGN_MODEL = 'sign_crossroads';
 

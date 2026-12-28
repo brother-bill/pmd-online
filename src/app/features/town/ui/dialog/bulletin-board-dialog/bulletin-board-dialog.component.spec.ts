@@ -17,6 +17,7 @@ import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '
 import type { GuildEmblem, Mission } from '@singularity/pmd-contracts';
 import { LAMPKEEPERS_EMBLEM } from '../../../services/guild-roll/guild-roll.model';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { rescueClaimLapsed } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
@@ -26,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { By } from '@angular/platform-browser';
+import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -1066,8 +1068,11 @@ describe('BulletinBoardDialogComponent', () => {
         setup(h);
         const abandonMission = vi.fn();
         const setMissionStatus = vi.fn();
+        const updateMissionProgress = vi.fn(async (id: string, patch: Record<string, boolean>) => {
+            missionDocs = (missionDocs as PmdMissionDoc[]).map(doc => doc.id === id ? { ...doc, progress: { ...doc.progress, ...patch } } : doc);
+        });
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs, expireBoardMissions: async () => [],
-            abandonMission, setMissionStatus } });
+            abandonMission, setMissionStatus, updateMissionProgress } });
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob()), progress: {} }];
         const el = await render();
         clickTab(el, 'Accepted');
@@ -1116,6 +1121,8 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.notice).toBe('story.rescue.reclaimed');
         expect(h.complete).toHaveBeenCalledTimes(2);
         expect(TestBed.inject(RescueConfirmService).retrying(42)).toBe(true);
+        // The square may ask for it again after a reload: there is a claim.
+        expect(rescueClaimLapsed(missionDocs[0] as PmdMissionDoc)).toBe(false);
     });
 
     it('says so when a turn-in breaks, and leaves the job on the list', async () => {
@@ -1174,6 +1181,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
         // A job the list leaves out is still asked for: the claim is the last word.
         expect(h.claimOutcome).toHaveBeenCalledTimes(state === 'gone' ? 1 : 0);
+        expect(rescueClaimLapsed(missionDocs[0] as PmdMissionDoc)).toBe(true);
         expect(h.setMissionStatus).not.toHaveBeenCalled();
     });
 
@@ -1475,6 +1483,51 @@ describe('BulletinBoardDialogComponent', () => {
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
     });
 
+    it.each([
+        ['the Pit', 'the-pit', 1],
+        ['another dungeon', 'mt-thunder', 1],
+        ["the rescue's own dungeon", 'tiny-woods', 0],
+    ])('with a run saved in %s, the SOS is claimed only when that run is elsewhere', async (_where, dungeonId, asked) => {
+        const h = rescueProviders([], [{ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] }]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledTimes(asked);
+        expect(noticeOf()).toBe(asked
+            ? enInstant('story.board.notice.claim-failed')
+            : 'You have a saved expedition in Tiny Woods. Finish or abandon it before taking jobs there.');
+    });
+
+    it.each([
+        ['elsewhere', 'mt-thunder', []],
+        ["in the rescue's own dungeon", 'tiny-woods', []],
+        ['elsewhere, a Pit run saved beside it', 'mt-thunder', ['the-pit']],
+        ['elsewhere, an expedition saved beside it', 'mt-thunder', ['mt-blaze']],
+    ])('with the own team waiting for a rescue %s, no SOS is claimed', async (_where, downIn, savedToo) => {
+        const h = rescueProviders([], [
+            ...savedToo.map(dungeonId => ({ id: dungeonId, dungeonId, status: 'active', floorNumber: 3, inventory: [] })),
+            { id: downIn, dungeonId: downIn, status: 'awaiting-rescue', floorNumber: 2, rescueJobId: 41, inventory: [] },
+        ]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77 }) });
+        const acceptMission = vi.fn().mockResolvedValue('accepted');
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], acceptMission } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!.click();
+        await settle();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(acceptMission).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe('story.rescue_code.mission.refusal.sos');
+    });
+
     it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
@@ -1588,9 +1641,9 @@ describe('BulletinBoardDialogComponent', () => {
         [undefined, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [0, false, null, null, ['story.board.aria.claim-rescue', {}]],
         [undefined, true, null, 'Reward claimed: rescue points only', ['story.board.aria.claim-rescue-points-only', {}]],
-        [1, false, '1 rescuer already on the way', 'Set out before the first rescue lands and you get the item too',
+        [1, false, '1 rescuer already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-one', {}]],
-        [3, false, '3 rescuers already on the way', 'Set out before the first rescue lands and you get the item too',
+        [3, false, '3 rescuers already on the way', 'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points',
             ['story.board.aria.claim-rescue-in-time-many', { count: 3 }]],
         [1, true, '1 rescuer already on the way', 'Reward claimed: rescue points only',
             ['story.board.aria.claim-rescue-points-only-on-the-way-one', {}]],
@@ -1615,7 +1668,7 @@ describe('BulletinBoardDialogComponent', () => {
         expect(aria).toBe(enInstant(ariaKey, { team: 'Team Race', ...ariaParams }));
         // The name replaces the row text, so it says what the row says.
         if (onTheWay) expect(aria).toContain(onTheWay);
-        if (count && !rewardClaimed) expect(aria).toContain('Set out before the first rescue lands and you get the item too');
+        if (count && !rewardClaimed) expect(aria).toContain('Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
         if (rewardClaimed) expect(aria).toContain('reward claimed, rescue points only');
         // Accept stays enabled in every case.
         expect(button.getAttribute('aria-disabled')).toBeNull();
@@ -1666,7 +1719,7 @@ describe('BulletinBoardDialogComponent', () => {
             expect(rows.map(row => row.querySelector('app-guild-emblem') !== null)).toEqual([true, true, false, false]);
             const names = rows.map(row => row.querySelector('button')!.getAttribute('aria-label')!);
             expect(names[0]).toBe('Your guildmate. Claim rescue for Team Five: 1 rescuer already on the way. ' +
-                'Set out before the first rescue lands and you get the item too');
+                'Only the first rescue to land gets the item. Everyone else who set out before that still gets their points');
             expect(names[1]).toBe('Your guildmate. Claim rescue for Team Six');
             expect(names[2]).toBe('Claim rescue for Team One');
             expect(loadMine).toHaveBeenCalledOnce();

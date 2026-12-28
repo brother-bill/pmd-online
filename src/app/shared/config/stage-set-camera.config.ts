@@ -49,6 +49,13 @@ export interface StageSetCameraConfig {
     readonly followDeadZone: number;
     /** Seconds one stop-to-stop turn takes (smoothstep). Reduced motion snaps. */
     readonly turnSec: number;
+    /**
+     * A set drawn on every side (the camp, owner 2026-12-25): the player
+     * turns the camera all the way round, by a drag, a held key or stick, or
+     * a button's `step` (radians), eased at `damping` (1/s). `stops` are then
+     * a cinematic's alone. Absent, the camera keeps to its stops.
+     */
+    readonly free?: { readonly step: number; readonly damping: number };
 }
 
 /** The widest stop any stage set may have: an eighth of a turn either side. */

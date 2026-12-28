@@ -86,9 +86,9 @@ export const INPUT_ACTIONS = {
     CAMP_CAMERA_TURN_LEFT: 'camp3d.camera-turn-left',
     CAMP_CAMERA_TURN_RIGHT: 'camp3d.camera-turn-right',
     /**
-     * The camp's 3D view, walking: take focus to its on-screen buttons (the
-     * camera row, and on a phone Decorate in it), and press
-     * again to hand it back to the walk (`Camp3dWalkHostComponent`). Tab
+     * A camp or a room that can only be drawn in 2D: take focus to the
+     * buttons of the notice that says so, and press
+     * again to hand it back to the walk (`View3dFallbackNoticeComponent`). Tab
      * reaches them too, as the browser's own key; this is the pad's way
      * there, and the keyboard's straight one, as `DUNGEON_HUD_FOCUS` is
      * on a floor.
@@ -249,7 +249,7 @@ export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
 export const PAD_STICK = {
     RIGHT_LEFT: 32,
     RIGHT_RIGHT: 33,
-    /** The right stick pushed up (`CAMP_HUD_FOCUS`'s default: the camp's row stands at the top). */
+    /** The right stick pushed up (`CAMP_HUD_FOCUS`'s default: the notice stands at the top). */
     RIGHT_UP: 34,
 } as const;
 
@@ -330,7 +330,7 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: { keys: [','], buttons: [PAD_STICK.RIGHT_LEFT] },
     [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: { keys: ['.'], buttons: [PAD_STICK.RIGHT_RIGHT] },
     // F6, the browser's own "cycle the page's panes" key, as the dungeon's
-    // HUD focus is. On the pad, the right stick pushed UP, toward the row at
+    // HUD focus is. On the pad, the right stick pushed UP, toward the notice at
     // the top of the screen: every button is live on the walked camp (the
     // turns' note above), and R3, the dungeon's, is the camera's recentre
     // here. The stick's sideways flicks stay the turns. A remap moves it

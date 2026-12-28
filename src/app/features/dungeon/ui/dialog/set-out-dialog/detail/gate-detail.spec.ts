@@ -6,6 +6,7 @@ import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
 import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gate-info';
+import { pitOrderInfo } from '../../dungeon-select-dialog/pit-order-info';
 import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
 import { PIT_ENTRY_LEVEL } from '../../../../../../shared/config/pit-config';
@@ -237,7 +238,7 @@ describe('gateDetail', () => {
         expect(detail.foldHint).toBe(true);
     });
 
-    it('the Pit: Trials, no recruiting; the raid: boss-only recruiting, and claimed in words', () => {
+    it('the Pit: Trials, only shinies and bosses join; the raid: boss-only recruiting, and claimed in words', () => {
         const [pit, raid] = specialRows(rowContext(true), { pit: true, raid: { name: 'Kyogre Raid', claimed: true } });
         const pitDetail = gateDetail({ t, row: pit, info: entryInfo(infoContext(), { kind: 'pit' }), storyHere: false, raidClaimed: true });
         expect(pitDetail.kickers.map(k => k.key)).toEqual(['trials']);
@@ -246,7 +247,7 @@ describe('gateDetail', () => {
             [
                 `Floors: ${enInstant('dungeon_select.info.value.floors_endless')}`,
                 enInstant('dungeon_select.info.value.pit_level', { level: PIT_ENTRY_LEVEL }),
-                enInstant('set_out.detail.flag.recruit_none'),
+                enInstant('set_out.detail.flag.recruit_pit'),
             ].join(' · '),
         );
         expect(pitDetail.wildFacts.map(f => f.key)).toEqual(['boss']);
@@ -265,14 +266,16 @@ describe('gateDetail', () => {
                 moves: BALANCE.pitRest.movesPerRun,
             }),
         );
-        // A mini boss every ten floors is told only once they are switched on (doc 103 §7).
+        // A mini boss every ten floors is told of a run in the order of the day alone, and only while they are switched on (doc 103 §7).
+        const pitOrder = pitOrderInfo({ parked: null, alike: () => true, today: '2027-01-04', locale: 'en' });
+        const rulesOf = (order: typeof pitOrder) => entryInfo({ ...infoContext(), pitOrder: order }, { kind: 'pit' }).rules;
         const miniBoss = 'Every 10 floors a mini boss guards the stairs, on a floor of its own. Each player gets 500 Poké and an item for beating it.';
-        expect(pitDetail.rules.includes(miniBoss)).toBe(BALANCE.pitMiniBoss.enabled);
+        expect([rulesOf(pitOrder), rulesOf(null)].map(rules => rules.includes(miniBoss))).toEqual([true, false]);
         const miniSwitch: { enabled: boolean } = BALANCE.pitMiniBoss;
         const shippedMini = miniSwitch.enabled;
         try {
-            miniSwitch.enabled = !shippedMini;
-            expect(entryInfo(infoContext(), { kind: 'pit' }).rules.includes(miniBoss)).toBe(!shippedMini);
+            miniSwitch.enabled = false;
+            expect(rulesOf(pitOrder)).not.toContain(miniBoss);
         } finally {
             miniSwitch.enabled = shippedMini;
         }
@@ -299,7 +302,8 @@ describe('gateDetail', () => {
             pitRest.enabled = false;
             const off = entryInfo(infoContext(), { kind: 'pit' }).rules;
             expect(off).toEqual(pitDetail.rules.filter(rule => !rule.includes('rest floor')));
-            expect(off).toHaveLength(pitDetail.rules.length - 1);
+            // The restock is on a rest floor, so its line goes too
+            expect(off).toHaveLength(pitDetail.rules.length - 2);
         } finally {
             pitRest.enabled = shipped;
         }

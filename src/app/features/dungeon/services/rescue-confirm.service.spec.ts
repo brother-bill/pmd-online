@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { SaveService } from '../../../core/services/save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { rescueClaimLapsed } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { RescueConfirmService, rescueConfirmBackoffMs } from './rescue-confirm.service';
-import { RescueService } from './rescue.service';
+import { RescueService, rescueMissionId } from './rescue.service';
 import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
 const job: RescueJob = {
@@ -10,6 +12,7 @@ const job: RescueJob = {
     teamName: 'Fallen', leaderSpecies: 'Pikachu', status: 'rescued', createdAt: '2026-12-06',
 };
 const tooSoon: RescueCompletionResult = { kind: 'refused', code: 'rescue-too-soon' };
+const lapsed: RescueCompletionResult = { kind: 'refused', code: 'claim-expired' };
 const success: RescueCompletionResult = { kind: 'success', job, reward: 'full' };
 
 /**
@@ -21,14 +24,22 @@ const success: RescueCompletionResult = { kind: 'success', job, reward: 'full' }
 describe('RescueConfirmService', () => {
     const auth = { accountVersion: 1 };
     let complete: ReturnType<typeof vi.fn<RescueService['complete']>>;
+    /** The job's row in the save. */
+    let row: { id: string; progress: Record<string, boolean> };
+    const updateMissionProgress = vi.fn<SaveService['updateMissionProgress']>();
 
     function setup(): RescueConfirmService {
         auth.accountVersion = 1;
         complete = vi.fn<RescueService['complete']>();
+        row = { id: rescueMissionId(42), progress: { reached: true } };
+        updateMissionProgress.mockReset().mockImplementation(async (_id, patch) => {
+            row = { ...row, progress: { ...row.progress, ...patch } };
+        });
         TestBed.configureTestingModule({
             providers: [
                 { provide: RescueService, useValue: { complete } },
                 { provide: PmdAuthService, useValue: auth },
+                { provide: SaveService, useValue: { getMissions: async () => [row], updateMissionProgress } },
             ],
         });
         return TestBed.inject(RescueConfirmService);
@@ -156,6 +167,54 @@ describe('RescueConfirmService', () => {
         await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.retryMs * (BALANCE.rescueConfirm.attempts + 5));
         expect(complete).toHaveBeenCalledTimes(BALANCE.rescueConfirm.attempts + 1);
         expect(confirmer.retrying(42)).toBe(false);
+    });
+
+    it('writes a claim-expired on the job, and asks for it no more by itself', async () => {
+        const confirmer = setup();
+        complete.mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValue(lapsed);
+        await confirmer.confirm(42);
+        expect(rescueClaimLapsed(row)).toBe(false);
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(1));
+        expect(complete).toHaveBeenCalledTimes(2);
+        expect(row.progress).toEqual({ reached: true, claimLapsed: true });
+        await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.maxRetryMs * 5);
+        expect(complete).toHaveBeenCalledTimes(2);
+        expect(confirmer.retrying(42)).toBe(false);
+    });
+
+    it.each([['too soon', tooSoon], ['confirmed', success]] as const)('takes the mark off when the server shows a live claim: %s', async (_case, answer) => {
+        const confirmer = setup();
+        row.progress = { claimLapsed: true };
+        complete.mockResolvedValue(answer);
+        await confirmer.confirm(42);
+        expect(rescueClaimLapsed(row)).toBe(false);
+    });
+
+    it.each([
+        ['no answer', { kind: 'unavailable' }],
+        ['a withdrawn SOS', { kind: 'refused', code: 'rescue-withdrawn' }],
+    ] as const)('leaves the job\'s row alone after %s', async (_case, answer) => {
+        const confirmer = setup();
+        complete.mockResolvedValue(answer);
+        await confirmer.confirm(42);
+        expect(updateMissionProgress).not.toHaveBeenCalled();
+    });
+
+    // Off even if the first ask is dropped: a reload has to ask again.
+    it('takes the mark off a job claimed again before it asks', async () => {
+        const confirmer = setup();
+        row.progress = { claimLapsed: true };
+        complete.mockResolvedValue({ kind: 'unavailable' });
+        await confirmer.reclaimed(42);
+        expect(rescueClaimLapsed(row)).toBe(false);
+        expect(confirmer.retrying(42)).toBe(true);
+    });
+
+    it('still answers when the mark cannot be written', async () => {
+        const confirmer = setup();
+        updateMissionProgress.mockRejectedValue(new Error('closed'));
+        complete.mockResolvedValue(lapsed);
+        expect(await confirmer.confirm(42)).toEqual(lapsed);
     });
 
     it('drops every answer and retry when another account signs in', async () => {

@@ -342,7 +342,8 @@ export function pitEntryInfo(ctx: Pick<GateInfoContext, 't' | 'pitOrder'>): Entr
                       t('dungeon_select.info.pit_rule.resume'),
                   ]
                 : []),
-            ...(BALANCE.pitMiniBoss.enabled
+            // Only a run in the order of the day has them (`DungeonRunService.miniBosses`)
+            ...(BALANCE.pitMiniBoss.enabled && ctx.pitOrder
                 ? [t('dungeon_select.info.pit_rule.mini_boss', {
                       interval: BALANCE.pitMiniBoss.intervalFloors,
                       poke: BALANCE.pitMiniBoss.poke,

@@ -64,10 +64,13 @@ describe('a run\'s number, from the square', () => {
             session: {
                 isActive: () => opts.party ?? false,
                 supportsPartyVotes: () => true,
+                supportsPitOrder: () => true,
                 collectMissionOffers: async () => ({ offers: [], membersCleared: true }),
                 broadcastRunStart: (_id: string, _seed: number, extras: Partial<RunStartPayload>) => told.push(extras),
             },
+            storyClock: { gameDay: () => '2027-01-04' },
             missionPlanAnswer: { acceptedMissions: async () => [], isCleared: async () => true },
+            rejoin: { partyInRun: async () => null },
             settleFloorBoosts: async () => undefined,
             packForRun: async () => undefined,
             pitPartyReady: async () => true,

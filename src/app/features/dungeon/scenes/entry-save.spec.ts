@@ -391,33 +391,37 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
         expect(h.reports).toEqual([]);
     });
 
-    it('(d) a resumed Pit run\'s entry save keeps the copies the resume brought back, not fresh level-5 ones', async () => {
-        const pitParty = [
-            {
-                rosterId: 'hero',
-                species: 'Pikachu',
-                dexNo: 25,
-                level: 14,
-                xp: 2_300,
-                moves: ['thunder-shock', 'quick-attack', 'iron-tail'],
-                moveLinks: [true, true, false],
-                heldItem: null,
-            },
-        ];
-        const h = await harness({
-            pit: true,
-            resume: { floor: 8, belly: 40, inventory: [{ itemKey: 'heal_seed', count: 1 }], pitParty },
+    describe('bag limits off, when a resume carries the town bag', () => {
+        useBagLimits(false);
+
+        it('(d) a resumed Pit run\'s entry save keeps the copies the resume brought back, not fresh level-5 ones', async () => {
+            const pitParty = [
+                {
+                    rosterId: 'hero',
+                    species: 'Pikachu',
+                    dexNo: 25,
+                    level: 14,
+                    xp: 2_300,
+                    moves: ['thunder-shock', 'quick-attack', 'iron-tail'],
+                    moveLinks: [true, true, false],
+                    heldItem: null,
+                },
+            ];
+            const h = await harness({
+                pit: true,
+                resume: { floor: 8, belly: 40, inventory: [{ itemKey: 'heal_seed', count: 1 }], pitParty },
+            });
+            await h.save.addToBag('oran_berry', 2);
+
+            await h.enter();
+
+            const parked = await h.parked();
+            expect(parked).toMatchObject({ floorNumber: 8, mode: 'pit', pitParty });
+            expect(parked?.inventory).toEqual([
+                { itemKey: 'heal_seed', count: 1, sticky: false },
+                { itemKey: 'oran_berry', count: 2, sticky: false },
+            ]);
         });
-        await h.save.addToBag('oran_berry', 2);
-
-        await h.enter();
-
-        const parked = await h.parked();
-        expect(parked).toMatchObject({ floorNumber: 8, mode: 'pit', pitParty });
-        expect(parked?.inventory).toEqual([
-            { itemKey: 'heal_seed', count: 1, sticky: false },
-            { itemKey: 'oran_berry', count: 2, sticky: false },
-        ]);
     });
 
     it.each([
@@ -475,7 +479,7 @@ describe('the entry save: a carried bag is in the home bag or a saved run', () =
 
 describe('resuming with something in the town bag, bag limits on (doc 104 §6)', () => {
     useBagLimits(true);
-    /** Parked before the limits: 120 Oran Berries, 6 stacks of 20 now. */
+    /** Parked before the limits: 120 Oran Berries, far more than one stack now. */
     const parked = [{ itemKey: 'oran_berry', count: 99 }, { itemKey: 'oran_berry', count: 21 }, { itemKey: 'heal_seed', count: 1 }];
     const resume = (): RunResume => ({ floor: 107, belly: 60, inventory: parked });
     const counts = (rows: { itemKey: string; count: number }[]) =>
@@ -545,10 +549,14 @@ describe('resuming with something in the town bag, bag limits on (doc 104 §6)',
     });
 });
 
-it('with bag limits off, a resumed Pit run brings the town bag in as it does today', async () => {
-    const h = await harness({ pit: true, resume: { floor: 3, belly: 60, inventory: [] } });
-    await h.save.addToBag('reviver_seed', 3);
-    await h.enter();
-    expect(h.runBag()).toEqual([{ itemKey: 'reviver_seed', count: 3 }]);
-    expect(await h.homeBag()).toEqual([]);
+describe('bag limits off', () => {
+    useBagLimits(false);
+
+    it('a resumed Pit run brings the town bag in as it does today', async () => {
+        const h = await harness({ pit: true, resume: { floor: 3, belly: 60, inventory: [] } });
+        await h.save.addToBag('reviver_seed', 3);
+        await h.enter();
+        expect(h.runBag()).toEqual([{ itemKey: 'reviver_seed', count: 3 }]);
+        expect(await h.homeBag()).toEqual([]);
+    });
 });

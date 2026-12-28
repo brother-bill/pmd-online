@@ -13,8 +13,9 @@
  * URL, JSON-LD that parses with `@context`, an allowed `@type` and its required
  * fields, breadcrumbs in order over real pages, every internal link and
  * fragment resolving (a generated page or one of its ids, a file in the
- * output, or one of the game's allowed URLs), except an `<a rel="nofollow">`
- * under the caller's one API prefix (`apiLinkPrefix`), https links only, no script but
+ * output, or one of the game's allowed URLs), no link of any kind under the
+ * caller's one API prefix (`apiPostPrefix`), where only a form's button may
+ * go, by POST, and no form that posts anywhere else, https links only, no script but
  * ld+json and a page's own module file (`PAGE_SCRIPT`, empty, from a file in
  * the output), no `on*=` handler, every `<img>` with alt, width and height,
  * every `<th>` with scope, and the footer notice. Site-wide: every page in the
@@ -80,8 +81,8 @@ export interface SiteCheckInput {
     written: readonly string[];
     /** The app's own URLs a page may link to, each with the fragments it takes. */
     spaTargets: Readonly<Record<string, readonly string[]>>;
-    /** The one API path prefix (`/api/x/`) an `<a rel="nofollow">` may link under. See {@link apiLinkProblem}. */
-    apiLinkPrefix: string;
+    /** The one API path prefix (`/api/x/`) a form may post under, and nothing may link to. See {@link formProblems}. */
+    apiPostPrefix: string;
     /** The text every page's `<footer>` must carry. */
     footerNotice: string;
     /**
@@ -232,12 +233,13 @@ export function textLinks(text: string): string[] {
  * Problems with one entry file's links: each that points under a static
  * prefix on `origin` must be a page in `pageIds` (exactly: `/about` is not
  * `/about/`), and its fragment one of that page's ids. Relative links resolve
- * against the root, where both entry files are served.
+ * against the root, where both entry files are served. None may point under
+ * the API prefix.
  */
 export function entryLinkProblems(
     file: string,
     links: readonly string[],
-    options: { origin: string; isStaticPath: (pathname: string) => boolean; pageIds: ReadonlyMap<string, ReadonlySet<string>> },
+    options: { origin: string; apiPostPrefix: string; isStaticPath: (pathname: string) => boolean; pageIds: ReadonlyMap<string, ReadonlySet<string>> },
 ): string[] {
     const problems: string[] = [];
     for (const raw of links) {
@@ -249,6 +251,7 @@ export function entryLinkProblems(
         }
         if (url.origin !== options.origin) continue;
         const pathname = decodeURIComponent(url.pathname);
+        if (pathname.startsWith(options.apiPostPrefix)) problems.push(`${file}: link "${raw}" ${getProblem(options.apiPostPrefix)}`);
         if (!options.isStaticPath(pathname)) continue;
         const ids = options.pageIds.get(pathname);
         if (!ids) {
@@ -381,24 +384,49 @@ function nodeProblems(type: string, node: Record<string, unknown>, pageUrl: stri
     return problems;
 }
 
+/** What is wrong with anything a browser or a crawler GETs under the API prefix. */
+const getProblem = (apiPostPrefix: string): string => `is a GET under ${apiPostPrefix}, where following it can write; only a form may go there, by POST`;
+
 /**
- * The rule for a page's link under the API prefix, which no file answers: it
- * names something below the prefix, with no query or fragment, and carries
- * `rel="nofollow"`, since following it can write (a crawler must not). Null
- * when it is fine. Only an `<a>` is held to this; anything else that points
- * there is asked of the resolver, which refuses it.
+ * Problems with where a page's forms go. A press under the API prefix can
+ * write, so it is a POST, to something below the prefix with no query or
+ * fragment; and a POST goes nowhere else, since every other address here is a
+ * file, which answers none. Asked of each button that submits (its own
+ * `formaction` and `formmethod` before its form's) and of each form, which can
+ * be sent without one.
  */
-export function apiLinkProblem(url: URL, rel: string, apiLinkPrefix: string): string | null {
-    if (url.pathname.length === apiLinkPrefix.length || url.search || url.hash) {
-        return `is not a plain path under ${apiLinkPrefix}`;
+export function formProblems(doc: Document, pageUrl: string, apiPostPrefix: string): string[] {
+    const problems: string[] = [];
+    const ask = (what: string, action: string | null, method: string | null) => {
+        let url: URL;
+        try {
+            url = new URL(action || pageUrl, pageUrl);
+        } catch {
+            problems.push(`${what} "${action}" is not a URL`);
+            return;
+        }
+        const posts = method?.toLowerCase() === 'post';
+        const here = url.origin === new URL(pageUrl).origin && url.pathname.startsWith(apiPostPrefix);
+        if (here && !posts) problems.push(`${what} "${action}": ${getProblem(apiPostPrefix)}`);
+        else if (here && (url.pathname.length === apiPostPrefix.length || url.search || url.hash)) problems.push(`${what} "${action}" is not a plain path under ${apiPostPrefix}`);
+        else if (!here && posts) problems.push(`${what} "${action ?? ''}" posts outside ${apiPostPrefix}`);
+    };
+    for (const form of doc.querySelectorAll('form[action]')) ask('<form> action', form.getAttribute('action'), form.getAttribute('method'));
+    for (const button of doc.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
+        const type = button.getAttribute('type')?.toLowerCase();
+        if (button.localName === 'button' ? type === 'button' || type === 'reset' : type !== 'submit' && type !== 'image') continue;
+        const { form } = button;
+        const own = button.getAttribute('formaction');
+        if (form) ask(`<${button.localName}> formaction`, own ?? form.getAttribute('action'), button.getAttribute('formmethod') ?? form.getAttribute('method'));
+        else if (own !== null) problems.push(`<${button.localName}> formaction "${own}" is in no form, so it does nothing`);
     }
-    return rel.toLowerCase().split(/\s+/).includes('nofollow') ? null : `links under ${apiLinkPrefix} without rel="nofollow"`;
+    return problems;
 }
 
 /** Problems with one parsed page, apart from the site-wide ones. */
 export function pageProblems(
     doc: Document,
-    options: { pageUrl: string; origin: string; apiLinkPrefix: string; footerNotice: string; resolver: LinkResolver },
+    options: { pageUrl: string; origin: string; apiPostPrefix: string; footerNotice: string; resolver: LinkResolver },
 ): string[] {
     const { pageUrl, origin } = options;
     const problems: string[] = [];
@@ -450,10 +478,10 @@ export function pageProblems(
         if (!clean(th.getAttribute('scope'))) problems.push(`<th>${clean(th.textContent).slice(0, 40)}</th> has no scope`);
     }
 
-    const urls: { raw: string; what: string; checkTarget: boolean; anchorRel?: string }[] = [];
+    const urls: { raw: string; what: string; checkTarget: boolean }[] = [];
     for (const element of doc.querySelectorAll('a[href], area[href], link[href]')) {
         const rel = clean(element.getAttribute('rel'));
-        urls.push({ raw: element.getAttribute('href')!, what: `<${element.localName}${rel ? ` rel="${rel}"` : ''}> href`, checkTarget: rel !== 'canonical', ...(element.localName === 'a' ? { anchorRel: rel } : {}) });
+        urls.push({ raw: element.getAttribute('href')!, what: `<${element.localName}${rel ? ` rel="${rel}"` : ''}> href`, checkTarget: rel !== 'canonical' });
     }
     for (const src of scriptSources) urls.push({ raw: src, what: '<script> src', checkTarget: true });
     for (const element of doc.querySelectorAll('img[src], source[src], iframe[src]')) {
@@ -462,12 +490,16 @@ export function pageProblems(
     for (const meta of doc.querySelectorAll('meta[property="og:image"], meta[property="og:url"], meta[name="twitter:image"]')) {
         urls.push({ raw: meta.getAttribute('content') ?? '', what: `<meta ${meta.getAttribute('property') ?? meta.getAttribute('name')}>`, checkTarget: true });
     }
-    for (const { raw, what, checkTarget, anchorRel } of urls) {
+    for (const { raw, what, checkTarget } of urls) {
         let url: URL;
         try {
             url = new URL(raw, pageUrl);
         } catch {
             problems.push(`${what} "${raw}" is not a URL`);
+            continue;
+        }
+        if (url.pathname.startsWith(options.apiPostPrefix)) {
+            problems.push(`${what} "${raw}": ${getProblem(options.apiPostPrefix)}`);
             continue;
         }
         if (url.protocol !== 'https:') {
@@ -480,12 +512,11 @@ export function pageProblems(
             if (!ids.has(fragment)) problems.push(`${what} "${raw}": no id "${fragment}" on this page`);
             continue;
         }
-        const problem =
-            anchorRel !== undefined && url.pathname.startsWith(options.apiLinkPrefix)
-                ? apiLinkProblem(url, anchorRel, options.apiLinkPrefix)
-                : options.resolver.internal(url);
+        const problem = options.resolver.internal(url);
         if (problem) problems.push(`${what} "${raw}": ${problem}`);
     }
+
+    problems.push(...formProblems(doc, pageUrl, options.apiPostPrefix));
 
     const ldTexts = [...doc.querySelectorAll('script')]
         .filter(script => clean(script.getAttribute('type')).toLowerCase() === 'application/ld+json')
@@ -597,7 +628,7 @@ export function checkSite(input: SiteCheckInput): string[] {
             title: clean(doc.title),
             description: clean(doc.querySelector('meta[name="description"]')?.getAttribute('content')),
         });
-        problems.push(...pageProblems(doc, { pageUrl, origin, apiLinkPrefix: input.apiLinkPrefix, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
+        problems.push(...pageProblems(doc, { pageUrl, origin, apiPostPrefix: input.apiPostPrefix, footerNotice: input.footerNotice, resolver }).map(p => `${path}: ${p}`));
         releaseHtml(doc);
     }
     problems.push(...textProblems(texts));
@@ -611,7 +642,7 @@ export function checkSite(input: SiteCheckInput): string[] {
         }
         const text = readFileSync(onDisk, 'utf8');
         const links = /\.html?$/.test(file) ? htmlLinks(parseHtml(text)) : textLinks(text);
-        problems.push(...entryLinkProblems(file, links, { origin, isStaticPath: input.isStaticPath, pageIds }));
+        problems.push(...entryLinkProblems(file, links, { origin, apiPostPrefix: input.apiPostPrefix, isStaticPath: input.isStaticPath, pageIds }));
     }
     return problems;
 }

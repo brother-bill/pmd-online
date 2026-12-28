@@ -98,13 +98,16 @@ export const TOWNSFOLK_ROWS: Readonly<Record<string, TownsfolkRow>> = {
         'story.townsfolk.north.Appraisal_Owner.1',
         'story.townsfolk.north.Appraisal_Owner.2',
     ]),
-    // Nosepass, PMDO's locator.
+    // Nosepass, PMDO's locator, and Kricketune's neighbor (his line 3).
     'north:Locator_Owner': talk([
         'story.townsfolk.north.Locator_Owner.1',
         'story.townsfolk.north.Locator_Owner.2',
         'story.townsfolk.north.Locator_Owner.3',
     ]),
-    // Kricketune, PMDO's music shop.
+    // Kricketune, PMDO's music shop: a counter he never sold from. Croagunk's
+    // Swap Shop took it on 2026-12-21 (`swapshop` in
+    // `guild-grounds-stations.ts`), so he stands on the verge east of
+    // the stall now (`north.json`, (304,176)), Nosepass still beside him.
     'north:Music_Owner': talk([
         'story.townsfolk.north.Music_Owner.1',
         'story.townsfolk.north.Music_Owner.2',

@@ -26,6 +26,8 @@ export interface HomeLooks {
 
 export const NO_LOOKS: HomeLooks = { walls: [], floors: [], windows: [] };
 
+/** What a built room is papered and floored with where the pack has no look of the one asked for: most rooms of the pack have none of their own. */
+export const STAND_IN_LOOK = { Wall: 368, Floor: 369 } as const;
 
 export function readLooks(value: unknown): HomeLooks {
     const { walls, floors, windows } = (value ?? {}) as { walls?: unknown; floors?: unknown; windows?: unknown };

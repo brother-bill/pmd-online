@@ -91,7 +91,7 @@ function deferred() {
 }
 
 describe('plot lighting profiles', () => {
-    it('covers exactly the seven base camps, with bounds and paths matching their maps', () => {
+    it('covers exactly the four base camps, with bounds and paths matching their maps', () => {
         expect(Object.keys(PLOT_LIGHTING).sort()).toEqual(TERRAINS.map(t => t.id).sort());
         for (const terrain of TERRAINS) {
             const map = readDistrictMap(terrainMapJson(terrain.id));
@@ -107,8 +107,6 @@ describe('plot lighting profiles', () => {
             expect(descriptor.imageAbove).toBe(map.aboveImage);
             expect(descriptor.lighting).toBe(profile);
         }
-        expect(litPlotDescriptor(terrainFor('snow')).imageAbove).toBe('feature/district/snow-above.png');
-        expect(PLOT_LIGHTING.snow.aboveOpenings).toEqual([]);
     });
 
     it('keeps each camp descriptor\'s loader identity and ambience', () => {
@@ -156,7 +154,7 @@ describe('plot lighting profiles', () => {
         const restart = vi.fn();
         const subject = {
             ...WALK_HELPERS,
-            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('canyon'),
+            terrain: terrainFor('forest'), viewTerrain: () => terrainFor('cavestop'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
             camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, to3d: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
@@ -264,7 +262,7 @@ describe('plot lighting lifecycle', () => {
             ...WALK_HELPERS,
             structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
             anchors: { door: { x: 200, y: 300 } }, viewStructure: () => selected,
-            scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }),
+            scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0,
             time: { now: 0 }, loadHouseVisual: vi.fn().mockResolvedValue(null),
             sheetLoader: {
                 exists: () => true, textureKey: (_category: string, sheet: string) => sheet,
@@ -329,9 +327,9 @@ describe('plot lighting lifecycle', () => {
             yardOrigin: { x: 0, y: 0 }, yardSet: { destroy },
             refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
-            refreshPropColliders: vi.fn(), followLivePlots: vi.fn(),
+            refreshPropColliders: vi.fn(),
             syncPickups: vi.fn(),
-            yardSize: () => ({ w: 8, h: 4 }),
+            yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0,
             crashReports: { reportRejection: () => vi.fn() },
         };
         methods.watchYard.call(subject); refresh();
@@ -348,7 +346,7 @@ describe('plot lighting lifecycle', () => {
         expect(subject.refreshPropColliders).toHaveBeenCalledTimes(2);
     });
 
-    it('grades both snow layers and animated frame changes without touching labels or room effects', async () => {
+    it('grades both ground layers and animated frame changes without touching labels or room effects', async () => {
         const { scene, lighting, events } = setup();
         const below = new LightingSpriteFixture(), above = new LightingSpriteFixture();
         const water = new LightingSpriteFixture(textureFixture('water'));
@@ -433,7 +431,7 @@ describe('plot lighting lifecycle', () => {
             suspendOutdoorLighting: suspend, resumeOutdoorLighting: resume,
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } }, editor: { setHouseDoor: vi.fn() },
-            visits: { readOnly: () => false }, houseOpen: true, interiorOpen: true, lotView: () => null,
+            visits: { readOnly: () => false }, houseOpen: true, interiorOpen: true,
             viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined },
             attachCamp3d: vi.fn(),
         };
@@ -581,7 +579,7 @@ describe('the authored V2 house on the plot', () => {
                 structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
                 houseVisuals,
                 anchors: { door: { x: 200, y: 300 } }, viewStructure: () => V2,
-                scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), time: { now: 0 },
+                scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), structureDepth: () => 0, time: { now: 0 },
                 loadHouseVisual: vi.fn().mockResolvedValue(visual),
                 sheetLoader: {
                     exists: () => true, textureKey: (_category: string, sheet: string) => `sheet:objects:${sheet}`,

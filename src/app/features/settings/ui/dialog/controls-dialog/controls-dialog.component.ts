@@ -6,7 +6,7 @@ import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@si
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
-import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { InputDeviceService, TOUCH_DECK_FAMILY, padGlyph } from '../../../../../core/services/input/input-device.service';
 import { Home3dOverlayService } from '../../../../home/services/home-3d-overlay.service';
 import {
     CAMP_3D_CAMERA_ACTIONS,
@@ -36,6 +36,7 @@ import {
     FLOOR_USE_KEYS,
     GROUP_INTRO_KEYS,
     GROUP_LABEL_KEYS,
+    TOUCH_INTRO_KEYS,
     keyName,
     padButtonName,
 } from '../../../../../shared/lib/controls-labels/controls-labels';
@@ -128,7 +129,7 @@ interface ControlsSection {
                         {{ t(groupLabelKeys[section.id]) }}
                     </h3>
                     @for (key of groupIntroKeys[section.id] ?? []; track key) {
-                        <p class="hint">{{ t(key) }}</p>
+                        <p class="hint">{{ introText(key) }}</p>
                     }
                     @if (section.shared.length > 0) {
                         <p class="hint">{{ sharedNote(section) }}</p>
@@ -335,7 +336,8 @@ export class ControlsDialogComponent {
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting, and so
      * is a key refused for its sake. Today that is only the home's 3D view
-     * key and its camera, the camp's camera and its row's focus key
+     * key and its camera, the camp's camera and the way to the
+     * notice a failed 3D view leaves
      * (`BALANCE.home3dEnabled`, and a camp in `CAMP_3D_TERRAINS`), and the
      * lake's Cheer (`BALANCE.sharedPier`).
      */
@@ -426,6 +428,21 @@ export class ControlsDialogComponent {
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
+    }
+
+    /**
+     * A line above a section's rows. On touch, Wait's line names the touch
+     * deck's two buttons: Sprint's as bound (the deck plays as a pad), and
+     * Ⓐ, the floor's fixed attack.
+     */
+    protected introText(key: string): string {
+        const touchKey = this.inputDevice.isTouch() ? TOUCH_INTRO_KEYS[key] : undefined;
+        if (!touchKey) return this.t(key);
+        const sprint = this.bindings.buttonsFor(INPUT_ACTIONS.SPRINT)[0] ?? LibGamepadButton.B;
+        return this.t(touchKey, {
+            sprint: padGlyph(sprint, TOUCH_DECK_FAMILY),
+            attack: padGlyph(LibGamepadButton.A, TOUCH_DECK_FAMILY),
+        });
     }
 
     protected actionName(action: InputAction): string {

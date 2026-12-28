@@ -150,7 +150,8 @@ scrolling, and paging it would be worse than the scrollbar.
 | `kecleon-shop-dialog` | `.grid` | chooser | **icon grid — shipped, §6c** (a cursor list first, §7b). A cell is the ware's icon with its PRICE as the badge; all three tabs still share ONE list, and the name, the stock and the shortfall follow its cursor into the label, and everything (the description included) into the Buy panel beside the grid, the one place it is drawn (§6g) |
 | `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; Bag measures its window, while the bounded four-move set renders together in a content-sized panel; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |
-| `dojo-dialog` | `.tab-panel` | chooser (one tab of three) | **cursor list — shipped, §7b.** Only Mazes is a chooser; Belts & Prizes has nothing pressable, so `[scroll]` is bound — `none` on the ladder, `body` on the reading tabs |
+| `dojo-dialog` | `.tab-panel` | chooser (two tabs of four) | **cursor list — shipped, §7b.** Mazes and Prizes are choosers; Spar and Belts have nothing pressable, so `[scroll]` is bound — `none` on the two lists, `body` on the reading tabs |
+| `dojo-dialog` › `dojo-prize-wall` | the pane | chooser | **cursor list — shipped 2026-12-27.** The Prizes tab: a row is three lines and one Trade button, which keeps focus (`aria-disabled`) when it cannot buy |
 | `team-log-dialog` | `.tab-panel` | **neither** — reference page + transcript | **§7a's third row, 2026-09-14.** Nothing on a Charter row can be pressed, eight fixed rows cannot overflow, and the Town page is a `role="log"` §8 fences. It hands the scroll back to the body instead of declaring one |
 | `home-residents-dialog` | `.lists` | chooser ×2 | **icon grid + tabs — shipped, §6c** (was two cursor lists, §7b). The two stacked lists became two TABS, and each tab an `appPmdIconGrid`: measured 2 candidate rows on a 1080p desktop before, 36 icons after |
 | `home-visit-dialog` | `.tab-panel` | chooser | **cursor list — shipped, §7b.** One button a card; the Directory's two lists became one with the live peers pinned first |
@@ -428,6 +429,9 @@ helper.
   delta decides. A wheel event less than `BALANCE.listWheelGapMs` (180 ms)
   after the last one is the same gesture and turns nothing, so a trackpad's
   inertia turns one page, not ten.
+- A list with a declared count inside a column that scrolls (the make-room
+  panel's storage, 2026-12-27) leaves the wheel to the column: its page can be
+  taller than the column shows.
 - A list of ONE page leaves the wheel alone, so a column that scrolls still
   scrolls under a short list. A list with more pages cancels the scroll for
   the whole gesture, at an end too: no free scrolling inside a list (§8),
@@ -1740,7 +1744,7 @@ from §3.4 wherever the dialog previews a row on hover.
 | `hub-menu.component` | cursor list ×1, browse pages only | The first NON-dialog adopter, and the one that tests §7a's "no third roving model" rule from the awkward side. It sits over a Phaser canvas, not in a CDK pane, so it cannot hand DOM focus around and keeps its own `document:keydown` + pad handling (gated on `hasOpenDialogs()` and its own open state, exactly as §3.3 anticipated). The split is INPUT here, CURSOR in the directive: `navigate()` calls `moveCursor()` rather than keeping an index, so there is one cursor and one window. The five-entry main page is not windowed and still wraps; the browse pages clamp, because they have chevrons that would otherwise contradict themselves |
 | `home-residents-dialog` | cursor list ×2 | One control a row, and the same two-list shape storage established (refcounted L1/R1 + a focus filter, §3.3). The candidate side is the roster-sized one §5.1 predicted would converge: what is windowed here is the VIEWPORT over an array already in hand, and paging the DATA underneath changes nothing about it — which is the whole point of keeping the two mechanisms apart. A full house switches the Move-in buttons to `aria-disabled` instead of `disabled`, so the rows stay in the cursor's walk and pressing one says WHY |
 | `home-visit-dialog` | cursor list ×1, three tabs | One button a card. The Directory tab's two lists (live peers, public homes) became ONE with the live rows pinned first — two rails for a section that is empty unless a teammate happens to be on the road is a price storage pays because both of its lists always have contents. Rows are uniform WITHIN a tab, which is all a window needs, and `blurb` is `string | null` rather than optional so a tab cannot end up with one short row among tall ones |
-| `dojo-dialog` | cursor list on ONE tab | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
+| `dojo-dialog` | cursor list on ONE tab (two since 2026-12-27, with Prizes) | The first dialog where the answer is "not every tab". A bout row is three lines and one Fight button; a Belts row has nothing to press, and a cursor on a row that selects nothing is what §8 fences. `[scroll]` is bound per tab — the two-mode shape the gate and the register already use. A locked bout keeps a focusable `aria-disabled` button stating the belt it wants, instead of the inert `<span>` it was |
 | `bulletin-board-dialog` | cursor list ×1, five tabs | One control a row — including the already-accepted rows, which used to be an inert `<span>` and are now an `aria-disabled` button, because a row that cannot take focus breaks "cursor index n is row n". The hard part was §7's warning about variable-height cards, and the fix is structural: the action column moved BESIDE the two text lines rather than under them, every line ellipses, and the pinned notes stay outside the list as the prose they are |
 
 **How the sweep is fenced.** Three things, and the split between them is the
@@ -2003,7 +2007,7 @@ role. It is unverified, not verified-green.
       the window (2026-11-03)
 - [x] `rescue-reward-dialog` — the bounded-`.pane` idiom, so a small pick
       does not get a 92dvh panel
-- [x] `dojo-dialog` — the ladder windows, Belts & Prizes keeps the body
+- [x] `dojo-dialog` — the ladder windows (and since 2026-12-27 Prizes), Belts keeps the body
       scroll; `[scroll]` bound per tab
 - [x] `team-log-dialog` — §7a's THIRD row: not a chooser, hands the scroll
       back to the body

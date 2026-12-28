@@ -82,6 +82,7 @@ describe('a story run parks and comes back as itself (R73)', () => {
             run,
             db: { listRunStates: vi.fn(async () => states) },
             session: { isActive: () => company, hasCompany: () => company },
+            resumeWithParty: async () => false,
             startPartyRun,
             packForRun: vi.fn(async () => undefined),
             settleFloorBoosts: vi.fn(async () => undefined),

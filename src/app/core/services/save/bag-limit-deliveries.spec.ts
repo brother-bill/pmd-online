@@ -20,6 +20,7 @@ import { SaveService } from './save.service';
  */
 const SEED = 'reviver_seed';
 const LIMIT = bagLimitFor(SEED)!;
+const BERRIES = bagLimitFor('oran_berry')!;
 const STACK = BALANCE.itemStackCap;
 const TIER1 = rankForRp(0);
 /** Every slot but one, so the Seeds have a single stack. */
@@ -168,7 +169,7 @@ describe('a delivery to a bag with one slot for it', () => {
     it('a run of many items comes home whole, stopped at any write', async () => {
         const goods = [
             { itemId: SEED, qty: 15, stickyQty: 2 },
-            { itemId: 'oran_berry', qty: 25 },
+            { itemId: 'oran_berry', qty: BERRIES + 5 },
             { itemId: 'escape_orb', qty: 3 },
             { itemId: 'power_band', qty: 2 },
         ];
@@ -182,7 +183,7 @@ describe('a delivery to a bag with one slot for it', () => {
             s.reload();
             if (stopped) await bring(s);
             expect(s.count(), `write ${write}`).toEqual({ bag: 15, storage: STACK - 1, locked: 0, owed: 0 });
-            expect(s.count('oran_berry')).toEqual({ bag: 20, storage: 0, locked: 0, owed: 5 });
+            expect(s.count('oran_berry')).toEqual({ bag: BERRIES, storage: 0, locked: 0, owed: 5 });
             expect(s.count('escape_orb')).toEqual({ bag: 0, storage: 0, locked: 0, owed: 3 });
             expect(s.count('power_band')).toEqual({ bag: 0, storage: 0, locked: 0, owed: 2 });
             expect(s.receipts()).toEqual([]);

@@ -2,7 +2,7 @@ import { Injector } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { HomeVisitStore } from '../services/home-visit.store';
-import { FriendPlotsService } from '../services/friend-plots.service';
+import { PlotRefundsService } from '../services/plot-refunds.service';
 import type { VisitTarget } from '../services/home-visit.store';
 import { HomeService } from '../services/home.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
@@ -59,7 +59,7 @@ function visitStore() {
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: { buildMine: async () => null, fetchHome: async () => null } },
-            { provide: FriendPlotsService, useValue: { mineChanged: () => 0, viewerId: () => null, plots: async () => ({ ok: false }) } },
+            { provide: PlotRefundsService, useValue: { refresh: async () => undefined } },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
@@ -131,8 +131,12 @@ function plot() {
         loadAnimatedProps: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
         watchYardPieces: vi.fn(),
+        // Where the house and the shop stand (`plot-moved-house.spec.ts`).
+        standSpots: vi.fn(async () => undefined),
+        watchSpots: vi.fn(),
         watchYardDoor: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
+        plotRefunds: { refresh: async () => undefined },
         crashReports: { reportRejection: () => () => undefined },
         // The camp's 3D view (ticket #3303): the pilot is dark, so the stage attaches nothing.
         camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), to3d: vi.fn() },
@@ -171,9 +175,9 @@ function plot() {
 describe('a plot stage is owned by the visit operation it was reset under', () => {
     describe('the early layout read', () => {
         const transitions = {
-            'own plot → a visit': { before: [] as VisitTarget[], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'garden' },
+            'own plot → a visit': { before: [] as VisitTarget[], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'spring' },
             'a visit → own plot': { before: [CHANSEY], change: (store: HomeVisitStore) => store.end(), wanted: 'forest' },
-            'a visit → the same house again': { before: [CHANSEY], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'garden' },
+            'a visit → the same house again': { before: [CHANSEY], change: (store: HomeVisitStore) => void store.begin(CHANSEY), wanted: 'spring' },
         };
         for (const [name, transition] of Object.entries(transitions)) {
             it(`${name}: the retired stage picks no layout, and the next stage picks the new owner's`, async () => {
@@ -193,7 +197,7 @@ describe('a plot stage is owned by the visit operation it was reset under', () =
                 await settle();
                 const descriptor = await scene.resolveDescriptor.call(f.subject);
                 expect((f.subject['terrain'] as { id: string }).id).toBe(transition.wanted);
-                expect(descriptor.key).toBe(terrainFor(transition.wanted as 'garden').descriptor.key);
+                expect(descriptor.key).toBe(terrainFor(transition.wanted as 'spring').descriptor.key);
             });
         }
     });

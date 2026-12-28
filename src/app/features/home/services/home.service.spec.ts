@@ -13,6 +13,7 @@ import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
+import { HOME_PLAN_START } from '../view-3d/rooms/home-plan';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -207,6 +208,10 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(Object.keys(sent.pack).sort()).toEqual(['pieces', 'rooms', 'ways']);
             save.home['placed'] = kept([]);
             expect(await service.buildMine()).not.toHaveProperty('pack');
+            // Rooms that were built are a home of its owner's, with nothing in them too.
+            const plan = { rooms: HOME_PLAN_START.rooms.slice(0, 1), ways: {} };
+            save.home['placed'] = [{ ...kept([])[0], rooms: { 'home-1': { plan } } }];
+            expect(await service.buildMine()).toMatchObject({ pack: { rooms: plan.rooms, pieces: [] } });
         } finally {
             usePacks(false);
         }
@@ -703,7 +708,7 @@ describe('HomeService (doc 22 §6.2)', () => {
 
         it('round-trips unchanged through the canonical PUT and visit, and a guest\'s sanitiser keeps it', async () => {
             story.hero = 'Piplup';
-            save.home = { ...save.home, terrain: 'snow' };
+            save.home = { ...save.home, terrain: 'cliff' };
             auth.signedIn = true;
             const put = await answered(service.publishNow(), 'PUT', MINE);
             expect(put.result).toBe(true);
@@ -715,7 +720,7 @@ describe('HomeService (doc 22 §6.2)', () => {
             const visit = (await answered(service.fetchVisitHome(String(owner.userId)), 'GET', visitUrl('42'), {
                 body: { owner, layout: stored, updatedAt: stored.updatedAt },
             })).result!;
-            expect(visit.snapshot).toMatchObject({ tier: 1, terrain: 'snow', house: 'h1s13' });
+            expect(visit.snapshot).toMatchObject({ tier: 1, terrain: 'cliff', house: 'h1s13' });
             expect(sanitizeHomeSnapshot(JSON.parse(JSON.stringify(visit.snapshot)))!.house).toBe('h1s13');
             // Building and publishing are reads: nothing about the pick was rewritten.
             expect(save.home['house']).toBeUndefined();

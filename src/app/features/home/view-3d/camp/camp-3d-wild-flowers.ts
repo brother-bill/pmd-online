@@ -3,17 +3,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CAMP_3D } from '../../config/camp-3d.config';
-import type { CampBiomeBlades, CampBiomeHedge, CampBiomeWildFlower, CampBiomeWildFlowers } from '../../config/camp-biome.config';
+import type { CampBiomeBlades, CampBiomeWildFlower, CampBiomeWildFlowers } from '../../config/camp-biome.config';
 import type { PlotFacts } from '../../services/plot-scene-source';
 import { FLOWER_COLOUR_TINT, type FlowerColour, type FlowerSpecies } from '../../../../shared/config/flower-genetics';
 import { flowerModelId } from '../../../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../../../shared/lib/graphics/graphics-settings';
 import { FLOWER_PETALS_MATERIAL } from './camp-3d-flower';
-import { HEDGE_DEPTH, SHRUB_REACH } from './camp-3d-foliage-geometry';
 import { clearOfKeepOut, compose, instanced, show } from './camp-3d-foliage';
 import type { FoliageKeepOut } from './camp-3d-foliage-ground';
 import { grassGround } from './camp-3d-grass';
-import { hedgeSpecimens } from './camp-3d-hedge';
 import { lawnNoiseAt, lawnPatch, lawnTopAt } from './camp-3d-lawn-height';
 import { stylize, type FoliageUniforms } from './camp-3d-materials';
 import { campWildFlowersShown, type CampWildFlowerDraws } from './camp-3d-wild-flower-host';
@@ -33,7 +31,7 @@ import type { CampWorld, WorldRect } from './camp-world';
  *   (`camp-3d-wild-flowers:<terrain>`), never the gameplay RNG or the
  *   forest's own stream, so the trees, bushes, ferns and rocks stand where
  *   they did. Each plant alone on the open lawn, `spacing` from any other,
- *   off every keep-out, sign, hedge and walk-up point, its bloom over the
+ *   off every keep-out, sign and walk-up point, its bloom over the
  *   lawn where it stands; a water kind's one or two in the shallows of the
  *   camp's water.
  * - **Draws** (`wildFlowerParts`): each model is taken apart ONCE, when it
@@ -58,17 +56,12 @@ import type { CampWorld, WorldRect } from './camp-world';
  * arrival): a circle of `CAMP_3D.wildFlowers.stationClear` round every walk-up
  * and arrival point of the map (`PlotFacts.stations`), the road sign and
  * Sudowoodo's stand, and round each way off's
- * trigger that far past its corners; and `hedgeClear` past the reach of
- * a hedge row's whole depth (`cover.hedges`, the Garden's: `HEDGE_DEPTH`
- * off its line, which every plant of `hedgePlants` stands inside) and each
- * specimen shrub's reach in the meadows behind them, so a
- * bed's singles stand beside a hedge or a shrub, never in it. World units; `worldPerPx`
+ * trigger that far past its corners. World units; `worldPerPx`
  * the field's.
  */
 export function campFlowerKeepOut(
     facts: Pick<PlotFacts, 'stations' | 'sign' | 'wares' | 'exits'>,
     worldPerPx: number,
-    hedges: readonly CampBiomeHedge[] = [],
 ): FoliageKeepOut[] {
     const r = CAMP_3D.wildFlowers.stationClear;
     const points = [...(facts.stations ?? []), ...(facts.sign ? [facts.sign] : []), ...(facts.wares ? [facts.wares] : [])];
@@ -76,21 +69,6 @@ export function campFlowerKeepOut(
     for (const { trigger } of facts.exits ?? []) {
         const half = Math.hypot(trigger.w, trigger.h) / 2;
         out.push({ x: (trigger.x + trigger.w / 2) * worldPerPx, z: (trigger.y + trigger.h / 2) * worldPerPx, r: half * worldPerPx + r });
-    }
-    // Each row's whole depth (`HEDGE_DEPTH`), as circles along its line half that depth apart.
-    for (const { points, scale } of hedges) {
-        const depth = HEDGE_DEPTH * scale;
-        for (let i = 1; i < points.length; i++) {
-            const [ax, az] = points[i - 1];
-            const [bx, bz] = points[i];
-            const n = Math.max(1, Math.ceil((Math.hypot(bx - ax, bz - az) * worldPerPx) / (depth / 2)));
-            for (let k = 0; k <= n; k++) {
-                out.push({ x: (ax + ((bx - ax) * k) / n) * worldPerPx, z: (az + ((bz - az) * k) / n) * worldPerPx, r: depth * 1.1 + CAMP_3D.wildFlowers.hedgeClear });
-            }
-        }
-    }
-    for (const { x, z, s, kind } of hedgeSpecimens(hedges, worldPerPx)) {
-        out.push({ x, z, r: SHRUB_REACH[kind] * s + CAMP_3D.wildFlowers.hedgeClear });
     }
     return out;
 }
@@ -210,26 +188,13 @@ export function scatterWildFlowers(world: CampWorld, flowers: CampBiomeWildFlowe
     const footAt = (px: number, pz: number) => world.heightAt(px, pz) - FOOT_SINK;
 
     if (flowers.meadow.length) {
-        // A camp whose beds are painted (the Garden's) keeps its meadow to them.
-        const wpp = world.field.worldPerPx;
-        const areas = flowers.areas?.map(r => ({ x0: r.x * wpp, z0: r.y * wpp, x1: (r.x + r.w) * wpp, z1: (r.y + r.h) * wpp }));
-        const meadow = areas
-            ? (x: number, z: number) => lawnOk(x, z) && areas.some(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)
-            : lawnOk;
-        const areaTotal = areas?.reduce((sum, r) => sum + (r.x1 - r.x0) * (r.z1 - r.z0), 0) ?? 0;
         const { camp } = world;
         const spot = (): [number, number] => {
-            if (areas) {
-                // A bed by its area.
-                let pick = rng() * areaTotal;
-                const r = areas.find(area => (pick -= (area.x1 - area.x0) * (area.z1 - area.z0)) <= 0) ?? areas[areas.length - 1];
-                return [r.x0 + rng() * (r.x1 - r.x0), r.z0 + rng() * (r.z1 - r.z0)];
-            }
             // Most in the camp, the rest in the lawn round it.
             const off = rng() < config.inCamp ? 0 : config.offEdge;
             return [camp.x0 - off + rng() * (camp.x1 - camp.x0 + 2 * off), camp.z0 - off + rng() * (camp.z1 - camp.z0 + 2 * off)];
         };
-        singles(flowers.meadow, count(config.singles), 200, spot, meadow, footAt, false);
+        singles(flowers.meadow, count(config.singles), 200, spot, lawnOk, footAt, false);
     }
 
     const shore = flowers.shore ?? [];

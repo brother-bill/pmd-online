@@ -598,7 +598,8 @@ export const RECIPES: readonly RecipeDef[];
 - a `scroll` recipe has at least one source;
 - a `story` or `rank` recipe has a `taughtBy` of its own kind and no
   `themeTags`, and a rank tier is a real `RANK_TIERS` row;
-- every starter is a `table` recipe, so the first table can make all of them;
+- every starter PIECE is a `table` recipe, so the first table can make it;
+- whatever another recipe needs is a starter (§3.2, 2026-12-23);
 - the station graph has no cycle that only crafting can enter. For example,
   the Anvil is made from raw stone and ore, never from ingots (§10);
 - the §7 invariants.
@@ -636,6 +637,15 @@ needs no Anvil. `CraftingService.known` is the starter set unioned with the
 save, so a save from before the content ticket knows the four new starters
 with no write.
 
+**Changed (2026-12-23):** the starter set is now 23 recipes: the eight above,
+and every material and tool another recipe needs (`iron_ingot`, `cloth`,
+`string`, `glass`, `paper`, `dye`, and the tongs, axe, pickaxe, shovel,
+chisel, needle, scissors, paintbrush and ruler). Each still needs its trade
+open at the table. Before, 177 of the 214 scroll recipes could not be made when
+they were learned, because each waited on a second scroll, and one of those
+took 160 to 490 clears to turn up. Now only the golden Watering Can waits, on
+the copper one. The haul's `basicRecipes` weighting went with the basics.
+
 ### 3.3 Recipe scrolls go straight into the known set
 
 A scroll is **never a bag item**. Buying, finding or winning one adds its
@@ -657,8 +667,9 @@ clutter this avoids.
 | Biome haul rare roll | §2.1. Drawn among **unknown** recipes tagged for the dungeon's tags. | cannot drop a known one. Nothing drops if none are left. |
 | Prize walls | a new `'recipe'` prize kind on the Play Yard wall (`YardPrizeKind` at `yard-prizes.ts:17`, sale list at `:125`) and the pond wall (`FishingPrizeKind` at `fishing.config.ts:244`). It carries a `recipeId`. | the wall shows it as owned once known, the same way furniture prizes read `prizesOwned` |
 
-The dojo has no prize wall yet (`dojo-tickets.ts:12`), and the casino has no
-prize exchange. Neither is a v1 source. The unlock ledger's `prizeSource` is
+The dojo's prize wall (since 2026-12-27, doc 25 §2.2) sells a hat and
+furniture and no recipe, and the casino has no prize exchange. Neither is a
+v1 source. The unlock ledger's `prizeSource` is
 **not** involved: it is a two-value enum for Pokémon recruits
 (`libs/pmd-shared/pmd-contracts/src/unlock-ledger.ts:144-158`).
 

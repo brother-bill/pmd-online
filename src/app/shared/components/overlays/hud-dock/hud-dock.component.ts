@@ -12,6 +12,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { TouchDeckService } from '../../../../core/services/touch-device/touch-deck.service';
+import { UprightLayoutService } from '../../../../core/services/touch-device/upright-layout.service';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
     HUD_DOCK_INLINE_SIZE_VAR,
@@ -199,6 +200,11 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
             }
         </div>
         }
+        <!-- The floor's log on the picture of a phone held upright: out of
+             every row and never measured either. -->
+        @for (item of dock.pictureItems(); track item.id) {
+        <div class="hud-dock-picture"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        }
     `,
     styles: [
         `
@@ -274,6 +280,19 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 max-width: none;
             }
 
+            /* The dungeon floor's log: the lane is its floor, so the bar keeps
+               clear of no more than that. Over the bar it starts where the
+               bar does, and is what the Face button leaves. */
+            .hud-dock-start:has(.chat-panel.lean) {
+                width: min(calc(140px + 4.5em), calc(100dvw - 24px));
+                max-width: none;
+            }
+
+            .hud-dock-start:has(.chat-panel.over-bar) {
+                width: max(calc(140px + 4.5em), 48%);
+                left: max(0px, calc(var(--hud-bar-inline-start, 12px) - 12px));
+            }
+
             /* The float lane (owner 2026-12-09), out of the flow like the
                start lane, and left out of every reach publish() writes. On
                a desktop it stands over the end row, at the box's right
@@ -292,6 +311,10 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                 pointer-events: none;
             }
 
+            .hud-dock-picture {
+                display: contents;
+            }
+
             /* Same query as TOUCH_DEVICE_QUERY in touch-device.service.ts. */
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
                 :host {
@@ -299,12 +322,17 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                        the containing block); --pmd-touch-shoulder-h is the
                        deck's L / ! / START / R band, which the dock must not
                        cover. */
-                    top: calc(100% + var(--pmd-touch-shoulder-h, 64px) + 8px);
+                    top: calc(100% + var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 8px);
                     right: 8px;
                     bottom: auto;
                     left: 8px;
                     flex-wrap: wrap;
                     align-items: start;
+                    /* From this box up to the top of the dungeon's bar: what
+                       rests on the picture stands on it. */
+                    --hud-dock-over-bar: calc(
+                        100% + var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 8px + var(--hud-bar-block-size, 0px)
+                    );
                 }
 
                 .hud-dock-start {
@@ -317,7 +345,7 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                    placed under it; the float lane goes up into the strip's
                    own bottom-right corner instead, over the game view. */
                 .hud-dock-float {
-                    bottom: calc(100% + var(--pmd-touch-shoulder-h, 64px) + 16px);
+                    bottom: calc(100% + var(--pmd-touch-band-gap, var(--pmd-touch-shoulder-h, 64px)) + 16px);
                 }
             }
 
@@ -402,6 +430,17 @@ export function hudDockClearance(parts: readonly Box[], box: Box): HudDockCleara
                     width: max(var(--lane-open), var(--lane-gap));
                 }
 
+                /* PhoneLayoutService.logOverBar: the log's line rests on the dungeon's bar here too, between
+                   the stick and the diamond, not in the top left. */
+                :host(.deck-corners) .hud-dock-start:has(.chat-panel.over-bar.resting) {
+                    position: fixed;
+                    top: auto;
+                    bottom: 12px;
+                    left: var(--pmd-touch-bar-left, 12px);
+                    width: calc((100vw - var(--pmd-touch-bar-left, 0px) - var(--pmd-touch-bar-right, 0px)) * 0.5);
+                    max-width: none;
+                }
+
                 /* Off a floor there is no party column and no HP to stand
                    between: the corner itself, at a reading measure. */
                 :host(.deck-corners) .hud-dock-start:has(.chat-panel:not(.in-dungeon)) {
@@ -477,6 +516,7 @@ export class HudDockComponent {
     protected readonly dock = inject(HudDockService);
     /** The touch buttons are up over the bottom corners: the dock hangs from the top. */
     protected readonly corners = inject(TouchDeckService).corners;
+    private readonly upright = inject(UprightLayoutService);
     private readonly trans = inject(TranslationService);
     protected readonly hasItems = computed(() => this.dock.items().some(item => item.side() !== 'view' && item.side() !== 'beside'));
 
@@ -525,6 +565,8 @@ export class HudDockComponent {
         afterRenderEffect(() => {
             this.dock.items();
             this.corners();
+            // Upright, the row moves from over the dock to under it.
+            this.upright.plan();
             watchLane();
             publish();
         });

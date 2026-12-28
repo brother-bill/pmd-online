@@ -70,10 +70,7 @@ const BEFORE: Readonly<Partial<Record<TerrainId, { readonly share: number; reado
     forest: { share: 1, shrubs: { software: 14, low: 60 } },
     cavestop: { share: 0.7, shrubs: { software: 0, low: 0 } },
     spring: { share: 0.85, shrubs: { software: 0, low: 0 } },
-    snow: { share: 0, shrubs: { software: 0, low: 0 } },
-    garden: { share: 1, shrubs: { software: 0, low: 0 } },
     cliff: { share: 0.5, shrubs: { software: 0, low: 0 } },
-    canyon: { share: 0.45, shrubs: { software: 0, low: 0 } },
 };
 
 /**
@@ -102,33 +99,12 @@ const AFTER: Readonly<Partial<Record<TerrainId, Readonly<Record<Preset, { readon
         high: { grass: [144500, 63580], shrubs: 52 },
         ultra: { grass: [170000, 74800], shrubs: 62 },
     },
-    snow: {
-        software: { grass: [], shrubs: 0 },
-        low: { grass: [], shrubs: 0 },
-        medium: { grass: [], shrubs: 7 },
-        high: { grass: [], shrubs: 10 },
-        ultra: { grass: [], shrubs: 13 },
-    },
-    garden: {
-        software: { grass: [0, 0], shrubs: 0 },
-        low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [120000, 52800], shrubs: 20 },
-        high: { grass: [170000, 74800], shrubs: 28 },
-        ultra: { grass: [200000, 88000], shrubs: 35 },
-    },
     cliff: {
         software: { grass: [0, 0], shrubs: 0 },
         low: { grass: [0, 0], shrubs: 0 },
         medium: { grass: [60000, 26400], shrubs: 7 },
         high: { grass: [85000, 37400], shrubs: 10 },
         ultra: { grass: [100000, 44000], shrubs: 13 },
-    },
-    canyon: {
-        software: { grass: [0, 0], shrubs: 0 },
-        low: { grass: [0, 0], shrubs: 0 },
-        medium: { grass: [48000, 12672], shrubs: 11 },
-        high: { grass: [68000, 17952], shrubs: 16 },
-        ultra: { grass: [80000, 21120], shrubs: 20 },
     },
 };
 

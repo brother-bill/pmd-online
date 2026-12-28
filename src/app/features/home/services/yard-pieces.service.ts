@@ -5,8 +5,9 @@ import { yardPiecesOn } from '../../../shared/config/pack-assets';
 import type { CampStage } from '../view-3d/rooms/yard-camp-stage';
 import type * as YardDrawing from '../view-3d/camp/camp-yard';
 import type { DecorPiece } from '../view-3d/rooms/pack-room-decor';
+import { visitedYard } from '../view-3d/rooms/pack-home-visit';
 import { YARD_ID } from '../view-3d/rooms/pack-yard';
-import type { YardBox, YardScenery } from '../view-3d/rooms/pack-yard-plot';
+import type { YardPiece, YardScenery } from '../view-3d/rooms/pack-yard-plot';
 import { Camp3dWalkService } from './camp-3d-walk.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PackHomeService } from './pack-home.service';
@@ -20,10 +21,9 @@ export const CAMP_YARD_LOADER = new InjectionToken<() => Promise<Pick<typeof Yar
 const NONE: readonly DecorPiece[] = [];
 
 /**
- * What the player put in their yard from the packs, standing in their own
- * camp for as long as its 3D view is up, and again after every change of it.
- * A guest sees none of it yet: what is sent to them has no place for it
- * (`HomePackSchema`), and in someone else's camp the player's own stay home.
+ * What was put in a yard from the packs, standing in its camp for as long as
+ * the camp's 3D view is up, and again after every change of it: the player's
+ * own at home, and in someone else's camp what its host sent of theirs.
  */
 @Injectable({ providedIn: 'root' })
 export class YardPiecesService {
@@ -32,12 +32,17 @@ export class YardPiecesService {
     private readonly visits = inject(HomeVisitStore);
     private readonly homes = inject(PackHomeService);
     private readonly crashes = inject(CrashReportService);
-    private readonly _walls = signal<readonly YardBox[]>([]);
-    /** The ground they stand on, meters from the yard's middle: solid in the camp. */
+    private readonly _walls = signal<readonly YardPiece[]>([]);
+    /** The ground they stand on, meters from the yard's middle: solid in the camp, and some to sit on. */
     readonly walls = this._walls.asReadonly();
     /** Their list as one text, so that reading the same save again builds nothing. */
     private readonly wanted = computed(() => {
-        const pieces = this.visits.readOnly() ? NONE : this.homes.home().rooms[YARD_ID]?.pieces ?? NONE;
+        if (!this.visits.readOnly()) {
+            const pieces = this.homes.home().rooms[YARD_ID]?.pieces ?? NONE;
+            return { pieces, key: JSON.stringify(pieces) };
+        }
+        const yard = this.visits.snapshot()?.yard;
+        const pieces = yard ? visitedYard(yard) : NONE;
         return { pieces, key: JSON.stringify(pieces) };
     }, { equal: (a, b) => a.key === b.key });
     /** What stands in the camp on show, and in which camp. */
@@ -54,7 +59,7 @@ export class YardPiecesService {
 
     /** Read what the save has: on every arrival at the camp. */
     load(): void {
-        if (yardPiecesOn()) this.homes.load().catch(this.crashes.reportRejection('YardPieces.load'));
+        if (yardPiecesOn()) this.homes.read().catch(this.crashes.reportRejection('YardPieces.load'));
     }
 
     /** The camp as it looks now, to stand round the yard while it is furnished; null where it is not drawn in 3D, or nothing may stand there. */

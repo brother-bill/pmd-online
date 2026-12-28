@@ -49,7 +49,7 @@ function freeStanding(fixture: ObstacleFixture): Rect[] {
     return rects.filter(r => !joined.has(r));
 }
 
-/** The free boxes a camp's scenery stands a painted solid prop on (`CampSceneryPiece.solid`): the Snow's snow lumps. */
+/** The free boxes a camp's scenery stands a painted solid prop on (`CampSceneryPiece.solid`): the Cliff's fences. */
 function paintedSolids(terrain: TerrainId): Rect[] {
     return campSceneryFor(terrain).flatMap(piece => (piece.solid ? [{ ...piece.solid }] : []));
 }
@@ -59,27 +59,6 @@ describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
         const named = paintedSolids(terrain);
         const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
         expect(freeStanding(terrainObstacles(terrain)).filter(box => !named.some(solid => same(solid, box)))).toEqual([]);
-    });
-
-    it('snow: its seven painted snow lumps are the only free boxes, each with a rock on it', () => {
-        const order = (boxes: Rect[]) => [...boxes].sort((a, b) => a.y - b.y || a.x - b.x);
-        expect(order(freeStanding(terrainObstacles('snow')))).toEqual(order(paintedSolids('snow')));
-        expect(paintedSolids('snow')).toHaveLength(7);
-        expect(paintedSolids('forest')).toEqual([]);
-    });
-
-    it('snow: the field where PMDO\'s Assembly and Storage boxes stood is walked on, the house in', () => {
-        // Two 24 px boxes on open snow under the north-east ice front, each
-        // touching the wall, so the rule above did not see them: removed from
-        // snow.json by hand (2026-11-05, checked against the painting) and held here.
-        const map = readDistrictMap(terrainMapJson('snow'));
-        const door = map.anchors.get('house')!;
-        // The house in, Sudowoodo's stall out: it stands on this very field now
-        // (`wares-stall.ts`), and this is about the map's own ground under it.
-        const grid = reachGrid(terrainObstacles('snow'), map.anchors.get('spawn')!, undefined, campHouseBoxes('snow', door));
-        for (const spot of [{ x: 436, y: 136 }, { x: 492, y: 152 }]) {
-            expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
-        }
     });
 
     it('finds a free-standing box (the check is not vacuous)', () => {
@@ -106,7 +85,7 @@ describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
         // from spring.json by hand (2026-11-04) and held here.
         const map = readDistrictMap(terrainMapJson('spring'));
         const door = map.anchors.get('house')!;
-        // The house in, Sudowoodo's stall out, as on the Snow above.
+        // The house in, Sudowoodo's stall out: this is about the map's own ground under it.
         const grid = reachGrid(terrainObstacles('spring'), map.anchors.get('spawn')!, undefined, campHouseBoxes('spring', door));
         for (const spot of [{ x: 392, y: 396 }, { x: 388, y: 484 }]) {
             expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);

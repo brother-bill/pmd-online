@@ -40,7 +40,7 @@ import { getItemDef, tmItemId } from '../../../../src/app/shared/config/item-reg
 import { RANK_TIERS } from '../../../../src/app/shared/config/rank.config.ts';
 import { pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-adapter.ts';
 import { bulbapediaUrl } from '../../../audit-move-mechanics.ts';
-import { discussLink } from '../../core/discuss-link.ts';
+import { discussButton, discussForm } from '../../core/discuss-button.ts';
 import { html, join, type Html } from '../../core/html.ts';
 import type { SiteContext, SitePage } from '../../core/page.ts';
 import { fitDescription, fitTitle, speciesPath } from '../dungeons/wiki-data.ts';
@@ -239,8 +239,7 @@ ${calculator && html`<li>${site.link(`/wiki#${CALCULATOR_SECTION_ID}?m=${move.id
 <h2 id="mystery-dungeon">Compared with Mystery Dungeon</h2>
 <p>${mysteryDungeonText(move)}</p>
 </section>
-${howToGetIt(page, site)}<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')} · ${discussLink('move', move.id, move.name)}</p>
-`;
+${howToGetIt(page, site)}${discussForm(html`<p>${site.link(typePath(move.type), `Every ${move.type} move`)} · ${site.link(PARENT_PATH, 'Every move')} · ${discussButton('move', move.id, move.name)}</p>`)}`;
 }
 
 export async function pages(): Promise<SitePage[]> {

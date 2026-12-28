@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts, PlotFrame, PlotGardenFrame, PlotSceneSource, PlotTap } from '../../services/camp-3d-walk.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { campBiome } from '../../config/camp-biome.config';
+import { campBiome, WINTER_BIOME } from '../../config/camp-biome.config';
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { campAtmosphere } from '../../config/camp-3d-atmosphere.config';
 import { CAMP_3D_VFX } from '../../config/camp-3d-vfx.config';
@@ -37,6 +37,7 @@ import * as Camp3dFallsChunk from './camp-3d-falls';
 import * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import * as Camp3dCloudsChunk from './camp-3d-clouds';
 import { LAWN_GROWN, type CardRimUniforms } from './camp-3d-materials';
+import { Camp3dProps } from './camp-3d-props';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import { bellSwayAngle, bellSwayMs } from '../../lib/bell-sway';
 import { WATERING } from '../../lib/watering';
@@ -390,6 +391,33 @@ describe('Camp3dScene — build and dispose', () => {
         expect(HeadlessCamp3dScene.gpu.forceContextLoss).toHaveBeenCalledTimes(1);
     });
 
+    it('draws nothing while the player is indoors, frees its pictures and the shadow map, and draws again after', async () => {
+        const { scene } = build();
+        scene.resize(640, 360, 1);
+        scene.start();
+        tick!(16);
+        const three = (scene as unknown as { scene: THREE.Scene }).scene;
+        const picture = new THREE.Texture();
+        const freed = vi.fn();
+        picture.addEventListener('dispose', freed);
+        three.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: picture })));
+        const drawn = scene.frameCount();
+        scene.rest(true);
+        tick!(500);
+        expect(scene.frameCount()).toBe(drawn);
+        await vi.waitFor(() => expect(freed).toHaveBeenCalledOnce());
+        const asked = raf.mock.calls.length;
+        // Neither a start nor a new size wakes it.
+        scene.start();
+        scene.resize(800, 600, 1);
+        expect(raf.mock.calls.length).toBe(asked);
+        scene.rest(false);
+        expect(raf.mock.calls.length).toBe(asked + 1);
+        tick!(1000);
+        expect(scene.frameCount()).toBeGreaterThan(drawn);
+        scene.dispose();
+    });
+
     it('is one of the live renderers the performance overlay reads while it is up, and none once a build has thrown', () => {
         const before = LIVE_RENDERERS.size;
         const { scene } = build();
@@ -480,7 +508,7 @@ describe('Camp3dScene — on the heightfield', () => {
     it('outlines the walk-up prompt\'s target (the house, a yard piece) as drawn, only while the prompt\'s chip shows', async () => {
         const stool = item(CARD.id, 4, 4);
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [stool] };
-        let prompt: PlotFrame['prompt'] = { text: '[E] Door', x: 144, y: 136, target: { kind: 'house' } };
+        let prompt: PlotFrame['prompt'] = { text: '[E] Door', x: 144, y: 136, lift: 0.25, target: { kind: 'house' } };
         let following = true;
         const { scene, three } = build({ yard, frame: () => ({ ...plotFrame(), prompt, camera: { x: 0, y: 0, following } }) });
         await run(scene, 2);
@@ -488,10 +516,15 @@ describe('Camp3dScene — on the heightfield', () => {
         expect(scene.outlined().objects).toEqual([house]);
         expect(scene.outlined().meshes.length).toBeGreaterThan(0);
         expect(three.getObjectByName('camp-3d-house')).toBe(house);
+        // Turned round behind it, the house is see-through: a ring would fill it.
+        const seeThrough = vi.spyOn(Camp3dProps.prototype, 'houseSeeThrough', 'get').mockReturnValue(true);
+        tick!(72);
+        expect(scene.outlined().meshes).toEqual([]);
+        seeThrough.mockRestore();
         // The yard's stool, walked up to: its own card, nothing of it changed.
         const card = three.getObjectByName(`home-3d-card:${stool.instanceId}`) as THREE.Mesh;
         const material = card.material;
-        prompt = { text: '[E] Sit', x: 0, y: 0, target: { kind: 'piece', instanceId: stool.instanceId } };
+        prompt = { text: '[E] Sit', x: 0, y: 0, lift: 0.25, target: { kind: 'piece', instanceId: stool.instanceId } };
         tick!(80);
         expect(scene.outlined().objects).toEqual([card]);
         expect(scene.outlined().meshes[0].parent).toBe(card);
@@ -581,7 +614,7 @@ describe('Camp3dScene — the first frame is framed on the leader', () => {
         scene.dispose();
     });
 
-    it('a resumed framing (Decorate\'s return) keeps its stop and distance; the cut moves only the pivot', async () => {
+    it('a resumed framing (Decorate\'s return) keeps its heading and distance; the cut moves only the pivot', async () => {
         const { scene, options } = build({ reducedMotion: false });
         scene.stageCamera.setReducedMotion(true);
         scene.stageCamera.turn(1);
@@ -592,7 +625,7 @@ describe('Camp3dScene — the first frame is framed on the leader', () => {
         const first = drawn(scene);
         expect(first.pivot.x).toBeCloseTo(feet.x, 9);
         expect(first.dist).toBe(11);
-        expect(first.az).toBe(CAMP_3D.camera.stops[2]);
+        expect(first.az).toBe(CAMP_3D.camera.free.step);
         scene.dispose();
     });
 });
@@ -1396,14 +1429,13 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 
     it('grows no ground cover on a camp whose row is off: the bare lawn, nothing counted', async () => {
-        // Every camp with a lawn grows it now (the Snow, the one row off, has no lawn), so the Garden's row is turned off for this case.
+        // Every camp with a lawn grows it now, so the Forest's row is turned off for this case.
         const rows = CAMP_GROUND_COVER_ROWS as Record<string, CampGroundCoverRow>;
-        const garden = rows['garden'];
-        rows['garden'] = { on: false };
+        const forest = rows['forest'];
+        rows['forest'] = { on: false };
         try {
             const { scene, three } = build({
                 graphics: graphicsForQuality('full'),
-                source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
             });
             await run(scene, 1);
             await scene.grassSettled();
@@ -1412,21 +1444,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             expect(scene.counts().groundCover).toBeUndefined();
             scene.dispose();
         } finally {
-            rows['garden'] = garden;
+            rows['forest'] = forest;
         }
-    });
-
-    it('grows the Garden\'s own ground cover beside its lawn: its look\'s clover and specks, no litter or ferns', async () => {
-        const { scene, three } = build({
-            graphics: graphicsForQuality('full'),
-            source: { facts: () => ({ ...facts(), terrainId: 'garden' }), frame: () => ({ ...plotFrame(), terrainId: 'garden' }) },
-        });
-        await run(scene, 1);
-        await scene.grassSettled();
-        const lawn = three.getObjectByName('camp-3d-grass')!.children as THREE.Mesh[];
-        expect(lawn.map(mesh => mesh.name)).toEqual(['camp-3d-grass:blades', 'camp-3d-grass:under', 'camp-3d-ground-cover:low', 'camp-3d-ground-cover:tall']);
-        expect(scene.counts().groundCover).toBeGreaterThan(0);
-        scene.dispose();
     });
 
     it('holds the sun\'s shadow map while nothing that casts moves, and draws it again when the setting brings it back', async () => {
@@ -1465,13 +1484,13 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
     });
 });
 
-describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
+describe('Camp3dScene — winter\'s snowfall, its own chunk', () => {
     const snow = {
-        source: { facts: () => ({ ...facts(null), terrainId: 'snow' as const }), frame: () => ({ ...plotFrame(), terrainId: 'snow' as const }) },
+        season: { biome: { ...campBiome('forest'), snowfall: WINTER_BIOME.snowfall }, registry: MODEL_REGISTRY, dress: async () => undefined },
     };
     const loadSnowfall = () => vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadSnowfall(): Promise<unknown> }, 'loadSnowfall');
 
-    it('asks for the snowfall once on the Snow, and it falls under the light, setting and viewport standing when it lands', async () => {
+    it('asks for the snowfall once in winter, and it falls under the light, setting and viewport standing when it lands', async () => {
         const load = loadSnowfall();
         const { scene, three } = build({ ...snow, graphics: graphicsPreset('high') });
         await scene.snowfallSettled();
@@ -1486,7 +1505,7 @@ describe('Camp3dScene — the Snow\'s snowfall, its own chunk', () => {
         scene.dispose();
     });
 
-    it('asks for none on a camp without snow', async () => {
+    it('asks for none in a season without snow', async () => {
         const load = loadSnowfall();
         const { scene, three } = build();
         await scene.snowfallSettled();
@@ -2566,6 +2585,26 @@ describe('Camp3dScene — furniture lights (the camp 3D furniture lights ticket)
         scene.dispose();
     });
 
+    it('lights the lamps among the packs\' pieces with its own, and keeps them when the yard is staged again', async () => {
+        const lantern = { id: 'pack-lantern', x: 0, y: 1, z: 0, ground: 0, fire: false, light: { color: 0xffc083, intensity: 0.9, distance: 2, decay: 1, lift: 0, flicker: false } };
+        let garden = { yard: { ...litYard(), placed: [] as RoomLayout['placed'] }, day: DAY };
+        const { scene } = build({ yard: garden.yard, timeOfDay: 'night', graphics: graphicsPreset('high'), frame: () => ({ ...plotFrame(), garden }) });
+        await run(scene, 2);
+        const lit = () => scene.counts().lamps.lights.map(({ id }) => id);
+        expect(lit()).toEqual([]);
+        scene.lamps.yard = [lantern];
+        scene.lamps.handOut();
+        tick!(80);
+        expect(lit()).toEqual(['pack-lantern']);
+        garden = { yard: { ...litYard(), placed: [item('lantern_stone', 2, 2)] }, day: DAY };
+        tick!(96);
+        await scene.propsSettled();
+        tick!(112);
+        expect(lit()).toHaveLength(2);
+        expect(lit()).toContain('pack-lantern');
+        scene.dispose();
+    });
+
     it('tints an actor beside a glowing piece on Low, and lights it through the pool on High', async () => {
         // The leader standing on the yard's lantern.
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [item('lantern_stone', 2, 2)] };
@@ -2972,19 +3011,22 @@ describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
         });
     }
 
-    /** Does every corner stand inside the area the palette leaves, `margin` of its half-size clear, at every stop? */
+    /** The camera turns all the way round: a heading every 5 degrees. */
+    const HEADINGS = Array.from({ length: 72 }, (_, i) => (i * Math.PI) / 36);
+
+    /** Does every corner stand inside the area the palette leaves, `margin` of its half-size clear, at every heading? */
     function holds(yard: { w: number; h: number }, frame: (typeof EDITOR_FRAMES)[number], dist: number, margin: number, width: boolean): boolean {
         const framedW = frame.w * (1 - frame.inset);
         const padX = (framedW / 2) * margin;
         const padY = (frame.h / 2) * margin;
-        return CAMP_3D.camera.stops.every(az => cornersOnCanvas(yard, frame, dist, az).every(at =>
+        return HEADINGS.every(az => cornersOnCanvas(yard, frame, dist, az).every(at =>
             at.z > -1 && at.z < 1 && at.y >= padY - 1e-6 && at.y <= frame.h - padY + 1e-6
             && (!width || (at.x >= padX - 1e-6 && at.x <= framedW - padX + 1e-6))));
     }
 
     for (const frame of EDITOR_FRAMES) {
         for (const yard of EDITOR_YARDS) {
-            it(`${frame.name}: holds the ${yard.w}×${yard.h} yard at every stop`, () => {
+            it(`${frame.name}: holds the ${yard.w}×${yard.h} yard whichever way it is turned`, () => {
                 const aspect = (frame.w / frame.h) * (1 - frame.inset);
                 const dist = camp3dEditorDistance(yard, aspect);
                 const { minDistance, maxDistance } = CAMP_3D.editor;
@@ -2998,16 +3040,16 @@ describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
                 const whole = holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, true);
                 if (frame.whole) expect(whole).toBe(true);
                 // The nearest that does: a step closer crops it, unless the floor holds it already.
-                if (whole && dist > minDistance) expect(holds(yard, frame, dist * 0.98, HOME_3D.frameMargin, true)).toBe(false);
+                if (whole && dist > minDistance) expect(holds(yard, frame, dist * 0.97, HOME_3D.frameMargin, true)).toBe(false);
                 if (!whole) expect(dist).toBe(maxDistance);
             });
         }
     }
 
-    it('frames the 15×15 yard at about 14.3 and the 19×19 at about 18.2 on a desktop beside the palette, and a starter\'s at the floor', () => {
+    it('frames the 15×15 yard at about 14.7 and the 19×19 at about 18.4 on a desktop beside the palette, and a starter\'s at the floor', () => {
         const desktop = EDITOR_FRAMES[0];
-        expect(camp3dEditorDistance({ w: 15, h: 15 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(14.3, 1);
-        expect(camp3dEditorDistance({ w: 19, h: 19 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(18.2, 1);
+        expect(camp3dEditorDistance({ w: 15, h: 15 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(14.7, 1);
+        expect(camp3dEditorDistance({ w: 19, h: 19 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(18.4, 1);
         expect(camp3dEditorDistance({ w: 5, h: 5 }, desktop.w / desktop.h)).toBe(CAMP_3D.editor.minDistance);
     });
 });

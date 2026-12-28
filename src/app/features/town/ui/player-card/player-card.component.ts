@@ -599,7 +599,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                 --lib-game-btn-min-height: 44px;
                 position: fixed;
                 top: auto;
-                min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
+                min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)));
                 max-height: calc(100% - env(safe-area-inset-top, 0px));
                 right: 0;
                 bottom: 0;

@@ -1059,14 +1059,15 @@ export class RegistryService {
         return passing || this.verdictFor(res) === 'retry' ? 'later' : 'never';
     }
 
-    /** Ask for the receipts of `items` (§3.1.16), at most a request's worth; one answer each. */
-    async requestReceipts(items: ReceiptRequestItem[]): Promise<ReceiptResult[] | 'later' | 'unheard'> {
+    /** Ask for the receipts of `items` (§3.1.16), at most a request's worth; one answer each. `refused`: this server takes no such request. */
+    async requestReceipts(items: ReceiptRequestItem[]): Promise<ReceiptResult[] | 'refused' | 'later' | 'unheard'> {
         const res = await this.receiptWrite(`${ACQUISITION_PATH}/receipts`, pmdRouteSend(
             this.http,
             pmdRegister.pmdRequestReceipts,
             { body: { protocolVersion: ACQUISITION_PROTOCOL_VERSION, items } },
         ));
         if (res === 'unheard') return res;
+        if (res.status === 400) return 'refused';
         const parsed = RequestReceiptsResponseSchema.safeParse(res.data);
         return parsed.success ? parsed.data.results : 'later';
     }

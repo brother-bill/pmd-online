@@ -27,8 +27,8 @@ handout and one Skip for the batch (§3), before the summary.
 **Recommendation, in one paragraph** (as planned, with what shipped in
 brackets). Claim automatically, in the square, as a new step of
 `HubWorldScene.performHubEntryFlow`: after the frozen-run review, the rescue
-thank-yous and the gift arrivals, before the owed-grant drain and before the
-hub's story beat. The claim itself moves out of the bulletin board into one
+thank-yous and the gift arrivals [before all three since 2026-12-27, §2],
+before the owed-grant drain and before the hub's story beat. The claim itself moves out of the bulletin board into one
 service that both the board and the arrival use, and it is made reload-safe
 on the way (a reload at the wrong moment used to lose a claim's money and
 rank points, §6). Every story quest keeps its outro: the quest's reward
@@ -111,11 +111,11 @@ the square anyway.
 | 1 | Loading curtain | — |
 | 2 | Guild tour's last leg (leaves the flow), party follow, Set Out handoff (each can leave) | — |
 | 3 | Silent repairs (plot, camp ledger, an interrupted deed purchase) | — |
-| 4 | Frozen-run review (can leave) | — |
+| 4 | A reload's rejoin is waited out (can leave) | — |
 | 5 | **Finished rescues** (`turnInRescues`, owner 2026-12-06): paid, reward scenes back to back, rank-ups; a code rescue's all-clear code dialog | superseded §3/§4's rescue rows |
-| 6 | Rescue thank-yous | — |
-| 7 | Gift arrivals | — |
-| **8** | **Finished daily jobs and story quests** (`turnInFinishedJobs`, `ArrivalTurnInService`): the server words, one reward scene per paid job (with its handout, one Skip for the batch), the summary, rank-ups | new (#6955); every job's scene 2026-12-19 |
+| **6** | **Finished daily jobs and story quests** (`turnInFinishedJobs`, `ArrivalTurnInService`): the server words, one reward scene per paid job (with its handout, one Skip for the batch), the summary, rank-ups | new (#6955); every job's scene 2026-12-19; before the board 2026-12-27 |
+| 7 | Frozen-run review: the expedition board, when a run is saved (can leave) | — |
+| 8 | Rescue thank-yous, then gift arrivals | — |
 | 9 | Owed-grant drain (`grants.drain({ interactive: true })`) | now also places the jobs' items |
 | 10 | Eggs: owed egg items, the "can hatch" notice | — |
 | 11 | Old Well and lantern wall, then the story beat (`maybePlayStoryCutscenes`) | — |
@@ -126,12 +126,19 @@ claim, `RescueConfirmService.confirmed$`) is also turned in at the first
 quiet frame after the entry flow, by step 5's call, never by asking the
 rescuer to come back.
 
-- **After the frozen-run review** because a resume leaves the square, and
-  the review is the player's decision about a run, not a payout.
-- **After the thank-yous and gifts**, which are other players' and the
-  operator's, and are told first because they are about someone else.
-  (Rescues come before the thank-yous, which may be for the very rescues
-  paid there.)
+- **Before the frozen-run review** (owner 2026-12-27, step 4 to 7:
+  `turnInBeforeExpeditions`). It used to come after, and a Resume at the
+  board leaves the square, so every finished job then waited unpaid for the
+  next visit. The board opens once the turn-ins are over, and a review the
+  player asks for at the bulletin board meanwhile waits for them too
+  (`entryTurnIns`). What a job paid is in the save by then; an item with no
+  room stays owed, and a beat a quest recorded waits, for the next visit.
+  One thing is settled ahead of the jobs: an SOS from before the wallet went
+  down with the team (doc 05 §4) that ran out takes the purse, and would take
+  the jobs' Poké with it (`settlePurseSos`).
+- **Before the thank-yous and gifts**, which are about someone else and keep
+  their place after the board. (Rescues come before the thank-yous, which may
+  be for the very rescues paid there.)
 - **Before the drain**, so the jobs' items are placed in the same pass as
   everything else that is owed, with at most one make-room panel for all of
   it. The step grants **non-interactively** (§7).
@@ -147,7 +154,7 @@ rescuer to come back.
   day this shipped. A save with no `completed` doc costs one read
   (`MissionTurnInService.finishedJobs`).
 - **Skipped** when the flow returns early (a map preview, the guild tour, a
-  resumed or followed run, a Set Out handoff that left): the jobs stay
+  rejoined or followed run, a Set Out handoff that left): the jobs stay
   finished and the next quiet entry takes them.
 - **Level-up and evolution need no ordering**: neither happens on the
   return (§1).
@@ -311,7 +318,18 @@ no prompt:
 | confirmed, full reward | Paid; its reward scene | Claimed |
 | confirmed, `points-only` | Rank points only; the scene says the reward went to the rescuer who got there first | Claimed |
 | too soon to confirm | Not paid; the confirmer keeps asking in the background and the square turns it in once `confirmed$` fires | Still finished |
-| a final refusal (withdrawn SOS, lapsed claim) or no answer | Not paid; left for the board | Still finished; the board's Claim says what happened in words: a lapsed claim offers the reclaim (`offerRescueReclaim`), a withdrawn SOS is dropped, no answer can be tried again |
+| a lapsed claim (`claim-expired`), the SOS still listed open | Not paid; left for the board, and that completion is not sent again | Still finished; the board's Claim offers the reclaim (`offerRescueReclaim`) |
+| a lapsed claim, the SOS not listed | Claimed again without a question, and turned in once confirmed; if the server refuses the claim, a box says so and the job is let go | Still finished, or gone |
+| a lapsed claim, the guild unreachable for the look-up | Not paid; a box says the rescue is kept; the look-up, not the completion, is repeated on the next visit | Still finished; the board's Claim tries the reclaim |
+| a withdrawn SOS or no answer | Not paid; left for the board | Still finished; the board's Claim says what happened in words: a withdrawn SOS is dropped, no answer can be tried again |
+
+**One `claim-expired` settles a completion** (2026-12-27: one client sent the
+same four refused completions every few minutes for hours, because every
+arrival asked again for each finished rescue). `RescueConfirmService` writes
+the refusal on the job (`progress.claimLapsed`), so a reload remembers it. A
+job claimed again, or an answer that shows a live claim, takes it off. The
+board's Claim still sends the completion first, because the player asked and
+because the server answers a rescue it already confirmed with its payment.
 
 **Behavior (decided): the arrival never asks the reclaim question.** It is a
 decision about another player's SOS, the board already asks it with the
@@ -426,8 +444,7 @@ plan does not make it worse.
   and waits when the roster is full, as `addToRoster` does for gifts; the
   claim must not flip before it is placed or owed.
 - **A lapsed claim:** a daily job past its window is expired with a row in
-  the summary; a rescue hold that ran out is left for the board's reclaim
-  (§4).
+  the summary; a rescue hold that ran out is settled as §4's table says.
 - **A sign-out or account switch mid-step:** the step stops at its next
   check of the visit (`alive()`), before each job's payout and before each
   scene, the summary and the rank-ups. Each job's payout is its own pay-once
@@ -516,7 +533,7 @@ old way, a Settings row is cheap to add later.
 - The board's Claim flow for a job left finished, the reclaim prompt, and
   the reward scene a board claim plays (with its handout). Since
   2026-12-19 a daily job's Claim plays one too (§3).
-- The frozen-run review, the thank-yous, gifts and the drain.
+- What the frozen-run review, the thank-yous, gifts and the drain do.
 
 **Out of this plan's lane, found on the way, and since done:** claimed
 mission docs were never pruned, and the cloud save's schema allows at most

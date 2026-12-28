@@ -1,7 +1,8 @@
 # 103. The Pit: a mini boss every 10 floors, and which prizes are registered
 
-_Provenance: **approved by the owner on 2026-12-24.** The mini bosses are built
-behind `BALANCE.pitMiniBoss.enabled`, which is off. The prizes of §4 can be
+_Provenance: **approved by the owner on 2026-12-24.** The mini bosses are on
+since 2026-12-27 (`BALANCE.pitMiniBoss.enabled`), for runs in the order of the
+day (§6). The prizes of §4 can be
 registered since 2026-12-25 (doc 28 §3.1.16). The owner then changed where
 one stands: an arena of its own, not an ordinary floor (§2.1, §8 Q6). The
 direction is the owner's: yes to mini bosses every 10 floors, and the Pit "can
@@ -10,8 +11,8 @@ this design: there is no weekly limit. It started from a player who went 400
 floors deep and found that the shinies were not registered. The code was read at pmd-online
 `3a7baa114`, and the numbers in §3 and §4 were measured on it. The tables that
 name a Pokémon by floor are the main quest's order, the only one there was.
-Since 2026-12-26 each also says what the order of the day (doc 106) makes of it.
-That order is built behind `BALANCE.pitOrder.enabled`, which is off._
+Each also says what the order of the day (doc 106) makes of it, which is the
+order of every new run since 2026-12-27._
 
 ## §1 In one screen
 
@@ -127,7 +128,8 @@ floor 60 in Purity Forest on an upright phone, all four with the shout up
   any boss can register, two ordinary ones a day. This design counts a mini boss
   as an ordinary boss, so it uses up those two. The limit itself belongs to the
   boss rule, and this document adds no other. If that rule ends up counting
-  differently, only PB-5 (§9) changes.
+  differently, only PB-5 (§9) changes. One that joins asks the Guild Register
+  for its receipt as any boss does (doc 28 §3.1.16).
 
 ### §2.4 What it shouts
 
@@ -145,7 +147,8 @@ The owner, 2026-12-25: every boss of the Pit says one line, shaking.
 - **A trial's guardian keeps the lines it had.** They are the same for all of
   them, in the box that waits for a key, from "Who are you. Why are you here!"
   to "PREPARE TO PERISH". The shout is over its head as that box opens.
-- It is behind `BALANCE.pitMiniBoss.enabled`, for the trials too.
+- It goes with `BALANCE.pitMiniBoss.enabled`, for the trials too, whatever order
+  the run is on.
 
 ## §3 How strong, by floor
 
@@ -177,7 +180,8 @@ reached, against no mini bosses:
 | Arena, 2 items, never rests | +2.6 ± 2.7 | +1.8 ± 4.7 | 46% |
 | Arena, 3 items | +10.6 ± 3.8 | +10.6 ± 5.1 | 55% |
 
-The same with the bag limits of doc 104, 60 runs for each number:
+The same with the first bag limits of doc 104 (some stacks are bigger since
+2026-12-27, doc 104 §1), 60 runs for each number:
 
 | | Bag at its limits | At its limits, with a restock every 100 floors |
 |---|---|---|
@@ -264,8 +268,8 @@ All 102 guardians that stand alone can then be registered: 94 of them on floor
 **No limit of its own** (the owner, 2026-12-24). A registered prize is one of the
 8 Pokémon a player can register in a day, and nothing else counts it. The same
 floor can register again on the next run. Every run starts on floor 1, so floor
-100's Rayquaza will be the most common of them. In the order of the day it is
-whoever guards floor 100 that day.
+100's guardian is the most common of them: Rayquaza in the main quest's order,
+and in the order of the day whoever guards it that day.
 
 **Next to the raid:**
 
@@ -295,9 +299,8 @@ prize would have to be something else.
 - **The foes that wait after a rest floor skip a mini boss floor.** A rest floor
   on 29 sends its foes to 31, as one on 49 already does with the trial on 50. A
   rest floor comes right before a mini boss about one time in ten.
-- **A parked run** keeps its floor, bag and copies. The rest floors below it can
-  move by a floor or two. One parked on a rest floor that moved comes back on an
-  ordinary floor.
+- **A run parked before the mini bosses were on** has none to its end, so its rest
+  floors stay where they were.
 
 ## §6 Playing together
 
@@ -313,6 +316,14 @@ prize would have to be something else.
 | A reload after it fell | The run is saved the moment it falls: it stays gone, the stairs stay open, and nothing is given twice |
 | A reload on a trial's floor (50, 100, ...) | Back to the trial, its boss at full HP, alone or with the party. Once it has paid, the run resumes on an ordinary floor of that number, whose stairs lead on |
 | The registered prize | Each player's own, one of their own 8 that day |
+| A run parked before they were on, or on its way into floor 1 then | Goes on without them, alone or in a party |
+| Somebody in the party has a game from before they were on | A new run has none for anybody, and the main quest's order (doc 106 §5.3). A run already under way with them goes on without that player, and says so |
+
+**Which runs have them:** those in the order of the day (doc 106), which is every
+new run but one with an older game in its party. So the order that a run writes
+down and tells its party says this too, and nothing else has to
+(`DungeonRunService.miniBosses`). With `BALANCE.pitOrder.enabled` off, new runs
+have none.
 
 **The Daily Descent and the Weekly Trial do not change.** They borrow the Pit's
 shape, never its boss rule.
@@ -361,7 +372,7 @@ banner over the floor, because a phone on its side folds the log away.
 Picture: `5-shut-stairs-sideways-phone-844x390.jpg`, beside the four of §2.1
 (floor 10, 2026-12-25).
 
-**The wiki's Pit page** has these while mini bosses are on (English, as all of it):
+**The wiki's Pit page** has these, now that mini bosses are on (English, as all of it):
 
 1. "Every 10 floors a mini boss guards the stairs, on a floor of its own, except
    on every 50th floor, where a trial’s shiny legendary waits. The floor is one
@@ -385,6 +396,14 @@ other Pokémon gets.
 
 The mini boss has a nameplate, and the log reads its arrival line aloud, so
 nothing depends on color or on seeing it first.
+
+**The panel's first line** said "No recruiting here". Since 2026-12-27 it says
+"Recruiting: shinies and bosses only".
+
+**With an older game in the party** the panel says nothing of mini bosses, as the new
+run has none. Whoever resumes a run that has them reads who stays in town:
+"{{name}} can't come along: their game is an older version, with other floors in the
+Pit. They can join this run once they reload."
 
 **A run of 400 floors, under this design** and in the main quest's order, would have registered four shinies: Rayquaza, Virizion, Cosmog and Melmetal. The four between them would
 have stayed unregistered, and the panel would have said so before floor 1.

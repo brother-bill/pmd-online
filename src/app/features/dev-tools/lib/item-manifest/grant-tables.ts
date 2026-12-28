@@ -3,7 +3,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { BURIED_LOOT_TABLE } from '../../../../shared/config/buried-loot.config';
 import { CAMP_PICKUPS } from '../../../../shared/config/camp/camp-pickups.config';
 import { CROPS } from '../../../../shared/config/crops.config';
-import { DOJO_BOUTS } from '../../../../shared/config/dojo/dojo.config';
+import { DOJO_BOUTS, DOJO_PRIZES } from '../../../../shared/config/dojo/dojo.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import { EOS_EXCLUSIVE_ITEMS } from '../../../../shared/config/exclusive-items/eos-exclusive-items.generated';
 import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
@@ -177,6 +177,15 @@ function dojo(): GrantTableSource[] {
     );
 }
 
+/** The dojo's prizes for tickets (`DOJO_PRIZES`): a piece of furniture, or one for the wardrobe. */
+function dojoPrizes(): GrantTableSource[] {
+    return DOJO_PRIZES.map(prize => ({
+        key: prize.kind === 'furniture' ? itemKey(prize.furnitureId) : `accessory:${prize.accessoryId}`,
+        kind: 'prize' as const,
+        via: `Marowak Dojo prize wall, ${prize.cost} tickets`,
+    }));
+}
+
 /** Digging up a buried item on a dungeon floor (`BURIED_LOOT_TABLE`; its Poké rows are money). */
 function buried(): GrantTableSource[] {
     return BURIED_LOOT_TABLE.flatMap(row =>
@@ -338,6 +347,7 @@ export function grantTableSources(): GrantTableSource[] {
         ...dungeonClears(),
         ...materialHaul(),
         ...dojo(),
+        ...dojoPrizes(),
         ...buried(),
         ...coinFlip(),
         ...sentryDuty(),

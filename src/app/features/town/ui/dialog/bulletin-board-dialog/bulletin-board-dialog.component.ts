@@ -36,6 +36,7 @@ import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { TEAM_AWAITING_RESCUE_KEY, parkedRunBlocksJob, teamAwaitingRescue } from '../../../../../core/services/save/parked-job';
 import type { PmdMissionDoc, PmdRosterEntry, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
@@ -2198,9 +2199,9 @@ export class BulletinBoardDialogComponent {
         if (this.guilds.myGuild() === null && this.rescueJobs().some(rescueFromGuildmate)) void this.guilds.loadMine();
     }
 
-    /** One shared notice for every job type blocked by a parked expedition. */
-    private expeditionNotice(): string {
-        return this.t('story.board.notice.expedition');
+    /** One shared notice for every job type blocked by a run parked in the job's own dungeon, which it names. */
+    private expeditionNotice({ dungeonId }: Pick<Mission, 'dungeonId'>): string {
+        return this.t('story.board.notice.expedition', { dungeon: this.dungeonName(dungeonId) });
     }
 
     /** …and one for the mission cap, which `acceptMission` enforces. */
@@ -2215,9 +2216,14 @@ export class BulletinBoardDialogComponent {
 
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
-        // Check capacity/expedition BEFORE locking the job for everyone else
-        if ((await this.db.listRunStates()).length > 0) {
-            this.notice.set(this.expeditionNotice());
+        // Check the team, the expedition and capacity BEFORE locking the job for everyone else
+        const parked = await this.db.listRunStates();
+        if (teamAwaitingRescue(parked)) {
+            this.notice.set(this.t(TEAM_AWAITING_RESCUE_KEY));
+            return;
+        }
+        if (parkedRunBlocksJob(parked, job.dungeonId)) {
+            this.notice.set(this.expeditionNotice(job));
             return;
         }
         const active = (await this.save.getMissions()).filter(holdsJobPlace);
@@ -2244,7 +2250,7 @@ export class BulletinBoardDialogComponent {
         if (result === 'full' || result === 'rescues-full' || result === 'expedition') {
             this.notice.set(
                 result === 'expedition'
-                    ? this.expeditionNotice()
+                    ? this.expeditionNotice(job)
                     : result === 'rescues-full'
                       ? this.rescuesFullNotice()
                       : this.fullNotice(),
@@ -2262,7 +2268,7 @@ export class BulletinBoardDialogComponent {
     /** Accept a story quest: intro dialogue, then the shared mission runtime. */
     protected async acceptStory(quest: StoryQuestDef): Promise<void> {
         const result = await this.storyQuestService.accept(quest);
-        this.notice.set(this.storyQuestService.notice(result, this.t(quest.titleKey)));
+        this.notice.set(this.storyQuestService.notice(result, quest));
         await this.refresh();
     }
 
@@ -2272,7 +2278,7 @@ export class BulletinBoardDialogComponent {
             result === 'accepted'
                 ? this.t('story.board.notice.accepted')
                 : result === 'expedition'
-                  ? this.expeditionNotice()
+                  ? this.expeditionNotice(mission)
                   : result === 'full'
                     ? this.fullNotice()
                     : result === 'rescues-full'
@@ -2347,7 +2353,7 @@ export class BulletinBoardDialogComponent {
             })
             : 'gone';
         if (outcome === 'reclaimed') {
-            void this.rescueConfirm.confirm(jobId).catch(this.crashReports.reportRejection('board/rescue-reconfirm'));
+            void this.rescueConfirm.reclaimed(jobId).catch(this.crashReports.reportRejection('board/rescue-reconfirm'));
         }
         if (outcome === 'stale') return;
         if (outcome === 'reclaimed' || outcome === 'unavailable') {

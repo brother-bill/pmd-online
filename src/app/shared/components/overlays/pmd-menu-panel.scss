@@ -113,7 +113,7 @@
     --lib-game-ring-strong-frame: 2px;
     position: fixed;
     top: auto;
-    min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-shoulder-h, 64px));
+    min-height: calc(100% - 100vw / var(--pmd-game-aspect, 1.78) - var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)));
     max-height: calc(100% - env(safe-area-inset-top, 0px));
     right: 0;
     bottom: 0;
@@ -263,10 +263,10 @@
 .ground-menu.sheet.bag-sheet {
     /* The deck's padding over the L / START / R row (touch-controls); with
        the deck hidden there is no row, and no gap. */
-    --bag-sheet-gap: max(0px, calc(var(--pmd-touch-shoulder-h, 64px) - 10px));
+    --bag-sheet-gap: max(0px, calc(var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)) - 10px));
     /* A box of its own, both edges held. The sheet is otherwise as tall as
        its page, and this page's list is as long as its box lets it be. */
-    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-sheet-gap, var(--pmd-touch-shoulder-h, 64px)));
     overflow: visible;
 }
 

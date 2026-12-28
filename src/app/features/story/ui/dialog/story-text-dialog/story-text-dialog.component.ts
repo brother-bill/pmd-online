@@ -759,7 +759,7 @@ export type StoryTextResult = Record<string, string>;
                 z-index: 1;
                 align-self: stretch;
                 align-items: flex-end;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
             }
 
             /* Compact (a phone): one line, the face docked on the LEFT from
@@ -831,7 +831,7 @@ export type StoryTextResult = Record<string, string>;
                 box-sizing: border-box;
                 border: 3px solid #f8f8f8;
                 border-radius: 6px;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
                 overflow: hidden;
             }
 
@@ -875,7 +875,7 @@ export type StoryTextResult = Record<string, string>;
                 align-items: flex-start;
                 gap: 2px;
                 margin-bottom: 6px;
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
             }
 
             .chorus-row {
@@ -891,7 +891,7 @@ export type StoryTextResult = Record<string, string>;
 
             .speaker-name {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                background: rgba(16, 24, 48, 0.95);
+                background: var(--pmd-story-box, rgba(16, 24, 48, 0.95));
                 border: 2px solid #f8f8f8;
                 border-radius: 4px;
                 padding: 1px 6px;
@@ -992,23 +992,19 @@ export type StoryTextResult = Record<string, string>;
                is what keeps the focus ring off the glyph. */
             .advance-hint {
                 position: absolute;
-                /* 6px in from where the bare glyph used to sit: the pane's
-                   --lib-game-ring-clearance floor gives this control 6px of
-                   padding (that is what the focus ring is drawn in), so the
-                   offsets come off to land the ▼ where it always was. */
                 right: 6px;
                 bottom: 0;
                 /* A 44px target on screen (2.5.8, and the thumb on a
                    phone): the glyph alone was 25x33. The pane is zoomed, so
-                   44 screen px is 44px times its inverse. The ▼ stays in the
-                   bottom-right corner it always sat in, and the box grows up
-                   and left from it. */
+                   44 screen px is 44px times its inverse. The ▼ stands in the
+                   middle, so the focus ring is drawn evenly around it (owner
+                   2026-12-27: in the corner it looked misaligned). */
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
                 min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
                 box-sizing: border-box;
                 display: flex;
-                align-items: flex-end;
-                justify-content: flex-end;
+                align-items: center;
+                justify-content: center;
                 background: none;
                 border: none;
                 color: inherit;

@@ -33,9 +33,8 @@ import { CAMP_CROWNS } from './camp-3d-crowns';
  * the yard from `facts.yard` (`campWorld`'s `yard`), so a bought 13×9 strip
  * or the camp's top size is bare, clear and level exactly where it lies, on
  * each committed camp's own ground and painting. The top size is the camp's
- * own (`campYardLimit`, #6142): 19×19 on Forest, Snow, Cliff, Canyon and
- * Cave Stop, whose 17×17 and 19×19 are checked too, 17×17 on the Spring,
- * and 15×15 on the Garden.
+ * own (`campYardLimit`, #6142): 19×19 on Forest, Cliff and Cave
+ * Stop, whose 17×17 and 19×19 are checked too, and 17×17 on the Spring.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
@@ -44,9 +43,8 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 
 /** The sizes checked: the long strip and the 15×15 (#4606), and the 17×17 and 19×19 past it (#6142). */
 const SIZES = YARD_PLOTS.filter(plot => plot.id === 'farm-strip' || plot.id === 'full' || plot.id === 'broad' || plot.id === 'grand');
-/** The camps whose ground holds the 19×19 (#6142); the Spring stops at 17×17, the Garden at 15×15. */
-const GRAND_CAMPS: readonly CampId[] = ['forest', 'snow', 'cliff', 'canyon', 'cavestop'];
-const BROAD_CAMPS: readonly CampId[] = ['spring'];
+/** The camps whose ground holds the 19×19 (#6142); the Spring stops at 17×17. */
+const GRAND_CAMPS: readonly CampId[] = ['forest', 'cliff', 'cavestop'];
 /** The sizes this camp sells: each of `SIZES` its limit holds. */
 const sizesOn = (camp: CampId) => SIZES.filter(size => yardHolds(campYardLimit(camp), size));
 /** A tenth of the blade lawn: enough to cover the yard's ground many times over. */
@@ -74,10 +72,10 @@ it('names the 13×9 strip, the 15×15, the 17×17 and the 19×19', () => {
     expect(SIZES.map(plot => [plot.w, plot.h])).toEqual([[13, 9], [15, 15], [17, 17], [19, 19]]);
 });
 
-it('checks the 17×17 and the 19×19 on Forest, Snow, Cliff, Canyon and Cave Stop, the 17×17 on the Spring, and stops the Garden at 15×15 (#6142)', () => {
+it('checks the 17×17 and the 19×19 on Forest, Cliff and Cave Stop, and the 17×17 on the Spring (#6142)', () => {
     for (const camp of CAMP_3D_TERRAINS) {
         const limit = campYardLimit(camp);
-        const side = GRAND_CAMPS.includes(camp) ? 19 : BROAD_CAMPS.includes(camp) ? 17 : 15;
+        const side = GRAND_CAMPS.includes(camp) ? 19 : 17;
         expect([limit.w, limit.h], camp).toEqual([side, side]);
         expect(sizesOn(camp).map(size => size.w), camp).toEqual([13, 15, 17, 19].filter(w => w <= side));
     }
@@ -129,7 +127,7 @@ describe.each(CAMP_3D_TERRAINS.flatMap(camp => sizesOn(camp).map(size => [camp, 
         expect(origin.x + size.w * CELL_PX).toBeLessThanOrEqual(square.x + square.w);
         expect(origin.y + size.h * CELL_PX).toBeLessThanOrEqual(square.y + square.h);
         // Bare dirt and level ground on every cell a piece can take, so no piece leans.
-        // A broken filter cannot pass empty; the Garden, the narrowest camp, opens just over a quarter of the largest yard.
+        // A broken filter cannot pass empty.
         expect(cells.length).toBeGreaterThan((size.w * size.h) / 4);
         const level = world.heightAt(cells[0].x, cells[0].z);
         for (const cell of cells) {

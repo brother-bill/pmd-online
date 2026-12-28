@@ -13,6 +13,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { AppEvents, EventBus } from '../../../../shared/events';
+import { SaveService } from '../../../../core/services/save/save.service';
 import type { ConfirmData } from '../../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CarriedItemCounts } from '../../lib/floor-gains';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
@@ -32,6 +33,8 @@ interface RestOpts {
     /** A seeded run (doc 87 §4.1), and whether it is the week's rewarded attempt (§10). */
     seeded?: 'practice' | 'rewarded';
     answer?: boolean;
+    /** The wallet at home, which the team carries. */
+    wallet?: number;
 }
 
 function render(opts: RestOpts = {}) {
@@ -69,6 +72,7 @@ function render(opts: RestOpts = {}) {
                 instant: (key: string, params?: Record<string, unknown>) =>
                     params ? `${key} ${JSON.stringify(params)}` : key,
             } },
+            { provide: SaveService, useValue: { findProfile: async () => ({ money: opts.wallet ?? 0, bankMoney: 0 }) } },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: new Subject() }) },
         ],
     });
@@ -80,6 +84,9 @@ function render(opts: RestOpts = {}) {
     const rest = async () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         fixture.detectChanges();
+        // The purse is read as the menu opens
+        await Promise.resolve();
+        await Promise.resolve();
         const row = [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')]
             .find(el => el.textContent?.trim() === 'dungeon.hud.menu.rest');
         if (!row) throw new Error('no Rest row');
@@ -120,6 +127,19 @@ describe('Save & leave asks first (floor gains stay behind)', () => {
         const data = view.confirm.mock.calls[0][0];
         expect(data.body).toBe('dungeon.hud.rest.body');
         expect(data.note).toBeUndefined();
+        expect(data.defaultTo).toBe('confirm');
+    });
+
+    it('L23 says the wallet stays with the expedition, with the real amount, before what is left behind', async () => {
+        const view = render({ wallet: 350, inventory: [{ itemKey: 'apple_red', count: 1 }] });
+        await view.rest();
+        expect(view.confirm.mock.calls[0][0].note).toMatch(/^dungeon\.hud\.rest\.poke \{"money":"350"\} dungeon\.hud\.rest\.left /);
+
+        const alone = render({ wallet: 350 });
+        await alone.rest();
+        const data = alone.confirm.mock.calls[0][0];
+        expect(data.note).toBe('dungeon.hud.rest.poke {"money":"350"}');
+        // Nothing is given up by it, so the prompt still opens on Save & leave
         expect(data.defaultTo).toBe('confirm');
     });
 

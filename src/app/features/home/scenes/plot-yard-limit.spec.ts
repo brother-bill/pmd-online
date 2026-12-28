@@ -8,8 +8,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 /**
  * A yard bigger than its camp holds, on the plot (#6142).
  *
- * The 19×19 yard is built here (Forest, Snow, Cliff, Canyon and Cave Stop sell it),
- * after a Change of Ground onto the Garden, which holds 15×15. What
+ * The 19×19 yard is built here (Forest, Cliff and Cave Stop sell it),
+ * after a Change of Ground onto the Spring, which holds less. What
  * the scene draws, collides and hands the 3D frame is `yardRoom()`; what it
  * writes back is the save's own room, every piece in it.
  */
@@ -30,8 +30,8 @@ function scene(options: { snapshot?: { terrain: string; rooms: RoomLayout[] } | 
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
         view2d: { camp: () => false, room: () => false },
         visits: { snapshot: () => options.snapshot ?? null, readOnly: () => !!options.snapshot },
-        editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), applyRooms },
-        terrains: { def: () => terrainFor('garden') },
+        editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), closedGround: () => new Set<string>(), applyRooms },
+        terrains: { def: () => terrainFor('spring') },
         scene: { isActive: () => true },
         garden: { today: async () => '2026-12-13' },
         gardenDay: '2026-12-13',
@@ -53,7 +53,7 @@ describe('the plot on a camp that holds a smaller yard (#6142)', () => {
     });
 
     it('hides them from a visitor too, on the OWNER\'s camp from the snapshot', () => {
-        const { call } = scene({ snapshot: { terrain: 'garden', rooms: [grandYard()] }, rooms: [] });
+        const { call } = scene({ snapshot: { terrain: 'spring', rooms: [grandYard()] }, rooms: [] });
         expect(call<RoomLayout>('yardRoom').placed).toEqual([INSIDE]);
     });
 

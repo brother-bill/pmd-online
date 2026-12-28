@@ -1,0 +1,87 @@
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, input, output } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+
+/**
+ * The dungeon's log at rest on a phone held upright (owner 2026-12-27): its
+ * newest two lines on a see-through strip at the picture's foot, right over
+ * the dungeon's bar. The whole strip is one button, which opens the log; it
+ * takes no other tap.
+ *
+ * Only how the log RESTS there. How it looks open is
+ * `chat-log-sheet.component.ts`'s, and the two are separate on purpose, so
+ * that either can change alone.
+ *
+ * The lines are the widget's, projected, one row each: a longer one ends in an
+ * ellipsis, and is whole in the open log. No encapsulation for that reason.
+ */
+@Component({
+    selector: 'app-chat-log-strip',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    encapsulation: ViewEncapsulation.None,
+    imports: [LibGameButtonDirective],
+    host: { class: 'log-strip', 'data-hud-group': 'log', 'data-screen-notice-avoid': '' },
+    template: `
+        <div class="log-strip-lines" id="pmd-log-strip-lines"><ng-content /></div>
+        <button
+            #button
+            type="button"
+            libGameBtn variant="secondary"
+            class="log-strip-open"
+            data-hud-entry
+            aria-expanded="false"
+            aria-describedby="pmd-log-strip-lines"
+            [attr.aria-label]="label()"
+            (click)="opened.emit(from(button))"></button>
+    `,
+    styles: [
+        `
+            .log-strip {
+                position: absolute;
+                right: -4px;
+                bottom: calc(var(--hud-dock-over-bar, 0px) + 4px);
+                left: -4px;
+                box-sizing: border-box;
+                padding: 4px 6px;
+                border-radius: 6px;
+                background: var(--dhud-log-bg);
+                color: var(--dhud-text);
+                line-height: 1.15;
+                pointer-events: auto;
+            }
+
+            .log-strip-lines > * {
+                margin: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .log-strip-open.lib-game-btn {
+                position: absolute;
+                inset: 0;
+                min-height: 0;
+                padding: 0;
+                border: 0;
+                border-radius: inherit;
+                --lib-game-btn-bg: transparent;
+                --lib-game-btn-bg-hover: transparent;
+                --lib-game-btn-bg-active: rgba(255, 255, 255, 0.12);
+            }
+
+            /* The quick wheels stand over the picture: nothing under them. */
+            .log-strip.under-wheel {
+                visibility: hidden;
+            }
+        `,
+    ],
+})
+export class ChatLogStripComponent {
+    readonly label = input.required<string>();
+    /** Pressed: true when focus was on the strip (a key or a pad), so it goes on into the open log. */
+    readonly opened = output<boolean>();
+
+    protected from(button: HTMLButtonElement): boolean {
+        return button.ownerDocument.activeElement === button;
+    }
+}

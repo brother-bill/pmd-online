@@ -85,14 +85,18 @@ export interface GridPos {
 }
 
 /**
- * Which orders of the Pit's dungeons this build lays, and how strong it makes
+ * Which orders of the Pit's dungeons this build lays, and what it puts on
  * their floors (doc 106 §5.3), as presence says it (`PeerPresence.pov`). Two
  * members whose numbers differ would stand on different floors, so it goes up
  * with every new rule and with every change to `BALANCE.pitOrder.floorStrength`,
- * `PIT_GUARDIAN_STRENGTH` or, once a release has had the order of the day, the
- * days pmd-contracts deals again (`PIT_RESHUFFLED_DAYS`).
+ * `PIT_GUARDIAN_STRENGTH`, the mini bosses (`BALANCE.pitMiniBoss`, its switch
+ * too) or the days pmd-contracts deals again (`PIT_RESHUFFLED_DAYS`).
+ *
+ * 2: mini bosses on the runs in the order of the day. The releases that say 1
+ * know the order and have none, so a party with one of them plays the main
+ * quest's order, where nobody has any (`DungeonRunService.miniBosses`).
  */
-export const PIT_ORDER_VERSION = 1;
+export const PIT_ORDER_VERSION = 2;
 
 /**
  * Shared-seed run start (doc 10 §2): the starter broadcasts it, every
@@ -326,21 +330,11 @@ export interface PartyInviteReplyPayload {
 }
 
 /**
- * A deed holder saved their friend plot (doc 22 §6.4), told to the live host
- * it stands beside — party-only, targeted, and never on Zosma's
- * `WORLD_ACTIONS`. A HINT, not data: it carries no pieces, nobody draws it,
- * and the host's answer is to re-read its own plots from api-time and send
- * them in its next `homeSnap`, which is the one thing other peers render.
- * `version` is what the saver now holds, so a host already at least that
- * fresh skips the read. The id is inside Trystero's 12-byte cap.
+ * A visitor on an older client saved a friend plot, which this game no longer
+ * has. Nothing sends it; the room still opens the channel to drop what comes,
+ * since Trystero queues a message whose channel nobody made.
  */
 export const PLOT_DIRTY_ACTION = 'plotDirty';
-
-export interface PlotDirtyPayload {
-    [key: string]: number;
-    slot: number;
-    version: number;
-}
 
 /**
  * A visitor watered a flower on the plot they are visiting live (v2, doc 31

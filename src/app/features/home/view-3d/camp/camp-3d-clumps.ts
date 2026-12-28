@@ -2,7 +2,6 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 
 import type { CampBiomeClumps } from '../../config/camp-biome.config';
 import { SHRUB_REACH, type ClumpAnchor, type ClumpLayout, type ClumpsLaid } from './camp-3d-foliage-geometry';
-import { hedgeSpecimens } from './camp-3d-hedge';
 import type { CampWorld } from './camp-world';
 
 export type { ClumpAnchor } from './camp-3d-foliage-geometry';
@@ -17,7 +16,7 @@ export type { ClumpAnchor } from './camp-3d-foliage-geometry';
  *
  * Part of the crowns' lazy chunk (`CAMP_CROWNS.clumps`, `layoutClumps`),
  * beside the builds it lays out. Nothing here builds a mesh: `CampFoliage` stands the plants
- * in its own draws. The Garden's hedges are `camp-3d-hedge.ts`.
+ * in its own draws.
  */
 
 type Point = readonly [number, number];
@@ -57,8 +56,7 @@ export interface ClumpSite {
  * camp's own stream, the palette bushes first among its kinds and then the
  * shrubs, each plant's whole footprint (its foot and four points at its
  * reach) on `open` ground and out of the row's view lane (`row.viewClear`).
- * Split for the draws: the palette bushes, and per shrub kind the meadows'
- * specimens (`hedgeSpecimens`) and then that kind's clump plants.
+ * Split for the draws: the palette bushes, and each shrub kind's plants.
  */
 export function layoutClumps(layout: ClumpLayout): ClumpsLaid {
     const { world, row, bushReaches, shrubKinds } = layout;
@@ -75,13 +73,9 @@ export function layoutClumps(layout: ClumpLayout): ClumpsLaid {
         }),
         wet: (x, z) => world.pondField(x, z) < 1 || world.riverCutAt(x, z) > 0,
     }, row, layout.count);
-    const specimens = hedgeSpecimens(layout.hedges, world.field.worldPerPx);
     return {
         bushes: plants.filter(p => p.kind < bushReaches.length).map(p => ({ x: p.x, z: p.z, v: p.kind, s: p.s, sy: p.sy, turn: p.turn })),
-        shrubs: shrubKinds.map((kind, k) => [
-            ...specimens.filter(p => p.kind === kind).map(p => ({ ...p, sy: p.s })),
-            ...plants.filter(p => p.kind === bushReaches.length + k),
-        ]),
+        shrubs: shrubKinds.map((_, k) => plants.filter(p => p.kind === bushReaches.length + k)),
     };
 }
 

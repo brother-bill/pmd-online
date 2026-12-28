@@ -8,6 +8,8 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 export interface CarriedMoneyWarningData {
     place: string;
     money: number;
+    /** Set Out goes back into a saved run, and `money` is what that run holds: its floor, and the purse the bank takes first. */
+    saved?: { floor: number; purse: number };
 }
 
 /**
@@ -40,7 +42,14 @@ export interface CarriedMoneyWarningAnswer {
     template: `
         <app-pmd-dialog-frame [label]="title">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+            @if (data.saved; as saved) {
+            <p class="body">{{ t('set_out.carried_money.saved.body', { place: data.place, floor: saved.floor, money: data.money }) }}</p>
+            @if (saved.purse > 0) {
+            <p class="body">{{ t('set_out.carried_money.saved.purse', { purse: saved.purse }) }}</p>
+            }
+            } @else {
             <p class="body">{{ t('set_out.carried_money.body', { money: data.money }) }}</p>
+            }
             <p class="note">{{ t('set_out.carried_money.shops') }}</p>
             <label libGameChoice class="snooze">
                 <input
@@ -54,7 +63,7 @@ export interface CarriedMoneyWarningAnswer {
             </label>
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" (click)="answer(true)">
-                    {{ t('set_out.carried_money.go') }}
+                    {{ data.saved ? t('set_out.carried_money.saved.go') : t('set_out.carried_money.go') }}
                 </button>
                 <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="answer(false)">
                     {{ t('set_out.carried_money.back') }}
@@ -106,10 +115,9 @@ export class CarriedMoneyDialogComponent {
     private readonly trans = inject(TranslationService);
 
     protected readonly snooze = signal(false);
-    protected readonly title = this.t('set_out.carried_money.title', {
-        money: this.data.money,
-        place: this.data.place,
-    });
+    protected readonly title = this.data.saved
+        ? this.t('set_out.carried_money.saved.title')
+        : this.t('set_out.carried_money.title', { money: this.data.money, place: this.data.place });
 
     protected onSnooze(event: Event): void {
         this.snooze.set((event.target as HTMLInputElement).checked);

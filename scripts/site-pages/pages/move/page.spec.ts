@@ -14,7 +14,7 @@ import { LIMITS, parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { searchEntry } from '../../core/search-index.ts';
 import type { SitePage } from '../../core/page.ts';
-import { discussHref, spaLinkTargets } from '../../core/site.ts';
+import { discussPath, spaLinkTargets } from '../../core/site.ts';
 import { pages as dungeonPages } from '../dungeons/page.ts';
 import { speciesPath, wikiData } from '../dungeons/wiki-data.ts';
 import { pages as itemPages } from '../items/page.ts';
@@ -92,10 +92,10 @@ test('each page says what the move’s row says, with its range in words, and na
         assert.equal(main.includes(`/wiki#damage-calculator?m=${move.id}`), calculable.has(move.name), move.name);
         assert.ok(main.includes(typePath(move.type)) && main.includes(PARENT_PATH), move.name);
         assert.equal(text(doc.querySelector('#mystery-dungeon + p')), mysteryDungeonText(move), move.name);
-        const discuss = [...doc.querySelectorAll('main a')].filter(a => text(a) === 'Discuss');
+        const discuss = [...doc.querySelectorAll<HTMLButtonElement>('main button')];
         assert.deepEqual(
-            discuss.map(a => [a.getAttribute('href'), a.getAttribute('rel'), a.getAttribute('aria-label')]),
-            [[discussHref('move', move.id), 'nofollow', `Discuss ${move.name} on Discord`]],
+            discuss.map(button => [text(button), button.form?.getAttribute('method'), button.getAttribute('formaction'), button.getAttribute('aria-label')]),
+            [['Discuss', 'post', discussPath('move', move.id), `Discuss ${move.name} on Discord`]],
             'the same post as its row on the type page',
         );
 
@@ -110,7 +110,7 @@ test('each page says what the move’s row says, with its range in words, and na
     }
 });
 
-test('the Discuss link stays out of what the search keeps of a page', () => {
+test('the Discuss button stays out of what the search keeps of a page', () => {
     const found = list.filter(page => /\bDiscuss\b/.test(searchEntry(page.path, renderPage(page, site, { stylesheet: '/s.css' })).text));
     assert.deepEqual(found.map(page => page.path), []);
 });

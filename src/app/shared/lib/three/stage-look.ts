@@ -101,6 +101,9 @@ export interface StageShadowSettings {
     readonly far?: number;
 }
 
+/** One step of the shadow box (`followInSteps`), of its half width: whole texels at every map size that divides by 128. */
+const SHADOW_BOX_STEP = 3 / 64;
+
 /** The keys of a row that hold a number (an sRGB hex or a scalar). */
 export type StageRowNumberKey<R> = { [K in keyof R]-?: R[K] extends number | undefined ? K : never }[keyof R];
 
@@ -226,6 +229,8 @@ export class StageLightRig<T extends string> {
     private nearest: T;
     private exposureNow = 1;
     private readonly scratch = new THREE.Color();
+    /** Where the shadow box stands (`followInSteps`); nowhere yet. */
+    private readonly held = new THREE.Vector3(NaN);
     /**
      * The grade after the curve at this blend, as the shader reads it. An
      * owner whose time of day is not its rows (the room's hour) writes its
@@ -357,6 +362,24 @@ export class StageLightRig<T extends string> {
         this.key.target.position.set(target.x, target.y, target.z);
         this.key.position.copy(this.key.target.position).addScaledVector(this.keyDir, distance);
         this.key.target.updateMatrixWorld();
+    }
+
+    /**
+     * `follow`, moving the shadow box in steps: it stays where it is until
+     * `target` is most of a step off its middle, then lands on the light's
+     * own grid, a whole number of the map's texels away. A map that is drawn
+     * only when it changes (`StaticShadows`) is then drawn a few times a
+     * second behind a walker, not every frame (round 8: +1M vertices each at
+     * the Spring), and its edges do not crawl. For a rig with a box.
+     */
+    followInSteps(target: THREE.Vector3Like, distance: number): void {
+        const { held } = this;
+        const step = this.key.shadow.camera.right * SHADOW_BOX_STEP;
+        if (!(held.distanceTo(target as THREE.Vector3) < step * 0.75)) {
+            const grid = new THREE.Matrix4().lookAt(this.keyDir, new THREE.Vector3(), this.key.up).scale(new THREE.Vector3(step, step, step));
+            held.copy(target as THREE.Vector3).applyMatrix4(grid.clone().invert()).round().applyMatrix4(grid);
+        }
+        this.follow(held, distance);
     }
 
     dispose(): void {

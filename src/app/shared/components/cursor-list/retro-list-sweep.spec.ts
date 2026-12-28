@@ -72,6 +72,7 @@ const SURFACES: readonly Surface[] = [
     { name: 'bulletin-board-dialog', file: 'src/app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts', windows: true },
     { name: 'rescue-reward-dialog', file: 'src/app/features/dungeon/ui/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts', windows: true },
     { name: 'dojo-dialog', file: 'src/app/features/town/ui/dialog/dojo-dialog/dojo-dialog.component.ts', windows: true },
+    { name: 'dojo-prize-wall', docCell: '`dojo-dialog` › `dojo-prize-wall`', file: 'src/app/features/town/ui/dialog/dojo-dialog/dojo-prize-wall.component.ts', windows: true },
     { name: 'home-visit-dialog', file: 'src/app/features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component.ts', windows: true },
     { name: 'home-residents-dialog', file: 'src/app/features/home/ui/dialog/home-residents-dialog/home-residents-dialog.component.ts', windows: true },
     { name: 'hub-menu.component', file: 'src/app/features/town/ui/hub-menu/hub-menu.component.ts', windows: true },

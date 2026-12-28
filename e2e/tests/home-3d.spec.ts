@@ -8,7 +8,6 @@ import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
-import { CAMP_3D } from '../../src/app/features/home/config/camp-3d.config';
 import { BALANCE } from '../../src/app/shared/config/balance.config';
 import { ROOM_ORIGIN } from '../../src/app/features/home/scenes/room-map';
 import { cellToWorld } from '../../src/app/shared/lib/home-draw/furniture-draw';
@@ -720,7 +719,7 @@ test(`the yard is edited over the 3D camp, beside the usable editor at ${YARD_VI
     expect((await camp3dState())?.terrain).toBe('forest');
     await expect(dialog.locator('app-camp-3d-view')).toHaveCount(1);
     await expect(dialog.locator('app-home-3d-view')).toHaveCount(0);
-    // The camp's stop turns are its camera's, beside the zoom.
+    // The camp's turns are its camera's, beside the zoom.
     await expect(dialog.getByRole('button', { name: 'Turn camera left', exact: true })).toBeVisible();
     const frames = async () => (await camp3dState())?.frames ?? 0;
     for (const viewport of YARD_VIEWPORTS) {
@@ -1049,46 +1048,42 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
 
     // ── Drawing is proven: from here the camp is paced (`CAMP_PACE_FPS`),
     // so the walk's frames and round trips are not the rasteriser's.
-    // ── The camera's stop turn, on its real keys, and the walker's keys
-    // turning with it (doc 77 §6, W1): the turn lands on the next stop's
-    // azimuth, which the plot hands the walker as its input yaw.
-    const { turnRight, turnLeft, stop, yaw, paced } = await page.evaluate(fps => {
+    // ── The camera's turn, on its real key held down, and the walker's keys
+    // turning with it (doc 77 §6, W1): the plot hands the walker the
+    // camera's own heading as its input yaw.
+    const { turnRight, recenter, yaw, paced } = await page.evaluate(fps => {
         const api = (window as any).__pmdTestApi;
         const bindings = api.inputBindings();
         const state = api.camp3d.state();
         return {
             turnRight: bindings['camp3d.camera-turn-right'].keys[0] as string,
-            turnLeft: bindings['camp3d.camera-turn-left'].keys[0] as string,
-            stop: state.stop as number,
+            recenter: bindings['home3d.camera-recentre'].keys[0] as string,
             yaw: state.inputYaw as number,
             paced: api.camp3d.pace(fps) as boolean,
         };
     }, CAMP_PACE_FPS);
     expect(paced, 'the camp takes the pace').toBe(true);
-    expect(yaw, 'the camp opens on its middle stop, keys grid-aligned').toBe(0);
-    /**
-     * One in-page wait for the camera on stop `want` with its turn landed:
-     * the yaw the plot hands the walker is that stop's azimuth exactly
-     * (the turn ends on it, never short of it).
-     */
-    const cameraAt = async (want: number, label: string): Promise<void> => {
-        const az = CAMP_3D.camera.stops[want];
-        await page.waitForFunction(({ want, az }) => {
-            const state = (window as any).__pmdTestApi.camp3d.state();
-            return state.stop === want && state.inputYaw === az;
-        }, { want, az }, { polling: 'raf', timeout: 15_000 }).catch(async error => {
-            throw new Error(`${label}: wanted stop ${want} at yaw ${az}, ${JSON.stringify(await camp3dState())}\n${String(error)}`);
+    expect(yaw, 'the camp opens square on, keys grid-aligned').toBe(0);
+    /** One in-page wait for the camera's turn: past `past` radians, or landed square on (0). */
+    const cameraAt = async (past: number, label: string): Promise<void> => {
+        await page.waitForFunction(past => {
+            const { inputYaw } = (window as any).__pmdTestApi.camp3d.state();
+            return past === 0 ? inputYaw === 0 : inputYaw > past;
+        }, past, { polling: 'raf', timeout: 15_000 }).catch(async error => {
+            throw new Error(`${label}: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
         });
     };
-    await page.keyboard.press(turnRight);
-    await cameraAt(stop + 1, 'the camera turned right');
+    // Farther than the old stops went: the camp turns all the way round (owner 2026-12-25).
+    await page.keyboard.down(turnRight);
+    await cameraAt(1, 'the camera turned right');
+    await page.keyboard.up(turnRight);
     // ── …and back. Up walks away from the lens since #1539, so with the
     // camera turned Up heads north-west and slides off the house's wall
     // round its corner (nightly 44584593750: stopped at y 104, the door's
     // line at 204). The collider is what this walk is about, so it walks
     // with the camera square on, where Up is straight at the house.
-    await page.keyboard.press(turnLeft);
-    await cameraAt(stop, 'the camera turned back');
+    await page.keyboard.press(recenter);
+    await cameraAt(0, 'the camera turned back');
 
     // ── Real arrow keys into the house's foot: beside the doorway gap, Up
     // stops on the house, and stays stopped. The 2D walker is the one
@@ -1648,102 +1643,8 @@ test('walks the Spring in 3D: its pool drawn past the north wall, the walker sto
     await campTo2d(page, canvas);
 });
 
-test('walks the Snow in 3D: the walker steps over a low snow lump, a pickup, and back to 2D', async ({ game }) => {
-    // The fourth camp in the pilot (doc 67 §14.5): a snowfield whose seven
-    // painted snow lumps are the 2D map's own boxes, each with a rock drawn
-    // on it in 3D. The lumps are low, so the real arrow keys walk over one
-    // (owner 2026-12-21, `CAMP_WALK`), never into an invisible wall.
-    const { page } = game;
-    await game.skipWithoutAssets();
-    await openCamp3d(page, 'snow', /Snowfield in three dimensions/);
-    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Snowfield in three dimensions/ });
-    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
-        message: 'the Snow draws a non-blank WebGL canvas',
-        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
-        timeout: 30_000,
-    }).toBeGreaterThan(32);
-    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
-    expect(await page.evaluate(fps => {
-        const camp = (window as any).__pmdTestApi.camp3d;
-        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
-    }, CAMP_PACE_FPS)).toEqual({ terrain: 'snow', paced: true });
-
-    // ── Real arrow keys north into the west lump (snow.json's box at 168..184 × 240..256).
-    const { placed, at } = await page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const placed = api.placeWalker(176, 300) as boolean;
-        return { placed, at: api.playerPos() as { x: number; y: number } | null };
-    });
-    expect(placed).toBe(true);
-    const start = at ?? await requirePlayerPos(page, 'below the west snow lump');
-    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north over the west snow lump');
-    expect(stopped.y).toBeLessThan(start.y);
-    // Clean over the lump's box, to whatever stands north of it.
-    expect(stopped.y).toBeLessThan(240);
-
-    // ── One of its own ground pickups, through the scene's real press.
-    const { pickups, taken } = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        const pickups = api.campPickups();
-        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
-    });
-    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile']);
-    expect(taken).toMatchObject({ ok: true });
-    await advanceReadyLine(page);
-
-    // ── Back to the painted camp, Phaser awake.
-    await campTo2d(page, canvas);
-});
-
-test('walks the Garden in 3D: the walker brushes through the path\'s hedge, a pickup, and back to 2D', async ({ game }) => {
-    // The fifth camp in the pilot (doc 67 §14.6): one path between two
-    // hedges. The hedge rows are the 2D map's own wall boxes drawn as bushes
-    // on every setting, and plants are walked through (owner 2026-12-21,
-    // `CAMP_WALK`), so the real arrow keys walk west off the path.
-    const { page } = game;
-    await game.skipWithoutAssets();
-    await openCamp3d(page, 'garden', /Gracidea Garden in three dimensions/);
-    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Gracidea Garden in three dimensions/ });
-    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
-        message: 'the Garden draws a non-blank WebGL canvas',
-        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
-        timeout: 30_000,
-    }).toBeGreaterThan(32);
-    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
-    expect(await page.evaluate(fps => {
-        const camp = (window as any).__pmdTestApi.camp3d;
-        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
-    }, CAMP_PACE_FPS)).toEqual({ terrain: 'garden', paced: true });
-
-    // ── Real arrow keys west into the path's west hedge (garden.json's wall boxes end at x 160 there).
-    const { placed, at } = await page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const placed = api.placeWalker(204, 320) as boolean;
-        return { placed, at: api.playerPos() as { x: number; y: number } | null };
-    });
-    expect(placed).toBe(true);
-    const start = at ?? await requirePlayerPos(page, 'on the Garden path');
-    const stopped = await holdUntilBlocked(page, 'ArrowLeft', 'walk west through the path\'s hedge');
-    expect(stopped.x).toBeLessThan(start.x);
-    // Out the hedge's far side, to whatever stands west of it.
-    expect(stopped.x).toBeLessThan(144);
-
-    // ── One of its own ground pickups, through the scene's real press.
-    const { pickups, taken } = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        const pickups = api.campPickups();
-        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
-    });
-    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
-    expect(taken).toMatchObject({ ok: true });
-    await advanceReadyLine(page);
-
-    // ── Back to the painted camp, Phaser awake.
-    await campTo2d(page, canvas);
-});
-
 test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, and back to 2D', async ({ game }) => {
-    // The sixth camp in the pilot (doc 67 §14.7): a ledge over a sea of
+    // The Cliff (doc 67 §14.7): a ledge over a sea of
     // cloud. The 2D map's lip boxes follow the painting's grass edge, and
     // the 3D ground falls away past them, so the real arrow keys walking
     // south stop on the grass at the edge in both views, never on the face.
@@ -1783,54 +1684,6 @@ test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, a
         return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
     });
     expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
-    expect(taken).toMatchObject({ ok: true });
-    await advanceReadyLine(page);
-
-    // ── Back to the painted camp, Phaser awake.
-    await campTo2d(page, canvas);
-});
-
-test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a pickup, and back to 2D', async ({ game }) => {
-    // The seventh camp (doc 67 §14.8): a river cut through the floor under a
-    // plank bridge. The 2D map's rail boxes run along the deck's edges, so
-    // the real arrow keys walking south on the bridge stop on the planks,
-    // never over the water, in both views.
-    const { page } = game;
-    await game.skipWithoutAssets();
-    await openCamp3d(page, 'canyon', /Canyon Camp in three dimensions/);
-    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Canyon Camp in three dimensions/ });
-    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
-        message: 'the Canyon draws a non-blank WebGL canvas',
-        timeout: 30_000,
-    }).toBeGreaterThan(32);
-    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
-    expect(await page.evaluate(fps => {
-        const camp = (window as any).__pmdTestApi.camp3d;
-        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
-    }, CAMP_PACE_FPS)).toEqual({ terrain: 'canyon', paced: true });
-
-    // ── Real arrow keys south across the deck (canyon.json's south rail box starts at y 418).
-    const { placed, at } = await page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const placed = api.placeWalker(672, 396) as boolean;
-        return { placed, at: api.playerPos() as { x: number; y: number } | null };
-    });
-    expect(placed).toBe(true);
-    const start = at ?? await requirePlayerPos(page, 'on the Canyon bridge');
-    const stopped = await holdUntilBlocked(page, 'ArrowDown', 'walk south along the bridge\'s deck');
-    expect(stopped.y).toBeGreaterThan(start.y);
-    // Stopped by the rail, on the planks: the river below never reached.
-    expect(stopped.y).toBeGreaterThanOrEqual(400);
-    expect(stopped.y).toBeLessThan(418);
-    expect(Math.abs(stopped.x - 672)).toBeLessThan(4);
-
-    // ── One of its own ground pickups, through the scene's real press.
-    const { pickups, taken } = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        const pickups = api.campPickups();
-        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
-    });
-    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile', 'tall-grass']);
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
 

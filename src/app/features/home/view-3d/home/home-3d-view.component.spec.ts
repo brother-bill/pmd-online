@@ -117,7 +117,6 @@ describe('Home3dViewComponent mount notification', () => {
                         heldFurnitureId: computed(() => heldDef()?.id ?? null),
                         fineSteps: signal(false),
                         itemUnderCursor,
-                        plotMode: signal(false),
                         rot: signal(0),
                         validity: signal(null),
                         previewAt,
@@ -125,7 +124,7 @@ describe('Home3dViewComponent mount notification', () => {
                 },
                 {
                     provide: Home3dOverlayService,
-                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null), sceneTap },
+                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneTap },
                 },
                 InputBindingsService,
                 { provide: HomePieceToolbarService, useValue: { mode: toolbarMode, anchor: toolbarAnchor, setAnchor, attachView } },

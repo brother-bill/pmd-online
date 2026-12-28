@@ -25,7 +25,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/html.ts` | The `html` tagged template (escapes every hole) and `raw()` |
 | `core/head.ts` | The `<head>` and the JSON-LD builders (`itemListNode`, `articleNode`, `faqPageNode`, …) |
 | `core/layout.ts` | Skip link, header nav (from the table of groups) and search form, breadcrumbs, `<main>`, footer |
-| `core/discuss-link.ts` | The Discuss link of a move or ability row, to its Discord post |
+| `core/discuss-button.ts` | The Discuss button of a move or ability row, to its Discord post, and the form around its table |
 | `core/tables.ts` | The box around every table: it scrolls sideways inside it on a phone |
 | `core/search-index.ts` | The search index, read from every rendered page and written as `/static/search-index.<hash>.json` |
 | `core/sitemap.ts` | `sitemap.xml` |
@@ -35,7 +35,7 @@ build's. The e2e and community builds do not run the generator.
 | `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
 | `pages/move/` | `/wiki/move/<name>/`, a page for each move somebody learns here (doc 101 §8, ticket 8): 758, worked out from `moveLearners`, never listed by hand. Any other move is a row that says why. `mystery-dungeon.ts` is the hand-written list of how a move differs from Mystery Dungeon (ticket 9): a change to what a move does changes its sentence there |
 | `pages/moves/` | `/wiki/moves/<type>/`, a page for each type, and `move-list.ts`: the list of every move that `pages/wiki-sections/` draws first on `/wiki/moves/`. `move-filters.ts` is that list's script (filters kept in the address, `?type=fire&learned-by=charmander&how=tm`), and `move-learners.ts` the file it fetches for "Learned by". On a phone its rows are short blocks (`.site-move-list` in `site.css`), not a table to scroll |
-| `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists what its rows' Discuss links open |
+| `pages/open-moves/` | `/wiki/open-moves/` (#7235): the moves and abilities still open, computed from the move and ability audit scripts on every build (never their committed docs); `openTopics()` lists what its rows' Discuss buttons open |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/built-site.ts` | `builtSite()`: the whole site built and checked once for every spec that reads it (over a minute, 2 GB). A page's spec asks for this, never `buildSite` |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
@@ -68,21 +68,24 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
    The game's own URLs a page may link to are `/`, `/wiki` and
    `/wiki#<section id>` (the in-game wiki's `WIKI_SECTIONS`), with a section's inputs after a `?`
    (`/wiki#damage-calculator?m=ember`).
-   - A row about a move or an ability has a **Discuss link**,
-     `discussLink('move', moveAnchor(name), name)` or
-     `discussLink('ability', abilityId(name), name)` from
-     `core/discuss-link.ts`, in a last column headed `DISCUSS_HEADING`. A
+   - A row about a move or an ability has a **Discuss button**,
+     `discussButton('move', moveAnchor(name), name)` or
+     `discussButton('ability', abilityId(name), name)` from
+     `core/discuss-button.ts`, in a last column headed `DISCUSS_HEADING`,
+     and `discussForm(...)` once around the whole table. A
      table with no room for one more column puts it under the row's text, as
      the type pages do: from 1024px up a table has no scroll box, so one too
      wide scrolls the page. Never put it in the row's `<th>`: the search reads
-     the row's name there. It is a plain GET to api-time (`discussHref`,
+     the row's name there. It is a form's POST to api-time (`discussPath`,
      `/api/pmd/wiki/discuss/<kind>/<id>`), which redirects to that topic's
      Discord post and creates it on the first press, so the page needs no
-     script. The link carries `rel="nofollow"` and `public/robots.txt`
-     disallows the prefix, so a crawler never creates a post. That prefix
-     (`API_LINK_PREFIX`) is the only API path a page may link to. The type
-     pages, `/wiki/open-moves/` and the `/wiki/abilities/` table have the
-     link, and so does each move's own page, on its last line.
+     script. It is never a link: crawlers follow links, and each one followed
+     made a post. `check.ts` fails a page with any GET under that prefix
+     (`API_POST_PREFIX`), or a form that posts anywhere else, and
+     `public/robots.txt` disallows it. The site's Content-Security-Policy has
+     to name Discord in `form-action`, or the browser stops the redirect. The
+     type pages, `/wiki/open-moves/` and the `/wiki/abilities/` table have
+     the button, and so does each move's own page, on its last line.
 5. Optional fields:
    - `parent`: the path of the page above, for the breadcrumbs and their
      BreadcrumbList. A parent that does not exist yet just ends the trail.
@@ -176,8 +179,9 @@ canonical or `og:url`; JSON-LD that does not parse, lacks `@context` or
 `@type`, uses a type off the list (WebPage, Article, VideoGame, FAQPage,
 BreadcrumbList, ItemList, CollectionPage) or misses its fields; breadcrumbs
 out of order or over pages that do not exist; an internal link or fragment
-that resolves to nothing; a link under `API_LINK_PREFIX` that is not an
-`<a rel="nofollow">` to a plain path below it; a link that is not https; any script but
+that resolves to nothing; any link under `API_POST_PREFIX`, where only a form's
+button may go, by POST, to a plain path below it; a form that posts anywhere
+else; a link that is not https; any script but
 ld+json and an empty `<script type="module">` whose src is a page script
 the generator wrote (`/static/<name>.<hash>.js`), or an `on*=` handler; an `<img>` without alt, width and height; a
 `<th>` without scope; a repeated id; a missing footer notice; a page missing

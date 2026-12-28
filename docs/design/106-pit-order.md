@@ -1,16 +1,19 @@
 # 106. The Pit: every dungeon in any order, as hard as its floor
 
-_Provenance: **a design for the owner to approve; nothing in the game is
-changed** (2026-12-26). It replaces this document's first version, in which a
+_Provenance: **approved by the owner on 2026-12-26, and on since 2026-12-27**
+(`BALANCE.pitOrder.enabled`), together with the mini bosses of doc 103. "Today"
+in the comparisons below is the main quest's order, which every run was on
+before. It replaces this document's first version, in which a
 dungeon could only trade places with one about as strong. The owner wants all
 104 dungeons in any order, and the Pit as hard whichever order it is. The code
 was read at pmd-online `9eee1480a`. The numbers were measured on it with
-`pnpm sim:pit-order`, which this change adds. §9 has the five choices._
+`pnpm sim:pit-order`. §9 has the five choices, all built as recommended._
 
 ## §1 In one screen
 
-Today every run of the Pit of 104 Trials goes through the same dungeons: Tiny
-Woods on floors 1 to 5, Frosty Forest on 6 to 10, and so on.
+Before, every run of the Pit of 104 Trials went through the same dungeons: Tiny
+Woods on floors 1 to 5, Frosty Forest on 6 to 10, and so on. Now all 104 come once
+in the first 520 floors, in an order that changes every day.
 
 - **Every day has its own order of all 104 dungeons,** the same for everybody
   that day. Golden Chamber can be floor 1 and Tiny Woods floor 91.
@@ -255,8 +258,8 @@ it was 7 of 14 that stopped more than half.
 
 ### §4.4 With more of the real game
 
-The table above leaves out weather and Monster Houses, and the mini bosses of doc
-103 are still off. Each row here is against today's order with the same things in
+The table above leaves out weather, Monster Houses and the mini bosses of doc 103,
+which are on since 2026-12-27. Each row here is against today's order with the same things in
 it, over 12 to 16 orders:
 
 | | Today's order | Random, recommended | Random, level only |
@@ -324,11 +327,12 @@ on, never an edit. An old rule stays in the code, for runs begun on it.
 |---|---|
 | The day changes during a run | Nothing. The run keeps the day it began on |
 | A parked run comes back days later | Its own day's order, on every device. The day and the rule are kept in its parked row from the first save on, with the run's number |
-| A run parked before this ships | Has no day written down, which means rule 0: today's dungeons, unscaled, to its end |
+| A run parked before this shipped, or saved then on its way into floor 1 | Has rule 0 written down, or nothing, which means the same: the main quest's dungeons, unscaled and with no mini bosses, to its end |
 | A party sets out | The start message carries the day and the rule. Nobody looks at their own clock |
 | Somebody joins late or comes back | The answer to "where is the party" carries both too |
-| Somebody in the party has an older game | Each player's presence says which rule their game knows. If one does not know this one, the whole party gets today's order, as with the party votes |
-| An older game opens a run of this kind from the cloud | It would lose the day and lay other dungeons on the floors. So games learn to read the day a release before it is switched on |
+| Somebody in the party has an older game | Each player's presence says which rule their game knows. If one does not know this one, or has no mini bosses, a new run is on the main quest's order for the whole party, without mini bosses |
+| The party resumes a run in the order of a day, and somebody has an older game | The run keeps its order. That player is not told of it and stays in town, and the one who resumes reads who it is and that a reload lets them join |
+| An older game opens a run of this kind from the cloud | It would lose the day and lay other dungeons on the floors. So games learned to read the day a release before it was switched on |
 | The strength numbers are tuned later | A parked run comes back with the new ones, in its old order. A party needs one version of them, so a change of numbers counts as a new version in the presence too |
 | The switch is turned off | New runs get today's order. Runs under way keep theirs |
 
@@ -344,7 +348,7 @@ the record should name the day it was made on.
 |---|---|---|
 | **Which legendary can be a Pit prize** | The shared rules list the 52 guardians that today's order ever puts on a trial | All 102, from any trial floor. **This has to be live before the switch,** or honest prizes would look wrong |
 | **On which floor** | Only that it is a multiple of 50 | The same. The day and the rule go into the run's record beside the floor |
-| **Registered prizes** (doc 103 §4, not built yet) | A list by floor in the design | The guardian of that floor on the day the run began, from the shared rule |
+| **Registered prizes** (doc 103 §4) | A list by floor in the design | The guardian of that floor on the day the run began, from the shared rule |
 | **The bag a run sets out with** | Recorded for the Pit under its own name, not a dungeon's | No change |
 | **The order itself** | One fixed table | The rule of §5.2 lives in the shared library (`pmd-contracts`), beside the Daily Descent's, so the game and the server cannot disagree |
 
@@ -359,7 +363,7 @@ as doc 100 says, and not here.
 | **Trials** | A different guardian on 50 and 100 every day, with its own arena. The level and the prize's level stay the floor's |
 | **Prizes** | All 102 single guardians can be won as shinies, in place of 52. The prize is the ordinary Pokémon: nothing of the scaling leaves the run |
 | **Registered prizes** | A new one each day on floor 100, 94 of them in turn. The other eight belong to the dungeons of §3.4 and come on floor 200 or deeper. Today's order would register 26. The raid's twelve are among them, which takes away part of what makes the raid special (§9, choice 3) |
-| **Mini bosses** (doc 103, built and off) | One of the floor's strongest wild Pokémon, as designed, scaled with them. The shared list of who can be one grows from today's 126 to every dungeon's strongest. Together they are 3 to 4 floors harder than mini bosses in today's order, and still a little easier than today's Pit (§4.4) |
+| **Mini bosses** (doc 103, on since 2026-12-27) | One of the floor's strongest wild Pokémon, as designed, scaled with them. The shared list of who can be one grew from 126 to every dungeon's strongest. Together they are 3 to 4 floors harder than mini bosses in today's order, and still a little easier than the Pit was before both (§4.4). Only a run in the order of a day has them |
 | **Rest floors and restocks** (docs 97, 104) | On the same floors for the same seed |
 | **A shiny that asks to join** | At the level that floor gives today. The code reads that level off today's order, and it has to keep doing so: read off the day's dungeon, a shiny on floor 63 could join at level 52 in place of 14 |
 | **Shiny odds** | No change. A species is no longer always on the same floors, so hunting one in the Pit means reading the day |
@@ -395,7 +399,7 @@ S touches one part of the game and its tests, M several.
 | PD-6 | `pnpm sim:pit-order` on the shipped code in place of its own copy of the rule, `pit-exp.spec.ts` over many days, and the coming year's days played ahead: the ones over the limit go on the rule's list (§4.2) before the rule is live | `src/testing`, `pmd-contracts` | M | PD-3 |
 | PD-7 | Turn it on, one release after PD-4 is live and once PD-2 is | `balance.config.ts` | S | all |
 
-- **PD-3 is built, with the switch off.** The strength of a floor is
+- **PD-3 is built.** The strength of a floor is
   `BALANCE.pitOrder.floorStrength` and the guardians' list is
   `pit-guardian-strength.config.ts`; `pit-strength.ts` reads both, and the
   simulator reads the same two. The run's own order says whether its foes are
@@ -410,7 +414,7 @@ S touches one part of the game and its tests, M several.
   way:
   - A member's presence carries one number for the rules and the strength tables
     together (`PIT_ORDER_VERSION`). Only the same number lays the same floors, so
-    it goes up with either.
+    it goes up with either, and with the mini bosses.
   - A resumed run keeps its order whoever is in the party. A member whose number
     differs is neither told of the run nor offered it on joining, and stays in
     town.
@@ -421,7 +425,8 @@ S touches one part of the game and its tests, M several.
     an identity migration), and says rule 0 too. Continued on a later day the run
     has the order it set out in, under the number it was given that day. An older
     row without the field goes by its leader's, which is still written for older
-    games. With neither, it takes its order as a new run does.
+    games. With neither, it is on the main quest's order: there was no other when it
+    set out.
   - A new run takes its day again right before its number is asked for
     (`HubWorldScene.launchPit`): the message about the bag may have stood open
     past the change of day.
@@ -447,14 +452,32 @@ S touches one part of the game and its tests, M several.
   share of the EXP it does not hold. Once the order of the day has been
   released, a day added to the list raises `PIT_ORDER_VERSION` too: two games with
   different lists would lay different floors that day.
-- **With the switch off, nothing differs,** and a test holds every floor of
-  today's order to what it is now.
+- **PD-7 is done** (2026-12-27), with the mini bosses of doc 103 in the same release.
+  Decided on the way:
+  - **Only a run in the order of a day has mini bosses.** The release before knows
+    the order, has no mini bosses, and says version 1. With both switches turned and
+    nothing else, a mixed party would have met an arena on one screen and an
+    ordinary floor on the other, on floor 10 and wherever a rest floor moved. So the
+    version is 2, and the main quest's order means no mini bosses, for a party with
+    an older game and for a run parked before.
+  - Whoever resumes a run reads who cannot come along (§5.3).
+  - Measured with the shipped values on the first 20 days of 2027, packed bag: -2.7 ±
+    0.9 floors against the main quest's order, and -2.6 ± 1.6 with mini bosses in
+    both. With both on, a team reaches floor 51.7 on average, where it reached 52.0
+    with neither.
+  - Specs: `dungeon-run.pit-shipped.spec.ts` (every dungeon once in 520 floors on 369
+    days, and which floors have a mini boss, a trial or a rest) and
+    `pit-order-start.spec.ts` (parked runs and mixed parties).
+- **On the main quest's order nothing differs,** and a test holds every floor of
+  it to what it was.
 - **No floor plan changes,** so the floor generator keeps its version, and shared
   seeds of other dungeons still work.
 - **Watch after the switch:** how deep runs end, by day. The simulator says where
   to look (§4), and players will find what it leaves out.
 
 ## §9 Choices for the owner
+
+All five are built as recommended.
 
 1. **How is a floor kept as hard as its number?** Recommended: **level and a
    strength factor** (§3.1). Instead: swap in other evolution stages, which looks
@@ -475,4 +498,4 @@ S touches one part of the game and its tests, M several.
 
 ## Open items
 
-- none (waits for the owner's answers in §9; the steps of §8 become tickets then) The order of the day and the strength of a floor, PD-1 to PD-7.
+- none (built, and on since 2026-12-27) The order of the day and the strength of a floor, PD-1 to PD-7.

@@ -1,8 +1,8 @@
 import { CELL_PX, WALL_FACE_PX } from '../../../../shared/lib/home-draw/furniture-draw';
+import { PLOT_SIGN_ART } from '../../config/road-sign';
 import type { SheetEntry } from '../../../../shared/lib/rendering/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../../../shared/config/swatch-registry';
 import { houseDoorRow, type ResolvedHouseVisual } from '../../lib/house-visual';
-import { PLOT_SIGN_ART } from '../../config/friend-plots';
 import { solidMiddleTileIndex } from '../../../dungeon/lib/dungeon-renderer/dungeon-tile-selector';
 import type { Home3dWeaveFace } from './home-3d-surface-weave';
 
@@ -256,9 +256,9 @@ export function home3dSheetUv(
 }
 
 /**
- * A friend-plot slot's sign (doc 22 §6.4): the road's own picture, cut at
- * its feet row, so the card's bottom edge is where the posts meet the
- * ground and the frame's empty bottom is not drawn under it.
+ * The camp's road sign: its own picture, cut at its feet row, so the card's
+ * bottom edge is where the posts meet the ground and the frame's empty
+ * bottom is not drawn under it.
  */
 export function home3dLotSignArt(): Home3dImageArt {
     return { kind: 'image', image: PLOT_SIGN_ART.image, region: { x: 0, y: 0, w: PLOT_SIGN_ART.w, h: PLOT_SIGN_ART.feetRow } };

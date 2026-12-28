@@ -7,7 +7,7 @@
  *
  * - **base-camp** — ground a player LIVES on: the base's terrain, its
  *   house, yard and 3D camp view (doc 33 §3, doc 22's 2026-11-05 note, doc
- *   67). Exactly the seven `CAMPS` of `terrain-registry.ts`, in picker
+ *   67). Exactly the `CAMPS` of `terrain-registry.ts`, in picker
  *   order. The plot scene draws these and nothing else, so these are the
  *   only maps a house stands on.
  * - **friend-area** — where a recruit lives (doc 65): one of the 57 Rescue
@@ -26,8 +26,9 @@
  *   region maps (doc 68), the story sets (`set-*`, doc 70 §14.1: Team
  *   Rascal's hideout, which `HideoutSetScene` walks, and the Temporal Tower
  *   summit, which `TemporalSummitScene` walks; both staged in
- *   `docs/reference/story-sets/`), and two imports nothing plays (the hut,
- *   and the PMDO `peak` camp, which has no collision layer).
+ *   `docs/reference/story-sets/`), and the imports nothing plays (the hut,
+ *   the PMDO `peak` camp, which has no collision layer, and the three
+ *   retired camps).
  *
  * `map-kinds.spec.ts` holds this table to the files on disk, to `CAMPS` and
  * to the priced friend areas, so a new map cannot land without a kind.
@@ -35,9 +36,10 @@
 export type MapKind = 'base-camp' | 'friend-area' | 'interior' | 'other';
 
 export const MAP_KINDS = {
-    // Base camps: the seven grounds a base stands on, in picker order.
-    forest: 'base-camp', cliff: 'base-camp', cavestop: 'base-camp', snow: 'base-camp',
-    canyon: 'base-camp', spring: 'base-camp', garden: 'base-camp',
+    // Base camps: the grounds a base stands on, in picker order.
+    forest: 'base-camp', cliff: 'base-camp', cavestop: 'base-camp', spring: 'base-camp',
+    // The camps retired on 2026-12-25 (`RETIRED_CAMPS`): nothing plays them.
+    snow: 'other', canyon: 'other', garden: 'other',
     // Friend areas: where recruits live (doc 65), never a base.
     'zone-beau-plains': 'friend-area', 'zone-sky-blue-plains': 'friend-area', 'zone-sacred-field': 'friend-area',
     'zone-safari': 'friend-area', 'zone-wild-plains': 'friend-area', 'zone-ravaged-field': 'friend-area',

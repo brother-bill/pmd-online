@@ -6,12 +6,20 @@ vi.mock('phaser', async () =>
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 
+import { answerPmdApiAsSent } from '../../../../testing/pmd-api-testing';
+import { useRecruitReceipts } from '../../../../testing/recruit-receipts-switch';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_ID, pitMiniBossLevel } from '../../../shared/config/pit-config';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { provideGameClock } from '../../../core/services/clock/game-clock';
 import { DatabaseService } from '../../../core/services/database/database.service';
+import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from '../../../core/services/registry/device-key.store';
+import { RecruitReceiptsService } from '../../../core/services/registry/recruit-receipts.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FakeCollection, FakeDatabaseService } from '../../../core/services/sync/restore-db.testing';
+import { SyncService } from '../../../core/services/sync/sync.service';
 import { DungeonStateManager } from '../lib/dungeon-state';
 import { pitMiniBossAsks, pitMiniBossId, pitMiniBossShiny, pitMiniBossSpecies } from '../lib/pit-mini-boss';
 import { getDefaultMoveset } from '../lib/turn-system';
@@ -27,10 +35,13 @@ import { PitMiniBoss, type PitMiniBossHost } from './pit-mini-boss';
  * roster: the scene's own seams, the run, the save and the database's methods
  * are real, over an in-memory save. A "page" is a scene and a run of its own
  * over that save; a reload drops one and resumes the parked row in the next.
- * What opens the question is `pit-mini-boss.spec.ts`.
+ * What opens the question is `pit-mini-boss.spec.ts`. Nobody is signed in here:
+ * the receipt one that joins gets is `recruit-yes-reload.spec.ts`.
  */
 
 const SEED = 7;
+/** Only a run in the order of a day has mini bosses. */
+const ORDER = { pitDay: '2027-01-04', pitRule: 1 };
 const FLOOR = 10;
 const POOL = ['Dwebble', 'Litleo', 'Deerling', 'Rattata'];
 const SPECIES = pitMiniBossSpecies(SEED, FLOOR, POOL)!;
@@ -57,7 +68,7 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const store = TestBed.runInInjectionContext(() => new DungeonTurnStore());
     store.startDungeon();
-    run.startPitRun(SEED);
+    run.startPitRun(SEED, ORDER);
     run.setCoatSalt(salt);
     if (resume) {
         const row = (await parked())!;
@@ -79,14 +90,18 @@ async function page({ salt = PLAIN, resume = false, party = false } = {}) {
     const questions: { title: string; note?: string; answer: (yes: boolean) => void }[] = [];
     const reported: string[] = [];
     const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
-        run, db, saveService: save, dungeonTurnStore: store, dungeonState: new DungeonStateManager(), turnEngine: engine,
+        run, db, saveService: save, recruitReceipts: TestBed.inject(RecruitReceiptsService), dungeonTurnStore: store, dungeonState: new DungeonStateManager(), turnEngine: engine,
         session: { selfId: 'me', isActive: () => party, peers: () => [{ id: 'mate' }] },
         floorSync: { sharedEnemyRoster: () => null },
         snapshotPartyVitals: () => [], pitPartyToSave: () => ({}),
         pickupSfx: { pickedUp: vi.fn() },
         grants: { grant: async () => undefined },
         trans: { instant: (key: string) => key },
-        registerList: { askLine: (receipt?: object) => `can register: ${receipt !== undefined}` },
+        registerList: { askLine: (receipt?: object) => `can register: ${receipt !== undefined}`, sayNoAccount: async () => undefined },
+        acquisitionRun: {
+            runId: run.runInstanceId(), grant: null,
+            ask: { dungeonId: PIT_ID, entryKind: 'pit', numberKey: crypto.randomUUID(), loadout: [], requestKey: 'entry-1' },
+        },
         dialogService: {
             confirm: ({ title, note }: { title: string; note?: string }) => new Promise<boolean>(answer => questions.push({ title, note, answer })),
         },
@@ -121,128 +136,139 @@ async function questionOpen(opts: Parameters<typeof page>[0] = {}) {
     return first;
 }
 
-beforeEach(async () => {
-    miniSwitch.enabled = true;
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    db = new FakeDatabaseService();
-    db.extras['pmdTownRecords'] = new FakeCollection('id');
-    TestBed.configureTestingModule({ providers: [{ provide: DatabaseService, useValue: db }] });
-    save = TestBed.inject(SaveService);
-    await db.store['pmdRoster'].insert({
-        id: 'hero', species: 'Pikachu', dexNo: 25, level: 8, xp: 0, moves: [], heldItem: null, partySlot: 0,
-        isBossRecruit: false, recruitedAt: '2026-12-01T00:00:00.000Z',
-    });
-    await save.updateProfile({ heroRosterId: 'hero' });
-});
-afterEach(() => {
-    miniSwitch.enabled = shipped;
-    vi.restoreAllMocks();
-});
-
-describe('the answer', () => {
-    it('yes: it goes to storage as a boss recruit, at the level it fought at and with its level-up moves', async () => {
-        const first = await questionOpen();
-        expect(first.questions[0].title).toBe('story.dungeon.boss.recruit.title');
-        // A mini boss gets no receipt, and the question says so
-        expect(first.questions[0].note).toBe('can register: false');
-        first.questions[0].answer(true);
-        await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.stored'));
-        const level = pitMiniBossLevel(FLOOR);
-        const [joined] = await recruits();
-        expect(joined).toMatchObject({
-            species: SPECIES, level, moves: await getDefaultMoveset(SPECIES, level), partySlot: -1, isBossRecruit: true, origin: 'boss',
+describe.each([['on', true], ['off', false]])('receipts %s', (_state, receipts) => {
+    useRecruitReceipts(receipts);
+    beforeEach(async () => {
+        miniSwitch.enabled = true;
+        vi.spyOn(console, 'info').mockImplementation(() => undefined);
+        db = new FakeDatabaseService();
+        db.extras['pmdTownRecords'] = new FakeCollection('id');
+        TestBed.configureTestingModule({ providers: [
+            provideGameClock(),
+            { provide: DatabaseService, useValue: db },
+            { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
+            { provide: PmdAuthService, useValue: {
+                user: () => null, accountId: () => null, accountVersion: 0, isSignedIn: () => false, sessionStarted$: NEVER, renewSession: async () => false,
+            } },
+            { provide: SyncService, useValue: { pushSnapshot: async () => true } },
+            answerPmdApiAsSent(() => 'offline'),
+        ] });
+        save = TestBed.inject(SaveService);
+        await db.store['pmdRoster'].insert({
+            id: 'hero', species: 'Pikachu', dexNo: 25, level: 8, xp: 0, moves: [], heldItem: null, partySlot: 0,
+            isBossRecruit: false, recruitedAt: '2026-12-01T00:00:00.000Z',
         });
-        expect(joined.shiny).toBeUndefined();
-        await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
-        expect(first.reported).toEqual([]);
+        await save.updateProfile({ heroRosterId: 'hero' });
+    });
+    afterEach(() => {
+        miniSwitch.enabled = shipped;
+        vi.restoreAllMocks();
     });
 
-    it('a shiny one is asked about as one, and joins in its coat', async () => {
-        const first = await questionOpen({ salt: SHINY });
-        expect(first.questions[0].title).toBe('story.dungeon.recruit.title-shiny');
-        first.questions[0].answer(true);
-        await vi.waitFor(async () => expect((await recruits())[0]?.shiny).toBe(true));
+    describe('the answer', () => {
+        it('yes: it goes to storage as a boss recruit, at the level it fought at and with its level-up moves', async () => {
+            const first = await questionOpen();
+            expect(first.questions[0].title).toBe('story.dungeon.boss.recruit.title');
+            expect(first.questions[0].note).toBe('can register: true');
+            first.questions[0].answer(true);
+            await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.stored'));
+            const level = pitMiniBossLevel(FLOOR);
+            const [joined] = await recruits();
+            expect(joined).toMatchObject({
+                species: SPECIES, level, moves: await getDefaultMoveset(SPECIES, level), partySlot: -1, isBossRecruit: true, origin: 'boss',
+            });
+            expect(joined.shiny).toBeUndefined();
+            await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
+            expect(first.reported).toEqual([]);
+        });
+
+        it('a shiny one is asked about as one, and joins in its coat', async () => {
+            const first = await questionOpen({ salt: SHINY });
+            expect(first.questions[0].title).toBe('story.dungeon.recruit.title-shiny');
+            first.questions[0].answer(true);
+            await vi.waitFor(async () => expect((await recruits())[0]?.shiny).toBe(true));
+        });
+
+        it('no: nothing joins, and no reload asks again', async () => {
+            const first = await questionOpen();
+            first.questions[0].answer(false);
+            await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
+            const back = await page({ resume: true });
+            await back.askAgain();
+            expect(back.questions).toEqual([]);
+            expect(await recruits()).toEqual([]);
+        });
+
+        it('most of the time it just leaves its item', async () => {
+            const first = await page({ salt: SILENT });
+            await first.beat();
+            expect(await first.openAsks()).toBe(0);
+            expect(first.questions).toEqual([]);
+        });
     });
 
-    it('no: nothing joins, and no reload asks again', async () => {
-        const first = await questionOpen();
-        first.questions[0].answer(false);
-        await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
-        const back = await page({ resume: true });
-        await back.askAgain();
-        expect(back.questions).toEqual([]);
-        expect(await recruits()).toEqual([]);
+    describe('a reload', () => {
+        it('before the answer asks again, and it joins once', async () => {
+            await questionOpen({ salt: SHINY });
+            const back = await page({ resume: true, salt: SHINY });
+            void back.askAgain();
+            await asked(back);
+            expect(back.questions[0].title).toBe('story.dungeon.recruit.title-shiny');
+            back.questions[0].answer(true);
+            await vi.waitFor(async () => expect(await back.openAsks()).toBe(0));
+            expect(await recruits()).toHaveLength(1);
+        });
+
+        it('between the yes and the closed question finds it on the roster, and never brings a second', async () => {
+            const first = await questionOpen();
+            const row = (await parked())!;
+            first.questions[0].answer(true);
+            await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
+            // The page went before the row could say so
+            await db.saveRunState(row);
+            const back = await page({ resume: true });
+            await back.askAgain();
+            expect(back.questions).toEqual([]);
+            expect(await recruits()).toHaveLength(1);
+            await vi.waitFor(async () => expect(await back.openAsks()).toBe(0));
+        });
+
+        it('a Rest that closed the question is no answer', async () => {
+            const first = await questionOpen();
+            first.run.endRun();
+            first.questions[0].answer(false);
+            await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.boss-declined'));
+            expect(await first.openAsks()).toBe(1);
+        });
     });
 
-    it('most of the time it just leaves its item', async () => {
-        const first = await page({ salt: SILENT });
+    it('with a full roster it says so, and may ask again on a resume with room', async () => {
+        const room = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
+        const first = await page();
         await first.beat();
-        expect(await first.openAsks()).toBe(0);
+        await vi.waitFor(() => expect(first.log).toContain('story.register.cap.boss'));
         expect(first.questions).toEqual([]);
-    });
-});
+        expect(await first.openAsks()).toBe(1);
 
-describe('a reload', () => {
-    it('before the answer asks again, and it joins once', async () => {
-        await questionOpen({ salt: SHINY });
-        const back = await page({ resume: true, salt: SHINY });
+        room.mockResolvedValue(true);
+        const back = await page({ resume: true });
         void back.askAgain();
         await asked(back);
-        expect(back.questions[0].title).toBe('story.dungeon.recruit.title-shiny');
-        back.questions[0].answer(true);
-        await vi.waitFor(async () => expect(await back.openAsks()).toBe(0));
-        expect(await recruits()).toHaveLength(1);
     });
 
-    it('between the yes and the closed question finds it on the roster, and never brings a second', async () => {
-        const first = await questionOpen();
-        const row = (await parked())!;
-        first.questions[0].answer(true);
-        await vi.waitFor(async () => expect(await first.openAsks()).toBe(0));
-        // The page went before the row could say so
-        await db.saveRunState(row);
-        const back = await page({ resume: true });
-        await back.askAgain();
-        expect(back.questions).toEqual([]);
-        expect(await recruits()).toHaveLength(1);
-        await vi.waitFor(async () => expect(await back.openAsks()).toBe(0));
-    });
+    describe('somebody who already has one from a boss (doc 103 §6)', () => {
+        beforeEach(() => save.addToRoster(SPECIES, 20, { isBossRecruit: true, toStorage: true, origin: 'boss' }));
 
-    it('a Rest that closed the question is no answer', async () => {
-        const first = await questionOpen();
-        first.run.endRun();
-        first.questions[0].answer(false);
-        await vi.waitFor(() => expect(first.log).toContain('dungeon.log.recruit.boss-declined'));
-        expect(await first.openAsks()).toBe(1);
-    });
-});
+        it('is not asked in a party', async () => {
+            const guest = await page({ party: true });
+            await guest.beat();
+            await vi.waitFor(() => expect(guest.log).toContain('dungeon.log.recruit.boss-owned-party'));
+            expect(guest.questions).toEqual([]);
+            await vi.waitFor(async () => expect(await guest.openAsks()).toBe(0));
+        });
 
-it('with a full roster it says so, and may ask again on a resume with room', async () => {
-    const room = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
-    const first = await page();
-    await first.beat();
-    await vi.waitFor(() => expect(first.log).toContain('story.register.cap.boss'));
-    expect(first.questions).toEqual([]);
-    expect(await first.openAsks()).toBe(1);
-
-    room.mockResolvedValue(true);
-    const back = await page({ resume: true });
-    void back.askAgain();
-    await asked(back);
-});
-
-describe('somebody who already has one from a boss (doc 103 §6)', () => {
-    beforeEach(() => save.addToRoster(SPECIES, 20, { isBossRecruit: true, toStorage: true, origin: 'boss' }));
-
-    it('is not asked in a party', async () => {
-        const guest = await page({ party: true });
-        await guest.beat();
-        await vi.waitFor(() => expect(guest.log).toContain('dungeon.log.recruit.boss-owned-party'));
-        expect(guest.questions).toEqual([]);
-        await vi.waitFor(async () => expect(await guest.openAsks()).toBe(0));
-    });
-
-    it('is asked alone', async () => {
-        await questionOpen();
+        it('is asked alone', async () => {
+            await questionOpen();
+        });
     });
 });

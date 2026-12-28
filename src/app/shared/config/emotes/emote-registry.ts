@@ -266,7 +266,7 @@ export interface EmoteDef {
      */
     readonly glyph: string;
     readonly source: EmoteSource;
-    /** `anim` rows: the animation to try, then what to try instead. */
+    /** `anim` rows, and the plain glyphs: the animation to try, then what to try instead. */
     readonly anim?: {
         readonly animation: string;
         /** Tried in order; the last entry must be universal. */
@@ -304,8 +304,8 @@ const pond = (costTickets: number): EmoteSource => ({ kind: 'fishing', costTicke
 const ledger = (species: FlowerSpecies): EmoteSource => ({ kind: 'ledger', species });
 const story = (beat: string): EmoteSource => ({ kind: 'story', beat });
 
-/** `emoji` row. `sheet` present = one of the nine PMD reactions. */
-function emoji(slug: string, glyph: string, source: EmoteSource, sheet?: string): EmoteDef {
+/** `emoji` row. `sheet` present = one of the nine PMD reactions; the rest name what the body does under the glyph. */
+function emoji(slug: string, glyph: string, source: EmoteSource, sheet?: string, gesture?: EmoteDef['anim']): EmoteDef {
     const id = `emoji.${slug}`;
     return {
         id,
@@ -314,8 +314,12 @@ function emoji(slug: string, glyph: string, source: EmoteSource, sheet?: string)
         glyph,
         source,
         ...(sheet ? { sheet } : {}),
+        ...(gesture ? { anim: gesture } : {}),
     };
 }
+
+/** What a plain glyph's sender does: the dump has no picture that moves for one, but every body can hop. */
+const HOP: EmoteDef['anim'] = { animation: 'Hop', degradeTo: ['Idle'] };
 
 /**
  * `anim` row. The chain's last entry must be in `UNIVERSAL_ANIMATIONS`.
@@ -372,9 +376,9 @@ function portrait(slug: string, emotion: string, glyph: string, source: EmoteSou
  */
 export const EMOTE_REGISTRY: readonly EmoteDef[] = [
     // ─── the starter six (doc 23 §11.4) ───
-    emoji('heart', '❤', starter),
-    emoji('sparkle', '✨', starter),
-    emoji('note', '♪', starter),
+    emoji('heart', '❤', starter, undefined, HOP),
+    emoji('sparkle', '✨', starter, undefined, HOP),
+    emoji('note', '♪', starter, undefined, HOP),
     emoji('happy', '😊', starter, 'Emote_Happy.None'),
     emoji('question', '❓', starter, 'Emote_Question.None'),
     // Every sprite that has Pose does it; the rest strike their Swing. The
@@ -391,12 +395,12 @@ export const EMOTE_REGISTRY: readonly EmoteDef[] = [
     emoji('glowing', '🌟', dojo('black'), 'Emote_Glowing.None'),
 
     // ─── plain glyphs ───
-    emoji('star', '⭐', shop('glyph')),
-    emoji('gift', '🎁', shop('glyph')),
-    emoji('zzz', '💤', shop('glyph')),
-    emoji('thumbsup', '👍', shop('glyph')),
-    emoji('fish', '🐟', pond(10)),
-    emoji('flower', '🌸', ledger('daisy')),
+    emoji('star', '⭐', shop('glyph'), undefined, HOP),
+    emoji('gift', '🎁', shop('glyph'), undefined, HOP),
+    emoji('zzz', '💤', shop('glyph'), undefined, { animation: 'Sleep', degradeTo: ['Idle'] }),
+    emoji('thumbsup', '👍', shop('glyph'), undefined, { animation: 'Nod', degradeTo: ['Hop', 'Idle'] }),
+    emoji('fish', '🐟', pond(10), undefined, HOP),
+    emoji('flower', '🌸', ledger('daisy'), undefined, HOP),
 
     // ─── portraits: the reaction bubble (doc 23 §11.1) ───
     portrait('happy', 'Happy', '😀', shop('reaction')),

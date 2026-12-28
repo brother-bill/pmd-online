@@ -19,20 +19,39 @@
 /** No bar covers more than this share of the view (a guard against a bad measure). */
 export const HUD_BAR_COVER_MAX = 0.4;
 
-export function hudBarFollowOffsetY(cover: number, viewHeight: number, zoom: number): number {
+export function hudBarFollowOffsetY(cover: number, viewHeight: number, zoom: number, max = HUD_BAR_COVER_MAX): number {
     if (!(zoom > 0) || !(viewHeight > 0) || !(cover > 0)) return 0;
-    const share = Math.min(cover, HUD_BAR_COVER_MAX);
+    const share = Math.min(cover, max);
     // `|| 0` keeps a rounded -0 out of the camera (and out of a toBe(0))
     return -Math.round((share * viewHeight) / (2 * zoom)) || 0;
 }
 
-/** The share of `frame`'s height a bar whose top is at `barTop` covers. */
-export function hudBarCover(barTop: number, frame: { top: number; bottom: number }): number {
+/** From the middle of the leader's tile to the foot of the tiles round it, and a little air. */
+const LOG_CLEAR_TILES = 1.7;
+
+/** The furthest up a log moves the leader: never into the HP bar's row. */
+export const HUD_LOG_COVER_MAX = 0.7;
+
+/**
+ * The cover the follow frames the leader by while a log lies over the
+ * picture's foot (a phone held upright): the bar's own, unless the log would
+ * reach the leader's tile or one beside it, and then just enough more to
+ * clear them. So two resting lines move nothing where the picture has room.
+ * `log` is the share of the view covered up to the log's top.
+ */
+export function hudLogFrameCover(bar: number, log: number, viewHeight: number, tilePx: number): number {
+    if (!(log > 0) || !(viewHeight > 0) || !(tilePx > 0)) return bar;
+    const rest = 1 - log - (LOG_CLEAR_TILES * tilePx) / viewHeight;
+    return Math.min(Math.max(Math.min(bar, HUD_BAR_COVER_MAX), 1 - 2 * rest), HUD_LOG_COVER_MAX);
+}
+
+/** The share of `frame`'s height a bar whose top is at `barTop` covers, up to `max`. */
+export function hudBarCover(barTop: number, frame: { top: number; bottom: number }, max = HUD_BAR_COVER_MAX): number {
     const height = frame.bottom - frame.top;
     if (!(height > 0)) return 0;
     const covered = frame.bottom - barTop;
     if (!(covered > 0)) return 0;
-    return Math.min(covered / height, HUD_BAR_COVER_MAX);
+    return Math.min(covered / height, max);
 }
 
 /** The share of `frame`'s height covered from the top down to `bottom`: the HP bar's (`hudBarCover`'s other end). */

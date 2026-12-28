@@ -154,7 +154,7 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
         const hub: { x: number; w: number } = base.exits.hub;
         const toward = hub.x + hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
-        const decorate = page.locator('app-hud-dock').getByRole('button', { name: /Decorate$/ });
+        const decorate = page.locator('app-hud-dock, app-view-3d-camera-tools').getByRole('button', { name: /Decorate$/ });
         await expect(decorate).toBeVisible();
         const cover = () => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()?.cover ?? null);
 

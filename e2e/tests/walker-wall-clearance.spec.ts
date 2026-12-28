@@ -11,7 +11,7 @@ import { houseFault, roomWallFault, type ActorReach } from '../helpers/wall-clea
  *
  * In a real browser, on the real CDN models, in 3D: the walker leans on the
  * house's front from the porch on the three camps whose houses stand
- * differently (Forest at full size; the Garden's one path and Spring's sign
+ * differently (Forest at full size; the Cliff's ledge and Spring's sign
  * behind the house, where the model is fitted, `fitHouseModel`), and on
  * the room's back wall and both side walls. The probes hand over the drawn
  * bodies' geometry (`walkerClearance`) and `helpers/wall-clearance.ts`
@@ -65,7 +65,7 @@ async function arriveIn3d(page: Page, terrain: string): Promise<void> {
     }, undefined, { timeout: 60_000 });
 }
 
-for (const terrain of ['forest', 'garden', 'spring']) {
+for (const terrain of ['forest', 'cliff', 'spring']) {
     test(`${terrain}: leaning on the house from the porch, the walker stops outside it, in front of its walls`, async ({ game }, testInfo) => {
         const { page } = game;
         await game.skipWithoutAssets();

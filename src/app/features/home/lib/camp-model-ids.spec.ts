@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { EXTERIOR_ID, type PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { plantedFlower } from '../../../shared/lib/garden/garden';
 import { HERO_HOUSE_CODES } from '../../../shared/config/home/house-registry';
+import { usePacks } from '../../../shared/config/pack-switch';
 import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { decorOnHost } from '../../../../testing/decor-on-host';
-import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelIds, camp3dPieceModelId, camp3dPrefetchModelIds } from './camp-model-ids';
+import { CAMP_3D_LOT_SIGN_MODEL, camp3dHouseModelId, camp3dHouseModelIds, camp3dPieceModelId, camp3dPrefetchModelIds } from './camp-model-ids';
 
 /**
  * The camp's model slots worth fetching before its 3D view opens (#3531):
@@ -72,6 +73,19 @@ describe('camp3dHouseModelIds', () => {
 
     it('a starter tent drawn as the plain tent asks its own model first too', () => {
         expect(camp3dHouseModelIds({ structure: 'tent', intended: 'tent_mudkip' })).toEqual(['house_tent_mudkip', 'house_tent']);
+    });
+
+    it('with the art packs on, everyone\'s tent and house are the packs\', whatever the hero', () => {
+        usePacks(true);
+        try {
+            expect(camp3dHouseModelIds({ structure: 'house', intended: 'h1s10' })).toEqual(['house_house']);
+            // A farmhouse from the second level on, the tiny house where its file does not come.
+            expect(camp3dHouseModelIds({ structure: 'hut', packModel: 'house_farm_1' })).toEqual(['house_farm_1', 'house_hut']);
+            expect(camp3dHouseModelId({ structure: 'hut', packModel: 'house_farm_1' })).toBe('house_farm_1');
+            expect(camp3dHouseModelIds({ structure: 'tent', intended: 'tent_mudkip' })).toEqual(['house_tent']);
+        } finally {
+            usePacks(false);
+        }
     });
 
     it('prefetches only the house that will stand: the first shipped slot of its chain', () => {

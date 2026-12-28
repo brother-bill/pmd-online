@@ -76,6 +76,14 @@ export function gardenRefusalKey(reason: GardenToolRefusal): string {
         : `story.home.editor.blocked.${reason}`;
 }
 
+/** The placement reasons the yard has words of its own for; the house's speak of a room. */
+const YARD_REASONS: ReadonlySet<string> = new Set(['out-of-bounds', 'slots-full', 'not-your-ground']);
+
+/** `gardenRefusalKey` in the yard. */
+export function yardRefusalKey(reason: GardenToolRefusal): string {
+    return YARD_REASONS.has(reason) ? `packRooms.yard.beds.trouble.${reason}` : gardenRefusalKey(reason);
+}
+
 /**
  * The gold of the outline round the cells a carried flower would be planted
  * on: the 2D scene's rectangle (`PlotScene.updateDigPrompt`) and the 3D

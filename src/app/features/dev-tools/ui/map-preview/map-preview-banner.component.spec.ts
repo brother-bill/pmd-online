@@ -100,9 +100,9 @@ describe('the map preview banner: the stepper', () => {
         expect(byId('map-preview-position')?.textContent?.trim()).toBe(
             `devTools.mapPreview.position ${JSON.stringify({ group: 'devTools.mapBrowser.group.camps', index: 4, count: CAMPS.length })}`,
         );
-        expect(CAMPS).toHaveLength(7);
+        expect(CAMPS).toHaveLength(4);
         expect(byId('map-preview-previous')?.getAttribute('aria-label')).toContain(CAMPS[2].name);
-        expect(byId('map-preview-next')?.getAttribute('aria-label')).toContain(CAMPS[4].name);
+        expect(byId('map-preview-next')?.getAttribute('aria-label')).toContain(CAMPS[0].name);
         expect(byId('map-preview-previous')?.getAttribute('aria-keyshortcuts')).toBe('[');
         expect(byId('map-preview-next')?.getAttribute('aria-keyshortcuts')).toBe(']');
     });
@@ -112,7 +112,7 @@ describe('the map preview banner: the stepper', () => {
         byId('map-preview-next')!.click();
         await settle();
         expect(preview.step).toHaveBeenLastCalledWith(1);
-        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[4].name);
+        expect(byId('map-preview-where')?.textContent).toContain(CAMPS[0].name);
         byId('map-preview-previous')!.click();
         await settle();
         expect(preview.step).toHaveBeenLastCalledWith(-1);

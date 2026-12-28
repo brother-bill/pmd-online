@@ -317,7 +317,7 @@
             "story_quests_action": "Aceptar misión(es) secundaria(s) ({{count}})",
             "story_quests_action_label": "Aceptar {{count}} misión(es) secundaria(s) para {{dungeon}}",
             "story_quest_accepted": "Misión aceptada: {{title}}",
-            "story_quest_expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+            "story_quest_expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
             "story_quest_full": "Ya llevas {{max}} misiones. Termina o abandona una primero.",
             "story_quest_duplicate": "Ya aceptada.",
             "under_level": "Tu equipo es Nv {{team}}; esta mazmorra se recomienda para Nv {{recommended}}+.",
@@ -484,7 +484,7 @@
             "withdraw": "Retirar SOS",
             "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
-            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo cayó con {{held}} Poké, que vuelven a estar en tu monedero.",
+            "wallet-back": "Tus {{banked}} Poké del pueblo están a salvo en el Banco de Persian. Tu equipo llevaba {{held}} Poké, que vuelven a estar en tu monedero.",
             "unavailable": "El gremio aún no ha podido confirmar este rescate. Se guarda y el juego seguirá preguntando.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
             "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
@@ -782,7 +782,8 @@
                 "owed": "Fabricaste {{qty}} {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
                 "declined": "Fabricaste {{qty}} {{item}} y dejaste atrás lo fabricado.",
                 "wardrobe": "Fabricaste {{item}}. Ya está en tu vestuario.",
-                "upgraded": "¡La Mesa de trabajo ya es de nivel {{level}}!"
+                "upgraded": "¡La Mesa de trabajo ya es de nivel {{level}}!",
+                "home": "Has creado {{qty}} {{item}}. Ya está en tu casa."
             },
             "refused": {
                 "owned": "Ya tienes {{item}}.",
@@ -870,6 +871,76 @@
             "taught": {
                 "learned": "📜 Aprendido: {{names}}",
                 "dismiss": "Vale"
+            },
+            "piece": {
+                "pack_low_stool": "Taburete bajo",
+                "pack_barrel": "Barril",
+                "pack_water_barrel": "Barril de agua",
+                "pack_wooden_bucket": "Cubo de madera",
+                "pack_log": "Tronco",
+                "pack_log_with_a_branch": "Tronco con rama",
+                "pack_garden_fence": "Valla de jardín",
+                "pack_low_fence": "Valla baja",
+                "pack_garden_bench": "Banco de jardín",
+                "pack_step_ladder": "Escalera de tijera",
+                "pack_round_table": "Mesa redonda",
+                "pack_carved_table": "Mesa tallada",
+                "pack_open_shelf": "Estantería abierta",
+                "pack_wall_shelf": "Estante de pared",
+                "pack_bookcase": "Librería",
+                "pack_treasure_chest": "Cofre del tesoro",
+                "pack_red_birdhouse": "Pajarera roja",
+                "pack_blue_birdhouse": "Pajarera azul",
+                "pack_flower_box": "Jardinera",
+                "pack_seedling_stand": "Soporte para plantones",
+                "pack_twig_basket": "Cesta de ramitas",
+                "pack_carrying_basket": "Cesta de mano",
+                "pack_yellow_basket": "Cesta amarilla",
+                "pack_clay_pot": "Maceta de arcilla",
+                "pack_white_vase": "Jarrón blanco",
+                "pack_orange_vase": "Jarrón naranja",
+                "pack_blue_vase": "Jarrón azul",
+                "pack_garden_stone": "Piedra de jardín",
+                "pack_flat_garden_stone": "Piedra plana de jardín",
+                "pack_candle": "Vela",
+                "pack_three_candles": "Tres velas",
+                "pack_plant_on_a_stand": "Planta en soporte",
+                "pack_wall_clock": "Reloj de pared",
+                "pack_red_lantern": "Farolillo rojo",
+                "pack_striped_cushion": "Cojín a rayas",
+                "pack_soft_bed": "Cama mullida",
+                "pack_ringed_planet": "Planeta con anillos",
+                "pack_striped_planet": "Planeta a rayas",
+                "pack_glowing_meteor": "Meteorito brillante",
+                "pack_planet_lamp": "Lámpara de planeta",
+                "pack_neon_falling_star": "Estrella fugaz de neón",
+                "pack_neon_moon": "Luna de neón",
+                "pack_rocket_statue": "Estatua de cohete",
+                "pack_satellite_dish": "Antena parabólica",
+                "pack_moon_seat": "Asiento de luna",
+                "pack_star_seat": "Asiento de estrella",
+                "pack_piano": "Piano",
+                "pack_red_electric_guitar": "Guitarra eléctrica roja",
+                "pack_painted_ukulele": "Ukelele pintado",
+                "pack_red_synthesizer": "Sintetizador rojo",
+                "pack_record_player": "Tocadiscos",
+                "pack_grandfather_clock": "Reloj de pie",
+                "pack_giant_ruby": "Rubí gigante",
+                "pack_stack_of_gold_bars": "Pila de lingotes de oro",
+                "pack_safe": "Caja fuerte",
+                "pack_knights_shield": "Escudo de caballero",
+                "pack_dragon_banner": "Estandarte de dragón",
+                "pack_glass_display_case": "Vitrina de cristal",
+                "pack_circus_cannon": "Cañón de circo",
+                "pack_toy_train": "Tren de juguete",
+                "pack_bunch_of_balloons": "Ramo de globos",
+                "pack_horned_toy_monster": "Monstruo de peluche con cuernos",
+                "pack_spiky_toy_monster": "Monstruo de peluche con púas",
+                "pack_popcorn_machine": "Máquina de palomitas",
+                "pack_pizza_oven": "Horno de pizza",
+                "pack_star_lights": "Luces de estrellas",
+                "pack_street_lamp": "Farola",
+                "pack_palm_tree": "Palmera"
             }
         },
         "wardrobe": {
@@ -956,7 +1027,8 @@
                 "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia",
                 "colosseum-medal": "Consigue 40 de Renombre en el Coliseo de Marowak",
                 "colosseum-laurel": "Consigue 250 de Renombre en el Coliseo de Marowak",
-                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal"
+                "weekly-trial-clear": "Supera los 99 pisos en un intento con premio de la Prueba semanal",
+                "dojo-prize": "Se consigue a cambio de tiques en el Dojo de Marowak"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",
@@ -1047,7 +1119,8 @@
             },
             "arena-medal": "Medalla de la Arena",
             "champion-laurel": "Laurel de Campeón",
-            "trial-laurel": "Laurel de la Prueba"
+            "trial-laurel": "Laurel de la Prueba",
+            "dojo-headband": "Cinta del Dojo"
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -1256,6 +1329,7 @@
                 "unfinished": {
                     "title": "Expedición sin terminar",
                     "body": "Tu equipo sigue en el S{{floor}} de {{dungeon}}, con la bolsa que llevó (objetos: {{count}}). ¿Volver allí primero?",
+                    "body_pit": "Tienes una expedición guardada en el S{{floor}} de {{dungeon}}, con su bolsa (objetos: {{count}}). Te estará esperando. ¿Volver a ella ahora?",
                     "note": "Si sales hacia {{target}}, esa expedición se queda en el tablón de expediciones con su bolsa.",
                     "resume": "Reanudar {{dungeon}}",
                     "proceed": "Salir hacia {{target}}"
@@ -1297,7 +1371,8 @@
                 }
             },
             "pit": {
-                "newer": "Esta partida se guardó en una versión más reciente del juego, y esta no conoce sus pisos. Recarga para actualizar. Tu equipo y tu bolsa están a salvo."
+                "newer": "Esta partida se guardó en una versión más reciente del juego, y esta no conoce sus pisos. Recarga para actualizar. Tu equipo y tu bolsa están a salvo.",
+                "older_member": "{{name}} no puede acompañarte: su juego es una versión anterior, con otros pisos en la Sima. Podrá unirse a esta partida cuando lo recargue."
             }
         },
         "act1": {
@@ -2197,7 +2272,6 @@
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu",
                 "stairs": "El Gremio de los Fareros",
-                "swapshop": "Tienda de trueques",
                 "team_open": "{{label}} · {{count}} por registrar"
             },
             "restaurant": {
@@ -2364,61 +2438,6 @@
             },
             "stairs": {
                 "dark": "Escaleras. Bajan. Oscuras hasta el fondo."
-            },
-            "swapshop": {
-                "title": "Tienda de trueques de Croagunk",
-                "lede": "¡Kekeke! Dame objetos exclusivos y te los cambio por uno más raro. Cuentan los de tu bolsa y los del almacén.",
-                "tabs": "Listas de trueques",
-                "tab": {
-                    "named": "Trueques",
-                    "any": "Cinco cualesquiera"
-                },
-                "list": {
-                    "named": "Trueques con objetos que tienes",
-                    "any": "Objetos que se cambian por cinco exclusivos cualesquiera"
-                },
-                "empty": {
-                    "named": "No tienes ninguno de los objetos que piden estos trueques.",
-                    "any": "Ninguno de estos objetos ayuda a un Pokémon de tu equipo."
-                },
-                "row": {
-                    "ready": "Listo",
-                    "not-ready": "Falta algo",
-                    "any": "Cinco cualesquiera"
-                },
-                "stars": {
-                    "1": "1★ (una estrella)",
-                    "2": "2★ (dos estrellas)",
-                    "3": "3★ (tres estrellas)"
-                },
-                "takes": "Pide",
-                "held": "Lo tienes",
-                "missing": "Falta",
-                "any": {
-                    "pay": "Paga con {{need}} objetos exclusivos cualesquiera",
-                    "less": "Quitar uno: {{item}}",
-                    "more": "Añadir uno: {{item}}",
-                    "count": "{{chosen}} de {{held}}",
-                    "chosen": "Elegidos: {{count}} de {{need}}",
-                    "none-held": "No tienes objetos exclusivos."
-                },
-                "swap": "Cambiar",
-                "why": {
-                    "none": "Elige un trueque de la lista.",
-                    "loading": "Revisando tu bolsa y el almacén…",
-                    "short": "Falta: {{items}}.",
-                    "picks": "Elige {{need}} objetos para pagar ({{count}} elegidos)."
-                },
-                "announce": {
-                    "bag": "Cambiaste por {{item}}.",
-                    "storage": "Cambiaste por {{item}}. Fue al almacén.",
-                    "owed": "Cambiaste por {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
-                    "declined": "Cambiaste por {{item}} y lo dejaste atrás."
-                },
-                "refused": {
-                    "unknown": "Croagunk no hace ese trueque."
-                },
-                "error": "El trueque no se hizo. Inténtalo de nuevo."
             }
         },
         "daily": {
@@ -3127,7 +3146,8 @@
             "tab": {
                 "mazes": "Laberintos",
                 "spar": "Amistosos",
-                "belts": "Cinturones y premios"
+                "belts": "Cinturones",
+                "prizes": "Premios"
             },
             "lobby": {
                 "title": "Zona de combates amistosos",
@@ -3286,6 +3306,32 @@
                 "opens-nothing": "No abre nada más. El muro termina aquí.",
                 "prizes": "Premios de primera victoria",
                 "prize": "{{item}} ×{{qty}}"
+            },
+            "prizes": {
+                "balance": "Tiques del dojo: {{n}}",
+                "list": "Premios",
+                "about": {
+                    "dojo-prize-headband": "Tela negra con un hueso blanco en la frente.",
+                    "dojo-prize-dummy": "Un compañero de combate para tu casa. Nunca devuelve la reverencia."
+                },
+                "price": "{{n}} tiques",
+                "owned": "Ya es tuyo",
+                "owned-action": "Tuyo",
+                "short": "faltan {{n}}",
+                "buy": "Canjear",
+                "buy-a11y": "Canjear {{n}} tiques por {{name}}",
+                "refused-short": "No te alcanzan los tiques: para {{name}} faltan {{n}}.",
+                "refused-owned": "Ya tienes este premio: {{name}}. Cada uno se consigue una sola vez.",
+                "refused-unknown": "Este premio no está en el muro: {{name}}.",
+                "left": "Tiques restantes: {{n}}.",
+                "bought": "Premio conseguido: {{name}}.",
+                "bought-bag": "{{name}} está en tu bolsa. Puedes colocarlo desde el editor de la casa.",
+                "bought-storage": "{{name}} está en tu almacén. Puedes colocarlo desde el editor de la casa.",
+                "bought-wardrobe": "{{name}} está en tu Vestuario.",
+                "bought-home": "Premio conseguido: {{name}}. Te espera en casa.",
+                "bought-owed": "Premio conseguido: {{name}}. Tu bolsa y tu almacén están llenos, así que te lo volverán a ofrecer la próxima vez que vuelvas al pueblo.",
+                "failed": "No ha funcionado. Mira tus tiques y vuelve a intentarlo.",
+                "failed-paid": "El premio está pagado, pero no ha llegado: {{name}}. Abre esta pestaña otra vez para recogerlo."
             },
             "results": {
                 "title": "Resultado del combate",
@@ -3669,7 +3715,7 @@
                 "list_label": "Habilidades de CI, cada una un interruptor",
                 "on": "Activada",
                 "off": "Desactivada",
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
+                "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             },
             "empty_duplicates": "No hay repetidos en el almacén. Un Pokémon variocolor y uno de color normal no cuentan como repetidos.",
             "no-account": {
@@ -3984,6 +4030,34 @@
                 "punching-bag": {
                     "blurb": "Practica tu técnica entre partida y partida. Nunca devuelve el golpe.",
                     "name": "Saco de boxeo"
+                },
+                "dance-machine": {
+                    "name": "Máquina de baile",
+                    "blurb": "Todo el patio te oirá practicar."
+                },
+                "arcade-machine": {
+                    "name": "Máquina recreativa rosa",
+                    "blurb": "Un trocito del patio para tu casa. Es solo de adorno."
+                },
+                "robot": {
+                    "name": "Robot sonriente",
+                    "blurb": "Sonríe a todo el mundo, a quien gana y a quien pierde."
+                },
+                "arcade-sign": {
+                    "name": "Letrero de recreativos",
+                    "blurb": "Para la pared. Nadie preguntará a qué sala ir."
+                },
+                "red-lanterns": {
+                    "name": "Farolillos rojos",
+                    "blurb": "Para el techo. Tres farolillos en una sola cuerda."
+                },
+                "sea-painting": {
+                    "name": "Cuadro del mar",
+                    "blurb": "Para la pared. Munchlax jura que el grande está ahí, en alguna parte."
+                },
+                "training-dummy": {
+                    "name": "Muñeco de entrenamiento",
+                    "blurb": "Practica tu técnica entre partida y partida. Nunca devuelve el golpe."
                 }
             },
             "prizes": {
@@ -4786,115 +4860,9 @@
                     "2": "Les he hablado de ti a los vecinos. Largo y tendido. Han tenido mucha paciencia."
                 }
             },
-            "plots": {
-                "sign": {
-                    "for-sale": "Se vende: parcela {{slot}}",
-                    "owned": "Parcela de {{team}}",
-                    "yours": "Tu parcela",
-                    "show-home": "Aquí hay una casa de muestra hasta que alguien compre la parcela.",
-                    "price": "Escritura: {{price}} Poké",
-                    "host-unsold": "Tus amigos pueden comprar la escritura de esta parcela por {{price}} Poké.",
-                    "host-signed-out": "Inicia sesión desde Ajustes para que tus amigos puedan comprar esta parcela.",
-                    "host-unshared": "Deja que tus amigos visiten tu casa (el letrero del camino, Quién puede visitar) y podrán comprar esta parcela.",
-                    "unread": "No se pudo contactar con la oficina de parcelas. Inténtalo más tarde.",
-                    "buyable": "Esta parcela junto a la casa de {{team}} será tuya si compras la escritura.",
-                    "not-friend": "Solo los amigos de {{team}} pueden comprar esta parcela.",
-                    "already-owns": "Ya tienes una escritura en este camino.",
-                    "deed-limit": "Ya tienes {{max}} escrituras, el máximo para un equipo.",
-                    "may-decorate": "Puede decorar",
-                    "on": "Sí",
-                    "off": "No",
-                    "decorate-on": "{{team}} puede decorar su parcela.",
-                    "decorate-off": "{{team}} todavía no puede decorar su parcela.",
-                    "owner-decorate-on": "{{team}} te ha dado permiso para decorar.",
-                    "owner-decorate-off": "{{team}} todavía no te ha dado permiso para decorar.",
-                    "neighbour": "{{team}} tiene la escritura de esta parcela.",
-                    "tour": "Visitar la casa de muestra",
-                    "look": "Echar un vistazo",
-                    "close": "Cerrar"
-                },
-                "buy": {
-                    "label": "Comprar escritura",
-                    "name": "Comprar la escritura de la parcela {{slot}}",
-                    "title": "¿Comprar esta parcela?",
-                    "body": "La escritura de la parcela {{slot}} junto a la casa de {{team}} cuesta {{price}} Poké. Tienes {{money}} Poké.",
-                    "confirm": "Comprar",
-                    "cancel": "Ahora no",
-                    "short": "La escritura cuesta {{price}} Poké. Tienes {{money}}."
-                },
-                "evict": {
-                    "label": "Desalojar",
-                    "name": "Desalojar a {{team}}",
-                    "title": "¿Desalojar a {{team}}?",
-                    "body": "{{team}} pierde esta parcela. Recupera sus {{price}} Poké y sus muebles vuelven a casa.",
-                    "confirm": "Desalojar",
-                    "cancel": "Dejarlo"
-                },
-                "give-up": {
-                    "label": "Renunciar a la escritura",
-                    "name": "Renunciar a tu escritura en la casa de {{team}}",
-                    "title": "¿Renunciar a esta escritura?",
-                    "body": "No recuperarás tus {{price}} Poké. Tus muebles vuelven contigo y la parcela junto a la casa de {{team}} vuelve a estar en venta.",
-                    "confirm": "Renunciar",
-                    "cancel": "Conservarla"
-                },
-                "pack-up": {
-                    "label": "Recoger",
-                    "name": "Recoger tu parcela en la casa de {{team}}",
-                    "title": "¿Recoger esta parcela?",
-                    "body": "Todo lo que hay en tu parcela junto a la casa de {{team}} vuelve contigo. Conservas la escritura.",
-                    "confirm": "Recoger",
-                    "cancel": "Dejarlo",
-                    "empty": "Tu parcela en la casa de {{team}} no tiene nada que recoger."
-                },
-                "visit": {
-                    "label": "Visitar",
-                    "name": "Visitar tu parcela en la casa de {{team}}"
-                },
-                "deeds": {
-                    "title": "Mis escrituras",
-                    "none": "No tienes escrituras. Se compran en el letrero Se vende de un amigo.",
-                    "loading": "Consultando tus escrituras…",
-                    "unknown": "Tus escrituras aún no se han cargado.",
-                    "stale": "No se pudieron actualizar tus escrituras. Mostramos la última lista.",
-                    "row": "Parcela {{slot}} en la casa de {{team}}",
-                    "decorate-on": "Puede decorar",
-                    "decorate-off": "Aún no puede decorar"
-                },
-                "done": {
-                    "bought": "La escritura es tuya. Tus amigos verán tu nombre en el letrero.",
-                    "evicted": "La parcela vuelve a estar en venta y su precio se devolvió a tu amigo.",
-                    "given-up": "Renunciaste a la escritura. La parcela vuelve a estar en venta.",
-                    "packed": "Recogido. Todo lo que había en la parcela volvió contigo."
-                },
-                "editor": {
-                    "title": "Tu parcela junto a la casa de {{team}}",
-                    "opened": "Decoras tu parcela junto a la casa de {{team}}. Todo lo que pongas aquí sigue siendo tuyo.",
-                    "frozen": "{{team}} no te ha dado permiso para decorar. Tus muebles se quedan como están, y aún puedes recogerlos.",
-                    "not-yours": "Esta parcela no es tuya para decorarla.",
-                    "conflict": "Tu parcela cambió en otro lugar y eso ya no cabe. Así está ahora.",
-                    "reapplied": "Tu parcela había cambiado en otro lugar. Se guardó sobre la copia más nueva."
-                },
-                "outcome": {
-                    "not-friends": "Solo los amigos pueden hacer eso.",
-                    "own-home": "No puedes comprar una parcela junto a tu propia casa.",
-                    "home-gone": "Esa casa ya no se comparte.",
-                    "plot-gone": "Esa parcela ha cambiado de manos. Vuelve a leer el letrero.",
-                    "slot-taken": "Alguien compró esta parcela antes.",
-                    "deed-limit": "Ya tienes tantas escrituras como puede tener un equipo.",
-                    "already-owns-plot": "Ya tienes una escritura en este camino.",
-                    "not-plot-owner": "Esa escritura no es tuya.",
-                    "not-home-owner": "Solo el dueño de esta casa puede hacer eso.",
-                    "decoration-forbidden": "El anfitrión no te ha dado permiso para decorar.",
-                    "version-conflict": "La parcela cambió mientras no estabas. Inténtalo de nuevo.",
-                    "rate-limited": "Espera un momento antes de volver a intentarlo.",
-                    "success": "Hecho.",
-                    "signed-out": "Inicia sesión desde Ajustes para tener una escritura.",
-                    "offline": "No se pudo contactar con la oficina de parcelas. Inténtalo de nuevo.",
-                    "invalid-response": "La oficina de parcelas envió una respuesta inesperada. Inténtalo de nuevo.",
-                    "unavailable": "Las parcelas no están disponibles ahora. Inténtalo de nuevo.",
-                    "not-enough-poke": "No tienes suficientes Poké para la escritura."
-                }
+            "plotRefund": {
+                "text": "Las parcelas de amigos han cerrado. Recuperas {{amount}} Poké por la escritura que compraste. Los muebles que pusiste allí siguen siendo tuyos.",
+                "ok": "OK"
             },
             "visit": {
                 "title": "El poste del camino",
@@ -5204,21 +5172,25 @@
             },
             "terrain": {
                 "title": "¿Qué terreno?",
+                "title-welcome": "Elige tu campamento",
+                "later": "¿Quieres mudarte más adelante? Habla con Sudowoodo.",
                 "list": "Campamentos",
                 "intro": {
+                    "first": "Elige un campamento para vivir.",
+                    "again": "Elige un campamento para vivir. Tu casa se va contigo.",
                     "free": "Persian: «La escritura está firmada, miau. Ahora… ¿dónde lo quieres? La primera elección corre de mi cuenta».",
                     "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo».",
-                    "moved": "Sudowoodo: «Ahora las bases van en los siete campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
+                    "moved": "Sudowoodo: «Ahora las bases van en cuatro campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
-                "pond-elsewhere": "Aquí no hay agua. Whiscash conserva su muelle en el Embarcadero.",
+                "pond-elsewhere": "Aquí no hay estanque. Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal. Tu base sigue exactamente donde estaba.",
-                "yard-smaller": "Admite un jardín de {{lw}} por {{lh}} casillas; el tuyo mide {{w}} por {{h}}. Piezas que aquí quedarían ocultas: {{hidden}}. Siguen guardadas y vuelven en un campamento que las admita.",
+                "yard-smaller": "Piezas que no caben aquí: {{hidden}}. Quedan guardadas.",
                 "ware": {
                     "name": "Cambio de terreno",
-                    "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
+                    "info": "Muda la base entera a otro de los cuatro campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
                     "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
@@ -5227,31 +5199,19 @@
                 },
                 "forest": {
                     "name": "Claro del bosque",
-                    "blurb": "Un claro iluminado por antorchas y cercado de coníferas. Resguardado, tranquilo y todo césped: el terreno más amplio de la lista."
+                    "blurb": "Un claro resguardado en un bosque antiguo, con una cascada detrás y un arroyo a un lado. Césped de sobra."
                 },
                 "cliff": {
                     "name": "Campamento del acantilado",
-                    "blurb": "Una meseta de hierba sobre una caída larga, con un camino de tierra por el medio y vallas junto al borde."
+                    "blurb": "Una cornisa de hierba sobre una caída larga, con una cascada, un río y un puente de madera para cruzarlo."
                 },
                 "cavestop": {
                     "name": "Descanso de la cueva",
-                    "blurb": "Un óvalo de hierba rodeado de rocas pálidas, con la boca de una cueva abierta arriba."
-                },
-                "snow": {
-                    "name": "Nevero",
-                    "blurb": "Un nevero bajo pilares de hielo, con un estrado de copo de nieve en el centro. Frío, ancho y muy quieto."
-                },
-                "canyon": {
-                    "name": "Campamento del cañón",
-                    "blurb": "Bancos de arena y mesetas junto a un río con un puente de madera. El terreno más grande que hay."
+                    "blurb": "Una caverna inmensa y oscura, iluminada por cristales y setas que brillan, con sitio para un patio grande."
                 },
                 "spring": {
                     "name": "Manantial Luminoso",
                     "blurb": "Un prado bajo el estanque de evolución. El agua se mueve y alumbra todo el campamento al anochecer."
-                },
-                "garden": {
-                    "name": "Jardín de Gracídea",
-                    "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
                 },
                 "beau-plains": {
                     "name": "Llanura Bella"
@@ -5549,8 +5509,6 @@
                     "pinch-hint": "Pellizca para el zoom",
                     "toggle": "Botones de cámara"
                 },
-                "lot-description": "Parcela {{slot}} en tres dimensiones, {{w}} por {{h}} casillas. Su cartel dice «{{sign}}». Muebles: {{pieces}}.",
-                "lot-sold": "Vendida",
                 "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
                 "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar.",
                 "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles.",
@@ -5682,7 +5640,8 @@
             "prize": {
                 "skinReed": "Aspecto de caña con juncos",
                 "skinGilded": "Aspecto de caña dorada",
-                "aquarium": "Acuario"
+                "aquarium": "Acuario",
+                "telescope": "Telescopio naranja"
             },
             "ui": {
                 "active": "Pescando",
@@ -6456,6 +6415,10 @@
                         "label": "Correr",
                         "touch": "B"
                     },
+                    "wait": {
+                        "label": "Esperar / Descansar",
+                        "touch": "Mantén B → toca A · mantén ambos para descansar turno tras turno"
+                    },
                     "mute": {
                         "label": "Silenciar",
                         "keyboard": "Ctrl + M (⌘ Cmd + M en Mac)",
@@ -6894,7 +6857,7 @@
             },
             "marowak-bow": {
                 "1": "Al entrar, reverencia. Al salir, reverencia. Lo de en medio se puede negociar.",
-                "2": "En el patio reparten fichas por ganar. Aquí, el premio es la reverencia. Reverencia."
+                "2": "El patio da premios, así que ahora yo también. Qué remedio. El mejor sigue siendo la reverencia. Reverencia."
             },
             "whiscash-water": {
                 "1": "Jo, jo. El agua recuerda más que yo, y nunca dice ni una palabra.",
@@ -7485,6 +7448,10 @@
                 "face": "Cara de {{species}}",
                 "use": "Tuyo para siempre una vez comprado: va a un hueco libre de tu rueda de gestos. Abre la rueda con {{key}} y elígelo para usarlo, en el pueblo, en Zosma o en una mazmorra.",
                 "who": "tu {{species}}",
+                "play": "Reproducir",
+                "play_aria": "Reproducir {{name}}",
+                "stop": "Parar",
+                "stop_aria": "Parar {{name}}",
                 "whoAny": "tu Pokémon"
             },
             "kind": {
@@ -7945,7 +7912,7 @@
                 "Locator_Owner": {
                     "1": "Siempre sé dónde está el norte. Siempre. Es lo único que sé, y lo sé con todas mis fuerzas.",
                     "2": "La gente me pregunta dónde dejó sus cosas. Les digo: al norte. Acierto más de lo que creerías.",
-                    "3": "El puesto de música de al lado toca en el tono equivocado. No lo puedo demostrar. Lo noto."
+                    "3": "El músico de al lado toca en el tono equivocado. No lo puedo demostrar. Lo noto."
                 },
                 "Music_Owner": {
                     "1": "Cada tarde toco para el césped. El césped no se ha quejado ni una sola vez.",
@@ -8733,7 +8700,7 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
+                "none": "Aún no tiene otras habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI.",
                 "off": "(desactivada)"
             }
         },
@@ -10318,7 +10285,7 @@
             },
             "accept": {
                 "duplicate": "Ya habías aceptado ese rescate.",
-                "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+                "expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
                 "full": "Tu lista de trabajos está llena. Termina o abandona uno primero.",
                 "locked": "Aún no has llegado a esa mazmorra, así que no puedes partir hacia ella.",
                 "own_run": "Ese es el código de tu propio equipo. Tiene que venir otra persona a buscarte.",
@@ -10469,7 +10436,7 @@
                 "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
                 "campCameraTurnLeft": "Cámara 3D: girar a la izquierda",
                 "campCameraTurnRight": "Cámara 3D: girar a la derecha",
-                "campHudFocus": "Campamento 3D: ir a los botones en pantalla",
+                "campHudFocus": "Campamento o casa en 2D: ir a los botones del aviso",
                 "dungeonTalk": "Hablar con quien indica el aviso",
                 "dungeonFoldLog": "Plegar o desplegar el registro de combate",
                 "dungeonFoldParty": "Plegar o desplegar las fichas del equipo",
@@ -10567,6 +10534,7 @@
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
                 "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón.",
                 "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
+                "dungeonWaitTouch": "Esperar un turno sin actuar: mantén {{sprint}} en la pantalla y toca {{attack}}. Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
                 "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
             }
@@ -11063,6 +11031,26 @@
                 "mineNone": "Hoy ya has recibido {{max}} objetos de otros jugadores, el máximo diario. Aún puedes dar objetos: {{name}} tiene que quitar antes los suyos de la mesa.",
                 "theirs": "Demasiados para {{name}} por hoy. Esto le daría {{items}} y hoy aún puede recibir {{room}} de otros jugadores, de un total de {{max}} al día. Ofrece menos antes de pulsar Listo.",
                 "theirsNone": "{{name}} ya ha recibido hoy {{max}} objetos de otros jugadores, el máximo diario. Quita los tuyos de la mesa antes de pulsar Listo."
+            },
+            "shelf": {
+                "label": "De dónde ofrecer",
+                "bag": "Tu bolsa",
+                "home": "Muebles de tu casa"
+            },
+            "furniture": {
+                "wall": "Pared",
+                "floor": "Suelo",
+                "free": "{{count}} para dar",
+                "none": "Aquí no hay nada que puedas dar. No se intercambian los muebles que están en tus habitaciones, las paredes y los suelos en uso, ni los que toda casa tiene al empezar.",
+                "noMatch": "Nada de lo que puedes dar se llama así.",
+                "theirGame": "El juego de {{name}} es una versión anterior que no puede intercambiar muebles. Antes, {{name}} tiene que recargar el juego.",
+                "unreachable": "Ahora no se pueden consultar tus muebles. Cierra este intercambio e inténtalo más tarde.",
+                "decorating": "Estás decorando una habitación. Ciérrala antes de intercambiar muebles.",
+                "refunded": "La entrega no se completó. Todo lo que ofreciste vuelve a ser tuyo.",
+                "stop": {
+                    "unknown": "Tu juego no puede recibir un mueble del otro lado. Recarga el juego para tener la última versión, o pide que lo quiten de la mesa.",
+                    "full": "Tu casa no puede guardar más tipos de muebles. Pide que quiten los nuevos de la mesa antes de pulsar Listo."
+                }
             }
         },
         "results": {
@@ -11613,10 +11601,7 @@
                 "prompt": "El cartel señala el camino. ¿Adónde vas?",
                 "camps": "Zonas Amigas",
                 "friends": "Visitar la casa de un amigo",
-                "plots": "Parcelas de amigos",
-                "stay": "Quedarse aquí",
-                "plots-prompt": "Junto a esta casa hay tres parcelas. ¿Cuál?",
-                "back": "Volver"
+                "stay": "Quedarse aquí"
             },
             "resident": {
                 "label": "Hablar con {{name}}",
@@ -12404,8 +12389,8 @@
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
                 "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
-                "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
-                "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "claim-rescue-in-time-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primer rescate que se complete se lleva el objeto. Quienes hayan salido antes de eso reciben igualmente sus puntos",
+                "claim-rescue-in-time-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primer rescate que se complete se lleva el objeto. Quienes hayan salido antes de eso reciben igualmente sus puntos",
                 "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
                 "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino",
                 "claim-rescue-guildmate": "De tu gremio. {{claim}}"
@@ -12468,7 +12453,7 @@
                 "claim-failed": "No se pudo reclamar: puede que alguien se te haya adelantado.",
                 "claimed": "¡Has reclamado {{money}}P + {{rp}} RP!",
                 "claimed-items": "¡Has reclamado {{money}}P + {{rp}} RP + {{items}}!",
-                "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
+                "expedition": "Tienes una expedición guardada en {{dungeon}}. Termínala o abandónala antes de aceptar trabajos allí.",
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
@@ -12499,7 +12484,7 @@
                 "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
                 "on-the-way-one": "1 rescatador ya en camino",
                 "on-the-way-many": "{{count}} rescatadores ya en camino",
-                "set-out-in-time": "Si sales antes de que se complete el primer rescate, tú también te llevas el objeto",
+                "set-out-in-time": "Solo el primer rescate que se complete se lleva el objeto. Quienes hayan salido antes de eso reciben igualmente sus puntos",
                 "guildmate": "De tu gremio"
             },
             "tab": {
@@ -19387,6 +19372,62 @@
             "bag-over": "Huecos que le faltan a tu bolsa: {{count}}. Guarda más o llévate menos.",
             "storage-over": "En el almacén no cabe tanto. Guarda menos o llévate más.",
             "confirm": "Confirmar"
+        },
+        "swapshop": {
+            "station": "Tienda de trueques",
+            "title": "Tienda de trueques de Croagunk",
+            "lede": "¡Kekeke! Dame objetos exclusivos y te los cambio por uno más raro. Cuentan los de tu bolsa y los del almacén.",
+            "tabs": "Listas de trueques",
+            "tab": {
+                "named": "Trueques",
+                "any": "Cinco cualesquiera"
+            },
+            "list": {
+                "named": "Trueques con objetos que tienes",
+                "any": "Objetos que se cambian por cinco exclusivos cualesquiera"
+            },
+            "empty": {
+                "named": "No tienes ninguno de los objetos que piden estos trueques.",
+                "any": "Ninguno de estos objetos ayuda a un Pokémon de tu equipo."
+            },
+            "row": {
+                "ready": "Listo",
+                "not-ready": "Falta algo",
+                "any": "Cinco cualesquiera"
+            },
+            "stars": {
+                "1": "1★ (una estrella)",
+                "2": "2★ (dos estrellas)",
+                "3": "3★ (tres estrellas)"
+            },
+            "takes": "Pide",
+            "held": "Lo tienes",
+            "missing": "Falta",
+            "any": {
+                "pay": "Paga con {{need}} objetos exclusivos cualesquiera",
+                "less": "Quitar uno: {{item}}",
+                "more": "Añadir uno: {{item}}",
+                "count": "{{chosen}} de {{held}}",
+                "chosen": "Elegidos: {{count}} de {{need}}",
+                "none-held": "No tienes objetos exclusivos."
+            },
+            "swap": "Cambiar",
+            "why": {
+                "none": "Elige un trueque de la lista.",
+                "loading": "Revisando tu bolsa y el almacén…",
+                "short": "Falta: {{items}}.",
+                "picks": "Elige {{need}} objetos para pagar ({{count}} elegidos)."
+            },
+            "announce": {
+                "bag": "Cambiaste por {{item}}.",
+                "storage": "Cambiaste por {{item}}. Fue al almacén.",
+                "owed": "Cambiaste por {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
+                "declined": "Cambiaste por {{item}} y lo dejaste atrás."
+            },
+            "refused": {
+                "unknown": "Croagunk no hace ese trueque."
+            },
+            "error": "El trueque no se hizo. Inténtalo de nuevo."
         }
     },
     "species": {
@@ -20474,7 +20515,9 @@
                 "poke-picked-up": "¡Recogiste {{amount}} Poké!",
                 "item-picked-up": "¡Recogiste {{item}}!",
                 "ally-picked-up": "¡{{name}} sacó {{item}} de la pared!",
-                "ally-poke-picked-up": "¡{{name}} sacó {{amount}} Poké de la pared!"
+                "ally-poke-picked-up": "¡{{name}} sacó {{amount}} Poké de la pared!",
+                "ally-floor-picked-up": "¡{{name}} recogió {{item}}!",
+                "ally-floor-poke-picked-up": "¡{{name}} recogió {{amount}} Poké!"
             },
             "trap": {
                 "floated-over": "¡{{name}} pasó flotando sobre {{trap}}!",
@@ -21553,6 +21596,7 @@
             "rest": {
                 "title": "¿Guardar y salir?",
                 "body": "Tu equipo vuelve a casa y la expedición espera en el tablón. Lo que recojas, compres o robes en este piso se queda aquí, y los Poké gastados no se devuelven. Baja las escaleras antes para conservarlo.",
+                "poke": "Los {{money}} Poké que trajiste se quedan con la expedición hasta que vuelvas.",
                 "left": "Se queda aquí: {{items}}.",
                 "yes": "Guardar y salir",
                 "no": "Seguir explorando"
@@ -21616,7 +21660,6 @@
                 "none_left": "No te queda: {{item}}.",
                 "prev": "Objetos anteriores",
                 "next": "Objetos siguientes",
-                "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
                 "more_slots": "Más accesos rápidos con objetos: {{count}}. R abre los ocho.",
@@ -21637,6 +21680,7 @@
                 "empty": "Todavía no ha pasado nada en este piso.",
                 "expand": "Expandir el registro",
                 "fold": "Registro del combate",
+                "fold_unread": "Registro del combate, {{unread}} sin leer",
                 "fold_hint": "{{label}} ({{key}})",
                 "input": "{{key}} para chatear",
                 "input_touch": "Toca para chatear",
@@ -21670,8 +21714,6 @@
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas",
                     "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido"
                 },
-                "more": "Más",
-                "more_aria": "Más movimientos: abrir la rueda de movimientos",
                 "no_pp": "Sin PP",
                 "restore_aria": "pulsa para restaurar",
                 "power": "{{category}} · {{power}}",
@@ -22714,6 +22756,7 @@
                 "monster_house": "Puede que aquí se esconda una Casa Monstruo",
                 "recruit": "Se puede reclutar",
                 "recruit_boss": "Reclutamiento: solo el jefe",
+                "recruit_pit": "Reclutamiento: solo variocolor y jefes",
                 "recruit_none": "Aquí no se puede reclutar",
                 "side_trip": "Un desvío: el Acto {{n}} puede terminar sin él",
                 "story": "La historia avanza cuando lo completas"
@@ -22972,7 +23015,13 @@
             "shops": "Las tiendas Kecleon y los puestos del Bazar Secreto de las mazmorras los aceptan como pago. Primero se gastan los Poké que recojas por el camino.",
             "snooze": "No volver a mostrar en 24 horas",
             "go": "Partir",
-            "back": "Todavía no"
+            "back": "Todavía no",
+            "saved": {
+                "title": "¿Volver a tu expedición guardada?",
+                "body": "Tu expedición en {{place}} está guardada en el B{{floor}}F con los {{money}} Poké que dejaste en ella. Si tu equipo cae, los pierdes.",
+                "purse": "Los {{purse}} Poké que llevas ahora van antes al Banco de Persian.",
+                "go": "Reanudar"
+            }
         },
         "seeded": {
             "time_left_days": "Quedan {{days}} d {{hours}} h",
@@ -23216,7 +23265,7 @@
         "home": {
             "advanceDay": "Avanzar el huerto un día",
             "deeds": "Comprar todas las escrituras de casa (→ jardín)",
-            "furniture": "Dar todos los muebles",
+            "furniture": "Dar todos los muebles ANTIGUOS (para probar la conversión)",
             "furniture3d": "Muebles en 3D",
             "gardenGrewHours": "Han crecido {{beds}} bancal(es) {{hours}} h de tiempo del servidor",
             "gardenGrowHours": "Crecer +{{hours}} h",
@@ -23228,8 +23277,9 @@
             "plant": "Plantar un huerto inicial (necesita la parcela abierta)",
             "plot": "Desbloquear la parcela (campamento)",
             "sleep": "Dormir una noche (una vez por día real)",
-            "swatches": "Dar muestras iniciales de pared / suelo",
-            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos"
+            "swatches": "Dar muestras ANTIGUAS de pared / suelo",
+            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos",
+            "everyPiece": "Amueblar con todas las piezas, paredes y suelos (dentro y fuera)"
         },
         "hotkey": "Atajo {{key}}",
         "mapBrowser": {
@@ -23404,7 +23454,9 @@
         "session": {
             "reload": "Recargar la página (aplicar reinicios)",
             "wipe": "Borrar la partida",
-            "wipeArmed": "Pulsa otra vez para BORRAR LA PARTIDA"
+            "wipeArmed": "Pulsa otra vez para BORRAR LA PARTIDA",
+            "resetTeam": "Reiniciar todo menos mis Pokémon",
+            "resetTeamArmed": "Pulsa otra vez para REINICIAR todo menos tus Pokémon"
         },
         "story": {
             "browser": "Explorador de la historia: salta a cualquier escena",
@@ -23446,7 +23498,9 @@
             "offsetOverlay": "Puntos de desplazamiento",
             "offsetOverlayHint": "Atenúa al líder y marca los puntos de desplazamiento de su fotograma: cabeza, cuerpo y manos.",
             "tileGrid": "Cuadrícula de casillas",
-            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor."
+            "tileGridHint": "Dibuja la cuadrícula de casillas del piso y las coordenadas de la casilla bajo el cursor.",
+            "hudBarSide": "Barra con el móvil en horizontal: movimientos a la vista",
+            "hudBarSideHint": "Los cuatro movimientos están siempre en una fila fina entre la palanca y los botones."
         },
         "width": {
             "label": "Ancho del panel",
@@ -23485,7 +23539,7 @@
         },
         "season": {
             "label": "Estación",
-            "calendar": "Calendario",
+            "calendar": "Por semanas",
             "spring": "Primavera",
             "summer": "Verano",
             "autumn": "Otoño",
@@ -23658,8 +23712,19 @@
             "holding": "En la mano: {{name}}",
             "notAdded": "{{name}} no se cargó",
             "full": "En esta casa caben {{most}} piezas. Guarda una para añadir otra.",
-            "fine": "Pasos finos",
-            "keys": "Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con el botón de la esquina elegido: flechas o WASD caminan o mueven la pieza elegida; Intro usa lo que hay delante, o coge y suelta; N siguiente pieza; coma y punto giran la pieza, Q y E la vista; Re Pág y Av Pág suben y bajan; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
+            "several": {
+                "label": "Elegir varias",
+                "key": "Añadir / quitar",
+                "count": "Elegidas: {{count}}",
+                "how": "Haz clic o toca las piezas, o arrastra un recuadro a su alrededor",
+                "at": "{{name}}: elegida.",
+                "notAt": "{{name}}: no elegida.",
+                "acts": "Mover las piezas elegidas",
+                "wall": "Una pieza en la pared solo se desliza por ella",
+                "away": "¿Retirar {{count}} piezas?",
+                "awayBody": "Lo que hay sobre ellas también se retira. Puedes deshacerlo."
+            },
+            "keys": "Arrastra una pieza de la lista a la vista para colocarla, o haz clic en ella para cogerla. Haz clic en una pieza para elegirla y arrástrala, o arrastra lo que tiene encima: una flecha la desliza en una dirección, un cuadrado en dos y el anillo la gira. Lo que hay sobre ella va con ella. Ctrl y clic añade una pieza o la quita, y Ctrl y arrastrar dibuja un recuadro alrededor de varias. Haz clic en el suelo para caminar hasta allí, y en una pared para cambiarla. Teclas, con la imagen elegida: flechas o WASD caminan o mueven la pieza elegida; Intro o tu tecla de interactuar coge y suelta; N siguiente pieza; coma y punto giran la pieza, Z y X la vista; Re Pág y Av Pág suben y bajan; Mayús con cualquiera de ellas hace el paso pequeño; Supr guarda la pieza; Ctrl+Z deshace; Escape suelta.",
             "act": {
                 "next": "Siguiente pieza",
                 "turnLeft": "Girar pieza a la izquierda",
@@ -23691,8 +23756,7 @@
             "notShuffled": "Los muebles no se cargaron",
             "actsBack": "Botones anteriores",
             "actsOn": "Más botones",
-            "fineInfo": "Pasos finos: cada movimiento y giro es mucho menor",
-            "choose": "Haz clic en un mueble de la sala para verlo aquí."
+            "view": "Vista de la habitación"
         },
         "leave": {
             "title": "¿Guardar los cambios?",
@@ -23707,13 +23771,16 @@
             "hint": "Cómo podría venderse el paquete de muebles: recorre sus salas, elige cualquier cosa para ver su precio y mira cada pieza en la sala a la que pertenece. Aquí no se puede comprar nada.",
             "title": "Bazar de Sudowoodo",
             "next": "Siguiente pieza",
-            "keys": "Haz clic en el suelo para andar o en una pieza para verla. Las flechas o WASD andan, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Q y E giran la vista, - y + acercan o alejan.",
+            "keys": "Haz clic en el suelo para andar o en una pieza para cogerla y girarla. Mantén Mayús para correr. Las flechas o WASD andan, tu tecla de interactuar habla o usa lo que hay delante, N o Intro pasa a la pieza siguiente, la coma y el punto la giran, Z y X giran la vista, - y + acercan o alejan.",
             "details": "La pieza elegida",
-            "shelves": "Qué ver",
             "shelf": {
-                "today": "Tienda de hoy",
+                "today": "Muebles de hoy",
                 "rooms": "Exposición",
-                "tracked": "Marcadas"
+                "tracked": "Marcadas",
+                "emotes": "Gestos",
+                "outfits": "Atuendos",
+                "ground": "Tierra",
+                "more": "Semillas, taller y venta"
             },
             "choose": "Elige un mueble para ver su precio.",
             "price": "{{price}} Poké",
@@ -23727,10 +23794,13 @@
                 "later": "Hoy no está a la venta. Vuelve en {{days}} días.",
                 "owned": "Ya lo tienes. Sirve para todas las salas.",
                 "money": "Te faltan {{short}} Poké.",
-                "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa."
+                "full": "Tienes {{most}} tipos de muebles, el máximo que cabe en una casa.",
+                "yardPrize": "Es un premio del Patio de juegos. Sudowoodo no lo vende.",
+                "pondPrize": "Es un premio del Estanque de Whiscash. Sudowoodo no lo vende.",
+                "crafted": "Hay que fabricarlo. Sudowoodo no lo vende.",
+                "unsold": "Hoy no está a la venta."
             },
             "trackInfo": "Una pieza marcada aparece señalada en la tienda de Sudowoodo y en su lista de marcadas, para encontrarla fácilmente cuando quieras comprarla.",
-            "talk": "Emotes, atuendos y semillas",
             "buy": "Comprar",
             "looks": "Paredes y suelos",
             "looksInfo": "Se prueba en la sala donde estás, hasta que dejes esta planta.",
@@ -23749,7 +23819,43 @@
             "elsewhere": "Buscar en la exposición",
             "forSale": "A la venta hoy",
             "inDays": "En {{days}} d",
-            "roomsOnly": "Solo para mirar"
+            "roomsOnly": "Solo para mirar",
+            "prize": "Premio",
+            "crafted": "Hay que fabricarlo",
+            "back": "Volver a la tienda",
+            "desk": {
+                "keeper": "Sudowoodo: muebles de hoy"
+            },
+            "bonsly": {
+                "talk": "Papá dice que hablo demasiado",
+                "busy": "Me gusta parecer ocupado cuando tenemos clientes",
+                "quiet": "Papá dice que, si me quedo callado el tiempo suficiente, ¡evolucionaré!",
+                "home": "¡Vivimos aquí!"
+            },
+            "row": "La tienda",
+            "exit": "Salir",
+            "shut": "Cerrar la lista",
+            "retry": "Reintentar",
+            "broken": "No se pudo cargar {{name}}.",
+            "counterComing": "Cargando…",
+            "counterFailed": "No se pudo cargar.",
+            "goIn": "Entrar",
+            "ready": "La tienda está lista.",
+            "plainInfo": "Mientras tanto, puedes comprar en esta lista.",
+            "buyNamed": "Comprar {{name}} por {{price}}",
+            "whole": {
+                "open": "Comprar todo lo de esta sala",
+                "stands": "{{count}} en esta sala",
+                "each": "{{price}} Poké por unidad",
+                "none": "Nada",
+                "amount": "Cuántos: {{name}}",
+                "total": "Total: {{price}} Poké",
+                "left": "Te quedarán {{money}} Poké",
+                "full": "No cabe. En una casa caben {{most}} tipos de muebles.",
+                "tooMany": "Quita lo que no cabe: {{count}}",
+                "bought": "Comprado: {{count}}. Todo te espera en casa.",
+                "failed": "No se ha comprado nada ni se ha cobrado nada."
+            }
         },
         "panel": {
             "label": "El panel lateral",
@@ -23810,9 +23916,8 @@
             "here": "Esta sala"
         },
         "design": {
-            "1": "Mi sala de diseño 1",
-            "2": "Mi sala de diseño 2",
-            "note": "Solo tú ves esta sala. Aquí puedes usar gratis todo lo que hay en la tienda: marca lo que quieras y la tienda te lo mostrará."
+            "1": "Casa de prueba",
+            "note": "Solo tú ves esta casa. Aquí puedes usar gratis todo lo que hay en la tienda: marca lo que quieras y la tienda te lo mostrará."
         },
         "allKinds": "Todas las salas",
         "kindCount": "{{kind}} ({{count}})",
@@ -23879,7 +23984,7 @@
             "kindInfo": "Para qué sirve esta sala. «Decorar por mí» la llena con muebles de este tipo. No cambia nada más.",
             "size": "Tamaño",
             "sizeInfo": "Medio metro por pulsación. Una pared entre dos salas se mueve para ambas.",
-            "wallsInfo": "Elige una pared aquí o haz clic en ella en la sala. Cada lado de una pared puede tener su propio aspecto.",
+            "wallsInfo": "Elige una pared aquí o en la sala. Cada lado de una pared puede tener su propio aspecto.",
             "slide": "Mover la abertura"
         },
         "roomBack": "Sala anterior: {{name}}",
@@ -23905,20 +24010,23 @@
                 "rise": "Levantarse",
                 "seated": "Levantarse",
                 "face": "Mirar al otro lado",
-                "talk": "Hablar con Sudowoodo"
-            },
-            "noUse": "Aquí no hay nada que usar"
+                "talk": "Hablar"
+            }
         },
         "about": "Acerca de: {{name}}",
         "clearSearch": "Borrar la búsqueda",
         "controls": {
             "keys": {
+                "bring": {
+                    "does": "Traer una pieza",
+                    "press": "Arrástrala desde la lista"
+                },
                 "walk": {
                     "does": "Caminar o mover una pieza",
                     "press": "Flechas, WASD"
                 },
                 "use": {
-                    "does": "Usar, coger, soltar",
+                    "does": "Coger, soltar",
                     "press": "Intro"
                 },
                 "turnPiece": {
@@ -23928,6 +24036,10 @@
                 "raise": {
                     "does": "Subir o bajar una pieza",
                     "press": "Re Pág, Av Pág"
+                },
+                "fine": {
+                    "does": "Mover una pieza muy poco",
+                    "press": "Mayús con esas teclas"
                 },
                 "away": {
                     "does": "Guardar una pieza",
@@ -23939,7 +24051,7 @@
                 },
                 "turnView": {
                     "does": "Girar la vista",
-                    "press": "Arrastrar, o Q y E"
+                    "press": "Arrastrar, o Z y X"
                 },
                 "slideView": {
                     "does": "Deslizar la vista",
@@ -23951,6 +24063,10 @@
                 }
             },
             "touch": {
+                "bring": {
+                    "does": "Traer una pieza",
+                    "press": "Mantenla pulsada en la lista y arrastra"
+                },
                 "choose": {
                     "does": "Elegir una pieza",
                     "press": "Tócala y arrastra"
@@ -23989,39 +24105,89 @@
         },
         "yard": {
             "name": "Tu patio",
-            "tab": "Jardín",
-            "garden": "Mover los arriates",
-            "gardenInfo": "Los arriates de flores y bayas, y los objetos de exterior que ya tenías, se mueven en el editor del jardín. Los objetos nuevos no se pueden colocar encima.",
+            "tab": "Casa y jardín",
+            "beds": {
+                "title": "Jardín",
+                "info": "Haz clic en un macizo de flores o de bayas para levantarlo, o elige aquí uno para plantar. La planta sigue creciendo cuando mueves su macizo. Cada cambio se guarda al momento.",
+                "guide": "Cómo cultivar plantas",
+                "list": "Lo que puedes plantar o poner en el patio",
+                "none": "No tienes semillas ni piezas de jardín. La Tienda Kecleon vende semillas.",
+                "seeds": "Bolsa de semillas ×{{count}}",
+                "owned": "×{{count}} en el almacén",
+                "away": "Fuera del patio",
+                "plant": "Plantar aquí",
+                "down": "Dejar aquí",
+                "turn": "Girar",
+                "putAway": "Guardar",
+                "cancel": "Cancelar",
+                "fits": "Aquí cabe.",
+                "trouble": {
+                    "out-of-bounds": "Esto queda fuera de tu patio.",
+                    "slots-full": "Tu patio está lleno. Guarda algo primero.",
+                    "not-your-ground": "Aquí no se puede poner nada."
+                },
+                "giveUp": {
+                    "title": "¿Guardar {{name}}?",
+                    "body": "Vuelve al almacén como una semilla nueva. Se pierde lo que ha crecido y el color que hayas conseguido al cruzarla.",
+                    "keep": "Dejarla"
+                }
+            },
             "indoors": "{{name}} necesita una pared o un techo, así que no puede ir fuera.",
-            "choose": "Elige un mueble de tu patio para verlo aquí.",
             "whole": "Todo el patio",
             "track": "Seguir este patio",
-            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día."
+            "trackInfo": "Todo lo de tu patio que vende Sudowoodo queda marcado en la tienda, y la tienda te dice cuánto está a la venta cada día.",
+            "move": {
+                "title": "Casa y tienda",
+                "info": "Levanta tu casa o la tienda de Sudowoodo y colócala en otro lugar del patio. También puedes arrastrarla.",
+                "pick": {
+                    "house": "Mover la casa",
+                    "shop": "Mover la tienda"
+                },
+                "name": {
+                    "house": "La casa",
+                    "shop": "La tienda"
+                },
+                "ways": {
+                    "label": "{{name}}: mover un paso",
+                    "left": "Mover a la izquierda",
+                    "right": "Mover a la derecha",
+                    "up": "Alejar",
+                    "down": "Acercar"
+                },
+                "down": "Colocar aquí",
+                "home": "Volver a su sitio",
+                "cancel": "Cancelar",
+                "fits": "Puede quedarse aquí.",
+                "trouble": {
+                    "outside": "{{name}} tiene que quedarse en el terreno llano del campamento.",
+                    "blocked": "Aquí ya hay algo.",
+                    "near": "Está demasiado cerca de otra puerta, cartel o camino.",
+                    "way": "{{name}} cortaría el paso aquí.",
+                    "pieces": "Aquí están tus muebles. Muévelos primero."
+                },
+                "keys": "Flechas o stick izquierdo: mover un paso. Intro: colocar. Escape: devolver a donde estaba."
+            }
         },
         "stay": {
             "title": "Tu casa",
             "tab": "En casa",
             "sleep": "Dormir",
-            "storage": "Almacén",
-            "log": "Diario del equipo",
             "residents": "Quién vive aquí",
-            "old": "Las salas antiguas",
             "left": "Quedan {{count}}",
             "bare": "No tienes muebles que colocar aquí. Los venden en el Bazar de Sudowoodo, en el campamento.",
-            "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar."
+            "unread": "No se pudo leer tu casa de la partida. Sal y vuelve a entrar.",
+            "decorate": "Decorar",
+            "finish": "Listo",
+            "keys": "Haz clic en el suelo para caminar hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: flechas o WASD caminan, Mayús corre, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan o alejan. F abre el editor. Escape sale de la casa.",
+            "out": "Salir"
         },
         "sets": {
             "title": "Conjuntos de muebles",
             "info": "Cada habitación amueblada de la tienda de Sudowoodo es un conjunto. Pon suficientes piezas distintas de uno en la misma habitación de tu casa para completarlo.",
             "none": "Aún no has empezado ningún conjunto. Junta algunas piezas de la misma habitación de la tienda.",
             "progress": "{{placed}} de {{needed}}",
-            "does": {
-                "sleep": "Completo: tu equipo duerme aquí",
-                "petals": "Completo: aquí flotan pétalos",
-                "fireflies": "Completo: aquí flotan luciérnagas",
-                "sparkles": "Completo: aquí flotan destellos",
-                "music": "Completo: aquí flotan notas musicales"
-            }
+            "sleep": "Completo: tu equipo duerme aquí",
+            "finished": "Completo"
         },
         "split": {
             "grip": "Cambiar el tamaño de la lista"
@@ -24032,13 +24198,27 @@
         },
         "visit": {
             "title": "La casa de {{team}}",
-            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro usa lo que hay delante, Q y E giran la vista, más y menos acercan y alejan."
+            "keys": "Estás de visita, así que aquí no se puede mover nada. Haz clic en el suelo para ir hasta allí, y en una puerta, una lámpara o un asiento para usarlo. Teclas, con el botón de la esquina elegido: las flechas o WASD caminan, Intro o tu tecla de interactuar usa lo que hay delante, Z y X giran la vista, más y menos acercan y alejan. Escape sale de la casa."
         },
         "titlePlace": "Decorando: {{name}}. Elegir otro lugar",
         "discard": {
             "title": "¿Descartar todos los cambios?",
             "body": "Todo lo que has cambiado desde la última vez que guardaste vuelve a como estaba. No se puede deshacer."
-        }
+        },
+        "converted": {
+            "title": "Muebles nuevos",
+            "body": "Hemos cambiado tus muebles antiguos. Las piezas nuevas son tuyas y te esperan en la lista de tu casa.",
+            "became": "{{old}} ahora es {{now}}",
+            "refunded": "{{old}} no tiene versión nueva, así que te lo hemos pagado",
+            "recipes": "Recetas que ya no puedes usar: {{count}}. Te hemos pagado cada una.",
+            "ok": "Aceptar",
+            "paid": {
+                "money": "También recibes {{amount}} Poké.",
+                "yard": "También recibes {{amount}} tiques del Patio de Juegos.",
+                "fishing": "También recibes {{amount}} tiques del estanque."
+            }
+        },
+        "tapTo": "Toca: {{act}}"
     },
     "site_home": {
         "title": "PMD Online: un fangame multijugador gratuito de Pokémon Mystery Dungeon",

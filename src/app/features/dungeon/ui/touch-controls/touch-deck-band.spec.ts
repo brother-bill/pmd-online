@@ -20,6 +20,7 @@ import {
     publishStoryInsets,
     readStoryInsets,
     storyBandInsets,
+    thumbRoom,
 } from './touch-deck-band';
 
 /**
@@ -139,6 +140,19 @@ describe('storyBandInsets', () => {
         const insets = storyBandInsets(deck, [])!;
         expect(insets.top).toBe(0);
         expect(844 - insets.bottom).toBeCloseTo(200.1);
+    });
+
+    it('a tall phone held upright: over the canvas, above the chat icon that stands over the row (owner 2026-12-27)', () => {
+        const deck: TouchDeckControls = {
+            ...deckOf(MEASURED['390x844']),
+            shoulderL: rect([16, 566.5, 88, 610.5]), report: rect([122, 566.5, 166, 610.5]),
+            start: rect([200, 566.5, 272, 610.5]), shoulderR: rect([302, 566.5, 374, 610.5]),
+        };
+        const icon = rect([330, 502.5, 374, 546.5]);
+        expect(844 - storyBandInsets(deck, [icon])!.bottom).toBeCloseTo(502.5);
+        expect(844 - storyBandInsets(deck, [null])!.bottom).toBeCloseTo(566.5);
+        // The floor's log is a band to stand on, not an icon.
+        expect(844 - storyBandInsets(deck, [rect([8, 394.5, 382, 558.5])])!.bottom).toBeCloseTo(566.5);
     });
 
     it('landscape: the middle column, the same inset each side, above START and !', () => {
@@ -410,7 +424,10 @@ describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 
         const at = hud.indexOf('.hud-frame.sideways .bar-slot {');
         expect(at).toBeGreaterThan(-1);
         expect(hud.slice(hud.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape)');
-        for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(hud).toContain(`var(${name}, 0px)`);
+        // The frame's shared lengths ($deck-bar-*), which that rule uses
+        const lengths = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/_dungeon-hud-frame.scss'), 'utf-8');
+        for (const name of [BAR_BAND_VARS.left, BAR_BAND_VARS.right, BAR_BAND_VARS.bottom]) expect(lengths).toContain(`var(${name}, 0px)`);
+        expect(hud.slice(at, at + 700)).toMatch(/\$deck-bar-left[\s\S]*\$deck-bar-right[\s\S]*\$deck-bar-bottom/);
         for (const name of [BAR_BAND_VARS.shoulderRoom, BAR_BAND_VARS.edgeRoom]) expect(hud).toContain(`var(${name}, 50vh)`);
         expect(hud).toContain(`var(${BAR_BAND_VARS.edgeLane}, 0px)`);
     });
@@ -506,9 +523,25 @@ describe('coveredControls: what the open composer reaches steps aside', () => {
         expect(coveredControls(laidDeck(LAID['844x390']), [rect([12, 12, 400, 194])])).toEqual({ ...NONE, shoulders: true });
     });
 
-    it('leaves the upright deck alone, and one not measured yet', () => {
+    it('upright: the open log takes L, !, START and R, never the stick or the face buttons', () => {
         const upright = deckOf(MEASURED['390x844']);
-        expect(coveredControls(upright, [rect([0, 0, 390, 844])])).toEqual(NONE);
+        const row = { ...NONE, shoulders: true, foot: true };
+        expect(coveredControls(upright, [rect([4, 100, 386, 620])])).toEqual(row);
+        expect(coveredControls(upright, [rect([0, 0, 390, 844])])).toEqual(row);
+        expect(coveredControls(upright, [rect([4, 10, 386, 150])]), 'over the picture alone').toEqual(NONE);
         expect(coveredControls(null, [rect([0, 0, 390, 844])])).toEqual(NONE);
+    });
+});
+
+describe('thumbRoom: where the open log stops over an upright deck', () => {
+    it('is the screen under the higher of the stick and the face buttons, and the gap', () => {
+        const deck = deckOf(MEASURED['390x844']);
+        const top = Math.min(deck.stick!.top, deck.faces!.top);
+        expect(thumbRoom(deck)).toBeCloseTo(844 - top + TOUCH_DECK_BAND.gap);
+    });
+
+    it('is nothing sideways, or with neither drawn', () => {
+        expect(thumbRoom(deckOf(MEASURED['844x390']))).toBeNull();
+        expect(thumbRoom({ ...deckOf(MEASURED['390x844']), stick: null, faces: null })).toBeNull();
     });
 });

@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import EN from '../../../../../public/i18n/en.json';
 import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
@@ -77,6 +78,9 @@ describe('storage pools (doc 57)', () => {
     });
 
     describe('storageCost', () => {
+        // The rule while the switch is off: 99 to a slot. With it on: `bag-limits.spec.ts` (doc 104 §8).
+        useBagLimits(false);
+
         it('counts 22 Gravelerocks as one stack and 100 as two', () => {
             expect(storageCost('gravelerock', 22)).toBe(1);
             expect(storageCost('gravelerock', 100)).toBe(2);
@@ -351,6 +355,17 @@ describe('storage pools (doc 57)', () => {
             ];
             const once = balanceStorage(rows, caps);
             expect(balanceStorage(once, caps)).toEqual(once);
+        });
+
+        it('fills a pool exactly from a save with every item waiting, each row as storageRoomFor would', () => {
+            const rows = Object.keys(ITEM_REGISTRY).map((itemId, i) => ({ itemId, qty: i % 3, lockedQty: (i * 7) % 130 }));
+            const roomy = { kangaskhan: 1000, home: 500, materials: 20 };
+            const out = balanceStorage(rows, roomy);
+            expect(owned(out)).toEqual(owned(rows));
+            for (const pool of STORAGE_POOLS) expect(poolUsage(out, pool)).toBe(roomy[pool]);
+            // Nothing that still waits has room left for it
+            for (const row of out) if (row.lockedQty > 0) expect(storageRoomFor(out, row.itemId, roomy)).toBe(0);
+            expect(balanceStorage(out, roomy)).toEqual(out);
         });
     });
 });

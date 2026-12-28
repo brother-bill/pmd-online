@@ -9,7 +9,8 @@ import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
  * The dungeon menu on a phone held upright (2026-12-25). It was drawn in the
  * 180px picture, where the actions page is taller than the picture: the title
  * and Moves were above the screen and Rest was under the log. Every page is a
- * sheet under the picture now, as the town menu is. At the largest text size
+ * sheet now, as the town menu is: under the picture, and on a tall phone, whose
+ * picture is tall, over its foot with 240px of it left in sight. At the largest text size
  * no name on those pages, or on the town menu's Moves page, is cut short, and
  * on a phone held sideways the menu is over the open log.
  *
@@ -34,7 +35,7 @@ interface Reading {
     rows: number;
     /** The rows need scrolling to be read. */
     scrolls: boolean;
-    /** The page at its full height stands between the picture and the window's foot. */
+    /** The page at its full height stands between what is left of the picture and the window's foot. */
     hasRoom: boolean;
 }
 
@@ -46,7 +47,9 @@ const read = (page: Page): Promise<Reading> =>
         const wrong: string[] = [];
         const picture = document.querySelector('#game-container')!.getBoundingClientRect();
         const box = sheet.getBoundingClientRect();
-        if (box.top < picture.bottom - 1) wrong.push(`the sheet is ${Math.round(picture.bottom - box.top)}px over the picture`);
+        // The least of the picture a sheet leaves in sight (styles.scss).
+        const sight = Math.min(240, picture.bottom);
+        if (box.top < sight - 1) wrong.push(`the sheet is ${Math.round(sight - box.top)}px too far up the picture`);
         const see = (el: Element) => {
             const r = el.getBoundingClientRect();
             const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
@@ -60,7 +63,7 @@ const read = (page: Page): Promise<Reading> =>
         const scrolls = !!list && list.scrollHeight > list.clientHeight + 1;
         // What the list hides counts toward the height the page would take.
         const full = box.height + (list ? list.scrollHeight - list.clientHeight : 0);
-        const hasRoom = full <= innerHeight - picture.bottom + 1;
+        const hasRoom = full <= innerHeight - sight + 1;
         for (const row of rows) {
             if (scrolls) row.scrollIntoView({ block: 'nearest' });
             see(row);
@@ -88,7 +91,7 @@ async function expectPageFits(page: Page, name: string, allAtOnce = false): Prom
     }
 }
 
-test('upright, every page of the dungeon menu is a sheet under the picture with each row in the window', async ({ page }) => {
+test('upright, every page of the dungeon menu is a sheet that leaves the picture in sight, with each row in the window', async ({ page }) => {
     await openApp(page);
     test.skip(!(await assetsReachable(page)), 'asset CDN unreachable');
     await playFromMenu(page);

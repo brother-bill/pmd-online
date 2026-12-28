@@ -1,3 +1,4 @@
+import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { vi } from 'vitest';
 
 vi.mock('phaser', async () =>
@@ -134,16 +135,20 @@ describe('co-op item refunds (#6482)', () => {
             expect(keys()).toEqual(['dungeon.log.mp.refunded']);
         });
 
-        it('that a full bag cannot take back stays where it fell, unannounced', () => {
-            store.setBagCap(1);
-            store.addToInventory('oran_berry', 1);
-            desync();
-            putDown('apple_red');
-            dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
+        describe('bag limits off, when a full bag takes nothing back', () => {
+            useBagLimits(false);
 
-            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
-            expect(lying()).toBe('apple_red');
-            expect(keys()).toEqual([]);
+            it('that a full bag cannot take back stays where it fell, unannounced', () => {
+                store.setBagCap(1);
+                store.addToInventory('oran_berry', 1);
+                desync();
+                putDown('apple_red');
+                dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
+
+                expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
+                expect(lying()).toBe('apple_red');
+                expect(keys()).toEqual([]);
+            });
         });
 
         it('a caught throw that was not queued sends no hand-off cue', () => {
@@ -178,28 +183,36 @@ describe('co-op item refunds (#6482)', () => {
             expect(lying()).toBeUndefined();
         });
 
-        it('on a same-floor rebuild with a full bag stays on our board, unannounced', () => {
-            putDown('apple_red');
-            dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
-            store.setBagCap(1);
-            store.addToInventory('oran_berry', 1);
+        describe('bag limits off, when a full bag takes nothing back', () => {
+            useBagLimits(false);
 
-            floorEnds(true);
-            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
-            expect(lying()).toBe('apple_red');
-            expect(keys()).toEqual([]);
+            it('on a same-floor rebuild with a full bag stays on our board, unannounced', () => {
+                putDown('apple_red');
+                dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
+                store.setBagCap(1);
+                store.addToInventory('oran_berry', 1);
+
+                floorEnds(true);
+                expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
+                expect(lying()).toBe('apple_red');
+                expect(keys()).toEqual([]);
+            });
         });
 
-        it('at the end of a floor, into a full bag, is lost and says so', () => {
-            putDown('apple_red');
-            dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
-            store.setBagCap(1);
-            store.addToInventory('oran_berry', 1);
+        describe('bag limits off, when a full bag takes nothing back', () => {
+            useBagLimits(false);
 
-            floorEnds();
-            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
-            expect(keys()).toEqual(['dungeon.log.mp.refund-full']);
-            expect(store.messages()[0].params).toEqual({ item: 'Apple' });
+            it('at the end of a floor, into a full bag, is lost and says so', () => {
+                putDown('apple_red');
+                dropped({ ...AT, itemKey: 'apple_red', fromBag: true });
+                store.setBagCap(1);
+                store.addToInventory('oran_berry', 1);
+
+                floorEnds();
+                expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
+                expect(keys()).toEqual(['dungeon.log.mp.refund-full']);
+                expect(store.messages()[0].params).toEqual({ item: 'Apple' });
+            });
         });
 
         it('that we picked up again ourselves is in the bag already: nothing more comes back', () => {

@@ -42,8 +42,8 @@ combat starts on the same turn engine.
   Neither learns an attack the game plays: Cosmog has Splash (not built) and
   Teleport, Cosmoem has Teleport and Cosmic Power, and the boss AI casts none
   of them, so they only swung the Tackle fallback at a target beside them. As
-  bosses (Sky Peak 7th Pass, Spacial Cliffs, and the Pit's floor 300 for
-  Cosmog) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
+  bosses (Sky Peak 7th Pass, Spacial Cliffs, and a trial of the Pit, on
+  whichever floor the order of the day puts it, doc 106) they fight with `COSMOG_LINE_BOSS_KIT`: Psychic, Moonblast, Shadow
   Ball and Night Daze, all on Lunala's level-up list (`BossDef.attackKit`,
   read through `bossAttackKit`). Only Shadow Ball reaches across a room:
   Moonblast is the tile in front since 2026-12-24 (doc 83, the owner's 40
@@ -273,6 +273,11 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   level's moves. The Pit's levels climb much faster than the dungeons it
   borrows, so joining as met would be a shortcut. The dojo and seeded runs
   still recruit nobody.
+- **A mini boss of the Pit can ask too** (on since 2026-12-27, doc 103 §2.3). One
+  guards the stairs of every 10th floor that has no trial. It asks on the roll a
+  story boss has on a revisit, always when it is shiny, and goes to storage at the
+  level it fought at. A run parked before then, or one with an older game in its
+  party, has none (doc 103 §6).
 - The held-item bonus is read off the leader **when the roll happens**, so
   giving, taking or swapping the item mid-floor takes effect at once and is
   never counted twice. The roll is the local player's own (doc 10): their

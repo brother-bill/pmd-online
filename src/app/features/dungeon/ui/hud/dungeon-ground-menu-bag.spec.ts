@@ -23,6 +23,9 @@ import { enNode } from '../../../../../testing/en-pack';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
+// The bag of 99 to a slot, as with the switch off; the other menu specs run as shipped.
+useBagLimits(false);
+
 /**
  * The run bag as the ground menu shows it — rendered over the REAL run store
  * (not a signal stub), so the stacks on screen are the ones the store's own

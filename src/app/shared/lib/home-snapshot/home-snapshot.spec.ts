@@ -655,6 +655,28 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
 });
 
 describe('the home of the furniture packs in the snapshot', () => {
+    it('takes where the house and the shop stand as the contract has it, and leaves a bad one out', () => {
+        const spots = { house: { x: 2, y: -1 }, shop: { x: 0, y: 3 } };
+        const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), spots })!;
+        expect(snapshot.spots).toEqual(spots);
+        expect(boundHomeSnapshot(snapshot).spots).toEqual(spots);
+        expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ spots });
+        for (const bad of [null, { house: { x: 0.5, y: 0 } }, { house: { x: 99, y: 0 } }, { camp: 'forest' }]) {
+            expect(sanitizeHomeSnapshot({ ...validSnapshot(), spots: bad })).not.toHaveProperty('spots');
+        }
+    });
+
+    it('takes the yard as the contract has it, beside a home or alone, and leaves a bad one out', () => {
+        const yard = { pieces: [{ f: 9999, n: 'BirchTree_1', x: 2, z: 1 }, { f: 1, n: 'R1_Chair_1', x: 0, z: 1, t: 90 }] };
+        const snapshot = sanitizeHomeSnapshot({ ...validSnapshot(), yard })!;
+        expect(snapshot.yard).toEqual(yard);
+        expect(boundHomeSnapshot(snapshot).yard).toEqual(yard);
+        expect(PmdHomeSchema.parse(publishableHomeSnapshot(snapshot))).toMatchObject({ yard });
+        for (const bad of [null, {}, { pieces: [] }, { pieces: [{ f: 1 }] }, { ...yard, owned: {} }]) {
+            expect(sanitizeHomeSnapshot({ ...validSnapshot(), yard: bad })).not.toHaveProperty('yard');
+        }
+    });
+
     const pack = {
         rooms: [{ id: 1, x: 0, z: 0, w: 6, d: 5, kind: 'livingRoom', floor: 164, looks: { left: 1, back: 1, right: 1, front: 1 } }],
         ways: {}, pieces: [{ f: 1, n: 'R1_Sofa_1', x: 1, z: 1 }],
@@ -678,54 +700,12 @@ describe('the home of the furniture packs in the snapshot', () => {
     });
 });
 
-describe('a live host\'s friend plots in the snapshot (doc 22 §6.4)', () => {
-    const owner = { userId: 2, teamName: 'Team 2', alias: 'Calm Eevee #2', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2 };
-    const piece = (i: number) => ({ instanceId: `crate-placed-on-a-friend-plot-number-${i}`, furnitureId: 'crate', x: i % 9, y: Math.floor(i / 9), rot: 0, layer: 'object' });
-    const row = (slot: number, placed = 0) => ({
-        slot, owner: slot === 0 ? owner : null, mayDecorate: slot === 0,
-        placed: Array.from({ length: placed }, (_, i) => piece(i)), version: 3, updatedAt: '2026-10-16T00:00:00Z',
-    });
-
-    it('carries the host\'s account id and its slots, through the server\'s own schema', () => {
-        const parsed = sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: 1, plots: [row(2), row(0, 2), row(1)] } })!;
-        expect(parsed.plots!.host).toBe(1);
-        expect(parsed.plots!.plots.map(plot => plot.slot)).toEqual([0, 1, 2]);
-        expect(parsed.plots!.plots[0]).toMatchObject({ owner: { userId: 2 }, mayDecorate: true, version: 3 });
-        expect(parsed.plots!.plots[0].placed).toHaveLength(2);
-    });
-
-    it('drops what the schema refuses, cuts free text to a label, and is absent when nothing is left', () => {
-        const long = 'x'.repeat(500);
-        const parsed = sanitizeHomeSnapshot({
-            ...validSnapshot(),
-            plots: {
-                host: 1,
-                plots: [
-                    { ...row(0), owner: { ...owner, teamName: long } },
-                    row(0), // a second slot 0 is not a slot
-                    { ...row(1), slot: 9 },
-                    { ...row(2), placed: [{ ...piece(0), x: 99 }] },
-                ],
-            },
-        })!;
-        expect(parsed.plots!.plots.map(plot => plot.slot)).toEqual([0]);
-        expect(parsed.plots!.plots[0].owner!.teamName).toHaveLength(MAX_NAME_LENGTH);
-        expect(sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: -3, plots: [row(0)] } })!.plots).toBeUndefined();
-        expect(sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: 1, plots: 'nope' } })!.plots).toBeUndefined();
-        expect(sanitizeHomeSnapshot(validSnapshot())!.plots).toBeUndefined();
-    });
-
-    it('under the 12 KB budget, a friend\'s pieces go before the house\'s', () => {
-        const plots = { host: 1, plots: [row(0, 40), { ...row(1, 40), owner }, { ...row(2, 40), owner }] };
-        const big = { ...validSnapshot(), plots } as HomeSnapshot;
-        expect(homeSnapshotBytes(big)).toBeGreaterThan(BALANCE.homeSnapshotMaxBytes);
-        const bounded = boundHomeSnapshot(big);
-        expect(homeSnapshotBytes(bounded)).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
-        expect(bounded.rooms).toEqual(big.rooms);
-        // The last slot is trimmed first, and the input is not touched.
-        expect(bounded.plots!.plots[2].placed.length).toBeLessThan(40);
-        expect(bounded.plots!.plots[0].placed).toHaveLength(40);
-        expect(big.plots!.plots[2].placed).toHaveLength(40);
+describe('friend plots, which are gone (doc 22 §6.4)', () => {
+    it("reads an older client's snapshot as it always did, without its plots", () => {
+        const plain = sanitizeHomeSnapshot(validSnapshot());
+        for (const plots of [{ host: 1, plots: [{ slot: 0, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '' }] }, 'nope', null]) {
+            expect(sanitizeHomeSnapshot({ ...validSnapshot(), plots })).toEqual(plain);
+        }
     });
 });
 

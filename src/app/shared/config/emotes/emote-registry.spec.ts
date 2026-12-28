@@ -145,8 +145,17 @@ describe('EMOTE_REGISTRY (doc 23 §11)', () => {
             }
         });
 
-        it('resolves nothing for a non-anim row', () => {
-            expect(resolveEmoteAnimation(getEmoteDef('emoji.heart')!, () => true)).toBeNull();
+        it('resolves nothing for a row the body has no part in', () => {
+            expect(resolveEmoteAnimation(getEmoteDef('emoji.happy')!, () => true)).toBeNull();
+        });
+
+        it('moves for every glyph with no sheet of its own, on any body', () => {
+            for (const def of EMOTE_REGISTRY.filter(d => d.kind === 'emoji' && !d.sheet)) {
+                const moves = resolveEmoteAnimation(def, name => UNIVERSAL_ANIMATIONS.includes(name));
+                expect(moves, def.id).not.toBeNull();
+                expect(moves, def.id).not.toBe('Idle');
+                for (const name of [def.anim!.animation, ...def.anim!.degradeTo]) expect(KNOWN_ANIMATIONS, def.id).toContain(name);
+            }
         });
     });
 

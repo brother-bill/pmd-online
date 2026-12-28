@@ -62,6 +62,7 @@ describe('following a teammate into a story run (doc 68 §3.2 item 5b)', () => {
         const said: unknown[] = [];
         const confirm = vi.fn(async () => true);
         const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
+            bagExtras: { moveOnSetOut: async () => undefined },
             run,
             db: {
                 listRunStates: vi.fn(async () => parked),

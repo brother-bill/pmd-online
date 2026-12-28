@@ -424,6 +424,79 @@ describe('Camp3dControls (ticket #3303, B3D-10)', () => {
     });
 });
 
+describe('a camp turned all the way round (owner 2026-12-25)', () => {
+    const { turnPerSec, dragRadPerPx } = CAMP_3D.input;
+
+    function free(intents?: Home3dPointerIntents) {
+        const camera = new StageSetCamera({ reducedMotion: true, config: CAMP_3D.camera });
+        const onTap = vi.fn();
+        const onFace = vi.fn();
+        const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), undefined, onTap, intents, onFace);
+        controls.step(0, pad(), true);
+        return { camera, controls, onTap, onFace };
+    }
+    const at = (id: number, x: number, extra: { button?: number; buttons?: number; pointerType?: string } = {}) => ({ pointerId: id, pointerType: 'mouse', clientX: x, clientY: 10, ...extra });
+
+    it('a held key turns until it is let go', () => {
+        const { camera, controls } = free();
+        controls.keyDown(key('.', { code: 'Period' }));
+        controls.step(0.5, pad(), true);
+        expect(camera.goal.az).toBeCloseTo(turnPerSec / 2, 9);
+        controls.keyUp({ key: '.', code: 'Period' });
+        controls.step(0.5, pad(), true);
+        expect(camera.goal.az).toBeCloseTo(turnPerSec / 2, 9);
+    });
+
+    it('the right stick turns as far as it is pushed, and a resting one not at all', () => {
+        const { camera, controls } = free();
+        controls.step(1, pad({}, [0, 0, -0.5, 0]), true);
+        expect(camera.goal.az).toBeCloseTo(-turnPerSec / 2, 9);
+        controls.step(1, pad({}, [0, 0, 0.1, 0]), true);
+        expect(camera.goal.az).toBeCloseTo(-turnPerSec / 2, 9);
+    });
+
+    it('a button press is an eighth of a turn', () => {
+        const { camera, controls } = free();
+        controls.press('turnRight');
+        expect(camera.goal.az).toBeCloseTo(CAMP_3D.camera.free.step, 9);
+    });
+
+    for (const pointerType of ['mouse', 'touch']) {
+        it(`a ${pointerType} drag turns the camp with the pointer and walks nowhere; a tap still walks`, () => {
+            const { camera, controls, onTap } = free();
+            controls.pointerDown(at(1, 100, { pointerType }));
+            controls.pointerMove(at(1, 200, { pointerType, buttons: 1 }));
+            controls.pointerUp({ pointerId: 1, clientX: 200, clientY: 10 });
+            expect(camera.goal.az).toBeCloseTo(-100 * dragRadPerPx, 9);
+            expect(onTap).not.toHaveBeenCalled();
+            controls.pointerDown(at(2, 50, { pointerType }));
+            controls.pointerUp({ pointerId: 2, clientX: 50, clientY: 10 });
+            expect(onTap).toHaveBeenCalledOnce();
+        });
+    }
+
+    it('walking, the held right button still faces the leader and turns nothing', () => {
+        const { camera, controls, onFace } = free();
+        controls.pointerDown(at(1, 100, { button: 2 }));
+        controls.pointerMove(at(1, 200, { buttons: 2 }));
+        expect(onFace).toHaveBeenCalledTimes(2);
+        expect(camera.goal.az).toBe(0);
+    });
+
+    it('in the editor a right drag turns, and a primary drag stays the editor\'s', () => {
+        const hover = vi.fn();
+        const { camera, controls } = free({ hover, tap: vi.fn() });
+        controls.pointerDown(at(1, 100));
+        controls.pointerMove(at(1, 200, { buttons: 1 }));
+        controls.pointerUp({ pointerId: 1, clientX: 200, clientY: 10 });
+        expect(hover).toHaveBeenCalledOnce();
+        expect(camera.goal.az).toBe(0);
+        controls.pointerDown(at(1, 100, { button: 2 }));
+        controls.pointerMove(at(1, 200, { buttons: 2 }));
+        expect(camera.goal.az).toBeCloseTo(-100 * dragRadPerPx, 9);
+    });
+});
+
 describe('the camera key gate', () => {
     it('never takes a walk, verb or report key, typed text, or a key while something is raised over the view', () => {
         let driving = true;

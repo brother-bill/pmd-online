@@ -28,9 +28,12 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import { STORY_DESCENTS } from '../../story/config/story-descents.config';
+import { shinyRosterId } from '../../../shared/lib/boss-taken/boss-taken';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
+import { PIT_MINI_BOSS_DRAW } from '../../../shared/lib/recruit-ask/recruit-ask';
 import type { ReceiptAsk } from '../../../shared/lib/registry/waiting-receipts';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
+import { pitMiniBossShiny } from '../lib/pit-mini-boss';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import { parkedRunResume } from '../services/parked-resume';
@@ -73,6 +76,8 @@ interface PageOptions {
     where?: 'wild' | 'boss' | 'descent' | 'pit';
     /** Signed in, and given a number at Set Out. */
     numbered?: boolean;
+    /** Another number's coats than `NUMBER.salt`. */
+    salt?: number;
     boxStaysUp?: boolean;
     /** The Pit trial's floor. */
     trial?: number;
@@ -104,7 +109,7 @@ function services() {
     };
 }
 
-async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysUp = false, trial = PIT_BOSS_INTERVAL, inParty = false }: PageOptions = {}) {
+async function page({ from = 'fresh', where = 'wild', numbered = true, salt = NUMBER.salt, boxStaysUp = false, trial = PIT_BOSS_INTERVAL, inParty = false }: PageOptions = {}) {
     const { save, registry, receipts, kept } = services();
     const run = TestBed.runInInjectionContext(() => new DungeonRunService());
     const dungeon = { wild: getDungeonById(WILD)!, boss: BOSS, descent: DESCENT_BOSS, pit: null }[where];
@@ -116,7 +121,7 @@ async function page({ from = 'fresh', where = 'wild', numbered = true, boxStaysU
     if (where === 'pit') run.pitAdvanceTo(floor);
     const row = from === 'resume' ? await db.getRunState(id) : null;
     if (row) run.setResume(parkedRunResume(row, row.floorNumber));
-    else if (numbered) run.setCoatSalt(NUMBER.salt, NUMBER.key);
+    else if (numbered) run.setCoatSalt(salt, NUMBER.key);
     if (!row) {
         await db.saveRunState({
             dungeonId: id, runSeed: SEED, floorNumber: floor, belly: 80, inventory: [], status: 'active', rescueJobId: null,
@@ -561,6 +566,151 @@ describe('a boss and a Pit prize have a receipt too', () => {
         expect(await roster()).toHaveLength(1);
         expect(register.asked('receipts')).toEqual([]);
         expect(one.log).toEqual(['dungeon.log.recruit.trial-prize']);
+    });
+});
+
+describe('a mini boss of the Pit has a receipt too (doc 103 §2.3)', () => {
+    const MINI_FLOOR = 10;
+    const MINI = { species: 'Dwebble', level: 13, moves: [], floor: MINI_FLOOR, draw: PIT_MINI_BOSS_DRAW, x: 5, y: 3 };
+    const saltWhere = (shiny: boolean): number => {
+        for (let coatSalt = 1; ; coatSalt++) if (pitMiniBossShiny({ runSeed: SEED, coatSalt }, MINI_FLOOR) === shiny) return coatSalt;
+    };
+    const PLAIN_SALT = saltWhere(false);
+    const joinsAs = (coatSalt: number) =>
+        shinyRosterId({ dungeonId: PIT_ID, runSeed: SEED, coatSalt, floor: MINI_FLOOR, draw: PIT_MINI_BOSS_DRAW }, MINI.species);
+
+    /** It fell on this page, and its question is parked with the run. */
+    async function beaten({ salt = PLAIN_SALT, ...options }: PageOptions = {}) {
+        const one = await page({ where: 'pit', trial: MINI_FLOOR, salt, ...options });
+        await db.noteRunCoatTaken(PIT_ID, SEED, MINI_FLOOR, MINI.draw, MINI);
+        one.run.openRecruitAsk(MINI, true);
+        return one;
+    }
+    const resumed = () => page({ from: 'resume', where: 'pit', trial: MINI_FLOOR });
+    async function yes(options?: PageOptions) {
+        const one = await beaten(options);
+        const done = one.askAgain();
+        await one.answer(true);
+        await done;
+        expect(one.reported).toEqual([]);
+        return one;
+    }
+    const openQuestions = async () => {
+        await db.saveSettled();
+        return (await db.getRunState(PIT_ID))?.recruitAsks ?? [];
+    };
+
+    it.each([false, true])('shiny %s: filed once, under the id it joined with, in the coat and with the gender it has', async shiny => {
+        const salt = saltWhere(shiny);
+        const one = await yes({ salt });
+        const entry = await onceWithReceipt();
+        expect(entry).toMatchObject({ id: joinsAs(salt), species: MINI.species, level: MINI.level, partySlot: -1, isBossRecruit: true, origin: 'boss' });
+        expect(entry.shiny === true).toBe(shiny);
+        expect(['M', 'F']).toContain(entry.gender);
+        const filed = { kind: 'pit-mini', floor: MINI_FLOOR, species: MINI.species, shiny };
+        expect(one.told).toMatchObject([filed]);
+        await one.receipts.send();
+        expect(register.items()).toMatchObject([[{ ...filed, entryId: entry.id, gender: entry.gender }]]);
+        expect(register.asked('runs')[0].body).toMatchObject({ dungeonId: PIT_ID, entryKind: 'pit', numberKey: NUMBER.key });
+        // It comes back a boss's
+        expect([...register.issued.values()]).toMatchObject([{ kind: 'boss', dungeonId: PIT_ID, ...{ floor: MINI_FLOOR, species: MINI.species, shiny } }]);
+        expect(one.log).toEqual(['dungeon.log.recruit.stored']);
+        expect(await openQuestions()).toEqual([]);
+    });
+
+    it('closed right after the yes, the next start brings it and its receipt, and the resume does not ask again', async () => {
+        const one = await beaten();
+        register.state.online = false;
+        vi.spyOn(one.save, 'addToRoster').mockImplementation(never);
+        void one.askAgain();
+        await one.answer(true);
+        await vi.waitFor(async () => expect(await waiting()).not.toEqual([]));
+        expect(await roster()).toEqual([]);
+
+        register.state.online = true;
+        await town();
+        expect(await onceWithReceipt()).toMatchObject({ id: joinsAs(PLAIN_SALT), isBossRecruit: true });
+        const back = await resumed();
+        await back.askAgain();
+        expect(back.questions).toEqual([]);
+        expect(await openQuestions()).toEqual([]);
+    });
+
+    it('with no connection it waits in the save, and after a reload is asked about as it joined, evolved or not', async () => {
+        register.state.online = false;
+        const one = await yes();
+        const [{ id }] = await roster();
+        expect(await waiting()).toEqual(['run', id]);
+        await one.save.applyEvolution(id, 'Crustle', 558);
+
+        register.state.online = true;
+        await town();
+        await onceWithReceipt();
+        expect(register.items().flat()).toMatchObject([{ kind: 'pit-mini', entryId: id, species: MINI.species, floor: MINI_FLOOR }]);
+    });
+
+    it('an older server refuses it: it waits, and a later page asks again', async () => {
+        register.state.unknownKinds = ['pit-mini'];
+        const one = await yes();
+        await one.receipts.send();
+        await one.receipts.send();
+        expect(register.items()).toHaveLength(1);
+        expect(await waiting()).toEqual([joinsAs(PLAIN_SALT)]);
+
+        register.state.unknownKinds = [];
+        await town();
+        await onceWithReceipt();
+    });
+
+    it('a no asks for nothing', async () => {
+        const one = await beaten();
+        const done = one.askAgain();
+        await one.answer(false);
+        await done;
+        await one.receipts.send();
+        expect(await roster()).toEqual([]);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+
+    it('somebody in a party who has one from a boss already is not asked, and nor is the register', async () => {
+        const one = await beaten();
+        await one.save.addToRoster(MINI.species, 20, { isBossRecruit: true, toStorage: true, origin: 'boss' });
+        Object.assign(one.scene, { session: { selfId: 'me', isActive: () => true, peers: () => [{ id: 'mate' }] } });
+        await one.askAgain();
+        await one.receipts.send();
+        expect(one.questions).toEqual([]);
+        expect(one.log).toEqual(['dungeon.log.recruit.boss-owned-party']);
+        expect(await roster()).toHaveLength(1);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+
+    it('on a run with no number it joins, and was said to be one that can\'t be registered', async () => {
+        const one = await yes({ numbered: false });
+        await one.receipts.send();
+        expect(await roster()).toHaveLength(1);
+        expect(one.told).toEqual([undefined]);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+    });
+
+    it('with no account it joins, nothing is asked, and what that means is said', async () => {
+        account = null;
+        const one = await yes();
+        expect(await roster()).toHaveLength(1);
+        expect(await waiting()).toEqual([]);
+        expect(one.sayNoAccount).toHaveBeenCalledOnce();
+    });
+
+    it('with receipts switched off it joins under the same id, and nothing is kept or asked for', async () => {
+        (BALANCE as { recruitReceipts: boolean }).recruitReceipts = false;
+        const one = await yes();
+        expect(await roster()).toMatchObject([{ id: joinsAs(PLAIN_SALT), isBossRecruit: true, partySlot: -1 }]);
+        expect(await waiting()).toEqual([]);
+        expect(register.asked('receipts')).toEqual([]);
+        expect(one.sayNoAccount).not.toHaveBeenCalled();
+        expect(await openQuestions()).toEqual([]);
     });
 });
 

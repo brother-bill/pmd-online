@@ -25,6 +25,8 @@ import { TradePromptService, type TradeBlock } from '../../../services/trade-pro
 import type { TradeRequestRefusal } from '../../../services/trade-session.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { wareOfRow } from '../../../../../shared/lib/items/ware-trade';
+import { TRADE_FURNITURE } from '../../../services/trade-furniture';
 import { mayReclaim } from '../../../lib/trade/trade-machine';
 import type { RequesterLedgerRow } from '../../../lib/trade-protocol';
 import type { JoinUnanswered } from '../../../services/mp-event-log.service';
@@ -479,6 +481,7 @@ export class PartyDialogComponent {
     private readonly dojo = inject(DojoSessionService);
     protected readonly trades = inject(TradePromptService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly furniture = inject(TRADE_FURNITURE);
     private readonly turnCredentials = inject(TurnCredentialsService);
     private readonly auth = inject(PmdAuthService);
     private readonly authFlow = inject(AuthFlowHostService);
@@ -647,12 +650,17 @@ export class PartyDialogComponent {
         }));
     });
 
+    private goodName(itemId: string): string {
+        const ware = wareOfRow(itemId);
+        return ware === null ? itemNameText(itemId, (key, params) => this.t(key, params)) : this.furniture.name(ware);
+    }
+
     private itemList(row: RequesterLedgerRow): string {
         return row.out
             .map(([itemId, qty]) =>
                 this.t('story.trade.pending.item', {
                     count: qty,
-                    item: itemNameText(itemId, (key, params) => this.t(key, params)),
+                    item: this.goodName(itemId),
                 }),
             )
             .join(', ');

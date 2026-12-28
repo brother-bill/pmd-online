@@ -1,3 +1,4 @@
+import { FURNITURE_REFUNDS, FURNITURE_SWAPS } from '../../config/furniture-swaps.config';
 import { EGG_ITEM_ID, ITEM_REGISTRY, LINK_BOX_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, WATERING_CAN_ID } from '../../config/item-registry';
 import type { ItemCategoryId } from '../../config/item-registry';
 import { isTradeable, TRADE_CATEGORY_RULES, type TradeRule } from './item-trade';
@@ -38,9 +39,9 @@ describe('TRADE_CATEGORY_RULES', () => {
 });
 
 describe('isTradeable', () => {
-    it('follows the category table for every registered item, Poké aside', () => {
+    it('follows the category table for every registered item, Poké and the old furniture aside', () => {
         for (const def of Object.values(ITEM_REGISTRY)) {
-            const expected = def.id !== POKE_MONEY_ITEM_ID && EXPECTED[def.category] === 'yes';
+            const expected = def.id !== POKE_MONEY_ITEM_ID && !def.replaced && EXPECTED[def.category] === 'yes';
             expect(isTradeable(def.id), def.id).toBe(expected);
         }
     });
@@ -65,8 +66,15 @@ describe('isTradeable', () => {
     it('trades materials, held items and furniture', () => {
         expect(isTradeable('wood')).toBe(true);
         expect(isTradeable('power_band')).toBe(true);
-        const furniture = Object.values(ITEM_REGISTRY).find(def => def.category === 'furniture');
+        const furniture = Object.values(ITEM_REGISTRY).find(def => def.category === 'furniture' && !def.replaced);
         expect(isTradeable(furniture?.id ?? '')).toBe(true);
+    });
+
+    it('trades no old piece of furniture the art packs\' replaced: each is converted once, in the save it is in', () => {
+        const replaced = Object.values(ITEM_REGISTRY).filter(def => def.replaced).map(({ id }) => id);
+        expect(replaced.sort()).toEqual([...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id).sort());
+        expect(replaced.filter(isTradeable)).toEqual([]);
+        expect(isTradeable('crafting_table')).toBe(true);
     });
 
     it('refuses unknown ids, including prototype keys', () => {

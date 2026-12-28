@@ -1,5 +1,7 @@
-import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
+import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../shared/config/model-registry';
 import { PACKS_URL } from '../../../shared/config/pack-assets';
+import { DECOR_SIZE } from './camp-season-decor.config';
+import { PACK_HOUSES } from './pack-houses.config';
 import type { CampSeason } from '../../../shared/config/pack-seasons.config';
 
 /** The model that carries a season's trees, bushes, ferns and rocks, one named slot each. */
@@ -18,21 +20,32 @@ const ALWAYS = ['scenery_torch_post', 'house_tent', 'house_house', 'house_hut', 
 const CAMP = [
     'sign_crossroads', 'sudowoodo_stand', 'pickup_wood', 'pickup_twigs', 'pickup_plant_fiber',
     ...[
-        'cave_mouth', 'cave_boulder', 'spring_ledge', 'spring_boulder', 'spring_crystal', 'ice_arch', 'ice_pillar', 'snow_rock', 'snowflake_dais',
-        'gracidea_stump', 'garden_boulder', 'rail_fence', 'cliff_rocks', 'plank_bridge', 'dead_tree', 'red_rocks', 'mesa_wall', 'canyon_shrub',
+        'cave_mouth', 'cave_boulder', 'spring_ledge', 'spring_boulder', 'spring_crystal', 'rail_fence', 'cliff_rocks',
     ].map(kind => `scenery_${kind}`),
 ];
 
+/** What `tools/season-tiers.mjs` makes of each model. */
+const PACK_TIERS: readonly ModelTier[] = ['phone', 'desktop'];
+
 function seasonRow(folder: string, id: string, row: ModelRow | undefined): ModelRow {
-    return { ...(row ?? { scale: 1, yOffset: 0 }), path: `${PACKS_URL}nature/season/${folder}/${id}.glb`, status: 'shipped', tiered: true, frontYaw: 0 };
+    return { ...(row ?? { scale: 1, yOffset: 0 }), path: `${PACKS_URL}nature/season/${folder}/${id}.glb`, status: 'shipped', tiered: true, tiers: PACK_TIERS, frontYaw: 0 };
 }
+
+/** The scenes a season stands round a camp (`camp-season-decor.config.ts`): each file at its own size, its foot on the ground. */
+export const decorModelId = (id: string): string => `decor_${id}`;
+const DECOR = Object.fromEntries(Object.keys(DECOR_SIZE).map(id => [decorModelId(id), seasonRow('decor', id, undefined)]));
+
+/** A laid-out camp's pieces, every model in the one file (`camp-layouts/`). */
+export const campLayoutRow = (terrain: string): ModelRow => seasonRow('camp', `${terrain}_layout`, undefined);
 
 /** The rows with the pack's own house, sign, stall and landmarks: all a camp with no season changes. */
 export function campRegistry(base: Readonly<Record<string, ModelRow>> = MODEL_REGISTRY): Readonly<Record<string, ModelRow>> {
     return {
         ...base,
         ...Object.fromEntries(ALWAYS.map(id => [id, seasonRow('all', id, base[id])])),
+        ...Object.fromEntries(Object.entries(PACK_HOUSES).map(([id, { size, middle }]) => [id, { ...seasonRow('all', id, undefined), scale: size, yOffset: middle }])),
         ...Object.fromEntries(CAMP.map(id => [id, seasonRow('camp', id, base[id])])),
+        ...DECOR,
     };
 }
 

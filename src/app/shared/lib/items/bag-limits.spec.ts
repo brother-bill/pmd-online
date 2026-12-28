@@ -28,6 +28,7 @@ const ORAN = 'oran_berry';
 const BAND = 'power_band';
 const FULL = BALANCE.itemStackCap;
 const LIMIT = bagLimitFor(SEED)!;
+const BERRIES = bagLimitFor(ORAN)!;
 
 const loose = (itemKey: string, count: number): ItemStack => ({ itemKey, count });
 const stuck = (itemKey: string, count: number): ItemStack => ({ itemKey, count, sticky: true });
@@ -96,10 +97,10 @@ describe('bag limits on: a slot holds the limit, and the next copy opens a new o
     });
 
     it('lays a bag from before the limits out in stacks of them, in place, and touches no other item', () => {
-        const bag = [loose(ORAN, 99), stuck(ORAN, 25), loose(BAND, 1), loose(ORAN, 21), loose(SEED, 6), loose(SEED, 6), loose(BAND, 1)];
+        const bag = [loose(ORAN, 3 * BERRIES + 5), stuck(ORAN, BERRIES + 5), loose(BAND, 1), loose(ORAN, BERRIES - 5), loose(SEED, 6), loose(SEED, 6), loose(BAND, 1)];
         expect(splitDeepPiles(bag)).toEqual([
-            ...Array.from({ length: 6 }, () => loose(ORAN, 20)),
-            stuck(ORAN, 20), stuck(ORAN, 5),
+            ...Array.from({ length: 4 }, () => loose(ORAN, BERRIES)),
+            stuck(ORAN, BERRIES), stuck(ORAN, 5),
             loose(BAND, 1), loose(SEED, 6), loose(SEED, 6), loose(BAND, 1),
         ]);
     });
@@ -110,7 +111,7 @@ describe('bag limits on: a slot holds the limit, and the next copy opens a new o
         });
 
         it('the extra stacks of whatever takes the most slots, the part stack first', () => {
-            const rows = [{ itemId: SEED, qty: 45 }, { itemId: ORAN, qty: 50 }, { itemId: 'key', qty: 1 }];
+            const rows = [{ itemId: SEED, qty: 45 }, { itemId: ORAN, qty: 2 * BERRIES + 10 }, { itemId: 'key', qty: 1 }];
             // 5 + 3 + 1 slots: 5 of the Seeds, then 10 more
             expect(bagOverflow(rows, 8)).toEqual([{ itemId: SEED, qty: 5 }]);
             expect(bagOverflow(rows, 7)).toEqual([{ itemId: SEED, qty: 15 }]);
@@ -119,7 +120,7 @@ describe('bag limits on: a slot holds the limit, and the next copy opens a new o
         });
 
         it('keeps a stack of every item for as long as it can, then drops from the end', () => {
-            const rows = [{ itemId: SEED, qty: 30 }, { itemId: ORAN, qty: 20 }, { itemId: 'key', qty: 1 }];
+            const rows = [{ itemId: SEED, qty: 30 }, { itemId: ORAN, qty: BERRIES }, { itemId: 'key', qty: 1 }];
             expect(bagOverflow(rows, 3)).toEqual([{ itemId: SEED, qty: 20 }]);
             expect(bagOverflow(rows, 2)).toEqual([{ itemId: SEED, qty: 20 }, { itemId: 'key', qty: 1 }]);
         });
@@ -176,7 +177,7 @@ describe('what a team setting out leaves behind (doc 104 §7)', () => {
 
     it('is one list over every item, each against its own limit and a lookalike against its original\'s', () => {
         expect(setOutExtras([
-            { itemId: SEED, qty: 11 }, { itemId: 'reviser_seed', qty: 11 }, { itemId: ORAN, qty: 19 }, { itemId: 'escape_orb', qty: 4 },
+            { itemId: SEED, qty: 11 }, { itemId: 'reviser_seed', qty: 11 }, { itemId: ORAN, qty: BERRIES - 1 }, { itemId: 'escape_orb', qty: 4 },
         ])).toEqual([{ itemId: SEED, qty: 1 }, { itemId: 'reviser_seed', qty: 1 }, { itemId: 'escape_orb', qty: 1 }]);
     });
 
