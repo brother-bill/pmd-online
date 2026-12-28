@@ -3936,13 +3936,12 @@ export class ChatWidgetComponent {
         if (!panel || this.drag) return;
         const collapsed = !this.cornerExpanded();
         if (collapsed) this.wakeForGrab(panel);
-        const box = panel.getBoundingClientRect();
         const docked = !this.floating();
         const frame = this.panelFrame(panel);
         this.drag = {
             session: new PanelDrag(
                 kind,
-                { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+                this.dragStartRect(panel, collapsed),
                 frame,
                 collapsed ? this.expandedHeight(panel, frame) : null,
             ),
@@ -3951,6 +3950,25 @@ export class ChatWidgetComponent {
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
         };
         this.layoutDragging.set(true);
+    }
+
+    /**
+     * Where the panel stands as a drag begins. Floating, that is its solved
+     * place (solved again as a drop is saved), not the box on screen: a
+     * second arrow press can come before the first is drawn, and measured
+     * there it started from the old box and saved that over the first
+     * (nightly 2026-12-28: a widened chat went back to its old width). Only
+     * a height the content decides (collapsed, or the composer grown past
+     * its box) is the drawn one.
+     */
+    private dragStartRect(panel: HTMLElement, collapsed: boolean): NoticeRect {
+        const { left, top, right, bottom } = panel.getBoundingClientRect();
+        const at = this.floating() ? this.placement.placed()?.rect : null;
+        if (!at) return { left, top, right, bottom };
+        const drawn = bottom - top;
+        const placed = at.bottom - at.top;
+        const height = collapsed ? drawn : this.chat.panelOpen() ? Math.max(drawn, placed) : placed;
+        return { left: at.left, top: at.bottom - height, right: at.right, bottom: at.bottom };
     }
 
     /**
@@ -4034,6 +4052,8 @@ export class ChatWidgetComponent {
         const handle = kind === 'move' ? this.moveHandle() : this.resizeHandle();
         const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
         this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(rect, frame), frame));
+        // Now, not after the next render: the next press may not wait for it.
+        this.placement.solve();
         if (expands && this.logFolded()) {
             // The collapsed panel grown by its grip ends expanded at the
             // size it was let go at (owner 2026-12-17), showing what the

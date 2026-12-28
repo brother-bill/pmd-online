@@ -127,6 +127,24 @@ describe('OrdersPanel', () => {
         panel.destroy();
     });
 
+    it('counts every arrow press that comes before the last one is drawn', () => {
+        // The panel's box stays where it was drawn first: nothing renders between the presses.
+        const panel = slip();
+        panel.solve();
+        const press = (kind: 'move' | 'resize', dx: number, dy: number) => {
+            panel.dragStart(kind);
+            panel.dragMove({ dx, dy }, false);
+            panel.dragEnd({ committed: true });
+        };
+        press('move', 16, 0);
+        press('move', 16, 0);
+        press('move', 0, -64);
+        press('resize', 32, 0);
+        press('resize', 0, -16);
+        expect(panel.style()).toEqual({ left: '38px', top: '394px', width: '252px', 'min-height': '136px' });
+        panel.destroy();
+    });
+
     it('a drag taken back leaves it where it was', () => {
         const panel = slip();
         panel.solve();

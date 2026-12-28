@@ -120,6 +120,11 @@ const UPRIGHT_PHONES = [{ width: 390, height: 844 }, { width: 360, height: 640 }
 /**
  * Upright, the town's canvas has taken the room the deck leaves (or all but
  * the HUD dock's band once it is hidden), and the game has been sized to it.
+ * On a tall phone the chat's icon has its band between the two: "In town the
+ * row stands low on a tall phone, whose small viewport (`100svh`) is at least
+ * 720 px", and "the chat's icon stands over the row"
+ * (docs/reference/dungeon-upright-phone/index.md, owner 2026-12-27). On a
+ * shorter one the icon is inside the deck, which starts right at the canvas.
  * The sheets read that size (`--pmd-game-aspect`), and it lands some frames
  * after the deck comes or goes, so a check made before then measures the
  * layout that is on its way out.
@@ -131,8 +136,9 @@ async function uprightLayoutSettled(page: Page, deckUp: boolean): Promise<void> 
         if (!canvasBox || !!deck !== up) return false;
         const root = getComputedStyle(document.documentElement);
         const aspect = Number(root.getPropertyValue('--pmd-game-aspect'));
-        const dockBand = 52; // --pmd-touch-dock-reserve
-        const floor = deck ? deck.top : window.innerHeight - dockBand;
+        const dockBand = 52; // --pmd-touch-dock-reserve, and the low row's margin under the canvas
+        const rowLow = window.innerHeight >= 720; // UPRIGHT.tallFromPx
+        const floor = deck ? deck.top - (rowLow ? dockBand : 0) : window.innerHeight - dockBand;
         return Math.abs(canvasBox.bottom - floor) < 1.5 && Math.abs(window.innerWidth / aspect - canvasBox.height) < 1.5;
     }, deckUp, { timeout: 10_000 });
 }
