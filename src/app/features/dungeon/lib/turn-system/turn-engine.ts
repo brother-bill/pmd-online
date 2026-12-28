@@ -279,6 +279,7 @@ import { wouldHitCalmShopkeeper } from './spare-shopkeeper';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
+import { RoundTrace } from './round-trace';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
 import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
@@ -381,6 +382,8 @@ const STATUS_SKIP_DELAY_MS = 350;
  * coming.
  */
 const ANIMATION_BOUND_MS = 2000;
+/** Least wait before a round that was not due for a report is looked at again (`watchRound`). */
+const ROUND_LOOK_AGAIN_MS = 250;
 
 /** One of the local player's strikes at its hit frame (`onPlayerStrikeHit`). */
 export interface PlayerStrike {
@@ -2325,7 +2328,8 @@ export class TurnEngine implements TurnEngineContext {
 
         this.store.syncEntities(this.snapshotEntities());
 
-        if (this.onFloorReady) await this.tracked('floor-ready', this.onFloorReady());
+        const floorReady = this.onFloorReady;
+        if (floorReady) await this.tracked('floor-ready', () => floorReady());
 
         while (this.running && this.store.dungeonActive()) {
             // The bag hook (doc 88 §3): whatever the last round did to the
@@ -2651,10 +2655,11 @@ export class TurnEngine implements TurnEngineContext {
                     }
                 }
             } else if (playerAction.type === 'attack' && this.strikesViaHost?.() && this.onHostStrike) {
+                const send = this.onHostStrike;
                 // === Attack branch, host-combat floor (doc 55 §4.4) ===
                 // The floor host resolves it; nothing about it is rolled here.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
-                strikeOnWire = await this.tracked('player-host-strike', this.executeHostStrike(playerAction, this.onHostStrike));
+                strikeOnWire = await this.tracked('player-host-strike', () => this.executeHostStrike(playerAction, send));
                 hostCastRefused = !strikeOnWire;
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
@@ -2662,9 +2667,9 @@ export class TurnEngine implements TurnEngineContext {
                 // picked a move, the lock decides which one actually goes.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 this.attackMirror = { action: playerAction, sent: false };
-                const cast = await this.tracked('player-strike', this.executeLinkedChain(playerAction));
+                const cast = await this.tracked('player-strike', () => this.executeLinkedChain(playerAction));
 
-                await this.tracked('player-extra-strike', this.executeExtraSwing(playerAction, cast));
+                await this.tracked('player-extra-strike', () => this.executeExtraSwing(playerAction, cast));
             } else if (playerAction.synthetic && this.carriedLeaderStep) {
                 // The world round a carried step completed: the leader's walk
                 // is the adapter's armed animation, and awaiting it here would
@@ -2770,7 +2775,7 @@ export class TurnEngine implements TurnEngineContext {
             });
 
             // Decide all enemy actions with position claiming to prevent overlap
-            const enemyActions = await this.tracked('enemy-decide', this.decideEnemyActions(activeEnemies));
+            const enemyActions = await this.tracked('enemy-decide', () => this.decideEnemyActions(activeEnemies));
             // Charging enemies auto-fire their stored move instead; an
             // Encored one is rewritten into its lock (a charged release is
             // exempt — its PP was paid last turn and it is already committed).
@@ -2842,7 +2847,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (this.swappedAllies.has(ally.id)) continue;
                 // Slowed allies act every other turn (same rule enemies get)
                 if (!this.actsThisTurn(ally)) continue;
-                await this.tracked(`ally-turn:${ally.id}`, this.processEntity(ally, {
+                await this.tracked(`ally-turn:${ally.id}`, () => this.processEntity(ally, {
                     deferMoveAnim: anim => movementPromises.push(anim),
                     deferAttack: (run, last) => (last ? lateAllyAttacks : allyAttackThunks).push(run),
                 }));
@@ -2859,7 +2864,7 @@ export class TurnEngine implements TurnEngineContext {
             // Traps spring AFTER the walk batch: a trap can fell or remove
             // the stepper, and doing that mid-tween would run an action on a
             // destroyed entity.
-            await this.tracked('trap-steps', this.drainTrapSteps());
+            await this.tracked('trap-steps', () => this.drainTrapSteps());
 
             // Ally attacks land BEFORE enemy strikes (your team acts with
             // you) — an ally kill cancels that enemy's queued attack via the
@@ -2869,7 +2874,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.atStage('ally-attacks');
                 for (const runAttack of allyAttackThunks) {
                     if (!this.running) break;
-                    await this.tracked('ally-attack', runAttack());
+                    await this.tracked('ally-attack', runAttack);
                 }
                 this.store.setPhase('enemy');
             }
@@ -2918,7 +2923,7 @@ export class TurnEngine implements TurnEngineContext {
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
             this.actedThisTurn.clear();
-            await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
+            await this.tracked('world-phase', () => this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
             this.store.advanceTurn();
@@ -2929,7 +2934,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.atStage('round-end');
-            if (!this.roundSpannedFrame(roundFrame)) await this.tracked('frame', this.yieldFrame());
+            if (!this.roundSpannedFrame(roundFrame)) await this.tracked('frame', () => this.yieldFrame());
         }
     }
 
@@ -2955,7 +2960,7 @@ export class TurnEngine implements TurnEngineContext {
         if (action.chargedRelease) {
             // Two-turn release: PP was paid on the charge turn, so
             // no PP check/deduction — otherwise identical resolve
-            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+            await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
                 this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
             }));
             animationHandled = true;
@@ -2966,19 +2971,19 @@ export class TurnEngine implements TurnEngineContext {
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
             this.onEnemyStruck?.(enemy, struggleResults);
-            await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
+            await this.tracked('defeat', () => this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
             // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
             // typeless, free, and never a move, so it spends no PP and sets
             // no weather. It is announced with no move name, which a puppet
             // replays as the regular attack.
-            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+            await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
                 this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
             }));
             animationHandled = true;
         } else if (this.ppTracker.canUseMove(enemy.id, moveName)) {
             this.ppTracker.deductPP(enemy.id, moveName);
-            await this.tracked('enemy-strikes', this.playCombatStrikes(enemy, action, animDone, results => {
+            await this.tracked('enemy-strikes', () => this.playCombatStrikes(enemy, action, animDone, results => {
                 this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(results));
             }));
             animationHandled = true;
@@ -4536,12 +4541,13 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerLoader &&
             this.spawnerPool
         ) {
-            const newEnemy = await this.tracked('reinforcement', EnemySpawner.spawnSingleEnemy(
-                this.spawnerScene,
-                this.spawnerTiles,
+            const { spawnerScene: scene, spawnerTiles: tiles, spawnerLoader: loader, spawnerPool: pool } = this;
+            const newEnemy = await this.tracked('reinforcement', () => EnemySpawner.spawnSingleEnemy(
+                scene,
+                tiles,
                 this.entityGrid,
-                this.spawnerLoader,
-                this.spawnerPool,
+                loader,
+                pool,
                 this.playerAdapter.position,
                 this.enemies.length,
                 this.spawnerOptions,
@@ -4558,7 +4564,8 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
 
-        if (this.onWorldPhaseEnd) await this.tracked('world-phase-end', Promise.resolve(this.onWorldPhaseEnd()));
+        const worldPhaseEnd = this.onWorldPhaseEnd;
+        if (worldPhaseEnd) await this.tracked('world-phase-end', () => Promise.resolve(worldPhaseEnd()));
         return true;
     }
 
@@ -4910,7 +4917,7 @@ export class TurnEngine implements TurnEngineContext {
         // claimed (only the fast ones move), and commit their steps.
         this.store.setPhase('enemy');
         const enemyActions = fastEnemies.length > 0
-            ? await this.tracked('speed-enemy-decide', this.decideEnemyActions(fastEnemies, this.enemies))
+            ? await this.tracked('speed-enemy-decide', () => this.decideEnemyActions(fastEnemies, this.enemies))
             : [];
         for (const decided of enemyActions) {
             const release = this.chargedRelease(decided.enemy);
@@ -4934,7 +4941,7 @@ export class TurnEngine implements TurnEngineContext {
         this.store.setPhase('ally');
         for (const ally of fastAllies) {
             if (!this.running) break;
-            await this.tracked(`speed-ally-turn:${ally.id}`, this.processEntity(ally, {
+            await this.tracked(`speed-ally-turn:${ally.id}`, () => this.processEntity(ally, {
                 deferMoveAnim: anim => movementPromises.push(anim),
                 deferAttack: (run, last) => (last ? lateAllyAttacks : allyAttacks).push(run),
             }));
@@ -4947,7 +4954,7 @@ export class TurnEngine implements TurnEngineContext {
 
         for (const runAttack of allyAttacks) {
             if (!this.running) break;
-            await this.tracked('speed-ally-attack', runAttack());
+            await this.tracked('speed-ally-attack', runAttack);
         }
         // As the normal round: what the partners' blows and the walk's traps
         // felled goes down before the foes swing (`settleFaints`).
@@ -5006,7 +5013,7 @@ export class TurnEngine implements TurnEngineContext {
             this.store.setPhase('ally');
             for (const runAttack of allyAttacks) {
                 if (!this.running) return false;
-                await this.tracked('late-ally-attack', runAttack());
+                await this.tracked('late-ally-attack', runAttack);
             }
             this.store.setPhase('enemy');
             if (this.running && !(await this.settleFaints())) return false;
@@ -5591,7 +5598,7 @@ export class TurnEngine implements TurnEngineContext {
                 // Struggle is a move for EXP (owner 2026-12-07): what it hurt
                 // pays in full.
                 this.markMixedDamage(struggleResults);
-                await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, this.playerAdapter));
+                await this.tracked('defeat', () => this.handleDefeatedEntities(struggleResults, this.playerAdapter));
             } else if (
                 !repeat &&
                 !playerAction.chargedRelease &&
@@ -6303,7 +6310,7 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage('dungeon.log.move.struggle', { name: who(entity) });
         const results = this.applyStruggleDamage(entity, action);
         this.markMixedDamage(results);
-        await this.tracked('defeat', this.handleDefeatedEntities(results, entity));
+        await this.tracked('defeat', () => this.handleDefeatedEntities(results, entity));
         await this.awaitAnimation(animDone, 'entity-attack');
     }
 
@@ -6404,7 +6411,7 @@ export class TurnEngine implements TurnEngineContext {
             const leadMs = results.reduce(
                 (most, result) => Math.max(most, resultImpactDelayMs(result) + aoeHitStaggerMs(result.hitIndex ?? 0)), 0,
             );
-            await this.tracked('damage-flash', this.awaitAnimation(
+            await this.tracked('damage-flash', () => this.awaitAnimation(
                 this.playDamageFlashes(results, landed), 'damage-flash', leadMs + ANIMATION_BOUND_MS,
             ));
             // After its lines and flashes, before anyone it felled leaves the
@@ -6413,7 +6420,7 @@ export class TurnEngine implements TurnEngineContext {
             // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
             // for the particles above: spacebar is not a move and has no PP
             // slot, so a Grudge must not name Tackle and drain it.
-            await this.tracked('defeat', this.handleDefeatedEntities(results, attacker, action.moveName));
+            await this.tracked('defeat', () => this.handleDefeatedEntities(results, attacker, action.moveName));
             await this.awaitAnimation(
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
@@ -7138,26 +7145,41 @@ export class TurnEngine implements TurnEngineContext {
      * never ends then names the await it is stuck in, and for how long
      * (e2e tutorial-skip, 2026-10-17: the leader's prompt stopped coming
      * back mid-fight, with nothing on screen to say why).
+     *
+     * `trace` is where the time of the round so far went: a round of many
+     * short steps is long, not stuck, and only their list tells which.
      */
     private stage: { label: string; since: number } = { label: 'not-started', since: performance.now() };
     private readonly awaiting: { label: string; since: number }[] = [];
+    private readonly trace = new RoundTrace();
 
     private atStage(label: string): void {
         this.stage = { label, since: performance.now() };
+        this.trace.atStage(label);
     }
 
     /**
      * Track one await for `loopDiagnostics()`. Returns the SAME promise, so
      * the awaiting code takes no extra microtask and the round's ordering is
-     * exactly what it was untracked.
+     * exactly what it was untracked. The work is STARTED in here, once it is
+     * on the list: what it awaits before its first pause is then inside it.
      */
-    private tracked<T>(label: string, work: Promise<T>): Promise<T> {
+    private tracked<T>(label: string, start: () => Promise<T>): Promise<T> {
         const entry = { label, since: performance.now() };
         this.awaiting.push(entry);
+        const step = this.trace.enter(label);
         const done = () => {
             const at = this.awaiting.indexOf(entry);
             if (at >= 0) this.awaiting.splice(at, 1);
+            this.trace.leave(step);
         };
+        let work: Promise<T>;
+        try {
+            work = start();
+        } catch (error) {
+            done();
+            throw error;
+        }
         work.then(done, done);
         return work;
     }
@@ -7165,29 +7187,46 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * A round has run `BALANCE.roundHoldReportMs` past the leader's action,
      * and again each time it passes that: whoever listens says what held it
-     * (`loopDiagnostics`). A prompt inside the round (a revive, a move to
-     * replace) is a wait on the player, which only the listener can tell.
+     * (`loopDiagnostics`). Time spent waiting on the player is not counted
+     * (`waitsOnPlayer`), nor is the round reported while it is.
      */
     onRoundHeld?: () => void;
-    private roundWatch: ReturnType<typeof setTimeout>[] = [];
+    /** Whether the game waits on the player: a question inside the round, a dialog, a scene. Unset = never. */
+    waitsOnPlayer?: () => boolean;
+    private roundMenuTimer: ReturnType<typeof setTimeout> | undefined;
+    private roundReportTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** Look at `waitsOnPlayer` now: the scene calls this every frame, so a question is timed from open to close. */
+    samplePlayerWait(): void {
+        this.trace.waitOnPlayer(this.waitsOnPlayer?.() === true);
+    }
 
     /** Time the round from the leader's action to the next prompt; nothing here moves the round. */
     private watchRound(): void {
         this.endRoundWatch();
         if (!this.running) return;
-        const report = () => {
-            this.roundWatch.push(setTimeout(report, BALANCE.roundHoldReportMs));
+        this.samplePlayerWait();
+        this.trace.begin();
+        let due = BALANCE.roundHoldReportMs;
+        const look = () => {
+            this.samplePlayerWait();
+            const left = due - this.trace.roundMs();
+            if (this.trace.waitingOnPlayer || left >= 1) {
+                this.roundReportTimer = setTimeout(look, Math.max(left, ROUND_LOOK_AGAIN_MS));
+                return;
+            }
+            due = this.trace.roundMs() + BALANCE.roundHoldReportMs;
+            this.roundReportTimer = setTimeout(look, BALANCE.roundHoldReportMs);
             this.onRoundHeld?.();
         };
-        this.roundWatch = [
-            setTimeout(() => this.store.setRoundHeld?.(true), BALANCE.roundHoldMenuMs),
-            setTimeout(report, BALANCE.roundHoldReportMs),
-        ];
+        this.roundMenuTimer = setTimeout(() => this.store.setRoundHeld?.(true), BALANCE.roundHoldMenuMs);
+        this.roundReportTimer = setTimeout(look, BALANCE.roundHoldReportMs);
     }
 
     private endRoundWatch(): void {
-        for (const timer of this.roundWatch) clearTimeout(timer);
-        this.roundWatch = [];
+        clearTimeout(this.roundMenuTimer);
+        clearTimeout(this.roundReportTimer);
+        this.trace.end();
         if (this.store.roundHeld?.()) this.store.setRoundHeld(false);
     }
 
@@ -7207,6 +7246,7 @@ export class TurnEngine implements TurnEngineContext {
             promptOpen: this.playerAdapter.promptOpen, acceptsActions: this.playerAcceptsActions(),
             stage: { label: this.stage.label, ms: Math.round(now - this.stage.since) },
             awaiting: this.awaiting.map(entry => ({ label: entry.label, ms: Math.round(now - entry.since) })),
+            round: this.trace.report(),
             speedSlot: this.playerSpeedSlot,
             pendingExternalTicks: this.pendingExternalTicks.length,
             pacing: this.getPacingReport(),
@@ -7282,9 +7322,14 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.animationAwaits++;
         const stalled = Symbol('stalled');
-        const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
-        if (outcome === stalled) {
-            this.animationStalls.set(label, (this.animationStalls.get(label) ?? 0) + 1);
+        const step = this.trace.enter(label);
+        try {
+            const outcome = await Promise.race([p, this.delayMs(timeoutMs).then(() => stalled)]);
+            if (outcome === stalled) {
+                this.animationStalls.set(label, (this.animationStalls.get(label) ?? 0) + 1);
+            }
+        } finally {
+            this.trace.leave(step);
         }
     }
 
@@ -7934,7 +7979,7 @@ export class TurnEngine implements TurnEngineContext {
         const artBy = spawnArtDeadline();
         for (const target of targets) {
             if (this.enemies.length >= BALANCE.maxEnemiesAfterReinforcements) break;
-            const enemy = await this.tracked('trap-summon', EnemySpawner.spawnEnemyNear(
+            const enemy = await this.tracked('trap-summon', () => EnemySpawner.spawnEnemyNear(
                 scene,
                 tiles,
                 this.entityGrid,
@@ -10624,14 +10669,14 @@ export class TurnEngine implements TurnEngineContext {
         this.emitParticleForCombat(results, resolvedMove, direction);
         await this.tracked(
             'damage-flash',
-            this.awaitAnimation(this.playDamageFlashes(results, landed), 'puppet-damage-flash'),
+            () => this.awaitAnimation(this.playDamageFlashes(results, landed), 'puppet-damage-flash'),
         );
         // The host's strike, as the host's own enemy phase tells it
         // (`playCombatStrikes`): after its flashes, before its faints. The
         // results are the host's hits, so a story crew's tell (`crew-tells.ts`)
         // says the same line here as on the host's screen.
         this.onEnemyStruck?.(enemy, results);
-        await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
+        await this.tracked('defeat', () => this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
         if (moveName !== undefined) this.checkWeatherMove(moveName);
@@ -10883,7 +10928,7 @@ export class TurnEngine implements TurnEngineContext {
             'damage-flash',
             // The lead is a wait for the attacker's swing, not a stall: a later
             // swing of a multi-hit can be seconds out.
-            this.awaitAnimation(
+            () => this.awaitAnimation(
                 this.playDamageFlashes(results, landed, leadMs), 'puppet-damage-flash', leadMs + ANIMATION_BOUND_MS,
             ),
         );
@@ -12556,7 +12601,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private async settleFaints(): Promise<boolean> {
         if (this.playerAdapter.stats.hp <= 0) {
-            if (!(await this.tracked('player-down', this.handlePlayerDown()))) return false;
+            if (!(await this.tracked('player-down', () => this.handlePlayerDown()))) return false;
         }
         for (const ally of this.entityGrid.getAllAllies()) {
             if (!this.running) return false;
@@ -12587,7 +12632,7 @@ export class TurnEngine implements TurnEngineContext {
         for (const body of felled) {
             if (body.stats.hp > 0 || body.isRemotePeer) continue;
             if (body === this.playerAdapter) {
-                await this.tracked('player-down', this.handlePlayerDown());
+                await this.tracked('player-down', () => this.handlePlayerDown());
                 continue;
             }
             if (!this.running) return;
@@ -12654,7 +12699,8 @@ export class TurnEngine implements TurnEngineContext {
             this.onConfirmAllyRevive &&
             this.nextReviverSeed() !== null
         ) {
-            const useIt = await this.tracked('ally-revive-prompt', this.onConfirmAllyRevive(defeated));
+            const ask = this.onConfirmAllyRevive;
+            const useIt = await this.tracked('ally-revive-prompt', () => ask(defeated));
             this.onPlayerInput?.({ kind: 'choice', prompt: 'ally-revive', answer: useIt });
             const seed = useIt ? this.nextReviverSeed() : null;
             if (seed) {
@@ -12688,7 +12734,7 @@ export class TurnEngine implements TurnEngineContext {
         if (byStrike && killer) this.creditKnockout(killer, defeated);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
-            await this.tracked('experience', this.awardExperience(defeated));
+            await this.tracked('experience', () => this.awardExperience(defeated));
         }
 
         const recruitCandidate = {
@@ -12716,7 +12762,7 @@ export class TurnEngine implements TurnEngineContext {
             // Bounded: the fade runs on the scene's clock, and one that never
             // ended held the round for good (Sentry PMD-ONLINE-HK, -HH). The
             // body is off the board below either way.
-            await this.tracked(`faint:${defeated.id}`, this.awaitAnimation(defeated.playFaint(), 'faint'));
+            await this.tracked(`faint:${defeated.id}`, () => this.awaitAnimation(defeated.playFaint?.(), 'faint'));
         }
         // What it held comes back down where it fell (`dropCarriedItem`).
         this.removeEntity(defeated);
@@ -12732,7 +12778,7 @@ export class TurnEngine implements TurnEngineContext {
         // rolled after removal so the recruit can take the fallen tile. A
         // KO the floor host resolved for us settles in `settleOwnOrderedKill`.
         if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
-            await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
+            await this.tracked('recruit', () => this.tryWildRecruit(recruitCandidate));
         } else if (recruitCandidate.coat) {
             this.onRecruitPassed?.(recruitCandidate.coat);
         }
@@ -12774,7 +12820,7 @@ export class TurnEngine implements TurnEngineContext {
         coat?: ShinyCoat;
     }): Promise<void> {
         if (candidate.isBoss) return;
-        await this.tracked('recruit', this.tryWildRecruit(candidate));
+        await this.tracked('recruit', () => this.tryWildRecruit(candidate));
         if (this.running) this.rollFoeDrops(this.playerAdapter, candidate.position, candidate.species);
     }
 
@@ -13159,7 +13205,7 @@ export class TurnEngine implements TurnEngineContext {
             ppTracker: this.ppTracker,
             addMessage: (key, params) => this.addMessage(key, params),
             promptMoveReplace: (learner, newMove) =>
-                this.tracked('move-replace-prompt', this.promptMoveReplace(learner, newMove)),
+                this.tracked('move-replace-prompt', () => this.promptMoveReplace(learner, newMove)),
             // A new slot arrives unlinked (doc 30 §1.6): joining the chain
             // that happened to end above it would link two moves the player
             // never chose to link.

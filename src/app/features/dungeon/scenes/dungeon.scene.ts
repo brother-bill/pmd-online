@@ -144,6 +144,7 @@ import {
 } from '../lib/turn-system';
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
+import { stepName } from '../lib/turn-system/round-trace';
 import { applyResumedVitals, entrySaveVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
 import { parkedStoryGuest, resumedStoryGuestCarry, resumedStoryGuestRecord } from '../lib/run-resume/parked-story-guest';
 import type {
@@ -2572,6 +2573,8 @@ export class DungeonScene extends BaseScene {
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
         this.onFrame('update', () => {
+            // A question is timed from the frame it opens to the one it closes
+            this.turnEngine?.samplePlayerWait();
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
@@ -6069,6 +6072,7 @@ export class DungeonScene extends BaseScene {
                 if (this.mayFieldLocalAllies()) await answered;
             };
         }
+        engine.waitsOnPlayer = () => this.waitsOnPlayer();
         engine.onRoundHeld = () => this.reportHeldRound(engine);
         // What a floor does as it begins (Pickup, Honey Gather) runs inside
         // this call, before it returns: its events need their listeners now.
@@ -9613,28 +9617,51 @@ export class DungeonScene extends BaseScene {
         return { floor: this.builtFloorNumber, childFound: this.tutorialChildFound, plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
     }
 
+    /** A dialog, a scene or the tutorial's coach is up: the game waits on the player, not on the round. */
+    private waitsOnPlayer(): boolean {
+        return this.cutsceneActive || this.tutorialSpeaking || this.dialogService.hasOpenDialogs();
+    }
+
     /**
-     * A round that will not end (Discord 2026-12-24, five minutes): what it
-     * is waiting on, on the console and in the crash reports, once a session
-     * per await (`captureDegradation` dedupes on the message, which the
-     * player's own bug report carries too). Not while the game waits on the
-     * player or plays a scene, nor until the page has been on screen for the
-     * whole of `roundHoldReportMs`: a background tab draws no frames, so a
-     * round it stopped is still open when the player comes back, and ends
-     * then. One that is really stuck is reported at the next pass.
+     * A round that has run `roundHoldReportMs`, the player's own time left
+     * out (Discord 2026-12-24, five minutes): on the console and in the crash
+     * reports, once a session per title (`captureDegradation` dedupes on the
+     * message, which the player's own bug report carries too). One of two
+     * reports, by how long nothing has begun or ended (`stillMs`):
+     *
+     * - "is held at": a freeze. Titled by the await it is stuck in.
+     * - "is running long": still moving, step after step. Titled by the step
+     *   that used the most time, not the one it happened to be in.
+     *
+     * Both carry the round's steps with what each took, longest dozen.
+     *
+     * Not while the game waits on the player or plays a scene, nor until the
+     * page has been on screen for the whole of `roundHoldReportMs`: a
+     * background tab draws no frames, so a round it stopped is still open
+     * when the player comes back, and ends then. One that is really stuck is
+     * reported at the next pass. One that moves is reported only when the
+     * page was on screen all through it: the time it was not is not its own.
      */
     private reportHeldRound(engine: TurnEngine): void {
-        if (this.turnEngine !== engine || this.cutsceneActive || this.tutorialSpeaking ||
-            this.dialogService.hasOpenDialogs() || pageVisibleForMs() < BALANCE.roundHoldReportMs) return;
+        const visibleMs = pageVisibleForMs();
+        if (this.turnEngine !== engine || this.waitsOnPlayer() || visibleMs < BALANCE.roundHoldReportMs) return;
         const loop = engine.loopDiagnostics();
+        const round = loop.round;
+        if (!round) return;
+        const held = round.stillMs >= BALANCE.roundStillMs;
+        if (!held && visibleMs < round.ms + round.playerMs) return;
         // Labels without the ids after their colon, so one await is one message.
-        const held = [loop.stage, ...loop.awaiting].map(({ label }) => label.split(':')[0]).join(' > ');
-        console.warn(`[turn] a round is held at ${held}`, loop);
+        const message = held
+            ? `A dungeon round is held at ${[loop.stage, ...loop.awaiting].map(({ label }) => stepName(label)).join(' > ')}`
+            : `A dungeon round is running long, mostly in ${round.mostlyIn}`;
+        console.warn(`[turn] ${message}`, loop);
         // As text: the crash report cuts a nested list down to "[Object]".
         const awaiting = loop.awaiting.map(({ label, ms }) => `${label} ${ms}ms`).join(' > ');
-        this.crashReports.captureDegradation(
-            'dungeon/round-held', `A dungeon round is held at ${held}`, {}, 'warning', { loop, awaiting, clock: this.clockDiagnostics() },
-        );
+        const steps = round.steps.map(({ path, count, ms }) => `${path} x${count} ${ms}ms`).join('; ');
+        // Both at `warning`: an `info` degradation is never sent.
+        this.crashReports.captureDegradation(held ? 'dungeon/round-held' : 'dungeon/round-long', message, {}, 'warning', {
+            loop, awaiting, steps, clock: this.clockDiagnostics(),
+        });
     }
 
     /**
