@@ -705,6 +705,77 @@ one, so the start date is the marker's, not the crash's.
   iPhone. The reports after the release say: fewer from dungeons, and `ran`
   no longer bunched at 10 to 30 minutes, would confirm it.
 
+### The Colosseum: one visit, bout by bout (2026-12-28)
+
+Sentry PMD-ONLINE-HA again: three reports from `ColosseumScene` inside 15
+minutes on 2026-12-27, Safari 27.2, on its side, `navigation: back_forward`.
+They share a language and time zone, so they may be one phone.
+
+Measured with `e2e/perf/colosseum-memory.spec.ts`: 844×390, DPR 3, Chromium on
+software GL with an iPhone's user agent and GPU name. One visit, nine bouts (a
+whole card of six, then three of the next), then back to the square. A phone
+can reach both views, and one that never chose gets 3D. MiB, everything
+counted but composited layers, at its peak since the row above:
+
+| At | 3D, before | 3D, now | 2D, before | 2D, now |
+|---|---|---|---|---|
+| Arena, on entry | 230 | 215 | 136 | 122 |
+| Bout 1 | 319 | 281 | 209 | 180 |
+| Bout 2 | 475 | 395 | 347 | 232 |
+| Bout 3 | 658 | 433 | 515 | 313 |
+| Bout 4 | 993 | 620 | 850 | 477 |
+| Bout 5 | 1313 | 685 | 1179 | 463 |
+| Bout 6, the Final | 1625 | 630 | 1447 | 627 |
+| Bout 7, a new card | 1657 | 476 | 1492 | 344 |
+| Bout 8 | 1773 | 450 | 1603 | 300 |
+| Bout 9 | 1986 | 556 | 1828 | 391 |
+| Square, after | 363 | 184 | 247 | 133 |
+
+- **It grew bout by bout; the entry was not the problem.** The entry row did
+  not really change: this code read 215 in one 3D run and 242 in another. The
+  Pokémon sheets Phaser held went from 11 MiB on entry to 784 after nine
+  bouts, 86 species, with a decoded image beside each. They now follow the
+  bout on the sand: 167 at the most (bout 5), 45 on bout 7.
+- **What was never freed, and is now:**
+  - The fighters of every bout before, and the guests who had left the stands
+    (`ColosseumScene.freeLeftSheets`, on the dungeon's `sweepStretch`). It runs
+    as a line-up asks for its own sheets, when the last one is already off the
+    sand, so nothing on screen loses its picture. The hosts and the seated
+    crowd stay.
+  - The 3D view's own copies of both.
+  - One unused texture for every render texture made: Phaser 4.2.1 makes two
+    and forgets the first. The stands make eight a seating
+    (`withoutStrayTexture`).
+  - The painted ground of every pit size seen, 2.7 to 4.2 MiB each and as much
+    again in its canvas. A pit is painted again when it comes back.
+  - On leaving, the 3D view's WebGL context, with 45 MiB of drawing buffer and
+    32 of shadow map.
+- **The square afterwards.** Textures held: 24 before the visit; after it, 168
+  in 3D and 120 in 2D, now 56 and 38. Every fighter, host and spectator goes.
+  Still there: the move effects' sheets and the sounds (11 MiB), which the
+  whole game keeps once loaded, and the Guild Grounds' art, which has a budget
+  of its own.
+- **Flat from bout to bout:** composited layers (182 in 3D, 171 in 2D) and the
+  drawing buffers (79 and 34). The JS heap went from 65 to 149 in 3D before and
+  from 64 to 103 now.
+- **What is left is the bout itself.** The heaviest held row is bout 5 in 3D:
+  274 of textures and 199 of images. Half of every fighter's sheets are its
+  `Shadow` sheets (634 pairs measured, 400 MiB each way), loaded only to read
+  where the shadow stands in each frame. Keeping those positions and letting
+  the sheets go would save about 78 MiB of textures and as much of images
+  there, on every device, and change nothing on screen. Not done here: every
+  scene's bodies use them.
+- **The stands look the same.** 375 bodies, 8 shinies and the same two legends
+  in both builds, after three bouts, in 2D and in 3D.
+- **Not in the count:** the recruit and stall panels between bouts, and the
+  walk-out before each one. WebGL draw calls were skipped while a bout played,
+  because software GL draws a late one for over a minute; a draw call allocates
+  nothing.
+- **Not shown:** that memory is what ends the tab. Nothing here ran on an
+  iPhone. Reports from `ColosseumScene` stopping after the release would
+  confirm it. The two single reports of the same evening, from the square and a
+  plot, are not explained by this.
+
 ### Checking the killed-tab report on an iPhone
 
 An iPhone has no button that kills a tab, so a Shortcut fills the page's memory

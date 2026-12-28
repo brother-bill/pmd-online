@@ -11,6 +11,7 @@ import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, ty
 import type { ShadowSize } from '../../../shared/config/entity-shadow.config';
 import { ensureShadowTexture, SHADOW_TEXTURE, shadowFrameName } from '../../../shared/lib/pokemon-sprite/shadow-art';
 import { isCanvasRenderer } from '../../../shared/lib/rendering/canvas-renderer';
+import { withoutStrayTexture } from '../../../shared/lib/rendering/stray-texture';
 import { SpriteCrowdLayer } from './colosseum-crowd-sprites';
 
 /**
@@ -282,7 +283,7 @@ export class ColosseumCrowd {
             const y0 = Math.min(...list.map(b => b.y)) - 8;
             const x1 = Math.max(...list.map(b => b.x)) + 16;
             const y1 = Math.max(...list.map(b => b.y)) + 8;
-            const rt = this.scene.add.renderTexture(x0, y0, Math.ceil(x1 - x0), Math.ceil(y1 - y0)).setOrigin(0, 0);
+            const rt = withoutStrayTexture(this.scene, () => this.scene.add.renderTexture(x0, y0, Math.ceil(x1 - x0), Math.ceil(y1 - y0))).setOrigin(0, 0);
             rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
             for (const b of list) {
                 const scale = (1 - b.row * shrink) * (b.legend ? LEGEND_SIZE : 1);
@@ -335,7 +336,7 @@ export class ColosseumCrowd {
             const y0 = Math.floor(Math.min(...here.map(p => p.b.y)) - 72);
             const x1 = Math.ceil(Math.max(...here.map(p => p.b.x)) + 40);
             const y1 = Math.ceil(Math.max(...here.map(p => p.b.y)) + 8);
-            const view = this.scene.add.renderTexture(x0, y0, x1 - x0, y1 - y0).setOrigin(0, 0).setDepth(this.opts.depth).setVisible(false);
+            const view = withoutStrayTexture(this.scene, () => this.scene.add.renderTexture(x0, y0, x1 - x0, y1 - y0)).setOrigin(0, 0).setDepth(this.opts.depth).setVisible(false);
             view.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
             // The layer's shader places members by the drawing camera alone
             // (it never reads a draw offset or its own x/y), so the view's
