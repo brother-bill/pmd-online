@@ -295,7 +295,7 @@
             "reason": "internal 1: the move name Rock Smash, a lookup key (move names stay English, owner)"
         },
         "src/app/features/dungeon/scenes/dungeon.scene.ts": {
-            "count": 3,
+            "count": 4,
             "reason": "internal 9: mplog"
         },
         "src/app/features/dungeon/scenes/host-strike.ts": {
