@@ -9014,6 +9014,7 @@
             "back": "Back",
             "slots": "{{count}} slots",
             "stacks": "Stacks up to {{max}}",
+            "stacks-in-storage": "Stacks only in storage, up to {{max}}",
             "no-stack": "Does not stack",
             "locked": "Locked",
             "on-loan": "{{count}} on loan at {{team}}",
@@ -9070,6 +9071,15 @@
                 "stored": "Stored {{count}} items from your bag.",
                 "leftover": "{{count}} did not fit: the vault is full.",
                 "stuck": "{{count}} stuck stayed in your bag."
+            },
+            "refill": {
+                "button": "Refill quick slots",
+                "filled": "Filled from storage: {{items}}.",
+                "noStorage": "No more in storage: {{items}}.",
+                "noRoom": "No free bag slot: {{items}}.",
+                "full": "Every quick slot item is already at a full stack.",
+                "unset": "No quick slots set. Set them from your bag in a dungeon.",
+                "failed": "The refill could not be saved. Please try again."
             },
             "lockedNote": "🔒 {{n}} over cap",
             "home": {
@@ -22962,7 +22972,8 @@
             "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
             "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it.",
             "registeredElsewhereOne": "1 Pokémon is registered to another account, so your cloud save leaves it out. Contact the Guild's support team and they can move it to this account.",
-            "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account."
+            "registeredElsewhereMany": "{{count}} Pokémon are registered to another account, so your cloud save leaves them out. Contact the Guild's support team and they can move them to this account.",
+            "registerMismatch": "This save could not be backed up: {{species}} does not match the Guild Register. Your progress is still on this device."
         }
     },
     "minecraftLink": {

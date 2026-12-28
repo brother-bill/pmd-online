@@ -1022,9 +1022,10 @@ function itemLine(item: ItemDef): string {
     const specs = specsLine(item);
     if (specs) parts.push(specs);
     if (item.evolutionItem) parts.push('Used at the Luminous Spring.');
-    // Absent is no, as `isStackable` reads it: Iron and Calcium
-    // say so too, not only the rows that spell out `false`.
-    if (item.stackable !== true) parts.push('Does not stack.');
+    // Absent is no, as `isStackable` reads it: a Power Band
+    // says so too, not only the rows that spell out `false`.
+    if (item.stacksInStorage) parts.push(`Stacks only in storage, up to ${BALANCE.itemStackCap}.`);
+    else if (item.stackable !== true) parts.push('Does not stack.');
     // The Post's own rule, not `ItemDef.vaultEligible`.
     if (isVaultEligible(item.id)) parts.push('Tradable at the Trade Post.');
     return parts.join(' ');
@@ -1067,6 +1068,12 @@ export function setOutStackBullets(): string[] {
 export function storageStackSentence(): string {
     const counts = BALANCE.bagLimits.enabled ? 'In storage' : 'She counts the way the bag does:';
     return `${counts} a stack of up to ${BALANCE.itemStackCap} takes one space`;
+}
+
+/** What stacks in storage and nowhere else, by name (`ItemDef.stacksInStorage`). */
+export function storageOnlyStackSentence(): string {
+    const names = Object.values(ITEM_REGISTRY).filter(item => item.stacksInStorage).map(item => item.name);
+    return `${listAnd(names)} stack in storage only: up to ${BALANCE.itemStackCap} of one kind take one space there, and every copy takes a slot in the bag.`;
 }
 
 export function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTable {
@@ -3117,6 +3124,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] } },
             { title: 'Storage limits', bullets: [
                 `Kangaskhan keeps ${commas(RANK_TIERS[0].storageCap)} to ${commas(RANK_TIERS[RANK_TIERS.length - 1].storageCap)} spaces of dungeon items, by team rank. ${storageStackSentence()}, and an item that does not stack takes one per copy. The item tables on this page mark each item that does not stack.`,
+                storageOnlyStackSentence(),
                 `Furniture and tools go to home storage instead, one per stack: ${HOME_STORAGE_BY_TIER} stacks.`,
                 `Crafting materials have a shelf of their own, ${commas(BALANCE.materialShelfStacks)} stacks at every rank and home, so wood and stone never crowd out a chair.`,
                 'Loot that arrives when storage is full waits, locked, until you make room.',

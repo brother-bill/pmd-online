@@ -5890,12 +5890,12 @@ export class DungeonScene extends BaseScene {
             // world tick per completed round — the host's tick simulates
             // enemy AI and broadcasts it; puppets replay those events.
             engine.mpRoundMode = () => this.session.isActive();
-            engine.mpSelfEngaged = () => this.floorSync.isSelfEngaged();
+            engine.mpStepAges = to => this.floorSync.ownStepAges(to, adapter.stats.travelSpeed ?? 1);
             const roundEngine = engine;
             const roundPlayer = adapter;
             this.floorSync.onReplayPending = () => { roundPlayer.tickIdleWait(); };
-            this.floorSync.onRoundAdvanced = (round, engaged) =>
-                roundEngine.requestExternalTick(round, engaged).catch(error => {
+            this.floorSync.onRoundAdvanced = (round, ages) =>
+                roundEngine.requestExternalTick(round, ages).catch(error => {
                     // Defeat/victory can end the run inside the world phase.
                     // Teardown cancels remaining ticks; it is not a desync.
                     if (this.dungeonTurnStore.dungeonActive()) throw error;

@@ -30,6 +30,7 @@ const TICKS_PER_BELLY_POINT = Math.ceil(1000 / BALANCE.bellyDrainPerTurnThousand
  * completed round, and rounds are gated only on the ENGAGED peers. A player
  * standing still in an empty corridor therefore starved at the cadence of a
  * teammate's fight across the floor, with no action of their own involved.
+ * Which of the two a party's round brings a member: `coop-own-upkeep.spec.ts`.
  */
 
 function makeEngine(
@@ -85,7 +86,6 @@ function makeEngine(
     );
     const internals = engine as never as {
         processWorldPhase(scope?: WorldPhaseScope): Promise<void>;
-        worldScopeForRoundTick(): WorldPhaseScope;
     };
     return { engine, playerAdapter, store, depleteBelly, tickWeather, internals, grid };
 }
@@ -324,34 +324,5 @@ describe('damaging weather — which clock chips whom', () => {
         playerAdapter.stats.hp = playerAdapter.stats.maxHp;
         for (let i = 0; i < every; i++) await internals.processWorldPhase('all');
         expect(playerAdapter.stats.hp).toBe(playerAdapter.stats.maxHp - BALANCE.damagingWeatherDamage);
-    });
-});
-
-describe('which clock the round tick brings us', () => {
-    it('solo gets the whole world phase', () => {
-        const { internals } = makeEngine();
-        expect(internals.worldScopeForRoundTick()).toBe('all');
-    });
-
-    it('an ENGAGED player rides the shared round for everything', () => {
-        const { engine, internals } = makeEngine();
-        engine.mpRoundMode = () => true;
-        engine.mpSelfEngaged = () => true;
-        expect(internals.worldScopeForRoundTick()).toBe('all');
-    });
-
-    it('a FREE-ROAMING player takes only the floor clock from the round', () => {
-        const { engine, internals } = makeEngine();
-        engine.mpRoundMode = () => true;
-        engine.mpSelfEngaged = () => false;
-        // Their own upkeep already ran on their own steps — taking it here
-        // too would age them twice
-        expect(internals.worldScopeForRoundTick()).toBe('shared');
-    });
-
-    it('a party peer with no engagement hook is treated as engaged (safe default)', () => {
-        const { engine, internals } = makeEngine();
-        engine.mpRoundMode = () => true;
-        expect(internals.worldScopeForRoundTick()).toBe('all');
     });
 });

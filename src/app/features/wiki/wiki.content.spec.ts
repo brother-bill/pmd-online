@@ -93,6 +93,7 @@ import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
 import { isStackable } from '../../shared/lib/items/item-stacking';
+import { stacksOnlyInStorage } from '../../shared/lib/items/storage-pools';
 import { TOWN_FEATURES } from '../../shared/config/town/town-features';
 import { TRAP_DEFS, TrapType } from '../../shared/config/trap-table';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -785,19 +786,20 @@ describe('player wiki derived tables', () => {
         }
     });
 
-    it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
+    it('says "Does not stack" of exactly the items the bag and storage count one per copy, and of a vitamin where it stacks', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
         // No table lists an exclusive item, and Chansey's Lucky Charm shares the
         // garden charm's name (`exclusiveItemId`), so they are not looked up.
         const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
-            expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
+            const id = byName.get(name)!;
+            expect(line.includes('Does not stack.'), name).toBe(!isStackable(id) && !stacksOnlyInStorage(id));
+            expect(line.includes('Stacks only in storage, up to 99.'), name).toBe(stacksOnlyInStorage(id));
         }
-        // The Discord report (2026-12-06): Iron and Calcium cost a space each
         const lineOf = (name: string) => rows.find(([n]) => n === name)![1];
-        expect(lineOf('Iron')).toContain('Does not stack.');
-        expect(lineOf('Calcium')).toContain('Does not stack.');
+        expect(lineOf('Power Band')).toContain('Does not stack.');
+        expect(lineOf('Iron')).toContain('Stacks only in storage, up to 99.');
         expect(lineOf('Apple')).not.toContain('Does not stack.');
     });
 
@@ -910,6 +912,7 @@ describe('player wiki derived tables', () => {
             .toEqual(['200', '250', '300', '350', '400', '500', '600', '700', '850', '1,000']);
         expect(text).toContain(`a stack of up to ${BALANCE.itemStackCap} takes one space`);
         expect(text).toContain('an item that does not stack takes one per copy');
+        expect(text).toContain('Protein, Iron, Calcium and Zinc stack in storage only: up to 99 of one kind take one space there, and every copy takes a slot in the bag.');
         expect(text).toMatch(/one per stack/);
         expect(BALANCE.homeStorageStacksByTier).toEqual([500, 500, 1000, 2000, 2000]);
         expect(text).toContain('500 at the Campsite, 500 at the Cabin, 1,000 at the House, 2,000 at the Extension, 2,000 at the Yard stacks');

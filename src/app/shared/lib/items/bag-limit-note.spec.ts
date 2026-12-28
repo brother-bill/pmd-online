@@ -1,7 +1,7 @@
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { enInstant } from '../../../../testing/en-pack';
 import { bagLimitFor } from '../../config/bag-limits.config';
-import { bagLimitNote } from './bag-limit-note';
+import { bagLimitNote, stackNote } from './bag-limit-note';
 
 const words = (itemId: string): string | null => {
     const note = bagLimitNote(itemId);
@@ -25,6 +25,18 @@ describe('bagLimitNote', () => {
         it('an item that does not stack has none', () => {
             expect(words('power_band')).toBeNull();
         });
+    });
+
+    it('stackNote says whether an item stacks, and of a vitamin where', () => {
+        const said = (itemId: string) => {
+            const note = stackNote(itemId);
+            return enInstant(note.key, { ...note.params });
+        };
+        expect(said('oran_berry')).toBe('Stacks up to 99');
+        expect(said('power_band')).toBe('Does not stack');
+        for (const id of ['protein', 'iron', 'calcium', 'zinc']) {
+            expect(said(id), id).toBe('Stacks only in storage, up to 99');
+        }
     });
 
     describe('limits off', () => {

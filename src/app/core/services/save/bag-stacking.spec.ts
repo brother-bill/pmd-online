@@ -266,8 +266,8 @@ describe('saved bag — stacking + sticky (doc 30 §1.4)', () => {
                     storage: [{ itemId: 'reviver_seed', qty: 0, lockedQty: 7 }],
                 });
                 const { cap } = (await save.getStorageUsage()).kangaskhan;
-                // Fill the vault to three short of the cap, one space per Iron
-                await save.storeGranted('iron', cap - 3);
+                // Fill the vault to three short of the cap, one space per Power Band
+                await save.storeGranted('power_band', cap - 3);
                 const result = await save.depositBagToStorage();
                 expect(result.moves).toEqual([{ itemId: 'tm_dig', qty: 3 }]);
                 expect(result.leftover).toEqual({ kangaskhan: 9 + 5, home: 0, materials: 0 });

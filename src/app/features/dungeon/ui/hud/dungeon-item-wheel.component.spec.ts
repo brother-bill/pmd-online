@@ -24,7 +24,7 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { InventoryItem, MoveSlotSnapshot } from '../../lib/turn-system';
-import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import { QUICK_SLOT_COUNT } from '../../../../shared/lib/quick-slots/quick-slots';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';

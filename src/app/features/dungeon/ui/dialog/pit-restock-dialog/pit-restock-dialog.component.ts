@@ -30,7 +30,7 @@ import { ITEM_TILE_HEIGHT, ITEM_TILE_SHORT_HEIGHT } from '../../../../../shared/
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { describeItem, isEggItem } from '../../../../../shared/config/item-registry';
-import { bagLimitNote } from '../../../../../shared/lib/items/bag-limit-note';
+import { bagLimitNote, stackNote } from '../../../../../shared/lib/items/bag-limit-note';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
 import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import { isStackable, slotsUsed } from '../../../../../shared/lib/items/item-stacking';
@@ -657,7 +657,7 @@ export class PitRestockDialogComponent {
             ...(this.side() === 'take' ? [stored, held] : [held, stored]),
             this.stuck(row),
             this.move(row),
-            this.limit(row) || (isStackable(row.itemId) ? '' : this.t('story.storage.no-stack')),
+            this.limit(row) || (isStackable(row.itemId) ? '' : this.stackNote(row.itemId)),
             this.refusal(row),
         ].filter(Boolean);
     }
@@ -670,6 +670,12 @@ export class PitRestockDialogComponent {
     /** Copies a Sticky Trap glued down, which she cannot take, in town's words. */
     private stuck(row: RestockRow): string {
         return row.stuck > 0 ? `${this.t('story.bag.sticky.marker')} ×${row.stuck}` : '';
+    }
+
+    /** "Does not stack", or that it stacks in storage alone. */
+    private stackNote(itemId: string): string {
+        const note = stackNote(itemId);
+        return this.t(note.key, note.params);
     }
 
     /** How far taking fills it, or "10 a stack" in the bag, as the bag says it; '' for an item that does not stack. */

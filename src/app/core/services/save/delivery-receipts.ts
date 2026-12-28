@@ -66,9 +66,35 @@ export function leftBagReceipt(id: string): string {
 }
 
 /** The moves this row still has a mark of. */
-export function leftBagMoves(book: ReceiptBook): { receipt: string; copies: number }[] {
+export function leftBagMoves(book: ReceiptBook): MarkedMove[] {
+    return movesMarked(book, LEFT_BAG);
+}
+
+/**
+ * The same mark the other way round, for "Refill quick slots": on the STORAGE
+ * row the copies left, and on the bag row with them.
+ */
+const REFILL = 'quick-refill:';
+
+/** A fresh receipt for one refill. */
+export function refillReceipt(id: string): string {
+    return `${REFILL}${id}`;
+}
+
+/** The refills this row still has a mark of. */
+export function refillMoves(book: ReceiptBook): MarkedMove[] {
+    return movesMarked(book, REFILL);
+}
+
+/** One move's mark on a row, and the copies it counts. */
+interface MarkedMove {
+    receipt: string;
+    copies: number;
+}
+
+function movesMarked(book: ReceiptBook, prefix: string): MarkedMove[] {
     return Object.keys(book ?? {}).flatMap(key => {
-        if (!key.startsWith(LEFT_BAG)) return [];
+        if (!key.startsWith(prefix)) return [];
         const receipt = key.slice(0, key.lastIndexOf('#'));
         const copies = partOf(key, receipt);
         return copies === null ? [] : [{ receipt, copies }];
