@@ -6,7 +6,7 @@ import { PackPieces, yardGround } from './pack-room-pieces';
 import { PackRoomEditor } from './pack-room-editor';
 import { PackSet } from './pack-room-set';
 import { wareId, waresRoom } from './pack-room-wares';
-import { NATURE_FILE, YARD_ID, coveredCells, natureOf, piecePicture, pieceUrl, readNature, takenGround, yardSet } from './pack-yard';
+import { NATURE_FILE, YARD_ID, coveredCells, doorwayGround, natureOf, piecePicture, pieceUrl, readNature, takenGround, yardSet } from './pack-yard';
 
 /** A fence as the nature pack has one: a model of its own, off its own middle, that hangs under its origin. */
 function fence(): THREE.Object3D {
@@ -27,6 +27,20 @@ describe('the yard, furnished as a room is', () => {
             { minX: -0.5, maxX: 0.5, minZ: -1.5, maxZ: -0.5 },
         ]);
         expect(takenGround(['9,9', '-1,0'], { w: 7, d: 7 })).toEqual([]);
+    });
+
+    it('keeps the door’s cell and the one in front of it free, also of a door between the cells', () => {
+        const size = { w: 7, d: 7 };
+        // At a whole cell, the ground those two cells are.
+        expect(coveredCells(doorwayGround({ x: 4, y: 2 }, size), { w: 7, h: 7 })).toEqual(new Set(['4,2', '4,3']));
+        expect(doorwayGround({ x: 4, y: 2 }, size)).toEqual([{ minX: 0.5, maxX: 1.5, minZ: -1.5, maxZ: 0.5 }]);
+        const [between] = doorwayGround({ x: 4.3, y: 2.25 }, size);
+        expect(between.minX).toBeCloseTo(0.8);
+        expect(between.maxX).toBeCloseTo(1.8);
+        expect([between.minZ, between.maxZ]).toEqual([-1.25, 0.75]);
+        // What of it is past the yard is nobody's to build on anyway.
+        expect(doorwayGround({ x: 6.5, y: 6 }, size)).toEqual([{ minX: 3, maxX: 3.5, minZ: 2.5, maxZ: 3.5 }]);
+        expect(doorwayGround({ x: 9, y: 2 }, size)).toEqual([]);
     });
 
     it('tells the cells its pieces cover, not one they only reach the edge of, and none past the yard', () => {
