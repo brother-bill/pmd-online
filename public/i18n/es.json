@@ -6354,6 +6354,13 @@
                     }
                 }
             },
+            "playData": {
+                "label": "Compartir datos de juego",
+                "hint": "Nos ayuda a encontrar lo que es demasiado difícil o no funciona. Vinculados a tu cuenta durante 90 días.",
+                "hintGuest": "Nos ayuda a encontrar lo que es demasiado difícil o no funciona. No están vinculados a ti.",
+                "on": "Sí",
+                "off": "No"
+            },
             "interface": {
                 "title": "Interfaz",
                 "scaleLabel": "Tamaño de la interfaz",

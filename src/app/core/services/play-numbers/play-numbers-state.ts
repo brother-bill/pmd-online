@@ -1,0 +1,208 @@
+import {
+    PLAY_NUMBERS_LIMITS,
+    PLAY_RUN_ENDS,
+    PLAY_RUN_MODES,
+    gameDayKey,
+    type PlayRunEnd,
+    type PlayRunMessage,
+    type PlayRunMode,
+} from '@singularity/pmd-contracts';
+import { isRecord } from '../../../shared/lib/util/is-record';
+
+/**
+ * What the player numbers keep on this device, under one localStorage key of
+ * their own: the open note of each run, and the messages that wait to be
+ * sent. Never in the save, the cloud copy or the save database, so it can
+ * neither make a save larger nor break one. A storage that is full or
+ * blocked loses the number and nothing else.
+ */
+export const PLAY_NUMBERS_KEY = 'pmd.playNumbers.v1';
+
+const L = PLAY_NUMBERS_LIMITS;
+
+/** A run left alone this long has ended, and a message that waited this long is dropped. */
+export const PLAY_NUMBERS_KEEP_MS = L.maxAgeSeconds * 1000;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** One run on this device, from its first floor until it is over. */
+export interface RunNote {
+    /** The message's id once the run is over. */
+    readonly id: string;
+    /** The save slot it is played in, its dungeon and its seed: what a resume finds it by. */
+    readonly slot: number;
+    readonly dungeon: string;
+    readonly seed: number;
+    /** The account signed in when it began, null for a guest. Never sent. */
+    readonly account: number | null;
+    readonly mode: PlayRunMode;
+    readonly team: number;
+    readonly level: number;
+    readonly first: boolean;
+    /** It was counted once already. */
+    readonly again: boolean;
+    floor: number;
+    boss: boolean;
+    players: number;
+    /** Seconds played. */
+    sec: number;
+    /** A request or a rescue was finished on it. */
+    requestDone: boolean;
+    /** When it was last written (ms). */
+    at: number;
+    /** How it ended, null while it goes on or waits to be picked up. */
+    end: PlayRunEnd | null;
+}
+
+/** A finished run waiting to be sent. `ago` is worked out as it goes. */
+export interface WaitingMessage {
+    readonly account: number | null;
+    readonly endedAt: number;
+    readonly message: Omit<PlayRunMessage, 'ago'>;
+}
+
+export interface PlayNumbersState {
+    open: RunNote[];
+    waiting: WaitingMessage[];
+    /** Runs this device finished, by game day and then by mode and dungeon: the message's `nth`. */
+    counts: Record<string, Record<string, number>>;
+}
+
+const emptyState = (): PlayNumbersState => ({ open: [], waiting: [], counts: {} });
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const isAccount = (value: unknown): value is number | null => value === null || Number.isSafeInteger(value);
+
+function parseNote(value: unknown): RunNote | null {
+    if (!isRecord(value)) return null;
+    const { id, slot, dungeon, seed, account, mode, team, level, first, again, floor, boss, players, sec, requestDone, at, end } = value;
+    if (typeof id !== 'string' || typeof dungeon !== 'string' || !isAccount(account)) return null;
+    if (!(PLAY_RUN_MODES as readonly unknown[]).includes(mode)) return null;
+    if (end !== null && !(PLAY_RUN_ENDS as readonly unknown[]).includes(end)) return null;
+    if (typeof seed !== 'number') return null;
+    if (![slot, team, level, floor, players, sec, at].every(isCount)) return null;
+    return {
+        id, dungeon, seed, account,
+        slot: slot as number,
+        mode: mode as PlayRunMode,
+        team: team as number,
+        level: level as number,
+        first: first === true,
+        again: again === true,
+        floor: floor as number,
+        boss: boss === true,
+        players: players as number,
+        sec: sec as number,
+        requestDone: requestDone === true,
+        at: at as number,
+        end: end as PlayRunEnd | null,
+    };
+}
+
+/** The message itself is checked as it is sent (`parsePlayMessage`). */
+function parseWaiting(value: unknown): WaitingMessage | null {
+    if (!isRecord(value) || !isAccount(value['account']) || !isCount(value['endedAt'])) return null;
+    const message = value['message'];
+    if (!isRecord(message) || typeof message['id'] !== 'string') return null;
+    return { account: value['account'], endedAt: value['endedAt'], message: message as unknown as WaitingMessage['message'] };
+}
+
+function parseCounts(value: unknown): PlayNumbersState['counts'] {
+    const counts: PlayNumbersState['counts'] = {};
+    if (!isRecord(value)) return counts;
+    for (const [day, runs] of Object.entries(value)) {
+        if (isRecord(runs)) counts[day] = Object.fromEntries(Object.entries(runs).filter((entry): entry is [string, number] => isCount(entry[1])));
+    }
+    return counts;
+}
+
+function readable<T>(value: unknown, parse: (item: unknown) => T | null): T[] {
+    return Array.isArray(value) ? value.map(parse).filter((item): item is T => item !== null) : [];
+}
+
+/** What is stored, item by item: one that cannot be read is left out. */
+export function readPlayNumbers(): PlayNumbersState {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(PLAY_NUMBERS_KEY) ?? 'null');
+        if (!isRecord(parsed)) return emptyState();
+        return {
+            open: readable(parsed['open'], parseNote),
+            waiting: readable(parsed['waiting'], parseWaiting),
+            counts: parseCounts(parsed['counts']),
+        };
+    } catch {
+        return emptyState();
+    }
+}
+
+export function writePlayNumbers(state: PlayNumbersState): void {
+    try {
+        localStorage.setItem(PLAY_NUMBERS_KEY, JSON.stringify(state));
+    } catch {
+        /* full or blocked: this number is lost, and nothing else */
+    }
+}
+
+export function clearPlayNumbers(): void {
+    try {
+        localStorage.removeItem(PLAY_NUMBERS_KEY);
+    } catch {
+        /* storage refused: there is nothing of ours in it either */
+    }
+}
+
+const within = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(value)));
+
+function messageOf(note: RunNote, end: PlayRunEnd, nth: number): WaitingMessage['message'] {
+    return {
+        id: note.id,
+        mode: note.mode,
+        dungeon: note.dungeon,
+        end,
+        floor: within(note.floor, 1, L.maxFloor),
+        boss: note.boss,
+        players: within(note.players, 1, L.maxPlayers),
+        team: within(note.team, 1, L.maxTeam),
+        level: within(note.level, 1, L.maxLevel),
+        sec: within(note.sec, 0, L.maxSeconds),
+        nth: within(nth, 1, L.maxRounds),
+        ...(note.first ? { first: true as const } : {}),
+        ...(note.again ? { again: true as const } : {}),
+        ...(note.account === null ? { guest: true as const } : {}),
+    };
+}
+
+/**
+ * Turn every note that is over into a message, and drop what waited too long.
+ *
+ * A note nobody picked up for seven days is `left`, and that is when it
+ * ended: seven days after it was last written. `live` is the note of the run
+ * being played, which is never old.
+ */
+export function settlePlayNumbers(state: PlayNumbersState, now: number, live: string | null = null): PlayNumbersState {
+    const over: { note: RunNote; end: PlayRunEnd; endedAt: number }[] = [];
+    const open: RunNote[] = [];
+    for (const note of state.open) {
+        if (note.end !== null) over.push({ note, end: note.end, endedAt: note.at });
+        else if (note.id !== live && now - note.at >= PLAY_NUMBERS_KEEP_MS) over.push({ note, end: 'left', endedAt: note.at + PLAY_NUMBERS_KEEP_MS });
+        else open.push(note);
+    }
+    const oldestDay = gameDayKey(new Date(now - PLAY_NUMBERS_KEEP_MS - DAY_MS));
+    const counts = Object.fromEntries(Object.entries(state.counts).filter(([day]) => day >= oldestDay));
+    const waiting = [...state.waiting];
+    for (const { note, end, endedAt } of over.sort((a, b) => a.endedAt - b.endedAt)) {
+        const runs = (counts[gameDayKey(new Date(endedAt))] ??= {});
+        const key = `${note.mode}:${note.dungeon}`;
+        const nth = (runs[key] ?? 0) + 1;
+        runs[key] = nth;
+        waiting.push({ account: note.account, endedAt, message: messageOf(note, end, nth) });
+    }
+    return {
+        open: open.sort((a, b) => a.at - b.at).slice(-L.maxWaiting),
+        waiting: waiting
+            .filter(({ endedAt }) => now - endedAt <= PLAY_NUMBERS_KEEP_MS)
+            .sort((a, b) => a.endedAt - b.endedAt)
+            .slice(-L.maxWaiting),
+        counts,
+    };
+}

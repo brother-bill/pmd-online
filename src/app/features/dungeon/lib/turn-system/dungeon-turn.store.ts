@@ -27,6 +27,7 @@ import { foldedMessages } from '../../../../shared/lib/log-line/fold-ticks';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
+import { RUN_NOTES } from '../../../../core/services/play-numbers/run-notes';
 import type { CarriedItemCounts } from '../floor-gains';
 import { takeOneStacked } from '../missions/treasure-hunts';
 import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
@@ -705,7 +706,7 @@ export const DungeonTurnStore = signalStore(
         };
     }),
 
-    withMethods((store, runs = inject(DungeonRunService)) => ({
+    withMethods((store, runs = inject(DungeonRunService), runNotes = inject(RUN_NOTES)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
                 runDungeonName,
@@ -1585,6 +1586,7 @@ export const DungeonTurnStore = signalStore(
         /** MP co-op revive (doc 10 §5): cancel a defeat and rejoin the floor. */
         resumeDungeon() {
             patchState(store, { dungeonActive: true, endReason: null, endCause: null, fatalDamage: null, defeatMessages: [], phase: 'player' as TurnPhase });
+            runNotes.reopened();
         },
         markExplored(tiles: { x: number; y: number }[]) {
             patchState(store, s => {
@@ -1649,6 +1651,7 @@ export const DungeonTurnStore = signalStore(
                     },
                     store.messages(),
                 );
+                runNotes.closed(store.endReason(), store.floorNumber());
             }
             // Combat messages are synchronous; capture only after the final faint line.
             patchState(store, {

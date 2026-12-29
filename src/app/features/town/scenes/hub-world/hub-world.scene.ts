@@ -396,6 +396,7 @@ import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
+import { RUN_NOTES } from '../../../../core/services/play-numbers/run-notes';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import {
     openGiftsDialog,
@@ -584,6 +585,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly sosWallet = inject(SosWalletReturnService);
+    private readonly runNotes = inject(RUN_NOTES);
     /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
     private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly seededAttempts = inject(SeededAttemptsService);
@@ -5580,6 +5582,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         await this.bankLootToStorage(state);
         await this.save.creditParkedRunMoney(state);
         await this.db.clearRunState(state.dungeonId);
+        this.runNotes?.endedFromTown(state.dungeonId, state.runSeed);
     }
 
     /**
