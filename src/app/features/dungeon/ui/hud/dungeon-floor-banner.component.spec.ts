@@ -101,7 +101,7 @@ describe('the floor banner (doc 30 §1.3)', () => {
         fixture.detectChanges();
         vi.advanceTimersByTime(BALANCE.floorLongBannerMs - 1);
         fixture.detectChanges();
-        expect(banner()!.textContent).toContain('The next is Nihilego, on floor 100.');
+        expect(banner()!.textContent).toContain('Next: Nihilego, floor 100.');
         vi.advanceTimersByTime(1);
         fixture.detectChanges();
         expect(banner()).toBeNull();
