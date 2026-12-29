@@ -117,6 +117,8 @@ import { MoveRowComponent } from '../../../../../shared/components/move-row/move
 import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
 import type { MoveRowFacts, MoveRowPp } from '../../../../../shared/components/move-row/move-row-label';
 import { WikiMoveButtonComponent } from '../../../../../shared/components/wiki-move-button/wiki-move-button.component';
+import { bagTmFacts } from '../../../../../shared/components/bag-row/bag-row-label';
+import { MoveBoxComponent } from '../../../../../shared/components/move-box/move-box.component';
 import { MoveInfoTipComponent } from '../../../../../shared/components/move-details/move-info-tip.component';
 import { TypeIconComponent } from '../../../../../shared/components/type-icon/type-icon.component';
 import type { TypeName } from '@pkmn/data';
@@ -161,7 +163,7 @@ interface MemberDetails {
     xp: string;
     weak: MemberTypeWords[];
     resist: MemberTypeWords[];
-    held: { itemId: string; name: string; effect: string } | null;
+    held: { itemId: string; name: string; effect: string; move: string | null } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -385,6 +387,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MoveRankMeterComponent,
         MoveColumnsDirective,
         MoveRowComponent,
+        MoveBoxComponent,
         MoveInfoTipComponent,
         WikiMoveButtonComponent,
         TypeIconComponent,
@@ -552,7 +555,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         <div class="fact"><dt>{{ t('story.register.detail.exp') }}</dt><dd>{{ d.xp }}</dd></div>
                         @if (d.held) {
                         <!-- The effect text is English in every language, so only it says so. -->
-                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></dd></div>
+                        <div class="fact" data-testid="panel-held"><dt>{{ t('story.register.detail.held') }}</dt><dd>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span>@if (d.held.move; as move) {<app-move-box size="compact" [move]="move" [whole]="true" />}</dd></div>
                         }
                         @if (panelMember(); as pm) {
                         @if (art.status(memberPortrait(pm)); as status) {
@@ -3576,6 +3579,7 @@ export class TeamManagementDialogComponent {
                   itemId: member.heldItem,
                   name: this.itemName(member.heldItem),
                   effect: describeItem(member.heldItem),
+                  move: bagTmFacts(member.heldItem)?.move ?? null,
               }
             : null;
 

@@ -5,12 +5,13 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
+import { moveDetails } from '../../lib/pokemon-data';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { useBagLimits } from '../../../../testing/bag-limits-switch';
 import { enInstant } from '../../../../testing/en-pack';
 import { switchablePack } from '../../../../testing/switchable-pack';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
-import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
+import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ITEM_BOX_TM_ART_PX, ItemBoxComponent } from './item-box.component';
 
 const WORDS: Record<string, string> = {
     'story.bag.category.berry': 'Berry',
@@ -19,6 +20,8 @@ const WORDS: Record<string, string> = {
     'story.moveDetails.category.Special': 'Special',
     'story.moveDetails.category.Status': 'Status',
     'story.moveDetails.label.power': 'Power',
+    'story.moveDetails.label.pp': 'PP',
+    'story.moveDetails.label.accuracy': 'Accuracy',
     'story.moveDetails.power.none': 'None',
 };
 
@@ -55,7 +58,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
-                { provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } },
+                { provide: TranslationService, useValue: { instant: (key: string, params?: { value?: number }) => (key === 'story.moveDetails.accuracy.value' ? `${params?.value}%` : WORDS[key] ?? key) } },
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
                 { provide: TypeIconSheetService, useValue: { ready: () => false, url: '' } },
                 ...extra,
@@ -73,11 +76,14 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         fixture.detectChanges();
         const box = fixture.nativeElement as HTMLElement;
         const text = (selector: string) => box.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
-        /** The lines the box spends: one each, two for a notice, and the description's share. */
+        /** The lines the box spends: one each (a TM's move box has two), two for a notice, and the text's share. */
         const lines = () =>
             box.querySelectorAll('.line').length +
             2 * box.querySelectorAll('.notice').length +
-            Number(box.querySelector<HTMLElement>('.desc')!.style.getPropertyValue('--item-box-desc-lines'));
+            Number(
+                box.querySelector<HTMLElement>('app-move-box .text')?.style.getPropertyValue('--move-box-text-lines') ??
+                    box.querySelector<HTMLElement>('.desc')!.style.getPropertyValue('--item-box-desc-lines'),
+            );
         return { fixture, box, text, lines };
     }
 
@@ -123,19 +129,29 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(box.style.getPropertyValue('--item-box-art')).toBe('48px');
     });
 
-    it('shows a TM’s move: its type chip, category and power, then who can learn it', () => {
+    it('shows what a TM’s move does in the shared move box, then who can learn it (owner 2026-12-29)', () => {
         const { box, text } = render({ itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' });
-        expect(box.querySelector('.tm app-type-chip')!.textContent!.trim()).toBe('Fire');
-        expect(text('.tm-category')).toBe('Special');
-        expect(text('.tm-power')).toBe('Power 90');
+        const move = moveDetails('Flamethrower');
+        expect(box.querySelector('app-move-box')!.getAttribute('data-move')).toBe('Flamethrower');
+        expect(text('app-move-box app-type-chip')).toBe('Fire');
+        expect(text('app-move-box .category')).toBe('Special');
+        expect(text('[data-stat="power"]')).toBe(`Power ${move.basePower}`);
+        expect(text('[data-stat="accuracy"]')).toBe('Accuracy 100%');
+        expect(text('[data-stat="pp"]')).toBe(`PP ${move.maxPp}`);
+        expect(move.description).not.toBe('');
+        expect(text('app-move-box .desc')).toBe(move.description);
         expect(text('.learners')).toBe('Can learn it: Charmander.');
         expect(text('.category')).toBe('TM');
+        // The move box stands in the item's own sentence's place.
+        const order = [...box.querySelector('.body')!.children].map(child => ['head', 'move', 'learners'].find(part => child.classList.contains(part)));
+        expect(order).toEqual(['head', 'move', 'learners']);
+        expect(box.style.getPropertyValue('--item-box-art')).toBe(`${ITEM_BOX_TM_ART_PX}px`);
     });
 
     it('says a Status TM has no power', () => {
         const { text } = render({ itemId: tmItemId('Toxic'), name: 'TM Toxic' });
-        expect(text('.tm-category')).toBe('Status');
-        expect(text('.tm-power')).toBe('Power None');
+        expect(text('app-move-box .category')).toBe('Status');
+        expect(text('[data-stat="power"]')).toBe('Power None');
     });
 
     it('says who an exclusive item helps on its own line, right under the name (doc 88 §6)', () => {
@@ -177,6 +193,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
             { itemId: TM, name: 'TM Flamethrower' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', townHint: 'cue' },
+            { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', notice: 'Take it back?' },
         ];
         // An exclusive item's lines depend on its sentence: exclusive-item-box.fit.spec.ts.
         for (const inputs of cases) {

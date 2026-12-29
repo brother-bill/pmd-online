@@ -875,7 +875,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(var(--ui-box-h, 1080px) * 0.4);
+                height: var(--pmd-bag-pane-h);
             }
 
             /* Moves are a bounded set of four, not a viewport-sized bag.

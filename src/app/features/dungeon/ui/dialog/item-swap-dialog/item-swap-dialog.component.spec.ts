@@ -5,6 +5,7 @@ import { ItemSwapDialogComponent } from './item-swap-dialog.component';
 import type { ItemSwapData } from './item-swap-dialog.component';
 import { packText, type PackLanguage } from '../../../../../../testing/switchable-pack';
 import { indefiniteItem } from '../../../../../shared/lib/items/indefinite-item';
+import { tmItemId } from '../../../../../shared/config/item-registry';
 import { itemIconChain } from '../../../../../shared/lib/items/item-icon';
 
 /**
@@ -124,6 +125,16 @@ describe('ItemSwapDialogComponent', () => {
             expect(icons(root)[0].getAttribute('src')).toContain(src(itemId));
             expect(icons(root)[0].getAttribute('alt')).toBe('');
         }
+    });
+
+    it('says what the move of a TM on the floor does, and nothing more for any other item (owner 2026-12-29)', async () => {
+        const tm = tmItemId('Flamethrower');
+        const { el } = await render(data({ newItemKey: tm, newItem: indefiniteItem(tm) }));
+        expect(el.querySelector('app-move-box')!.getAttribute('data-move')).toBe('Flamethrower');
+        // Over the bag's rows; the way out stays in the footer.
+        expect(el.querySelector('app-move-box')!.nextElementSibling!.classList).toContain('items');
+        TestBed.resetTestingModule();
+        expect((await render(data())).el.querySelector('app-move-box')).toBeNull();
     });
 
     it('closes with the clicked row’s SLOT index, or null to leave it', async () => {
