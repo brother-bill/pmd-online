@@ -4121,6 +4121,8 @@ export const BALANCE = {
          * around the holder, at Bad Dreams' reach. Our pick.
          */
         teamAbilityRadius: 2,
+        /** Quick Draw: chance that a damaging move does not use up its user's action, the main series' 30%. */
+        quickDrawChance: 0.3,
         /** Healer: a nearby teammate's chance each turn to be cured, the main series' 30%. */
         healerCureChance: 0.3,
         /** Victory Star: the holder's and its nearby teammates' accuracy, the main series' ×1.1. */

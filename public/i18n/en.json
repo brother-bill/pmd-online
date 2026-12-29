@@ -21770,6 +21770,7 @@
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
                 "rank-up": "{{move}} is now Rank {{rank}}!",
                 "repeat-locked": "{{name}} can't use {{move}} twice in a row!",
+                "first-move-only": "{{name}} can't use {{move}}! Gorilla Tactics holds it to the first move it used on this floor!",
                 "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!"
             },
             "bag": {
@@ -22298,6 +22299,7 @@
                     "encore": "Encore",
                     "healBlock": "Heal Block",
                     "repeatLockout": "Used last",
+                    "firstMoveOnly": "First move only",
                     "throatChop": "Throat Chop"
                 },
                 "locked_aria": {
@@ -22308,6 +22310,7 @@
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
                     "repeatLockout": "Used last: it can't be used twice in a row",
+                    "firstMoveOnly": "Gorilla Tactics: only the first move used on this floor can be used",
                     "throatChop": "Throat Chop: sound-based moves can't be used"
                 },
                 "row": {

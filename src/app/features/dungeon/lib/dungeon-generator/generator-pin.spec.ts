@@ -55,4 +55,11 @@ describe('the seeded-run generator pin', () => {
         expect(seededGeneratorVersionFor('2026-12-26')).toBe(21);
         expect(seededGeneratorVersionFor('2026-12-27')).toBe(22);
     });
+
+    it('plays generator 23 from 2026-12-31, the game day after its deploy (doc 109)', () => {
+        const v23 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 23);
+        expect(v23?.fromDay).toBe('2026-12-31');
+        expect(seededGeneratorVersionFor('2026-12-30')).toBe(22);
+        expect(seededGeneratorVersionFor('2026-12-31')).toBe(23);
+    });
 });

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 
 import { ANIMATION_FALLBACKS, FISHING_ANIMATION_FALLBACKS } from '../../config/sprite-animation-sets';
+import { dollAnimationsOf } from '../../config/substitute-art';
 import type { OffsetData } from '../sprites/accessory-pose';
 import type { AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { fitSheetToGpu, type TextureLimited } from '../rendering/fold-sheet';
 import { atlasFrameCell } from '../pokemon-sprite/sheet-directions';
 import { drawnVariantId, spriteVariantKey, type SpriteVariant } from '../sprites/sprite-variant';
+import { SUBSTITUTE_SPRITE_ID, SUBSTITUTE_VARIANT_ID } from '../sprites/substitute-doll';
 import { fetchJson, loadImage } from './fetch-asset';
 import { feetFromLowestOpaqueRow, feetFromShadow, opaqueHalfWidths, type RgbaBlock } from './pmd-billboard-math';
 
@@ -111,6 +113,9 @@ export interface PmdSpriteSheetsOptions {
     readonly readPixels?: (image: SheetImage, rect: FrameRect) => RgbaBlock | null;
 }
 
+/** The Substitute doll's own sheets. */
+const DOLL_DIR = `sprites/${SUBSTITUTE_SPRITE_ID}/${SUBSTITUTE_VARIANT_ID}/`;
+
 interface AtlasJson {
     frames: Record<string, { frame: FrameRect }>;
 }
@@ -184,11 +189,13 @@ export class PmdSpriteSheets {
         const paint = want.spots ? { seed: want.spots, variant: variant.metadata?.name ?? variantId } : undefined;
 
         const usualId = (want.look && drawnVariantId(manifest, { ...want, look: undefined })) || variantId;
-        const available = { ...manifest.variants[usualId].animations, ...variant.animations };
+        const usual = manifest.variants[usualId].animations;
+        const available = { ...(await this.dollAnimations(id)), ...usual, ...variant.animations };
         const roles = resolveAnimationSet(available, set);
         const byName = new Map<string, Promise<PmdAnimationSheet>>();
         for (const name of new Set(roles.values())) {
-            const pending = this.fetchAnimation(dirOf(variant.animations[name] ? variantId : usualId), name, available[name], paint);
+            const dir = variant.animations[name] ? dirOf(variantId) : usual[name] ? dirOf(usualId) : DOLL_DIR;
+            const pending = this.fetchAnimation(dir, name, available[name], paint);
             // Awaited below in role order; until then a rejection is not unhandled.
             pending.catch(() => undefined);
             byName.set(name, pending);
@@ -210,6 +217,15 @@ export class PmdSpriteSheets {
             }
         }
         return { dexId: id, variantId, animations };
+    }
+
+    /** The animations the Substitute doll plays for `id` (`dollAnimationsOf`), as the 2D manager borrows them; none when it does not load. */
+    private async dollAnimations(id: string): Promise<Record<string, AnimationMetadata>> {
+        const names = dollAnimationsOf(id);
+        if (names.length === 0) return {};
+        const manifest = await this.fetchJson(this.options.resolveUrl(`sprites/${SUBSTITUTE_SPRITE_ID}/manifest.json`)).catch(() => undefined);
+        const doll = (manifest as PokemonManifest | undefined)?.variants[SUBSTITUTE_VARIANT_ID]?.animations ?? {};
+        return Object.fromEntries(Object.entries(doll).filter(([name]) => names.includes(name)));
     }
 
     private async fetchAnimation(

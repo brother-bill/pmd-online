@@ -15024,6 +15024,7 @@ export class DungeonScene extends BaseScene {
             }
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) this.shopkeeper = enemy;
             if (spawn.dir) enemy.warpTo({ ...enemy.position }, spawn.dir as Direction8);
+            enemy.showNameplate();
             this.enemyDriftStrikes.delete(spawn.enemyId);
             this.enemies = engine.getAllEnemies() as EnemyEntity[];
             return enemy;
@@ -16009,6 +16010,7 @@ export class DungeonScene extends BaseScene {
                 if (!manager || enemy.stats.illusion || enemy.stats.hp <= 0) return;
                 if (this.entityGrid?.getById(enemy.id) !== enemy) return;
                 enemy.swapVisual(new PMDAnimationDriver(this, manager, enemy.pokemonId));
+                enemy.showNameplate();
                 enemy.updateStatusIndicator(enemy.statuses ?? []);
             })
             .catch(this.crashReports.reportRejection('dungeon/illusion-drop'));

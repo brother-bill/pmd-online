@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import type { PMDSpriteInfo } from './pmd-types';
 import { pmdGenerations as gens } from './pmd-generations';
 import { hasSprite } from '../../config/sprite-coverage';
+import { isSpritelessForm } from '../../config/substitute-art';
 import { SUBSTITUTE_SPRITE_ID } from '../sprites/substitute-doll';
 
 /** Max sprite ID available in local-assets/sprites/ */
@@ -14,6 +15,8 @@ const MAX_SPRITE_ID = 1025;
  * number → sprite answer, `getPMDSpriteInfo`'s for a name, for a body that
  * already knows its number: padding the number alone asks for a directory
  * that is not there, and a load that finds no manifest gives no body at all.
+ * A form with no sprite (`isSpritelessForm`) shares its species' number: the
+ * loaders tell it by its form (`spriteDirectoryOf`).
  */
 export function drawnSpriteId(dexNo: number | string): string {
     const num = Number(dexNo);
@@ -43,15 +46,28 @@ export function getPMDSpriteInfo(speciesName: string, genNum = 9): PMDSpriteInfo
     const dexNum = species.num;
     // Anything without a real CDN sprite (out of range OR in the missing
     // list — e.g. the six bosses 889/893/896/1001/1002/1014) renders as the
-    // Substitute doll while keeping its real stats/moves/abilities.
-    const spriteAvailable = dexNum > 0 && dexNum <= MAX_SPRITE_ID && hasSprite(dexNum);
+    // Substitute doll while keeping its real stats/moves/abilities. So does a
+    // form with no sprite of its own (Galarian Stunfisk).
+    const spriteAvailable =
+        dexNum > 0 && dexNum <= MAX_SPRITE_ID && hasSprite(dexNum) && !isSpritelessForm(species.name);
 
     return {
-        spriteId: drawnSpriteId(dexNum),
+        spriteId: spriteAvailable ? drawnSpriteId(dexNum) : SUBSTITUTE_SPRITE_ID,
         name: species.name,
         isSubstitute: !spriteAvailable,
         hasSprite: spriteAvailable,
     };
+}
+
+/**
+ * May a row of the spawn tables stand on a floor? A species with no sprite at
+ * all is left out, so floors do not fill with dolls; a form with none
+ * (`isSpritelessForm`) is in its table on purpose, and stands as the doll
+ * under its name (owner 2026-12-29). The floor's pool, the Dungeon Gate's
+ * wildlife and the wiki's spawn finder all ask here, so they agree.
+ */
+export function canLiveWild(speciesName: string): boolean {
+    return isSpritelessForm(speciesName) || getPMDSpriteInfo(speciesName).hasSprite;
 }
 
 /**

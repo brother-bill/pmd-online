@@ -578,7 +578,8 @@ export interface EntityStats {
     lastMoveUsed?: string;
     /**
      * The moves this body has cast on this floor, by name, each once
-     * (`noteMoveUsed`, the one writer): what Last Resort asks for (doc 83
+     * (`noteMoveUsed`, the one writer): what Last Resort and, by its first
+     * entry, Gorilla Tactics ask for (doc 83
      * §3.18, the main series' "each other move has been used"). Kept as
      * `hitsTaken` is: the stairs clear it (`statsAfterRebuild`), as does a new
      * spar game, a leader switch keeps it, and the combat sheet carries it to
@@ -1474,6 +1475,8 @@ export type MoveLockReason =
     | 'healBlock'
     /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
     | 'repeatLockout'
+    /** Gorilla Tactics: not the first move it used on this floor. */
+    | 'firstMoveOnly'
     /** Throat Chop: a move the dex flags as sound (doc 83 §3.11). */
     | 'throatChop';
 
@@ -1499,7 +1502,8 @@ export interface MoveSlotSnapshot {
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
      * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
-     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * the turn after a use that did not fail (`repeatLockout`), and Gorilla
+     * Tactics shuts every move but the first one used (`firstMoveOnly`). The menus
      * gray the slot and say this reason in words; the engine refuses the
      * same casts (`TurnEngine.moveLockReason`), so the player learns it
      * before casting, not from the log after.

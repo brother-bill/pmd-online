@@ -1335,7 +1335,7 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
     download: 'attacker', technician: 'attacker', tintedlens: 'attacker', rivalry: 'attacker',
     solarpower: 'attacker', defeatist: 'attacker',
     thickfat: 'defender', filter: 'defender', solidrock: 'defender', heatproof: 'defender',
-    prismarmor: 'defender', shadowshield: 'defender',
+    prismarmor: 'defender', shadowshield: 'defender', furcoat: 'defender',
 };
 
 /**
