@@ -72,7 +72,7 @@ import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCo
 import { CampLightColumn } from './camp-3d-light-column';
 import { Camp3dLights } from './camp-3d-lights';
 import type { Home3dLampState } from '../home/home-3d-lamps';
-import type { YardTables } from '../rooms/yard-camp-stage';
+import type { YardPick } from '../rooms/yard-camp-stage';
 import { CampExits } from './camp-3d-exits';
 import type * as Camp3dSnowfallChunk from './camp-3d-snowfall';
 import type * as Camp3dCloudsChunk from './camp-3d-clouds';
@@ -389,8 +389,8 @@ export class Camp3dScene {
      * Built once with the scene, so a restaged yard only hands the pool on.
      */
     readonly lamps = new Camp3dLights();
-    /** The tables among the packs' pieces in the yard, for a click (`CampStage`); `CampYard` sets it. */
-    yardTables: YardTables | null = null;
+    /** The packs' pieces in the yard, for a click (`CampStage`); `CampYard` sets it. */
+    yardPick: YardPick = (_, camp) => camp();
     /** Scratch: an actor's tint from the glows near it. */
     private readonly actorTint = new THREE.Color(1, 1, 1);
     /** Scratch for an actor's feet: `setAnchor` copies it. */
@@ -1109,7 +1109,7 @@ export class Camp3dScene {
      * What a walk's click at a client point on the canvas at `rect` lands on
      * (owner 2026-11-21): what the props stand there first (`Camp3dProps.walkHit`:
      * the house's door, a sign, a pickup, a yard piece), then a Crafting
-     * Table of the packs with nothing before it (`yardTables`), then a way off the
+     * Table of the packs with nothing before it (`yardPick`), then a way off the
      * camp on its whole road mouth or its gold shaft (`camp3dExitAt`, owner
      * report 2026-12-06), else the ground under it (`groundAt`). Null off
      * the ground (the sky), or disposed. The pointing hand asks the plot
@@ -1117,16 +1117,8 @@ export class Camp3dScene {
      */
     walkPick(rect: Home3dViewRect, clientX: number, clientY: number): PlotTap | null {
         if (this.disposed || !this.aimWalkRay(rect, clientX, clientY)) return null;
-        const table = this.yardTables?.(this.walkRay.ray) ?? null;
-        // Whatever of the camp stands before the table is what was meant.
-        this.walkRay.far = table?.distance ?? Number.POSITIVE_INFINITY;
-        const hit = this.props.walkHit(this.walkRay);
-        this.walkRay.far = Number.POSITIVE_INFINITY;
+        const hit = this.yardPick(this.walkRay, () => this.props.walkHit(this.walkRay));
         if (hit) return hit;
-        if (table) {
-            const { x, z } = this.walkRay.ray.at(table.distance, new THREE.Vector3());
-            return { point: { x: x / this.field.worldPerPx, y: z / this.field.worldPerPx }, piece: null, table: table.id };
-        }
         const point = this.groundUnderRay();
         const world = this.world;
         const exit = this.editorChunk?.camp3dExitAt(this.walkRay.ray, point, {

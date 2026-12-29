@@ -28,7 +28,7 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CRAFT_RECIPES } from '../../../../../shared/config/craft-recipes.config';
-import { usePacks } from '../../../../../shared/config/pack-assets';
+import { convertFurniture, usePacks } from '../../../../../shared/config/pack-assets';
 // Built before a test turns the packs on: the table keeps what it was built with, for every spec of the worker.
 import '../../../../../shared/config/model-registry';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
@@ -64,6 +64,7 @@ import type { PmdTownRecords } from '../../../../../core/services/database/datab
 import type { TownRecordsMutation } from '../../../../../core/services/save/save.service';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { WATERING_CAN_ID, describeItem, getItemDef } from '../../../../../shared/config/item-registry';
+import { PrizeHomeLoader } from '../../../../home/services/prize-home.lazy';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
 import { EmotePreviewArtService } from '../../../../multiplayer/ui/emote-preview/emote-preview-art.service';
 import { emotePrice, getEmoteDef, shopEmotes } from '../../../../../shared/config/emotes/emote-registry';
@@ -1403,6 +1404,52 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
         expect(labels(el).some(label => label.startsWith('Saw, '))).toBe(false);
         expect(labels(el).some(label => label.startsWith('Hammer, '))).toBe(true);
+    });
+
+    describe('where homes are of the packs’ pieces', () => {
+        const home = { hasTable: vi.fn(async () => false), buyPiece: vi.fn(async (_ware: string, _price: number): Promise<'bought' | 'short' | 'full'> => 'bought') };
+        beforeEach(() => {
+            usePacks();
+            convertFurniture();
+            home.hasTable.mockReset().mockResolvedValue(false);
+            home.buyPiece.mockReset().mockResolvedValue('bought');
+            TestBed.overrideProvider(PrizeHomeLoader, { useValue: home });
+        });
+        afterEach(() => {
+            usePacks(false);
+            convertFurniture(false);
+        });
+
+        it('sells the table at its price straight to the home, whatever the bag has room for, and then no more', async () => {
+            const el = await openWorkshop();
+            save.canAddToBag.mockResolvedValue(false);
+            const price = workshopShelf({ ownedStations: new Set(), ownedTools: new Set() })[0].buyPrice;
+            expect(price).toBe(850);
+            home.buyPiece.mockImplementation(async () => {
+                home.hasTable.mockResolvedValue(true);
+                return 'bought';
+            });
+            await buy(el, 'Crafting Table');
+            expect(home.buyPiece).toHaveBeenCalledExactlyOnceWith('1606/R1606_Crafting_Table_1', price);
+            expect(save.addToBag).not.toHaveBeenCalled();
+            expect(el.querySelector('.notice')!.textContent).toContain('story.shop.notice.bought_home');
+            expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        });
+
+        it('sells none to whoever has one, also when that was only learned at the till', async () => {
+            const el = await openWorkshop();
+            home.hasTable.mockResolvedValue(true);
+            await buy(el, 'Crafting Table');
+            expect(home.buyPiece).not.toHaveBeenCalled();
+            expect(labels(el).some(label => label.startsWith('Crafting Table, '))).toBe(false);
+        });
+
+        it('says so when the player is short', async () => {
+            const el = await openWorkshop();
+            home.buyPiece.mockResolvedValue('short');
+            await buy(el, 'Crafting Table');
+            expect(el.querySelector('.notice')!.textContent).toContain('story.shop.refresh.short');
+        });
     });
 });
 

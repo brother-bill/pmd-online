@@ -14,7 +14,7 @@ import type { YardPiece, YardScenery } from '../rooms/pack-yard-plot';
 import type { Camp3dLampSource } from './camp-3d-lights';
 import { BED_IDS } from './camp-3d-garden';
 import { camp3dYardOffset } from './camp-3d-props';
-import type { CampStage, YardTables } from '../rooms/yard-camp-stage';
+import type { CampStage, YardPick } from '../rooms/yard-camp-stage';
 
 /**
  * The yard furnished with the packs' pieces, both ways round: the pieces as
@@ -138,7 +138,7 @@ export class CampYard {
             this.drawn.push({ geometry, material });
         }
         this.group.updateMatrixWorld(true);
-        this.camp.yardTables = boxes.some(({ table }) => table) ? ray => tableOn(ray, boxes, at, meter) : null;
+        this.camp.yardPick = boxes.some(({ table }) => table) ? pickOf(this.camp.field.worldPerPx, ray => tableOn(ray, boxes, at, meter)) : NO_TABLE;
         free(pack, new Set(byMaterial.keys()));
         this.light(lamps);
         return stood;
@@ -146,7 +146,7 @@ export class CampYard {
 
     private clear(): void {
         this.group.clear();
-        this.camp.yardTables = null;
+        this.camp.yardPick = NO_TABLE;
         this.light([]);
         for (const { geometry, material } of this.drawn.splice(0)) {
             geometry.dispose();
@@ -167,8 +167,30 @@ export class CampYard {
     }
 }
 
+/** A table met by a ray: its id, and how far off. */
+interface Met {
+    readonly id: string;
+    readonly distance: number;
+}
+
+const NO_TABLE: YardPick = (_ray, camp) => camp();
+
+function pickOf(worldPerPx: number, tableAt: (ray: THREE.Ray) => Met | null): YardPick {
+    return (ray, camp) => {
+        const table = tableAt(ray.ray);
+        if (!table) return camp();
+        const { far } = ray;
+        ray.far = table.distance;
+        const before = camp();
+        ray.far = far;
+        if (before) return before;
+        const { x, z } = ray.ray.at(table.distance, new THREE.Vector3());
+        return { point: { x: x / worldPerPx, y: z / worldPerPx }, piece: null, table: table.id };
+    };
+}
+
 /** The nearest of the boxes, meters from the yard's middle, that the ray meets, when that is a table. */
-function tableOn({ origin, direction }: THREE.Ray, boxes: readonly { readonly box: THREE.Box3; readonly table: string | null }[], at: THREE.Vector3, meter: number): ReturnType<YardTables> {
+function tableOn({ origin, direction }: THREE.Ray, boxes: readonly { readonly box: THREE.Box3; readonly table: string | null }[], at: THREE.Vector3, meter: number): Met | null {
     const local = new THREE.Ray(origin.clone().sub(at).divideScalar(meter), direction);
     const met = new THREE.Vector3();
     let nearest: { readonly table: string | null; readonly far: number } | null = null;

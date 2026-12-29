@@ -20,6 +20,7 @@ import {
 } from './pack-room';
 import { floorLevel } from './floor-level';
 import { HOME_WALL_THICK, boundsOf, nearestRoom, roomAt, stretches, type HomePlan, type HomeSide, type HomeStretch } from './home-plan';
+import { bulkOf } from './pack-room-bulk';
 import { emissionReader, givesLight, lightKind, type LightKind } from './pack-room-bulb';
 import { cutAway, doorwayFrame, doorwayOf } from './pack-room-doorway';
 import { isShell } from './pack-room-decor';
@@ -1345,7 +1346,10 @@ export class PackSet implements Home3dDressing {
         const name = `pack-room-shape-${piece}`;
         const known = this.group.getObjectByName(name);
         if (known) return known;
-        const geometry = merge(this.solids.filter(solid => solid.piece === piece && !solid.moves).map(solid => solid.mesh.geometry.clone()));
+        const solids = this.solids.filter(solid => solid.piece === piece && !solid.moves);
+        const whole = merge(solids.map(solid => solid.mesh.geometry.clone()));
+        // A plan with raised lines lies on a Crafting Table.
+        const geometry = solids[0]?.use?.action() === 'craft' ? bulkOf(whole) : whole;
         const material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = name;

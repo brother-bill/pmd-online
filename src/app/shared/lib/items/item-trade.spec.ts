@@ -74,7 +74,6 @@ describe('isTradeable', () => {
         const replaced = Object.values(ITEM_REGISTRY).filter(def => def.replaced).map(({ id }) => id);
         expect(replaced.sort()).toEqual([...FURNITURE_SWAPS, ...FURNITURE_REFUNDS].map(([id]) => id).sort());
         expect(replaced.filter(isTradeable)).toEqual([]);
-        expect(isTradeable('crafting_table')).toBe(true);
     });
 
     it('refuses unknown ids, including prototype keys', () => {

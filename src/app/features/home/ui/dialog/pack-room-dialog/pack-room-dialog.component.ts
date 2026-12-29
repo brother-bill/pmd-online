@@ -985,7 +985,7 @@ export class PackRoomDialogComponent {
 
     /** The Crafting window, over the room; what is made there for the home is in its list at once. */
     protected async craft(): Promise<void> {
-        if (this.decorating() || this.night || this.going || this.crafting) return;
+        if (!this.stay || this.decorating() || this.night || this.going || this.crafting) return;
         this.crafting = true;
         try {
             await firstValueFrom(this.dialogs.openDialog(CRAFTING_DIALOG, { data: { station: CRAFTING_TABLE_STATION } }).closed, { defaultValue: undefined });
