@@ -20,9 +20,8 @@ import type { FlowerStripSway } from './flower-strip-sway';
  * on the outdoor map; only interiors render `placed[]`". Everything needed to
  * close it already existed — the editor has always let you decorate the yard,
  * the yard has always been saved, and it has always ridden the snapshot to
- * visitors (`boundHomeSnapshot` even drops it first). It was simply never
- * drawn, so a player could spend an evening arranging a yard and then walk
- * out of the house into an empty one.
+ * visitors. It was simply never drawn, so a player could spend an evening
+ * arranging a yard and then walk out of the house into an empty one.
  *
  * WHAT IS DIFFERENT FROM THE INTERIOR. The yard has no room to build: no
  * void, no wall row, no floor skin, no doorway — the plot's own tilemap is

@@ -9,6 +9,7 @@ import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -56,6 +57,7 @@ async function hostCampsite(hero: string | null = 'Pikachu'): Promise<unknown> {
             },
             // The host only builds its snapshot here: nothing is published.
             { provide: HttpClient, useValue: {} },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: HomeService, useClass: HomeService, deps: [] },
         ],
     });

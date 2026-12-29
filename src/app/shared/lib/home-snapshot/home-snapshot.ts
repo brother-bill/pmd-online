@@ -189,15 +189,8 @@ export interface HomeSnapshot {
  */
 export const MAX_SNAPSHOT_ROOMS = 3;
 
-/**
- * The largest cap any tier or bought yard size grants (#4606) — the wire
- * never allows more.
- */
-export const MAX_PLACED_PER_ROOM = Math.max(
-    ...BALANCE.homeSlotsByTier,
-    ...BALANCE.homeExteriorSlotsByTier,
-    ...Object.values(BALANCE.yardPlots).map(plot => plot.exteriorSlots),
-);
+/** Placements across the whole home, however they are spread over its rooms: what the contract takes, far past any tier's slots. */
+export const MAX_SNAPSHOT_PLACED = HOME_LIMITS.maxPlaced;
 
 export const MAX_SNAPSHOT_RESIDENTS = Math.max(...BALANCE.homeResidentsByTier);
 
@@ -331,7 +324,8 @@ function coord(def: FurnitureDef, value: unknown): number {
     return typeof value === 'number' && Number.isFinite(value) ? placementCoord(def, value) : -1;
 }
 
-function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
+/** One room, with at most `most` of its pieces: what the rooms before it left of `MAX_SNAPSHOT_PLACED`. */
+function sanitizeRoom(value: unknown, index: number, most: number): RoomLayout | null {
     if (typeof value !== 'object' || value === null) return null;
     const raw = value as Record<string, unknown>;
     const w = int(raw['w'], 0);
@@ -341,7 +335,7 @@ function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
     const id = str(raw['id'], 16) || (index === 0 ? 'main' : 'ext');
     const placedRaw = Array.isArray(raw['placed']) ? raw['placed'] : [];
     const placed: PlacedItem[] = [];
-    for (const entry of placedRaw.slice(0, MAX_PLACED_PER_ROOM)) {
+    for (const entry of placedRaw.slice(0, most)) {
         const item = sanitizePlaced(entry, { w, h });
         if (item) placed.push(item);
     }
@@ -408,9 +402,12 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
 
     const roomsRaw = Array.isArray(raw['rooms']) ? raw['rooms'] : [];
     const rooms: RoomLayout[] = [];
+    let placesLeft = MAX_SNAPSHOT_PLACED;
     for (const [index, entry] of roomsRaw.slice(0, MAX_SNAPSHOT_ROOMS).entries()) {
-        const room = sanitizeRoom(entry, index);
-        if (room) rooms.push(room);
+        const room = sanitizeRoom(entry, index, placesLeft);
+        if (!room) continue;
+        rooms.push(room);
+        placesLeft -= room.placed.length;
     }
     // A home with no drawable room is not a home. Refusing here is what
     // makes "nobody is home" a narrated state rather than an empty void.
@@ -464,26 +461,18 @@ export function homeSnapshotBytes(snapshot: HomeSnapshot): number {
 }
 
 /**
- * Trim a snapshot until it fits the party-layer budget (doc 22 §6.1: a home
- * "≤ 12 KB … no compression needed").
+ * The snapshot as it may be sent: itself, the same object, whenever all of it
+ * fits `BALANCE.homeSnapshotMaxBytes`.
  *
- * A full home is comfortably under the cap, so this is a backstop rather
- * than a routine step — but it is the backstop that lets the send path be a
- * plain JSON action with no chunking protocol of its own. Furniture goes
- * first and the yard goes before the house, because a visitor came to see
- * the ROOM; the rooms themselves are never dropped, so the worst case is a
- * bare house rather than a failed visit.
- *
- * The home of the furniture packs and its yard have a budget of their own
- * (`HOME_LIMITS.packBytes` and `yardBytes`, held by their sender and by the
- * schema), and take nothing from the old rooms'. Trystero sends a message of any size in
- * frames of 16 KB, so a client from before it reads this and drops the key.
+ * Every home the game writes fits, with every list full, so the trimming
+ * below is only for a save that something else wrote, and `HomeService`
+ * reports it when it happens. The furniture packs' home and yard are never
+ * touched: their own caps (`HOME_LIMITS.packBytes`, `yardBytes`) leave the
+ * rest room. The residents go, then the old furniture, the yard's before the
+ * house's; never a room, so the worst case is a bare house rather than a
+ * failed visit.
  */
-export function boundHomeSnapshot({ pack, yard, spots, ...rest }: HomeSnapshot): HomeSnapshot {
-    return { ...boundRooms(rest), ...(pack && { pack }), ...(yard && { yard }), ...(spots && { spots }) };
-}
-
-function boundRooms(snapshot: HomeSnapshot): HomeSnapshot {
+export function boundHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
     const cap = BALANCE.homeSnapshotMaxBytes;
     if (homeSnapshotBytes(snapshot) <= cap) return snapshot;
 

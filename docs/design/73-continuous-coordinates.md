@@ -107,7 +107,7 @@ dedups a peer that is standing still:
 
 | Field | Quantum | Why |
 |---|---|---|
-| placement `x`, `y`, `z` | 1/16 tile | one art px (`CELL_PX` 16). Exact in binary, and at most 8 characters (`255.9375`). This keeps `BALANCE.homeSnapshotMaxBytes` (12 KB) from pushing pieces out sooner. |
+| placement `x`, `y`, `z` | 1/16 tile | one art px (`CELL_PX` 16). Exact in binary, and at most 8 characters (`255.9375`). This keeps the largest home under `BALANCE.homeSnapshotMaxBytes`. |
 | presence `x`, `y`, `z` | 1/4 px | below one screen px at any zoom 2D draws, and fine in 3D (`CAMP_3D.worldPerPx` is 1/32 unit/px). It adds at most 3 bytes per axis per tick. |
 | `heading`, `hd` | 1° | finer than any rotation step a player can make. |
 
