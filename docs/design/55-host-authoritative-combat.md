@@ -365,6 +365,13 @@ its parse drops the field.
   checks the sheet against the run's cap: a `level` above the run cap is
   resolved at the cap and logged to the mp event log. So **one** level reaches
   the calc, whatever a client believes.
+- **A tile two bodies share** (in-game report 2026-12-28). A member who loads
+  slowly is swept off the roster, a wild may take their entry tile, and they
+  are seated on it when they arrive. The host's board holds one body a tile,
+  so their mirror cannot stand there. Their strike resolves from a body off
+  the board on their ordered tile, as a throw does (`strikeMirror`); it used
+  to be refused, PP spent. The member then steps to the nearest free ground
+  (`stepOffSharedTile`), as a late joiner does for a teammate.
 - **Resolution** runs `CombatResolver.strikes(mirror, action, ctx)` on the
   host's engine at the mirror's ordered tile (`peerSharedPos`). It captures
   `CombatResult[]`, log lines and self effects into the event. The engine's
