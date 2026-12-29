@@ -78,6 +78,7 @@ import {
     STATUS_META,
     disabledMove,
     encoredMove,
+    firstMoveLock,
     hasStatus,
     countsAsAsleep,
     isAsleep,
@@ -140,8 +141,10 @@ import {
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
     abilityTeamHost,
+    abilityKeepsFirstMove,
     abilityLeaveHeal,
     abilityActsLast,
+    abilityQuickDraw,
     abilityQuickensMove,
     hasAbilityMechanic,
     abilityFaintStages,
@@ -5255,7 +5258,8 @@ export class TurnEngine implements TurnEngineContext {
         if (!action.moveName || action.chargedRelease) {
             return action.moveName ? [action.moveName] : [];
         }
-        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker)) return [action.moveName];
+        // Gorilla Tactics holds its user to one move, so nothing goes off behind it.
+        if (!BALANCE.linkedMovesEnabled || !this.holdsMoveLinks(attacker) || abilityKeepsFirstMove(attacker)) return [action.moveName];
         return chainForMove(attacker.moves, this.getMoveLinks(attacker.id), action.moveName);
     }
 
@@ -5685,7 +5689,7 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (!cast) return;
-        const doubleStrike = abilityDoubleStrikeName(adapter, this.getWeather());
+        const doubleStrike = abilityDoubleStrikeName(adapter, this.getWeather(), this.getFloorConditions());
         if (doubleStrike !== undefined) {
             this.addMessage('dungeon.log.ability.strike-again', {
                 name: who(adapter),
@@ -6186,7 +6190,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.running || entity.stats.hp <= 0) return;
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
-        const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather()) : undefined;
+        const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather(), this.getFloorConditions()) : undefined;
         if (doubleStrike === undefined || this.sparesShopkeeper(entity, action)) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
@@ -6337,17 +6341,24 @@ export class TurnEngine implements TurnEngineContext {
      * more speed level would have given it (`quickEarned`). Nothing at the
      * top speed level, which has no level above it, and nothing for a
      * co-op leader, whose actions a round are the party's allowance
-     * (doc 10 §3), counted alike on every client. Reads no RNG.
+     * (doc 10 §3), counted alike on every client. Quick Draw earns the same
+     * action on its chance, after a damaging move: the one draw here, taken
+     * only for its holder.
      */
     private noteQuickMove(entity: DungeonEntity, moveName: string | undefined): void {
         if (entity.stats.hp <= 0 || this.quickSpent.has(entity.id)) return;
         if (entity.id === this.playerAdapter.id && this.mpRoundMode?.()) return;
         if ((entity.stats.travelSpeed ?? 1) >= Math.max(...TurnEngine.SPEED_SUB_ROUNDS)) return;
-        const quick = abilityQuickensMove(entity, moveName);
-        if (!quick || !moveName) return;
+        if (!moveName) return;
+        let ability = abilityQuickensMove(entity, moveName)?.name;
+        if (ability === undefined) {
+            const draw = abilityQuickDraw(entity, moveName);
+            if (!draw || !chance(draw.chance)) return;
+            ability = draw.ability;
+        }
         this.quickSpent.add(entity.id);
         this.quickEarned.add(entity.id);
-        this.addMessage('dungeon.log.ability.quick-move', { name: who(entity), ability: quick.name, move: moveName });
+        this.addMessage('dungeon.log.ability.quick-move', { name: who(entity), ability, move: moveName });
     }
 
     private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
@@ -8626,7 +8637,7 @@ export class TurnEngine implements TurnEngineContext {
      * this a Taunted leader only learned from the log). In the order a
      * player can do something about: the category states first, then the
      * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
-     * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
+     * beside Torment, and Gorilla Tactics' hold on the first move used), then Heal Block (dungeon moves 2/2: a status move the
      * dex flags as healing), then Throat Chop (doc 83 §3.11: a move the dex
      * flags as sound, damaging or not), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
@@ -8638,6 +8649,7 @@ export class TurnEngine implements TurnEngineContext {
         if (category !== null) return 'terrified';
         if (tormentBlocksMove(entity, moveName)) return 'torment';
         if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
+        if ((firstMoveLock(entity) ?? moveName) !== moveName) return 'firstMoveOnly';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
         if (isThroatChopped(entity) && isSoundMove(moveName)) return 'throatChop';
@@ -8667,6 +8679,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.move.tormented';
             case 'repeatLockout':
                 return 'dungeon.log.move.repeat-locked';
+            case 'firstMoveOnly':
+                return 'dungeon.log.move.first-move-only';
             case 'disable':
                 return 'dungeon.log.move.disabled';
             case 'healBlock':

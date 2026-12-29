@@ -1,3 +1,4 @@
+import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { seededRunFor } from '@singularity/pmd-contracts';
@@ -57,7 +58,7 @@ describe("a run's word on how strong its foes are", () => {
             run.startPitRun(7, DAY);
             run.pitAdvanceTo(50);
             expect(run.guardianStrength()).toBeDefined();
-            const day = seededRunFor('2026-12-28')!;
+            const day = { ...seededRunFor('2026-12-28')!, generatorVersion: GENERATOR_VERSION };
             expect(run.startSeededRun(day, day.generatorVersion)).toBeNull();
             run.seededAdvanceTo(50);
             expect([run.foeStrengthOn(50, await run.buildEnemyPool(50)), run.guardianStrength()]).toEqual([undefined, undefined]);

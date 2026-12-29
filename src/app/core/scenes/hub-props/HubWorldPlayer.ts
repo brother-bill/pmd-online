@@ -8,6 +8,7 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import type { IntendedSpritePolicy } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/types/grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { spriteDirectoryOf } from '../../../shared/config/substitute-art';
 import { angleToDir8 } from '../../../shared/lib/grid/grid-util';
 import { dir8ToHeading, headingFromVelocity } from '../../../shared/lib/grid/heading';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
@@ -128,7 +129,7 @@ export class HubWorldPlayer {
 
     private async initialize(startX: number, startY: number) {
         // Create sprite manager
-        this.pokemonManager = new PokemonSpriteManager(this.scene, this.pokemonId, {
+        this.pokemonManager = new PokemonSpriteManager(this.scene, spriteDirectoryOf(this.pokemonId, this.variant?.form), {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
             animations: this.animations,
         });
@@ -798,7 +799,7 @@ export class HubWorldPlayer {
         const version = ++this.replacementVersion;
         for (const manager of this.diagnosticReplacements.values()) manager.destroy();
         const nextId = pokemonId.padStart(4, '0');
-        const nextManager = new PokemonSpriteManager(this.scene, nextId, {
+        const nextManager = new PokemonSpriteManager(this.scene, spriteDirectoryOf(nextId, variant?.form), {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
             animations,
         });

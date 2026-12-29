@@ -29,6 +29,7 @@ export type SpawnOverride = SpawnOverrideBase & (
 );
 
 const ALOLAN = 'Wave 1 of the regional forms in the wild (#6340, owner 2026-12-10)';
+const WAVE_2 = 'Wave 2 of the regional forms in the wild: Galar, Hisui, Paldea (doc 109 §2, owner 2026-12-29)';
 const REPEATS_MID = 'Repeats in the mid-game dungeons (docs/audit/spawn-variety.md §2.1, #7679)';
 const REPEATS_LATE = 'Repeats in the late dungeons (docs/audit/spawn-variety.md §2.2, #7679)';
 const THIN = 'Thin Explorers of Sky table: raise our own species (docs/audit/spawn-variety.md §2.4, #7679)';
@@ -55,6 +56,36 @@ export const SPAWN_OVERRIDES: readonly SpawnOverride[] = [
     { kind: 'add', dungeon: 'joyous-tower', species: 'Exeggutor-Alola', weight: 3, floors: [18, 34], reason: ALOLAN },
     { kind: 'add', dungeon: 'poison-maze', species: 'Grimer-Alola', weight: 3, reason: ALOLAN },
     { kind: 'add', dungeon: 'murky-cave', species: 'Muk-Alola', weight: 3, floors: [21, 40], reason: ALOLAN },
+
+    // The 26 Galarian, Hisuian and Paldean forms, in dungeon order. First
+    // stages are on every floor; evolved forms, the three Tauros and Galarian
+    // Stunfisk are on the back half.
+    { kind: 'add', dungeon: 'mt-faraway', species: 'Darumaka-Galar', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'purity-forest', species: 'Zigzagoon-Galar', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'aegis-cave-rock', species: 'Wooper-Paldea', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'aegis-cave-steel', species: 'Meowth-Galar', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'northern-range', species: 'Farfetch’d-Galar', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'stormy-sea', species: 'Slowpoke-Galar', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'magma-cavern', species: 'Growlithe-Hisui', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'quicksand-cave', species: 'Yamask-Galar', weight: 9, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'crystal-crossing', species: 'Ponyta-Galar', weight: 5, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'concealed-ruins', species: 'Zorua-Hisui', weight: 5, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'sky-peak-summit', species: 'Sneasel-Hisui', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'final-maze', species: 'Linoone-Galar', weight: 4, floors: [13, 24], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'lush-prairie', species: 'Voltorb-Hisui', weight: 4, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'craggy-coast', species: 'Qwilfish-Hisui', weight: 6, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'dark-wasteland', species: 'Corsola-Galar', weight: 5, reason: WAVE_2 },
+    { kind: 'add', dungeon: 'deep-sealed-ruin', species: 'Zoroark-Hisui', weight: 3, floors: [14, 27], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'steam-cave', species: 'Tauros-Paldea-Blaze', weight: 12, floors: [15, 28], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'grass-maze', species: 'Electrode-Hisui', weight: 4, floors: [16, 30], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'water-maze', species: 'Tauros-Paldea-Aqua', weight: 4, floors: [16, 30], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'sky-peak-7th-pass', species: 'Tauros-Paldea-Combat', weight: 4, floors: [18, 34], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'moonlit-courtyard', species: 'Slowking-Galar', weight: 3, floors: [18, 35], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'hidden-highland', species: 'Rapidash-Galar', weight: 4, floors: [20, 38], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'chasm-cave', species: 'Slowbro-Galar', weight: 5, floors: [22, 43], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'deep-boulder-quarry', species: 'Stunfisk-Galar', weight: 4, floors: [25, 48], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'snow-path', species: 'Darmanitan-Galar', weight: 4, floors: [28, 54], reason: WAVE_2 },
+    { kind: 'add', dungeon: 'golden-chamber', species: 'Arcanine-Hisui', weight: 4, floors: [33, 64], reason: WAVE_2 },
 
     // Mid-game, #15 to #44: 36 swaps.
     { kind: 'swap', dungeon: 'aegis-cave-steel', out: 'Vibrava', in: 'Tinkatuff', reason: REPEATS_MID },

@@ -152,8 +152,8 @@ describe('the Pit reads each segment dungeon\'s whole spawn table', () => {
 describe('rest floors in a run (doc 97 §1)', () => {
     const ON: PitRestRule = { ...BALANCE.pitRest, enabled: true };
     const EVERY_TEN: PitRestRule = { enabled: true, minGapFloors: 10, maxGapFloors: 10, foesAfterRest: 2 };
-    const DAY = '2026-12-28';
-    const WEEK = '2026-W53';
+    const DAY = '2027-01-04';
+    const WEEK = '2027-W01';
     let run: DungeonRunService;
 
     beforeEach(() => {

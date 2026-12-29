@@ -39,7 +39,7 @@ import {
 } from '../../story/config/story-descents.config';
 import { PLAYED_BEATS } from '../../../core/services/story/played-beats';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { canLiveWild, getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
@@ -2313,17 +2313,13 @@ export class DungeonRunService implements RunInPlay {
             return band !== undefined && band >= entry.floors[0] && band <= entry.floors[1];
         };
         return table
-            .filter(inBand)
-            .map(entry => {
-                const sprite = getPMDSpriteInfo(entry.species);
-                return {
-                    id: sprite.spriteId,
-                    name: entry.species,
-                    weight: entry.weight,
-                    ...(entry.level !== undefined && !pit ? { level: entry.level } : {}),
-                };
-            })
-            .filter(cfg => cfg.id !== '0000');
+            .filter(entry => inBand(entry) && canLiveWild(entry.species))
+            .map(entry => ({
+                id: getPMDSpriteInfo(entry.species).spriteId,
+                name: entry.species,
+                weight: entry.weight,
+                ...(entry.level !== undefined && !pit ? { level: entry.level } : {}),
+            }));
     }
 
     /**

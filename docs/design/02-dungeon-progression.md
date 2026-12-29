@@ -406,7 +406,8 @@ A regeneration keeps every hand edit that still fits and names the ones that
 do not. The committed base is older than the generator's current rules, so the
 next run changes many tables. Expect to go through the overrides again then.
 
-The overrides hold the 18 Alolan forms, the swaps, raised weights and new
+The overrides hold the 18 Alolan forms, the 26 Galarian, Hisuian and Paldean
+ones ([doc 109](109-regional-forms-wave-2.md)), the swaps, raised weights and new
 homes of [the spawn variety audit](../audit/spawn-variety.md), and the two
 legendary Pokémon taken out.
 

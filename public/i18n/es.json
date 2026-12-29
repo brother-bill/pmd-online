@@ -21179,6 +21179,7 @@
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
                 "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
                 "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!",
+                "first-move-only": "¡{{name}} no puede usar {{move}}! ¡Gorilla Tactics solo le deja repetir el primer movimiento que usó en este piso!",
                 "throat-chopped": "¡{{name}} sufre Golpe Mordaza! ¡No puede usar {{move}}!"
             },
             "bag": {
@@ -21731,6 +21732,7 @@
                     "terrified": "Aterrorizado",
                     "torment": "Tormento",
                     "repeatLockout": "Recién usado",
+                    "firstMoveOnly": "Solo el primero",
                     "throatChop": "Golpe Mordaza"
                 },
                 "locked_aria": {
@@ -21741,6 +21743,7 @@
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
                     "torment": "Tormento: no se puede usar dos veces seguidas",
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas",
+                    "firstMoveOnly": "Gorilla Tactics: solo se puede usar el primer movimiento usado en este piso",
                     "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido"
                 },
                 "no_pp": "Sin PP",

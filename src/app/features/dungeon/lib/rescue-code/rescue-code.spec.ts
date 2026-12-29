@@ -290,13 +290,23 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
     it('refuses a v21 code on v22 by name: its floor may hold a shop or a Monster House this one does not', () => {
         // v22 (owner 2026-12-22): a Kecleon Shop on 10% of floors, not 20, and
         // Explorers of Sky's own Monster House chances.
-        expect(GENERATOR_VERSION).toBe(22);
-        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 21 }));
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 21 }), 22);
         expect(result.ok).toBe(false);
         if (result.ok) return;
         expect(result.error).toBe('generator');
         expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
         expect(result.message).toMatch(/\b21\b/);
+    });
+
+    it('refuses a v22 code on v23 by name: its floor may hold another wild Pokémon', () => {
+        // v23 (doc 109): 26 dungeons' wild tables gained a row each.
+        expect(GENERATOR_VERSION).toBe(23);
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 22 }));
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b22\b/);
     });
 
     it('accepts the stale code when asked to read that generation', () => {

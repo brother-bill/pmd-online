@@ -274,6 +274,15 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'weatherDoubleStrike':
             out.push(WEATHER_WORDS[mechanic.weather], /is on a player's team, as the leader or a partner/, /for the one PP the move costs/);
             break;
+        case 'terrainDoubleStrike':
+            out.push(TERRAIN_WORDS[mechanic.terrain], /is on a player's team, as the leader or a partner/, /for the one PP the move costs/);
+            break;
+        case 'quickDraw':
+            out.push(`${pct(mechanic.chance)} chance`, /uses a damaging move/, /at most once a turn/, /At the top speed level it gains nothing/, /On a party floor a player's own leader does not get the extra action/);
+            break;
+        case 'firstMoveOnly':
+            out.push(/on each floor it can use only the first move it used there/, /regular attack is not a move/, /linked to that first one does not go off/);
+            break;
         case 'weatherCure':
         case 'weatherRegen':
             out.push(WEATHER_WORDS[mechanic.weather]);

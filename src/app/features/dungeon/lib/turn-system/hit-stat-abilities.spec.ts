@@ -18,7 +18,7 @@ import { pushLog } from '../../../../../testing/log-text';
 
 /**
  * Stat changes when hit (#6486, part 8): Weak Armor, Stamina, Wind Rider,
- * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey,
+ * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey, Tangling Hair,
  * Justified, Steam Engine, Anger Shell and Berserk, one `hitStatChange`
  * kind read in `reactToHit` on a hit the holder survives, and Wind Rider's
  * where its immunity turns the wind move away.
@@ -188,11 +188,11 @@ describe('Anger Shell, Berserk: the hit that takes the holder across half its HP
     });
 });
 
-describe('Gooey: a contact hit slows the attacker', () => {
-    it('the regular attack and a contact move slow it a level; a move that does not touch it does not', () => {
-        expect(strike('Gooey').leader.stats.travelSpeed).toBe(0.5);
-        expect(strike('Gooey', 'Bite').leader.stats.travelSpeed).toBe(0.5);
-        expect(strike('Gooey', 'Ember').leader.stats.travelSpeed ?? 1).toBe(1);
+describe('Gooey and Tangling Hair: a contact hit slows the attacker', () => {
+    it.each(['Gooey', 'Tangling Hair'])('%s: the regular attack and a contact move slow it a level; a move that does not touch it does not', ability => {
+        expect(strike(ability).leader.stats.travelSpeed).toBe(0.5);
+        expect(strike(ability, 'Bite').leader.stats.travelSpeed).toBe(0.5);
+        expect(strike(ability, 'Ember').leader.stats.travelSpeed ?? 1).toBe(1);
     });
 
     it('Clear Body on the attacker keeps it off, as it keeps off a move', () => {

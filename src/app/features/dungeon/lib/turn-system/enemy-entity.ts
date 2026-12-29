@@ -898,8 +898,8 @@ export class EnemyEntity implements DungeonEntity {
 
     /**
      * Write the species' name over this body when it is drawn as the
-     * placeholder (no sprite on the CDN, owner R7): a boss you cannot
-     * recognize by its art is still named. Nothing for a species with its
+     * placeholder (no sprite on the CDN, owner R7): a boss, or a wild
+     * Galarian Stunfisk, that you cannot recognize by its art is still named. Nothing for a species with its
      * own sprite, unless `always` (a Pit mini boss, doc 103 §7). Idempotent;
      * the label goes with the body.
      */

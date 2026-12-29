@@ -8,6 +8,7 @@ import { DUNGEON_SPAWN_TABLES } from './features/dungeon/config/dungeon-spawn-ta
 import { PARTNER_CANDIDATES } from './features/story/config/partner-registry';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { MISSING_SPRITE_DEX_NOS } from './shared/config/sprite-coverage';
+import { SPRITELESS_FORMS, dollAnimationsOf, spriteDirectoryOf } from './shared/config/substitute-art';
 import { getPMDSpriteInfo } from './shared/lib/pokemon-data';
 import { drawnVariantId, drawsShinyArt, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
@@ -82,6 +83,9 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Toedscruel: ['substitute'],
     Tranquill: ['substitute'],
     Trumbeak: ['substitute'],
+    // A form with no sprite on a species that has one, wild in Deep Boulder
+    // Quarry as the doll (`SPRITELESS_FORMS`, owner 2026-12-29).
+    'Stunfisk-Galar': ['substitute'],
     // ── A form with no sprite: another form of the species stands in. The
     // manifest names a default it does not carry (`baseVariantId`), or the
     // forme's SpriteCollab form (`speciesFormVariant`) has a portrait and no
@@ -113,7 +117,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     'Pikachu-Unova': ['stand-in 0000 for 0011'],
     'Pikachu-World': ['stand-in 0000 for 0015'],
     Pyroar: ['stand-in 0000/0000/0002 for 0000', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
-    'Stunfisk-Galar': ['stand-in 0000 for 0001', 'lacks Walk', 'lacks Attack', 'lacks Hurt', 'lacks Sleep'],
     'Thundurus-Therian': ['stand-in 0000 for 0001'],
     'Tornadus-Therian': ['stand-in 0000 for 0001'],
     // ── No Walk: the sheet is Idle and little else, so the body glides in
@@ -135,7 +138,8 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Mothim: ['lacks Idle'],
     Silcoon: ['lacks Idle'],
     // ── Short of an attack, a flinch or a sleep pose: the driver falls back
-    // to Idle for the missing one.
+    // to Idle for the missing one. Sirfetch'd has the Substitute doll play
+    // its three instead (`dollAnimationsOf`, owner 2026-12-29).
     Arctovish: ['lacks Hurt', 'lacks Sleep'],
     Copperajah: ['lacks Attack', 'lacks Hurt', 'lacks Sleep'],
     Dedenne: ['shiny lacks Hurt'],
@@ -282,6 +286,27 @@ describe('every species a player can meet or own draws a complete sprite', () =>
 
     it('never lists a species the roster does not have', () => {
         expect(Object.keys(KNOWN).filter(name => !species.has(name))).toEqual([]);
+    });
+});
+
+describe('the Substitute doll stands in for art SpriteCollab lacks (doc 109 §3.1)', () => {
+    it('plays exactly the core animations its rows lack, and has each one itself', () => {
+        // `Sirfetch’d` is the one row; a sheet that lands takes it out.
+        expect(dollAnimationsOf('0865')).toEqual(sets.sprites['0865'].gaps?.['0000']);
+        expect(dollAnimationsOf('0865')).toEqual(sets.sprites['0865'].gaps?.['0000/0001']);
+        expect(getPMDSpriteInfo('Sirfetch’d').spriteId).toBe('0865');
+        expect(dollAnimationsOf('0083')).toEqual([]);
+    });
+
+    it('stands in for a whole form only where the CDN has none of it', () => {
+        for (const [name, { sprite, form }] of Object.entries(SPRITELESS_FORMS)) {
+            expect(speciesFormVariant(name), name).toBe(form);
+            expect(sets.sprites[sprite].variants[form], name).toBeUndefined();
+            expect(getPMDSpriteInfo(name).spriteId, name).toBe('0000');
+            expect(spriteDirectoryOf(sprite, form), name).toBe('0000');
+            expect(spriteDirectoryOf(sprite, undefined), name).toBe(sprite);
+        }
+        expect(getPMDSpriteInfo('Stunfisk').spriteId).toBe('0618');
     });
 });
 

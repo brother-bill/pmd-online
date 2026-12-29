@@ -21179,6 +21179,7 @@
                 "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。",
                 "rank-up": "{{move}}が ランク{{rank}}に なった！",
                 "repeat-locked": "{{name}}は {{move}}を 2かい つづけて つかえない！",
+                "first-move-only": "{{name}}は {{move}}を つかえない！ Gorilla Tacticsで この フロアで さいしょに つかった わざしか だせない！",
                 "throat-chopped": "{{name}}は じごくづきで のどを やられている！ {{move}}が つかえない！"
             },
             "bag": {
@@ -21731,6 +21732,7 @@
                     "terrified": "おびえ",
                     "torment": "いちゃもん",
                     "repeatLockout": "さっき つかった",
+                    "firstMoveOnly": "さいしょの わざだけ",
                     "throatChop": "じごくづき"
                 },
                 "locked_aria": {
@@ -21741,6 +21743,7 @@
                     "terrified": "おびえ：へんかわざしか つかえない",
                     "torment": "いちゃもん：2かい つづけて つかえない",
                     "repeatLockout": "さっき つかった：2かい つづけて つかえない",
+                    "firstMoveOnly": "Gorilla Tactics：この フロアで さいしょに つかった わざしか つかえない",
                     "throatChop": "じごくづき：おとの わざが つかえない"
                 },
                 "no_pp": "PPなし",

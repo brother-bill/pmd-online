@@ -764,7 +764,7 @@ export const PINNED_MAX_SHARE = 0.5;
             }
 
             /* The classic frame keeps its old flat chrome: no bands. */
-            :host(.classic) .frame-head-band {
+            :host(:is(.classic, .pmd-frame-fill)) .frame-head-band {
                 display: none;
             }
 
@@ -984,10 +984,6 @@ export const PINNED_MAX_SHARE = 0.5;
                column: the title pins, the rest scrolls. */
             :host(.pmd-frame-fill) .frame-head {
                 display: contents;
-            }
-
-            :host(.pmd-frame-fill) .frame-head-band {
-                display: none;
             }
 
             /* A header block whose heading sits a level further down (the

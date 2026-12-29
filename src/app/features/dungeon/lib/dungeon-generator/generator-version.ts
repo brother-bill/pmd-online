@@ -485,5 +485,22 @@
  *     fingerprint does not see it.
  *     A v21 code's floor may hold a shop, a house or an item a v22 floor
  *     lacks, so it is refused by name.
+ * 23 — the Galarian, Hisuian and Paldean Pokémon in the wild (doc 109, owner
+ *     2026-12-29; the seeded runs play 23 from 2026-12-31, pmd-contracts'
+ *     `SEEDED_GENERATOR_PINS`: that day moves with the deploy).
+ *     26 dungeons' spawn tables gained one row each
+ *     (`dungeon-spawn-overrides.ts`, wave 2). The species draw is one
+ *     weighted pick over the floor's rows, so on a floor where the new row
+ *     is live the same draw can name another Pokémon, its own or a
+ *     neighbor's; what a body draws after its species (its level is the
+ *     floor's, its coat one draw) keeps its place in the stream, but a wild
+ *     Pokémon that fights otherwise takes other gameplay draws. A chasm,
+ *     water or lava tile draws over the rows that live on it, so it moves
+ *     only where the new one does. No tile, item, trap or spawn tile moved,
+ *     so no floor-purity fingerprint did: none of them picks a species.
+ *     The seeded runs also turn on ally pickup with it
+ *     (`ALLY_PICKUP_GENERATOR`), which draws nothing.
+ *     A v22 code's floor may hold another Pokémon than a v23 floor, so it is
+ *     refused by name.
  */
-export const GENERATOR_VERSION = 22;
+export const GENERATOR_VERSION = 23;

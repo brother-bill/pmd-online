@@ -481,7 +481,7 @@ function extraSwing(
             return;
         }
     }
-    const doubleStrike = abilityDoubleStrikeName(mirror, context.getWeather?.());
+    const doubleStrike = abilityDoubleStrikeName(mirror, context.getWeather?.(), context.getFloorConditions?.());
     if (doubleStrike !== undefined) {
         context.addMessage('dungeon.log.ability.strike-again', {
             name: who(mirror),

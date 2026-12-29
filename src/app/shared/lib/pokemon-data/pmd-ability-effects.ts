@@ -900,6 +900,8 @@ export type PMDAbilityMechanic =
     | { kind: 'confusedEvasion'; stages: number }
     /** In `weather` the holder's attack repeats once, free (Chlorophyll / Swift Swim). */
     | { kind: 'weatherDoubleStrike'; weather: string }
+    /** Its twin on a terrain (Surge Surfer): the holder's attack repeats once while `terrain` covers the floor. */
+    | { kind: 'terrainDoubleStrike'; terrain: PMDTerrain }
     /** Attacking the holder costs the attacker `extra` further PP (Pressure). */
     | { kind: 'extraPpCost'; extra: number }
     /** The holder cannot be warped off its tile (Suction Cups). */
@@ -1037,6 +1039,19 @@ export type PMDAbilityMechanic =
      * Dark-type foe has no effect on it (`abilityTurnsQuickMove`).
      */
     | { kind: 'quickMoves'; moves: 'status' | 'heal'; darkImmune?: boolean }
+    /**
+     * Quick Draw: when the holder uses a damaging move, `chance` that it
+     * does not use up its action (`TurnEngine.noteQuickMove`, once a turn, as
+     * for a quick move). The move is not a quick one, so no guard turns it
+     * away, as in the main series.
+     */
+    | { kind: 'quickDraw'; chance: number }
+    /**
+     * Gorilla Tactics: on each floor the holder can use only the first move
+     * it used there (`firstMoveLock` in the status engine, read by
+     * `TurnEngine.moveLockReason`). Its regular attack stays free.
+     */
+    | { kind: 'firstMoveOnly' }
     /**
      * Armor Tail, Dazzling, Queenly Majesty: a quick move (dex priority
      * above 0, or one a `quickMoves` ability quickens) that a foe aims at
@@ -1590,6 +1605,9 @@ const PINCH_STATS_WHEN = 'When a hit takes it from above half its maximum HP to 
 /** A speed change an on-hit ability makes, as its lines say it (one level, timed). */
 const FOR_A_WHILE = 'for a while';
 
+/** Gooey and Tangling Hair, one line for the two (`hitStatChange` on the attacker). */
+const SLOWS_ATTACKER_LINE = `When a contact move or a regular attack damages it and it survives, the attacker moves one level slower ${FOR_A_WHILE}.`;
+
 /** What sets off Moxie and its kin (`knockoutStatRise`), in words. */
 const KNOCKOUT_WHEN = 'When its move or its regular attack knocks out another Pokémon and it is still standing';
 
@@ -2025,6 +2043,13 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Hustle',
         description: 'Its Attack is 1.5 times as high for physical hits, with no cost to its accuracy.',
         mechanic: { kind: 'smogonDamage' },
+    },
+    'Gorilla Tactics': {
+        name: 'Gorilla Tactics',
+        description:
+            'Its Attack is 1.5 times as high for physical hits, but on each floor it can use only the first move it used there. The next floor lets it choose again. Its regular attack is not a move, so it can always use it. A move linked to that first one does not go off with it.',
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'firstMoveOnly' }],
     },
     Hydration: {
         name: 'Hydration',
@@ -2684,6 +2709,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: "In hail, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
     },
+    'Surge Surfer': {
+        name: 'Surge Surfer',
+        description: "On Electric Terrain, when it is on a player's team, as the leader or a partner, each damaging attack it makes strikes a second time, for the one PP the move costs.",
+        mechanic: { kind: 'terrainDoubleStrike', terrain: 'electricTerrain' },
+    },
     Gluttony: {
         name: 'Gluttony',
         description:
@@ -2770,6 +2800,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be put to sleep or made drowsy, and Rest fails for them. One already asleep stays asleep.`,
         mechanic: { kind: 'teamStatusImmunity', statuses: ['sleep', 'yawn', 'napping'] },
     },
+    'Pastel Veil': {
+        name: 'Pastel Veil',
+        description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be poisoned or badly poisoned. One already poisoned stays poisoned.`,
+        mechanic: { kind: 'teamStatusImmunity', statuses: ['poison', 'badPoison'] },
+    },
     'Aroma Veil': {
         name: 'Aroma Veil',
         description: `It and every teammate within ${TEAM_RADIUS} tiles of it cannot be taunted, tormented or infatuated, and cannot be given an Encore, a Disable or a Heal Block.`,
@@ -2831,6 +2866,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Triage',
         description: `Its moves that restore HP are quick: Recover, Synthesis, Wish, Heal Pulse and the like, and the draining moves such as Giga Drain and Drain Punch. ${QUICK_ACTION} ${QUICK_GUARDS}`,
         mechanic: { kind: 'quickMoves', moves: 'heal' },
+    },
+    'Quick Draw': {
+        name: 'Quick Draw',
+        description: `When it uses a damaging move, there is a ${pct(ABILITY_TUNING.quickDrawChance)} chance that the move does not use up its turn: it gets one more action that turn, at most once a turn. At the top speed level it gains nothing. On a party floor a player's own leader does not get the extra action, because every player's actions in a round are counted alike.`,
+        mechanic: { kind: 'quickDraw', chance: ABILITY_TUNING.quickDrawChance },
     },
     'Armor Tail': {
         name: 'Armor Tail',
@@ -2920,7 +2960,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Gooey: {
         name: 'Gooey',
-        description: `When a contact move or a regular attack damages it and it survives, the attacker moves one level slower ${FOR_A_WHILE}.`,
+        description: SLOWS_ATTACKER_LINE,
+        mechanic: { kind: 'hitStatChange', on: 'contact', stages: { spe: -1 }, target: 'attacker' },
+    },
+    'Tangling Hair': {
+        name: 'Tangling Hair',
+        description: SLOWS_ATTACKER_LINE,
         mechanic: { kind: 'hitStatChange', on: 'contact', stages: { spe: -1 }, target: 'attacker' },
     },
     Justified: {

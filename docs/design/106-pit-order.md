@@ -90,7 +90,7 @@ What the factor does:
 - **Magikarp on floor 98** (Stormy Sea), level 80: 141 HP in place of 134, and
   Attack 37 in place of 33. It is still the weakest thing there.
 - **On floor 3** the factor runs from 0.57 (Golden Chamber) to 1.22 (Murky
-  Forest). **On floor 98** it runs from 0.66 to 1.39.
+  Forest). **On floor 98** it runs from 0.65 to 1.39.
 - **EXP goes with it.** A wild Pokémon is worth what the floor's average is
   worth, a bit more or less by species. Without this an order with strong
   dungeons early would level a team faster.
